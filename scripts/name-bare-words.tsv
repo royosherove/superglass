@@ -18,7 +18,7 @@ cli/skillFiles.ts	kept: the skill's name	lls itself `arch3d`: something
 cli/vocabulary.ts	kept: a format id or mark	a kind: { "arch3d": "shape/1"
 docs/ARCHITECTURE.md	the command	.js` | the `superglass` bin: runs
 docs/ARCHITECTURE.md	the command	cli/`: the `superglass` command (n
-docs/ARCHITECTURE.md	the command	ctory. The `superglass` command, t
+docs/ARCHITECTURE.md	the command	time. The `superglass`
 docs/ARCHITECTURE.md	the command	under it, `superglass` where `npm
 docs/README.md	the command	.md) | The `superglass` command: e
 docs/agent.md	kept: an agent's profile	ive --agent arch3d …` with an
