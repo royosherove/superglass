@@ -1410,7 +1410,7 @@ describe('the chats that are kept', () => {
     for (const id of ['..%2Fflow.arch3d', '%2e%2e%2f%2e%2e', 'a%2Fb', '.gitignore', 'a.b']) {
       for (const method of ['GET', 'DELETE']) expect((await call(method, `/api/agent/chats/${id}`)).status, `${method} ${id}`).toBe(400)
     }
-    expect(existsSync(path.join(dir, 'flow.arch3d.json'))).toBe(true)
+    expect(existsSync(path.join(dir, 'flow.superglass.json'))).toBe(true)
     expect(existsSync(path.join(dir, '.chats', '.gitignore'))).toBe(true)
   })
 })

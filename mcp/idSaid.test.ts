@@ -17,7 +17,7 @@ const HIDDEN_SAID = '"Pay\\u202ements\\u200b"'
 /** A workspace whose diagram is there a second time, as a file of the name `id`. */
 async function workspaceWith(id: string): Promise<string> {
   const dir = await freshWorkspace()
-  await copyFile(path.join(dir, `${DIAGRAM}.arch3d.json`), path.join(dir, `${id}.arch3d.json`))
+  await copyFile(path.join(dir, `${DIAGRAM}.superglass.json`), path.join(dir, `${id}.superglass.json`))
   return dir
 }
 

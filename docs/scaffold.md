@@ -6,11 +6,11 @@ marks every place the drawing does not answer as a person's to write. Nothing is
 no file in it is read by a program.
 
 ```
-superglass scaffold "./AI software factory.arch3d.json" --out ./starter
+superglass scaffold "./AI software factory.superglass.json" --out ./starter
 ```
 
 The file is a drawing saved from the app (File, "Export as", "Superglass file (JSON)": the app names it
-`<the drawing's name>.arch3d.json`). A drawing of the workspace or of the running server is named by its name
+`<the drawing's name>.superglass.json`). A drawing of the workspace or of the running server is named by its name
 or its id instead. The command answers:
 
 ```

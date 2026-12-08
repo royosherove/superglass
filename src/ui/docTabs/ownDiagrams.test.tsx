@@ -46,7 +46,7 @@ const DOORS: ReadonlyArray<[door: string, opens: (name: string) => unknown]> = [
       pressRowOfDialog(name)
     },
   ],
-  ['a file dropped on the window', (name) => takeChosenFiles([new File([serializeDocument(diagram(name))], `${name}.arch3d.json`, { type: 'application/json' })])],
+  ['a file dropped on the window', (name) => takeChosenFiles([new File([serializeDocument(diagram(name))], `${name}.superglass.json`, { type: 'application/json' })])],
   ['a diagram pasted as text', (name) => pasteText(serializeDocument(diagram(name)))],
 ]
 

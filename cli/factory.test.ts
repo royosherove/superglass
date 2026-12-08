@@ -114,7 +114,7 @@ describe('superglass scenario and scenarios', () => {
 
   it('names a new scenario in the line to copy only where a shell hands the name on as it is: else the line leaves a place for it', async () => {
     // Typed beside the folder the command runs in, so that the line reads the same on every machine.
-    const file = 'named.arch3d.json'
+    const file = 'named.superglass.json'
     expect((await arch3d(['new', 'Named', '--file', file, '--from-ops', OPS])).code).toBe(EXIT.ok)
     const toCopy = async (typed: string): Promise<string> => {
       const set = await arch3d(['scenario', file, '--add-step', 'x', '--', typed])
@@ -134,7 +134,7 @@ describe('superglass scenario and scenarios', () => {
   })
 
   it('names the scenarios that are there by the first five, each as a message says a text, and says how many more there are', async () => {
-    const file = path.join(root, 'many.arch3d.json')
+    const file = path.join(root, 'many.superglass.json')
     expect((await arch3d(['new', 'Many', '--file', file, '--from-ops', OPS])).code).toBe(EXIT.ok)
     for (const name of ['One', `Pay\u202ements ${'x'.repeat(70)}`, 'Three', 'Four', 'Five', 'Six', 'Seven']) expect((await arch3d(['scenario', file, name, '--add-step', 'x'])).code).toBe(EXIT.ok)
     const missing = await arch3d(['scenario', file, 'Nope'])
@@ -173,7 +173,7 @@ describe('superglass run', () => {
     expect(kept.code).toBe(EXIT.ok)
     expect(kept.out).toContain('Reviewer')
     expect(kept.out).toContain('Kept as "baseline"')
-    const file = JSON.parse(await readFile(path.join(dir, 'ticket-line.arch3d.json'), 'utf8'))
+    const file = JSON.parse(await readFile(path.join(dir, 'ticket-line.superglass.json'), 'utf8'))
     expect(file.factory.kept.map((entry: { name: string }) => entry.name)).toEqual(['baseline'])
     const compared = await arch3d(['run', 'ticket-line', 'a working day', '--seed', '7', '--compare', 'baseline', '--trace', 'first', '--dir', dir])
     expect(compared.code).toBe(EXIT.ok)
@@ -201,7 +201,7 @@ describe('superglass run', () => {
   })
 
   it('works on a file of its own, with no workspace and no server', async () => {
-    const file = path.join(root, 'line.arch3d.json')
+    const file = path.join(root, 'line.superglass.json')
     expect((await arch3d(['new', 'Line', '--file', file, '--from-ops', OPS])).code).toBe(EXIT.ok)
     expect((await arch3d(['scenario', file, 'Story', '--from', STORY])).code).toBe(EXIT.ok)
     const ran = await arch3d(['run', file, 'Story', '--keep', 'first try'])
@@ -214,11 +214,11 @@ describe('superglass run', () => {
   it('undo takes a change back and leaves a run that was kept after it, in a workspace folder and in a file of its own', async () => {
     const change = path.join(root, 'three-reviewers.ops.json')
     await writeFile(change, JSON.stringify([{ op: 'updateShape', shape: 'Reviewer', factory: { workers: 3 } }]))
-    const own = path.join(root, 'undo-own.arch3d.json')
+    const own = path.join(root, 'undo-own.superglass.json')
     expect((await arch3d(['new', 'Undo own', '--file', own, '--from-ops', OPS])).code).toBe(EXIT.ok)
     expect((await arch3d(['new', 'Undo line', '--from-ops', OPS, '--dir', dir])).code).toBe(EXIT.ok)
     const places: Array<{ diagram: string; where: string[]; file: string }> = [
-      { diagram: 'undo-line', where: ['--dir', dir], file: path.join(dir, 'undo-line.arch3d.json') },
+      { diagram: 'undo-line', where: ['--dir', dir], file: path.join(dir, 'undo-line.superglass.json') },
       { diagram: own, where: [], file: own },
     ]
     for (const { diagram, where, file } of places) {
@@ -252,7 +252,7 @@ describe('superglass check', () => {
   })
 
   it('says nothing more for a diagram with nothing in the way of a run', async () => {
-    const file = path.join(root, 'two.arch3d.json')
+    const file = path.join(root, 'two.superglass.json')
     await writeFile(path.join(root, 'two.ops.json'), JSON.stringify([{ op: 'addShape', concept: 'new-ticket', label: 'Ticket' }, { op: 'addShape', concept: 'claude-code', label: 'Agent' }, { op: 'connect', from: 'Ticket', to: 'Agent' }, { op: 'layout' }]))
     await arch3d(['new', 'Two', '--file', file, '--from-ops', path.join(root, 'two.ops.json')])
     const checked = await arch3d(['check', file])

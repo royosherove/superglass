@@ -46,7 +46,7 @@ const OTHER_BODIES = {
       delete document.nodes.X.artSvg
       document.nodes.X.file = 'f1'
       document.files = { f1: { name: 'ball.glb', type: 'model/gltf-binary', bytes: 684, hash: 'a'.repeat(64), solid: { triangles: 12, box: [10, 10, 10], plain: true } } }
-      await writeFile(path.join(dir, `${DIAGRAM}.arch3d.json`), serializeDocument(document))
+      await writeFile(path.join(dir, `${DIAGRAM}.superglass.json`), serializeDocument(document))
       return dir
     },
     said: 'it no longer shows its 3D model, whose file stays in the drawing\'s files, unused',

@@ -150,7 +150,7 @@ export interface NodeItem {
   explodesTo?: ID
   /**
    * For the "Diagram" shape: the place of the diagram it links to, a path relative to the workspace's folder
-   * (`payments.arch3d.json`). Read through `placeOfLink` (model/linkedDiagram.ts). Never stored empty.
+   * (`payments.superglass.json`). Read through `placeOfLink` (model/linkedDiagram.ts). Never stored empty.
    */
   linkedDiagram?: string
   /** For kind 'art': the id of a built-in artwork, "<theme>/<concept id>" (see src/art/registry.ts). */

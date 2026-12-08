@@ -77,7 +77,7 @@ describe('superglass run: a part, a what-if, a comparison, a trace', () => {
     // The lead twice is the same line, and the same as a file of its own gives.
     const again = await arch3d(['run', 'ticket-line', 'A busy day', '--part', 'lead', '--dir', dir])
     expect(again.out.split('\n')[0]).toBe(lead.headline)
-    expect((await arch3d(['run', path.join(dir, 'ticket-line.arch3d.json'), 'A busy day', '--part', 'lead'])).out.split('\n')[0]).toBe(lead.headline)
+    expect((await arch3d(['run', path.join(dir, 'ticket-line.superglass.json'), 'A busy day', '--part', 'lead'])).out.split('\n')[0]).toBe(lead.headline)
   })
 
   it('runs with a what-if, named before the headline, and sets it beside the run without it', async () => {
@@ -128,7 +128,7 @@ describe('superglass run: a part, a what-if, a comparison, a trace', () => {
     expect(both.code).toBe(EXIT.refused)
     expect(both.err).toBe('superglass: --as-drawn leaves out the scenario\'s changes and every what-if, so a run as drawn has no what-if: give --as-drawn or --what-if "Two reviewers", not both. To see the two side by side, give --what-if with --compare as-drawn.')
     // Every refusal of a run the one reader has, on a folder and on a file: none names a field of the API.
-    const file = path.join(dir, 'ticket-line.arch3d.json')
+    const file = path.join(dir, 'ticket-line.superglass.json')
     const refused = [
       ['--compare', 'no-what-if'],
       ['--as-drawn', '--compare', 'as-drawn'],
@@ -241,7 +241,7 @@ describe('superglass view … scenario: the one view command', () => {
       const sent = await arch3d(['view', 'ticket-line', 'scenario', 'A busy day', '--view', 'observe', '--part', 'load', '--what-if', 'Two reviewers', '--lens', 'people', '--work', 'slowest', '--pick', 'Reviewer', '--present', '--server', running.url, '--json'])
       // Nobody has the diagram open here: the actions were read, and nobody saw them.
       expect(sent.code).toBe(EXIT.unavailable)
-      const document = JSON.parse(await readFile(path.join(dir, 'ticket-line.arch3d.json'), 'utf8'))
+      const document = JSON.parse(await readFile(path.join(dir, 'ticket-line.superglass.json'), 'utf8'))
       const busy = document.factory.scenarios.find((scenario: { name: string }) => scenario.name === 'A busy day')
       expect(sent.json().actions).toEqual([
         { type: 'factory', mode: 'factory', view: 'observe', scenario: busy.id, part: 'load', whatIf: busy.whatIfs[0].id, lens: 'people', present: true },
@@ -505,7 +505,7 @@ describe('what the commands say of findings and of the new operations', () => {
     expect(resultLine(unwrap)).toMatch(/^Unwrapped “Both” \(n3\): 2 shapes /)
     expect(resultLine({ op: 'unwrapShape', ids: ['n1', 'n2'] })).toBe('unwrapped 2 shapes')
     // Through the command line, on the example: the layers pane's merge as an operation, and one undo.
-    const file = path.join(root, 'merge.arch3d.json')
+    const file = path.join(root, 'merge.superglass.json')
     await writeFile(path.join(root, 'merge.ops.json'), JSON.stringify([{ op: 'addLayer', name: 'Data' }, { op: 'addShape', label: 'A' }, { op: 'addShape', label: 'B', layer: 'Data' }]))
     expect((await arch3d(['new', 'Merge', '--file', file, '--from-ops', path.join(root, 'merge.ops.json')])).code).toBe(EXIT.ok)
     await writeFile(path.join(root, 'merge.json'), JSON.stringify([{ op: 'mergeLayers', layers: ['Data', 'l1'] }]))
@@ -518,7 +518,7 @@ describe('what the commands say of findings and of the new operations', () => {
   })
 
   it('a start view is set through the command line: the line says it, the file holds the mark, the outline names it', async () => {
-    const file = path.join(root, 'opens.arch3d.json')
+    const file = path.join(root, 'opens.superglass.json')
     await writeFile(path.join(root, 'opens.ops.json'), JSON.stringify([{ op: 'addShape', label: 'A' }, { op: 'saveView', name: 'Overview', look: 'top' }]))
     expect((await arch3d(['new', 'Opens', '--file', file, '--from-ops', path.join(root, 'opens.ops.json')])).code).toBe(EXIT.ok)
     const camera = JSON.parse(await readFile(file, 'utf8')).views[0].pose

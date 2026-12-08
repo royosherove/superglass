@@ -119,7 +119,7 @@ describe('creating and reading diagrams', () => {
     expect(body.url).toBe(`${base}/?doc=empty-one`)
     expect(headers.get('location')).toBe('/api/diagrams/empty-one')
     expect(headers.get('etag')).toBe('"1"')
-    const onDisk = parseDocument(await readFile(path.join(dir, 'empty-one.arch3d.json'), 'utf8'))
+    const onDisk = parseDocument(await readFile(path.join(dir, 'empty-one.superglass.json'), 'utf8'))
     expect(onDisk.warnings).toEqual([])
     expect(onDisk.doc.name).toBe('Empty one')
   })
@@ -193,7 +193,7 @@ describe('creating and reading diagrams', () => {
     const { status, body } = await call('GET', '/api/diagrams')
     expect(status).toBe(200)
     const flow = body.diagrams.find((d: { id: string }) => d.id === 'agent-flow')
-    expect(flow).toMatchObject({ id: 'agent-flow', name: 'Agent flow', file: 'agent-flow.arch3d.json', layers: 2, shapes: 3, connectors: 2, subDiagrams: 0, revision: 1 })
+    expect(flow).toMatchObject({ id: 'agent-flow', name: 'Agent flow', file: 'agent-flow.superglass.json', layers: 2, shapes: 3, connectors: 2, subDiagrams: 0, revision: 1 })
     expect(body.diagrams.map((d: { id: string }) => d.id)).toEqual([...body.diagrams.map((d: { id: string }) => d.id)].sort())
   })
 
@@ -303,13 +303,13 @@ describe('changing diagrams', () => {
     expect(body).toEqual({ id: 'doomed', revision: 1, deleted: true })
     expect((await call('GET', '/api/diagrams/doomed')).status).toBe(404)
     expect((await call('DELETE', '/api/diagrams/doomed')).status).toBe(404)
-    expect(await readdir(dir)).not.toContain('doomed.arch3d.json')
+    expect(await readdir(dir)).not.toContain('doomed.superglass.json')
   })
 
   it('writes files whole: valid, in the saved format, with no leftovers', async () => {
     await call('POST', '/api/diagrams', { id: 'atomic', ops: FLOW })
     await Promise.all(Array.from({ length: 12 }, (_, i) => call('POST', '/api/diagrams/atomic/ops', { ops: [{ op: 'addShape', label: `S${i}` }] })))
-    const text = await readFile(path.join(dir, 'atomic.arch3d.json'), 'utf8')
+    const text = await readFile(path.join(dir, 'atomic.superglass.json'), 'utf8')
     const parsed = parseDocument(text)
     expect(parsed.warnings).toEqual([])
     expect(Object.keys(parsed.doc.nodes)).toHaveLength(15)
@@ -320,21 +320,21 @@ describe('changing diagrams', () => {
 
   it('notices a file that was changed on disk', async () => {
     await call('POST', '/api/diagrams', { id: 'disk', name: 'On disk' })
-    const file = path.join(dir, 'disk.arch3d.json')
+    const file = path.join(dir, 'disk.superglass.json')
     const doc = parseDocument(await readFile(file, 'utf8')).doc
     doc.name = 'Edited in an editor'
     await writeFile(file, serializeDocument(doc))
     const read = await call('GET', '/api/diagrams/disk')
     expect(read.body).toMatchObject({ name: 'Edited in an editor', revision: 2 })
     // A file that appears is a diagram; one that is not a diagram is listed with what is wrong.
-    await writeFile(path.join(dir, 'dropped-in.arch3d.json'), serializeDocument(createDocument('Dropped in')))
-    await writeFile(path.join(dir, 'broken.arch3d.json'), '{ not json')
+    await writeFile(path.join(dir, 'dropped-in.superglass.json'), serializeDocument(createDocument('Dropped in')))
+    await writeFile(path.join(dir, 'broken.superglass.json'), '{ not json')
     const { diagrams } = (await call('GET', '/api/diagrams')).body
     expect(diagrams.find((d: { id: string }) => d.id === 'dropped-in')).toMatchObject({ name: 'Dropped in', revision: 1 })
     expect(diagrams.find((d: { id: string }) => d.id === 'broken').error).toMatch(/cannot be opened: This is not a Superglass diagram/)
     const broken = await call('GET', '/api/diagrams/broken')
     expect(broken.status).toBe(422)
-    await rm(path.join(dir, 'broken.arch3d.json'))
+    await rm(path.join(dir, 'broken.superglass.json'))
   })
 })
 
@@ -360,7 +360,7 @@ describe('GET /api/diagrams/:id/events', () => {
     expect((await stream.next()).data).toMatchObject({ kind: 'updated', revision: 3, by: 'browser-abc123' })
 
     // A change made on disk is reported too.
-    const file = path.join(dir, 'live.arch3d.json')
+    const file = path.join(dir, 'live.superglass.json')
     const doc = parseDocument(await readFile(file, 'utf8')).doc
     doc.name = 'Edited on disk'
     await writeFile(file, serializeDocument(doc))
@@ -431,7 +431,7 @@ describe('POST /api/diagrams/:id/export', () => {
     const { status, headers, bytes } = await exported('agent-flow', { format: 'json' })
     expect(status).toBe(200)
     expect(headers.get('content-type')).toBe('application/json')
-    expect(headers.get('content-disposition')).toContain('Agent flow.arch3d.json')
+    expect(headers.get('content-disposition')).toContain('Agent flow.superglass.json')
     expect(parseDocument(new TextDecoder().decode(bytes)).doc.name).toBe('Agent flow')
   })
 

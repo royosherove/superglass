@@ -32,7 +32,7 @@ async function pattern(...args: string[]): Promise<{ code: number; out: string; 
   return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }
 }
 
-const kept = async (): Promise<string[]> => (await readdir(dir).catch(() => [])).filter((file) => file.endsWith('.arch3d.json')).sort()
+const kept = async (): Promise<string[]> => (await readdir(dir).catch(() => [])).filter((file) => file.endsWith('.superglass.json')).sort()
 
 describe('superglass pattern list and show', () => {
   it('names each pattern with its sentence and its questions: the sentence asked, what may be answered, the usual answer', async () => {
@@ -76,7 +76,7 @@ describe('superglass pattern make', () => {
     expect(lines[4]).toMatch(/^(Keeps up|All )/)
     expect(lines[5]).toMatch(/^It stands on what the people in it typically do: [^.]*\.$/)
     // What was kept opens with no repair, and the document's check finds nothing in it.
-    const saved = parseDocument(await readFile(path.join(dir, 'ticket-to-production.arch3d.json'), 'utf8'))
+    const saved = parseDocument(await readFile(path.join(dir, 'ticket-to-production.superglass.json'), 'utf8'))
     expect(saved.repairs).toBe(0)
     expect(checkDocument(saved.doc)).toEqual([])
   })

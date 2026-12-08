@@ -138,7 +138,7 @@ describe('superglass extension, on a server', () => {
   })
 
   it('a diagram given as a file is refused: an extension is kept in a workspace', async () => {
-    const tried = await onServer('try', file, '--diagram', './flow.arch3d.json')
+    const tried = await onServer('try', file, '--diagram', './flow.superglass.json')
     expect(tried).toMatchObject({ code: EXIT.usage })
     expect(tried.err).toContain('An extension is kept in a workspace: name its folder with --dir, or a server.')
   })

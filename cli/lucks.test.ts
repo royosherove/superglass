@@ -79,7 +79,7 @@ beforeAll(async () => {
   for (const [id, sample] of [['agent-platform-2027', 'agent-platform-2027'], ['kept-plain', 'agent-platform-2027'], ['kept-counted', 'agent-platform-2027'], ['ticket-to-pull-request', 'ticket-to-pull-request']]) {
     const doc = loadSample(sample)
     if (!doc) throw new Error(`no example ${sample}`)
-    await writeFile(path.join(dir, `${id}.arch3d.json`), serializeDocument(doc))
+    await writeFile(path.join(dir, `${id}.superglass.json`), serializeDocument(doc))
   }
 })
 
@@ -101,7 +101,7 @@ describe('superglass run --lucks <n>, worked out in the command\'s own process',
     expect(counted.out).toContain('\nCannot say: This run lasts a working day: ')
     expect(withoutBlock(counted.out)).toBe(noTry(plain.out))
     // The same on a diagram that is a file of its own.
-    const file = await arch3d(['run', path.join(dir, 'agent-platform-2027.arch3d.json'), MAIL, '--lucks', '40'])
+    const file = await arch3d(['run', path.join(dir, 'agent-platform-2027.superglass.json'), MAIL, '--lucks', '40'])
     expect(file.code).toBe(EXIT.ok)
     expect(file.out).toBe(counted.out)
   })
@@ -234,12 +234,12 @@ describe('superglass run --lucks <n>, worked out in the command\'s own process',
 
   it('--keep with --lucks writes the kept run a plain --keep writes, and nothing of a count', async () => {
     for (const where of ['folder', 'file'] as const) {
-      const target = (id: string): string[] => (where === 'folder' ? [id, MAIL, '--dir', dir] : [path.join(dir, `${id}.arch3d.json`), MAIL])
+      const target = (id: string): string[] => (where === 'folder' ? [id, MAIL, '--dir', dir] : [path.join(dir, `${id}.superglass.json`), MAIL])
       const plain = await arch3d(['run', ...target('kept-plain'), '--keep', `baseline ${where}`])
       const counted = await arch3d(['run', ...target('kept-counted'), '--keep', `baseline ${where}`, '--lucks', '40'])
       expect([plain.code, counted.code]).toEqual([EXIT.ok, EXIT.ok])
-      const kept = await keptIn(path.join(dir, 'kept-counted.arch3d.json'))
-      expect(kept.map(summed)).toEqual((await keptIn(path.join(dir, 'kept-plain.arch3d.json'))).map(summed))
+      const kept = await keptIn(path.join(dir, 'kept-counted.superglass.json'))
+      expect(kept.map(summed)).toEqual((await keptIn(path.join(dir, 'kept-plain.superglass.json'))).map(summed))
       expect(kept.at(-1)?.name).toBe(`baseline ${where}`)
       expect(JSON.stringify(kept)).not.toContain('lucks')
       // The count before the last line, and the line of the kept run after it, as a plain --keep ends.

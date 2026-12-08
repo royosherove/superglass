@@ -18,7 +18,7 @@ import { ANSWER_IS_NO_DIAGRAM, QUESTION } from './words'
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
 
-const ASKED = { address: 'https://diagrams.example/team/payments.arch3d.json', host: 'diagrams.example' }
+const ASKED = { address: 'https://diagrams.example/team/payments.superglass.json', host: 'diagrams.example' }
 
 const NOW = new Date(2026, 11, 5, 14, 30)
 const SERVERS = 'Kept in this workspace, this server’s download of 14:02, from diagrams.example: “Payments”.'
@@ -147,7 +147,7 @@ describe('the question before a linked diagram is downloaded', () => {
   it('shows the host alone on a line of its own, whole to its last label however long it is, and the whole address', () => {
     const host = `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.last-label.example`
     expect(host.length).toBeGreaterThanOrEqual(200)
-    const address = `https://${host}/team/payments.arch3d.json`
+    const address = `https://${host}/team/payments.superglass.json`
     ask({ address, host })
     expect(part('host')!.textContent).toBe(host)
     expect(part('host')!.tagName).toBe('P')
@@ -464,13 +464,13 @@ describe('any other answer', () => {
   })
 
   it('shows the address a host sends on to on a line of its own, and asks about it anew at a press: a new question, which waits again', async () => {
-    answer = () => answered(502, { code: 'sends-on', to: 'https://raw.example/team/payments.arch3d.json' })
+    answer = () => answered(502, { code: 'sends-on', to: 'https://raw.example/team/payments.superglass.json' })
     ask()
     wait()
     press(yes()!)
     await settle()
     expect(part('says')!.textContent).toBe('The diagram is not at this address: the host names another place. Superglass asked nothing of that place.')
-    expect(part('to')!.textContent).toBe('https://raw.example/team/payments.arch3d.json')
+    expect(part('to')!.textContent).toBe('https://raw.example/team/payments.superglass.json')
     expect(part('to')!.className).toBe('linked-ask__place')
     expect(sent).toHaveLength(1)
     expect(part('instead')!.textContent).toBe('Ask about that address instead')
@@ -486,10 +486,10 @@ describe('any other answer', () => {
     await settle()
     expect(sent.map(({ init }) => JSON.parse(init.body as string))).toEqual([
       { address: ASKED.address, do: 'fetch' },
-      { address: 'https://raw.example/team/payments.arch3d.json', do: 'open' },
+      { address: 'https://raw.example/team/payments.superglass.json', do: 'open' },
     ])
     expect(part('instead')).toBeNull()
-    expect(useLinkedQuestion.getState()).toEqual({ asked: { address: 'https://raw.example/team/payments.arch3d.json', host: 'raw.example' }, namedByHost: true })
+    expect(useLinkedQuestion.getState()).toEqual({ asked: { address: 'https://raw.example/team/payments.superglass.json', host: 'raw.example' }, namedByHost: true })
     expect(dialog()!.textContent).toContain('The host of the linked address names this one instead, at this host:')
     expect(dialog()!.textContent).not.toContain('This shape links to a diagram on the web')
     expect(part('host')!.textContent).toBe('raw.example')
@@ -500,19 +500,19 @@ describe('any other answer', () => {
     wait()
     press(yes()!)
     expect(sent).toHaveLength(3)
-    expect(JSON.parse(sent[2].init.body as string)).toEqual({ address: 'https://raw.example/team/payments.arch3d.json', do: 'fetch' })
+    expect(JSON.parse(sent[2].init.body as string)).toEqual({ address: 'https://raw.example/team/payments.superglass.json', do: 'fetch' })
   })
 
   it('opens a copy that lies in the folder under the address a host named with no second question, remembers no yes for it, and says that it is not checked', async () => {
     const cameFrom = useDoc.getState().doc.name
-    answer = () => answered(502, { code: 'sends-on', to: 'https://raw.example/team/payments.arch3d.json' })
+    answer = () => answered(502, { code: 'sends-on', to: 'https://raw.example/team/payments.superglass.json' })
     ask()
     wait()
     press(yes()!)
     await settle()
     wait()
     // The folder came with a copy under that address: the server answers it and asks nobody.
-    answer = () => answered(200, { address: 'https://raw.example/team/payments.arch3d.json', host: 'raw.example', card: { ...CARD, host: 'raw.example', fetchedHere: false }, document: (served('Payments', 'd_theirs') as { document: unknown }).document })
+    answer = () => answered(200, { address: 'https://raw.example/team/payments.superglass.json', host: 'raw.example', card: { ...CARD, host: 'raw.example', fetchedHere: false }, document: (served('Payments', 'd_theirs') as { document: unknown }).document })
     press(part('instead')!)
     await settle()
     expect(sent.map(({ init }) => (JSON.parse(init.body as string) as { do: string }).do)).toEqual(['fetch', 'open'])
@@ -527,7 +527,7 @@ describe('any other answer', () => {
     ['Esc', escape],
   ])('ends the look for the kept copy that "Ask about that address instead" began where the question is left by %s: what the server answers after it opens nothing and asks nothing', async (_how, leave) => {
     const before = tabNames()
-    answer = () => answered(502, { code: 'sends-on', to: 'https://raw.example/team/payments.arch3d.json' })
+    answer = () => answered(502, { code: 'sends-on', to: 'https://raw.example/team/payments.superglass.json' })
     ask()
     wait()
     press(yes()!)

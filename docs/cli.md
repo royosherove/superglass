@@ -41,8 +41,8 @@ system libraries, which that line does not add); everything else needs neither.
 
 A `<diagram>` argument is one of two things.
 
-**A file**, when it ends in `.json`, holds a slash, or starts with `.` or `~`: `./checkout.arch3d.json`,
-`docs/flow.arch3d.json`. The command reads and writes that file itself. No server is involved, running or not.
+**A file**, when it ends in `.json`, holds a slash, or starts with `.` or `~`: `./checkout.superglass.json`,
+`docs/flow.superglass.json`. The command reads and writes that file itself. No server is involved, running or not.
 
 **A diagram in a workspace**, otherwise: its id (`checkout`), or its name (`"Checkout flow"` finds
 `checkout-flow`). Which workspace is decided in this order:
@@ -51,7 +51,7 @@ A `<diagram>` argument is one of two things.
    as it is written and as it is read (`127.0.0.1:4317` is read as `http://127.0.0.1:4317`): a longer one is
    refused by every command. So is a text after `--server` that is empty, blank or no address at all, also by
    a command that asks no server.
-2. `--dir <folder>`: that folder of `.arch3d.json` files, directly, with no server.
+2. `--dir <folder>`: that folder of `.superglass.json` files, directly, with no server.
 3. `ARCH3D_SERVER`: that server. It must answer.
 4. The server on `http://127.0.0.1:4317` (`ARCH3D_PORT` moves the port), when one answers. A server that an
    agent session started for itself (the [MCP server](mcp.md#which-superglass-server-it-uses) does, when none is
@@ -108,7 +108,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | --- | --- |
 | `superglass list` | the diagrams of the workspace: id, name, layers, shapes, connectors, modified |
 | `superglass new <name> [--from-ops <file\|->] [--id <id>]` | create a diagram, empty or built from a batch of operations; the id is made from the name |
-| `superglass new <name> --file <path> [--force]` | create it as a file of its own. `superglass new flow.arch3d.json` does the same, naming it after the file. A path that would give a diagram a second file in its folder is refused |
+| `superglass new <name> --file <path> [--force]` | create it as a file of its own. `superglass new flow.superglass.json` does the same, naming it after the file. A path that would give a diagram a second file in its folder is refused |
 | `superglass draw-from <path> [--send-anyway] [--name <name>]` | print what an agent would be told to draw a first diagram from a file a company already has (a CI workflow; any text an agent can tell), and ask nobody: the question, the guide, the operations the batch ends with, the file's text between two marked lines as a stranger's data, and on the last line how to answer by one call (`superglass new … --id … --from-ops -`). The file is stored as `superglass files add` stores one. A file that seems to hold a secret is refused before anything is stored or printed, and the line is named, never the value; `--send-anyway` prints it all the same, THE SECRET WITH IT, to whoever reads the output; a Terraform state and a private key's file are never printed. A calling agent that reads this output is held by nothing but words: the app holds an agent to two tools only on a turn of the server's own, and no such turn takes a file |
 | `superglass show <diagram>` | the whole document as JSON, as in its file |
 | `superglass outline <diagram>` | the diagram as text: the way to read one ([the outline](api.md#the-outline)) |
@@ -281,8 +281,8 @@ worked out at a time, and a count whose command was stopped before the answer is
 #### A recorded run: `superglass run --import`
 
 ```bash
-superglass run my-factory.arch3d.json --import last-night.otlp.json                  # what happened, where, and which names have no shape
-superglass run my-factory.arch3d.json --import last-night.otlp.json --trace slowest  # the steps of one piece of work, in the order they happened
+superglass run my-factory.superglass.json --import last-night.otlp.json                  # what happened, where, and which names have no shape
+superglass run my-factory.superglass.json --import last-night.otlp.json --trace slowest  # the steps of one piece of work, in the order they happened
 superglass run support-desk --import - --json < last-night.otlp.jsonl                # from standard input, as JSON with "recorded"
 ```
 
@@ -310,7 +310,7 @@ command of its own for it: `updateShape` with `facts` does it (the fact "Trace n
 names; `facts` replaces the shape's whole map, so give the others again):
 
 ```bash
-echo '[{ "op": "updateShape", "shape": "Bedrock", "factory": { "facts": { "Trace names": "example-model-1, example-model-2" } } }]' | superglass apply my-factory.arch3d.json -
+echo '[{ "op": "updateShape", "shape": "Bedrock", "factory": { "facts": { "Trace names": "example-model-1, example-model-2" } } }]' | superglass apply my-factory.superglass.json -
 ```
 
 `superglass factory` then says the kept names on a line of their own under the shape, each in quotes, and
@@ -718,20 +718,20 @@ $ superglass apply checkout ops.json --json
 With no server: a diagram built from nothing in a file, then exported.
 
 ```bash
-superglass new "Software factory" --file factory.arch3d.json
-superglass add-layer factory.arch3d.json People --above "Layer 1"
-superglass add-layer factory.arch3d.json Tools --bottom
-superglass add-shape factory.arch3d.json --concept developer --label Dev --layer People
-superglass add-shape factory.arch3d.json --concept orchestrator --label Planner
-superglass add-shape factory.arch3d.json --concept claude-code --label "Coding agent"
-superglass add-shape factory.arch3d.json --concept bedrock --layer Tools
-superglass connect factory.arch3d.json Dev Planner --label asks
-superglass connect factory.arch3d.json Planner "Coding agent" --label "hands out"
-superglass connect factory.arch3d.json "Coding agent" Bedrock --dashed
-superglass layout factory.arch3d.json
-superglass outline factory.arch3d.json
-superglass export factory.arch3d.json --out factory.svg
-superglass export factory.arch3d.json --out factory.pptx
+superglass new "Software factory" --file factory.superglass.json
+superglass add-layer factory.superglass.json People --above "Layer 1"
+superglass add-layer factory.superglass.json Tools --bottom
+superglass add-shape factory.superglass.json --concept developer --label Dev --layer People
+superglass add-shape factory.superglass.json --concept orchestrator --label Planner
+superglass add-shape factory.superglass.json --concept claude-code --label "Coding agent"
+superglass add-shape factory.superglass.json --concept bedrock --layer Tools
+superglass connect factory.superglass.json Dev Planner --label asks
+superglass connect factory.superglass.json Planner "Coding agent" --label "hands out"
+superglass connect factory.superglass.json "Coding agent" Bedrock --dashed
+superglass layout factory.superglass.json
+superglass outline factory.superglass.json
+superglass export factory.superglass.json --out factory.svg
+superglass export factory.superglass.json --out factory.pptx
 ```
 
 With a server: the same by id, in one batch, and a picture to look at.
@@ -822,7 +822,7 @@ you connect to it like to any other. Exports hold the photo whole.
 
 The bounds: a file is at most 32 MB, a picture at most 4096 px on a side and 8 MB, a workspace's store 2 GB
 (`superglass serve --max-files <MB>`, or `ARCH3D_MAX_FILES`), and a server takes 60 uploads a minute from one client.
-A diagram that is a file of its own (`--diagram ./drawing.arch3d.json`, no workspace) keeps the bytes inside
+A diagram that is a file of its own (`--diagram ./drawing.superglass.json`, no workspace) keeps the bytes inside
 itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card would carry: what follows
 the last slash, without control characters, at most 120 characters.
 

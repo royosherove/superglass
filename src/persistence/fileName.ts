@@ -79,7 +79,7 @@ const ENDING_IN_NAME = new RegExp(`(?:${[...fileEndsRead('drawing'), '.json'].ma
 
 /**
  * The file name a diagram is saved under: its own name made safe for any file system, plus the extension.
- * "Payments: v2/draft" becomes "Payments v2 draft.arch3d.json". The extension is the one of the file that the
+ * "Payments: v2/draft" becomes "Payments v2 draft.superglass.json". The extension is the one of the file that the
  * diagram is known to live in, so that one file is kept for a diagram whatever ending that file has, and the
  * ending of a newly saved diagram where it lives in no file or in one whose name is no saved diagram's.
  *

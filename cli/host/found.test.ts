@@ -167,7 +167,7 @@ describe('the one resolver: a command that is given no address finds the app "st
 
   it('gives "open" the address of a file, or of a diagram of --dir, on the app that shows its folder: never the line that starts a second server', async () => {
     const address = `${own.url}/?doc=of-the-project`
-    expect((await arch3d(root, ['open', './diagrams/of-the-project.arch3d.json', '--print'], { cwd: project })).out).toBe(address)
+    expect((await arch3d(root, ['open', './diagrams/of-the-project.superglass.json', '--print'], { cwd: project })).out).toBe(address)
     expect((await arch3d(root, ['open', 'of-the-project', '--print', '--dir', './diagrams'], { cwd: project })).out).toBe(address)
   })
 
@@ -192,7 +192,7 @@ describe('the one resolver: a command that is given no address finds the app "st
 
   it('has its port in the line "start" gives of a folder with diagrams of its own: typed as printed, the app comes back where it stood', async () => {
     const ran = await arch3d(root, ['start'], { cwd: path.join(root, 'bare') })
-    await writeFile(path.join(root, 'bare', 'diagrams', 'one.arch3d.json'), '{}')
+    await writeFile(path.join(root, 'bare', 'diagrams', 'one.superglass.json'), '{}')
     const again = await arch3d(root, ['start'], { cwd: path.join(root, 'bare') })
     expect(ran.out).not.toContain('of its own')
     expect(again.out.split('\n')).toContain(startWords.ownDiagrams(1, false, stopIt, ` --port ${server.port}`))

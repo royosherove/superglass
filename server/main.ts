@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { runningAt } from '../src/api/runningAt.mjs'
 import { setTwiceSaid, variableWritten } from '../src/api/variables.mjs'
-import { NAME, TECH } from '../src/name.mjs'
+import { NAME } from '../src/name.mjs'
 import { DEFAULT_HOST, DEFAULT_MAX_BODY, DEFAULT_PORT, startServer } from './app'
 
 /**
@@ -15,7 +15,7 @@ Usage: node dist-server/server.js [options]
 
   -p, --port <number>   port to listen on (default ${DEFAULT_PORT}, or ${variableWritten('PORT')}; 0 picks a free one)
       --host <address>  address to listen on (default ${DEFAULT_HOST})
-  -d, --dir <folder>    workspace folder of ${TECH.drawing.written} files (default ./diagrams, or ${variableWritten('DIR')})
+  -d, --dir <folder>    workspace folder of diagram files (default ./diagrams, or ${variableWritten('DIR')})
       --app <folder>    built web app to serve (default: dist next to the server)
       --max-body <MB>   largest request body, in megabytes (default ${DEFAULT_MAX_BODY / 1024 / 1024})
       --max-files <MB>  how much the workspace's store of files may hold, in megabytes (default 2048, or ${variableWritten('MAX_FILES')})

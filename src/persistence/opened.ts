@@ -26,7 +26,7 @@ export interface Opened {
   id: ID
   name: string
   lives: 'file' | 'workspace'
-  /** The file's name ("Checkout.arch3d.json"), or the diagram's name in the workspace ("checkout"). */
+  /** The file's name ("Checkout.superglass.json"), or the diagram's name in the workspace ("checkout"). */
   place: string
   /** When it was opened, or saved there, last (milliseconds since 1970). */
   at: number

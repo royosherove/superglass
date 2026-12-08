@@ -30,12 +30,12 @@ afterAll(async () => {
 
 describe('the hint after "new --file"', () => {
   it('names the file where its name is said as it is typed', async () => {
-    expect((await made('./orders.arch3d.json')).at(-1)).toBe(`Add to it with, for example: ${commandName()} add-shape "orders.arch3d.json" --concept service --label Orders`)
+    expect((await made('./orders.superglass.json')).at(-1)).toBe(`Add to it with, for example: ${commandName()} add-shape "orders.superglass.json" --concept service --label Orders`)
   })
 
   it('says the command without the name where the name is said with a mark written out', async () => {
-    const lines = await made(`./n${String.fromCharCode(27)}[2J x.arch3d.json`)
-    expect(lines[0]).toContain('Created "n\\u001b[2J x.arch3d.json"')
+    const lines = await made(`./n${String.fromCharCode(27)}[2J x.superglass.json`)
+    expect(lines[0]).toContain('Created "n\\u001b[2J x.superglass.json"')
     expect(lines.at(-1)).toBe(`Add to it with, for example: ${commandName()} add-shape <the file> --concept service --label Orders`)
   })
 })

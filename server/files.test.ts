@@ -191,7 +191,7 @@ describe('a stored file is never served so that a browser runs it', () => {
 
 describe('asking for a file', () => {
   it.each([
-    ['a path', '..%2F..%2Fdemo.arch3d.json'],
+    ['a path', '..%2F..%2Fdemo.superglass.json'],
     ['63 characters', 'a'.repeat(63)],
     ['capital letters', 'A'.repeat(64)],
   ])('refuses a hash that is %s', async (_what, hash) => {

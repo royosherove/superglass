@@ -126,7 +126,7 @@ describe('“Open diagram”', () => {
   })
 
   /** A diagram in a file on the disk, as “Save” writes one. */
-  const onDisk = (name: string) => diskFile(`${name}.arch3d.json`, serializeDocument(diagram(name)))
+  const onDisk = (name: string) => diskFile(`${name}.superglass.json`, serializeDocument(diagram(name)))
 
   /** Runs the command, and the person picks `file` in the dialog. */
   const pick = async (file: ReturnType<typeof onDisk>): Promise<void> => {
@@ -140,7 +140,7 @@ describe('“Open diagram”', () => {
     toasts.clear()
     await pick(onDisk('From a file'))
     expect(tabNames()).toEqual(['Plan', 'From a file*'])
-    expect(toasts.messages()).toEqual(['Opened “From a file.arch3d.json”.'])
+    expect(toasts.messages()).toEqual(['Opened “From a file.superglass.json”.'])
   })
 
   it('goes to the tab of a file that is open already: no second tab of it is made', async () => {
@@ -166,7 +166,7 @@ describe('“Open diagram”', () => {
     toasts.clear()
     await pick(onDisk('From a file'))
     expect(tabNames()).toEqual(['From a file*'])
-    expect(toasts.messages()).toEqual(['Opened “From a file.arch3d.json”.'])
+    expect(toasts.messages()).toEqual(['Opened “From a file.superglass.json”.'])
   })
 
   it(`lands in front where ${MAX_TABS} tabs are open, and says why after its own message`, async () => {
@@ -177,7 +177,7 @@ describe('“Open diagram”', () => {
     await pick(onDisk('From a file'))
     expect(useDocTabs.getState().strip.tabs).toHaveLength(MAX_TABS)
     expect(tabNames()[0]).toBe('From a file*')
-    expect(toasts.messages()).toEqual(['Opened “From a file.arch3d.json”.', `${EVERY_TAB_TAKEN} The one that was there is kept: File, Reopen previous.`])
+    expect(toasts.messages()).toEqual(['Opened “From a file.superglass.json”.', `${EVERY_TAB_TAKEN} The one that was there is kept: File, Reopen previous.`])
   })
 
   it('still runs from a text field, and leaves no word behind where the dialog is closed with no file', async () => {

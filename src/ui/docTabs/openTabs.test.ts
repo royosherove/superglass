@@ -75,13 +75,13 @@ describe('an opening the keeper hears', () => {
 
   it('keeps for the tab that left its file, its selection, its layer and flat or 3D: a direct `setDocument` over a changed diagram', () => {
     const mine = openChanged('Mine')
-    rememberFile(handle('mine.arch3d.json'), mine.id)
+    rememberFile(handle('mine.superglass.json'), mine.id)
     useUI.setState({ selection: { nodeIds: ['n_api'], edgeIds: ['e_reads'] }, viewMode: '2d', activeLayerId: mine.layers[0].id, pinnedLayerId: mine.layers[0].id })
     camera.pose = POSE
     open(diagram('Example'))
     const kept = useDocTabs.getState().kept[keyOf('Mine')]
-    expect(kept.file?.name).toBe('mine.arch3d.json')
-    expect(kept.fileName).toBe('mine.arch3d.json')
+    expect(kept.file?.name).toBe('mine.superglass.json')
+    expect(kept.fileName).toBe('mine.superglass.json')
     expect(kept.selection).toEqual({ nodeIds: ['n_api'], edgeIds: ['e_reads'] })
     expect(kept.view).toMatchObject({ id: mine.id, mode: '2d', layer: mine.layers[0].id, pinned: true, pose: POSE })
     expect(kept.past).toHaveLength(1)
@@ -191,7 +191,7 @@ describe('a switch to a kept tab', () => {
 
   it('gives back the file, so that Save goes on saving in place, and the other tab has none', async () => {
     const mine = openChanged('Mine')
-    const file = handle('mine.arch3d.json')
+    const file = handle('mine.superglass.json')
     rememberFile(file, mine.id)
     const example = open(diagram('Example'))
     expect(fileOf(example.id)).toBeNull()

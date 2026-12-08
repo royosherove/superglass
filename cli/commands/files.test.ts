@@ -103,7 +103,7 @@ describe.each([
     const ran = await files('add', './photo.png', '--diagram', id, '--label', 'Team photo', '--json', ...where())
     expect(ran.code).toBe(EXIT.ok)
     expect(ran.json()).toMatchObject({ hash: HASH, type: 'image/png', id, results: [{ op: 'addShape' }] })
-    const saved = JSON.parse(await readFile(path.join(dir(), `${id}.arch3d.json`), 'utf8'))
+    const saved = JSON.parse(await readFile(path.join(dir(), `${id}.superglass.json`), 'utf8'))
     expect(saved.files).toEqual({ f1: { name: 'photo.png', type: 'image/png', bytes: PNG.length, hash: HASH } })
     expect(Object.values(saved.nodes)).toMatchObject([{ kind: 'image', label: 'Team photo', file: 'f1' }])
   })
@@ -111,7 +111,7 @@ describe.each([
   it('uses the same entry for the same file added again, and names the shape after the file', async () => {
     const ran = await files('add', './photo.png', '--diagram', id, ...where())
     expect(ran.out).toContain(`Already here: "photo.png", image/png, 17 bytes (17 bytes)\n${HASH}`)
-    const saved = JSON.parse(await readFile(path.join(dir(), `${id}.arch3d.json`), 'utf8'))
+    const saved = JSON.parse(await readFile(path.join(dir(), `${id}.superglass.json`), 'utf8'))
     expect(Object.keys(saved.files)).toEqual(['f1'])
     expect(Object.values(saved.nodes).map((node) => [(node as { label: string }).label, (node as { file: string }).file])).toEqual([['Team photo', 'f1'], ['photo.png', 'f1']])
   })
@@ -119,7 +119,7 @@ describe.each([
 
 describe('superglass files add --diagram with a diagram that is a file of its own', () => {
   it('keeps the bytes inside the diagram, with their true type, and stores nothing', async () => {
-    const alone = path.join(root, 'alone.arch3d.json')
+    const alone = path.join(root, 'alone.superglass.json')
     expect(await run(['new', 'Alone', '--file', alone], quiet())).toBe(EXIT.ok)
     const ran = await files('add', './photo.png', '--diagram', alone)
     expect(ran.code).toBe(EXIT.ok)
@@ -129,7 +129,7 @@ describe('superglass files add --diagram with a diagram that is a file of its ow
   })
 
   it('refuses a file over 2 MB with the sentence that names the bound', async () => {
-    const alone = path.join(root, 'alone.arch3d.json')
+    const alone = path.join(root, 'alone.superglass.json')
     const large = path.join(root, 'spec.pdf')
     await writeFile(large, Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(3 * 1024 * 1024)]))
     const ran = await files('add', large, '--diagram', alone)
@@ -155,7 +155,7 @@ describe('superglass files add --diagram: a picture by its path', () => {
     expect(await run(['new', 'proportions', '--server', running.url], quiet())).toBe(EXIT.ok)
     const ran = await files('add', './wide.png', '--diagram', 'proportions', '--server', running.url)
     expect(ran.code).toBe(EXIT.ok)
-    const saved = JSON.parse(await readFile(path.join(root, 'served', 'proportions.arch3d.json'), 'utf8'))
+    const saved = JSON.parse(await readFile(path.join(root, 'served', 'proportions.superglass.json'), 'utf8'))
     expect(Object.values(saved.nodes)).toMatchObject([{ kind: 'image', size: { width: 320, depth: 160 } }])
   })
 

@@ -41,7 +41,7 @@ export function safeFileName(name: string, fallback = 'Untitled diagram'): strin
   return base
 }
 
-/** `<safe diagram name>.<extension>`; the extension may be compound, e.g. `arch3d.json`. */
+/** `<safe diagram name>.<extension>`; the extension may be compound, e.g. `superglass.json`. */
 export function exportFileName(name: string, extension: string): string {
   return `${safeFileName(name)}.${extension.replace(/^\.+/, '')}`
 }

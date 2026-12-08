@@ -38,7 +38,7 @@ interface PickerHost {
 export interface FileSort {
   /** Lets the browser reopen the dialogs in the folder used last time for this sort of file. */
   id: string
-  // Only the last extension is named: compound ones (".arch3d.json") are not accepted by every browser version.
+  // Only the last extension is named: compound ones (".superglass.json") are not accepted by every browser version.
   types: PickerFileType[]
   /** What a plain file input takes. */
   accept: string

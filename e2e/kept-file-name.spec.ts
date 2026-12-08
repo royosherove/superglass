@@ -7,9 +7,9 @@ test.use({ viewport: { width: 1280, height: 720 } })
  * A file's name as a stranger may choose it: a sentence of its own, a mark that turns the direction of the words
  * after it, a separator of lines, and more letters than a sentence says of one file.
  */
-const NAME = `Plan.arch3d.json. A sentence of its own${String.fromCharCode(0x202e, 0x2028)}${'a'.repeat(70)}.arch3d.json`
+const NAME = `Plan.superglass.json. A sentence of its own${String.fromCharCode(0x202e, 0x2028)}${'a'.repeat(70)}.superglass.json`
 /** That name as a sentence says the one file that it names: on one line, 80 characters of it, between marks. */
-const SAID = `“Plan.arch3d.json. A sentence of its own ${'a'.repeat(39)}…”`
+const SAID = `“Plan.superglass.json. A sentence of its own ${'a'.repeat(35)}…”`
 
 /** Lets a file of that name go on the stage, holding the drawing that is open under another id: it is opened. */
 async function openSuchAFile(page: import('@playwright/test').Page): Promise<void> {

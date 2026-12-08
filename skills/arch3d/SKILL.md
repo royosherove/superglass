@@ -1,6 +1,6 @@
 ---
 name: arch3d
-description: Draw, update, read and export software-architecture, workflow and AI-software-factory diagrams with a locally running Superglass (a diagram app with a 3D mode, where layers stack in space). Use when the user asks for an architecture or system diagram, a data-flow or agent-workflow drawing, a picture of a software factory, wants a Superglass diagram (.arch3d.json) read, changed or tidied, wants a factory design run as a scenario and measured (lead time, cost, where work waits), or wants one exported to PowerPoint, PDF, SVG, PNG, video or a 3D model.
+description: Draw, update, read and export software-architecture, workflow and AI-software-factory diagrams with a locally running Superglass (a diagram app with a 3D mode, where layers stack in space). Use when the user asks for an architecture or system diagram, a data-flow or agent-workflow drawing, a picture of a software factory, wants a Superglass diagram (.superglass.json or .arch3d.json) read, changed or tidied, wants a factory design run as a scenario and measured (lead time, cost, where work waits), or wants one exported to PowerPoint, PDF, SVG, PNG, video or a 3D model.
 ---
 
 # Superglass
@@ -172,7 +172,7 @@ Kinds (16): `roundedBox` `box` `diamond` `ellipse` `hexagon` `parallelogram` `cl
 | --- | --- | --- |
 | `svg` | the flat diagram as vector artwork with real text | nothing |
 | `pptx` | an editable deck: the whole diagram, a slide per layer, a section per sub-diagram | nothing |
-| `json` | the `.arch3d.json` document | nothing |
+| `json` | the `.superglass.json` document | nothing |
 | `png` `jpeg` `webp` | a picture of the 3D view, or of the flat view with `--view 2d` | built app + Chromium |
 | `pdf` | pages: the 3D picture, the whole diagram, a page per layer | built app + Chromium |
 | `gif` `mp4` `webm` | a clip of the data flow and a camera move | built app + Chromium |

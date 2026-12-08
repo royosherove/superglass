@@ -374,7 +374,7 @@ describe('the keys of presenting: three seconds from when they are drawn (the sp
 
 describe('forgotten: what the store must let go of', () => {
   it('is every message that is leaving the screen while the store still holds it', () => {
-    const a = toast(1, 'Downloaded Checkout.arch3d.json.', 'success')
+    const a = toast(1, 'Downloaded Checkout.superglass.json.', 'success')
     const b = toast(2, 'Copied.', 'success')
     const list = takeIn([], [a, b], [a, b], 0)
     expect(forgotten(list, [a, b])).toEqual([])

@@ -6,7 +6,7 @@ import { runMcpServer } from '../../mcp/run'
 import { startServer } from '../../server'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
 import { setTwiceSaid, variableValue, variableWritten } from '../../src/api/variables.mjs'
-import { NAME, TECH } from '../../src/name.mjs'
+import { NAME } from '../../src/name.mjs'
 import { asTyped, flag, number, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
@@ -104,7 +104,7 @@ const serveCommand: Command = {
   summary: 'start the local server: the app for people, the API for programs',
   usage: `${NAME.command} serve [--dir <folder>] [--port <n>] [--open] [--background] [options]`,
   help: `Starts ${NAME.display} on this machine. One address serves both the app (open it in a browser, and open a diagram at
-/?doc=<id> to watch it change) and the API under /api (docs/api.md). Diagrams are ${TECH.drawing.written} files in the
+/?doc=<id> to watch it change) and the API under /api (docs/api.md). Diagrams are JSON files in the
 workspace folder. Runs until interrupted (Ctrl+C), unless --background is given.
 
 When ${NAME.withArticle} server is already running on the port and serves the same folder, this says so and exits with 0.

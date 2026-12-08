@@ -54,7 +54,7 @@ async function folder(name: string): Promise<string> {
 }
 
 describe('fixing a diagram step by step, without writing JSON', () => {
-  const file = (): string => path.join(root, 'loop.arch3d.json')
+  const file = (): string => path.join(root, 'loop.superglass.json')
   const read = async () => parseDocument(JSON.parse((await arch3d(['show', file()])).out)).doc
 
   it('names a layer, routes a connector by its sides, explodes a shape and changes a connector', async () => {
@@ -96,7 +96,7 @@ describe('fixing a diagram step by step, without writing JSON', () => {
   })
 
   it('checks in words, with an exit code a script can stop on', async () => {
-    const clean = path.join(root, 'clean.arch3d.json')
+    const clean = path.join(root, 'clean.superglass.json')
     await arch3d(['new', 'Clean', '--file', clean])
     await arch3d(['add-shape', clean, '--kind', 'roundedBox', '--label', 'A', '--at', '0,0'])
     await arch3d(['add-shape', clean, '--kind', 'roundedBox', '--label', 'B', '--at', '400,0'])
@@ -111,7 +111,7 @@ describe('fixing a diagram step by step, without writing JSON', () => {
   })
 
   it('tries a layout without changing anything, leaves a tidy diagram alone, and takes a change back', async () => {
-    const tidy = path.join(root, 'tidy.arch3d.json')
+    const tidy = path.join(root, 'tidy.superglass.json')
     await arch3d(['new', 'Tidy', '--file', tidy])
     await arch3d(['add-shape', tidy, '--kind', 'roundedBox', '--label', 'A', '--at', '0,0'])
     await arch3d(['add-shape', tidy, '--kind', 'roundedBox', '--label', 'B', '--at', '0,400'])
@@ -154,7 +154,7 @@ describe('which workspace a command uses', () => {
     const chosen = await folder('chosen')
     expect((await arch3d(['new', 'A', '--dir', chosen])).err).toBe('')
     expect((await arch3d(['list'], { env: { ARCH3D_DIR: chosen } })).err).toBe('')
-    expect((await arch3d(['outline', path.join(chosen, 'a.arch3d.json')])).err).toBe('')
+    expect((await arch3d(['outline', path.join(chosen, 'a.superglass.json')])).err).toBe('')
   })
 
   it('names the agent session whose server it is leaving alone', async () => {

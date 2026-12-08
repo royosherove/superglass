@@ -9,7 +9,7 @@ import type { ArchDocument, NodeItem } from './types'
  * opens the diagram inside it. Pure: whoever knows the workspace's diagrams hands them in.
  *
  * The place is one string, in one of two forms. A path relative to the workspace's folder, where the diagrams
- * lie: `payments.arch3d.json`. Or the address of a diagram on the web, which begins `https://` and is kept as
+ * lie: `payments.superglass.json`. Or the address of a diagram on the web, which begins `https://` and is kept as
  * `readLinkAddress` spells it (./linkAddress.ts). What kind of place a string is, is read by `placeOfLink` and
  * nowhere else.
  *

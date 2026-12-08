@@ -41,7 +41,7 @@ function pasted(sentence: string, after: string, before?: string): string {
 
 /** Every line to copy that names a text of someone else: how the line is made of the text, and what the program is then handed. */
 const LINES: ReadonlyArray<readonly [what: string, line: (text: string) => string, handed: (text: string) => string[]]> = [
-  ['a scenario to run, by its name', (name) => pasted(runItWith('F.arch3d.json', name), 'Run it with: '), (name) => ['run', 'F.arch3d.json', name]],
+  ['a scenario to run, by its name', (name) => pasted(runItWith('F.superglass.json', name), 'Run it with: '), (name) => ['run', 'F.superglass.json', name]],
   ['a scenario to run, by its diagram', (diagram) => pasted(runItWith(diagram, 'N'), 'Run it with: '), (diagram) => ['run', diagram, 'N']],
   ['a new file to add a shape to', (file) => pasted(addToItWith(file), 'for example: '), (file) => ['add-shape', file, '--concept', 'service', '--label', 'Orders']],
   ['a folder to serve', serveItWith, (folder) => ['serve', '--dir', folder, '--background']],
@@ -96,7 +96,7 @@ describe('a text in a line to copy', () => {
 
 describe('each line to copy of the command line', () => {
   it('names a typed file, folder or diagram between double marks where a shell hands it on as it is, however long a path it is', () => {
-    const deep = `/work/${'d'.repeat(200)}/my flows/orders.arch3d.json`
+    const deep = `/work/${'d'.repeat(200)}/my flows/orders.superglass.json`
     expect(runItWith(deep, 'A day')).toBe(`Run it with: ${commandName()} run "${deep}" "A day"`)
     expect(addToItWith(deep)).toBe(`Add to it with, for example: ${commandName()} add-shape "${deep}" --concept service --label Orders`)
     expect(serveItWith(deep)).toBe(`${commandName()} serve --dir "${deep}" --background`)
@@ -120,7 +120,7 @@ describe('each line to copy of the command line', () => {
   it('says a place in words that hold no mark a shell waits to see closed: no apostrophe, no double mark, no backquote', () => {
     const lines = [runItWith('$(x)', '$(x)'), addToItWith('$(x)'), serveItWith('$(x)'), factoryOfIt('$(x)'), serveBesideWith('$(x)'), openItWith('$(x)')]
     for (const line of lines) expect(line.slice(line.indexOf(commandName())), line).not.toMatch(/['"`]/)
-    expect(runItWith('F.arch3d.json', '$(x)')).toBe(`Run it with: ${commandName()} run "F.arch3d.json" <the name of the scenario>`)
+    expect(runItWith('F.superglass.json', '$(x)')).toBe(`Run it with: ${commandName()} run "F.superglass.json" <the name of the scenario>`)
   })
 })
 

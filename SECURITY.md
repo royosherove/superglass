@@ -141,7 +141,7 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 
 | What | What it holds |
 | --- | --- |
-| `<id>.arch3d.json` | One diagram a file. This is your work. |
+| `<id>.superglass.json` | One diagram a file. This is your work. |
 | `.history/` | The last 50 states of each diagram. |
 | `.chats/` | What was said in each chat with the agent, as it was typed. The folder is your user's alone (mode `0700`, each file `0600`). A key pasted into a chat stays in its file until the chat is deleted. |
 | `.linked/` | The copies of the linked diagrams you downloaded: each a diagram as the validator understood it, under the SHA-256 of its address, and a small file with its host, the time, the body's weight and SHA-256, the copy's SHA-256 and what the host said of the file's version (its entity tag, a text of the host's choosing in a fixed shape, and its date of change), never the address. After a check found a change, the changed file lies beside the copy until you take it, and after an update the copy from before it; the small file says the same of each. While a file is written or moved it has a temporary name (`.<name>.<12 hex>.tmp`); one is left there only where a step failed and could not be undone, where the server was stopped in the middle of it, or where an update found a file in the place of the previous copy that the small file does not name: that file is moved aside, never removed. 200 addresses and 500 MB at the most. Where Superglass made the folder it is your user's alone (mode `0700`); one that came with the workspace keeps its own modes and is not kept out of git. Each file Superglass writes there is `0600`. An agent that works in the workspace folder can read it. |

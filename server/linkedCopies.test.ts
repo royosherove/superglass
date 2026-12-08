@@ -43,7 +43,7 @@ vi.mock('node:fs', async (importOriginal) => {
   }
 })
 
-const FLOW = { address: 'https://diagrams.example/team/private-plans/flow.arch3d.json?token=abc', host: 'diagrams.example' }
+const FLOW = { address: 'https://diagrams.example/team/private-plans/flow.superglass.json?token=abc', host: 'diagrams.example' }
 const HASH = sha256Of(FLOW.address)
 const WRITTEN = serializeDocument(createDocument('Linked flow'), { compact: true })
 const FACTS: CopyFacts = { fetched: '2026-12-05T16:12:00.000Z', bytes: 1234, sha256: 'a'.repeat(64), etag: '"v7"', lastModified: 'Sat, 05 Dec 2026 10:00:00 GMT' }

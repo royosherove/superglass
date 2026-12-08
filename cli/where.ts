@@ -174,7 +174,7 @@ function isNotFound(error: unknown): boolean {
  * What was written is tried as the id a diagram of that name is given (ids are lower case, with dashes), and
  * then exactly as written, which is how a file that was dropped into the folder under another name is reached.
  * The id-shaped form goes first because on a file system that ignores case `Checkout` would otherwise open
- * `checkout.arch3d.json` under a second id. The id that worked is used from then on.
+ * `checkout.superglass.json` under a second id. The id that worked is used from then on.
  */
 export function forgivingId(written: string): { current: () => string; run: <T>(action: (id: string) => Promise<T>) => Promise<T> } {
   // Something that already has the shape of an id is an id, and nothing else is tried. Neither is a name with

@@ -27,7 +27,7 @@ vi.mock('../agent/agent', () => ({ mayAskServer: vi.fn(() => true) }))
  * never taken by itself.
  */
 
-const ASKED = { address: 'https://diagrams.example/team/payments.arch3d.json', host: 'diagrams.example' }
+const ASKED = { address: 'https://diagrams.example/team/payments.superglass.json', host: 'diagrams.example' }
 const NOW = new Date(2026, 11, 5, 14, 30)
 const AT_1402 = new Date(2026, 11, 5, 14, 2).toISOString()
 const AT_1420 = new Date(2026, 11, 5, 14, 20).toISOString()

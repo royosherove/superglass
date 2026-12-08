@@ -5,6 +5,7 @@ import { headKind, sayFigures } from '../../../factory/traces'
 import { drawing, sample } from '../../../factory/traces/testkit'
 import type { FactoryRun } from '../../../model/types'
 import { DocumentError, serializeRun } from '../../../model/validate'
+import { TECH } from '../../../name.mjs'
 import { openDocumentFromFile } from '../../../persistence/files'
 import { notOpened } from '../../../persistence/notify'
 import { useDoc } from '../../../store/docStore'
@@ -201,7 +202,7 @@ describe('a recorded run saved from Superglass, opened again', () => {
 describe('Mod+O on a file that is no diagram', () => {
   const notADiagram = new DocumentError('not a diagram', 'not-a-diagram')
   const notJson = new DocumentError('not JSON', 'not-json')
-  const INSTEAD = 'Open a file saved from Superglass (its name ends in .arch3d.json).'
+  const INSTEAD = `Open a file saved from Superglass (its name ends in ${TECH.drawing.read.join(' or ')}).`
   const DOOR = 'To open it as a recorded run: File, Open a recorded run.'
 
   it('in AI factory, a file of JSON lines is told the way to open it as a recorded run; Basic is told what it always was', () => {
@@ -225,7 +226,7 @@ describe('Mod+O on a file that is no diagram', () => {
     expect(notOpened({ name: 'notes.json' }, notADiagram, `{"notes":"${' '.repeat(1024)}", "resourceSpans": []}`)).toBe(`“notes.json” is not a Superglass diagram. ${INSTEAD}`)
     // A file that is empty, a picture and a damaged diagram keep their own sentences, whatever the head says.
     expect(notOpened({ name: 'photo.png' }, notADiagram, head)).not.toContain('recorded run')
-    expect(notOpened({ name: 'cut.arch3d.json' }, new DocumentError('damaged', 'damaged'), head)).not.toContain('recorded run')
+    expect(notOpened({ name: 'cut.superglass.json' }, new DocumentError('damaged', 'damaged'), head)).not.toContain('recorded run')
     // Basic has no such row: every sentence there is as it was.
     useUI.setState({ appMode: 'basic' })
     expect(notOpened({ name: 'agent.otlp.json' }, notADiagram, head)).toBe(`“agent.otlp.json” is not a Superglass diagram. ${INSTEAD}`)
@@ -234,7 +235,7 @@ describe('Mod+O on a file that is no diagram', () => {
   it('with no head handed in, a file whose name does not say what it is, is told what it always was: other JSON, a text, a picture, a diagram’s own name', () => {
     expect(notOpened({ name: 'agent.otlp.json' }, notADiagram)).toBe(`“agent.otlp.json” is not a Superglass diagram. ${INSTEAD}`)
     expect(notOpened({ name: 'package.json' }, notADiagram)).toBe(`“package.json” is not a Superglass diagram. ${INSTEAD}`)
-    for (const name of ['notes.txt', 'copy.arch3d.json', 'picture.png']) expect(notOpened({ name }, notADiagram)).not.toContain('recorded run')
+    for (const name of ['notes.txt', 'copy.superglass.json', 'picture.png']) expect(notOpened({ name }, notADiagram)).not.toContain('recorded run')
   })
 
   it('a recorded run saved from Superglass is told the way to its door too: the head of such a file says what it is; a simulated run saved from Superglass is not sent to a door that does not open one', () => {
@@ -258,7 +259,7 @@ describe('Mod+O on a file that is no diagram', () => {
     expect(notOpened({ name }, notADiagram, `{"format":"arch3d-run","notes":"${' '.repeat(1024)}","source":"recorded"}`)).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)
     // An empty file, a picture and a damaged diagram keep their own sentences, whatever the head says.
     expect(notOpened({ name: 'photo.png' }, notADiagram, text.slice(0, 1024))).not.toContain('recorded run')
-    expect(notOpened({ name: 'cut.arch3d.json' }, new DocumentError('damaged', 'damaged'), text.slice(0, 1024))).not.toContain('recorded run')
+    expect(notOpened({ name: 'cut.superglass.json' }, new DocumentError('damaged', 'damaged'), text.slice(0, 1024))).not.toContain('recorded run')
     // Basic has no such row: every sentence there is as it was.
     useUI.setState({ appMode: 'basic' })
     expect(notOpened({ name }, notADiagram, text.slice(0, 1024))).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)

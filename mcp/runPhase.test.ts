@@ -25,7 +25,7 @@ async function run(args: Record<string, unknown>): Promise<{ isError: boolean; t
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-phase-'))
-  await writeFile(path.join(dir, 'three-phases.arch3d.json'), serializeDocument(phasesFixture()))
+  await writeFile(path.join(dir, 'three-phases.superglass.json'), serializeDocument(phasesFixture()))
   backend = new Backend({ dir, port: 0, env: {} })
   server = createMcpServer(backend, { launch: () => true })
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()

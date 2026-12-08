@@ -14,6 +14,10 @@
   variables (`ARCH3D_PORT` and its like), the skill's folder (`skills/arch3d`) and an agent's tools
   (`mcp__arch3d__<tool>`) stay as they are.
 - Files, folders and settings made under the earlier name are still read, and stay where they lie.
+- A new diagram's file ends `.superglass.json`. A file that ends `.arch3d.json` is listed, opened and saved
+  under its own name. Where a workspace holds one diagram under both endings, the app names both files and
+  changes neither until you rename one. A copy of the app made before the name changed lists `.arch3d.json`
+  files alone.
 - The workspace of `npx superglass start` is `superglass-diagrams` in your home. Where `arch3d-diagrams` is
   there and the new folder is not, `start` opens that one and makes no folder beside it; where both are
   there, it opens the new one and says how many diagrams the other holds. To rename the folder yourself:

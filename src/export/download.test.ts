@@ -41,7 +41,7 @@ describe('safeFileName', () => {
   })
 
   it('drops the extension of the file a diagram was opened from', () => {
-    expect(safeFileName('Orders.arch3d.json')).toBe('Orders')
+    expect(safeFileName('Orders.superglass.json')).toBe('Orders')
     expect(safeFileName('Orders.JSON')).toBe('Orders')
     expect(safeFileName('Orders.v2')).toBe('Orders.v2')
   })
@@ -72,7 +72,7 @@ describe('safeFileName', () => {
 describe('exportFileName', () => {
   it('adds the extension, simple or compound', () => {
     expect(exportFileName('Kitchen sink', 'png')).toBe('Kitchen sink.png')
-    expect(exportFileName('Kitchen sink', 'arch3d.json')).toBe('Kitchen sink.arch3d.json')
+    expect(exportFileName('Kitchen sink', 'superglass.json')).toBe('Kitchen sink.superglass.json')
     expect(exportFileName('Kitchen sink', '.glb')).toBe('Kitchen sink.glb')
   })
 
@@ -81,8 +81,8 @@ describe('exportFileName', () => {
   })
 
   it('does not double the extension of a diagram named after its file', () => {
-    expect(exportFileName('Orders.arch3d.json', 'arch3d.json')).toBe('Orders.arch3d.json')
-    expect(exportFileName('Orders.arch3d.json', 'png')).toBe('Orders.png')
+    expect(exportFileName('Orders.superglass.json', 'superglass.json')).toBe('Orders.superglass.json')
+    expect(exportFileName('Orders.superglass.json', 'png')).toBe('Orders.png')
   })
 })
 

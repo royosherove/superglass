@@ -60,7 +60,7 @@ describe('whether a tab holds nothing of a person\'s', () => {
       ['an undo step', () => useDoc.setState({ past: [doc] })],
       ['a redo step', () => useDoc.setState({ future: [doc] })],
       ['an unsaved change', () => useDoc.setState({ dirty: true })],
-      ['a file', () => useKeeping.setState({ fileName: 'Mine.arch3d.json' })],
+      ['a file', () => useKeeping.setState({ fileName: 'Mine.superglass.json' })],
       ['a workspace diagram', () => window.history.replaceState(null, '', '/?doc=abc')],
     ]
     if (useTraces) cases.push(['a recorded run in hand', () => useTraces.setState({ inHand: {} })])

@@ -129,7 +129,7 @@ describe('a trace file read by the command line itself, on a diagram read throug
   })
 
   it('the same answer for a diagram that is a file of its own', async () => {
-    const file = path.join(dir, 'support-desk.arch3d.json')
+    const file = path.join(dir, 'support-desk.superglass.json')
     const a = await imported('support-desk', path.join(traces, FIRST))
     const b = await imported(file, path.join(traces, FIRST), {})
     expect(b.text).toBe(a.text)
@@ -295,7 +295,7 @@ describe('superglass run --import, from the flags that were typed', () => {
   })
 
   it('every other flag of a run is refused with the flag that was typed, with the exit code of a refused request, and nothing is written', async () => {
-    const diagram = path.join(dir, 'support-desk.arch3d.json')
+    const diagram = path.join(dir, 'support-desk.superglass.json')
     const before = await readFile(diagram, 'utf8')
     const flags: Array<[string[], string]> = [
       [['--seed', '3'], '--seed'],
@@ -328,7 +328,7 @@ describe('superglass run --import, from the flags that were typed', () => {
   })
 
   it('a file that is no trace is refused in the reader\'s sentence, by its kind where that is known, and nothing of it is printed', async () => {
-    const diagram = path.join(dir, 'support-desk.arch3d.json')
+    const diagram = path.join(dir, 'support-desk.superglass.json')
     const asTrace = await arch3d(['run', 'support-desk', '--import', diagram, '--dir', dir])
     expect(asTrace.code).toBe(EXIT.refused)
     expect(asTrace.err).toContain('This is a Superglass diagram')

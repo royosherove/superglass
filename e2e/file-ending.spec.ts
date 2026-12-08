@@ -17,6 +17,9 @@ const ENDINGS = TECH.drawing.read
 const WRITTEN = TECH.drawing.written
 const OTHER = ENDINGS.find((end) => end !== WRITTEN) ?? WRITTEN
 
+/** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
+const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }
+
 /** The key under which the app keeps the facts of the drawing that it keeps by itself, its id among them (`AUTOSAVE_META_KEY` of src/persistence/storage.ts). */
 const KEPT_FACTS_UNDER = `${TECH.browserPrefix.written}autosave.meta.v1`
 
@@ -73,6 +76,13 @@ for (const [ui, shell] of [
       await expect.poll(() => onStage(page), { timeout: 60_000 }).toBe(dropped)
       expect(await saved(page)).toBe(`${dropped}${end}`)
     }
+    expect(errors).toEqual([])
+  })
+
+  test(`in ${ui} a file that is no diagram is told every ending under which a diagram’s file is read, today’s first`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
+    await openByKeys(page, 'package.json', '{ "name": "checkout", "version": "1.0.0" }')
+    await expect(page.locator(SAID[shell]).filter({ hasText: 'package.json' })).toContainText(`(its name ends in ${ENDINGS.join(' or ')}).`, { timeout: 60_000 })
     expect(errors).toEqual([])
   })
 }

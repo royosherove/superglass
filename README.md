@@ -10,7 +10,7 @@ To draw: [Run it](#run-it). To let agents draw with no window: [Let agents work 
 ## How it works
 
 A diagram is shapes and connectors on layers that stack in 3D. A small server on your own computer serves
-the page you draw in and keeps each diagram as one `.arch3d.json` file in one folder, the workspace:
+the page you draw in and keeps each diagram as one `.superglass.json` file in one folder, the workspace:
 `superglass-diagrams` in your home, or the folder that `start --dir` names. While the app runs, the command
 line, the MCP server and the HTTP API work on the same diagrams, and its page shows each of their changes as
 it is made.
@@ -78,7 +78,7 @@ superglass export checkout --out checkout.svg                     # export it: t
   in `./diagrams` of the current folder when no server runs: a folder that changes with an agent's shell.
   For one place, run the server with no window, `superglass start --no-open`: every command and the MCP
   server then work on its workspace, from any folder. `--dir <folder>` names another folder and a path
-  (`./checkout.arch3d.json`) one file: both are read and written directly, whether the app runs or not.
+  (`./checkout.superglass.json`) one file: both are read and written directly, whether the app runs or not.
 - **The MCP server.** `npx superglass mcp --config`, typed in this repository's folder, prints the entry for
   an MCP client's configuration (for Claude Code, `.mcp.json` in a project's folder). Its tools list,
   create, read, change, lay out, check and export diagrams and run them as factories; with Chromium added,

@@ -1165,7 +1165,7 @@ runs, on that person's own computer.
   catalogue, each concept by its id (`findConcept` in `src/api/conceptNamed.ts`). The operation `updateWhere`
   reads its rule so and hands its own three resolvers in as the strict lookups (`strictIn` in
   `src/api/ops.ts`), but for a rule that says `everywhere`.
-- `server/`: a local server (`superglass serve`) that keeps diagrams as `.arch3d.json` files in a workspace folder,
+- `server/`: a local server (`superglass serve`) that keeps diagrams as `.superglass.json` files in a workspace folder,
   serves the built web app, exposes a REST API over the workspace (list, read, create, apply ops, replace, delete,
   export) and pushes changes to open browser tabs (server-sent events), so a person can watch an agent draw.
   3D exports (PNG, video, GLB) run in headless Chromium through the app's own exporter.

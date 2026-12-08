@@ -10,8 +10,10 @@ import type { FileLike } from './dropFiles'
 const png = { name: 'logo.png', type: 'image/png' }
 const jpg = { name: 'photo.JPG', type: '' }
 const svg = { name: 'robot.svg', type: 'image/svg+xml' }
-const doc = { name: 'checkout.arch3d.json', type: 'application/json' }
+const doc = { name: 'checkout.superglass.json', type: 'application/json' }
 const pdf = { name: 'notes.pdf', type: 'application/pdf' }
+/** The ending of a drawing's file that is read and not written: only a file that is there can have it. */
+const OTHER = TECH.drawing.read.find((end) => end !== TECH.drawing.written) ?? TECH.drawing.written
 
 describe('classifyFile', () => {
   it('knows pictures by type or, failing that, by name', () => {
@@ -483,8 +485,8 @@ describe('a file that only its type or its name call a diagram, asked of its who
     expect(planDrop([own], { told: told([own, 'unknown']) }).document).toBe(own)
   })
 
-  it('a file under the ending of today’s word is not asked either, whatever its capitals', async () => {
-    const own = { name: `checkout${TECH.drawing.read[0]}`, type: 'application/json', size: 412 }
+  it('a file under the ending that is not written is not asked either, whatever its capitals', async () => {
+    const own = { name: `checkout${OTHER}`, type: 'application/json', size: 412 }
     const shouted = { ...own, name: own.name.toUpperCase() }
     const { asked, isNoDiagram } = asker(own, shouted)
     expect(await noDiagramsOf([own], { told: told([own, 'unknown']) }, isNoDiagram)).toEqual([])

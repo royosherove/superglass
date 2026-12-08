@@ -57,18 +57,18 @@ describe('keeping: where the diagram on the stage is kept', () => {
   })
 
   it('names the file as the place once it is saved, and says when there are changes since', () => {
-    const saved = keeping(facts({ hasFile: true, fileName: 'Checkout.arch3d.json' }))
+    const saved = keeping(facts({ hasFile: true, fileName: 'Checkout.superglass.json' }))
     expect(saved).toMatchObject({ place: 'file', tone: 'safe', label: 'Saved to a file' })
-    expect(saved.detail).toBe('Everything in this diagram is in “Checkout.arch3d.json”.')
+    expect(saved.detail).toBe('Everything in this diagram is in “Checkout.superglass.json”.')
     expect(keeping(facts({ hasFile: true })).detail).toBe('Everything in this diagram is in the file.')
 
-    const changed = keeping(facts({ hasFile: true, fileName: 'Checkout.arch3d.json', dirty: true }))
+    const changed = keeping(facts({ hasFile: true, fileName: 'Checkout.superglass.json', dirty: true }))
     expect(changed).toMatchObject({ place: 'browser', tone: 'quiet', label: 'Changes not in the file yet' })
-    expect(changed.detail).toContain('kept in this browser, but not in “Checkout.arch3d.json”')
+    expect(changed.detail).toContain('kept in this browser, but not in “Checkout.superglass.json”')
   })
 
   it('says the file’s name as a sentence says the one file that it names: on one line, cut, between marks', () => {
-    const fileName = strangersName('.arch3d.json')
+    const fileName = strangersName('.superglass.json')
     const saved = keeping(facts({ hasFile: true, fileName })).detail
     const changed = keeping(facts({ hasFile: true, fileName, dirty: true })).detail
     expect(saved).toBe(`Everything in this diagram is in ${STRANGERS_NAME_ALONE}.`)
@@ -163,12 +163,12 @@ describe('keeping: a practice drawing says what it is', () => {
     expect(keeping(facts({ browserCopy: 'practice' }))).toEqual(PRACTICE)
     expect(keeping(facts({ browserCopy: 'practice', dirty: true }))).toEqual(PRACTICE)
     // Changed since it was saved to a file: still a practice drawing, and still nobody's work.
-    expect(keeping(facts({ browserCopy: 'practice', dirty: true, hasFile: true, fileName: 'Practice.arch3d.json' }))).toEqual(PRACTICE)
+    expect(keeping(facts({ browserCopy: 'practice', dirty: true, hasFile: true, fileName: 'Practice.superglass.json' }))).toEqual(PRACTICE)
     expect(keeping(facts({ browserCopy: 'practice', restored: true }))).toEqual(PRACTICE)
   })
 
   it('names the file as the place once it is saved to one with nothing changed since, as for an example', () => {
-    const saved = facts({ hasFile: true, fileName: 'Practice.arch3d.json' })
+    const saved = facts({ hasFile: true, fileName: 'Practice.superglass.json' })
     expect(keeping({ ...saved, browserCopy: 'practice' })).toEqual(keeping({ ...saved, browserCopy: 'example' }))
     expect(keeping({ ...saved, browserCopy: 'practice' })).toMatchObject({ place: 'file', tone: 'safe', label: 'Saved to a file' })
   })

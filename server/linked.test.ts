@@ -53,7 +53,7 @@ vi.mock('./linkedCopies', async (importOriginal) => {
 })
 
 const HOUR = 60 * 60 * 1000
-const FLOW = 'https://diagrams.example/team/private-plans/flow.arch3d.json?token=abc'
+const FLOW = 'https://diagrams.example/team/private-plans/flow.superglass.json?token=abc'
 const DIAGRAM = serializeDocument(createDocument('Linked flow'))
 /** The names of the files that are kept of FLOW begin with this, and its copy reads so. */
 const HASH = sha256Of(FLOW)
@@ -146,7 +146,7 @@ const ownPage = (): Record<string, string> => ({ Host: new URL(base).host, Origi
 const fetchOf = (address: string): string => JSON.stringify({ address, do: 'fetch' })
 let addresses = 0
 /** An address that no case has asked for before: no copy of it is kept, so a fetch downloads it. */
-const another = (): string => `https://diagrams.example/another/flow-${(addresses += 1)}.arch3d.json`
+const another = (): string => `https://diagrams.example/another/flow-${(addresses += 1)}.superglass.json`
 /** The page asks for a linked diagram: for one that is not kept, unless the case names the address. */
 const ask = (address = another(), word = 'fetch'): Promise<Answered> => send(ownPage(), JSON.stringify({ address, do: word })).answered
 /** The names in the folder of the copies, but for the one that keeps git out. */
@@ -173,7 +173,7 @@ describe("POST /api/linked from the app's own page", () => {
     expect(body).toEqual({ address: FLOW, host: 'diagrams.example', card, document: JSON.parse(DIAGRAM) })
     expect(standIn.lookedUp).toEqual(['diagrams.example'])
     expect(standIn.dialled).toEqual([{ address: PUBLIC, family: 4 }])
-    expect(standIn.got.map((got) => got.path)).toEqual(['/team/private-plans/flow.arch3d.json?token=abc'])
+    expect(standIn.got.map((got) => got.path)).toEqual(['/team/private-plans/flow.superglass.json?token=abc'])
   })
 
   it('answers what the validator understood, never the bytes that came', async () => {
@@ -225,10 +225,10 @@ describe("POST /api/linked from the app's own page", () => {
   })
 
   it('follows no redirect: it answers the place the host names, and asks nothing of it', async () => {
-    standIn.answerWith((_asked, response) => response.writeHead(302, { location: 'https://other.example/flow.arch3d.json' }).end())
+    standIn.answerWith((_asked, response) => response.writeHead(302, { location: 'https://other.example/flow.superglass.json' }).end())
     const { status, body } = await ask()
     expect(status).toBe(502)
-    expect(body).toEqual({ error: 'The diagram is not at this address: the host names another place. Superglass asked nothing of that place.', code: 'sends-on', to: 'https://other.example/flow.arch3d.json' })
+    expect(body).toEqual({ error: 'The diagram is not at this address: the host names another place. Superglass asked nothing of that place.', code: 'sends-on', to: 'https://other.example/flow.superglass.json' })
     expect(standIn.lookedUp).toEqual(['diagrams.example'])
     expect(standIn.got).toHaveLength(1)
   })
@@ -665,7 +665,7 @@ describe('POST /api/linked checks a kept copy for changes when the page asks', (
     await keepFlow()
     serve(304)
     await check()
-    expect(standIn.got).toEqual([{ path: '/team/private-plans/flow.arch3d.json?token=abc', headers: { ...FIVE, 'if-none-match': '"v7"', 'if-modified-since': WHEN } }])
+    expect(standIn.got).toEqual([{ path: '/team/private-plans/flow.superglass.json?token=abc', headers: { ...FIVE, 'if-none-match': '"v7"', 'if-modified-since': WHEN } }])
     expect(standIn.lookedUp).toEqual(['diagrams.example'])
   })
 

@@ -65,7 +65,7 @@ Examples
   },
 }
 
-/** `software-factory.arch3d.json` → `Software factory` */
+/** `software-factory.superglass.json` → `Software factory` */
 export function nameFromFile(file: string): string {
   const base = fileStem(file)
     .replace(/[-_]+/g, ' ')
@@ -193,7 +193,7 @@ const showCommand: Command = {
   group: 'Diagrams',
   summary: 'print the document as JSON',
   usage: `${NAME.command} show <diagram> [options]`,
-  help: `Prints the whole document as JSON, as it is kept in its ${TECH.drawing.written} file: the main diagram at the top level
+  help: `Prints the whole document as JSON, as it is kept in its file: the main diagram at the top level
 and the diagrams inside shapes under "diagrams". A mark that no person sees is written as its JSON escape, which
 a parser reads as the same mark. For reading, "${NAME.command} outline" is far shorter.
 

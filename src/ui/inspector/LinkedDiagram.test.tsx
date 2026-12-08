@@ -63,7 +63,7 @@ describe('the section "Linked diagram"', () => {
 
   it('says "No diagram yet" of a shape with no link, and shows how a link is written', () => {
     expect(says()).toBe(NO_LINK_YET)
-    expect(field().placeholder).toBe('payments.arch3d.json')
+    expect(field().placeholder).toBe('payments.superglass.json')
   })
 
   it('offers the diagrams of the workspace by their names', () => {
@@ -73,9 +73,9 @@ describe('the section "Linked diagram"', () => {
   it('links the shape to the diagram that is chosen, in one undo step, and names it', () => {
     const before = undoSteps()
     choose(select(), 'Payments')
-    expect(sheet().linkedDiagram).toBe('payments.arch3d.json')
+    expect(sheet().linkedDiagram).toBe('payments.superglass.json')
     expect(undoSteps()).toBe(before + 1)
-    expect([says(), field().value]).toEqual(['Payments', 'payments.arch3d.json'])
+    expect([says(), field().value]).toEqual(['Payments', 'payments.superglass.json'])
   })
 
   it('shows as chosen the diagram that a link names under either ending', () => {
@@ -91,15 +91,15 @@ describe('the section "Linked diagram"', () => {
   })
 
   it('takes a typed path, and says "Not found" of one the workspace has no diagram for', () => {
-    enter(field(), 'gone.arch3d.json')
-    expect(sheet().linkedDiagram).toBe('gone.arch3d.json')
-    expect(says()).toBe('Not found: gone.arch3d.json')
+    enter(field(), 'gone.superglass.json')
+    expect(sheet().linkedDiagram).toBe('gone.superglass.json')
+    expect(says()).toBe('Not found: gone.superglass.json')
   })
 
   it('refuses a typed path that leaves the workspace in one sentence, keeps none of it and asks nothing of it', () => {
     const asked = vi.mocked(readWorkspaceNames).mock.calls.length
-    const refused = placeOfLink('../secret.arch3d.json')
-    enter(field(), '../secret.arch3d.json')
+    const refused = placeOfLink('../secret.superglass.json')
+    enter(field(), '../secret.superglass.json')
     expect(says()).toBe(refused.kind === 'refused' && refused.why)
     expect(field().getAttribute('aria-invalid')).toBe('true')
     expect('linkedDiagram' in sheet()).toBe(false)
@@ -108,10 +108,10 @@ describe('the section "Linked diagram"', () => {
 
   it('takes a typed web address, keeps it as it is spelled in one undo step, and says its host', () => {
     const before = undoSteps()
-    enter(field(), ' https://Diagrams.Example/team/payments.arch3d.json#top ')
-    expect(sheet().linkedDiagram).toBe('https://diagrams.example/team/payments.arch3d.json')
+    enter(field(), ' https://Diagrams.Example/team/payments.superglass.json#top ')
+    expect(sheet().linkedDiagram).toBe('https://diagrams.example/team/payments.superglass.json')
     expect(undoSteps()).toBe(before + 1)
-    expect([says(), field().value]).toEqual(['diagrams.example', 'https://diagrams.example/team/payments.arch3d.json'])
+    expect([says(), field().value]).toEqual(['diagrams.example', 'https://diagrams.example/team/payments.superglass.json'])
     expect(field().getAttribute('aria-invalid')).not.toBe('true')
   })
 
@@ -135,12 +135,12 @@ describe('the section "Linked diagram"', () => {
     const fetched = vi.fn()
     vi.stubGlobal('fetch', fetched)
     const copy = (): string | undefined => root.querySelector('[data-link-copy]')?.textContent
-    enter(field(), 'https://diagrams.example/team/payments.arch3d.json')
+    enter(field(), 'https://diagrams.example/team/payments.superglass.json')
     expect(copy()).toBeUndefined()
     const met = { name: 'Payments', fetched: new Date(2025, 0, 2, 9, 0).getTime(), own: true, here: false, changed: false, previous: false }
-    act(() => useMetCopies.setState({ met: { 'https://diagrams.example/team/payments.arch3d.json': met, 'https://diagrams.example/team/other.arch3d.json': { ...met, name: 'Other' } } }))
+    act(() => useMetCopies.setState({ met: { 'https://diagrams.example/team/payments.superglass.json': met, 'https://diagrams.example/team/other.superglass.json': { ...met, name: 'Other' } } }))
     expect(copy()).toBe('A copy is kept in this workspace, your download of 2 Jan 2025: “Payments”.')
-    enter(field(), 'payments.arch3d.json')
+    enter(field(), 'payments.superglass.json')
     expect(copy()).toBeUndefined()
     vi.unstubAllGlobals()
     expect(fetched).not.toHaveBeenCalled()

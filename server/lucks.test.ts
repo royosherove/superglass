@@ -95,7 +95,7 @@ beforeAll(async () => {
   for (const [id, sample] of [['agent-platform-2027', 'agent-platform-2027'], ['kept-plain', 'agent-platform-2027'], ['kept-counted', 'agent-platform-2027'], ['ticket-to-pull-request', 'ticket-to-pull-request']]) {
     const doc = loadSample(sample)
     if (!doc) throw new Error(`no example ${sample}`)
-    await writeFile(path.join(dir, `${id}.arch3d.json`), serializeDocument(doc))
+    await writeFile(path.join(dir, `${id}.superglass.json`), serializeDocument(doc))
   }
   running = await startServer({ dir, port: 0, appDir: path.join(root, 'no-app') })
 })

@@ -81,10 +81,10 @@ const noWorkspace = async (): Promise<boolean> => {
 const choose = (name: string): Promise<void> => openRecentRow(rowOf(name), noWorkspace)
 
 /** "Open diagram" in a browser that hands out no handle: the file's name is all that is known of it. */
-const openFile = (name: string): Promise<void> => openFromFile(jsonFile(`${name}.arch3d.json`, serializeDocument(diagram(name))))
+const openFile = (name: string): Promise<void> => openFromFile(jsonFile(`${name}.superglass.json`, serializeDocument(diagram(name))))
 
 /** "Open diagram" where the browser gives a handle to the file on disk that holds `doc`. */
-async function openFromDisk(doc: ArchDocument, fileName = `${doc.name}.arch3d.json`) {
+async function openFromDisk(doc: ArchDocument, fileName = `${doc.name}.superglass.json`) {
   const disk = diskFile(fileName, serializeDocument(doc))
   await showPicked({ file: await disk.handle.getFile(), handle: disk.handle })
   // The handle is on its shelf a moment later, and the reference says so.
@@ -100,21 +100,21 @@ describe('the rows of File, Recent diagrams, in the browser alone', () => {
   it('lists a file from the moment it is opened, the newest first, each with where it lives and when it was open', async () => {
     await openFile('Alpha')
     expect(said()).toEqual([
-      [null, 'Alpha', 'Alpha.arch3d.json · open now'],
+      [null, 'Alpha', 'Alpha.superglass.json · open now'],
       [1, 'Welcome example', 'in this browser · just now'],
     ])
     minutesPass(2)
     await openFile('Beta')
     minutesPass(3)
     expect(said()).toEqual([
-      [null, 'Beta', 'Beta.arch3d.json · open now'],
-      [1, 'Alpha', 'copy of Alpha.arch3d.json · 12:02'],
+      [null, 'Beta', 'Beta.superglass.json · open now'],
+      [1, 'Alpha', 'copy of Alpha.superglass.json · 12:02'],
       [2, 'Welcome example', 'in this browser · 12:00'],
     ])
   })
 
   it('says a file’s name in a row as a label says it, on one line and cut, with no marks around it: the open file’s row and the row of a copy', async () => {
-    await openFromFile(jsonFile(strangersName('.arch3d.json'), serializeDocument(diagram('Alpha'))))
+    await openFromFile(jsonFile(strangersName('.superglass.json'), serializeDocument(diagram('Alpha'))))
     expect(said()[0]).toEqual([null, 'Alpha', `${STRANGERS_NAME_LABEL} · open now`])
     await openFile('Beta')
     expect(rowOf('Alpha').detail).toBe(`copy of ${STRANGERS_NAME_LABEL} · just now`)
@@ -131,18 +131,18 @@ describe('the rows of File, Recent diagrams, in the browser alone', () => {
     minutesPass(1)
     await openFile('Beta')
     minutesPass(1)
-    expect(rowOf('Alpha')).toMatchObject({ detail: 'copy of Alpha.arch3d.json · 12:01', opens: { from: 'kept' } })
+    expect(rowOf('Alpha')).toMatchObject({ detail: 'copy of Alpha.superglass.json · 12:01', opens: { from: 'kept' } })
     await choose('Alpha')
     expect(openDocument().name).toBe('Alpha')
     expect(said().slice(0, 2)).toEqual([
       [null, 'Alpha', 'in this browser · open now'],
-      [1, 'Beta', 'copy of Beta.arch3d.json · just now'],
+      [1, 'Beta', 'copy of Beta.superglass.json · just now'],
     ])
     expect(toasts.matching(/^Reopened "Alpha"\./)).toHaveLength(1)
   })
 
   it('names a diagram once: the copy this browser keeps of the file that is open again is no second row', async () => {
-    const beta = jsonFile('Beta.arch3d.json', serializeDocument(diagram('Beta')))
+    const beta = jsonFile('Beta.superglass.json', serializeDocument(diagram('Beta')))
     await openFromFile(beta)
     minutesPass(1)
     await openFile('Alpha')
@@ -192,7 +192,7 @@ describe('the rows of File, Recent diagrams, in the browser alone', () => {
     edit('Drawn and not saved')
     await openFile('Beta')
     expect(said().slice(0, 2)).toEqual([
-      [null, 'Beta', 'Beta.arch3d.json · open now'],
+      [null, 'Beta', 'Beta.superglass.json · open now'],
       [1, 'Alpha', 'not saved · just now'],
     ])
     expect(rowOf('Alpha').opens).toEqual({ from: 'kept', id: recentDiagrams()[0].id })
@@ -210,7 +210,7 @@ describe('the rows of File, Recent diagrams, in the browser alone', () => {
     initPersistence()
     expect(recentRows()).toEqual([])
     await openFile('Alpha')
-    expect(said()[0]).toEqual([null, 'Alpha', 'Alpha.arch3d.json · open now'])
+    expect(said()[0]).toEqual([null, 'Alpha', 'Alpha.superglass.json · open now'])
   })
 })
 
@@ -223,7 +223,7 @@ describe('a tutorial’s practice session', () => {
     expect(putPractice(diagram('Practice drawing'))).toBe(true)
     expect(recentRows()).toEqual([])
     // And it leaves what the browser lists as it was, for the next session.
-    expect(JSON.parse(localStorage.getItem('arch3d.opened.v1')!)).toMatchObject([{ place: 'Alpha.arch3d.json' }])
+    expect(JSON.parse(localStorage.getItem('arch3d.opened.v1')!)).toMatchObject([{ place: 'Alpha.superglass.json' }])
   })
 })
 
@@ -235,18 +235,18 @@ describe('a file the browser gave a handle to', () => {
     await openFile('Beta')
     // The file changes on disk while another diagram is open.
     disk.contents = serializeDocument({ ...alpha, nodes: { ...alpha.nodes, n_api: { ...alpha.nodes.n_api, label: 'Changed on disk' } } })
-    expect(rowOf('Alpha')).toMatchObject({ detail: 'Alpha.arch3d.json · just now', opens: { from: 'file', place: 'Alpha.arch3d.json', kept: true } })
+    expect(rowOf('Alpha')).toMatchObject({ detail: 'Alpha.superglass.json · just now', opens: { from: 'file', place: 'Alpha.superglass.json', kept: true } })
     await choose('Alpha')
     expect(labels()).toContain('Changed on disk')
-    expect(useKeeping.getState().fileName).toBe('Alpha.arch3d.json')
-    expect(toasts.messages()).toContain('Opened “Alpha.arch3d.json”.')
+    expect(useKeeping.getState().fileName).toBe('Alpha.superglass.json')
+    expect(toasts.messages()).toContain('Opened “Alpha.superglass.json”.')
     // The copy from before the file changed is still kept, and is no second row of the diagram on the stage.
     expect(recentDiagrams().map((kept) => kept.name)).toContain('Alpha')
-    expect(said().map(([, name, detail]) => `${name}: ${detail}`)).toEqual(['Alpha: Alpha.arch3d.json · open now', 'Beta: copy of Beta.arch3d.json · just now', 'Welcome example: in this browser · 12:00'])
+    expect(said().map(([, name, detail]) => `${name}: ${detail}`)).toEqual(['Alpha: Alpha.superglass.json · open now', 'Beta: copy of Beta.superglass.json · just now', 'Welcome example: in this browser · 12:00'])
   })
 
   it('says the name of a file that is read again as a label says it, with a copy kept and with none, and opens the file by its name as it came', async () => {
-    const disk = await openFromDisk(diagram('Alpha'), strangersName('.arch3d.json'))
+    const disk = await openFromDisk(diagram('Alpha'), strangersName('.superglass.json'))
     await openFile('Beta')
     expect(rowOf('Alpha')).toMatchObject({ detail: `${STRANGERS_NAME_LABEL} · just now`, opens: { from: 'file', place: disk.name, kept: true } })
     forgetRecent(recentDiagrams()[0].id)
@@ -261,9 +261,9 @@ describe('a file the browser gave a handle to', () => {
     }
     await choose('Alpha')
     expect(openDocument().name).toBe('Alpha')
-    expect(toasts.messages()).toContain('“Alpha.arch3d.json” could not be read again, so this is the copy this browser kept.')
+    expect(toasts.messages()).toContain('“Alpha.superglass.json” could not be read again, so this is the copy this browser kept.')
     // The file is gone for good: the copy is the diagram now, and no second row names the file.
-    expect(said().map(([, name, detail]) => `${name}: ${detail}`)).toEqual(['Alpha: in this browser · open now', 'Beta: copy of Beta.arch3d.json · just now', 'Welcome example: in this browser · just now'])
+    expect(said().map(([, name, detail]) => `${name}: ${detail}`)).toEqual(['Alpha: in this browser · open now', 'Beta: copy of Beta.superglass.json · just now', 'Welcome example: in this browser · just now'])
   })
 
   it('keeps the file’s row when the person says no to the browser’s question: the copy opens, and the next press may allow the file', async () => {
@@ -271,9 +271,9 @@ describe('a file the browser gave a handle to', () => {
     await openFile('Beta')
     Object.assign(disk.handle, { queryPermission: async () => 'prompt', requestPermission: async () => 'denied' })
     await choose('Alpha')
-    expect(toasts.messages()).toContain('“Alpha.arch3d.json” could not be read again, so this is the copy this browser kept.')
+    expect(toasts.messages()).toContain('“Alpha.superglass.json” could not be read again, so this is the copy this browser kept.')
     await openFile('Gamma')
-    expect(rowOf('Alpha').opens).toMatchObject({ from: 'file', place: 'Alpha.arch3d.json' })
+    expect(rowOf('Alpha').opens).toMatchObject({ from: 'file', place: 'Alpha.superglass.json' })
   })
 
   it('says that the file could not be read when no copy is kept either, and its row goes', async () => {
@@ -286,19 +286,19 @@ describe('a file the browser gave a handle to', () => {
     }
     await choose('Alpha')
     expect(openDocument().name).toBe('Beta')
-    expect(toasts.matching(/^“Alpha\.arch3d\.json” could not be read again: the file is gone/)).toHaveLength(1)
+    expect(toasts.matching(/^“Alpha\.superglass\.json” could not be read again: the file is gone/)).toHaveLength(1)
     expect(said().map(([, name]) => name)).not.toContain('Alpha')
   })
 
   it('names the file that could not be read again as a sentence says the one file that it names, with a copy kept and with none', async () => {
-    const disk = await openFromDisk(diagram('Alpha'), strangersName('.arch3d.json'))
+    const disk = await openFromDisk(diagram('Alpha'), strangersName('.superglass.json'))
     await openFile('Beta')
     disk.handle.getFile = async () => {
       throw new DOMException('The file is gone.', 'NotFoundError')
     }
     await choose('Alpha')
     expect(toasts.messages()).toContain(`${STRANGERS_NAME_ALONE} could not be read again, so this is the copy this browser kept.`)
-    const gone = await openFromDisk(diagram('Gamma'), strangersName('.arch3d.json'))
+    const gone = await openFromDisk(diagram('Gamma'), strangersName('.superglass.json'))
     await openFile('Beta')
     forgetRecent(recentDiagrams().find((kept) => kept.name === 'Gamma')!.id)
     gone.handle.getFile = disk.handle.getFile
@@ -340,7 +340,7 @@ describe('on the local server', () => {
       [null, 'gamma line', 'workspace · open now'],
       [1, 'beta line', 'workspace · 12:02'],
       // The file's diagram, which the browser keeps as the one a new tab opens with, left the stage for alpha.
-      [2, 'Alpha', 'copy of Alpha.arch3d.json · 12:01'],
+      [2, 'Alpha', 'copy of Alpha.superglass.json · 12:01'],
       [3, 'alpha line', 'workspace · 12:01'],
       [4, 'Welcome example', 'in this browser · 12:00'],
     ])
@@ -450,16 +450,16 @@ describe('the length of the list, and clearing it', () => {
     await openFile('Gamma')
     // The file on disk and the work that was never saved to it are two things: each has its row.
     expect(said()).toEqual([
-      [null, 'Gamma', 'Gamma.arch3d.json · open now'],
-      [1, 'Beta', 'copy of Beta.arch3d.json · just now'],
+      [null, 'Gamma', 'Gamma.superglass.json · open now'],
+      [1, 'Beta', 'copy of Beta.superglass.json · just now'],
       [2, 'Alpha', 'not saved · 12:01'],
       [3, 'Welcome example', 'in this browser · 12:00'],
-      [4, 'Alpha', 'Alpha.arch3d.json · 12:00'],
+      [4, 'Alpha', 'Alpha.superglass.json · 12:00'],
     ])
     clearRecentList()
     // "Welcome example" is in no file and goes by no example's name here: this browser's copy is the only one.
     expect(said()).toEqual([
-      [null, 'Gamma', 'Gamma.arch3d.json · open now'],
+      [null, 'Gamma', 'Gamma.superglass.json · open now'],
       [1, 'Alpha', 'not saved · 12:01'],
       [2, 'Welcome example', 'in this browser · 12:00'],
     ])
@@ -473,7 +473,7 @@ describe('the length of the list, and clearing it', () => {
     await openFile('Gamma')
     expect(said().map(([, name, detail]) => `${name}: ${detail}`)).toContain('Event pipeline: example · just now')
     clearRecentList()
-    expect(said()).toEqual([[null, 'Gamma', 'Gamma.arch3d.json · open now']])
+    expect(said()).toEqual([[null, 'Gamma', 'Gamma.superglass.json · open now']])
     expect(toasts.messages()).toContain('The list of recent diagrams is cleared.')
   })
 
@@ -498,7 +498,7 @@ describe('the length of the list, and clearing it', () => {
     minutesPass(1)
     await openFile('Gamma')
     disk.contents = serializeDocument({ ...beta, nodes: { ...beta.nodes, n_api: { ...beta.nodes.n_api, label: 'Changed on disk' } } })
-    expect(rowOf('Beta')).toMatchObject({ detail: 'Beta.arch3d.json · just now', opens: { from: 'file' } })
+    expect(rowOf('Beta')).toMatchObject({ detail: 'Beta.superglass.json · just now', opens: { from: 'file' } })
     await choose('Beta')
     expect(labels()).toContain('Changed on disk')
   })

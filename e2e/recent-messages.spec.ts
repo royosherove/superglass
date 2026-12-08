@@ -66,7 +66,7 @@ test('a seventh changed diagram makes the list grow past its five places: all si
 test('a message that stays does not go by itself, and is copied by keys', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await openApp(page, 'mode=2d')
-  const words = 'broken.json is not a Superglass diagram. Open a file saved from Superglass (its name ends in .arch3d.json).'
+  const words = 'broken.json is not a Superglass diagram. Open a file saved from Superglass (its name ends in .superglass.json).'
   await say(page, words, 'error')
   const said = page.locator('.chrome-toast').filter({ hasText: 'broken.json' })
   await expect(said).toHaveCount(1)
@@ -177,7 +177,7 @@ const placesOf = (page: Page, words: string) =>
 test('a message that stays stands where a passing message of the same words stands, with its copy button beside it', async ({ page }) => {
   await openApp(page, 'mode=2d')
   const long = 'This browser has no room left to keep "Mine 1" once this window is closed: to keep it, open it (File, Recent diagrams) and save it to a file (Ctrl+S).'
-  for (const words of [long, 'broken.json is not a Superglass diagram. Open a file saved from Superglass (its name ends in .arch3d.json).']) {
+  for (const words of [long, 'broken.json is not a Superglass diagram. Open a file saved from Superglass (its name ends in .superglass.json).']) {
     // The same words once as an error and once as a message that goes by itself: the measure, which is as on main.
     await say(page, words, 'error')
     await say(page, words, 'info')

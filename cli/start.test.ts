@@ -121,7 +121,7 @@ describe('start where the home holds the workspace folder under the word before 
       expect(lines[4]).toBe(`${NOT_OPENED} Open ${server.url} yourself.`)
       expect((await arch3d(own, ['start', '--json'], { env })).json()).toMatchObject({ workspace: todays, started: false, otherHome: { folder: earlier, diagrams: 2 } })
       // Nothing is moved or copied: the two diagrams lie where they lay.
-      expect(await Promise.all([todays, earlier].map(async (folder) => (await readdir(folder)).filter((file) => file.endsWith('.arch3d.json')).length))).toEqual([0, 2])
+      expect(await Promise.all([todays, earlier].map(async (folder) => (await readdir(folder)).filter((file) => file.endsWith('.superglass.json')).length))).toEqual([0, 2])
     })
     // A folder with a space in its path stands in the line as a shell takes it, so that the line runs as it is typed.
     const spaced = path.join(homeOf(own), 'ada lovelace', EARLIER)
@@ -191,8 +191,8 @@ describe('start in a folder that has diagrams of its own in ./diagrams', () => {
       const ran = await arch3d(root, ['start'], { cwd: project, env })
       expect(ran.out.split('\n')).toContain(startWords.ownDiagrams(2))
       expect((await arch3d(root, ['start', '--json'], { cwd: project, env })).json().ownDiagrams).toBe(2)
-      expect((await readdir(path.join(project, 'diagrams'))).filter((file) => file.endsWith('.arch3d.json'))).toHaveLength(2)
-      expect((await readdir(homeWorkspace)).filter((file) => file.endsWith('.arch3d.json'))).toHaveLength(0)
+      expect((await readdir(path.join(project, 'diagrams'))).filter((file) => file.endsWith('.superglass.json'))).toHaveLength(2)
+      expect((await readdir(homeWorkspace)).filter((file) => file.endsWith('.superglass.json'))).toHaveLength(0)
     })
   })
 

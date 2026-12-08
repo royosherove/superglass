@@ -17,7 +17,7 @@ import { MORE } from './shapeMenuWords'
  * web address. Each runs its command; the menu itself asks nobody anything.
  */
 
-const ADDRESS = 'https://diagrams.example/team/payments.arch3d.json'
+const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 const AT = { x: 400, y: 300 }
 const IDS = ['diagram.open', 'diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked']
 const MET: MetCopy = { name: 'Payments', fetched: 1_780_000_000_000, own: true, here: false, changed: false, previous: false }
@@ -87,7 +87,7 @@ describe('the rows about the kept copy of a linked diagram', () => {
   })
 
   it('hand the address they were worded for to their command, for that one press', () => {
-    const other = 'https://other.example/d.arch3d.json'
+    const other = 'https://other.example/d.superglass.json'
     link(ADDRESS)
     const allowed: boolean[] = []
     unregisterCommands(['diagram.checkLinked'])
@@ -106,7 +106,7 @@ describe('the rows about the kept copy of a linked diagram', () => {
   })
 
   it.each<[string, () => void]>([
-    ['a Diagram shape that links to a file of the workspace', () => link('payments.arch3d.json')],
+    ['a Diagram shape that links to a file of the workspace', () => link('payments.superglass.json')],
     ['a Diagram shape whose address is not taken', () => link('https://localhost/d.json')],
     ['any other shape, whatever link it carries', () => link(ADDRESS, 'service')],
     ['a Diagram shape with a diagram inside it, which opens that one', () => (link(ADDRESS), void useDoc.getState().createSubDiagram(id))],

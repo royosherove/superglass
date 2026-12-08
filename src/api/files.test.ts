@@ -41,7 +41,7 @@ describe('judgeSentFile: the one judge of a file an operation sends', () => {
   })
 
   it.each([
-    ['a hash that is a path', { ...card, hash: '../../demo.arch3d.json' }],
+    ['a hash that is a path', { ...card, hash: '../../demo.superglass.json' }],
     ['no size', { hash: card.hash, type: 'image/png', name: 'x' }],
     ['a list', [card]],
     ['a number', 7],

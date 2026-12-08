@@ -1,12 +1,13 @@
 import { shortcutLabel } from '../commands/registry'
 import { saidAlone } from '../drop/words'
 import { HEAD, headKind } from '../factory/traces'
+import { fileEndsRead } from '../model/fileEnds'
 import { DocumentError } from '../model/validate'
 import type { ParsedDocument } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { useUI } from '../store/uiStore'
 import type { Toast } from '../store/uiStore'
-import { FILE_EXTENSION, namedAsDiagram } from './fileName'
+import { namedAsDiagram } from './fileName'
 import { useKeeping } from './status'
 
 /** What this module tells the person, and the wording its messages share. */
@@ -105,7 +106,7 @@ export function notOpened(file: { name: string; type?: string }, error: unknown,
   const kind = (error as DocumentError).kind
   if (kind === 'damaged') return `${name} is ${NAME.withArticle} diagram, but the file is damaged or incomplete. Try another copy of it.`
   // A file that carries a diagram's name, or a second copy's, is not told to go and find one with that name.
-  const instead = namedAsDiagram(file.name) ? 'Try another copy of it.' : `Open a file saved from ${NAME.display} (its name ends in ${FILE_EXTENSION}).`
+  const instead = namedAsDiagram(file.name) ? 'Try another copy of it.' : `Open a file saved from ${NAME.display} (its name ends in ${fileEndsRead('drawing').join(' or ')}).`
   if (kind === 'empty') return `${name} is empty, so there is no diagram in it. ${instead}`
   if (file.type?.startsWith('image/') || PICTURE_NAME.test(file.name)) {
     return (

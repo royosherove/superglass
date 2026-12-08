@@ -11,7 +11,7 @@ import { goInsideByPress } from './goInside'
 
 vi.mock('../../scene/diagramTransition', () => ({ openDiagramOf: vi.fn(async () => true) }))
 
-const ADDRESS = 'https://diagrams.example/team/payments.arch3d.json'
+const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 const asked = vi.fn<(address: LinkAddress) => void>()
 
 /** A drawing with a Diagram shape linked as given, the same shape with a diagram inside it, and a plain shape. */
@@ -46,13 +46,13 @@ describe('a person’s own press to go inside a shape', () => {
   })
 
   it('asks about the address as it is kept, however the document spells it', async () => {
-    show('  HTTPS://Diagrams.Example/team/payments.arch3d.json#top ')
+    show('  HTTPS://Diagrams.Example/team/payments.superglass.json#top ')
     await goInsideByPress('sheet')
     expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }]])
   })
 
   it.each([
-    ['a Diagram shape that links to a diagram of the workspace', 'sheet', 'payments.arch3d.json'],
+    ['a Diagram shape that links to a diagram of the workspace', 'sheet', 'payments.superglass.json'],
     ['a Diagram shape with no link', 'sheet', undefined],
     ['a Diagram shape whose address is not taken', 'sheet', 'https://localhost/d.json'],
     ['a Diagram shape whose link is no https address', 'sheet', 'http://diagrams.example/d.json'],
@@ -67,7 +67,7 @@ describe('a person’s own press to go inside a shape', () => {
   })
 
   it('hands on what the handler handed over, with the word that shows the diagram from its start view', async () => {
-    show('payments.arch3d.json')
+    show('payments.superglass.json')
     await goInsideByPress('plain', { create: false })
     expect(vi.mocked(openDiagramOf).mock.calls).toEqual([['plain', { create: false, fromStart: true }]])
   })

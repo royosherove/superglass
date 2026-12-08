@@ -298,6 +298,7 @@ describe('the allowed list', () => {
     ["the tests' helper", "await arch3d(['list'])", 'cli/cli.test.ts'],
     ['a drawing of an older build', '{ "format": "arch3d" }', 'src/persistence/testing/old/first.arch3d.json'],
     ['a path to a drawing of an older build', "const FILE = 'src/persistence/testing/old/dev-workflow.arch3d.json'", 'e2e/doc-tabs.spec.ts'],
+    ["an earlier ending named after today's", 'a diagram (.kit.json or .arch3d.json) read, changed or tidied', 'skills/arch3d/SKILL.md'],
     ["the guard's own file", "const KEPT_WORD = 'arch3d'", 'scripts/name-guard.mjs'],
   ])('excuses, as %s: %s', (row, text, path) => {
     expect([...new Set(rows(text, path))]).toEqual([row])
@@ -548,6 +549,23 @@ describe('a spelling that follows the technical word', () => {
     expect([...stay, ...named].flatMap((file) => failed(inAPage(file), 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual([])
     // The ending without its dot is a drawing's alone: the kept word so, under technical words that it is not among, is no ending that stays.
     expect(shaped(`extension: '${KEPT_WORD}.json'`, FOLLOWS)).toEqual([{ shape: 'no shape', form: '', tech: undefined }])
+  })
+
+  it('lets a sentence name an earlier ending of a drawing’s file after today’s, in a page, a comment and a test, and no earlier ending that stands by itself or after other words', () => {
+    const excused = (text: string, path: string) => read(text, path, ENDINGS_OF_THE_KEPT_WORD).map(({ kind, of }) => (kind === 'the allowed list' ? of : ''))
+    const both = `a diagram's file (.zorb.json or .${KEPT_WORD}.json) is read`
+    const copies: [path: string, text: string][] = [
+      ['docs/page.md', `${both}.\n`],
+      ['src/part.ts', `// ${both}.\nexport const one = 1\n`],
+      ['src/part.test.ts', `expect(said).toBe("${both}")\n`],
+    ]
+    expect(copies.map(([path, text]) => excused(text, path))).toEqual(copies.map(() => ['', "an earlier ending named after today's"]))
+    expect(copies.flatMap(([path, text]) => failed(text, path, ENDINGS_OF_THE_KEPT_WORD))).toEqual([])
+    // Running code may still type neither: today's ending fails there, whatever stands behind it.
+    expect(failed(`const SAID = "${both}"\n`, 'src/part.ts', ENDINGS_OF_THE_KEPT_WORD)).toEqual(["src/part.ts:1  a drawing's ending typed in running code, and no list allows it: take it from src/name.mjs (`TECH.drawing`)"])
+    // By itself, behind other words, and behind the ending of another kind of file.
+    const alone = [`a diagram's file (.${KEPT_WORD}.json) is read.\n`, `a diagram's file (.zorb.json, or .${KEPT_WORD}.json) is read.\n`, `a file (notes.txt or .${KEPT_WORD}.json) is read.\n`]
+    expect(alone.map((text) => failed(text, 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual(alone.map(() => ["docs/page.md:1  an earlier spelling of a drawing's ending: `npm run name` turns it"]))
   })
 })
 
@@ -992,9 +1010,11 @@ describe('the guard on the files that git tracks', () => {
     expect(keys.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
-  it('finds a drawing’s ending in the copies of this checkout, and none that running code types', (context) => {
+  it('finds a drawing’s ending in the copies of this checkout, each with today’s word, and none that running code types', (context) => {
     const endings = walkedOrSkip(context).places.filter((place) => place.tech === 'drawing')
-    expect(endings.filter((place) => place.kind === 'a copy').length).toBeGreaterThan(0)
+    const copies = endings.filter((place) => place.kind === 'a copy')
+    expect(copies.length).toBeGreaterThan(0)
+    expect(copies.filter((place) => place.word.toLowerCase() !== TECH.word).map(placeLine)).toEqual([])
     expect(endings.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 

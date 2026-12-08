@@ -55,7 +55,7 @@ export interface RepairReport {
 
 export interface KeepingStatus {
   browserCopy: BrowserCopy
-  /** Name of the file this diagram was opened from or last saved to ("Checkout.arch3d.json"); null when it has none. */
+  /** Name of the file this diagram was opened from or last saved to ("Checkout.superglass.json"); null when it has none. */
   fileName: string | null
   /** The diagrams that can be reopened, most recent first. Never the one on the stage. */
   recent: readonly RecentDiagram[]

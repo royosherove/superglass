@@ -14,8 +14,9 @@
 //   - where a spelling of the allowed list excuses nothing; where a link of a page names a heading that its page
 //     does not have; where an earlier name of the product is left (`npm run name` turns it);
 //   - where a spelling that follows the technical word of the declaration (`TECH`) is typed in running code,
-//     and where a copy spells it with another word than the one that is written; the changelog alone may say
-//     an earlier one, and a path may name a drawing of an older build as that build named it;
+//     and where a copy spells it with another word than the one that is written; the changelog may say an
+//     earlier one, a sentence may name an earlier ending after today's, and a path may name a drawing of an
+//     older build as that build named it;
 //   - where a copy that no build writes says something else than the declaration (package.json,
 //     package-lock.json, index.html, the skill's first page), where the declaration imports anything, and
 //     where its own files spell the name beside the declaration itself and the list of the earlier names.
@@ -577,6 +578,13 @@ const ALLOWED = [
     why: 'These lines reach such a drawing by its path, and the file keeps the name that an older build gave it.',
     beforeKept: true,
     spellings: [spelled('testing/old/<name>.arch3d.json', { before: /testing\/old\/[^/\s'"`]+\.$/, after: /^\.json(?!\w)/ })],
+  },
+  // A spelling is not handed the technical words: the ending that stands first is any word between two dots.
+  {
+    row: "an earlier ending named after today's",
+    why: "A sentence that says every ending under which a diagram's file is read names an earlier one after today's.",
+    beforeKept: true,
+    spellings: [spelled('<an ending> or .arch3d.json', { before: /\.[a-z\d]+\.json or \.$/, after: /^\.json(?!\w)/ })],
   },
   { row: 'an earlier spelling in the changelog', why: 'The changelog says which spellings of an earlier word are still read, so it writes them. The name and the command are held there as in every page.', left: /^docs\/changelog\.md$/ },
   {

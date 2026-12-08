@@ -377,7 +377,7 @@ describe('what the footer says', () => {
   it('names the file after the diagram', () => {
     expect(outputFileName(settings({ format: 'png' }), context)).toBe('Order flow.png')
     expect(outputFileName(settings({ format: 'jpeg' }), context)).toBe('Order flow.jpg')
-    expect(outputFileName(settings({ format: 'json' }), { name: 'a/b', documentName: 'a/b' })).toBe('a b.arch3d.json')
+    expect(outputFileName(settings({ format: 'json' }), { name: 'a/b', documentName: 'a/b' })).toBe('a b.superglass.json')
   })
 
   it('names the file after the diagram that is open, except the JSON file, which is the whole document', () => {
@@ -386,7 +386,7 @@ describe('what the footer says', () => {
     expect(outputFileName(settings({ format: 'mp4' }), inside)).toBe('Inside Checkout.mp4')
     expect(outputFileName(settings({ format: 'pptx' }), inside)).toBe('Inside Checkout.pptx')
     expect(outputFileName(settings({ format: 'glb' }), inside)).toBe('Inside Checkout.glb')
-    expect(outputFileName(settings({ format: 'json' }), inside)).toBe('Order flow.arch3d.json')
+    expect(outputFileName(settings({ format: 'json' }), inside)).toBe('Order flow.superglass.json')
   })
 
   it('gives the size of pictures and the size and length of video, and stays quiet otherwise', () => {
@@ -733,7 +733,7 @@ describe('the run, in the AI factory interface', () => {
     expect(outputFileName(withRun({ record: 'still' }, { format: 'mp4' }), factory)).toBe('Order flow.mp4')
     expect(outputFileName(withRun({ hidden: true, clipName: true }, { format: 'mp4' }), factory)).toBe('Order flow.mp4')
     expect(outputFileName(withRun({ pictureName: true, clipName: true }, { format: 'svg' }), factory)).toBe('Order flow.svg')
-    expect(outputFileName(withRun({ pictureName: true, clipName: true }, { format: 'json' }), factory)).toBe('Order flow.arch3d.json')
+    expect(outputFileName(withRun({ pictureName: true, clipName: true }, { format: 'json' }), factory)).toBe('Order flow.superglass.json')
     // And what `exportDiagram` is asked for agrees with the name the footer shows.
     expect(exportOptions(withRun({ pictureName: true }, { format: 'png' }), factory).scenarioName).toBe(true)
     expect(exportOptions(settings({ format: 'png' }), factory).scenarioName).toBe(false)

@@ -372,9 +372,9 @@ describe('reading, exporting and opening', () => {
     const deck = await call('export_diagram', { id: 'agent-flow', format: 'pptx', path: 'decks/flow' })
     expect(deck.text).toContain(path.join(dir, 'decks', 'flow.pptx'))
     expect((await readFile(path.join(dir, 'decks', 'flow.pptx'))).subarray(0, 2).toString()).toBe('PK')
-    // In a folder of its own: a .arch3d.json file at the top of the workspace would be one more diagram.
+    // In a folder of its own: a .superglass.json file at the top of the workspace would be one more diagram.
     const json = await call('export_diagram', { id: 'agent-flow', format: 'json', path: path.join(dir, 'copies', 'copy.json') })
-    expect(json.text).toContain(path.join(dir, 'copies', 'copy.json.arch3d.json'))
+    expect(json.text).toContain(path.join(dir, 'copies', 'copy.json.superglass.json'))
     expect((await call('export_diagram', { id: 'agent-flow', format: 'svg', options: { diagram: 'g9' } })).isError).toBe(true)
   })
 
@@ -433,7 +433,7 @@ describe('reading, exporting and opening', () => {
 
   it('delete_diagram removes the file', async () => {
     expect((await call('delete_diagram', { id: 'layered' })).text).toBe('Deleted "layered".')
-    expect(existsSync(path.join(dir, 'layered.arch3d.json'))).toBe(false)
+    expect(existsSync(path.join(dir, 'layered.superglass.json'))).toBe(false)
     expect((await call('delete_diagram', { id: 'layered' })).isError).toBe(true)
   })
 
@@ -527,7 +527,7 @@ describe('the pure parts', () => {
     expect(exportPath(dir, '~/pic.JPEG', 'x.jpg', 'jpeg', '/home/ada')).toBe('/home/ada/pic.JPEG')
     // It cannot be pointed at a file of another kind.
     expect(exportPath(dir, '/home/ada/.zshrc', 'x.svg', 'svg')).toBe('/home/ada/.zshrc.svg')
-    expect(exportPath(dir, '/repo/package.json', 'x.arch3d.json', 'json')).toBe('/repo/package.json.arch3d.json')
+    expect(exportPath(dir, '/repo/package.json', 'x.superglass.json', 'json')).toBe('/repo/package.json.superglass.json')
     expect(exportPath('/no/such/workspace', undefined, 'x.svg', 'svg')).toBe(path.join(tmpdir(), 'arch3d', 'exports', 'x.svg'))
   })
 
@@ -564,7 +564,7 @@ describe('the pure parts', () => {
       '1. added shape n1 at 0,0 ("Orders")\n2. added connector e1\n"x" is now at revision 3: 1 layer, 2 shapes, 1 connector.\n\nWarnings:\n- ops[1] (connect): a second one',
     )
     expect(diagramListText([], '/ws', 'http://127.0.0.1:4317')).toBe('There are no diagrams yet. Make one with create_diagram.\nWorkspace: /ws\nApp: http://127.0.0.1:4317')
-    const broken = { id: 'bad', name: 'bad', file: 'bad.arch3d.json', revision: 0, modified: '', layers: 0, shapes: 0, connectors: 0, subDiagrams: 0, error: 'not a diagram' }
+    const broken = { id: 'bad', name: 'bad', file: 'bad.superglass.json', revision: 0, modified: '', layers: 0, shapes: 0, connectors: 0, subDiagrams: 0, error: 'not a diagram' }
     expect(diagramListText([broken], '/ws', 'http://x')).toContain('- bad: cannot be read (not a diagram)')
     expect(catalogueText({ kinds: [], concepts: [], groups: [], details: false })).toContain('Nothing in the catalogue matches')
   })

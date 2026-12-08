@@ -109,7 +109,7 @@ const MOST_OF_THE_TEXT = 2000
 /** A command with many verbs and options is tried some thousand times: the time one case may take, in milliseconds. */
 const LONG_WALK = 120_000
 /** The diagram file that stands in every folder. */
-const DIAGRAM_FILE = './f.arch3d.json'
+const DIAGRAM_FILE = './f.superglass.json'
 /** An honest word after a verb, where the verb reads its options only once it has found what the word names. */
 const AFTER_THE_VERB: Record<string, string> = { 'pattern show': 'ticket-to-production', 'pattern make': 'ticket-to-production', 'files add': DIAGRAM_FILE }
 /** What stands on a command line where the text does not. */
@@ -129,7 +129,7 @@ interface Ground {
  */
 const SECOND_THINGS: Record<string, ReadonlyArray<Ground>> = {
   // A diagram made on a file. With --force: every row writes the same file again.
-  new: [{ on: 'a file to write', fixed: {}, given: ['--file', './new.arch3d.json', '--force'] }],
+  new: [{ on: 'a file to write', fixed: {}, given: ['--file', './new.superglass.json', '--force'] }],
   'rename-layer': [{ on: 'a diagram file and its layer', fixed: { 0: DIAGRAM_FILE, 1: 'l1' }, given: [] }],
   'add-shape': [{ on: 'a diagram file, with a concept', fixed: { 0: DIAGRAM_FILE }, given: ['--concept', 'service'] }],
   scenario: [{ on: 'a diagram file, with a step to add', fixed: { 0: DIAGRAM_FILE }, given: ['--add-step', 'a step'] }],
@@ -313,7 +313,7 @@ function isKnown(command: Command, row: Row): boolean {
 
 beforeAll(async () => {
   const folder = await folderOfItsOwn()
-  const made = path.join(folder, 'made.arch3d.json')
+  const made = path.join(folder, 'made.superglass.json')
   expect((await said(['new', 'Probe', '--file', made], folder)).exit).toBe(EXIT.ok)
   diagram = await readFile(made, 'utf8')
 })

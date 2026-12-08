@@ -119,42 +119,42 @@ describe('mistakes on the command line exit with 2 and say what to do', () => {
   })
 
   it('an unknown option', async () => {
-    const ran = await arch3d(['layout', 'x.arch3d.json', '--lyer', 'a'])
+    const ran = await arch3d(['layout', 'x.superglass.json', '--lyer', 'a'])
     expect(ran.code).toBe(EXIT.usage)
     expect(ran.err).toContain('"layout" has no option "--lyer". Did you mean "--layer"?')
     expect(ran.err).toContain('superglass layout --help')
   })
 
   it('too few and too many arguments', async () => {
-    const few = await arch3d(['connect', 'x.arch3d.json', 'A'])
+    const few = await arch3d(['connect', 'x.superglass.json', 'A'])
     expect(few.code).toBe(EXIT.usage)
     expect(few.err).toContain('"connect" needs 3 arguments; got 2.')
-    const many = await arch3d(['add-layer', 'x.arch3d.json', 'Data', 'layer'])
+    const many = await arch3d(['add-layer', 'x.superglass.json', 'Data', 'layer'])
     expect(many.code).toBe(EXIT.usage)
     expect(many.err).toContain('"layer" is one too many')
   })
 
   it('an option with no value, and an option before the command', async () => {
-    expect((await arch3d(['add-shape', 'x.arch3d.json', '--label'])).err).toContain('--label needs a value.')
+    expect((await arch3d(['add-shape', 'x.superglass.json', '--label'])).err).toContain('--label needs a value.')
     const early = await arch3d(['--json', 'list'])
     expect(early.code).toBe(EXIT.usage)
     expect(JSON.parse(early.err)).toMatchObject({ exit: EXIT.usage, error: expect.stringContaining('The command comes first') })
   })
 
   it('options that contradict each other', async () => {
-    expect((await arch3d(['connect', 'x.arch3d.json', 'A', 'B', '--dashed', '--dotted'])).code).toBe(EXIT.usage)
-    expect((await arch3d(['add-layer', 'x.arch3d.json', 'L', '--above', 'A', '--bottom'])).code).toBe(EXIT.usage)
-    expect((await arch3d(['add-shape', 'x.arch3d.json'])).err).toContain('Say what to add')
-    expect((await arch3d(['export', 'x.arch3d.json'])).err).toContain('Say which format')
-    expect((await arch3d(['export', 'x.arch3d.json', '--format', 'bmp'])).err).toContain('--format must be one of')
-    expect((await arch3d(['screenshot', 'x.arch3d.json', '--out', 'x.pdf'])).err).toContain('A screenshot is a .png, .jpg or .webp file')
-    expect((await arch3d(['export', 'x.arch3d.json', '--format', 'png', '--view', 'iso'])).err).toContain('--view must be 2d or 3d')
+    expect((await arch3d(['connect', 'x.superglass.json', 'A', 'B', '--dashed', '--dotted'])).code).toBe(EXIT.usage)
+    expect((await arch3d(['add-layer', 'x.superglass.json', 'L', '--above', 'A', '--bottom'])).code).toBe(EXIT.usage)
+    expect((await arch3d(['add-shape', 'x.superglass.json'])).err).toContain('Say what to add')
+    expect((await arch3d(['export', 'x.superglass.json'])).err).toContain('Say which format')
+    expect((await arch3d(['export', 'x.superglass.json', '--format', 'bmp'])).err).toContain('--format must be one of')
+    expect((await arch3d(['screenshot', 'x.superglass.json', '--out', 'x.pdf'])).err).toContain('A screenshot is a .png, .jpg or .webp file')
+    expect((await arch3d(['export', 'x.superglass.json', '--format', 'png', '--view', 'iso'])).err).toContain('--view must be 2d or 3d')
   })
 })
 
 describe('on a file, with no server', () => {
   let dir: string
-  const file = 'factory.arch3d.json'
+  const file = 'factory.superglass.json'
 
   beforeAll(async () => {
     dir = await folder('file-mode')
@@ -215,7 +215,7 @@ describe('on a file, with no server', () => {
     expect((await readFile(path.join(dir, 'out/factory.pptx'))).subarray(0, 2).toString()).toBe('PK')
 
     // Without --out the file takes the diagram's name; with --out - it goes to standard output.
-    expect((await arch3d(['export', file, '--format', 'json'], { cwd: dir })).out).toContain(path.join(dir, 'Software factory.arch3d.json'))
+    expect((await arch3d(['export', file, '--format', 'json'], { cwd: dir })).out).toContain(path.join(dir, 'Software factory.superglass.json'))
     const piped = await arch3d(['export', file, '--format', 'svg', '--out', '-', '--option', 'embedFont=false'], { cwd: dir })
     expect(piped.out.startsWith('<svg')).toBe(true)
     expect(piped.err).toContain('to standard output')
@@ -250,7 +250,7 @@ describe('on a file, with no server', () => {
     expect((await arch3d(['new', file, '--force', '--from-ops', '-'], { cwd: dir, stdin: '[{"op":"addShape","concept":"service"}]' })).out).toContain('1 layer, 1 shape')
     expect(parseDocument(await readFile(path.join(dir, file), 'utf8')).doc.name).toBe('Factory')
 
-    expect((await arch3d(['outline', 'nope.arch3d.json'], { cwd: dir })).code).toBe(EXIT.notFound)
+    expect((await arch3d(['outline', 'nope.superglass.json'], { cwd: dir })).code).toBe(EXIT.notFound)
     await writeFile(path.join(dir, 'notes.json'), '{"hello":"world"}')
     const wrong = await arch3d(['outline', './notes.json'], { cwd: dir })
     expect(wrong.code).toBe(EXIT.refused)
@@ -261,7 +261,7 @@ describe('on a file, with no server', () => {
   })
 
   it('connects a shape to itself: one shape named twice makes a loop in the file, and the command says so', async () => {
-    const loops = 'loops.arch3d.json'
+    const loops = 'loops.superglass.json'
     await arch3d(['new', 'Loops', '--file', loops], { cwd: dir })
     await arch3d(['add-shape', loops, '--kind', 'roundedBox', '--label', 'Tests'], { cwd: dir })
     const looped = await arch3d(['connect', loops, 'Tests', 'Tests'], { cwd: dir })
@@ -273,7 +273,7 @@ describe('on a file, with no server', () => {
   })
 
   it('says the logic of a loop by apply: the file keeps the word, the command says what was laid, the outline names it, and a word that is neither of the two is refused', async () => {
-    const whiles = 'whiles.arch3d.json'
+    const whiles = 'whiles.superglass.json'
     await arch3d(['new', 'Whiles', '--file', whiles], { cwd: dir })
     await arch3d(['add-shape', whiles, '--kind', 'roundedBox', '--label', 'Tests'], { cwd: dir })
     await arch3d(['connect', whiles, 'Tests', 'Tests'], { cwd: dir })
@@ -295,7 +295,7 @@ describe('on a file, with no server', () => {
   describe('--logic on connect and on update-connector', () => {
     /** A drawing in a file of its own: the shapes "Tests" (n1) and "Merge" (n2), joined by e1. */
     async function twoShapes(name: string): Promise<string> {
-      const drawing = `${name}.arch3d.json`
+      const drawing = `${name}.superglass.json`
       await arch3d(['new', name, '--file', drawing], { cwd: dir })
       for (const label of ['Tests', 'Merge']) await arch3d(['add-shape', drawing, '--kind', 'roundedBox', '--label', label], { cwd: dir })
       await arch3d(['connect', drawing, 'Tests', 'Merge'], { cwd: dir })
@@ -370,8 +370,8 @@ describe('on a workspace folder, with no server', () => {
   it('creates, lists, changes and deletes diagrams by id', async () => {
     expect((await arch3d(['list'], { cwd: dir })).out).toContain('No diagrams yet in')
     const created = await arch3d(['new', 'Checkout flow', '--from-ops', '-', '--json'], { cwd: dir, stdin: '[{"op":"addShape","concept":"gateway","label":"API"}]' })
-    expect(created.json()).toMatchObject({ id: 'checkout-flow', file: path.join(dir, 'diagrams', 'checkout-flow.arch3d.json'), revision: null, results: [{ op: 'addShape', id: 'n1' }] })
-    expect(existsSync(path.join(dir, 'diagrams', 'checkout-flow.arch3d.json'))).toBe(true)
+    expect(created.json()).toMatchObject({ id: 'checkout-flow', file: path.join(dir, 'diagrams', 'checkout-flow.superglass.json'), revision: null, results: [{ op: 'addShape', id: 'n1' }] })
+    expect(existsSync(path.join(dir, 'diagrams', 'checkout-flow.superglass.json'))).toBe(true)
 
     // By id, and by name.
     expect((await arch3d(['add-shape', 'checkout-flow', '--concept', 'service', '--label', 'Orders'], { cwd: dir })).out).toContain('2 shapes')
@@ -391,7 +391,7 @@ describe('on a workspace folder, with no server', () => {
     expect((await arch3d(['apply', 'checkout-flow', '-'], { cwd: dir, stdin: '[{"op":"layout"}]' })).out).not.toContain('revision')
     expect((await arch3d(['export', 'checkout-flow', '--out', 'flow.svg'], { cwd: dir })).code).toBe(EXIT.ok)
     expect((await arch3d(['delete', 'checkout-flow'], { cwd: dir })).out).toContain('Deleted')
-    expect(existsSync(path.join(dir, 'diagrams', 'checkout-flow.arch3d.json'))).toBe(false)
+    expect(existsSync(path.join(dir, 'diagrams', 'checkout-flow.superglass.json'))).toBe(false)
   })
 
   it('status says there is no server, and exits with 5', async () => {
@@ -483,7 +483,7 @@ describe('against a running server', () => {
     expect((await arch3d(['open', 'checkout', '--print', ...server, '--json'])).json()).toMatchObject({ url: `${running.url}/?doc=checkout`, opened: false })
     expect((await arch3d(['open', 'no-such', ...server])).code).toBe(EXIT.notFound)
     // A file in the folder the server serves has an address too.
-    const viaFile = await arch3d(['open', path.join(running.workspace.dir, 'checkout.arch3d.json'), '--print'], { env: { ARCH3D_SERVER: running.url } })
+    const viaFile = await arch3d(['open', path.join(running.workspace.dir, 'checkout.superglass.json'), '--print'], { env: { ARCH3D_SERVER: running.url } })
     expect(viaFile.out).toBe(`${running.url}/?doc=checkout`)
   })
 
@@ -553,16 +553,16 @@ describe('catalogue', () => {
 
 describe('the pure parts of the commands', () => {
   it('nameFromFile', () => {
-    expect(nameFromFile('./docs/software-factory.arch3d.json')).toBe('Software factory')
+    expect(nameFromFile('./docs/software-factory.superglass.json')).toBe('Software factory')
     expect(nameFromFile('agent_flow.json')).toBe('Agent flow')
-    expect(nameFromFile('.arch3d.json')).toBe('Untitled diagram')
+    expect(nameFromFile('.superglass.json')).toBe('Untitled diagram')
   })
 
   it('formatFromFile', () => {
     expect(formatFromFile('a/b/checkout.SVG')).toBe('svg')
     expect(formatFromFile('x.jpg')).toBe('jpeg')
     expect(formatFromFile('x.jpeg')).toBe('jpeg')
-    expect(formatFromFile('x.arch3d.json')).toBe('json')
+    expect(formatFromFile('x.superglass.json')).toBe('json')
     expect(formatFromFile('x.txt')).toBeUndefined()
     expect(formatFromFile('noextension')).toBeUndefined()
   })

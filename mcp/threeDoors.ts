@@ -103,7 +103,7 @@ async function copyOf(dir: string): Promise<string> {
 }
 
 /** The diagram as a workspace folder keeps it. */
-export const documentIn = async (dir: string): Promise<ArchDocument> => JSON.parse(await readFile(path.join(dir, `${DIAGRAM}.arch3d.json`), 'utf8')) as ArchDocument
+export const documentIn = async (dir: string): Promise<ArchDocument> => JSON.parse(await readFile(path.join(dir, `${DIAGRAM}.superglass.json`), 'utf8')) as ArchDocument
 
 /** One request over HTTP, to a server started on the folder for it. */
 export async function byApi(dir: string, asked: Asked['api']): Promise<Answered> {

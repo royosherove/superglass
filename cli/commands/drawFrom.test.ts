@@ -91,7 +91,7 @@ describe('superglass draw-from', () => {
     const tail = filled(ran.out.split('\n').flatMap((line) => (line.startsWith('{"op":') ? [JSON.parse(line) as object] : [])), answer)
     const made = await arch3d(['new', 'deploy.yml, as it is today', '--id', 'deploy-yml', '--from-ops', '-'], { cwd: dir, stdin: JSON.stringify([...answer.ops, ...tail]) })
     expect(made.code).toBe(EXIT.ok)
-    const { doc } = parseDocument(await readFile(path.join(dir, 'diagrams', 'deploy-yml.arch3d.json'), 'utf8'))
+    const { doc } = parseDocument(await readFile(path.join(dir, 'diagrams', 'deploy-yml.superglass.json'), 'utf8'))
     expect(whatStands(doc, 'deploy.yml')).toMatchObject({ madeFrom: 8, notKnown: 8, unsaid: 0, kept: true, marked: true, changed: [] })
   })
 

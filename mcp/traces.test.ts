@@ -241,7 +241,7 @@ describe('run_scenario with "import": a recorded run through the tool', () => {
       expect(said).not.toMatch(/TOPSECRET|api_key|Unexpected|position \d/)
     }
     // A diagram of the workspace asked for as a trace: named by its kind, and nothing of it.
-    const diagram = await call('run_scenario', { id: 'support-desk', import: { path: 'support-desk.arch3d.json' } })
+    const diagram = await call('run_scenario', { id: 'support-desk', import: { path: 'support-desk.superglass.json' } })
     expect(diagram.isError).toBe(true)
     expect(diagram.text).toMatch(/^This is a Superglass diagram/)
     expect(diagram.text).not.toContain('search_orders')

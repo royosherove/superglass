@@ -207,7 +207,7 @@ describe('superglass catalogue and the resource types of AWS CloudFormation', ()
   })
 
   it('add-shape answers a slip in a type\'s name with the type that was meant, and takes the type written exactly', async () => {
-    const file = 'types.arch3d.json'
+    const file = 'types.superglass.json'
     expect((await arch3d(['new', 'Types', '--file', file])).code).toBe(EXIT.ok)
     const slip = await arch3d(['add-shape', file, '--concept', 'AWS::S3::Bukcet'])
     expect(slip.code).toBe(EXIT.refused)
@@ -255,7 +255,7 @@ describe('selectCatalogue and resolveGroup, with AWS\'s set', () => {
 })
 
 describe('drawing with AWS\'s concepts from the command line', () => {
-  const file = 'on-aws.arch3d.json'
+  const file = 'on-aws.superglass.json'
 
   it('add-shape takes an AWS concept by its id, and what is refused says why', async () => {
     expect((await arch3d(['new', 'Agent on AWS', '--file', file])).code).toBe(EXIT.ok)

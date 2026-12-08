@@ -19,50 +19,50 @@ afterEach(() => {
 
 describe('fileNameFor', () => {
   it.each([
-    ['Payments', 'Payments.arch3d.json'],
-    ['Order flow, v2', 'Order flow, v2.arch3d.json'],
-    ['Untitled diagram', 'Untitled diagram.arch3d.json'],
+    ['Payments', 'Payments.superglass.json'],
+    ['Order flow, v2', 'Order flow, v2.superglass.json'],
+    ['Untitled diagram', 'Untitled diagram.superglass.json'],
     // Characters no file system takes
-    ['Q3/Q4: "Payments" <v2>?', 'Q3 Q4 Payments v2.arch3d.json'],
-    ['a\\b|c*d', 'a b c d.arch3d.json'],
-    ['tabs\tand\nnewlines\r\n', 'tabs and newlines.arch3d.json'],
-    ['nul\u0000 and bell\u0007', 'nul and bell.arch3d.json'],
+    ['Q3/Q4: "Payments" <v2>?', 'Q3 Q4 Payments v2.superglass.json'],
+    ['a\\b|c*d', 'a b c d.superglass.json'],
+    ['tabs\tand\nnewlines\r\n', 'tabs and newlines.superglass.json'],
+    ['nul\u0000 and bell\u0007', 'nul and bell.superglass.json'],
     // Dots and spaces at the ends: hidden files, and names Windows cannot keep
-    ['  padded  ', 'padded.arch3d.json'],
-    ['.hidden', 'hidden.arch3d.json'],
-    ['trailing dots...', 'trailing dots.arch3d.json'],
-    ['..', 'Untitled diagram.arch3d.json'],
+    ['  padded  ', 'padded.superglass.json'],
+    ['.hidden', 'hidden.superglass.json'],
+    ['trailing dots...', 'trailing dots.superglass.json'],
+    ['..', 'Untitled diagram.superglass.json'],
     // Nothing left
-    ['', 'Untitled diagram.arch3d.json'],
-    ['   ', 'Untitled diagram.arch3d.json'],
-    ['///', 'Untitled diagram.arch3d.json'],
+    ['', 'Untitled diagram.superglass.json'],
+    ['   ', 'Untitled diagram.superglass.json'],
+    ['///', 'Untitled diagram.superglass.json'],
     // Device names Windows reserves
-    ['CON', 'CON diagram.arch3d.json'],
-    ['nul', 'nul diagram.arch3d.json'],
-    ['LPT1', 'LPT1 diagram.arch3d.json'],
-    ['Console', 'Console.arch3d.json'],
+    ['CON', 'CON diagram.superglass.json'],
+    ['nul', 'nul diagram.superglass.json'],
+    ['LPT1', 'LPT1 diagram.superglass.json'],
+    ['Console', 'Console.superglass.json'],
     // A diagram named after its own file does not grow a second extension
-    ['Payments.arch3d.json', 'Payments.arch3d.json'],
-    ['Payments.json', 'Payments.arch3d.json'],
-    ['Payments.ARCH3D.JSON', 'Payments.arch3d.json'],
-    ['notes.json.txt', 'notes.json.txt.arch3d.json'],
+    ['Payments.superglass.json', 'Payments.superglass.json'],
+    ['Payments.json', 'Payments.superglass.json'],
+    ['Payments.SUPERGLASS.JSON', 'Payments.superglass.json'],
+    ['notes.json.txt', 'notes.json.txt.superglass.json'],
     // Other scripts and emoji are fine as they are
-    ['ארכיטקטורת תשלומים', 'ארכיטקטורת תשלומים.arch3d.json'],
-    ['支付 🚀', '支付 🚀.arch3d.json'],
+    ['ארכיטקטורת תשלומים', 'ארכיטקטורת תשלומים.superglass.json'],
+    ['支付 🚀', '支付 🚀.superglass.json'],
     // An override that would make the name read backwards is not
-    ['invoice\u202egnp.exe', 'invoice gnp.exe.arch3d.json'],
+    ['invoice\u202egnp.exe', 'invoice gnp.exe.superglass.json'],
   ])('%j → %j', (name, expected) => {
     expect(fileNameFor(name)).toBe(expected)
   })
 
   it('shortens very long names without cutting a character in half', () => {
     const name = fileNameFor('🚀'.repeat(200))
-    expect(name).toBe(`${'🚀'.repeat(80)}.arch3d.json`)
-    expect(fileNameFor(`${'a'.repeat(79)} bcd`)).toBe(`${'a'.repeat(79)}.arch3d.json`)
+    expect(name).toBe(`${'🚀'.repeat(80)}.superglass.json`)
+    expect(fileNameFor(`${'a'.repeat(79)} bcd`)).toBe(`${'a'.repeat(79)}.superglass.json`)
   })
 
   it('combines accents so the same name is the same file on every system', () => {
-    expect(fileNameFor('Cafe\u0301')).toBe('Caf\u00e9.arch3d.json')
+    expect(fileNameFor('Cafe\u0301')).toBe('Caf\u00e9.superglass.json')
   })
 
   it('never produces a name with a path or a forbidden character in it', () => {
@@ -71,8 +71,8 @@ describe('fileNameFor', () => {
       const result = fileNameFor(name)
       // oxlint-disable-next-line no-control-regex -- control characters are among what must not appear
       expect(result).not.toMatch(/[<>:"/\\|?*\u0000-\u001f]/)
-      expect(result).toMatch(/^[^. ].*\.arch3d\.json$/)
-      expect(result.length).toBeLessThanOrEqual(80 + '.arch3d.json'.length)
+      expect(result).toMatch(/^[^. ].*\.superglass\.json$/)
+      expect(result.length).toBeLessThanOrEqual(80 + '.superglass.json'.length)
     }
   })
 })

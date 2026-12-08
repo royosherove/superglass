@@ -6,7 +6,7 @@ const HOST = 'https://diagrams.example/'
 
 describe('readLinkAddress keeps an https address of the web in the URL parser\'s own spelling', () => {
   it.each([
-    ['https://diagrams.example/team/flow.arch3d.json', 'https://diagrams.example/team/flow.arch3d.json', 'diagrams.example'],
+    ['https://diagrams.example/team/flow.superglass.json', 'https://diagrams.example/team/flow.superglass.json', 'diagrams.example'],
     ['https://diagrams.example', 'https://diagrams.example/', 'diagrams.example'],
     ['HTTPS://Diagrams.Example/Flow.json', 'https://diagrams.example/Flow.json', 'diagrams.example'],
     ['https://diagrams.example:443/flow.json', 'https://diagrams.example/flow.json', 'diagrams.example'],
@@ -15,7 +15,7 @@ describe('readLinkAddress keeps an https address of the web in the URL parser\'s
     ['https://diagrams.example/%7Eteam/flow.json', 'https://diagrams.example/%7Eteam/flow.json', 'diagrams.example'],
     ['https://exa%6Dple.com/flow.json', 'https://example.com/flow.json', 'example.com'],
     ['https://diagrams.example/café.json', 'https://diagrams.example/caf%C3%A9.json', 'diagrams.example'],
-    ['https://raw.githubusercontent.com/team/repo/main/flow.arch3d.json', 'https://raw.githubusercontent.com/team/repo/main/flow.arch3d.json', 'raw.githubusercontent.com'],
+    ['https://raw.githubusercontent.com/team/repo/main/flow.superglass.json', 'https://raw.githubusercontent.com/team/repo/main/flow.superglass.json', 'raw.githubusercontent.com'],
   ])('%s', (typed, address, host) => {
     expect(readLinkAddress(typed)).toEqual({ address, host })
   })
@@ -83,7 +83,7 @@ const REFUSED: Record<LinkAddressRule, readonly string[]> = {
     'https:\\\\diagrams.example\\flow.json',
     '//diagrams.example/flow.json',
     'diagrams.example/flow.json',
-    'inner/flow.arch3d.json',
+    'inner/flow.superglass.json',
     '/etc/hosts',
     '\\\\server\\share\\flow.json',
     'file:///etc/hosts',

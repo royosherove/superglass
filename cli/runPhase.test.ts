@@ -30,7 +30,7 @@ beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-cli-phase-'))
   dir = path.join(root, 'ws')
   await mkdir(dir, { recursive: true })
-  await writeFile(path.join(dir, 'three-phases.arch3d.json'), serializeDocument(phasesFixture()))
+  await writeFile(path.join(dir, 'three-phases.superglass.json'), serializeDocument(phasesFixture()))
   running = await startServer({ dir, port: 0, appDir: path.join(root, 'no-app') })
 })
 

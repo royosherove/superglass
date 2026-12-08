@@ -62,7 +62,7 @@ describe('readFiles: nothing of an entry is trusted', () => {
 
   it.each([
     ['no hash and no bytes inside', { name: 'x', type: 'image/png', bytes: 3 }],
-    ['a hash that is a path', { name: 'x', type: 'image/png', bytes: 3, hash: '../../demo.arch3d.json' }],
+    ['a hash that is a path', { name: 'x', type: 'image/png', bytes: 3, hash: '../../demo.superglass.json' }],
     ['a size that is no size', { name: 'x', type: 'image/png', bytes: -1, hash: A_HASH }],
     ['a size over a file’s bound', { name: 'x', type: 'image/png', bytes: FILE_LIMITS.file + 1, hash: A_HASH }],
     ['no object', 'f1'],

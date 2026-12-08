@@ -28,7 +28,7 @@ async function printed(args: string[], folder: string): Promise<string> {
 async function diagramFile(name: string, label: string): Promise<{ file: string; text: string }> {
   const folder = await mkdtemp(path.join(tmpdir(), 'arch3d-show-in-words-'))
   folders.push(folder)
-  const file = path.join(folder, 'shown.arch3d.json')
+  const file = path.join(folder, 'shown.superglass.json')
   await printed(['new', name, '--file', file], folder)
   await printed(['add-shape', file, '--concept', 'service', '--label', label], folder)
   return { file, text: await readFile(file, 'utf8') }

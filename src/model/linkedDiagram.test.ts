@@ -40,7 +40,7 @@ describe('the shape "Diagram" of the catalogue', () => {
 
 describe('a link as a document keeps it', () => {
   it('is a path of the workspace, kept as it was written', () => {
-    expect(reread(drawing('payments.arch3d.json')).doc.nodes.sheet.linkedDiagram).toBe('payments.arch3d.json')
+    expect(reread(drawing('payments.superglass.json')).doc.nodes.sheet.linkedDiagram).toBe('payments.superglass.json')
   })
 
   it('is absent from a document that has none, which reads as it did before', () => {
@@ -51,8 +51,8 @@ describe('a link as a document keeps it', () => {
 
   it.each([
     ['301 characters', 'a'.repeat(LINK_MAX_LENGTH + 1)],
-    ['a line break', 'pay\nments.arch3d.json'],
-    ['a control character', 'pay\u0007ments.arch3d.json'],
+    ['a line break', 'pay\nments.superglass.json'],
+    ['a control character', 'pay\u0007ments.superglass.json'],
     ['nothing', ''],
   ])('is dropped with a warning when it holds %s', (_what, text) => {
     const { doc, warnings } = reread(drawing(text))
@@ -61,7 +61,7 @@ describe('a link as a document keeps it', () => {
   })
 
   it('is dropped with a warning when it is no text at all', () => {
-    const raw = JSON.parse(serializeDocument(drawing('payments.arch3d.json'))) as { nodes: Record<string, Record<string, unknown>> }
+    const raw = JSON.parse(serializeDocument(drawing('payments.superglass.json'))) as { nodes: Record<string, Record<string, unknown>> }
     raw.nodes.sheet.linkedDiagram = 7
     const { doc, warnings } = parseDocument(raw)
     expect('linkedDiagram' in doc.nodes.sheet).toBe(false)
@@ -110,29 +110,29 @@ describe('the place a link names', () => {
   })
 
   it('reads a path that begins at the folder itself as the same file', () => {
-    expect(placeOfLink(' ./payments.arch3d.json ')).toEqual({ kind: 'file', file: 'payments.arch3d.json', id: 'payments' })
+    expect(placeOfLink(' ./payments.superglass.json ')).toEqual({ kind: 'file', file: 'payments.superglass.json', id: 'payments' })
   })
 
   it('is no diagram of the workspace where the path names a folder in it or another kind of file', () => {
-    expect(placeOfLink('team/payments.arch3d.json')).toEqual({ kind: 'file', file: 'team/payments.arch3d.json' })
+    expect(placeOfLink('team/payments.superglass.json')).toEqual({ kind: 'file', file: 'team/payments.superglass.json' })
     expect(placeOfLink('payments.json')).toEqual({ kind: 'file', file: 'payments.json' })
   })
 
   it.each([
-    ['the folder above', '../x.arch3d.json'],
+    ['the folder above', '../x.superglass.json'],
     ['the root of the disk', '/etc/passwd'],
     ['a drive', 'C:\\x'],
-    ['a drive, with forward slashes', 'c:/x.arch3d.json'],
+    ['a drive, with forward slashes', 'c:/x.superglass.json'],
     ['a folder above, further in', 'a/../../b'],
     ['a folder above, the other way round', 'a\\..\\..\\b'],
-    ['a network share', '\\\\host\\share\\x.arch3d.json'],
-    ['a web address that is not https', 'http://example.com/x.arch3d.json'],
-    ['a web address with one slash', 'https:/example.com/x.arch3d.json'],
-    ['a web address with backslashes', 'https:\\\\example.com\\x.arch3d.json'],
-    ['a web address with no scheme', '//example.com/x.arch3d.json'],
+    ['a network share', '\\\\host\\share\\x.superglass.json'],
+    ['a web address that is not https', 'http://example.com/x.superglass.json'],
+    ['a web address with one slash', 'https:/example.com/x.superglass.json'],
+    ['a web address with backslashes', 'https:\\\\example.com\\x.superglass.json'],
+    ['a web address with no scheme', '//example.com/x.superglass.json'],
     ['a script', 'javascript:alert(1)'],
     ['a file address', 'file:///etc/passwd'],
-    ['the home folder', '~/x.arch3d.json'],
+    ['the home folder', '~/x.superglass.json'],
   ])('is refused in one sentence where the path leads to %s', (_where, text) => {
     const place = placeOfLink(text)
     expect(place.kind).toBe('refused')
@@ -140,8 +140,8 @@ describe('the place a link names', () => {
   })
 
   it.each([
-    ['a control character', 'pay\u0007ments.arch3d.json'],
-    ['301 characters', `${'a'.repeat(LINK_MAX_LENGTH - 11)}.arch3d.json`],
+    ['a control character', 'pay\u0007ments.superglass.json'],
+    ['301 characters', `${'a'.repeat(LINK_MAX_LENGTH - 15)}.superglass.json`],
     ['nothing', '   '],
   ])('is refused in one sentence where the text holds %s', (_what, text) => {
     const place = placeOfLink(text)
@@ -152,7 +152,7 @@ describe('the place a link names', () => {
 
 describe('a link that is an address of the web', () => {
   it('is the address as it is kept, without its fragment, and its host', () => {
-    expect(placeOfLink('https://Example.com/team/payments.arch3d.json#top')).toEqual({ kind: 'address', address: 'https://example.com/team/payments.arch3d.json', host: 'example.com' })
+    expect(placeOfLink('https://Example.com/team/payments.superglass.json#top')).toEqual({ kind: 'address', address: 'https://example.com/team/payments.superglass.json', host: 'example.com' })
   })
 
   it('is read whatever the case of https, with the blanks around it left off', () => {
@@ -198,8 +198,8 @@ describe('a link that is an address of the web', () => {
 
   it('is kept by a document as it is spelled, and a path as its file', () => {
     const address = placeOfLink('https://Example.com/d.json#top')
-    const file = placeOfLink('./payments.arch3d.json')
-    expect([address.kind !== 'refused' && linkAsKept(address), file.kind !== 'refused' && linkAsKept(file)]).toEqual(['https://example.com/d.json', 'payments.arch3d.json'])
+    const file = placeOfLink('./payments.superglass.json')
+    expect([address.kind !== 'refused' && linkAsKept(address), file.kind !== 'refused' && linkAsKept(file)]).toEqual(['https://example.com/d.json', 'payments.superglass.json'])
   })
 
   it('stays in a document that is written and read again', () => {
@@ -207,14 +207,14 @@ describe('a link that is an address of the web', () => {
   })
 
   it('says both forms of a link where a path leaves the workspace', () => {
-    const place = placeOfLink('../x.arch3d.json')
-    expect(place.kind === 'refused' && place.why).toBe("That path leaves the workspace's folder: a Diagram shape links to a diagram inside it, such as payments.arch3d.json, or to a web address that begins with https://.")
+    const place = placeOfLink('../x.superglass.json')
+    expect(place.kind === 'refused' && place.why).toBe("That path leaves the workspace's folder: a Diagram shape links to a diagram inside it, such as payments.superglass.json, or to a web address that begins with https://.")
   })
 })
 
 describe('what a Diagram shape says under its own name', () => {
   it('is the host of the address it links to, whatever the workspace holds', () => {
-    const linked: NodeItem = drawing('https://raw.example.com/team/payments.arch3d.json').nodes.sheet
+    const linked: NodeItem = drawing('https://raw.example.com/team/payments.superglass.json').nodes.sheet
     expect([linkLine(linked, NAMES), linkLine(linked, null), linkLine(linked, undefined)]).toEqual(['raw.example.com', 'raw.example.com', 'raw.example.com'])
     expect(labelWithLink({ ...linked, label: 'Payments' }, NAMES)).toBe('Payments\nraw.example.com')
   })
@@ -222,7 +222,7 @@ describe('what a Diagram shape says under its own name', () => {
   const sheet = (linkedDiagram?: string): NodeItem => drawing(linkedDiagram).nodes.sheet
 
   it('is the name of the diagram it links to', () => {
-    expect(linkLine(sheet('payments.arch3d.json'), NAMES)).toBe('Payments')
+    expect(linkLine(sheet('payments.superglass.json'), NAMES)).toBe('Payments')
   })
 
   it('is "No diagram yet" while it has no link', () => {
@@ -230,16 +230,16 @@ describe('what a Diagram shape says under its own name', () => {
   })
 
   it('is "Not found" with the file where the workspace has no such diagram', () => {
-    expect(linkLine(sheet('gone.arch3d.json'), NAMES)).toBe('Not found: gone.arch3d.json')
-    expect(linkLine(sheet('team/payments.arch3d.json'), NAMES)).toBe('Not found: team/payments.arch3d.json')
+    expect(linkLine(sheet('gone.superglass.json'), NAMES)).toBe('Not found: gone.superglass.json')
+    expect(linkLine(sheet('team/payments.superglass.json'), NAMES)).toBe('Not found: team/payments.superglass.json')
   })
 
   it('is "Not found" for a link that leaves the workspace, which nobody reads', () => {
-    expect(linkLine(sheet('../secret.arch3d.json'), NAMES)).toBe('Not found: ../secret.arch3d.json')
+    expect(linkLine(sheet('../secret.superglass.json'), NAMES)).toBe('Not found: ../secret.superglass.json')
   })
 
   it('is the file itself where nobody knows the workspace', () => {
-    expect([linkLine(sheet('payments.arch3d.json'), null), linkLine(sheet('payments.arch3d.json'), undefined)]).toEqual(['payments.arch3d.json', 'payments.arch3d.json'])
+    expect([linkLine(sheet('payments.superglass.json'), null), linkLine(sheet('payments.superglass.json'), undefined)]).toEqual(['payments.superglass.json', 'payments.superglass.json'])
   })
 
   it('is nothing for any other shape, which is drawn with its name alone', () => {
@@ -249,12 +249,12 @@ describe('what a Diagram shape says under its own name', () => {
   })
 
   it('stands on a line of its own under the name', () => {
-    expect(labelWithLink(sheet('payments.arch3d.json'), NAMES)).toBe('Diagram\nPayments')
+    expect(labelWithLink(sheet('payments.superglass.json'), NAMES)).toBe('Diagram\nPayments')
     expect(labelWithLink({ ...sheet(), label: ' ' }, NAMES)).toBe('No diagram yet')
   })
 
   it('is drawn in a picture of the drawing, whose document stays as it is', () => {
-    const doc = drawing('payments.arch3d.json')
+    const doc = drawing('payments.superglass.json')
     const drawn = withLinkLines(doc, NAMES)
     expect([drawn.nodes.sheet.label, drawn.nodes.plain, doc.nodes.sheet.label]).toEqual(['Diagram\nPayments', doc.nodes.plain, 'Diagram'])
   })

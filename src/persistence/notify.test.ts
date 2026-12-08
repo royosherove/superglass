@@ -35,18 +35,15 @@ describe('the advice for a file that is no diagram', () => {
     vi.resetModules()
   })
 
-  it('names the ending that the declaration writes: the earlier one while the form waits, today’s once it has turned', async () => {
+  it('names every ending under which a diagram’s file is read, today’s first, whether the form waits or has turned', async () => {
     const declared = await vi.importActual<typeof import('../name.mjs')>('../name.mjs')
-    for (const [notYet, written] of [
-      [['drawing'], '.quib.json'],
-      [[], '.kit.json'],
-    ] as const) {
+    for (const notYet of [['drawing'], []]) {
       vi.resetModules()
-      vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet: [...notYet] }) }))
+      vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }) }))
       // The sentence and the refusal that it answers are of the same loading: the advice knows a refusal by its class.
       const [{ notOpened: said }, { DocumentError: Refused }] = await Promise.all([import('./notify'), import('../model/validate')])
       for (const kind of ['not-a-diagram', 'empty'] as const) {
-        expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind))).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in ${written}).`)
+        expect(said({ name: 'package.json' }, new Refused('This cannot be read.', kind))).toContain(` Open a file saved from ${declared.NAME.display} (its name ends in .kit.json or .quib.json or .zed.json).`)
       }
     }
   })

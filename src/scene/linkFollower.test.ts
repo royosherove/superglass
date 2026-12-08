@@ -3,7 +3,7 @@ import { loadedWith } from '../testing/imports'
 import { followLinkOf, linksAreFollowedBy } from './linkFollower'
 
 describe('who follows the link of a Diagram shape', () => {
-  const node = { linkedDiagram: 'payments.arch3d.json' }
+  const node = { linkedDiagram: 'payments.superglass.json' }
 
   it('is nobody until someone is said: nothing happens', async () => {
     vi.resetModules()

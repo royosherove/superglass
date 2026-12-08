@@ -147,7 +147,7 @@ async function openFile(page: Page, file: string): Promise<void> {
   await page.getByRole('menubar').getByRole('menuitem', { name: 'File', exact: true }).click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('menuitem', { name: /^Open diagram(?! in a new tab)/ }).click()
-  await (await chooser).setFiles({ name: 'mono.arch3d.json', mimeType: 'application/json', buffer: Buffer.from(file) })
+  await (await chooser).setFiles({ name: 'mono.superglass.json', mimeType: 'application/json', buffer: Buffer.from(file) })
 }
 
 /** The font file the laid-out words of a shape are set in, their size, and how wide and how tall their block is in font sizes. */

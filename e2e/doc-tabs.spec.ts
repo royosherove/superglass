@@ -290,7 +290,7 @@ async function openFileBy(page: Page, row: RegExp, file: { name: string; mimeTyp
   await (await chooser).setFiles(file)
 }
 
-const fileNamed = (name: string) => ({ name: `${name}.arch3d.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(FILE, 'utf8')), id: `d_${name.toLowerCase().replace(/\W+/g, '_')}`, name })) })
+const fileNamed = (name: string) => ({ name: `${name}.superglass.json`, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(FILE, 'utf8')), id: `d_${name.toLowerCase().replace(/\W+/g, '_')}`, name })) })
 
 test('the keys reach the app: Ctrl+Alt+T makes a tab, Ctrl+Alt+1, 2, PageDown and PageUp go to one, and Shift+Ctrl+O is the app’s', async ({ page }) => {
   await openApp(page, '')
@@ -335,7 +335,7 @@ async function dropFile(page: Page, name: string): Promise<void> {
       const under = document.elementFromPoint(atX as number, atY as number)!
       for (const type of ['dragenter', 'dragover', 'drop']) under.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: carried, clientX: atX as number, clientY: atY as number }))
     },
-    [fileNamed(name).buffer.toString('utf8'), `${name}.arch3d.json`, x, y] as const,
+    [fileNamed(name).buffer.toString('utf8'), `${name}.superglass.json`, x, y] as const,
   )
 }
 
@@ -661,14 +661,14 @@ const fileRow = async (page: Page, row: RegExp): Promise<void> => {
 /** The doors that open another diagram over changed work, each as a person uses it, with what it says. */
 const DOORS: Array<[door: string, open: (page: Page) => Promise<void>, says: RegExp]> = [
   ['File, New diagram', (page) => fileRow(page, /^New diagram/), /^Started a new diagram\.$/],
-  ['File, Open diagram, a file', (page) => openFileBy(page, /^Open diagram(?! in a new tab)/, fileNamed('From a file')), /^Opened “From a file\.arch3d\.json”\./],
+  ['File, Open diagram, a file', (page) => openFileBy(page, /^Open diagram(?! in a new tab)/, fileNamed('From a file')), /^Opened “From a file\.superglass\.json”\./],
   ['File, Reopen previous diagram', (page) => fileRow(page, /^Reopen previous/), /^Reopened "Agent platform 2027"\.$/],
   [
     'a row of File, Recent diagrams',
     (page) => pressRecentRow(page, false, 'Agent platform 2027'),
     /^Reopened "Agent platform 2027"\.$/,
   ],
-  ['a file dropped on the stage', (page) => dropFile(page, 'Dropped file'), /^Opened “Dropped file\.arch3d\.json”\./],
+  ['a file dropped on the stage', (page) => dropFile(page, 'Dropped file'), /^Opened “Dropped file\.superglass\.json”\./],
   ['a diagram’s text pasted', (page) => pasteDiagram(page, 'Pasted file'), /^Opened "Pasted file"\./],
   [
     'the list of commands, “new diagram”',

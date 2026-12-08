@@ -24,7 +24,7 @@ vi.mock('../agent/agent', () => ({ mayAskServer: vi.fn(() => true) }))
  * kept is the person asked whether to download one.
  */
 
-const ASKED = { address: 'https://diagrams.example/team/payments.arch3d.json', host: 'diagrams.example' }
+const ASKED = { address: 'https://diagrams.example/team/payments.superglass.json', host: 'diagrams.example' }
 const NOW = new Date(2026, 11, 5, 14, 30)
 /** The card of a copy that the server downloaded itself, at 14:02 of the same day. */
 const CARD = { name: 'Payments', host: ASKED.host, fetched: new Date(2026, 11, 5, 14, 2).toISOString(), bytes: 2048, fetchedHere: true }

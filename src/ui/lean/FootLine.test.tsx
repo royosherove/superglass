@@ -178,7 +178,7 @@ describe('the foot line of the simple UI', () => {
     const copies: BrowserCopy[] = ['kept', 'withoutPictures', 'example', 'practice', 'full', 'unavailable']
     const states: Keeping[] = [
       ...(['loading', 'unsaved', 'saving', 'saved', 'error'] as WorkspaceState[]).map((workspace) => keeping({ dirty: true, browserCopy: 'kept', hasFile: false, workspace })),
-      ...copies.flatMap((browserCopy) => [true, false].flatMap((dirty) => [true, false].flatMap((hasFile) => [true, false].map((restored) => keeping({ dirty, browserCopy, hasFile, restored, fileName: hasFile ? 'Plan.arch3d.json' : null }))))),
+      ...copies.flatMap((browserCopy) => [true, false].flatMap((dirty) => [true, false].flatMap((hasFile) => [true, false].map((restored) => keeping({ dirty, browserCopy, hasFile, restored, fileName: hasFile ? 'Plan.superglass.json' : null }))))),
     ]
     const labels = [...new Set(states.map((state) => state.label))]
     expect(labels.length).toBe(12)
@@ -198,7 +198,7 @@ describe('the foot line of the simple UI', () => {
     keptAs({ dirty: true, browserCopy: 'example', hasFile: false })
     draw()
     expect(keptWords()?.querySelector('button.chrome-keeping')?.textContent).toBe(EXAMPLE_IN_FRONT.changed.label)
-    keptAs({ dirty: false, browserCopy: 'example', hasFile: true, fileName: 'Tiny.arch3d.json' })
+    keptAs({ dirty: false, browserCopy: 'example', hasFile: true, fileName: 'Tiny.superglass.json' })
     draw()
     expect([keptWords()?.textContent, keptWords()?.querySelector('button')]).toEqual(['Saved to a file', null])
   })

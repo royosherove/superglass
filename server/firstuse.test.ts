@@ -127,7 +127,7 @@ describe('pictures of a part of a diagram', () => {
     expect((await client.get('tiers')).document.layers.every((layer) => layer.visible)).toBe(true)
     await expect(client.export('tiers', 'svg', { layer: 'Clients' })).rejects.toMatchObject({ message: expect.stringMatching(/"options\.layer" "Clients" is not a layer of this diagram\. Its layers, top first: "Services" \(l2\), "Data" \(l1\)/) })
     await expect(client.export('tiers', 'svg', { shapes: ['Nobody'] })).rejects.toMatchObject({ message: expect.stringContaining('is not the id or the label of a shape') })
-    expect(JSON.parse(await readFile(path.join(dir, 'tiers.arch3d.json'), 'utf8')).layers).toHaveLength(2)
+    expect(JSON.parse(await readFile(path.join(dir, 'tiers.superglass.json'), 'utf8')).layers).toHaveLength(2)
   })
 
   it('draws nothing toward the layers a picture of one layer was not asked for', async () => {

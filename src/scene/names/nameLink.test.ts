@@ -15,32 +15,32 @@ const letters = (text: string | null): number => Array.from(text ?? '').length
 
 describe('what a readable name says of its shape’s link', () => {
   it('is the host of a web address, and the name of a diagram of the workspace', () => {
-    expect(linkSaid(diagram('https://example.com/d.arch3d.json'), WORKSPACE)).toBe('example.com')
-    expect(linkSaid(diagram('payments.arch3d.json'), WORKSPACE)).toBe('Payments')
+    expect(linkSaid(diagram('https://example.com/d.superglass.json'), WORKSPACE)).toBe('example.com')
+    expect(linkSaid(diagram('payments.superglass.json'), WORKSPACE)).toBe('Payments')
   })
 
   it('is nothing for a Diagram shape with no link, and for any other shape', () => {
     expect(linkSaid(diagram(), WORKSPACE)).toBeNull()
-    expect(linkSaid({ concept: 'service', linkedDiagram: 'payments.arch3d.json' }, WORKSPACE)).toBeNull()
+    expect(linkSaid({ concept: 'service', linkedDiagram: 'payments.superglass.json' }, WORKSPACE)).toBeNull()
   })
 
   it('cuts a host of 253 letters to its end, which says whose it is', () => {
     const host = `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(42)}.last-label.example`
     expect(host).toHaveLength(253)
-    const said = linkSaid(diagram(`https://${host}/d.arch3d.json`), WORKSPACE)
+    const said = linkSaid(diagram(`https://${host}/d.superglass.json`), WORKSPACE)
     expect(said).toBe('…dddddddd.last-label.example')
     expect(letters(said)).toBe(LINK_LINE_MOST)
   })
 
   it('cuts a long name of a diagram at its end', () => {
-    const said = linkSaid(diagram('long.arch3d.json'), WORKSPACE)
+    const said = linkSaid(diagram('long.superglass.json'), WORKSPACE)
     expect(said).toBe('Payments and ledgers of eve…')
     expect(letters(said)).toBe(LINK_LINE_MOST)
-    expect(letters(linkSaid(diagram('n.arch3d.json'), new Map([['n', 'N'.repeat(200)]])))).toBe(LINK_LINE_MOST)
+    expect(letters(linkSaid(diagram('n.superglass.json'), new Map([['n', 'N'.repeat(200)]])))).toBe(LINK_LINE_MOST)
   })
 
   it('is one line: the white space around it is gone and a line break in it is a space', () => {
-    expect(linkSaid(diagram('spaced.arch3d.json'), WORKSPACE)).toBe('Team ledger')
+    expect(linkSaid(diagram('spaced.superglass.json'), WORKSPACE)).toBe('Team ledger')
   })
 })
 

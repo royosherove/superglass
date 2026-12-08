@@ -339,7 +339,7 @@ describe('opening or closing a diagram is not another document taking the place 
   })
 
   it('keeps the link to the file: Save from inside a shape writes the whole document straight back to it', async () => {
-    const file = diskFile('Shop.arch3d.json', serializeDocument(nested()))
+    const file = diskFile('Shop.superglass.json', serializeDocument(nested()))
     const pickers = installPickers({ open: file.handle, save: null })
     expect(await openDocumentFromFile()).toBe(true)
 
@@ -368,7 +368,7 @@ describe('opening or closing a diagram is not another document taking the place 
   })
 
   it('still sees a different document for what it is, from inside a shape as from anywhere', async () => {
-    const mine = diskFile('Shop.arch3d.json', serializeDocument(nested()))
+    const mine = diskFile('Shop.superglass.json', serializeDocument(nested()))
     const pickers = installPickers({ open: mine.handle, save: null })
     await openDocumentFromFile()
     store().enterDiagram('n_api')
@@ -379,7 +379,7 @@ describe('opening or closing a diagram is not another document taking the place 
     store().setDocument(diagram('An example'))
     expect(keptInStorage()).toEqual(whole)
 
-    const elsewhere = diskFile('Elsewhere.arch3d.json')
+    const elsewhere = diskFile('Elsewhere.superglass.json')
     pickers.save.mockImplementation(async () => elsewhere.handle)
     edit('Something else entirely')
     expect(await saveDocumentToFile()).toBe('saved')
@@ -460,7 +460,7 @@ describe('saving from inside a shape', () => {
     expect(await saveDocumentToFile()).toBe('downloaded')
     expect(downloads).toHaveLength(1)
     // The document's name, not the name of the diagram on the stage.
-    expect(downloads[0].name).toBe('Shop.arch3d.json')
+    expect(downloads[0].name).toBe('Shop.superglass.json')
     const text = await downloads[0].text()
     expect(text).not.toMatch(/"openDiagramId"|"trail"/)
     expect(parseDocument(text)).toEqual({ doc: saved(openDocument()), warnings: [], repairs: 0 })
@@ -470,7 +470,7 @@ describe('saving from inside a shape', () => {
   })
 
   it('still calls the document saved when a diagram was opened while the file was being written', async () => {
-    const file = diskFile('Slow disk.arch3d.json')
+    const file = diskFile('Slow disk.superglass.json')
     installPickers({ save: file.handle })
     const slow = file.handle.createWritable.bind(file.handle)
     vi.spyOn(file.handle, 'createWritable').mockImplementation(async () => {
@@ -486,7 +486,7 @@ describe('saving from inside a shape', () => {
   })
 
   it('does not call it saved when something inside a shape changed while the file was being written', async () => {
-    const file = diskFile('Slow disk.arch3d.json')
+    const file = diskFile('Slow disk.superglass.json')
     installPickers({ save: file.handle })
     const slow = file.handle.createWritable.bind(file.handle)
     vi.spyOn(file.handle, 'createWritable').mockImplementation(async () => {

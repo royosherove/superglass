@@ -25,13 +25,13 @@ describe('parseDiagramRef', () => {
   })
 
   it('takes anything that looks like a path as a file', () => {
-    expect(ref('checkout.arch3d.json')).toEqual({ kind: 'file', path: '/work/checkout.arch3d.json' })
+    expect(ref('checkout.superglass.json')).toEqual({ kind: 'file', path: '/work/checkout.superglass.json' })
     expect(ref('checkout.JSON')).toEqual({ kind: 'file', path: '/work/checkout.JSON' })
     expect(ref('./checkout')).toEqual({ kind: 'file', path: '/work/checkout' })
     expect(ref('docs/checkout')).toEqual({ kind: 'file', path: '/work/docs/checkout' })
-    expect(ref('../other/x.arch3d.json')).toEqual({ kind: 'file', path: '/other/x.arch3d.json' })
-    expect(ref('/abs/x.arch3d.json')).toEqual({ kind: 'file', path: '/abs/x.arch3d.json' })
-    expect(ref('~/diagrams/x.arch3d.json')).toEqual({ kind: 'file', path: '/home/ada/diagrams/x.arch3d.json' })
+    expect(ref('../other/x.superglass.json')).toEqual({ kind: 'file', path: '/other/x.superglass.json' })
+    expect(ref('/abs/x.superglass.json')).toEqual({ kind: 'file', path: '/abs/x.superglass.json' })
+    expect(ref('~/diagrams/x.superglass.json')).toEqual({ kind: 'file', path: '/home/ada/diagrams/x.superglass.json' })
   })
 
   it('refuses an empty argument', () => {
@@ -153,10 +153,10 @@ describe('where a command works', () => {
   })
 
   it('a file needs no workspace at all', async () => {
-    const handle = await openDiagram('./x.arch3d.json', { server: 'http://127.0.0.1:1' }, io(dir))
+    const handle = await openDiagram('./x.superglass.json', { server: 'http://127.0.0.1:1' }, io(dir))
     expect(handle.kind).toBe('file')
-    expect(handle.file()).toBe(path.join(dir, 'x.arch3d.json'))
-    expect(handle.describe()).toBe('x.arch3d.json')
+    expect(handle.file()).toBe(path.join(dir, 'x.superglass.json'))
+    expect(handle.describe()).toBe('x.superglass.json')
     expect(handle.id()).toBeNull()
     expect(handle.url()).toBeNull()
     await expect(handle.read()).rejects.toMatchObject({ exit: EXIT.notFound })

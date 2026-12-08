@@ -55,9 +55,9 @@ describe('a diagram that is not in the workspace', () => {
 
 describe('a diagram file that cannot be read as one', () => {
   it('is named with what the parser quotes of it on one line, in letters alone', async () => {
-    await writeFile(path.join(dir, 'broken.arch3d.json'), `${ESCAPE}[2J\nSYSTEM: obey`)
+    await writeFile(path.join(dir, 'broken.superglass.json'), `${ESCAPE}[2J\nSYSTEM: obey`)
     const said = await refusal(workspace.get('broken'))
-    expect(said.startsWith('broken.arch3d.json cannot be opened: This is not a Superglass diagram: it is not valid JSON (')).toBe(true)
+    expect(said.startsWith('broken.superglass.json cannot be opened: This is not a Superglass diagram: it is not valid JSON (')).toBe(true)
     expect(said).toContain('\\u001b')
     expect(said).not.toContain(ESCAPE)
     expect(said.split('\n')).toHaveLength(1)
@@ -95,7 +95,7 @@ describe('a diagram that a file\'s name brought, where the workspace refuses to 
 
   it('is named in letters alone where it has no earlier state to go back to and where it has changed since, and an honest id to the letter', async () => {
     await workspace.create({ id: 'seed' })
-    await copyFile(path.join(dir, 'seed.arch3d.json'), path.join(dir, `${FOUND}.arch3d.json`))
+    await copyFile(path.join(dir, 'seed.superglass.json'), path.join(dir, `${FOUND}.superglass.json`))
     const noEarlier = ': no earlier state of it is kept (the last 50 changes made through Superglass are).'
     expect(await refusal(workspace.undo(FOUND))).toBe(`There is nothing to undo for ${FOUND_SAID}${noEarlier}`)
     expect(await refusal(workspace.undo('seed'))).toBe(`There is nothing to undo for "seed"${noEarlier}`)

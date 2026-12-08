@@ -30,7 +30,7 @@ const inTheWorkspace: Holds = (doc) => {
   noteWorkspaceDiagram(doc.id, doc.name, 'plan', () => undefined)
   noteWorkspaceLeft()
 }
-const inAFileWithAHandle: Holds = (doc) => noteFile(doc.id, doc.name, 'plan.arch3d.json', true)
+const inAFileWithAHandle: Holds = (doc) => noteFile(doc.id, doc.name, 'plan.superglass.json', true)
 
 describe.each([
   ['the workspace', inTheWorkspace],

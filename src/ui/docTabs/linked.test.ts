@@ -20,7 +20,9 @@ vi.mock('../../remote/openDiagram', () => ({ openDiagramOfWorkspace: vi.fn() }))
 vi.mock('../linkedDiagram/workspaceNames', () => ({ readWorkspaceNames: vi.fn() }))
 vi.mock('./swap', async (original) => ({ ...(await original<typeof import('./swap')>()), bringToFront: vi.fn(async () => true) }))
 
-const PAYMENTS = { linkedDiagram: 'payments.arch3d.json' }
+const PAYMENTS = { linkedDiagram: 'payments.superglass.json' }
+/** The ending of a drawing's file that is read and not written: only a file that is there can have it. */
+const OTHER = TECH.drawing.read.find((end) => end !== TECH.drawing.written) ?? TECH.drawing.written
 let toasts: ReturnType<typeof recordToasts>
 
 /** A diagram in a tab of its own beside the one in front, as "New tab" makes one. */
@@ -56,8 +58,8 @@ describe('following the link of a Diagram shape', () => {
     expect(toasts.messages()).toEqual([])
   })
 
-  it('opens the diagram that a link of the ending of today’s word names', async () => {
-    await openLinkOf({ linkedDiagram: `payments${TECH.drawing.read[0]}` })
+  it('opens the diagram that a link of the ending that is not written names', async () => {
+    await openLinkOf({ linkedDiagram: `payments${OTHER}` })
     await settled()
     expect(vi.mocked(openDiagramOfWorkspace).mock.calls).toEqual([['payments']])
     expect(toasts.messages()).toEqual([])
@@ -91,7 +93,7 @@ describe('following the link of a Diagram shape', () => {
     expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
   })
 
-  it.each(['../secret.arch3d.json', '/etc/passwd', 'C:\\x', 'a/../../b'])('refuses %s in one sentence before the workspace is asked anything', async (link) => {
+  it.each(['../secret.superglass.json', '/etc/passwd', 'C:\\x', 'a/../../b'])('refuses %s in one sentence before the workspace is asked anything', async (link) => {
     const refused = placeOfLink(link)
     await openLinkOf({ linkedDiagram: link })
     expect(toasts.messages()).toEqual([refused.kind === 'refused' && refused.why])
@@ -103,7 +105,7 @@ describe('following the link of a Diagram shape', () => {
     const asked = vi.fn()
     vi.stubGlobal('fetch', asked)
     const before = tabNames()
-    await openLinkOf({ linkedDiagram: 'https://diagrams.example/team/payments.arch3d.json' })
+    await openLinkOf({ linkedDiagram: 'https://diagrams.example/team/payments.superglass.json' })
     await settled()
     vi.unstubAllGlobals()
     expect(asked).not.toHaveBeenCalled()
@@ -114,15 +116,15 @@ describe('following the link of a Diagram shape', () => {
   })
 
   it('says that the workspace has no such diagram, and opens nothing', async () => {
-    await openLinkOf({ linkedDiagram: 'gone.arch3d.json' })
-    expect(toasts.messages()).toEqual([LINK_SAYS.notInWorkspace('gone.arch3d.json')])
+    await openLinkOf({ linkedDiagram: 'gone.superglass.json' })
+    expect(toasts.messages()).toEqual([LINK_SAYS.notInWorkspace('gone.superglass.json')])
     expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
   })
 
   it('says so where no workspace answers', async () => {
     vi.mocked(readWorkspaceNames).mockResolvedValue(null)
     await openLinkOf(PAYMENTS)
-    expect(toasts.messages()).toEqual([LINK_SAYS.noWorkspace('payments.arch3d.json')])
+    expect(toasts.messages()).toEqual([LINK_SAYS.noWorkspace('payments.superglass.json')])
     expect(vi.mocked(openDiagramOfWorkspace)).not.toHaveBeenCalled()
   })
 })

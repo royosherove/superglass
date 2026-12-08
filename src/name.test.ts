@@ -215,6 +215,11 @@ describe('the forms of the technical word', () => {
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).homeFolder).toEqual({ written: 'kit-diagrams', read })
   })
 
+  it('writes the ending of a drawing’s file with today’s word, and reads it under every word, today’s first', () => {
+    const ending = (word: string): string => `.${word}.json`
+    expect(TECH.drawing).toEqual({ written: ending(TECH.word), read: [TECH.word, ...TECH.earlier].map(ending) })
+  })
+
   it('spells the mark inside a file as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['fileMark'] }).fileMark).toEqual({ written: 'quib2', read })

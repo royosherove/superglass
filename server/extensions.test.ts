@@ -107,7 +107,7 @@ describe('GET /api/extensions', () => {
     expect(body.extensions).toEqual([])
     expect(body.takenOut).toEqual([])
     // Asking makes no folder: `packs` is the server's own, made when it started.
-    expect(await names(dir)).toEqual(['flow.arch3d.json', 'packs'])
+    expect(await names(dir)).toEqual(['flow.superglass.json', 'packs'])
   })
 
   it('lists each extension with who made it and when, whether it is added and on, which ways are open, and a mark of what is kept', async () => {
@@ -153,7 +153,7 @@ describe('PUT /api/extensions/:id', () => {
     expect(Date.parse(file.made)).toBeGreaterThanOrEqual(before - 1000)
     expect(file.changed).toBe(file.made)
     // Nothing was written anywhere else in the workspace: `packs` is there from the server's start.
-    expect(await names(dir)).toEqual(['extensions', 'flow.arch3d.json', 'packs'])
+    expect(await names(dir)).toEqual(['extensions', 'flow.superglass.json', 'packs'])
     expect(await names(folder)).toEqual(['x-costs.arch3d-ext.json'])
   })
 
@@ -225,7 +225,7 @@ describe('PUT /api/extensions/:id', () => {
       expect((await call('POST', `${address}/state`, { on: false })).status, id).toBe(404)
       expect((await call('POST', `${address}/undo`)).status, id).toBe(409)
     }
-    expect(await names(dir)).toEqual(['flow.arch3d.json', 'packs'])
+    expect(await names(dir)).toEqual(['flow.superglass.json', 'packs'])
   })
 
   it('tries without keeping: the kind\'s sentence for the card and, on a diagram, what it would show', async () => {

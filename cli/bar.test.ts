@@ -60,7 +60,7 @@ afterAll(async () => {
 
 let made = 0
 beforeEach(async () => {
-  file = path.join(root, `ends-${++made}.arch3d.json`)
+  file = path.join(root, `ends-${++made}.superglass.json`)
   expect((await arch3d(['new', 'Ends', '--file', file, '--from-ops', path.join(root, 'ends.ops.json')])).code).toBe(EXIT.ok)
 })
 

@@ -943,7 +943,7 @@ test('a drawing that came with more bytes inside one entry than a drawing lays i
   // The drawing from another hand: the open drawing's own text under another id and name, with the one entry in its table.
   const entry = { name: 'report.pdf', type: 'application/pdf', bytes: size, hash: hashOf(mine), data: `data:application/pdf;base64,${Buffer.from(theirs).toString('base64')}` }
   const drawing = { ...(JSON.parse(await drawingAsText(page)) as object), id: 'from-another-hand', name: 'From another hand', files: { f1: entry } }
-  await letGo(page, [{ name: 'From another hand.arch3d.json', type: 'application/json', text: JSON.stringify(drawing) }], { x: 640, y: 380 })
+  await letGo(page, [{ name: 'From another hand.superglass.json', type: 'application/json', text: JSON.stringify(drawing) }], { x: 640, y: 380 })
   await expect.poll(async () => await tableSays(page, ['f1']), { timeout: 30_000 }).toEqual({ entries: 1, under: ['report.pdf, its bytes inside'] })
   // From here the page has a server, and the file of that hash is let go.
   await page.evaluate(() => {

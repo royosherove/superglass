@@ -60,7 +60,7 @@ export interface RecentRow {
    */
   slot: number | null
   name: string
-  /** Where it lives and when it was open, or that it is open now: "Checkout.arch3d.json · 07:10". */
+  /** Where it lives and when it was open, or that it is open now: "Checkout.superglass.json · 07:10". */
   detail: string
   /** Null for the diagram on the stage. */
   opens: Opens | null

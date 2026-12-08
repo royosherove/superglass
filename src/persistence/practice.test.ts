@@ -425,7 +425,7 @@ describe('nothing of the browser\'s is written while it lasts, and how it ends (
     // What this tab remembered for itself before it became a practice tab stays as well.
     sessionStorage.setItem(TAB_KEY, 'd_what_this_tab_had')
     sessionStorage.setItem(VIEW_KEY, '{"id":"d_what_this_tab_had","mode":"3d","layer":"l_1"}')
-    sessionStorage.setItem(FILE_KEY, '{"id":"d_what_this_tab_had","name":"Mine.arch3d.json"}')
+    sessionStorage.setItem(FILE_KEY, '{"id":"d_what_this_tab_had","name":"Mine.superglass.json"}')
     const before = browserHolds()
     expect(Object.keys(before)).toHaveLength(8)
 
@@ -725,7 +725,7 @@ describe('it says what it is, and asks nothing (P5)', () => {
 
   it('is saved to a file as an example is, and the browser holds what it held', async () => {
     aPersonsBrowser()
-    sessionStorage.setItem(FILE_KEY, '{"id":"d_what_this_tab_had","name":"Mine.arch3d.json"}')
+    sessionStorage.setItem(FILE_KEY, '{"id":"d_what_this_tab_had","name":"Mine.superglass.json"}')
     const before = browserHolds()
     const downloads = catchDownloads()
     open('?tutorial=first-steps')
@@ -733,10 +733,10 @@ describe('it says what it is, and asks nothing (P5)', () => {
     edit('Worth keeping')
 
     expect(await saveDocumentToFile()).toBe('downloaded')
-    expect(downloads.map((download) => download.name)).toEqual(['Practice first steps.arch3d.json'])
+    expect(downloads.map((download) => download.name)).toEqual(['Practice first steps.superglass.json'])
     expect(await downloads[0].text()).toContain('Worth keeping')
     expect(useDoc.getState().dirty).toBe(false)
-    expect(useKeeping.getState()).toMatchObject({ browserCopy: 'practice', fileName: 'Practice first steps.arch3d.json' })
+    expect(useKeeping.getState()).toMatchObject({ browserCopy: 'practice', fileName: 'Practice first steps.superglass.json' })
     expect(inPractice()).toBe(true)
     expect(browserHolds()).toEqual(before)
 

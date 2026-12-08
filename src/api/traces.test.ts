@@ -635,7 +635,7 @@ describe('importRun: the report', () => {
 describe('importRun: what is refused, each in a sentence through FactoryRequestError', () => {
   it('a file that is no trace, by its kind where the reader knows it: the reader\'s own sentence, and no other', () => {
     const files: Array<[string, string, RegExp]> = [
-      [JSON.stringify(drawing()), 'd.arch3d.json', /^This is a Superglass diagram/],
+      [JSON.stringify(drawing()), 'd.superglass.json', /^This is a Superglass diagram/],
       [JSON.stringify({ events: [{ timestamp: 1, message: '{}' }] }), 'logs.json', /^This looks like a CloudWatch Logs export\. Superglass does not read it yet/],
       [sample('xray-batch-get-traces.json'), 'xray-batch-get-traces.json', /X-Ray/],
       ['api_key = TOPSECRETWORD\n', 'secret.json', /^This is none of the files Superglass reads as a recorded run/],

@@ -245,7 +245,7 @@ describe('a list given on standard input', () => {
 
 describe('a diagram\'s file', () => {
   it('is read as before', async () => {
-    const file = path.join(root, 'plain.arch3d.json')
+    const file = path.join(root, 'plain.superglass.json')
     await writeFile(file, serializeDocument(createDocument('Plain')))
     expect((await readDiagramFile(file)).document.name).toBe('Plain')
   })
@@ -257,13 +257,13 @@ describe('a diagram\'s file', () => {
   })
 
   it('is refused before a byte of it is read where no text within the model\'s bound can be so long: three bytes for each of its characters', async () => {
-    const more = await hollow('more.arch3d.json', LIMITS.text * 3 + 1)
+    const more = await hollow('more.superglass.json', LIMITS.text * 3 + 1)
     await expect(readDiagramFile(more)).rejects.toMatchObject({ message: `${more} is too large to be a Superglass diagram: it holds more than 300 MB.`, exit: EXIT.refused })
     expect(made.opened).toBe(0)
   })
 
   it('says that there is none where there is none', async () => {
-    await expect(readDiagramFile(path.join(root, 'nothing.arch3d.json'))).rejects.toMatchObject({ message: `There is no file at ${path.join(root, 'nothing.arch3d.json')}.`, exit: EXIT.notFound })
+    await expect(readDiagramFile(path.join(root, 'nothing.superglass.json'))).rejects.toMatchObject({ message: `There is no file at ${path.join(root, 'nothing.superglass.json')}.`, exit: EXIT.notFound })
   })
 })
 

@@ -21,7 +21,7 @@
 
 ## Running Superglass
 
-Superglass is a web app plus a local server. The server keeps diagrams as `<id>.arch3d.json` files in a **workspace
+Superglass is a web app plus a local server. The server keeps diagrams as `<id>.superglass.json` files in a **workspace
 folder**, serves the app, and offers an HTTP API under `/api`. A person opens `http://127.0.0.1:4317/?doc=<id>` and
 sees the diagram change while an agent works on it.
 
@@ -37,7 +37,7 @@ port, default 4317), `ARCH3D_NO_BROWSER=1` (never open a browser).
 
 **Where a command works**, in this order: `--server <url>`; `--dir <folder>` (the folder itself, no server);
 `ARCH3D_SERVER`; the server on `http://127.0.0.1:4317` when it answers; else the folder `ARCH3D_DIR` or
-`./diagrams`. A diagram argument that is a path (`./x.arch3d.json`) always means that file, with no server involved.
+`./diagrams`. A diagram argument that is a path (`./x.superglass.json`) always means that file, with no server involved.
 With an app that a person has open, put `--server <its address>` on every command: an app on another port than
 4317 is found no other way (`connect.md`).
 
@@ -513,7 +513,7 @@ emoji counts as two). A short word is not an id: `"concept":
 
 | Format | Made | What you get |
 | --- | --- | --- |
-| `json` | in Node | the `.arch3d.json` document |
+| `json` | in Node | the `.superglass.json` document |
 | `svg` | in Node | the diagram from above, as vector artwork with real text |
 | `pptx` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, a slide per layer, a section per sub-diagram |
 | `pdf` | in the app | pages: a picture of the 3D view, the whole diagram, a page per layer |

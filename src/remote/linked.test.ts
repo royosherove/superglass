@@ -4,7 +4,7 @@ import type { LinkAddressRule } from '../model/linkAddress'
 import { askLinked, askLinkedCheck } from './linked'
 import type { LinkedAnswer } from './linked'
 
-const ADDRESS = 'https://diagrams.example/team/payments.arch3d.json'
+const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 
 /** An answer of the server as `fetch` hands it over. */
 const answered = (status: number, body: unknown): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response

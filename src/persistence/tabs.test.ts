@@ -601,14 +601,14 @@ describe('what is published about the browser copy', () => {
   it('names the file the diagram was saved to or opened from, until another diagram takes its place', async () => {
     initPersistence()
     await saveDocumentToFile()
-    expect(useKeeping.getState().fileName).toBe('Welcome example.arch3d.json')
+    expect(useKeeping.getState().fileName).toBe('Welcome example.superglass.json')
     startNewDocument()
     expect(useKeeping.getState().fileName).toBeNull()
 
-    const file = diskFile('Payments.arch3d.json', serializeDocument(diagram('Payments')))
+    const file = diskFile('Payments.superglass.json', serializeDocument(diagram('Payments')))
     installPickers({ open: file.handle, save: null })
     await openDocumentFromFile()
-    expect(useKeeping.getState().fileName).toBe('Payments.arch3d.json')
+    expect(useKeeping.getState().fileName).toBe('Payments.superglass.json')
     useDoc.getState().setDocument(diagram('An example'))
     expect(useKeeping.getState().fileName).toBeNull()
   })
@@ -617,7 +617,7 @@ describe('what is published about the browser copy', () => {
     initPersistence()
     edit('Work')
     await saveDocumentToFile()
-    expect(useKeeping.getState().fileName).toBe('Welcome example.arch3d.json')
+    expect(useKeeping.getState().fileName).toBe('Welcome example.superglass.json')
     expect(useDoc.getState().dirty).toBe(false)
     leavePage()
     shutdownPersistence()
@@ -626,7 +626,7 @@ describe('what is published about the browser copy', () => {
     initPersistence()
     expect(labels()).toContain('Work')
     expect(useDoc.getState().dirty).toBe(false)
-    expect(useKeeping.getState()).toMatchObject({ fileName: 'Welcome example.arch3d.json', restored: true })
+    expect(useKeeping.getState()).toMatchObject({ fileName: 'Welcome example.superglass.json', restored: true })
 
     // With changes since the save as well: the file is still the one they are not in yet.
     edit('More work')
@@ -634,7 +634,7 @@ describe('what is published about the browser copy', () => {
     shutdownPersistence()
     initPersistence()
     expect(useDoc.getState().dirty).toBe(true)
-    expect(useKeeping.getState().fileName).toBe('Welcome example.arch3d.json')
+    expect(useKeeping.getState().fileName).toBe('Welcome example.superglass.json')
 
     // Another diagram takes the stage: the name goes with the one it belonged to, also across a reload.
     startNewDocument()
@@ -654,7 +654,7 @@ describe('what is published about the browser copy', () => {
     leavePage()
     shutdownPersistence()
     const remembered = sessionStorage.getItem('arch3d.file.v1')!
-    expect(JSON.parse(remembered)).toEqual({ id: openDocument().id, name: 'Welcome example.arch3d.json' })
+    expect(JSON.parse(remembered)).toEqual({ id: openDocument().id, name: 'Welcome example.superglass.json' })
 
     // Another tab opens with the same diagram (every tab shares the browser's copy), not with this tab's memory.
     sessionStorage.clear()
@@ -664,7 +664,7 @@ describe('what is published about the browser copy', () => {
     shutdownPersistence()
 
     // What the tab remembers is about another diagram, or is not what this module wrote.
-    for (const memory of [JSON.stringify({ id: 'd_other', name: 'Other.arch3d.json' }), '{"id":', '"text"', JSON.stringify({ id: openDocument().id, name: 7 })]) {
+    for (const memory of [JSON.stringify({ id: 'd_other', name: 'Other.superglass.json' }), '{"id":', '"text"', JSON.stringify({ id: openDocument().id, name: 7 })]) {
       sessionStorage.setItem('arch3d.file.v1', memory)
       initPersistence()
       expect(useKeeping.getState().fileName).toBeNull()
@@ -833,21 +833,21 @@ describe('asking before the page is left', () => {
 describe('Save as', () => {
   it('asks where the file goes although the diagram has a file, and saves there from then on', async () => {
     initPersistence()
-    const first = diskFile('v1.arch3d.json')
+    const first = diskFile('v1.superglass.json')
     const pickers = installPickers({ save: first.handle })
     edit('Version one')
     expect(await saveDocumentToFile()).toBe('saved')
 
     useDoc.getState().renameDocument('Renamed diagram')
-    const second = diskFile('v2.arch3d.json')
+    const second = diskFile('v2.superglass.json')
     pickers.save.mockImplementation(async () => second.handle)
     expect(await saveDocumentToFile({ as: true })).toBe('saved')
     expect(pickers.save).toHaveBeenCalledTimes(2)
     // The dialog suggests the diagram's present name, not the old file's.
-    expect(pickers.save.mock.calls[1][0]).toMatchObject({ suggestedName: 'Renamed diagram.arch3d.json' })
+    expect(pickers.save.mock.calls[1][0]).toMatchObject({ suggestedName: 'Renamed diagram.superglass.json' })
     expect(first.writes).toHaveLength(1)
     expect(second.contents).toBe(serializeDocument(openDocument()))
-    expect(useKeeping.getState().fileName).toBe('v2.arch3d.json')
+    expect(useKeeping.getState().fileName).toBe('v2.superglass.json')
 
     // Plain Save now writes the new file.
     edit('Version two')
@@ -874,7 +874,7 @@ describe('Save as', () => {
 
   it('leaves the diagram with its file when the dialog is dismissed', async () => {
     initPersistence()
-    const first = diskFile('v1.arch3d.json')
+    const first = diskFile('v1.superglass.json')
     const pickers = installPickers({ save: first.handle })
     expect(await saveDocumentToFile()).toBe('saved')
     pickers.save.mockImplementation(async () => {
@@ -891,7 +891,7 @@ describe('Save as', () => {
   it('is a download where the browser has no dialog', async () => {
     initPersistence()
     expect(await saveDocumentToFile({ as: true })).toBe('downloaded')
-    expect(downloads.map((download) => download.name)).toEqual(['Welcome example.arch3d.json'])
+    expect(downloads.map((download) => download.name)).toEqual(['Welcome example.superglass.json'])
   })
 })
 
@@ -909,18 +909,18 @@ describe('a file that needed repairs', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     initPersistence()
     const original = broken()
-    const file = diskFile('dangling.arch3d.json', original)
-    const copy = diskFile('dangling repaired.arch3d.json')
+    const file = diskFile('dangling.superglass.json', original)
+    const copy = diskFile('dangling repaired.superglass.json')
     const pickers = installPickers({ open: file.handle, save: copy.handle })
     expect(await openDocumentFromFile()).toBe(true)
     expect(toasts.messages()).toEqual([
-      'Opened “dangling.arch3d.json”. 2 problems were repaired. The first: Shape "n_db": the layer "l_nowhere" does not exist; moved it to the ground layer.',
+      'Opened “dangling.superglass.json”. 2 problems were repaired. The first: Shape "n_db": the layer "l_nowhere" does not exist; moved it to the ground layer.',
     ])
-    expect(useKeeping.getState().fileName).toBe('dangling.arch3d.json')
+    expect(useKeeping.getState().fileName).toBe('dangling.superglass.json')
 
     expect(await saveDocumentToFile()).toBe('saved')
     expect(pickers.save).toHaveBeenCalledTimes(1)
-    expect(pickers.save.mock.calls[0][0]).toMatchObject({ suggestedName: 'Payments.arch3d.json' })
+    expect(pickers.save.mock.calls[0][0]).toMatchObject({ suggestedName: 'Payments.superglass.json' })
     expect(file.contents).toBe(original)
     expect(file.writes).toEqual([])
     expect(parseDocument(copy.contents).repairs).toBe(0)
@@ -933,13 +933,13 @@ describe('a file that needed repairs', () => {
     downloadRepairs()
     expect(downloads).toEqual([])
 
-    const file = new File([broken()], 'dangling.arch3d.json', { type: 'application/json' })
+    const file = new File([broken()], 'dangling.superglass.json', { type: 'application/json' })
     await openDocumentFromFile(file)
     expect(hasRepairs()).toBe(true)
     downloadRepairs()
     expect(downloads.map((download) => download.name)).toEqual(['Superglass repairs.txt'])
     expect(await downloads[0].text()).toBe(
-      '2 problems were repaired when “dangling.arch3d.json” was opened:\n\n' +
+      '2 problems were repaired when “dangling.superglass.json” was opened:\n\n' +
         '- Shape "n_db": the layer "l_nowhere" does not exist; moved it to the ground layer.\n' +
         '- Connector "e_gone" was removed: its target shape "n_gone" does not exist.\n',
     )
@@ -958,7 +958,7 @@ describe('an autosaved copy that could not be opened', () => {
     initPersistence()
     toasts.clear()
     downloadSetAside()
-    expect(toasts.messages()).toEqual(['Downloaded “Set-aside diagram.arch3d.json”, exactly as it was kept.'])
+    expect(toasts.messages()).toEqual(['Downloaded “Set-aside diagram.superglass.json”, exactly as it was kept.'])
   })
 
   it('can be downloaded exactly as it was found', async () => {
@@ -970,7 +970,7 @@ describe('an autosaved copy that could not be opened', () => {
     expect(useKeeping.getState().setAside).toBe(true)
 
     downloadSetAside()
-    expect(downloads.map((download) => download.name)).toEqual(['Set-aside diagram.arch3d.json'])
+    expect(downloads.map((download) => download.name)).toEqual(['Set-aside diagram.superglass.json'])
     expect(await downloads[0].text()).toBe(unreadable)
     // Downloading is not deleting: it stays until storage needs the room.
     expect(hasSetAside()).toBe(true)
@@ -1043,9 +1043,9 @@ describe('the copy of a restored diagram as it was before it was repaired', () =
     expect(useKeeping.getState().setAside).toBe(true)
     toasts.clear()
     downloadSetAside()
-    expect(downloads.map((download) => download.name)).toEqual(['Diagram before repairs.arch3d.json'])
+    expect(downloads.map((download) => download.name)).toEqual(['Diagram before repairs.superglass.json'])
     expect(await downloads[0].text()).toBe(found)
-    expect(toasts.messages()).toEqual(['Downloaded “Diagram before repairs.arch3d.json”: the diagram as this browser kept it, before it was repaired.'])
+    expect(toasts.messages()).toEqual(['Downloaded “Diagram before repairs.superglass.json”: the diagram as this browser kept it, before it was repaired.'])
 
     // It goes with the list of repairs: once another diagram is on the stage neither is offered.
     startNewDocument()
@@ -1085,7 +1085,7 @@ describe('the copy of a restored diagram as it was before it was repaired', () =
     // The list of what was repaired in the diagram on the stage is still there to read.
     expect(hasRepairs()).toBe(true)
     downloadSetAside()
-    expect(downloads.map((download) => download.name)).toEqual(['Set-aside diagram.arch3d.json'])
+    expect(downloads.map((download) => download.name)).toEqual(['Set-aside diagram.superglass.json'])
     expect(await downloads[0].text()).toBe('half of an old diagram')
   })
 })

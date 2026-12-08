@@ -5,7 +5,7 @@ import { isOwnDownload, noteOwnDownload } from './downloaded'
 
 vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
 
-const ADDRESS = 'https://diagrams.example/team/payments.arch3d.json'
+const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 const FOUND = { name: 'Payments', fetched: 1_780_000_000_000, fetchedHere: false, changed: false, previous: false }
 
 beforeEach(() => {
@@ -31,18 +31,18 @@ describe('whether a kept copy is the person’s own download', () => {
   it('is not so of another copy of the same address, of another address, or in another workspace folder', async () => {
     await noteOwnDownload(ADDRESS, FOUND)
     expect(await isOwnDownload(ADDRESS, { ...FOUND, fetched: FOUND.fetched + 60_000 })).toBe(false)
-    expect(await isOwnDownload('https://diagrams.example/team/other.arch3d.json', FOUND)).toBe(false)
+    expect(await isOwnDownload('https://diagrams.example/team/other.superglass.json', FOUND)).toBe(false)
     vi.mocked(workspaceFolder).mockResolvedValue('/home/someone/diagrams')
     expect(await isOwnDownload(ADDRESS, FOUND)).toBe(false)
   })
 
   it('keeps what it remembers of other addresses and other folders', async () => {
     await noteOwnDownload(ADDRESS, FOUND)
-    await noteOwnDownload('https://diagrams.example/team/other.arch3d.json', FOUND)
+    await noteOwnDownload('https://diagrams.example/team/other.superglass.json', FOUND)
     vi.mocked(workspaceFolder).mockResolvedValue('/home/me/second')
     await noteOwnDownload(ADDRESS, { ...FOUND, fetched: 5 })
     expect(JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!)).toEqual({
-      '/home/me/diagrams': { [ADDRESS]: FOUND.fetched, 'https://diagrams.example/team/other.arch3d.json': FOUND.fetched },
+      '/home/me/diagrams': { [ADDRESS]: FOUND.fetched, 'https://diagrams.example/team/other.superglass.json': FOUND.fetched },
       '/home/me/second': { [ADDRESS]: 5 },
     })
   })
@@ -56,7 +56,7 @@ describe('whether a kept copy is the person’s own download', () => {
 })
 
 describe('how much the browser remembers of the person’s downloads', () => {
-  const address = (n: number): string => `https://diagrams.example/team/d${n}.arch3d.json`
+  const address = (n: number): string => `https://diagrams.example/team/d${n}.superglass.json`
   const remembered = (): Record<string, Record<string, number>> => JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!) as Record<string, Record<string, number>>
 
   it('is the 200 newest addresses of a workspace folder: the one that was written longest ago goes', async () => {

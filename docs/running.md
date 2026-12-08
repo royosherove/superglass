@@ -253,7 +253,7 @@ up the app.
 
 | Where | What |
 | --- | --- |
-| `W/<id>.arch3d.json` | one diagram a file, with its scenarios and the runs you kept. This is your work. |
+| `W/<id>.superglass.json` | one diagram a file, with its scenarios and the runs you kept. This is your work. |
 | `W/.history/` | the last 50 states of each diagram, for undo |
 | `W/.arch3d-started.json` | 32 bytes: the address of the app `start` last started for this folder, by which the other commands find an app on another port. Written at every start; it stays after a stop, and an old one harms nothing. Safe to delete. |
 | `W/extensions/` | views and icon sets you added (File, Extensions) |
@@ -276,7 +276,7 @@ mv ~/superglass-diagrams ~/factory-diagrams
 npx superglass start --dir ~/factory-diagrams
 ```
 
-To have the diagrams of an old `serve` folder in the one workspace of `start`, copy its `.arch3d.json` files
+To have the diagrams of an old `serve` folder in the one workspace of `start`, copy its diagram files
 into `superglass-diagrams` in your home while the app is stopped, or simply run `superglass stop`, then
 `superglass start --dir ./diagrams` in that folder.
 

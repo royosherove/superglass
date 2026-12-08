@@ -297,7 +297,7 @@ describe('resolveMenu', () => {
 
 describe('the File menu: recent diagrams, save as, and the ways out of trouble', () => {
   const recent = [
-    { name: 'Orders', detail: 'Orders.arch3d.json · open now', slot: null },
+    { name: 'Orders', detail: 'Orders.superglass.json · open now', slot: null },
     { name: 'Checkout', detail: 'not saved, this tab only · 07:10', slot: 1 },
     { name: 'Billing', detail: 'workspace · 23 Nov', slot: 2 },
     { name: '  ', detail: 'example · just now', slot: 3 },
@@ -307,7 +307,7 @@ describe('the File menu: recent diagrams, save as, and the ways out of trouble',
 
   it('lists the diagram on the stage first as a row that does nothing, then each other one by name with where it lives and when, then the way to clear the list', () => {
     expect(recentRowsOf({ ...context(commands), recent })).toEqual([
-      { type: 'note', title: 'Orders', detail: 'Orders.arch3d.json · open now' },
+      { type: 'note', title: 'Orders', detail: 'Orders.superglass.json · open now' },
       { type: 'command', id: 'file.recent.1', title: 'Checkout', enabled: true, detail: 'not saved, this tab only · 07:10' },
       { type: 'command', id: 'file.recent.2', title: 'Billing', enabled: true, detail: 'workspace · 23 Nov' },
       { type: 'command', id: 'file.recent.3', title: 'Untitled diagram', enabled: true, detail: 'example · just now' },
@@ -319,7 +319,7 @@ describe('the File menu: recent diagrams, save as, and the ways out of trouble',
   it('says a row’s second line under its name, for the row that does nothing too', () => {
     const items = toMenuItems(recentRowsOf({ ...context(commands), recent }), 'file', () => {})
     expect(items.slice(0, 2)).toMatchObject([
-      { label: 'Orders', description: 'Orders.arch3d.json · open now', disabled: true },
+      { label: 'Orders', description: 'Orders.superglass.json · open now', disabled: true },
       { label: 'Checkout', description: 'not saved, this tab only · 07:10', disabled: false },
     ])
     expect(items[items.length - 1]).not.toHaveProperty('description')

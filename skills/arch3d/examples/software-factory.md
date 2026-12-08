@@ -37,8 +37,8 @@ superglass new "Software factory" --from-ops software-factory.ops.json
 # Open it at http://127.0.0.1:4317/?doc=software-factory
 ```
 
-With no server running the same command creates `./diagrams/software-factory.arch3d.json`; with
-`--file factory.arch3d.json` it writes that file. With the MCP tools, pass the same list as `ops` to
+With no server running the same command creates `./diagrams/software-factory.superglass.json`; with
+`--file factory.superglass.json` it writes that file. With the MCP tools, pass the same list as `ops` to
 `create_diagram`.
 
 Things to notice in the file:

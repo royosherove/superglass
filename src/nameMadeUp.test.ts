@@ -156,6 +156,16 @@ describe('made-up technical words in the declaration’s place', () => {
     expect(linesWith(TECH.drawing.read, [readFileSync(new URL('../server/main.ts', import.meta.url), 'utf8')])).toEqual([])
   })
 
+  it('the helps of show and of serve and the server’s own help say what a diagram’s file is in a sentence that names no ending', async () => {
+    const { texts } = await commandLineSays([])
+    const said = texts.join('\n')
+    expect(said).toContain('\nPrints the whole document as JSON, as it is kept in its file: the main diagram at the top level\n')
+    expect(said).toContain(' Diagrams are JSON files in the\nworkspace folder. ')
+    // The server's own program starts a server where it is loaded, so its help is held by the text of its file.
+    const server = readFileSync(new URL('../server/main.ts', import.meta.url), 'utf8').split('\n')
+    expect(server.filter((line) => line.startsWith('  -d, --dir <folder>    workspace folder of diagram files (default ./diagrams, or '))).toHaveLength(1)
+  })
+
   it('the helps of the command line say a variable’s name as the declaration writes it: with the earlier word while the form waits, with today’s once it has turned, and no other letter turns with it; the helps of the server’s own program and of the MCP process’s type none', async () => {
     const waiting = await commandLineSays(['variable'])
     const turned = await commandLineSays([])

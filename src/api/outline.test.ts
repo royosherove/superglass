@@ -258,8 +258,8 @@ describe('describeDocument, of a shape that links to another diagram', () => {
   it('says on the shape\'s line which diagram of the workspace it links to', () => {
     const drawn = applyOps(sample(), [{ op: 'addShape', concept: 'linked-diagram', label: 'Billing', position: { x: 600, z: 0 } }]).doc
     const sheet = Object.values(drawn.nodes).find((node) => node.label === 'Billing')!
-    const linked = { ...drawn, nodes: { ...drawn.nodes, [sheet.id]: { ...sheet, linkedDiagram: 'payments.arch3d.json' } } }
-    expect(describeDocument(linked).split('\n').find((line) => line.includes('"Billing"'))).toMatch(/, links to the diagram "payments\.arch3d\.json"/)
+    const linked = { ...drawn, nodes: { ...drawn.nodes, [sheet.id]: { ...sheet, linkedDiagram: 'payments.superglass.json' } } }
+    expect(describeDocument(linked).split('\n').find((line) => line.includes('"Billing"'))).toMatch(/, links to the diagram "payments\.superglass\.json"/)
     expect(describeDocument(drawn)).not.toContain('links to the diagram')
   })
 

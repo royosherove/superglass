@@ -145,7 +145,7 @@ describe('POST /api/diagrams/<id>/live passes a message on', () => {
   })
 
   it('and writes nothing: the revision, the file and the stream of changes are as they were', async () => {
-    const file = path.join(root, 'diagrams', 'line.arch3d.json')
+    const file = path.join(root, 'diagrams', 'line.superglass.json')
     const before = { revision: (await send('GET', '/api/diagrams/line')).body.revision, written: (await stat(file)).mtimeMs }
     const other = await follow('line')
     try {

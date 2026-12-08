@@ -1522,8 +1522,8 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
  * workspace's exports folder.
  *
  * The path comes from a language model, so the tool only ever writes a file of the export's own kind: the name
- * is given the format's extension when it lacks it, and the extension of a JSON export is `.arch3d.json`, so
- * `package.json` becomes `package.json.arch3d.json`. It cannot be pointed at `.zshrc`, `package.json` or
+ * is given the format's extension when it lacks it, and the extension of a JSON export is `.superglass.json`, so
+ * `package.json` becomes `package.json.superglass.json`. It cannot be pointed at `.zshrc`, `package.json` or
  * `settings.json`. A path that ends as a drawing's file does, under today's word or an earlier one, is taken
  * as it is.
  */

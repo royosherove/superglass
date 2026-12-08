@@ -27,7 +27,7 @@ vi.mock('../../ui/linked/check', () => ({ checkByPress: vi.fn(async () => undefi
  * selected Diagram shape links to, or of the kept copy that stands in front.
  */
 
-const ASKED = { address: 'https://diagrams.example/team/payments.arch3d.json', host: 'diagrams.example' }
+const ASKED = { address: 'https://diagrams.example/team/payments.superglass.json', host: 'diagrams.example' }
 const CHECK = 'diagram.checkLinked'
 const UPDATE = 'diagram.updateLinked'
 const PREVIOUS = 'diagram.previousLinked'
@@ -75,7 +75,7 @@ describe('the commands about the kept copy of a linked diagram', () => {
   })
 
   it.each<[string, string | undefined]>([
-    ['a Diagram shape that links to a file of the workspace', 'payments.arch3d.json'],
+    ['a Diagram shape that links to a file of the workspace', 'payments.superglass.json'],
     ['a Diagram shape with no link', undefined],
     ['a Diagram shape whose address is not taken', 'https://localhost/d.json'],
   ])('does nothing for %s, and says what it waits for', (_what, link) => {
@@ -125,7 +125,7 @@ describe('the commands about the kept copy of a linked diagram', () => {
 
   it('sends nothing at the press of a menu row that was worded for another address than the one the command speaks of now', () => {
     selectDiagramShape(ASKED.address)
-    pressedFor('https://other.example/d.arch3d.json', () => runCommand(CHECK))
+    pressedFor('https://other.example/d.superglass.json', () => runCommand(CHECK))
     expect(vi.mocked(checkByPress)).not.toHaveBeenCalled()
     pressedFor(ASKED.address, () => runCommand(CHECK))
     expect(vi.mocked(checkByPress).mock.calls).toEqual([[ASKED]])

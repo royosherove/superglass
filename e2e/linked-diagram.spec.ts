@@ -72,8 +72,8 @@ const drawn = (page: Page): Promise<string[]> =>
 /** A host of 201 letters: the end of a host says whose it is, so the question must show it to its last label. */
 const HOST = `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.last-label.example`
 const LAST_LABEL = 'last-label.example'
-const ADDRESS = `https://${HOST}/team/payments.arch3d.json`
-const ELSEWHERE = 'https://raw.example/team/payments.arch3d.json'
+const ADDRESS = `https://${HOST}/team/payments.superglass.json`
+const ELSEWHERE = 'https://raw.example/team/payments.superglass.json'
 
 const question = (page: Page): Locator => page.getByRole('dialog', { name: 'Download a linked diagram?' })
 /** The ids of the workspace's diagrams that are called `name`: other cases make diagrams of their own beside this one. */
@@ -138,7 +138,7 @@ for (const { where, shell } of INTERFACES) {
     const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
     const home = await make(request, `Home ${tag}`)
     const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
-    const file = `${payments.id}.arch3d.json`
+    const file = `${payments.id}.superglass.json`
     try {
       const asked: string[] = []
       page.on('request', (each) => asked.push(each.url()))
@@ -170,9 +170,9 @@ for (const { where, shell } of INTERFACES) {
 
       // A path that leaves the workspace is refused in one sentence: the link stays, and nothing is asked of it.
       const field = dialog(page).locator('[data-link-file]')
-      await field.fill('../secret.arch3d.json')
+      await field.fill('../secret.superglass.json')
       await field.press('Enter')
-      await expect(says(page)).toHaveText(/^That path leaves the workspace's folder: [^.]*payments\.arch3d\.json, or to a web address that begins with https:\/\/\.$/)
+      await expect(says(page)).toHaveText(/^That path leaves the workspace's folder: [^.]*payments\.superglass\.json, or to a web address that begins with https:\/\/\.$/)
       expect(await linkOf(page, id)).toBe(file)
       expect(asked.filter((url) => url.includes('secret'))).toEqual([])
       await closeOptions(page)
@@ -241,12 +241,12 @@ for (const { where, shell } of INTERFACES) {
       // The field: an address that is not taken is refused in the sentence of its rule, and nothing of it is kept.
       await openLinkOptions(page, id, shell !== '')
       const field = dialog(page).locator('[data-link-file]')
-      await field.fill('https://localhost/payments.arch3d.json')
+      await field.fill('https://localhost/payments.superglass.json')
       await field.press('Enter')
       await expect(says(page)).toHaveText('The host is this computer or one of a private network. A linked diagram comes from the web.')
       expect(await linkOf(page, id)).toBeUndefined()
       // One that is taken is kept as it is spelled, and the section says its host.
-      await field.fill(`https://${HOST.toUpperCase()}/team/payments.arch3d.json#top`)
+      await field.fill(`https://${HOST.toUpperCase()}/team/payments.superglass.json#top`)
       await field.press('Enter')
       await expect.poll(() => linkOf(page, id)).toBe(ADDRESS)
       await expect(says(page)).toHaveText(HOST)
@@ -409,7 +409,7 @@ for (const { where, shell } of INTERFACES) {
     const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
     const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
     const changed = await make(request, `Payments changed ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
-    const linked = 'https://diagrams.example/team/payments.arch3d.json'
+    const linked = 'https://diagrams.example/team/payments.superglass.json'
     try {
       const documentOf = async (made: Made): Promise<unknown> => ((await (await request.get(`/api/diagrams/${made.id}`)).json()) as { document: unknown }).document
       // The case answers the route itself, as the server does: a check answers what the host is said to have, an
@@ -518,7 +518,7 @@ test('a copy that came with the folder under the address a host names opens with
   const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
   const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
   const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
-  const first = 'https://first.example/team/payments.arch3d.json'
+  const first = 'https://first.example/team/payments.superglass.json'
   try {
     // The case answers the route itself. The shape's own address sends on to another, and the folder came with
     // a copy under that other address: the server answers it from the folder, says that it did not download it,
@@ -571,7 +571,7 @@ test('a copy that lies in the workspace’s folder opens at once through the ser
   const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
   const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
   const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
-  const address = `https://diagrams.example/team/kept-${tag}.arch3d.json`
+  const address = `https://diagrams.example/team/kept-${tag}.superglass.json`
   // The two files of a kept copy as the server writes them, both named by the SHA-256 of the address: the
   // diagram, and the small file of its facts. This server did not download the copy: it finds it in its folder.
   const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
@@ -631,7 +631,7 @@ test('a diagram of ten Diagram shapes with web addresses is opened, selected sha
       const found = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).filter((node) => node.concept === concept).map((node) => node.id)
       useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
         found.forEach((id, n) => {
-          draft.nodes[id].linkedDiagram = `https://diagrams.example/team/${n}.arch3d.json`
+          draft.nodes[id].linkedDiagram = `https://diagrams.example/team/${n}.superglass.json`
         })
       })
       return found
@@ -681,7 +681,7 @@ test('an update with nothing to take says what to choose first and is not offere
     })
     const errors = await openApp(page, `doc=${home.id}&mode=2d`)
     await expect.poll(() => onStage(page)).toBe(home.name)
-    const id = await linkTheShape(page, 'https://diagrams.example/team/payments.arch3d.json')
+    const id = await linkTheShape(page, 'https://diagrams.example/team/payments.superglass.json')
     const [check, update, previous] = await Promise.all(COPY_COMMANDS.map((command) => titleOf(page, command)))
     const said = (sentence: string): Promise<void> => expect(page.getByText(sentence).first()).toBeVisible()
     const offered = (): Promise<boolean[]> => Promise.all([canRun(page, COPY_COMMANDS[1]), canRun(page, COPY_COMMANDS[2])])
@@ -745,7 +745,7 @@ test('Escape says no to the question and keeps the shape selected: the key that 
     })
     const errors = await openApp(page, `doc=${home.id}&mode=2d`)
     await expect.poll(() => onStage(page)).toBe(home.name)
-    const id = await linkTheShape(page, 'https://first.example/team/payments.arch3d.json')
+    const id = await linkTheShape(page, 'https://first.example/team/payments.superglass.json')
     const selected = (): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
 
     await askByKey(page, id)

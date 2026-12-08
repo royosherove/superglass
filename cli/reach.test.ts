@@ -19,7 +19,7 @@ describe('superglass scenario: one step at a time', () => {
     const dir = await freshWorkspace()
     const added = await scenario(dir, '--add-step', 'The reviewer reads the diff', '--at', 'Reviewer', '--after', '5')
     const [line, , told, , first] = added.text.split('\n')
-    expect(line).toBe('Changed scenario s1 in ws/ticket-line.arch3d.json.')
+    expect(line).toBe('Changed scenario s1 in ws/ticket-line.superglass.json.')
     expect(told).toBe('Step 6 of 7 (st7) added after “CI is green: a reviewer gets the pull request.”: “The reviewer reads the diff”, at Reviewer. Steps now: 1 st1, 2 st2, 3 st3, 4 st4, 5 st5, 6 st7, 7 st6.')
     expect(first).toBe('Scenario "Ticket to merged pull request" (s1): one piece of work')
     expect(added.text).toContain('    6. caption at n4 "Reviewer": The reviewer reads the diff')

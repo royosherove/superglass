@@ -55,7 +55,7 @@ describe('a document with a table of files, saved and opened', () => {
   it.each([
     ['names an entry the table has not', (raw: Raw) => Object.assign(Object.values(raw.nodes)[0], { file: 'f9' })],
     ['stands on a shape that is no picture', (raw: Raw) => Object.assign(Object.values(raw.nodes)[0], { kind: 'box' })],
-    ['names an entry that names no file', (raw: Raw) => Object.assign(raw.files.f1, { hash: '../../demo.arch3d.json' })],
+    ['names an entry that names no file', (raw: Raw) => Object.assign(raw.files.f1, { hash: '../../demo.superglass.json' })],
   ])('drops a "file" that %s, with a warning, and keeps the shape', (_what, spoil) => {
     const raw = JSON.parse(serializeDocument(withFiles())) as Raw
     spoil(raw)
@@ -71,7 +71,7 @@ type Raw = { nodes: Record<string, Record<string, unknown>>; files: Record<strin
 
 describe('the persistence’s own judge of a saved document', () => {
   it.each([
-    ['a hash that is a path', (doc: ArchDocument) => Object.assign(doc.files!.f1, { hash: '../../demo.arch3d.json' })],
+    ['a hash that is a path', (doc: ArchDocument) => Object.assign(doc.files!.f1, { hash: '../../demo.superglass.json' })],
     ['a type off the list', (doc: ArchDocument) => Object.assign(doc.files!.f1, { type: 'image/svg+xml' })],
     ['a name with a path in it', (doc: ArchDocument) => Object.assign(doc.files!.f1, { name: '../etc/passwd' })],
     ['bytes inside that are an address', (doc: ArchDocument) => Object.assign(doc.files!.f2, { data: 'https://example.com/x.png' })],

@@ -338,7 +338,7 @@ describe('the sentence of what a drop added, where a stranger chose the names', 
   it('says a diagram that could not be opened by its name cut and with no mark that nobody sees', async () => {
     opener.fails = true
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    await takeChosenFiles([new File([serializeDocument(createDocument('Checkout'))], `${hard}.arch3d.json`, { type: 'application/json' })])
+    await takeChosenFiles([new File([serializeDocument(createDocument('Checkout'))], `${hard}.superglass.json`, { type: 'application/json' })])
     expect(said()).toEqual([`“invoicegpj.exe ${'a'.repeat(24)}…” could not be opened. The file went away.`])
   })
 

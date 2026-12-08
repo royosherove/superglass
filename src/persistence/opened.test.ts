@@ -24,47 +24,47 @@ const nothing = (): boolean => false
 
 describe('where the diagrams opened lately live', () => {
   it('lists a file from the moment it is noted, the most recent first, each diagram once', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', false)
     later()
-    noteFile('d_b', 'Beta', 'Beta.arch3d.json', false)
-    expect(places()).toEqual(['Beta.arch3d.json', 'Alpha.arch3d.json'])
+    noteFile('d_b', 'Beta', 'Beta.superglass.json', false)
+    expect(places()).toEqual(['Beta.superglass.json', 'Alpha.superglass.json'])
     later()
     // The same diagram saved under another name is the same diagram: its row moves, and names the newer file.
-    noteFile('d_a', 'Alpha', 'Alpha (2).arch3d.json', false)
-    expect(places()).toEqual(['Alpha (2).arch3d.json', 'Beta.arch3d.json'])
-    expect(listOpened()[0]).toEqual({ id: 'd_a', name: 'Alpha', lives: 'file', place: 'Alpha (2).arch3d.json', at: Date.now() })
+    noteFile('d_a', 'Alpha', 'Alpha (2).superglass.json', false)
+    expect(places()).toEqual(['Alpha (2).superglass.json', 'Beta.superglass.json'])
+    expect(listOpened()[0]).toEqual({ id: 'd_a', name: 'Alpha', lives: 'file', place: 'Alpha (2).superglass.json', at: Date.now() })
   })
 
   it('remembers that a file has a handle when its name is said again, and forgets it when the diagram moves to another file', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', true)
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', true)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', false)
     expect(listOpened()[0].handle).toBe(true)
-    noteFile('d_a', 'Alpha', 'Copy of Alpha.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Copy of Alpha.superglass.json', false)
     expect(listOpened()[0].handle).toBeUndefined()
   })
 
   it('holds as many as the list has rows, the oldest going first', () => {
     for (let n = 1; n <= OPENED_LIMIT + 2; n++) {
-      noteFile(`d_${n}`, `Diagram ${n}`, `${n}.arch3d.json`, false)
+      noteFile(`d_${n}`, `Diagram ${n}`, `${n}.superglass.json`, false)
       later()
     }
     expect(places()).toHaveLength(OPENED_LIMIT)
-    expect(places()[0]).toBe(`${OPENED_LIMIT + 2}.arch3d.json`)
-    expect(places()).not.toContain('1.arch3d.json')
+    expect(places()[0]).toBe(`${OPENED_LIMIT + 2}.superglass.json`)
+    expect(places()).not.toContain('1.superglass.json')
   })
 
   it('keeps the workspace diagrams under a key of their own, and lists them with the files wherever the tab stands', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', false)
     later()
     noteWorkspaceDiagram('d_w', 'Checkout line', 'checkout', leave)
-    expect(places()).toEqual(['checkout', 'Alpha.arch3d.json'])
+    expect(places()).toEqual(['checkout', 'Alpha.superglass.json'])
     expect(listOpened()[0]).toEqual({ id: 'd_w', name: 'Checkout line', lives: 'workspace', place: 'checkout', at: Date.now() })
     expect(JSON.parse(localStorage.getItem(OPENED_WORKSPACE_KEY)!)).toHaveLength(1)
     expect(JSON.parse(localStorage.getItem(OPENED_KEY)!)).toHaveLength(1)
     // A file opened in a tab that is linked to the workspace is listed like any other.
     later()
-    noteFile('d_b', 'Beta', 'Beta.arch3d.json', false)
-    expect(places()).toEqual(['Beta.arch3d.json', 'checkout', 'Alpha.arch3d.json'])
+    noteFile('d_b', 'Beta', 'Beta.superglass.json', false)
+    expect(places()).toEqual(['Beta.superglass.json', 'checkout', 'Alpha.superglass.json'])
   })
 
   it('tells two workspace diagrams with one document apart by their place', () => {
@@ -76,31 +76,31 @@ describe('where the diagrams opened lately live', () => {
   })
 
   it('sees nothing, notes no file and clears nothing in a session that keeps nothing', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', false)
     setOpenedListing(false)
     expect(listOpened()).toEqual([])
-    noteFile('d_b', 'Beta', 'Beta.arch3d.json', false)
+    noteFile('d_b', 'Beta', 'Beta.superglass.json', false)
     clearOpened(nothing)
     setOpenedListing(true)
-    expect(places()).toEqual(['Alpha.arch3d.json'])
+    expect(places()).toEqual(['Alpha.superglass.json'])
   })
 
   it('says the file that a diagram was opened from or saved to last by the diagram’s id, and none for a diagram of the workspace, for another diagram, or in a session that keeps nothing', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', false)
     later()
-    noteFile('d_a', 'Alpha', 'Alpha (2).arch3d.json', true)
-    noteFile('d_b', 'Beta', 'Beta.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha (2).superglass.json', true)
+    noteFile('d_b', 'Beta', 'Beta.superglass.json', false)
     noteWorkspaceDiagram('d_w', 'Checkout', 'checkout', leave)
-    expect(['d_a', 'd_b', 'd_w', 'd_other'].map(fileNoted)).toEqual(['Alpha (2).arch3d.json', 'Beta.arch3d.json', null, null])
+    expect(['d_a', 'd_b', 'd_w', 'd_other'].map(fileNoted)).toEqual(['Alpha (2).superglass.json', 'Beta.superglass.json', null, null])
     setOpenedListing(false)
     expect(['d_a', 'd_b'].map(fileNoted)).toEqual([null, null])
   })
 
   it('takes one reference off, or every one in sight', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', false)
-    noteFile('d_b', 'Beta', 'Beta.arch3d.json', false)
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', false)
+    noteFile('d_b', 'Beta', 'Beta.superglass.json', false)
     forgetOpened('file:d_a')
-    expect(places()).toEqual(['Beta.arch3d.json'])
+    expect(places()).toEqual(['Beta.superglass.json'])
     noteWorkspaceDiagram('d_w', 'Checkout line', 'checkout', leave)
     // The files and the workspace's diagrams are one list, also in a tab that is linked to the workspace.
     clearOpened(nothing)
@@ -110,10 +110,10 @@ describe('where the diagrams opened lately live', () => {
   })
 
   it('spares what it is told to spare when the list is cleared, and answers what it took off', () => {
-    noteFile('d_a', 'Alpha', 'Alpha.arch3d.json', true)
-    noteFile('d_b', 'Beta', 'Beta.arch3d.json', false)
-    expect(clearOpened((entry) => entry.id === 'd_b').map((entry) => [entry.place, entry.handle])).toEqual([['Alpha.arch3d.json', true]])
-    expect(places()).toEqual(['Beta.arch3d.json'])
+    noteFile('d_a', 'Alpha', 'Alpha.superglass.json', true)
+    noteFile('d_b', 'Beta', 'Beta.superglass.json', false)
+    expect(clearOpened((entry) => entry.id === 'd_b').map((entry) => [entry.place, entry.handle])).toEqual([['Alpha.superglass.json', true]])
+    expect(places()).toEqual(['Beta.superglass.json'])
   })
 
   it('forgets a diagram that is gone from the workspace by its place, and leaves one that goes by the same document', () => {
@@ -126,8 +126,8 @@ describe('where the diagrams opened lately live', () => {
   it('lists nothing of a list that cannot be read, and leaves out what is no reference', () => {
     localStorage.setItem(OPENED_KEY, 'not a list')
     expect(listOpened()).toEqual([])
-    localStorage.setItem(OPENED_KEY, JSON.stringify([{ id: 'd_a', name: 'Alpha', lives: 'file', place: 'Alpha.arch3d.json', at: 5 }, { id: '', lives: 'file' }, 'x', null]))
-    expect(places()).toEqual(['Alpha.arch3d.json'])
+    localStorage.setItem(OPENED_KEY, JSON.stringify([{ id: 'd_a', name: 'Alpha', lives: 'file', place: 'Alpha.superglass.json', at: 5 }, { id: '', lives: 'file' }, 'x', null]))
+    expect(places()).toEqual(['Alpha.superglass.json'])
   })
 })
 

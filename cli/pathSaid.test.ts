@@ -13,7 +13,7 @@ function fileFailure(message: string, fields: { path?: string; dest?: string }):
 
 describe('a file named in a sentence', () => {
   it('is said whole where it can be a path, however deep its folders are', () => {
-    const deep = `/home/someone/${'folder/'.repeat(40)}checkout.arch3d.json`
+    const deep = `/home/someone/${'folder/'.repeat(40)}checkout.superglass.json`
     expect(isPath(deep)).toBe(true)
     expect(pathSaid(deep)).toBe(deep)
     expect(pathInMarks('C:\\Users\\someone\\Orders "new".png')).toBe('"C:\\Users\\someone\\Orders "new".png"')
@@ -29,8 +29,8 @@ describe('a file named in a sentence', () => {
 
 describe('what node says of a file that it could not use', () => {
   it('reads as node says it where the file can be a path', () => {
-    const said = "ENOENT: no such file or directory, open '/home/someone/diagrams/checkout.arch3d.json'"
-    expect(failureSaid(fileFailure(said, { path: '/home/someone/diagrams/checkout.arch3d.json' }))).toBe(said)
+    const said = "ENOENT: no such file or directory, open '/home/someone/diagrams/checkout.superglass.json'"
+    expect(failureSaid(fileFailure(said, { path: '/home/someone/diagrams/checkout.superglass.json' }))).toBe(said)
     expect(failureSaid(new Error('Something else.'))).toBe('Something else.')
     expect(failureSaid('a text')).toBe('a text')
   })

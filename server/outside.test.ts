@@ -13,7 +13,7 @@ import type { StandIn } from './outsideStandIn'
  * here reaches a network, and none runs the system's own lookup or dial.
  */
 
-const FLOW = { address: 'https://diagrams.example/team/flow.arch3d.json?version=3', host: 'diagrams.example' }
+const FLOW = { address: 'https://diagrams.example/team/flow.superglass.json?version=3', host: 'diagrams.example' }
 const PUBLIC_IPV6 = '2606:2800:220:1:248:1893:25c8:1946'
 
 /** One row a range: addresses that are not the public internet, with both ends of a range where it has two. */
@@ -118,7 +118,7 @@ describe('getOutside', () => {
     expect(came).toEqual({ came: 'body', bytes: Buffer.from('{"format":"arch3d"}') })
     expect(standIn.lookedUp).toEqual(['diagrams.example'])
     expect(standIn.dialled).toEqual([{ address: PUBLIC, family: 4 }])
-    expect(standIn.got.map((got) => got.path)).toEqual(['/team/flow.arch3d.json?version=3'])
+    expect(standIn.got.map((got) => got.path)).toEqual(['/team/flow.superglass.json?version=3'])
   })
 
   it.each([
@@ -214,15 +214,15 @@ describe('getOutside', () => {
 
   describe('where the host sends on', () => {
     it.each([[301], [302], [303], [307], [308]])('follows nothing after a %i, and names the place', async (status) => {
-      serve(status, { location: 'https://other.example/flow.arch3d.json#part' })
-      expect(await ask()).toEqual({ came: 'sends-on', to: 'https://other.example/flow.arch3d.json' })
+      serve(status, { location: 'https://other.example/flow.superglass.json#part' })
+      expect(await ask()).toEqual({ came: 'sends-on', to: 'https://other.example/flow.superglass.json' })
       expect(standIn.got).toHaveLength(1)
       expect(standIn.lookedUp).toEqual(['diagrams.example'])
     })
 
     it('reads a place that is written relative to the address', async () => {
-      serve(302, { location: '/v2/flow.arch3d.json' })
-      expect(await ask()).toEqual({ came: 'sends-on', to: 'https://diagrams.example/v2/flow.arch3d.json' })
+      serve(302, { location: '/v2/flow.superglass.json' })
+      expect(await ask()).toEqual({ came: 'sends-on', to: 'https://diagrams.example/v2/flow.superglass.json' })
     })
 
     it.each([
@@ -531,7 +531,7 @@ describe('dialOptions: what the system\'s own dial is made with', () => {
   })
 
   it('asks the name, on port 443, by a connection of its own', () => {
-    expect(options).toMatchObject({ method: 'GET', host: 'diagrams.example', servername: 'diagrams.example', port: 443, path: '/team/flow.arch3d.json?version=3', agent: false })
+    expect(options).toMatchObject({ method: 'GET', host: 'diagrams.example', servername: 'diagrams.example', port: 443, path: '/team/flow.superglass.json?version=3', agent: false })
   })
 
   it('sends five headers and no other', () => {

@@ -37,7 +37,7 @@ beforeEach(() => {
   linksAreFollowedBy(openLinkOf)
   addressesAreAskedBy(asked)
   const doc = createDocument('Home')
-  doc.nodes.sheet = { ...createNode({ layerId: doc.layers[0].id, id: 'sheet', concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: 'https://diagrams.example/team/payments.arch3d.json' }
+  doc.nodes.sheet = { ...createNode({ layerId: doc.layers[0].id, id: 'sheet', concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: 'https://diagrams.example/team/payments.superglass.json' }
   useDoc.getState().setDocument(doc)
 })
 
@@ -81,7 +81,7 @@ describe('a Diagram shape that links to an address of the web, on the roads a pr
   it('a diagram of ten such shapes that nobody pressed, each gone into by a program: nothing', async () => {
     const doc = createDocument('Home')
     for (let n = 0; n < 10; n++) {
-      doc.nodes[`sheet${n}`] = { ...createNode({ layerId: doc.layers[0].id, id: `sheet${n}`, concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: `https://diagrams.example/team/${n}.arch3d.json` }
+      doc.nodes[`sheet${n}`] = { ...createNode({ layerId: doc.layers[0].id, id: `sheet${n}`, concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: `https://diagrams.example/team/${n}.superglass.json` }
     }
     useDoc.getState().setDocument(doc)
     const before = tabNames()

@@ -456,7 +456,7 @@ describe('reopenPrevious', () => {
 
     const downloads = catchDownloads()
     downloadSetAside()
-    expect(downloads.map((download) => download.name)).toEqual(['Set-aside diagram.arch3d.json'])
+    expect(downloads.map((download) => download.name)).toEqual(['Set-aside diagram.superglass.json'])
     expect(await downloads[0].text()).toBe(damaged)
   })
 

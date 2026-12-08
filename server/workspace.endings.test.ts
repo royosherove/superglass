@@ -114,6 +114,23 @@ describe('a diagram’s file under the ending of today’s word or of an earlier
     expect(await shown()).toEqual([`by-its-id${WRITTEN}`, `checkout${WRITTEN}`])
   })
 
+  it('a new diagram’s file has the ending of today’s word, and a diagram whose file has an earlier ending keeps that one file through a change, a whole save, an undo and its removal', async () => {
+    await workspace.create({ name: 'Checkout' })
+    expect(await shown()).toEqual([`checkout${TODAYS}`])
+    await lay('yesterday', EARLIER, 'Made yesterday')
+    const both = [`checkout${TODAYS}`, `yesterday${EARLIER}`]
+    await workspace.applyOps('yesterday', ADD_AGENTS)
+    expect(await shown()).toEqual(both)
+    await workspace.replace('yesterday', createDocument('Saved whole'))
+    expect(await shown()).toEqual(both)
+    await workspace.undo('yesterday')
+    expect(await shown()).toEqual(both)
+    // The one file holds each step: the whole save is undone, and the change before it stands.
+    expect((await new Workspace(dir).get('yesterday')).document).toMatchObject({ name: 'Made yesterday', layers: [{ name: 'Layer 1' }, { name: 'Agents' }] })
+    await workspace.remove('yesterday')
+    expect(await shown()).toEqual([`checkout${TODAYS}`])
+  })
+
   it('refuses to create an id whose file is there under either ending, and makes the next free id past both', async () => {
     await lay('checkout', TODAYS, 'Checkout')
     await lay('checkout-2', EARLIER, 'Checkout')

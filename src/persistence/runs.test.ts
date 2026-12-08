@@ -520,10 +520,10 @@ describe('a run as a file', () => {
     expect(runFileNameFor('con')).toBe('con run.arch3d-run.json')
     expect(runFileNameFor('Monday.json')).toBe('Monday.arch3d-run.json')
     // Each sort of file takes off its own extension only: a diagram's name is not a run's, nor the other way.
-    expect(runFileNameFor('Payments.arch3d.json')).toBe('Payments.arch3d.arch3d-run.json')
-    expect(fileNameFor('draft.arch3d-run.json')).toBe('draft.arch3d-run.arch3d.json')
-    expect(fileNameFor('NUL.arch3d-run.json')).toBe('NUL.arch3d-run.arch3d.json')
-    expect(fileNameFor('Draft.ARCH3D-RUN.JSON')).toBe('Draft.ARCH3D-RUN.arch3d.json')
+    expect(runFileNameFor('Payments.superglass.json')).toBe('Payments.superglass.arch3d-run.json')
+    expect(fileNameFor('draft.arch3d-run.json')).toBe('draft.arch3d-run.superglass.json')
+    expect(fileNameFor('NUL.arch3d-run.json')).toBe('NUL.arch3d-run.superglass.json')
+    expect(fileNameFor('Draft.ARCH3D-RUN.JSON')).toBe('Draft.ARCH3D-RUN.superglass.json')
   })
 
   it('is downloaded where the browser can only download, and says so', async () => {
@@ -629,7 +629,7 @@ describe('a run as a file', () => {
     at(broken, 'spans', 3).item = 9
     const cases: Array<[file: File, message: string]> = [
       [jsonFile('Monday.arch3d-run.json', JSON.stringify(broken)), 'Could not open “Monday.arch3d-run.json”. This run cannot be opened: its span 3 names item 9, which is not in it. A record of a run is opened as it was written or not at all.'],
-      [jsonFile('Payments.arch3d.json', serializeDocument(diagram())), 'Could not open “Payments.arch3d.json”. This is a Superglass diagram, not a run of one. Open it with File, Open.'],
+      [jsonFile('Payments.superglass.json', serializeDocument(diagram())), 'Could not open “Payments.superglass.json”. This is a Superglass diagram, not a run of one. Open it with File, Open.'],
       [jsonFile('notes.txt', 'hello'), '“notes.txt” is not a run of a Superglass diagram. Open a file saved with Save run (its name ends in .arch3d-run.json).'],
       [jsonFile('empty.json', ''), '“empty.json” is empty, so there is no run in it. Open a file saved with Save run (its name ends in .arch3d-run.json).'],
       [jsonFile(`invoice\u202egpj.exe\u202c\u2028${'a'.repeat(300)}.txt`, 'hello'), `“invoicegpj.exe ${'a'.repeat(64)}…” is not a run of a Superglass diagram. Open a file saved with Save run (its name ends in .arch3d-run.json).`],

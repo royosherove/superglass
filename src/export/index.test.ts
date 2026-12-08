@@ -160,8 +160,8 @@ describe('exportDiagram', () => {
     useDoc.getState().addNode({ kind: 'box', layerId: useDoc.getState().doc.layers[0].id, label: 'Payment' })
     const inside = await exportJson()
 
-    expect(atRoot.filename).toBe('Shop.arch3d.json')
-    expect(inside.filename).toBe('Shop.arch3d.json')
+    expect(atRoot.filename).toBe('Shop.superglass.json')
+    expect(inside.filename).toBe('Shop.superglass.json')
     const saved = JSON.parse(inside.text) as ArchDocument
     expect(saved.name).toBe('Shop')
     expect(Object.values(saved.nodes).map((node) => node.label)).toEqual(['Checkout'])

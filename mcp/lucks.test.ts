@@ -48,7 +48,7 @@ beforeAll(async () => {
   for (const id of ['agent-platform-2027', 'ticket-to-pull-request']) {
     const doc = loadSample(id)
     if (!doc) throw new Error(`no example ${id}`)
-    await writeFile(path.join(dir, `${id}.arch3d.json`), serializeDocument(doc))
+    await writeFile(path.join(dir, `${id}.superglass.json`), serializeDocument(doc))
   }
   // A server of the test's own, so that what the MCP server asks of it can be held.
   running = await startServer({ dir, port: 0, appDir: path.join(dir, 'no-app') })

@@ -293,7 +293,7 @@ async function main() {
     check('the server it started is a real Superglass server on this workspace', health?.name === 'arch3d' && path.basename(health.workspace) === path.basename(workspace), JSON.stringify(health))
     const deleted = await call('delete_diagram', { id: 'smoke-test' })
     check('delete_diagram removes it', !deleted.isError && /no diagrams yet/i.test(textOf(await call('list_diagrams'))), textOf(deleted))
-    check('its file is gone from the workspace', !existsSync(path.join(workspace, 'smoke-test.arch3d.json')))
+    check('its file is gone from the workspace', !existsSync(path.join(workspace, 'smoke-test.superglass.json')))
   } catch (error) {
     failures.push('the session ran to the end')
     console.log(`  FAIL  the session stopped: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`)

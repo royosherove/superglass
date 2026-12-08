@@ -85,8 +85,8 @@ for (const { where, shell } of INTERFACES) {
       // The link, typed into the shape's options.
       await openOptionsOfPressed(page, shell !== '')
       await dialog(page).getByRole('tab', { name: 'Linked diagram' }).click()
-      await dialog(page).getByPlaceholder('payments.arch3d.json').click()
-      await page.keyboard.type('https://example.com/team/payments.arch3d.json')
+      await dialog(page).getByPlaceholder('payments.superglass.json').click()
+      await page.keyboard.type('https://example.com/team/payments.superglass.json')
       await page.keyboard.press('Enter')
       // The first Escape may only leave the field.
       for (let press = 0; press < 3 && (await dialog(page).count()) > 0; press++) await page.keyboard.press('Escape')

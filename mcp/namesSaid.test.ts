@@ -11,7 +11,7 @@ import { appliedText, diagramListText, outlineDescription, pictureOfText, workOf
 const MARKED = `Pay\nments\u202e\u200b${'m'.repeat(80)}`
 const MARKED_SAID = `"Pay\\nments\\u202e\\u200b${'m'.repeat(49)}…"`
 
-const listed = (name: string) => ({ id: 'd1', name, file: 'd1.arch3d.json', revision: 3, modified: '', layers: 1, shapes: 2, connectors: 1, subDiagrams: 0 })
+const listed = (name: string) => ({ id: 'd1', name, file: 'd1.superglass.json', revision: 3, modified: '', layers: 1, shapes: 2, connectors: 1, subDiagrams: 0 })
 const applied = { id: 'd1', revision: 3, results: [{ op: 'addShape' as const, id: 'n1', position: { x: 0, z: 0 } }], warnings: [], summary: { name: 'x', shapeTheme: 'tiles', layers: 1, shapes: 1, connectors: 0, views: 0, subDiagrams: 0, totalShapes: 1, totalConnectors: 0 } }
 
 describe('a name in what the tools answer', () => {

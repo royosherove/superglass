@@ -49,7 +49,7 @@ export const registryLookup: CommandLookup = { get: getCommand, all: allCommands
 /** A row of File, Recent diagrams, in the words of the one place that makes the list (persistence's `recentRows`). */
 export interface RecentEntry {
   name: string
-  /** Where it lives and when it was open ("Checkout.arch3d.json · 07:10"): the row's second, quieter line. */
+  /** Where it lives and when it was open ("Checkout.superglass.json · 07:10"): the row's second, quieter line. */
   detail: string
   /** The command `file.recent.<slot>` opens it. Null for the diagram on the stage, whose row does nothing. */
   slot: number | null

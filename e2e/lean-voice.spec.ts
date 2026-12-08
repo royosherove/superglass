@@ -361,8 +361,8 @@ test('four files that cannot be opened and then a save: the right part reads the
   }
   await expect(page.locator(EARLIER)).toHaveText(`${SAID_EARLIER} 3`)
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')])
-  expect(download.suggestedFilename()).toMatch(/\.arch3d\.json$/)
-  await expect(page.locator(WORDS)).toHaveText(/^Downloaded “.+\.arch3d\.json”\.$/)
+  expect(download.suggestedFilename()).toMatch(/\.superglass\.json$/)
+  await expect(page.locator(WORDS)).toHaveText(/^Downloaded “.+\.superglass\.json”\.$/)
   await expect(page.locator(EARLIER)).toHaveText(`${SAID_EARLIER} 4`)
   await expect(page.locator(EARLIER)).toHaveAttribute('data-unread', 'error')
   await expect(page.locator(POPUP)).toHaveCount(0)
@@ -371,7 +371,7 @@ test('four files that cannot be opened and then a save: the right part reads the
   await expect(page.locator(ROWS)).toHaveCount(5)
   const rows = await rowsSaid(page)
   expect(rows.slice(0, 4).map((row) => row.split(' ')[0])).toEqual(['“notes-4.txt”', '“notes-3.txt”', '“notes-2.txt”', '“notes-1.txt”'])
-  expect(rows[4]).toMatch(/^Downloaded “.+\.arch3d\.json”\.$/)
+  expect(rows[4]).toMatch(/^Downloaded “.+\.superglass\.json”\.$/)
   // Whole: a row's words are not cut, on as many lines as they need.
   for (const row of await page.locator(`${ROWS} .lean-said-list__words`).all()) expect(await row.evaluate((words) => words.scrollWidth <= words.clientWidth + 1)).toBe(true)
   await press(page, page.locator(ROWS).nth(1).locator('button'))

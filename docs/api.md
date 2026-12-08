@@ -68,7 +68,7 @@ One address serves both: the app for people at `/`, the API for programs under `
 
 Pass options after `--` with npm: `npm run serve -- --port 5000 --dir ~/diagrams`.
 
-**The workspace** is a folder of `<id>.arch3d.json` files, one diagram each: the same files the app saves and
+**The workspace** is a folder of `<id>.superglass.json` files, one diagram each: the same files the app saves and
 opens. The file is the truth. You can edit, copy, delete or `git pull` them while the server runs; it notices.
 Files are validated when read and written atomically (a temporary file, then a rename).
 
@@ -76,8 +76,8 @@ Files are validated when read and written atomically (a temporary file, then a r
 
 ## Conventions
 
-**Diagram ids.** A diagram's id is its file name without `.arch3d.json`: `checkout` for
-`checkout.arch3d.json`. New ids are made from the name (`"Checkout flow"` becomes `checkout-flow`, then
+**Diagram ids.** A diagram's id is its file name without the ending: `checkout` for
+`checkout.superglass.json`. New ids are made from the name (`"Checkout flow"` becomes `checkout-flow`, then
 `checkout-flow-2`), or you choose one: 1 to 80 characters of `a-z 0-9 - _`. (The document also carries an `id`
 of its own inside the file, such as `d_k3x9q2ab`; the API never asks for it.)
 
@@ -326,7 +326,7 @@ curl http://127.0.0.1:4317/api/diagrams
 
 ```json
 { "diagrams": [
-  { "id": "checkout", "name": "Checkout", "file": "checkout.arch3d.json", "revision": 1,
+  { "id": "checkout", "name": "Checkout", "file": "checkout.superglass.json", "revision": 1,
     "modified": "2026-11-22T13:15:56.110Z", "layers": 3, "shapes": 8, "connectors": 7, "subDiagrams": 0 }
 ] }
 ```
@@ -340,7 +340,7 @@ Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
 
 - nothing: an empty diagram;
 - `document`: a full Superglass document (what `GET /api/diagrams/:id` returns as `document`, or the contents of a
-  `.arch3d.json` file). It is validated and repaired where possible; repairs are listed in `warnings`. A bare
+  `.superglass.json` file). It is validated and repaired where possible; repairs are listed in `warnings`. A bare
   document is accepted as the whole body, too;
 - `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given.
 
@@ -400,7 +400,7 @@ Replaces the diagram with the document in the body (the document itself, or `{ "
 
 ```bash
 curl -X PUT http://127.0.0.1:4317/api/diagrams/agent-flow \
-  -H 'Content-Type: application/json' -H 'If-Match: "1"' --data @agent-flow.arch3d.json
+  -H 'Content-Type: application/json' -H 'If-Match: "1"' --data @agent-flow.superglass.json
 ```
 
 ```json
@@ -2505,7 +2505,7 @@ that lists the shapes inside names them the same way.
 
 | Format | Content type | Rendered | What you get |
 | --- | --- | --- | --- |
-| `json` | `application/json` | in Node | the `.arch3d.json` document |
+| `json` | `application/json` | in Node | the `.superglass.json` document |
 | `svg` | `image/svg+xml` | in Node | the diagram from above, as vector artwork with real text |
 | `pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, one slide per layer |
 | `pdf` | `application/pdf` | in the app | pages: a picture of the 3D view, the whole diagram, one page per layer |

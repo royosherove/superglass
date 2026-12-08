@@ -14,7 +14,7 @@ vi.mock('../../remote', () => ({ openWorkspaceDiagram: vi.fn() }))
 const kept = (slot: number, name: string, detail: string, unsaved?: true): RecentRow => ({ key: `kept:${slot}`, slot, name, detail, opens: { from: 'kept', id: `d${slot}` }, ...(unsaved && { unsaved }) })
 const OPEN: RecentRow = { key: 'open', slot: null, name: 'On the stage', detail: 'not saved · open now', opens: null }
 /** Twelve rows that open something, the newest first: the eleventh and the twelfth have no command and no row of the menu. */
-const TWELVE = Array.from({ length: 12 }, (_, i) => (i === 3 ? kept(4, 'Billing', 'Billing.arch3d.json · 07:10') : kept(i + 1, `Mine ${12 - i}`, 'not saved · just now', true)))
+const TWELVE = Array.from({ length: 12 }, (_, i) => (i === 3 ? kept(4, 'Billing', 'Billing.superglass.json · 07:10') : kept(i + 1, `Mine ${12 - i}`, 'not saved · just now', true)))
 
 let host: HTMLDivElement
 let root: Root
@@ -44,7 +44,7 @@ afterEach(() => {
 describe('the dialog "All recent diagrams"', () => {
   it('lists every row that opens a diagram, the newest first, with where it lives and when: the diagram on the stage is not one of them', () => {
     expect(options().map((row) => row.querySelector('.recent-all__name')!.textContent)).toEqual(TWELVE.map((row) => row.name))
-    expect(options()[3].querySelector('.recent-all__detail')!.textContent).toBe('Billing.arch3d.json · 07:10')
+    expect(options()[3].querySelector('.recent-all__detail')!.textContent).toBe('Billing.superglass.json · 07:10')
   })
 
   it('marks the rows of work that was never saved, and no other', () => {

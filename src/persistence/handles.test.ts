@@ -3,7 +3,7 @@ import { dropHandle, handleOf, keepHandle, readAgain } from './handles'
 
 /** A handle of the test's own: a file that can be read, with the browser's question answered as told. */
 function handle(answers: { query?: PermissionState; request?: PermissionState; gone?: boolean } = {}) {
-  const file = new File(['{}'], 'Alpha.arch3d.json')
+  const file = new File(['{}'], 'Alpha.superglass.json')
   const asked = { query: vi.fn(async () => answers.query ?? 'granted'), request: vi.fn(async () => answers.request ?? 'granted') }
   const made = {
     kind: 'file',
@@ -37,7 +37,7 @@ describe('reading a diagram’s file again', () => {
   })
 
   it('reads a handle of a browser that has no such question', async () => {
-    const file = new File(['{}'], 'Alpha.arch3d.json')
+    const file = new File(['{}'], 'Alpha.superglass.json')
     expect(await readAgain({ kind: 'file', name: file.name, getFile: async () => file } as unknown as FileSystemFileHandle)).toBe(file)
   })
 })

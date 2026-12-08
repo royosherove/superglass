@@ -33,7 +33,7 @@ async function scaffold(...args: string[]): Promise<{ code: number; out: string;
 
 /** A drawing saved as a file under the scratch folder, by the name the app gives its files. */
 async function saved(doc: ArchDocument, name: string): Promise<string> {
-  const file = path.join(root, `${name}.arch3d.json`)
+  const file = path.join(root, `${name}.superglass.json`)
   await writeFile(file, serializeDocument(doc))
   return file
 }
@@ -142,6 +142,6 @@ describe('superglass scaffold', () => {
   })
 
   it('says its own sentence for a drawing that is not there', async () => {
-    expect((await scaffold('./no-such.arch3d.json', '--out', './none')).code).toBe(EXIT.notFound)
+    expect((await scaffold('./no-such.superglass.json', '--out', './none')).code).toBe(EXIT.notFound)
   })
 })

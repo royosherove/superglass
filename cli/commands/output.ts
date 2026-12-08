@@ -24,7 +24,7 @@ import { isNone, WORK_WORDS, workNamed } from './view'
 const FORMATS = Object.keys(EXPORT_FORMATS) as ExportFormat[]
 const WHATS = Object.keys(EXPORT_WHATS) as ExportWhat[]
 
-/** `.jpg` and `.jpeg` both mean JPEG; `.arch3d.json` and `.json` both mean the document. */
+/** `.jpg` and `.jpeg` both mean JPEG; `.superglass.json` and `.json` both mean the document. */
 export function formatFromFile(file: string): ExportFormat | undefined {
   const extension = path.extname(file).slice(1).toLowerCase()
   if (extension === 'jpg') return 'jpeg'
