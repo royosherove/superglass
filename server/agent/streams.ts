@@ -1,3 +1,4 @@
+import { TECH } from '../../src/name.mjs'
 import { brief, describeFailure, describeToolCall, diagramMade, lookOf, makesDiagram } from './activity'
 import type { Activity, ActivityKind, Look } from './activity'
 import { TOOLS_NOT_STARTED } from './causes'
@@ -146,8 +147,8 @@ function claudeParser(sink: Sink): StreamParser {
     if (event.type === 'system' && event.subtype === 'init') {
       if (typeof event.session_id === 'string') sink.session(event.session_id)
       const servers = Array.isArray(event.mcp_servers) ? event.mcp_servers.filter(isRecord) : []
-      const arch3d = servers.find((server) => server.name === 'arch3d')
-      if (arch3d && arch3d.status !== 'connected') sink.activity(`${TOOLS_NOT_STARTED} (${brief(arch3d.status, 30)})`, 'other')
+      const tools = servers.find((server) => typeof server.name === 'string' && TECH.mcpKey.read.includes(server.name))
+      if (tools && tools.status !== 'connected') sink.activity(`${TOOLS_NOT_STARTED} (${brief(tools.status, 30)})`, 'other')
     } else if (event.type === 'system' && event.subtype === 'task_started' && typeof event.tool_use_id === 'string') {
       if (event.is_backgrounded === true) background.add(event.tool_use_id)
     } else if (event.type === 'system' && event.subtype === 'task_notification' && typeof event.tool_use_id === 'string') {

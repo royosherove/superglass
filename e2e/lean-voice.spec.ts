@@ -1022,6 +1022,47 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
   expect(errors).toEqual([])
 })
 
+test('a zoom to 100 per cent asked while a fit still glides rests at 100 per cent, and “Fit” says so: the keys 1 and 0 one after the other, and the two commands in one turn of the page', async ({ page }) => {
+  const errors = await opened(page, LEAN)
+  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
+  /** The view at rest at a quarter of the zoom it has: a fit asked from there glides a long way. Resolves with that zoom. */
+  const farOut = async (): Promise<number> => {
+    await viewAtRest(page)
+    await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+    await viewAtRest(page)
+    return zoom()
+  }
+
+  // The view at rest between the two keys: the fit's own zoom, then 100 per cent.
+  const far = await farOut()
+  await page.keyboard.press('1')
+  await viewAtRest(page)
+  expect(await zoom()).toBeGreaterThan(2 * far)
+  await page.keyboard.press('0')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(100, 6)
+
+  // The second key under the glide of the first.
+  await farOut()
+  await page.keyboard.press('1')
+  await page.keyboard.press('0')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(100, 6)
+  await expect(fit).toHaveText(`${FIT}100%`)
+
+  // The two commands in one turn of the page, as a script runs them.
+  await farOut()
+  await page.evaluate(() => {
+    window.__arch3d.runCommand('view.fit')
+    window.__arch3d.runCommand('view.zoomReset')
+  })
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(100, 6)
+  await expect(fit).toHaveText(`${FIT}100%`)
+  expect(errors).toEqual([])
+})
+
 /** The foot's sentence of rest in Build on a drawing that holds a shape: the drag that selects several, then the drag that moves the view, by the arrangement of the pointer that this browser keeps: the usual one, and the box on the plain drag. */
 const DRAGS = /^(Cmd|Ctrl)-drag on empty space selects several; drag on empty space moves the view\.$/
 const DRAGS_WITH_THE_BOX_ON_THE_DRAG = /^Drag on empty space selects several; (Cmd|Ctrl)-drag on empty space moves the view\.$/

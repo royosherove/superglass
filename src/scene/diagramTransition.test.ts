@@ -38,6 +38,7 @@ function fakeCamera() {
     setView: note('setView'),
     fit: note('fit'),
     zoomBy: note('zoomBy'),
+    zoomTo: note('zoomTo'),
     panBy: note('panBy'),
     orbitBy: note('orbitBy'),
     getPose: () => state.pose,

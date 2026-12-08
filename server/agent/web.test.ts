@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TECH } from '../../src/name.mjs'
 import { describeFailure, describeToolCall } from './activity'
 import { systemPrompt } from './context'
 import { AS_SET_UP, builtinHarnesses, commandOf, parseConfig } from './harnesses'
@@ -293,8 +294,8 @@ describe('Claude Code\'s command at each stand, argument for argument', () => {
 })
 
 describe('what the agent is told of the web', () => {
-  const NO_FILES = '- Work only through the Superglass tools (the MCP server "arch3d"). You have no shell, no files and no web here, and you need none.'
-  const NO_FILES_BUT_THE_WEB = '- Work through the Superglass tools (the MCP server "arch3d"). You have no shell and no files here, and you need none.'
+  const NO_FILES = `- Work only through the Superglass tools (the MCP server "${TECH.mcpKey.written}"). You have no shell, no files and no web here, and you need none.`
+  const NO_FILES_BUT_THE_WEB = `- Work through the Superglass tools (the MCP server "${TECH.mcpKey.written}"). You have no shell and no files here, and you need none.`
   const LINKS =
     '- The web: in this turn you can fetch the pages whose addresses stand in the person\'s message, and other pages of those same sites. No other site answers, and you cannot search. Fetch one when the message asks you to read it or cannot be done without it; an ask about the diagram alone needs none. A link that sends you on to another site cannot be followed: say so.'
   const ALL =

@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { variableValue } from '../src/api/variables.mjs'
+import { TECH } from '../src/name.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const named = variableValue(process.env, 'SMOKE_BUNDLE')
@@ -98,7 +99,7 @@ async function main() {
     console.log('Handshake')
     await client.connect(transport)
     const info = client.getServerVersion()
-    check('the server introduces itself as arch3d', info?.name === 'arch3d', JSON.stringify(info))
+    check(`the server introduces itself as ${TECH.mcpKey.written}`, info?.name === TECH.mcpKey.written, JSON.stringify(info))
     check('it sends instructions for the model', (client.getInstructions() ?? '').includes('create_diagram'))
 
     console.log('Tools')

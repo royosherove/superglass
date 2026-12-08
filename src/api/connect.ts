@@ -6,7 +6,7 @@
  * Pure: nothing of the window and nothing of Node, so a path is quoted and shortened as text.
  */
 
-import { NAME } from '../name.mjs'
+import { NAME, TECH } from '../name.mjs'
 
 /** The kinds of agent the steps are written for, in the order they are offered; `folder` is under the home folder. */
 export const AGENT_KINDS = {
@@ -20,7 +20,7 @@ export type AgentKind = keyof typeof AGENT_KINDS
 
 /** What an MCP client is given to start this installation's MCP server (`.mcp.json`). */
 export interface McpEntry {
-  mcpServers: { arch3d: { command: string; args: string[] } }
+  mcpServers: Record<string, { command: string; args: string[] }>
 }
 
 /** A diagram that a tab of the app has open now. */
@@ -76,8 +76,14 @@ export function reachOf(host: string): Reach {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string'
 
+/** The server of an entry: under the first key of the declaration, today's first, that `mcpServers` holds; undefined where it holds none of them. */
+function entryServer<Server>(servers: Record<string, Server>): Server | undefined {
+  const key = TECH.mcpKey.read.find((one) => Object.hasOwn(servers, one))
+  return key === undefined ? undefined : servers[key]
+}
+
 function isEntry(value: unknown): value is McpEntry {
-  const server = isRecord(value) && isRecord(value.mcpServers) ? value.mcpServers.arch3d : undefined
+  const server = isRecord(value) && isRecord(value.mcpServers) ? entryServer(value.mcpServers) : undefined
   return isRecord(server) && isText(server.command) && Array.isArray(server.args) && server.args.every(isText)
 }
 
@@ -118,19 +124,25 @@ function apiPage(script: string): string {
 export function mcpEntry(script: string, where: { server?: string; dir?: string } = {}): McpEntry {
   const dir = where.dir === undefined ? [] : ['--dir', where.dir]
   const server = where.server === undefined ? [] : ['--server', where.server]
-  return { mcpServers: { arch3d: { command: 'node', args: [script, 'mcp', ...dir, ...server] } } }
+  return { mcpServers: { [TECH.mcpKey.written]: { command: 'node', args: [script, 'mcp', ...dir, ...server] } } }
 }
 
 const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word))
 
-/** One entry, the three ways agents take it: `.mcp.json`, Claude Code's own command, Codex's TOML keys. */
+/**
+ * One entry, the three ways agents take it: `.mcp.json`, Claude Code's own command, Codex's TOML keys. Each is
+ * made anew under the key that is written, whichever key of the declaration the entry holds its server under.
+ */
 export function entryForms(entry: McpEntry): { json: string; claude: string; codex: string } {
-  const { command, args } = entry.mcpServers.arch3d
+  const server = entryServer(entry.mcpServers)
+  if (server === undefined) throw new Error('This entry holds the MCP server under no key that is read.')
+  const key = TECH.mcpKey.written
+  const { command, args } = server
   const [script = '', ...rest] = args
   return {
-    json: JSON.stringify(entry, null, 2),
-    claude: ['claude mcp add arch3d --', command, JSON.stringify(script), ...rest.map(shellWord)].join(' '),
-    codex: ['[mcp_servers.arch3d]', `command = ${JSON.stringify(command)}`, `args = [${args.map((arg) => JSON.stringify(arg)).join(', ')}]`].join('\n'),
+    json: JSON.stringify({ mcpServers: { [key]: server } }, null, 2),
+    claude: [`claude mcp add ${key} --`, command, JSON.stringify(script), ...rest.map(shellWord)].join(' '),
+    codex: [`[mcp_servers.${key}]`, `command = ${JSON.stringify(command)}`, `args = [${args.map((arg) => JSON.stringify(arg)).join(', ')}]`].join('\n'),
   }
 }
 

@@ -25,8 +25,8 @@ const anchored = (words: string) => words.toLowerCase().replace(/ /g, '-')
  * and so is the small word by itself in a test: the command leaves it, whatever the name. A comment of its
  * running code says the small word twice: once as the command and once as a spelling that stays, each by a row.
  * A row rules that word by itself only while a name of the declaration has it as its command. Where none has,
- * the tree writes its three places of the word by itself in shapes that need no row (the MCP server's key after
- * a dot, the skill's folder), so that it holds to its own declaration whatever the checkout's name is.
+ * the tree writes its three places of the word by itself in shapes that need no row (a mark inside a file, the
+ * skill's folder), so that it holds to its own declaration whatever the checkout's name is.
  * Where `name` is its own command, letter for letter, the list holds the row that the command lays for it: the
  * page's description says the name before a colon, in the shape of a failure's prefix.
  * The last line of its guide is as long as a page is wrapped while it says `was`: any longer name pushes it
@@ -46,7 +46,7 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     `Start ${name.withArticle} server with \`${name.npx} serve\`, or \`${name.command} serve --port 0\` after \`npm link\`.`,
     `${name.withCapitalArticle} run is a file, \`monday.arch3d-run.json\`; \`ARCH3D_PORT\` names the port.`,
     `The \`${name.command}\` command says \`${name.failure}no such diagram\` where it finds none.`,
-    `An agent finds the tools in \`${ruled ? '{ "mcpServers": { "arch3d": … } }' : 'mcpServers.arch3d'}\`, and the app in \`/opt/${name.command}/cli/bin.js\`.`,
+    `An agent finds runs by \`${ruled ? '{ "format": "arch3d" }' : '"format": "arch3d-run"'}\`, and the app in \`/opt/${name.command}/cli/bin.js\`.`,
     `${name.display}${FILLS}${'.'.repeat(Math.max(0, WRAP - was.display.length - FILLS.length))}`,
     '',
   ]
@@ -80,7 +80,7 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     'src/home.test.ts': `it('finds the folder', () => {\n  expect(folderIn('/home/ada')).toBe('/home/ada/${home}')\n})\n`,
     'src/part.test.ts': `it('says the name', () => {\n  expect(title('Checkout')).toBe('Checkout – ${name.display}')\n  expect(${ruled ? "skillName()).toBe('arch3d')" : "skillFolder()).toBe('skills/arch3d')"}\n})\n`,
     'scripts/name-bare-words.tsv': [
-      ...(ruled ? [`docs/guide.md\tkept: the MCP server's key\t${beside(page, 'arch3d', '"arch3d": …')}`] : []),
+      ...(ruled ? [`docs/guide.md\tkept: a format id or mark\t${beside(page, 'arch3d', '"arch3d" }')}`] : []),
       `docs/guide.md\tthe command\t${beside(page, name.command, `\`${name.command}\` command`)}`,
       ...(name.display === name.command ? [`index.html\tthe name in small letters\t${beside(html, name.display, `${name.display}: draw`)}`] : []),
       ...(ruled ? [`src/part.ts\tkept: the skill's name\t${beside(part, KEPT_WORD, `named \`${KEPT_WORD}\``)}`] : []),

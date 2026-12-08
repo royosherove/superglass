@@ -9,7 +9,8 @@ import { EXTENSION_TOOLS } from '../../src/api/extensions'
 import { show } from '../../src/api/fields'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { oneLine } from '../../src/model/line'
-import { NAME } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
+import { keyNamedBy } from './activity'
 import { givesWeb, NO_WEB } from './web'
 import type { WebGiven } from './web'
 
@@ -148,7 +149,7 @@ export interface HarnessRecipe {
  * The places a recipe can hold, written `{name}`; `{name:json}` gives the value as a quoted JSON string.
  *
  * prompt: the context and the person's message. systemPrompt: the standing instructions (a recipe with no
- * place for them gets them at the top of the prompt). mcpConfig: a file `{ "mcpServers": { "arch3d": … } }`.
+ * place for them gets them at the top of the prompt). mcpConfig: a file `{ "mcpServers": { "<key>": … } }`.
  * session: the id of the chat's session. serverUrl: this server. workdir: the chat's working folder.
  * node and mcpEntry: the command and script of the Superglass MCP server. diagram, chatId: ids.
  */
@@ -171,16 +172,33 @@ export function fillJson(value: unknown, values: PlaceValues): unknown {
   return value
 }
 
-function mentions(value: unknown, place: Place): boolean {
-  if (typeof value === 'string') return value.includes(`{${place}}`) || value.includes(`{${place}:json}`)
-  if (Array.isArray(value)) return value.some((item) => mentions(item, place))
-  if (typeof value === 'object' && value !== null) return Object.values(value).some((item) => mentions(item, place))
-  return false
+/** Every string of a JSON value. */
+function stringsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(stringsOf)
+  if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(stringsOf)
+  return []
 }
+
+function mentions(value: unknown, place: Place): boolean {
+  return stringsOf(value).some((text) => text.includes(`{${place}}`) || text.includes(`{${place}:json}`))
+}
+
+/** What of a recipe is looked through for a place or for a tool's name: its arguments, its files and its environment. */
+const lookedThrough = (recipe: HarnessRecipe): unknown[] => [recipe.args, recipe.resumeArgs ?? [], recipe.files ?? [], recipe.env ?? {}]
 
 /** True when the recipe has a place for `place` anywhere: its arguments, its files or its environment. */
 export function uses(recipe: HarnessRecipe, place: Place): boolean {
-  return mentions([recipe.args, recipe.resumeArgs ?? [], recipe.files ?? [], recipe.env ?? {}], place)
+  return mentions(lookedThrough(recipe), place)
+}
+
+/**
+ * The key under which a recipe is handed the tools: the key by which its own arguments, files or environment
+ * name the server or a tool of it, so that its file and those names carry one key; where they name none, the
+ * key that is written.
+ */
+export function toolsKey(recipe: HarnessRecipe): string {
+  return keyNamedBy(stringsOf(lookedThrough(recipe))) ?? TECH.mcpKey.written
 }
 
 /* ----------------------------------------------- what a person chooses for a recipe */
@@ -270,6 +288,9 @@ export function commandOf(recipe: HarnessRecipe, resuming: boolean, chosen: Chos
  * makes it the one process that shows the pictures of that chat's messages (mcp/server.ts).
  */
 export const MCP_SERVER = { command: '{node}', args: ['{mcpEntry}', '--server', '{serverUrl}', '--chat-id', '{chatId}'] }
+
+/** The key under which every built-in recipe hands that server on, and of which the names of its tools are made. */
+const KEY = TECH.mcpKey.written
 
 /**
  * The Superglass tools a chat's agent works with. An allow-list: a tool added to the MCP server is not the chat's
@@ -400,11 +421,11 @@ const claudeArgs = (web: WebGiven): string[] => [
   '--tools',
   [SUB_AGENT_TOOL, ...claudeWeb(web).tools].join(','),
   '--allowedTools',
-  ...CHAT_TOOLS.map((tool) => `mcp__arch3d__${tool}`),
+  ...CHAT_TOOLS.map((tool) => `mcp__${KEY}__${tool}`),
   SUB_AGENT_TOOL,
   ...claudeWeb(web).allowed,
   '--disallowedTools',
-  ...DENIED_TOOLS.map((tool) => `mcp__arch3d__${tool}`),
+  ...DENIED_TOOLS.map((tool) => `mcp__${KEY}__${tool}`),
   ...claudeWeb(web).denied,
   '--permission-prompts',
   'none',
@@ -496,7 +517,7 @@ const CLAUDE_EFFORT: HarnessChoice = {
   args: ['--effort', '{effort}'],
 }
 
-const KIRO_TOOLS = CHAT_TOOLS.map((tool) => `@arch3d/${tool}`)
+const KIRO_TOOLS = CHAT_TOOLS.map((tool) => `@${KEY}/${tool}`)
 
 /** What Gemini CLI can do by itself, switched off: the agent works through the Superglass tools only. */
 const GEMINI_OWN_TOOLS = ['run_shell_command', 'write_file', 'replace', 'read_file', 'read_many_files', 'list_directory', 'glob', 'search_file_content', 'web_fetch', 'google_web_search', 'save_memory']
@@ -554,18 +575,18 @@ export function builtinHarnesses(): HarnessRecipe[] {
       id: 'kiro',
       name: 'Kiro CLI',
       program: 'kiro-cli',
-      args: ['chat', '--no-interactive', '--trust-workspace', '--agent', 'arch3d', `--trust-tools=${KIRO_TOOLS.join(',')}`, '--wrap', 'never', '{prompt}'],
-      resumeArgs: ['chat', '--no-interactive', '--trust-workspace', '--agent', 'arch3d', `--trust-tools=${KIRO_TOOLS.join(',')}`, '--wrap', 'never', '--resume', '{prompt}'],
+      args: ['chat', '--no-interactive', '--trust-workspace', '--agent', KEY, `--trust-tools=${KIRO_TOOLS.join(',')}`, '--wrap', 'never', '{prompt}'],
+      resumeArgs: ['chat', '--no-interactive', '--trust-workspace', '--agent', KEY, `--trust-tools=${KIRO_TOOLS.join(',')}`, '--wrap', 'never', '--resume', '{prompt}'],
       output: 'text',
       files: [
         {
-          path: '.kiro/agents/arch3d.json',
+          path: `.kiro/agents/${KEY}.json`,
           json: {
-            name: 'arch3d',
+            name: KEY,
             description: `The agent inside ${NAME.display}: draws and changes diagrams through the ${NAME.display} tools.`,
             prompt: '{systemPrompt}',
-            mcpServers: { arch3d: MCP_SERVER },
-            tools: ['@arch3d'],
+            mcpServers: { [KEY]: MCP_SERVER },
+            tools: [`@${KEY}`],
             allowedTools: KIRO_TOOLS,
             includeMcpJson: false,
           },
@@ -595,11 +616,11 @@ export function builtinHarnesses(): HarnessRecipe[] {
         '--sandbox',
         'read-only',
         '-c',
-        'mcp_servers.arch3d.command={node:json}',
+        `mcp_servers.${KEY}.command={node:json}`,
         '-c',
-        'mcp_servers.arch3d.args=[{mcpEntry:json}, "--server", {serverUrl:json}, "--chat-id", {chatId:json}]',
+        `mcp_servers.${KEY}.args=[{mcpEntry:json}, "--server", {serverUrl:json}, "--chat-id", {chatId:json}]`,
         '-c',
-        `mcp_servers.arch3d.disabled_tools=${JSON.stringify(DENIED_TOOLS)}`,
+        `mcp_servers.${KEY}.disabled_tools=${JSON.stringify(DENIED_TOOLS)}`,
         '{prompt}',
       ],
       output: 'text',
@@ -619,12 +640,12 @@ export function builtinHarnesses(): HarnessRecipe[] {
       id: 'gemini',
       name: 'Gemini CLI',
       program: 'gemini',
-      args: ['--allowed-mcp-server-names', 'arch3d', '-p', '{prompt}'],
+      args: ['--allowed-mcp-server-names', KEY, '-p', '{prompt}'],
       output: 'text',
       files: [
         {
           path: '.gemini/settings.json',
-          json: { mcpServers: { arch3d: { ...MCP_SERVER, trust: true, excludeTools: DENIED_TOOLS } }, excludeTools: GEMINI_OWN_TOOLS, tools: { exclude: GEMINI_OWN_TOOLS } },
+          json: { mcpServers: { [KEY]: { ...MCP_SERVER, trust: true, excludeTools: DENIED_TOOLS } }, excludeTools: GEMINI_OWN_TOOLS, tools: { exclude: GEMINI_OWN_TOOLS } },
         },
       ],
       note: 'Install Gemini CLI (npm install -g @google/gemini-cli), then run "gemini" once to sign in.',

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TECH } from '../name.mjs'
 import {
   AGENT_KINDS,
   agentReach,
@@ -65,6 +66,53 @@ describe('entryForms', () => {
 
   it('quotes a folder with a space in it', () => {
     expect(entryForms(mcpEntry(SCRIPT, { dir: '/my diagrams' })).claude).toContain('--dir "/my diagrams"')
+  })
+})
+
+describe('the key of the entry', () => {
+  /** The maker and the readers of the entry over a made-up declaration: today's technical word is `kit`, and the two before it are `quib` and, older, `zed`. */
+  async function connectOf(notYet: string[]): Promise<typeof import('./connect')> {
+    const declared = await vi.importActual<typeof import('../name.mjs')>('../name.mjs')
+    vi.resetModules()
+    vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }) }))
+    return import('./connect')
+  }
+  const server = (script = SCRIPT) => ({ command: 'node', args: [script, 'mcp', '--server', ADDRESS] })
+
+  afterEach(() => {
+    vi.doUnmock('../name.mjs')
+    vi.resetModules()
+  })
+
+  it("makes the entry under the key that the declaration writes: the earlier one while the form waits, today's once it has turned", async () => {
+    expect((await connectOf(['mcpKey'])).mcpEntry(SCRIPT, { server: ADDRESS })).toEqual({ mcpServers: { quib: server() } })
+    expect((await connectOf([])).mcpEntry(SCRIPT, { server: ADDRESS })).toEqual({ mcpServers: { kit: server() } })
+    // Today's declaration.
+    expect(mcpEntry(SCRIPT, { server: ADDRESS })).toEqual({ mcpServers: { [TECH.mcpKey.written]: server() } })
+  })
+
+  it("reads a server's entry under every key of the declaration, today's first, and takes an entry under any other key for no answer", async () => {
+    const { entryForms: forms, readConnectFacts: read } = await connectOf(['mcpKey'])
+    const answered = (mcpServers: Record<string, unknown>) => read({ ...facts(), entry: { mcpServers } })
+    for (const key of ['kit', 'quib', 'zed']) expect(answered({ [key]: server() })?.entry, key).toEqual({ mcpServers: { [key]: server() } })
+    // An entry that holds two of them is read by today's.
+    const both = answered({ zed: server('/earlier/bin.js'), kit: server() })
+    expect(both && forms(both.entry).claude).toBe(`claude mcp add quib -- node "${SCRIPT}" mcp --server ${ADDRESS}`)
+    // The keys of the real declaration are none of this one's.
+    for (const key of [...TECH.mcpKey.read, 'tools']) expect(answered({ [key]: server() }), key).toBeNull()
+    expect(() => forms({ mcpServers: { tools: server() } })).toThrow('This entry holds the MCP server under no key that is read.')
+  })
+
+  it("gives the three forms under the key that is written, whatever key the server's answer has", async () => {
+    for (const [notYet, written] of [[['mcpKey'], 'quib'], [[], 'kit']] as const) {
+      const { entryForms: forms } = await connectOf([...notYet])
+      for (const key of ['kit', 'quib', 'zed']) {
+        const given = forms({ mcpServers: { [key]: server() } })
+        expect(JSON.parse(given.json), key).toEqual({ mcpServers: { [written]: server() } })
+        expect(given.claude, key).toBe(`claude mcp add ${written} -- node "${SCRIPT}" mcp --server ${ADDRESS}`)
+        expect(given.codex, key).toBe(`[mcp_servers.${written}]\ncommand = "node"\nargs = ["${SCRIPT}", "mcp", "--server", "${ADDRESS}"]`)
+      }
+    }
   })
 })
 

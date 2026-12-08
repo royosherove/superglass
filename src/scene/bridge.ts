@@ -42,6 +42,8 @@ export interface CameraApi {
   fit: (what?: 'all' | 'selection' | readonly ID[], opts?: FitOptions) => void
   /** Zooms about the view centre. factor > 1 zooms in. */
   zoomBy: (factor: number, opts?: { animate?: boolean }) => void
+  /** Zooms to a per cent of the read-out (`getZoomPercent`), reckoned from where the view comes to rest: asked under a move in flight, it still rests at that per cent. */
+  zoomTo: (percent: number, opts?: { animate?: boolean }) => void
   /** Pans by a distance in screen pixels. */
   panBy: (dxPixels: number, dyPixels: number, opts?: { animate?: boolean }) => void
   /** Orbits by the given angles in degrees (no-op in the 2D view). */

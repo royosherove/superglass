@@ -311,6 +311,7 @@ export class Rig implements InputHost {
       setView: (preset, opts) => this.setView(preset, opts?.animate !== false),
       fit: (what = 'all', opts = {}) => this.fit(what, opts),
       zoomBy: (factor, opts) => this.zoomBy(factor, opts?.animate !== false),
+      zoomTo: (percent, opts) => this.zoomTo(percent, opts?.animate !== false),
       panBy: (dx, dy, opts) => this.panBy(dx, dy, opts?.animate !== false),
       orbitBy: (azimuth, polar, opts) => this.orbitBy(azimuth, polar, opts?.animate !== false),
       getPose: () => this.getPose(),
@@ -1340,13 +1341,23 @@ export class Rig implements InputHost {
     this.framingGoes(to, opts.animate !== false ? DURATION.fit : 0, ease)
   }
 
+  /**
+   * What the read-out comes to say where a zoom asked now ends, before that zoom's own factor (see `shownScale`).
+   * A parallel camera has one zoom, and a camera that is being sent says what it finds there: both say the scale
+   * of where the camera is going. Else the zoom carries the read-out by the factor the camera's scale still
+   * changes by.
+   */
+  private shownWhereZoomEnds(to: View): number {
+    if (this.camera.kind === 'orthographic' || this.placing) return to.scale
+    return this.motion.moving ? this.shownScale * (to.scale / this.camera.scale) : this.shownScale
+  }
+
   private zoomBy(factor: number, animate: boolean): void {
     if (!(factor > 0) || !Number.isFinite(factor)) return
     const to = this.motion.goal()
-    // The limit is on what the read-out says, so the two agree: at 1600 % the keys stop. With a move still in
-    // flight the read-out is on its way to where that move ends.
-    const shown = this.motion.moving ? this.shownScale * (to.scale / this.camera.scale) : this.shownScale
-    const applied = this.camera.kind === 'orthographic' ? limitScale(to.scale, to.scale * factor) / to.scale : limitScale(shown, shown * factor) / shown
+    // The limit is on what the read-out says, so the two agree: at 1600 % the keys stop.
+    const shown = this.shownWhereZoomEnds(to)
+    const applied = limitScale(shown, shown * factor) / shown
     to.scale *= applied
     const direction: ZoomDirection | null = applied > 1 ? 'in' : applied < 1 ? 'out' : null
     if (direction) {
@@ -1362,6 +1373,12 @@ export class Rig implements InputHost {
       this.shownScale *= applied
       this.scaleSeen = this.camera.scale
     }
+  }
+
+  /** Zooms to a per cent of the read-out, reckoned from what it says where the view comes to rest and not on the way there. */
+  private zoomTo(percent: number, animate: boolean): void {
+    const shown = this.shownWhereZoomEnds(this.motion.goal()) * 100
+    if (shown > 0) this.zoomBy(percent / shown, animate)
   }
 
   /** Scroll semantics: positive dx moves the view right over the diagram, positive dy moves it down. */

@@ -372,8 +372,9 @@ file that a pattern of another row also covers (`src/model/factory.ts`, `src/art
 `stagePoint(planeY)` (under the pointer, else the middle of the stage), `invalidate()`.
 
 `CameraApi` (stage implements, everyone else calls): `setView(preset)`, `fit('all' | 'selection' | ids, opts?)`,
-`zoomBy(factor)`, `panBy(dx, dy)`, `orbitBy(azimuthDeg, polarDeg)`, `getPose()`, `setPose(pose, {animate})`
-(returns a promise), `setInputEnabled(on)`, `getZoomPercent()`. The stage also keeps `useUI.zoomPercent` up to date
+`zoomBy(factor)`, `zoomTo(percent)` (to a per cent of the read-out, reckoned from where the view comes to rest),
+`panBy(dx, dy)`, `orbitBy(azimuthDeg, polarDeg)`, `getPose()`, `setPose(pose, {animate})` (returns a promise),
+`setInputEnabled(on)`, `getZoomPercent()`. The stage also keeps `useUI.zoomPercent` up to date
 (throttled) for display. `fit` frames the names that lie under shapes (pictures, people) together with the
 shapes, so the names of the lowest row stay clear of the bars along the bottom of the stage. Its options are
 `FitOptions`: `into` names the part of the stage to fit into, and with `least` nothing is framed anew: the camera

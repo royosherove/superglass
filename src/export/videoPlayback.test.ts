@@ -339,6 +339,7 @@ function cameraMovedByFrames(): { api: CameraApi; frame: (seconds: number) => vo
     setView: () => undefined,
     fit: () => undefined,
     zoomBy: () => undefined,
+    zoomTo: () => undefined,
     panBy: () => undefined,
     orbitBy: () => undefined,
     getPose: () => pose,

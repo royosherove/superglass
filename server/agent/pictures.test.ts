@@ -873,6 +873,11 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     const listed = JSON.parse(await readFile(file, 'utf8')) as { harnesses: unknown[] }
     // A fourth is handed the Superglass tools by the file the server writes for a program that takes one.
     const handed = { id: 'handed', name: 'Handed agent', ...STREAMED, args: [FAKE, '--mcp-config', '{mcpConfig}', ...STREAMED.args.slice(1)], env: { FAKE_PIDS: path.join(folder, 'pids-{chatId}.json') } }
+    // One for each key of the declaration names a tool of the server by that key, and takes the file as the handed one does.
+    const keyed = TECH.mcpKey.read.map((key, index) => ({ ...handed, id: `keyed-${index + 1}`, name: `Keyed agent ${index + 1}`, args: [...handed.args, '--allowedTools', `mcp__${key}__add_shapes`] }))
+    // And one for each says what its standing instructions call the MCP server.
+    const saysServer = 'const told = process.argv[1]; const at = told.indexOf(`(the MCP server`); process.stdout.write(told.slice(at, told.indexOf(`)`, at) + 1))'
+    const told = TECH.mcpKey.read.map((key, index) => ({ id: `told-${index + 1}`, name: `Told agent ${index + 1}`, program: process.execPath, args: ['-e', saysServer, '{systemPrompt}', `mcp__${key}__add_shapes`, '{prompt}'], output: 'text' }))
     // A third names the folder it stands in, and nothing under it.
     const lost = { ...loud, id: 'lost', name: 'Lost agent', args: ['-e', 'process.stderr.write(`nothing to read in ${process.cwd()}\\n`); process.exit(3)', '{prompt}'] }
     // One is called by a name of two lines, the second in the voice of the app.
@@ -887,7 +892,7 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     // One answers in plain text and can take its session up again; it waits as the waiting one does, and then ends well.
     const answering = 'const fs = require(`node:fs`); const go = process.argv[1]; fs.writeFileSync(go + `.at`, process.cwd()); const look = setInterval(() => { if (!fs.existsSync(go)) return; clearInterval(look); process.stdout.write(`told the chat`); process.exit(0) }, 20)'
     const keeps = { id: 'keeps', name: 'Keeping agent', program: process.execPath, args: ['-e', answering, path.join(folder, 'go-{chatId}'), '{prompt}'], resumeArgs: ['-e', 'process.stdout.write(`took its session up`)', '{prompt}'], output: 'text' }
-    await writeFile(file, JSON.stringify({ ...listed, harnesses: [...listed.harnesses, loud, elder, heir, denied, lost, handed, named, waits, nosy, wordy, keeps] }))
+    await writeFile(file, JSON.stringify({ ...listed, harnesses: [...listed.harnesses, loud, elder, heir, denied, lost, handed, ...keyed, ...told, named, waits, nosy, wordy, keeps] }))
   })
 
   /** A server of a case's own that took one message with a picture: its scratch folder, as the disk names it, and what its process does as it ends. */
@@ -928,6 +933,19 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     await sent('h1', { message: 'fake:pictures', harness: 'handed' })
     const written = JSON.parse(await readFile(path.join(await stands('h1'), 'mcp.json'), 'utf8')) as { mcpServers: { arch3d: { args: string[] } } }
     expect(written.mcpServers.arch3d.args.slice(-2)).toEqual(['--chat-id', 'h1'])
+  })
+
+  it.skipIf(!TOOLS_BUILT)('the file that hands a program the tools is written under the key that the recipe\'s own tool names say', async () => {
+    for (const [index, key] of TECH.mcpKey.read.entries()) {
+      const chat = `u${index + 1}`
+      await sent(chat, { message: 'fake:pictures', harness: `keyed-${index + 1}` })
+      const written = JSON.parse(await readFile(path.join(await stands(chat), 'mcp.json'), 'utf8')) as { mcpServers: Record<string, unknown> }
+      expect(Object.keys(written.mcpServers), key).toEqual([key])
+    }
+  })
+
+  it('a program whose own arguments name a tool by a key of the declaration is told of the MCP server by that key', async () => {
+    for (const [index, key] of TECH.mcpKey.read.entries()) expect(textOf(await sent(`q${index + 1}`, { message: 'look', harness: `told-${index + 1}` })), key).toBe(`(the MCP server "${key}")`)
   })
 
   it.skipIf(!TOOLS_BUILT)('the file that hands a program the tools names this server\'s address under every name of the variable', async () => {

@@ -4,6 +4,7 @@ import { CallToolRequestSchema, ErrorCode, GetPromptRequestSchema, McpError, Rea
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { show, showSome } from '../src/api/fields'
+import { TECH } from '../src/name.mjs'
 
 /**
  * A name that the server does not know, said back: an argument that a tool does not have, a tool or a prompt
@@ -50,6 +51,30 @@ function asked(request: unknown, key: 'name' | 'uri'): unknown {
 
 function unknownTool(name: unknown): CallToolResult {
   return { content: [{ type: 'text', text: `There is no tool called ${show(name)}.` }], isError: true }
+}
+
+/** An address under another scheme of the declaration, as the address under the scheme that is written; anything else as it is. */
+function underTheWrittenScheme(address: unknown): unknown {
+  if (typeof address !== 'string') return address
+  const other = TECH.mcpKey.read.find((key) => key !== TECH.mcpKey.written && address.startsWith(`${key}://`))
+  return other === undefined ? address : `${TECH.mcpKey.written}${address.slice(other.length)}`
+}
+
+/**
+ * Has a resource read under every scheme of the declaration: the library's reader of a resource is handed the
+ * request with its address under the scheme that is written, so an address that an agent kept from another day
+ * is the same resource. It comes before `sayUnknownNamesShort`, so that an address is turned before it is asked
+ * whether it is one of the server's.
+ */
+export function readEveryScheme(server: McpServer): void {
+  const set = server.server.setRequestHandler.bind(server.server) as (schema: unknown, handler: Handler) => void
+  const turned = (request: unknown): unknown => {
+    const { params } = request as { params: Record<string, unknown> }
+    return { ...(request as object), params: { ...params, uri: underTheWrittenScheme(params.uri) } }
+  }
+  server.server.setRequestHandler = ((schema: unknown, handler: Handler) => {
+    set(schema, schema === ReadResourceRequestSchema ? (request, extra) => handler(turned(request), extra) : handler)
+  }) as McpServer['server']['setRequestHandler']
 }
 
 /**

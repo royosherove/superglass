@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TECH } from '../../src/name.mjs'
 import type { ActivityKind } from './activity'
 import { carryScrubber, complaintOf, scrubbedParser, scrubWhole } from './scrub'
 import { createParser } from './streams'
@@ -76,7 +77,7 @@ describe('a parser whose words reach the sink scrubbed', () => {
     // A whole turn as Claude Code writes one: the session, a tool call and its result, text in pieces cut anywhere, a failure.
     const line = (event: unknown): string => `${JSON.stringify(event)}\n`
     const turn = [
-      line({ type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name: 'arch3d', status: 'connected' }] }),
+      line({ type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name: TECH.mcpKey.written, status: 'connected' }] }),
       line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__arch3d__add_shapes', input: { id: 'flow', shapes: [{ concept: 'queue', label: 'Jobs' }] } }] } }),
       line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: 'added' }] }] } }),
       delta('Added a queue ').slice(0, 40),

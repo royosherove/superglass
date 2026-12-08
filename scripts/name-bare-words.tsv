@@ -21,11 +21,8 @@ docs/ARCHITECTURE.md	the command	cli/`: the `superglass` command (n
 docs/ARCHITECTURE.md	the command	time. The `superglass`
 docs/ARCHITECTURE.md	the command	under it, `superglass` where `npm
 docs/README.md	the command	.md) | The `superglass` command: e
-docs/agent.md	kept: an agent's profile	ive --agent arch3d …` with an
-docs/agent.md	kept: the MCP server's key	ervers": { "arch3d": … } }` ·
 docs/api.md	kept: a format id or mark	"format": "arch3d", "version"
 docs/api.md	kept: a format id or mark	"parts": { "arch3d": "shape/1"
-docs/api.md	kept: the MCP server's key	ervers": { "arch3d": { "comman
 docs/api.md	kept: the health's name	e, "name": "arch3d", "api": 1,
 docs/api.md	the command	- **[The `superglass` command](c
 docs/api.md	the command	lease: its `superglass` launcher).
@@ -37,7 +34,6 @@ docs/cli.md	the command	install | `superglass …` |
 docs/design-document.md	the command	here is no `superglass document`,
 docs/live-aws/recorded-request.json	kept: a format id or mark	"arch3d": {
 docs/live-aws/recorded-request.md	kept: a format id or mark	nd the key `arch3d` beside `re
-docs/mcp.md	kept: the MCP server's key	"arch3d": {
 docs/mcp.md	the command	ss and the `superglass` command fi
 docs/running.md	the command	d is typed `superglass …` after `n
 docs/running.md	the command	launchers `superglass` and `super
@@ -46,30 +42,14 @@ docs/traces.md	kept: a format id or mark	| `format: 'arch3d'` | A diagr
 mcp/server.ts	kept: a format id or mark	"parts": { "arch3d": "shape/1"
 mcp/server.ts	kept: a format id or mark	concept: { "arch3d": "shape/1"
 mcp/server.ts	kept: a name in the temporary folder	(tmpdir(), 'arch3d')
-mcp/server.ts	kept: the MCP server's key	er({ name: 'arch3d', title: NA
-server/agent/context.ts	kept: the MCP server's key	MCP server "arch3d"). You have
-server/agent/harnesses.ts	kept: an agent's profile	'--agent', 'arch3d', `--trust-
-server/agent/harnesses.ts	kept: an agent's profile	name: 'arch3d',
-server/agent/harnesses.ts	kept: the MCP server's key	er-names', 'arch3d', '-p', '{p
-server/agent/harnesses.ts	kept: the MCP server's key	ervers": { "arch3d": … } }`.
-server/agent/harnesses.ts	kept: the MCP server's key	pServers: { arch3d: MCP_SERVER
-server/agent/harnesses.ts	kept: the MCP server's key	pServers: { arch3d: { ...MCP_S
-server/agent/index.ts	kept: the MCP server's key	servers = { arch3d: { ...(fill
-server/agent/streams.ts	kept: the MCP server's key	const arch3d = servers.f
-server/agent/streams.ts	kept: the MCP server's key	if (arch3d && arch3d.s
-server/agent/streams.ts	kept: the MCP server's key	r.name === 'arch3d')
 server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
-skills/arch3d/SKILL.md	kept: the MCP server's key	ervers": { "arch3d": { "comman
 skills/arch3d/SKILL.md	kept: the skill's name	name: arch3d
 skills/arch3d/SKILL.md	the command	2. **The `superglass` command**
 skills/arch3d/SKILL.md	the command	If `superglass` is not on
 skills/arch3d/SKILL.md	the command	t as `node <superglass folder>/cli
 skills/arch3d/reference.md	kept: a format id or mark	{ "arch3d": "shape/1"
-skills/arch3d/reference.md	kept: the MCP server's key	"arch3d": { "comman
 skills/arch3d/reference.md	the command	command.** `superglass` when it is
 skills/arch3d/reference.md	the command	wise `node <superglass folder>/cli
-src/api/connect.ts	kept: the MCP server's key	pServers: { arch3d: { command:
-src/api/connect.ts	kept: the MCP server's key	ude mcp add arch3d --', comman
 src/api/ops.ts	kept: a format id or mark	s parts: { "arch3d": "shape/1"
 src/aws/fixture/agentcoreGateway.ts	kept: a format id or mark	pOf(spans), arch3d: resolved }
 src/aws/live/asEvents.ts	kept: a format id or mark	ceSpans' | 'arch3d'>

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { TECH } from '../src/name.mjs'
 import { openApp } from './helpers.ts'
 
 /*
@@ -39,8 +40,8 @@ const inFocus = (page: Page) => page.evaluate(() => (document.activeElement?.get
 /** A request for one address of the server, by its path: a pattern would also take the app's own source file of that name. */
 const asks = (pathname: string) => (url: URL) => url.pathname === pathname
 
-/** Stands in for a server: whether one is there, and how often each of its two answers was asked for. */
-async function standIn(page: Page, there: { is: boolean }): Promise<{ health: number; connect: number }> {
+/** Stands in for a server: whether one is there, what it says of itself, and how often each of its two answers was asked for. */
+async function standIn(page: Page, there: { is: boolean }, facts: () => unknown = () => FACTS): Promise<{ health: number; connect: number }> {
   const asked = { health: 0, connect: 0 }
   await page.route(asks('/api/health'), (route) => {
     asked.health++
@@ -50,7 +51,7 @@ async function standIn(page: Page, there: { is: boolean }): Promise<{ health: nu
   await page.route(asks('/api/connect'), (route) => {
     asked.connect++
     // A server that stopped: nothing to read, said quietly, as the development server says it.
-    return there.is ? route.fulfill({ json: FACTS }) : route.fulfill({ status: 204, body: '' })
+    return there.is ? route.fulfill({ json: facts() }) : route.fulfill({ status: 204, body: '' })
   })
   return asked
 }
@@ -100,6 +101,29 @@ test('a server answers: the bar says so by its plug, and in words where it has r
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('a server that answers its entry under either key of the declaration: the bar says that agents can connect, and the dialog offers the entry under the key that is written', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const [server] = Object.values(FACTS.entry.mcpServers)
+  const answered = { key: '' }
+  await standIn(page, { is: true }, () => ({ ...FACTS, entry: { mcpServers: { [answered.key]: server } } }))
+  for (const key of TECH.mcpKey.read) {
+    answered.key = key
+    const errors = await openApp(page, 'sample=ticket-to-pull-request&theme=dark')
+    await expect.poll(() => statusSays(page).then((said) => said.name), { message: key }).toBe('Agents: can connect. Connect your own agent')
+    await page.locator(STATUS).click()
+    const dialog = page.locator('.k-dialog')
+    await expect(dialog).toContainText(`Agents can connect. This app runs at ${ADDRESS} and answers this computer alone.`)
+    await page.getByRole('radio', { name: 'Claude Code' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('radio', { name: 'Codex' })).toBeChecked()
+    await expect(dialog.locator('[data-step="tools"]'), key).toContainText(`[mcp_servers.${TECH.mcpKey.written}]`)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    expect(errors, key).toEqual([])
+  }
 })
 
 test('no server: the pulled plug says "Agents: cannot connect", nothing is asked that can fail, and "Check again" finds a server started meanwhile', async ({ page }) => {

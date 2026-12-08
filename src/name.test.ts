@@ -206,6 +206,7 @@ describe('the forms of the technical word', () => {
       fileMark: { written: 'kit', read: ['kit'] },
       browserPrefix: { written: 'kit.', read: ['kit.'] },
       variable: { written: 'KIT_', read: ['KIT_'] },
+      mcpKey: { written: 'kit', read: ['kit'] },
     })
   })
 
@@ -228,6 +229,14 @@ describe('the forms of the technical word', () => {
     expect(TECH.fileMark).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
   })
 
+  it('spells the MCP server’s key as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
+    const read = ['kit', 'quib2', 'zed']
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['mcpKey'] }).mcpKey).toEqual({ written: 'quib2', read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).mcpKey).toEqual({ written: 'kit', read })
+    // Today's declaration: the form waits, so an agent's program is handed the server under the word before today's, and both are read.
+    expect(TECH.mcpKey).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+  })
+
   it('spells the head of a variable as the word in capitals and an underscore: written with the earlier word while notYet names it, read with every word, today’s first', () => {
     const read = ['KIT_', 'QUIB2_', 'ZED_']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['variable'] }).variable).toEqual({ written: 'QUIB2_', read })
@@ -244,7 +253,7 @@ describe('the forms of the technical word', () => {
     expect(made({ word: '3kit' })).toThrow(`"3kit" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'Zed'] })).toThrow(`"Zed" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
-    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix and variable.')
+    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable and mcpKey.')
     expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
   })
 

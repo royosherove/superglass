@@ -68,6 +68,7 @@ export function fakeCamera(): FakeCamera {
     setView: note('setView'),
     fit: note('fit'),
     zoomBy: note('zoomBy'),
+    zoomTo: note('zoomTo'),
     panBy: note('panBy'),
     orbitBy: note('orbitBy'),
     getPose: () => pose,

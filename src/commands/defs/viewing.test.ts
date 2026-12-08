@@ -126,8 +126,7 @@ describe('camera', () => {
       ['zoomBy', 1.25],
       ['zoomBy', 0.8],
       ['zoomBy', 0.8],
-      // The fake camera reports 50%.
-      ['zoomBy', 2],
+      ['zoomTo', 100],
     ])
   })
 

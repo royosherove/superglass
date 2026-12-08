@@ -36,6 +36,9 @@
   there.
 - An export and `superglass new --file` are refused a path that would give a diagram a second file in its
   folder: the answer names the file that is there.
+- "Zoom to 100%" (the keys 0 and Cmd+0) ends at 100% also when it is pressed while the view still moves,
+  right after "Zoom to fit" for one. So does a zoom to a percent that a script or an agent asks for. Before,
+  such a zoom ended beside the percent asked.
 
 ## 0.1.0
 

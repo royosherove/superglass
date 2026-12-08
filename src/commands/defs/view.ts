@@ -268,11 +268,7 @@ export function viewCommands(): CommandDef[] {
       group: 'View',
       keys: ['Mod+0', '0', 'Shift+Mod+0'],
       keywords: 'actual size reset one hundred percent default',
-      run: () => {
-        const camera = bridge.camera
-        const percent = camera?.getZoomPercent() ?? 0
-        if (camera && percent > 0) camera.zoomBy(100 / percent)
-      },
+      run: () => bridge.camera?.zoomTo(100),
       enabled: hasCamera,
     },
     ...WAYS.map(panCommand),

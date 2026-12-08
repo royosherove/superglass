@@ -162,6 +162,8 @@ const TECH_SPELLINGS = {
   browserPrefix: (word) => `${word}.`,
   /** What a variable of the environment begins with, in capitals: the variable's own name stands behind it. */
   variable: (word) => `${word.toUpperCase()}_`,
+  /** The key under which an agent's program keeps the MCP server: the names that it gives the tools, the scheme of a resource's address, the server's name in its handshake and an agent's profile are made of it. */
+  mcpKey: (word) => word,
 }
 
 /** Why three words may not be the technical words, or nothing. */
@@ -199,5 +201,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'variable'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'variable', 'mcpKey'],
 })

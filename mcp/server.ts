@@ -39,12 +39,12 @@ import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_I
 import { partWhileMarked } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { addedViewNamed, registerExtensionTools } from './extend'
 import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, pictureOfText, themeText, workOfPictureText } from './text'
-import { sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
+import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 
 /**
  * The Superglass MCP server: the tools, resources and prompts an agent draws with.
@@ -307,12 +307,16 @@ export interface McpServerOptions {
   chatId?: string
 }
 
+/** What the address of a resource begins with. */
+const SCHEME = `${TECH.mcpKey.written}://`
+
 export function createMcpServer(backend: Backend, options: McpServerOptions = {}): McpServer {
   const ownChat = options.chatId
   if (ownChat !== undefined && !CHAT_ID.test(ownChat)) throw new Error(`--chat-id must be the id of a chat: ${CHAT_ID_SAID}.`)
   const launch = options.launch ?? ((url: string) => openInBrowser(url))
-  const server = new McpServer({ name: 'arch3d', title: NAME.display, version: packageVersion() }, { instructions: options.chat ? undefined : INSTRUCTIONS })
+  const server = new McpServer({ name: TECH.mcpKey.written, title: NAME.display, version: packageVersion() }, { instructions: options.chat ? undefined : INSTRUCTIONS })
   sayUnknownKeysShort()
+  readEveryScheme(server)
   sayUnknownNamesShort(server)
   forChat(server, options.chat)
 
@@ -1394,13 +1398,13 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
 
   server.registerResource(
     'diagram',
-    new ResourceTemplate('arch3d://diagram/{id}', {
+    new ResourceTemplate(`${SCHEME}diagram/{id}`, {
       list: async () =>
         backend.call(async (client) => ({
           resources: (await client.list())
             .filter((diagram) => !diagram.error)
             .map((diagram) => ({
-              uri: `arch3d://diagram/${encodeURIComponent(diagram.id)}`,
+              uri: `${SCHEME}diagram/${encodeURIComponent(diagram.id)}`,
               name: idToCopy(diagram.id),
               title: diagram.name,
               description: outlineDescription(diagram),
@@ -1424,7 +1428,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
 
   server.registerResource(
     'catalogue',
-    'arch3d://catalogue',
+    `${SCHEME}catalogue`,
     { title: 'Shapes and concepts', description: 'Every shape kind and concept a diagram can be made of, with what each one is.', mimeType: 'text/plain' },
     async (uri) => {
       const full = catalogue()

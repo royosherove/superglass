@@ -41,12 +41,12 @@ const shape = (label: string): ID => Object.values(useDoc.getState().doc.nodes).
 
 const startUi = useUI.getState()
 const startDoc = useDoc.getState()
-let camera: { [K in 'zoomBy' | 'panBy' | 'fit' | 'setView']: ReturnType<typeof vi.fn> } & { getZoomPercent: () => number }
+let camera: { [K in 'zoomBy' | 'zoomTo' | 'panBy' | 'fit' | 'setView']: ReturnType<typeof vi.fn> } & { getZoomPercent: () => number }
 
 beforeEach(() => {
   useDoc.setState((s) => ({ doc: drawing(), past: [], future: [], revision: s.revision + 1 }))
   useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, shownNodeIds: null, focusLayerIds: [], asideLayerIds: [], editing: null, gesture: null, dialog: null, toasts: [] })
-  camera = { zoomBy: vi.fn(), panBy: vi.fn(), fit: vi.fn(), setView: vi.fn(), getZoomPercent: () => 40 }
+  camera = { zoomBy: vi.fn(), zoomTo: vi.fn(), panBy: vi.fn(), fit: vi.fn(), setView: vi.fn(), getZoomPercent: () => 40 }
   bridge.camera = camera as unknown as CameraApi
 })
 
@@ -67,9 +67,12 @@ describe('zoom and a step sideways', () => {
     expect(camera.zoomBy.mock.calls).toEqual([[ZOOM_STEP]])
   })
 
-  it('a percent is reached from the percent the page shows', async () => {
+  it('a percent is asked of the camera as that percent, by an agent and by the person’s own key of 100 per cent: the camera reckons the way there', async () => {
     await applyUiActions([{ type: 'view', zoom: 100 }])
-    expect(camera.zoomBy).toHaveBeenCalledWith(100 / 40)
+    registerCommands(viewCommands())
+    runCommand('view.zoomReset')
+    expect(camera.zoomTo.mock.calls).toEqual([[100], [100]])
+    expect(camera.zoomBy).not.toHaveBeenCalled()
   })
 
   it('one step sideways is what the person’s arrow key asks of the camera', async () => {
@@ -88,7 +91,7 @@ describe('zoom and a step sideways', () => {
   it('comes after what the same action frames, which is then not animated so that the percent is measured where it ends', async () => {
     await applyUiActions([{ type: 'view', fit: [shape('Coder')], zoom: 100 }])
     expect(camera.fit).toHaveBeenCalledWith([shape('Coder')], { animate: false, least: false })
-    expect(camera.fit.mock.invocationCallOrder[0]).toBeLessThan(camera.zoomBy.mock.invocationCallOrder[0])
+    expect(camera.fit.mock.invocationCallOrder[0]).toBeLessThan(camera.zoomTo.mock.invocationCallOrder[0])
   })
 })
 

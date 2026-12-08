@@ -416,9 +416,10 @@ const KEPT_SHAPES = [
   // Also inside a pattern, where a class or a closing bracket follows the underscore.
   { form: 'ARCH3D_<NAME>', is: ({ word, after }) => word === KEPT_WORD.toUpperCase() && /^_(?:[A-Z0-9[]|\)\?)/.test(after) },
   { form: 'X-Arch3D-<Word>', is: ({ before, after }) => /(?<![\w-])x-$/i.test(before) && /^-[a-z]/i.test(after) },
-  // A tool as an agent's program names it: after `mcp__`, with two or three underscores after it, or as a scope.
-  { form: 'mcp__arch3d__<tool>', is: ({ word, before, after }) => word === KEPT_WORD && (before.endsWith('mcp__') || /^_[_{]/.test(after) || (before.endsWith('@') && !/^[\w.-]/.test(after))) },
-  { form: 'arch3d://', is: ({ word, after }) => word === KEPT_WORD && after.startsWith('://') },
+  // A tool of the MCP server as an agent's program names it: its key after `mcp__`, with two or three underscores after it, or as a scope.
+  { form: "a tool's name", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (before.endsWith('mcp__') || /^_[_{]/.test(after) || (before.endsWith('@') && !/^[\w.-]/.test(after))) },
+  // What the address of a resource of the MCP server begins with: its key, before `://`.
+  { form: "a resource's scheme", tech: 'mcpKey', is: ({ word, after }, tech) => isTechWord(word, tech) && after.startsWith('://') },
   // A drawing's file ends with a dot, a technical word and `.json`. In any capitals (a file system may not tell
   // them apart), inside a pattern, before a second ending, and the ending without its dot. A starter's drawing,
   // `docs/drawing.<word>.json`, is none: it keeps its name with the starter's mark.
@@ -445,8 +446,11 @@ const KEPT_SHAPES = [
   // Also where a sentence says the folder that the skill goes into.
   { form: "the skill's folder", is: ({ word, before, after }) => word === KEPT_WORD && !/^[\w-]/.test(after) && (before.endsWith('skills/') || /\bskill (?:goes into|ends up in:) [`<>\w…]*\/$/.test(before)) },
   { form: 'window.arch3d', is: ({ word, before }) => word === KEPT_WORD && before.endsWith('window.') },
-  { form: "the MCP server's key", is: ({ word, before }) => word === KEPT_WORD && /(?:\bmcp_?[sS]ervers\.|--allowed-mcp-server-names )$/.test(before) },
-  { form: "an agent's profile", is: ({ word, before, after }) => word === KEPT_WORD && before.endsWith('agents/') && /^\.json(?!\w)/.test(after) },
+  // The key as an entry spells it: behind `mcpServers.` and `mcp_servers.`, behind Gemini's option and `mcp add `, and
+  // where `mcpServers` opens its entry, on one line or over a line's end, in JSON and in code.
+  { form: "the MCP server's key", tech: 'mcpKey', is: ({ word, before }, tech) => isTechWord(word, tech) && /(?:\bmcp_?[sS]ervers\.|--allowed-mcp-server-names |\bmcp add |\bmcpServers["']?:\s*\{\s*["']?)$/.test(before) },
+  // The profile that hands an agent's program the server: its file, and its name behind `--agent `.
+  { form: "an agent's profile", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && ((before.endsWith('agents/') && /^\.json(?!\w)/.test(after)) || before.endsWith('--agent ')) },
   { form: 'a key of the browser', tech: 'browserPrefix', is: ({ word, before, after }, tech) => isTechWord(word, tech) && standsAsAKeyOfTheBrowser(before, after) },
   // What else stands as the word, a dot and a letter: a word of a trace, the page's handle in a line of script, a
   // field of a name in code, the names of a database and of a channel, and a key where no mark and no sentence shows it.

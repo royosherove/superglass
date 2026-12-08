@@ -163,10 +163,10 @@ describe('the shape of a place', () => {
     ['process.env.ARCH3D_DIR', 'ARCH3D_<NAME>'],
     ['X-Arch3D-Client', 'X-Arch3D-<Word>'],
     ['x-arch3d-client', 'X-Arch3D-<Word>'],
-    ['mcp__arch3d__add_shape', 'mcp__arch3d__<tool>'],
-    ['arch3d___add_shape', 'mcp__arch3d__<tool>'],
-    ['@arch3d/add_shape', 'mcp__arch3d__<tool>'],
-    ['arch3d://catalogue', 'arch3d://'],
+    ['mcp__arch3d__add_shape', "a tool's name"],
+    ['arch3d___add_shape', "a tool's name"],
+    ['@arch3d/add_shape', "a tool's name"],
+    ['arch3d://catalogue', "a resource's scheme"],
     ['skills/arch3d/SKILL.md', "the skill's folder"],
     ['~/superglass-diagrams', 'the home folder'],
     ['window.arch3d.run()', 'window.arch3d'],
@@ -178,7 +178,7 @@ describe('the shape of a place', () => {
     ["extension: 'arch3d.json'", "a drawing's ending"],
     ['<meta name="arch3d-packs" content="1">', 'a format id or mark'],
     ['{ arch3dChat: 1 }', 'a format id or mark'],
-    ["tools: ['@arch3d']", 'mcp__arch3d__<tool>'],
+    ["tools: ['@arch3d']", "a tool's name"],
     ['/`(ARCH3D_[A-Z_]+)=<address>`/', 'ARCH3D_<NAME>'],
     ['mcp_servers.arch3d.command', "the MCP server's key"],
     ['entry.mcpServers.arch3d', "the MCP server's key"],
@@ -566,6 +566,65 @@ describe('a spelling that follows the technical word', () => {
     // By itself, behind other words, and behind the ending of another kind of file.
     const alone = [`a diagram's file (.${KEPT_WORD}.json) is read.\n`, `a diagram's file (.zorb.json, or .${KEPT_WORD}.json) is read.\n`, `a file (notes.txt or .${KEPT_WORD}.json) is read.\n`]
     expect(alone.map((text) => failed(text, 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual(alone.map(() => ["docs/page.md:1  an earlier spelling of a drawing's ending: `npm run name` turns it"]))
+  })
+
+  /** A made-up declaration in which the MCP server's key still waits: it is written with the earlier word. */
+  const KEY_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['mcpKey'] })
+  /** Lines that spell the MCP server's key with a word, each with the shape that the word stands in. */
+  const keyed = (word: string): [line: string, form: string][] => [
+    [`mcp__${word}__add_shape`, "a tool's name"],
+    [`${word}___add_shape`, "a tool's name"],
+    [`@${word}/add_shape`, "a tool's name"],
+    [`tools: ['@${word}']`, "a tool's name"],
+    [`${word}://catalogue`, "a resource's scheme"],
+    [`entry.mcpServers.${word}`, "the MCP server's key"],
+    [`mcp_servers.${word}.command`, "the MCP server's key"],
+    [`gemini --allowed-mcp-server-names ${word} -p <prompt>`, "the MCP server's key"],
+    [`claude mcp add ${word} -- node cli/bin.js mcp`, "the MCP server's key"],
+    [`{ "mcpServers": { "${word}": { "command": "node" } } }`, "the MCP server's key"],
+    [`{ mcpServers: { ${word}: MCP_SERVER } }`, "the MCP server's key"],
+    [`{\n  "mcpServers": {\n    "${word}": {\n      "command": "node"`, "the MCP server's key"],
+    [`.kiro/agents/${word}.json`, "an agent's profile"],
+    [`kiro-cli chat --agent ${word} <prompt>`, "an agent's profile"],
+  ]
+
+  it('reads the MCP server’s key, a tool’s name, a resource’s scheme and an agent’s profile of today’s word and of an earlier one, each as one shape: the key behind mcpServers and mcp_servers with a dot, behind Gemini’s option and behind mcp add, and where an entry opens, on one line and over a line’s end', () => {
+    const told = (word: string) => keyed(word).map(([line]) => read(line).map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead })))
+    const asShaped = (word: string, left: boolean) => keyed(word).map(([, form]) => [{ shape: 'a kept shape', form, tech: 'mcpKey', left, ahead: false }])
+    expect(told('zorb')).toEqual(asShaped('zorb', false))
+    expect(told('quib')).toEqual(asShaped('quib', true))
+    // The declaration's own words, each in every one of those lines.
+    expect(TECH.mcpKey.read.map((key) => keyed(key).map(([line]) => shapes(line)))).toEqual(TECH.mcpKey.read.map((key) => keyed(key).map(([, form]) => [['a kept shape', form]])))
+  })
+
+  it('fails each of the four that running code types, with either word, and an earlier one in a page, a comment and a test, and holds a copy to the earlier word while the form waits in notYet', () => {
+    const four: [form: string, spelled: (word: string) => string][] = [
+      ["a tool's name", (word) => `mcp__${word}__add_shape`],
+      ["a resource's scheme", (word) => `${word}://catalogue`],
+      ["the MCP server's key", (word) => `mcp_servers.${word}.command`],
+      ["an agent's profile", (word) => `.kiro/agents/${word}.json`],
+    ]
+    for (const [form, spelled] of four) {
+      const code = `const one = '${spelled('zorb')}'\nconst before = '${spelled('quib')}'\n`
+      const typed = [1, 2].map((line) => `src/part.ts:${line}  ${form} typed in running code, and no list allows it: take it from src/name.mjs (\`TECH.mcpKey\`)`)
+      expect(failed(code, 'src/part.ts'), form).toEqual(typed)
+      expect(failed(code, 'src/part.ts', KEY_WAITS), form).toEqual(typed)
+      const copies: [path: string, line: (word: string) => string][] = [
+        ['docs/page.md', (word) => `An agent's program says \`${spelled(word)}\`.\n`],
+        ['src/part.ts', (word) => `// Reads \`${spelled(word)}\`.\nexport const one = 1\n`],
+        ['src/part.test.ts', (word) => `expect(said).toBe('${spelled(word)}')\n`],
+      ]
+      expect(copies.map(([path, line]) => failed(line('quib'), path)), form).toEqual(copies.map(([path]) => [`${path}:1  an earlier spelling of ${form}: \`npm run name\` turns it`]))
+      expect(copies.map(([path, line]) => failed(line('zorb'), path)), form).toEqual(copies.map(() => []))
+      expect(copies.map(([path, line]) => failed(line('quib'), path, KEY_WAITS)), form).toEqual(copies.map(() => []))
+      const ahead = `${form} spelled with today's word, which src/name.mjs does not write that form with yet (\`notYet\` of \`TECH\` names it): a copy holds the word that is written`
+      expect(copies.map(([path, line]) => failed(line('zorb'), path, KEY_WAITS)), form).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
+    }
+  })
+
+  it('takes for none of them a key of another object, a word behind another option, the host of a mail address and the host of a link', () => {
+    const lines = (word: string) => [`{ servers: { ${word}: MCP_SERVER } }`, `{ "servers": { "${word}": { "command": "node" } } }`, `kiro-cli chat --model ${word} <prompt>`, `write to someone@${word}.example`, `see https://${word}.example/docs`]
+    for (const word of ['zorb', 'quib']) expect(lines(word).flatMap((line) => read(line).filter((place) => place.tech === 'mcpKey')), word).toEqual([])
   })
 })
 
@@ -1008,6 +1067,12 @@ describe('the guard on the files that git tracks', () => {
     const keys = walkedOrSkip(context).places.filter((place) => place.tech === 'browserPrefix')
     expect(keys.filter((place) => place.kind === 'a copy').length).toBeGreaterThan(0)
     expect(keys.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds the MCP server’s key, the tools’ names and the resources’ scheme in the copies of this checkout, and none that running code types', (context) => {
+    const places = walkedOrSkip(context).places.filter((place) => place.tech === 'mcpKey')
+    for (const form of ["the MCP server's key", "a tool's name", "a resource's scheme"]) expect(places.filter((place) => place.form === form && place.kind === 'a copy').length, form).toBeGreaterThan(0)
+    expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
   it('finds a drawing’s ending in the copies of this checkout, each with today’s word, and none that running code types', (context) => {

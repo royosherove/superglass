@@ -25,7 +25,7 @@ import { folderAtStart, folderChanged, homeFolders, saidFromFolder, startFolder 
 import { becomesProgram, checkedAsText, launcherEnded, launcherEnvironment } from './folderRule'
 import type { TurnFolder } from './folder'
 import { createFolderDialog, DIALOG_IS_OPEN, dialogRefusal } from './folderDialog'
-import { chooseOption, commandOf, CONFIG_FILE, detect, expandHome, fill, fillJson, loadConfig, MCP_SERVER, NAMED_AT_START, stripAnsi, uses } from './harnesses'
+import { chooseOption, commandOf, CONFIG_FILE, detect, expandHome, fill, fillJson, loadConfig, MCP_SERVER, NAMED_AT_START, stripAnsi, toolsKey, uses } from './harnesses'
 import type { AgentConfig, AgentLimits, Chosen, HarnessRecipe, HarnessStatus, PlaceValues } from './harnesses'
 import { CHAT_ID, CHAT_ID_SAID, createKeeper, nameOnDisk, namesDiagram, reasonOf } from './kept'
 import type { KeptItem, LiveChat, SaidTurn } from './kept'
@@ -831,7 +831,7 @@ export function createAgentService(context: AgentContext): AgentService {
     if (uses(recipe, 'mcpConfig')) {
       // The address is given explicitly, so the tools attach to THIS server: what the agent draws shows up in the
       // person's tab. The line is the one every recipe starts the tools by: it tells the process its chat.
-      const servers = { arch3d: { ...(fillJson(MCP_SERVER, values) as Record<string, unknown>), env: addressVariables(url) } }
+      const servers = { [toolsKey(recipe)]: { ...(fillJson(MCP_SERVER, values) as Record<string, unknown>), env: addressVariables(url) } }
       await writeFile(values.mcpConfig, `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`)
     }
     for (const file of recipe.files ?? []) {
@@ -923,7 +923,7 @@ export function createAgentService(context: AgentContext): AgentService {
       if (!resuming) chat.session = null
       const earlier = resuming ? [] : chat.turns.filter((other) => other !== turn && other.done).map((other) => retold(chat.chatId, other, recipe.id))
       const account = await accountOf(chat, turn, subject, ui, earlier, pictures)
-      const system = systemPrompt(folder !== null, turn.web)
+      const system = systemPrompt(folder !== null, turn.web, toolsKey(recipe))
       // A harness with no place for standing instructions gets them at the top of the prompt.
       const prompt = uses(recipe, 'systemPrompt') ? account : `${system}\n\n${account}`
       // A turn about a tutorial has no diagram to name: the recipe's place for the id is empty.

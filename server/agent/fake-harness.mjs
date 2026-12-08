@@ -44,6 +44,11 @@ import { AGENT_LABEL } from '../../src/api/agentLabel.mjs'
 import { readPicturesBlock } from '../../src/api/chatPictures.mjs'
 import { TASK_IN_HAND } from '../../src/api/tutorialMark.mjs'
 import { variableValue } from '../../src/api/variables.mjs'
+import { TECH } from '../../src/name.mjs'
+
+// The stand-in is an agent that a person connected under the product's first name: it names the server and its tools by the earliest key.
+const KEY = TECH.mcpKey.read.at(-1)
+const tool = (name) => `mcp__${KEY}__${name}`
 
 const argv = process.argv.slice(2)
 const option = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined)
@@ -155,7 +160,7 @@ const playPictures = async (called) => {
   if (server !== '') {
     for (const picture of told.pictures) {
       const { line, shown } = await servedLine(told.chat, told.turn, picture.n)
-      called('mcp__arch3d__get_message_pictures', { chat: told.chat, turn: told.turn, picture: picture.n }, line, shown)
+      called(tool('get_message_pictures'), { chat: told.chat, turn: told.turn, picture: picture.n }, line, shown)
       lines.push(line)
     }
   }
@@ -195,7 +200,7 @@ const playPlain = async () => {
 }
 
 const play = async () => {
-  out({ type: 'system', subtype: 'init', session_id: session, tools: [], mcp_servers: [{ name: 'arch3d', status: 'connected' }] })
+  out({ type: 'system', subtype: 'init', session_id: session, tools: [], mcp_servers: [{ name: KEY, status: 'connected' }] })
 
   // A turn about a tutorial names no diagram, and its agent is told to use no tool.
   if (diagram === '' && ASKS_THE_SERVER.has(script)) {
@@ -205,13 +210,13 @@ const play = async () => {
   }
 
   // Two plays that talking is measured on (server/voice/testing/plays.mjs): several changes in one turn, and a diagram made.
-  if (script === 'several' || script === 'diagram') return (await import('../voice/testing/plays.mjs')).playVoice({ script, diagram, server, say, toolUse, toolResult, done })
+  if (script === 'several' || script === 'diagram') return (await import('../voice/testing/plays.mjs')).playVoice({ script, diagram, server, say, tool, toolUse, toolResult, done })
 
   switch (script) {
     case 'create': {
       // A diagram made in the workspace, answered as the tool create_diagram answers (mcp/server.ts): the chat's line opens it.
       const name = 'Fake review'
-      toolUse('t1', 'mcp__arch3d__create_diagram', { name })
+      toolUse('t1', tool('create_diagram'), { name })
       const made = await (await fetch(`${server}/api/diagrams`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL }, body: JSON.stringify({ name }) })).json()
       toolResult('t1', `Created "${made.id}" (${made.name}): nothing in it yet.`)
       say('Made a diagram ', `called ${name}.`)
@@ -227,11 +232,11 @@ const play = async () => {
       done()
       break
     case 'add': {
-      toolUse('t1', 'mcp__arch3d__get_diagram', { id: diagram })
+      toolUse('t1', tool('get_diagram'), { id: diagram })
       const outline = await (await fetch(`${server}/api/diagrams/${diagram}/outline`)).text()
       toolResult('t1', outline)
       const shapes = [{ concept: 'queue', label: 'Fake queue' }]
-      toolUse('t2', 'mcp__arch3d__add_shapes', { id: diagram, shapes })
+      toolUse('t2', tool('add_shapes'), { id: diagram, shapes })
       const applied = await fetch(`${server}/api/diagrams/${diagram}/ops`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL },
@@ -246,7 +251,7 @@ const play = async () => {
       // What an agent asked to explain shapes sends: one batch, an updateShape with "explanation" for each shape named.
       const named = (/fake:explain\s+(.+)/.exec(message)?.[1] ?? '').split(',').map((name) => name.trim()).filter((name) => name !== '')
       const ops = named.map((shape) => ({ op: 'updateShape', shape, explanation: `What ${shape} is for, in the stand-in's words.` }))
-      toolUse('t1', 'mcp__arch3d__apply_ops', { id: diagram, ops })
+      toolUse('t1', tool('apply_ops'), { id: diagram, ops })
       const applied = await fetch(`${server}/api/diagrams/${diagram}/ops`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL },
@@ -269,10 +274,10 @@ const play = async () => {
       const week = 'One pull request in a busy week'
       const whatIf = 'Open when work is waiting'
       const calls = [
-        ['mcp__arch3d__run_scenario', { id: diagram, scenario: week, part: 'load', plays: true }],
-        ['mcp__arch3d__set_scenario', { id: diagram, scenario: week, addWhatIf: { preset: 'Works all hours', at: 'Reviewers', play: 'allHours' } }],
-        ['mcp__arch3d__run_scenario', { id: diagram, scenario: week, part: 'load', whatIf, compare: 'noWhatIf' }],
-        ['mcp__arch3d__show_scenario', { id: diagram, scenario: week, view: 'bottleneck', whatIf, time: 431100, pick: 'Reviewers' }],
+        [tool('run_scenario'), { id: diagram, scenario: week, part: 'load', plays: true }],
+        [tool('set_scenario'), { id: diagram, scenario: week, addWhatIf: { preset: 'Works all hours', at: 'Reviewers', play: 'allHours' } }],
+        [tool('run_scenario'), { id: diagram, scenario: week, part: 'load', whatIf, compare: 'noWhatIf' }],
+        [tool('show_scenario'), { id: diagram, scenario: week, view: 'bottleneck', whatIf, time: 431100, pick: 'Reviewers' }],
       ]
       calls.forEach(([name, input], at) => {
         toolUse(`t${at + 1}`, name, input)
@@ -295,10 +300,10 @@ const play = async () => {
         ['Take in what it can finish', { shape: 'New ticket', set: { every: 2268 }, play: 'takeIn', name: 'Take in what it can finish' }],
       ]
       const calls = [
-        ['mcp__arch3d__run_scenario', { id: diagram, scenario: week, part: 'load', plays: true }],
+        [tool('run_scenario'), { id: diagram, scenario: week, part: 'load', plays: true }],
         ...tries.flatMap(([whatIf, addWhatIf]) => [
-          ['mcp__arch3d__set_scenario', { id: diagram, scenario: week, addWhatIf }],
-          ['mcp__arch3d__run_scenario', { id: diagram, scenario: week, part: 'load', whatIf, compare: 'noWhatIf' }],
+          [tool('set_scenario'), { id: diagram, scenario: week, addWhatIf }],
+          [tool('run_scenario'), { id: diagram, scenario: week, part: 'load', whatIf, compare: 'noWhatIf' }],
         ]),
       ]
       calls.forEach(([name, input], at) => {
@@ -312,8 +317,8 @@ const play = async () => {
     case 'stuck': {
       // The third question (T8.4, third row): where the person's playhead is, then what waits at that moment.
       const calls = [
-        ['mcp__arch3d__get_view', { id: diagram }],
-        ['mcp__arch3d__run_scenario', { id: diagram, scenario: 'An approval that waits over a weekend', at: 228002 }],
+        [tool('get_view'), { id: diagram }],
+        [tool('run_scenario'), { id: diagram, scenario: 'An approval that waits over a weekend', at: 228002 }],
       ]
       calls.forEach(([name, input], at) => {
         toolUse(`t${at + 1}`, name, input)
@@ -333,13 +338,13 @@ const play = async () => {
         fetch(address, { method, headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
       const what = /fake:extend\s+([a-z]+)/.exec(message)?.[1] ?? 'offer'
       const steps = {
-        offer: [['mcp__arch3d__set_extension', { extension: costs }, () => ask('PUT', at, costs)]],
-        change: [['mcp__arch3d__set_extension', { extension: withTokens }, () => ask('PUT', at, withTokens)]],
-        off: [['mcp__arch3d__set_extension', { id: costs.id, on: false }, () => ask('POST', `${at}/state`, { on: false })]],
-        remove: [['mcp__arch3d__remove_extension', { id: costs.id }, () => ask('DELETE', at)]],
+        offer: [[tool('set_extension'), { extension: costs }, () => ask('PUT', at, costs)]],
+        change: [[tool('set_extension'), { extension: withTokens }, () => ask('PUT', at, withTokens)]],
+        off: [[tool('set_extension'), { id: costs.id, on: false }, () => ask('POST', `${at}/state`, { on: false })]],
+        remove: [[tool('remove_extension'), { id: costs.id }, () => ask('DELETE', at)]],
         accept: [
-          ['mcp__arch3d__set_extension', { extension: costs }, () => ask('PUT', `${at}?accept=1`, costs)],
-          ['mcp__arch3d__set_extension', { id: costs.id, on: true }, () => ask('POST', `${at}/state`, { accepted: true })],
+          [tool('set_extension'), { extension: costs }, () => ask('PUT', `${at}?accept=1`, costs)],
+          [tool('set_extension'), { id: costs.id, on: true }, () => ask('POST', `${at}/state`, { accepted: true })],
         ],
       }
       const answers = []
@@ -379,7 +384,7 @@ const play = async () => {
     case 'rewrite': {
       const calls = await rewriteStyle()
       calls.forEach((call, at) => {
-        toolUse(`t${at + 1}`, 'mcp__arch3d__set_style_guide', { text: call.text })
+        toolUse(`t${at + 1}`, tool('set_style_guide'), { text: call.text })
         toolResult(`t${at + 1}`, call.said, !call.ok)
       })
       say(calls.at(-1).said)
@@ -415,7 +420,7 @@ const play = async () => {
       out({ type: 'result', subtype: 'success', is_error: true, result: 'Credit balance is too low', session_id: session })
       break
     case 'toolerror':
-      toolUse('t1', 'mcp__arch3d__connect_shapes', { id: diagram, connections: [{ from: 'A', to: 'Nowhere' }] })
+      toolUse('t1', tool('connect_shapes'), { id: diagram, connections: [{ from: 'A', to: 'Nowhere' }] })
       toolResult('t1', 'connections[0]: there is no shape called "Nowhere".', true)
       say('I could not connect them.')
       done()
@@ -423,7 +428,7 @@ const play = async () => {
     case 'subagent':
       toolUse('t1', 'Task', { description: 'Draw inside Orders', prompt: 'Draw the inner diagram g1' })
       task('task_started', 't1', { description: 'Draw inside Orders', is_backgrounded: false })
-      toolUse('s1', 'mcp__arch3d__add_shapes', { id: diagram, diagram: 'g1', shapes: [{}, {}] }, 't1')
+      toolUse('s1', tool('add_shapes'), { id: diagram, diagram: 'g1', shapes: [{}, {}] }, 't1')
       toolResult('s1', 'added', false, 't1')
       out({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'sub-agent chatter' } }, parent_tool_use_id: 't1' })
       task('task_notification', 't1', { status: 'completed', summary: 'The inner diagram is drawn.' })
@@ -438,7 +443,7 @@ const play = async () => {
       toolResult('t1', 'Async agent launched successfully. agentId: task-t1')
       say('It is working in the background.')
       await pause(150)
-      toolUse('s1', 'mcp__arch3d__add_shapes', { id: diagram, diagram: 'g1', shapes: [{}, {}, {}] }, 't1')
+      toolUse('s1', tool('add_shapes'), { id: diagram, diagram: 'g1', shapes: [{}, {}, {}] }, 't1')
       toolResult('s1', 'added', false, 't1')
       task('task_notification', 't1', { status: 'completed', summary: 'The inner diagram is drawn.' })
       say('The sub-agent drew inside Orders.')

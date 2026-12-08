@@ -7,6 +7,7 @@ import { PLAYS } from '../../src/factory/bottleneck'
 import { LENSES } from '../../src/factory/lenses'
 import { formatSpan } from '../../src/factory/words'
 import { FACTORY_LIMITS } from '../../src/model/validate'
+import { TECH } from '../../src/name.mjs'
 
 /**
  * What an agent did, as one plain line a person can read: "Read the diagram", "Added 3 shapes and 2
@@ -132,9 +133,31 @@ function sentenceOf(parts: string[]): string {
   return line[0].toUpperCase() + line.slice(1)
 }
 
-/** The tool's own name, whatever the harness calls it: `mcp__arch3d__add_shapes`, `arch3d___add_shapes`, `@arch3d/add_shapes`. */
+/** Every key under which an agent's program may keep the MCP server, as the alternatives of a pattern: a technical word holds letters and digits alone. */
+const KEYS = `(?:${TECH.mcpKey.read.join('|')})`
+
+/** What stands before a tool's own name, in the three ways a harness names a tool of the server. */
+const KEY_IN_FRONT = new RegExp(`^(?:mcp__${KEYS}__|${KEYS}_{2,3}|@${KEYS}/)`)
+
+/** The tool's own name, whatever the harness calls it: `mcp__<key>__add_shapes`, `<key>___add_shapes`, `@<key>/add_shapes`. */
 export function toolName(name: string): string {
-  return name.replace(/^mcp__arch3d__|^arch3d_{2,3}|^@arch3d\//, '')
+  return name.replace(KEY_IN_FRONT, '')
+}
+
+/**
+ * How a text names the server by one key: a tool in one of the three ways, the whole server as Claude Code's
+ * rules name it (`mcp__<key>`, with `__` or the name's end behind it) and as a profile of Kiro's does (`@<key>`
+ * at a name's end). The find stands behind no letter, digit or underscore, and a name ends where no letter,
+ * digit, underscore, dot or dash follows: a longer word and the host of a mail address name no key.
+ */
+const namesKey = (key: string): RegExp => new RegExp(`(?<![A-Za-z0-9_])(?:mcp__${key}(?:__|(?![\\w.-]))|${key}_{2,3}|@${key}(?:/|(?![\\w.-])))`)
+
+/** Each key of the declaration, today's first, with how a text names the server by it. */
+const NAMED_BY_KEY = TECH.mcpKey.read.map((key) => ({ key, named: namesKey(key) }))
+
+/** The first key of the declaration, today's first, by which one of the texts names the server or a tool of it; undefined where none does. */
+export function keyNamedBy(texts: readonly string[]): string | undefined {
+  return NAMED_BY_KEY.find(({ named }) => texts.some((text) => named.test(text)))?.key
 }
 
 /** Whether a tool makes a diagram, by the name a harness gives it. */

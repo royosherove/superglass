@@ -8,12 +8,12 @@ import { AGENT_LABEL } from '../../../src/api/agentLabel.mjs'
 const NEW_DIAGRAM = 'Review team'
 const SEVERAL = ['Fake gate', 'Fake store']
 
-/** Plays `several` or `diagram` with the harness's own ways of saying a call, its result and the answer. */
-export async function playVoice({ script, diagram, server, say, toolUse, toolResult, done }) {
+/** Plays `several` or `diagram` with the harness's own ways of naming a tool and of saying a call, its result and the answer. */
+export async function playVoice({ script, diagram, server, say, tool, toolUse, toolResult, done }) {
   const post = (path, body) => fetch(`${server}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL }, body: JSON.stringify(body) })
 
   if (script === 'diagram') {
-    toolUse('t1', 'mcp__arch3d__create_diagram', { name: NEW_DIAGRAM })
+    toolUse('t1', tool('create_diagram'), { name: NEW_DIAGRAM })
     const made = await post('/api/diagrams', { name: NEW_DIAGRAM, ops: [{ op: 'addShape', concept: 'developer', label: 'Reviewer' }] })
     // As the tool `create_diagram` answers: the chat's line reads the new diagram's id from these words.
     toolResult('t1', `Created "${(await made.json()).id}" (${NEW_DIAGRAM}): 1 shape.`)
@@ -24,7 +24,7 @@ export async function playVoice({ script, diagram, server, say, toolUse, toolRes
   for (const [index, label] of SEVERAL.entries()) {
     const id = `t${index + 1}`
     const shapes = [{ concept: 'queue', label }]
-    toolUse(id, 'mcp__arch3d__add_shapes', { id: diagram, shapes })
+    toolUse(id, tool('add_shapes'), { id: diagram, shapes })
     const applied = await post(`/api/diagrams/${diagram}/ops`, { ops: shapes.map((shape) => ({ op: 'addShape', ...shape })) })
     toolResult(id, `added ${applied.status}`)
   }

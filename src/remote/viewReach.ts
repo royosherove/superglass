@@ -26,10 +26,7 @@ export function zoomView(zoom: UiZoom): void {
   if (!camera) return
   if (zoom === 'in') camera.zoomBy(ZOOM_STEP)
   else if (zoom === 'out') camera.zoomBy(1 / ZOOM_STEP)
-  else {
-    const percent = camera.getZoomPercent()
-    if (percent > 0) camera.zoomBy(zoom / percent)
-  }
+  else camera.zoomTo(zoom)
 }
 
 /** One step sideways, as the person's arrow key takes it. */

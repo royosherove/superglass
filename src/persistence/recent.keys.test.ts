@@ -87,6 +87,20 @@ describe('the key that a row of the recent list names', () => {
     expect(readRecent(apart[0])).toContain('"Payments')
   })
 
+  it('a version that is set apart without its picture, where the browser has no room for all of it, is given the key under which its text is stored', () => {
+    const bare = diagram('Payments')
+    const picture = `data:image/png;base64,${'A'.repeat(400)}`
+    const first = { ...bare, nodes: { ...bare.nodes, n_api: { ...bare.nodes.n_api, kind: 'image' as const, imageSrc: picture } } }
+    // The browser has room for a drawing without its picture, and for none with it.
+    fillStorage((_key, value) => value.includes(picture))
+    keepRecent(first, true, { slimmer: () => serializeDocument(bare, { compact: true }) })
+    keepRecent({ ...diagram('Payments, changed'), id: first.id }, true)
+    const apart = listedIds().filter((id) => id !== first.id)
+    expect(apart).toHaveLength(1)
+    expect(keysNamed()).toContain(storedElsewhere(recentKey(apart[0])))
+    expect(localStorage.getItem(storedElsewhere(recentKey(apart[0])))).toContain('"Payments')
+  })
+
   it('the slot that an older build kept is read by the key under which it is stored', () => {
     const text = serializeDocument(diagram('Old drawing'), { compact: true })
     localStorage.setItem(storedElsewhere(PREVIOUS_KEY), text)

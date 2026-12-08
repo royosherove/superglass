@@ -10,9 +10,10 @@ import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { variableNames } from '../../src/api/variables.mjs'
 import { createDocument } from '../../src/model/defaults'
 import { explanationOf } from '../../src/model/explanation'
+import { TECH } from '../../src/name.mjs'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
-import { describeOps, describeToolCall } from './activity'
+import { describeOps, describeToolCall, lookOf, makesDiagram } from './activity'
 import { readUi, systemPrompt, turnPrompt } from './context'
 import { builtinHarnesses, CHAT_TOOLS, DENIED_TOOLS, detect, expandHome, fill, loadConfig, parseConfig, stripAnsi } from './harnesses'
 import type { PlaceValues } from './harnesses'
@@ -1798,6 +1799,20 @@ describe('activity lines', () => {
     expect(describeToolCall('Task', { description: 'Draw the\ninner diagram' })).toEqual({ line: 'Started a sub-agent: Draw the inner diagram', kind: 'agent' })
     expect(describeToolCall('Agent', { description: 'Draw inside Orders', run_in_background: true })).toEqual({ line: 'Started a sub-agent in the background: Draw inside Orders', kind: 'agent' })
   })
+
+  it('names a tool in plain words under every key of the declaration, in each of the three ways, and says a name under any other word as it is', () => {
+    const ways = (key: string): string[] => [`mcp__${key}__`, `${key}__`, `${key}___`, `@${key}/`]
+    for (const way of TECH.mcpKey.read.flatMap(ways)) {
+      expect(describeToolCall(`${way}get_diagram`, { id: 'flow' }), way).toEqual({ line: 'Read the diagram', kind: 'read' })
+      expect(makesDiagram(`${way}create_diagram`), way).toBe(true)
+      expect(lookOf(`${way}get_message_pictures`, { chat: 'c1', turn: 2 }), way).toEqual({ chat: 'c1', turn: 2 })
+    }
+    for (const way of ways('tools')) {
+      expect(describeToolCall(`${way}get_diagram`, { id: 'flow' }), way).toEqual({ line: `Used ${`${way}get_diagram`.replace(/[_-]+/g, ' ')}`, kind: 'other' })
+      expect(makesDiagram(`${way}create_diagram`), way).toBe(false)
+      expect(lookOf(`${way}get_message_pictures`, { chat: 'c1', turn: 2 }), way).toBeUndefined()
+    }
+  })
 })
 
 describe('reading a harness', () => {
@@ -1814,9 +1829,18 @@ describe('reading a harness', () => {
     return seen
   }
 
+  it('says that the tools did not start whichever key of the declaration the program names the server by, and nothing of a server under another name', () => {
+    const started = (name: string, status: string): string[] => read('claude-stream-json', [`${JSON.stringify({ type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name, status }] })}\n`])
+    for (const key of TECH.mcpKey.read) {
+      expect(started(key, 'failed'), key).toEqual(['session:s-1', 'other:The Superglass tools did not start for the agent (failed)'])
+      expect(started(key, 'connected'), key).toEqual(['session:s-1'])
+    }
+    expect(started('tools', 'failed')).toEqual(['session:s-1'])
+  })
+
   it('Claude Code without partial messages: whole text blocks, a paragraph apart', () => {
     const lines = [
-      { type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name: 'arch3d', status: 'failed' }] },
+      { type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name: TECH.mcpKey.written, status: 'failed' }] },
       { type: 'assistant', message: { content: [{ type: 'text', text: 'Looking.' }, { type: 'tool_use', id: 't', name: 'mcp__arch3d__list_diagrams', input: {} }] } },
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', content: 'one diagram' }] } },
       { type: 'assistant', message: { content: [{ type: 'text', text: 'There is one.' }] } },

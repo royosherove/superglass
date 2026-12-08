@@ -71,7 +71,7 @@ afterAll(async () => {
 
 describe('what the server tells a model', () => {
   it('introduces itself and says how to draw', () => {
-    expect(client.getServerVersion()).toMatchObject({ name: 'arch3d', title: 'Superglass' })
+    expect(client.getServerVersion()).toMatchObject({ name: TECH.mcpKey.written, title: 'Superglass' })
     expect(client.getInstructions()).toBe(INSTRUCTIONS)
     expect(INSTRUCTIONS).toContain('screenshot_diagram')
   })
@@ -389,6 +389,22 @@ describe('reading, exporting and opening', () => {
     const { resourceTemplates } = await client.listResourceTemplates()
     expect(resourceTemplates.map((template) => template.uriTemplate)).toEqual(['arch3d://diagram/{id}'])
     await expect(client.readResource({ uri: 'arch3d://diagram/nope' })).rejects.toThrow(/no diagram called "nope"/)
+  })
+
+  it('lists the resources under the scheme that is written, and reads an address under every scheme of the declaration: the list of templates holds one', async () => {
+    const written = `${TECH.mcpKey.written}://`
+    const { resources } = await client.listResources()
+    expect(resources.filter((resource) => !resource.uri.startsWith(written))).toEqual([])
+    const { resourceTemplates } = await client.listResourceTemplates()
+    expect(resourceTemplates.map((template) => template.uriTemplate)).toEqual([`${written}diagram/{id}`])
+    for (const key of TECH.mcpKey.read) {
+      const outline = await client.readResource({ uri: `${key}://diagram/agent-flow` })
+      expect(outline.contents, key).toMatchObject([{ uri: `${written}diagram/agent-flow`, text: expect.stringMatching(/^Diagram "Agent flow"/) }])
+      const all = await client.readResource({ uri: `${key}://catalogue` })
+      expect(all.contents, key).toMatchObject([{ uri: `${written}catalogue`, text: expect.stringContaining('- claude-code (') }])
+    }
+    // A word that is no key of the declaration is the scheme of no resource.
+    await expect(client.readResource({ uri: 'tools://catalogue' })).rejects.toThrow('There is no resource at "tools://catalogue".')
   })
 
   it('says in a diagram\'s resource how many layers, shapes and connectors it has: one of a thing is "1 layer", never "1 layers"', async () => {
