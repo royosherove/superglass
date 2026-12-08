@@ -27,6 +27,9 @@ const twice = (id: string): string => `"${id}" has 2 files in the workspace, ${i
 /** What is said of a path at which a new file would be the second one of an id whose file `there` lies in the folder. */
 const second = (id: string, there: string): string =>
   `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${there}, which replaces what that file holds.`
+/** The same of a new diagram: the same words up to the colon, then the two ways on of its own door. */
+const secondOfNew = (id: string, there: string): string =>
+  `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: write the new diagram to a file of another name or in another folder, or to ${there} with --force, which replaces what that file holds.`
 
 let dir: string
 let workspace: Workspace
@@ -64,10 +67,10 @@ const listed = async () => (await workspace.list()).map(({ id, name, file, error
 
 const layerNames = async (id: string): Promise<string[]> => (await workspace.get(id)).document.layers.map((layer) => layer.name)
 
-/** What an export to this path is refused with: nothing where the path is let through. */
-function refusal(file: string): unknown {
+/** What a door that writes at this path is refused with, the export where none is named: nothing where the path is let through. */
+function refusal(file: string, door?: 'new'): unknown {
   try {
-    refuseSecondFile(dir, file)
+    refuseSecondFile(dir, file, door)
   } catch (error) {
     return error
   }
@@ -222,5 +225,12 @@ describe('a diagram’s file under the ending of today’s word or of an earlier
       path.join(`${dir}-beside`, `checkout${TODAYS}`),
     ]
     for (const file of through) expect(refusal(file)).toBeUndefined()
+  })
+
+  it('says the ways on of the door that asks: the export\'s where none is named, a new diagram\'s where it is', async () => {
+    await lay('checkout', OTHER, 'Checkout')
+    const [file, there] = [fileOf('checkout', WRITTEN), `checkout${OTHER}`]
+    expect(refusal(file)).toMatchObject({ code: 'exists', status: 409, message: second('checkout', there) })
+    expect(refusal(file, 'new')).toMatchObject({ code: 'exists', status: 409, message: secondOfNew('checkout', there) })
   })
 })

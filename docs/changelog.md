@@ -30,8 +30,8 @@
   rename, or which limit to raise.
 - A message that a diagram could not be saved to the workspace goes by itself once the diagram is saved
   there.
-- An export is refused a path that would give a diagram a second file in its folder: the answer names the
-  file that is there.
+- An export and `superglass new --file` are refused a path that would give a diagram a second file in its
+  folder: the answer names the file that is there.
 
 ## 0.1.0
 

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { diagramFile } from '../../server'
+import { diagramFile, refuseSecondFile } from '../../server'
 import type { DiagramInfo } from '../../server'
 import { createFromOps, describeCheck, describeDocument, readCheckAsked, summarize } from '../../src/api'
 import type { DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
@@ -140,6 +140,8 @@ Examples
       if (!flag(args, 'force') && (await fileExists(target))) {
         throw new CliError(`${pathSaid(target)} already exists. Use --force to replace it, or change it with "${commandName()} apply".`, EXIT.refused)
       }
+      // Asked before anything is written: a file that would be a diagram's second one in its folder.
+      refuseSecondFile(path.dirname(target), target, 'new')
       // Even with no operations, so that the first layer has the id operations promise (l1). The name is held as a
       // workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
       const built = createFromOps(cutTo(cleanText(name, 'name'), LIMITS.name), ops ?? [])

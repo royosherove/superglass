@@ -21,6 +21,9 @@ const OTHER = TECH.drawing.read.find((end) => end !== WRITTEN) ?? WRITTEN
 /** What is said of a path at which a new file would be the second one of an id whose file `there` lies in the folder. */
 const second = (id: string, there: string): string =>
   `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${there}, which replaces what that file holds.`
+/** The same of a new diagram: the same words up to the colon, then the two ways on of its own door. */
+const secondOfNew = (id: string, there: string): string =>
+  `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: write the new diagram to a file of another name or in another folder, or to ${there} with --force, which replaces what that file holds.`
 
 let root: string
 
@@ -136,5 +139,26 @@ describe('a diagram of a folder whose file has the ending of today’s word or o
     const outs = [path.join(dir, `checkout${OTHER}`), path.join(dir, 'elsewhere', `checkout${WRITTEN}`)]
     for (const out of outs) expect((await arch3d(root, ['export', 'checkout', '--out', out, '--dir', dir, '--json'])).json()).toMatchObject({ format: 'json', out })
     expect([await shownIn(dir), await shownIn(path.join(dir, 'elsewhere'))]).toEqual([[`checkout${OTHER}`, 'elsewhere'], [`checkout${WRITTEN}`]])
+  })
+
+  it('refuses a new diagram a path that would give a diagram of its folder a second file, with --force and without, by --file and by a path given as the name: exit 4, the one sentence, and nothing written', async () => {
+    const dir = await folderWith('second-new', [['checkout', OTHER, 'checkout']])
+    const [there, target] = [`checkout${OTHER}`, path.join(dir, `checkout${WRITTEN}`)]
+    const held = async (): Promise<[string[], string]> => [await shownIn(dir), await readFile(path.join(dir, there), 'utf8')]
+    const before = await held()
+    for (const typed of [['Checkout', '--file', target], ['Checkout', '--file', target, '--force'], [target]]) {
+      const { code, err, out } = await arch3d(root, ['new', ...typed])
+      expect([code, err, out]).toEqual([EXIT.refused, `${NAME.command}: ${secondOfNew('checkout', there)}`, ''])
+    }
+    expect(await held()).toEqual(before)
+  })
+
+  it('writes a new diagram beside a file of another name, and over its own file with --force', async () => {
+    const dir = await folderWith('new-written', [['checkout', OTHER, 'checkout']])
+    const [beside, own] = [path.join(dir, `orders${WRITTEN}`), path.join(dir, `checkout${OTHER}`)]
+    expect((await arch3d(root, ['new', 'Orders', '--file', beside, '--json'])).json()).toMatchObject({ file: beside, name: 'Orders' })
+    expect((await arch3d(root, ['new', 'Checkout anew', '--file', own, '--force', '--json'])).json()).toMatchObject({ file: own, name: 'Checkout anew' })
+    expect((await arch3d(root, ['show', own, '--json'])).json().document.name).toBe('Checkout anew')
+    expect(await shownIn(dir)).toEqual([`checkout${OTHER}`, `orders${WRITTEN}`])
   })
 })
