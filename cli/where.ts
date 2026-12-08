@@ -6,7 +6,7 @@ import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
 import { showId } from '../src/api/fields'
-import { variableSet, variableValue } from '../src/api/variables.mjs'
+import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
 import { parseDocument, serializeDocument } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
@@ -101,7 +101,7 @@ export async function resolveWhere(globals: Globals, io: Io, label = 'cli'): Pro
   } else if (!variableValue(io.env, 'DIR')) {
     io.err(
       `Note: no ${NAME.display} server is running, so this command works on the folder ${folder} (./diagrams of the current folder). ` +
-        `To work on the same folder from anywhere, pass --dir <folder>, set ARCH3D_DIR, or start a server on it: ${commandName()} serve --dir <folder> --background`,
+        `To work on the same folder from anywhere, pass --dir <folder>, set ${variableWritten('DIR')}, or start a server on it: ${commandName()} serve --dir <folder> --background`,
     )
   }
   return { kind: 'folder', workspace: new Workspace(folder) }

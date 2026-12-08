@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { didYouMean, LONGEST_SHOWN, show, showSome } from '../src/api/fields'
+import { variableWritten } from '../src/api/variables.mjs'
 import { NAME, TECH } from '../src/name.mjs'
 import { flag, joinNegativeValues, text } from './args'
 import type { Parsed } from './args'
@@ -72,7 +73,7 @@ With a server running ("${NAME.command} serve"), commands talk to it and the app
 Without one they work on the files directly: the workspace folder ./diagrams, or the file you name.
 
 Options everywhere
-  --server <url>      the server to talk to (default: ARCH3D_SERVER, else http://127.0.0.1:4317 when it answers)
+  --server <url>      the server to talk to (default: ${variableWritten('SERVER')}, else http://127.0.0.1:4317 when it answers)
   -d, --dir <folder>  work on this workspace folder directly, without a server
   --json              print the result as JSON (failures too, on standard error)
   -h, --help          help for a command: ${NAME.command} <command> --help

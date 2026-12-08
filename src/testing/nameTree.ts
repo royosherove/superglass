@@ -44,7 +44,7 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     `# Running ${name.display}`,
     '',
     `Start ${name.withArticle} server with \`${name.npx} serve\`, or \`${name.command} serve --port 0\` after \`npm link\`.`,
-    `${name.withCapitalArticle} drawing is a file, \`checkout.arch3d.json\`; \`ARCH3D_PORT\` names the port.`,
+    `${name.withCapitalArticle} run is a file, \`monday.arch3d-run.json\`; \`ARCH3D_PORT\` names the port.`,
     `The \`${name.command}\` command says \`${name.failure}no such diagram\` where it finds none.`,
     `An agent finds the tools in \`${ruled ? '{ "mcpServers": { "arch3d": … } }' : 'mcpServers.arch3d'}\`, and the app in \`/opt/${name.command}/cli/bin.js\`.`,
     `${name.display}${FILLS}${'.'.repeat(Math.max(0, WRAP - was.display.length - FILLS.length))}`,

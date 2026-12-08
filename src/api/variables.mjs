@@ -4,7 +4,7 @@ import { TECH } from '../name.mjs'
  * The variables of the environment: those that a person sets, and those that the repository's own checks, walks
  * and tests read. The name of each is a head that follows the technical word of the declaration, with the
  * variable's own name behind it, and each is read under today's word and under every earlier one, today's first.
- * No other module asks which heads are read.
+ * No other module asks which heads are read. A help and a sentence ask it for a name as it is written.
  *
  * It reads no environment by itself: a caller hands it the one that it has, and a default is laid in that one.
  * A plain module, so that the server, the command line, a config and a script load the same reader as it stands.
@@ -19,6 +19,11 @@ export const CHECKS_VARIABLES = Object.freeze(['ANGLE', 'PICTURES_ANGLE', 'E2E_P
 /** Every name of this variable, today's word first. */
 export function variableNames(name) {
   return TECH.variable.read.map((head) => head + name)
+}
+
+/** The name of this variable as it is written today, by which a help and a sentence say it: the head that the declaration writes, with the variable's own name behind it. */
+export function variableWritten(name) {
+  return TECH.variable.written + name
 }
 
 /**
@@ -43,7 +48,7 @@ export function variableValue(env, name) {
  * names, whatever a name that is set says.
  */
 export function variableDefault(env, name, value) {
-  if (variableSet(env, name) === undefined) env[TECH.variable.written + name] = value
+  if (variableSet(env, name) === undefined) env[variableWritten(name)] = value
 }
 
 /**
@@ -56,4 +61,16 @@ export function setTwice(env) {
     const left = others.filter((one) => env[one] !== env[taken])
     return left.length > 0 ? [{ taken, left }] : []
   })
+}
+
+/**
+ * Those variables said in one line: for each, its names that are set to different values, which of them are not
+ * used, and what to do about them. The line names names alone, never a value. Nothing where no variable is set so.
+ */
+export function setTwiceSaid(env) {
+  const said = setTwice(env).map(({ taken, left }) => {
+    const one = left.length === 1
+    return `${[taken, ...left].join(' and ')} are set to different values. ${left.join(' and ')} ${one ? 'is' : 'are'} not used: take ${one ? 'it' : 'them'} out, or set ${one ? 'it' : 'them'} to the same value.`
+  })
+  return said.length > 0 ? `Note: ${said.join(' ')}` : undefined
 }

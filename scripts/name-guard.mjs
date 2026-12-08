@@ -15,7 +15,7 @@
 //     does not have; where an earlier name of the product is left (`npm run name` turns it);
 //   - where a spelling that follows the technical word of the declaration (`TECH`) is typed in running code,
 //     and where a copy spells it with another word than the one that is written; the changelog alone may say
-//     an earlier one;
+//     an earlier one, and a path may name a drawing of an older build as that build named it;
 //   - where a copy that no build writes says something else than the declaration (package.json,
 //     package-lock.json, index.html, the skill's first page), where the declaration imports anything, and
 //     where its own files spell the name beside the declaration itself and the list of the earlier names.
@@ -358,8 +358,24 @@ function kindOf(path, inComment) {
 /** How much of the text on each side of a place its shape is known by. */
 const AROUND = 48
 
-/** What follows the kept word in a file's ending: the kind of file (a drawing's has none), a second ending, the marks of a pattern, `.json`. */
-const AFTER_A_DOT = new RegExp(String.raw`^(?:-(?:run|ext|started|starter))?(?:\.${KEPT_WORD}(?:-(?:run|ext))?)?(?:\)\?)?\\?\.json(?!\w)`, 'i')
+/** How a file's ending ends: the marks of a pattern or none, `.json`, and no letter behind it. */
+const ENDS_AS_JSON = String.raw`(?:\)\?)?\\?\.json(?!\w)`
+
+/**
+ * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: the
+ * kind of file (a starter's drawing has none), a second ending or none, and how the ending ends. `drawing`,
+ * behind a technical word: a second ending or none, and how the ending ends. A second ending is a dot, the kept
+ * word or a technical word, and the kind of a run or of an extension, or none: a file that is named after
+ * another file has that file's ending before its own. Made once for each list of technical words.
+ */
+const afterADot = new Map()
+function afterADotOf(tech) {
+  if (!afterADot.has(tech)) {
+    const second = String.raw`(?:\.(?:${[...new Set([KEPT_WORD, tech.word, ...tech.earlier])].join('|')})(?:-(?:run|ext))?)?`
+    afterADot.set(tech, { kept: new RegExp(String.raw`^(?:-(?:run|ext|started|starter))?${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i') })
+  }
+  return afterADot.get(tech)
+}
 
 /** The kept shape that says only where the word stands: after a dot, as code reads a field. Which family it is of, its place alone cannot say. */
 const A_PROPERTY = "a property's name"
@@ -402,11 +418,19 @@ const KEPT_SHAPES = [
   // A tool as an agent's program names it: after `mcp__`, with two or three underscores after it, or as a scope.
   { form: 'mcp__arch3d__<tool>', is: ({ word, before, after }) => word === KEPT_WORD && (before.endsWith('mcp__') || /^_[_{]/.test(after) || (before.endsWith('@') && !/^[\w.-]/.test(after))) },
   { form: 'arch3d://', is: ({ word, after }) => word === KEPT_WORD && after.startsWith('://') },
-  // The six: a drawing, a run, an extension, the note that `start` leaves, a starter's mark, a pack's small file.
-  // In any capitals (a file system may not tell them apart), inside a pattern, and the ending without its dot.
+  // A drawing's file ends with a dot, a technical word and `.json`. In any capitals (a file system may not tell
+  // them apart), inside a pattern, before a second ending, and the ending without its dot. A starter's drawing,
+  // `docs/drawing.<word>.json`, is none: it keeps its name with the starter's mark.
+  {
+    form: "a drawing's ending",
+    tech: 'drawing',
+    is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && ((before.endsWith('.') && !before.endsWith('docs/drawing.') && afterADotOf(tech).drawing.test(after)) || (!/[\w./\\-]$/.test(before) && /^\.json(?!\w)/.test(after))),
+  },
+  // The endings that stay: a run, an extension, the note that `start` leaves, a starter's mark and drawing, a
+  // pack's small file. In any capitals and inside a pattern.
   {
     form: "a file's ending or name",
-    is: ({ word, before, after }) => word.toLowerCase() === KEPT_WORD && ((before.endsWith('.') && AFTER_A_DOT.test(after)) || /^-pack\.json(?!\w)/i.test(after) || (!/[\w./\\-]$/.test(before) && /^\.json(?!\w)/.test(after))),
+    is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && ((before.endsWith('.') && afterADotOf(tech).kept.test(after)) || /^-pack\.json(?!\w)/i.test(after)),
   },
   // The ids inside files, the two marks of a served page, and the mark of a kept chat.
   {
@@ -494,7 +518,8 @@ function shapeAs(place, words, name) {
 /**
  * What a place of a shape that follows the technical word says beside its shape: `tech`, the key of its form
  * in the declaration; `left`, that it spells an earlier word while the form is written with today's; `ahead`,
- * that it spells today's word while the form still waits in `notYet`.
+ * that it spells today's word while the form still waits in `notYet`. `word` is the place's word in small
+ * letters: a shape may take it in any capitals.
  */
 function followed(key, word, tech) {
   const waits = tech.notYet.includes(key)
@@ -511,7 +536,7 @@ function followed(key, word, tech) {
  */
 function shapeOf(place, words, names, tech) {
   const kept = KEPT_SHAPES.find((shape) => shape.is(place, tech))
-  if (kept) return { shape: 'a kept shape', form: kept.form, ...(kept.tech ? followed(kept.tech, place.word, tech) : {}) }
+  if (kept) return { shape: 'a kept shape', form: kept.form, ...(kept.tech ? followed(kept.tech, place.word.toLowerCase(), tech) : {}) }
   // A link's anchor is its heading's words in small letters with dashes between them: it is made from the heading.
   // It is known by its link, whatever its length; one that stands in no link, by the `#` within the letters before it.
   if (place.page && (place.inLink || /#[\w-]*$/.test(place.before))) return { shape: "a heading's anchor", form: '' }
@@ -539,11 +564,20 @@ function whole(name) {
  * What stands as it is and is no spelling of the name that anything turns. A row holds whole files (`files`),
  * spellings, or the files in which an earlier spelling of a form that follows the technical word may stand
  * (`left`); the first row that fits a place excuses it, after the kept shapes and before every other shape.
+ * The spellings of a row that says `beforeKept` are read before the kept shapes: they excuse a place that a
+ * kept shape takes, in running code too.
  * A row that holds no place, and a spelling that excuses none, fail: the list only holds what is there.
  */
 const ALLOWED = [
   { row: "the guard's own file", why: 'It holds the patterns that find the name, and the places that the list rules.', files: /^(?:scripts\/name-(?:guard\.mjs|bare-words\.tsv)|src\/nameGuard\.test\.ts)$/ },
   { row: 'a drawing of an older build', why: 'These files stay as an older build wrote them: the reader of old drawings is held by them.', files: /^src\/persistence\/testing\/old\// },
+  // The name is one file's: a template's hole may stand for it, and it holds no slash, space or quotation mark.
+  {
+    row: 'a path to a drawing of an older build',
+    why: 'These lines reach such a drawing by its path, and the file keeps the name that an older build gave it.',
+    beforeKept: true,
+    spellings: [spelled('testing/old/<name>.arch3d.json', { before: /testing\/old\/[^/\s'"`]+\.$/, after: /^\.json(?!\w)/ })],
+  },
   { row: 'an earlier spelling in the changelog', why: 'The changelog says which spellings of an earlier word are still read, so it writes them. The name and the command are held there as in every page.', left: /^docs\/changelog\.md$/ },
   {
     row: 'an inner name',
@@ -577,10 +611,10 @@ const ALLOWED = [
   },
 ]
 
-/** The row and the spelling of the allowed list that excuse a place, if any; `test` says that its file is a test's own. */
-function excusedBy(place, test) {
-  for (const { row, spellings = [] } of ALLOWED) {
-    const spelling = spellings.find(({ tests, is }) => (test || !tests) && is(place))
+/** The row and the spelling of the allowed list that excuse a place, if any, among the rows that are read before the kept shapes (`beforeKept`) or among the others; `test` says that its file is a test's own. */
+function excusedBy(place, test, beforeKept = false) {
+  for (const { row, spellings = [], beforeKept: readFirst = false } of ALLOWED) {
+    const spelling = readFirst === beforeKept ? spellings.find(({ tests, is }) => (test || !tests) && is(place)) : undefined
     if (spelling) return { row, spelling: spelling.said }
   }
   return undefined
@@ -754,6 +788,10 @@ function placesAndEnd(path, text, words, ruled, names, tech) {
     const place = { path, line: lines[nth], index, word, ...kindOf(path, inComment), ...shapeOf(around, words, names, tech) }
     if (ownRow) return { ...place, kind: 'the allowed list', of: ownRow.row }
     if (leftRow && place.left) return { ...place, kind: 'the allowed list', of: leftRow.row }
+    const excusedAs = ({ row, spelling }) => ({ ...place, kind: 'the allowed list', of: row, spelling })
+    // A row that is read before the kept shapes excuses its place whatever shape and kind the place has.
+    const reached = excusedBy(around, test, true)
+    if (reached) return excusedAs(reached)
     // A row rules a place that needs a ruling, and any place of a name that is its own command: there it is read before the shape.
     const asRuled = () => {
       if (held?.has(index)) return { ...place, held: true }
@@ -764,7 +802,7 @@ function placesAndEnd(path, text, words, ruled, names, tech) {
     if (place.shape === 'a kept shape') return asRuled()
     // The stack of an example is read before the allowed list: in a test a made-up prefix would take it, and the test would keep the old word.
     const excused = place.form === IN_THE_STACK ? undefined : excusedBy(around, test)
-    if (excused) return { ...place, kind: 'the allowed list', of: excused.row, spelling: excused.spelling }
+    if (excused) return excusedAs(excused)
     const settled = asRuled()
     return isTodaysCommand(settled, names) ? { ...settled, earlier: false } : settled
   })

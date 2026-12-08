@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { variableWritten } from '../../api/variables.mjs'
 import { READ_AS_FIXED, RANKS } from '../ranks.ts'
 import type { Axis, Cell } from './axes.ts'
 import { AXES, AXIS_NAMES, FAULT_AXES, can, drawingOf } from './axes.ts'
@@ -70,8 +71,9 @@ describe('the things a row brings up', () => {
 describe('the size a run asks for', () => {
   it('is short for the fault rows, nothing where the variable is not set, and an error for a word that is no size or a size no case walks yet', () => {
     expect([sizeAsked('short'), sizeAsked(undefined)]).toEqual(['short', null])
-    expect(() => sizeAsked('1')).toThrow('ARCH3D_ROOM is "1": it is short, pairs, long, or not set.')
-    for (const word of ['pairs', 'long']) expect(() => sizeAsked(word)).toThrow(`ARCH3D_ROOM is "${word}": its rows are not walked yet`)
+    const name = variableWritten('ROOM')
+    expect(() => sizeAsked('1')).toThrow(`${name} is "1": it is short, pairs, long, or not set.`)
+    for (const word of ['pairs', 'long']) expect(() => sizeAsked(word)).toThrow(`${name} is "${word}": its rows are not walked yet`)
   })
 })
 

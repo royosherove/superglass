@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { show } from '../src/api/fields'
+import { variableWritten } from '../src/api/variables.mjs'
 import { NAME } from '../src/name.mjs'
 import { runMcpServer } from './run'
 
@@ -12,9 +13,9 @@ const HELP = `${NAME.display} MCP server: tools for an agent to draw, read and e
 
 Usage: node dist-server/mcp.js [options]
 
-      --server <url>    use this ${NAME.display} server, which must be running (or ARCH3D_SERVER)
+      --server <url>    use this ${NAME.display} server, which must be running (or ${variableWritten('SERVER')})
   -d, --dir <folder>    workspace folder for the server this process starts when none is running
-                        (or ARCH3D_DIR; default ./diagrams)
+                        (or ${variableWritten('DIR')}; default ./diagrams)
   -p, --port <number>   port for that server (default 4317 when it is free, else any free port)
       --chat <names>    be the server the app's own chat is handed: offer only these tools (a list
                         with commas: apply_ops,get_diagram), send no instructions, and leave out of the

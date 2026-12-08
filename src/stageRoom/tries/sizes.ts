@@ -1,3 +1,4 @@
+import { variableWritten } from '../../api/variables.mjs'
 import type { Cell } from './axes.ts'
 import { AXES } from './axes.ts'
 
@@ -19,8 +20,8 @@ const WALKED: readonly Size[] = ['short']
 export function sizeAsked(word: string | undefined): Size | null {
   if (word === undefined) return null
   const size = SIZES.find((one) => one === word)
-  if (!size) throw new Error(`ARCH3D_ROOM is "${word}": it is ${SIZES.join(', ')}, or not set.`)
-  if (!WALKED.includes(size)) throw new Error(`ARCH3D_ROOM is "${word}": its rows are not walked yet (they are drawn and held by src/stageRoom/tries/rows.test.ts; no browser case reads them). Today "${WALKED.join('", "')}" runs: the fault rows.`)
+  if (!size) throw new Error(`${variableWritten('ROOM')} is "${word}": it is ${SIZES.join(', ')}, or not set.`)
+  if (!WALKED.includes(size)) throw new Error(`${variableWritten('ROOM')} is "${word}": its rows are not walked yet (they are drawn and held by src/stageRoom/tries/rows.test.ts; no browser case reads them). Today "${WALKED.join('", "')}" runs: the fault rows.`)
   return size
 }
 

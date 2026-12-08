@@ -10,11 +10,17 @@ export declare const CHECKS_VARIABLES: readonly ['ANGLE', 'PICTURES_ANGLE', 'E2E
 /** One of the variables that the checks read. */
 export type ChecksVariable = (typeof CHECKS_VARIABLES)[number]
 
+/** The variable that the server sets for its own launcher and no person sets, by the name behind the head. */
+export type OwnVariable = 'LAUNCHER_NODE_OPTIONS'
+
 /** An environment as a process and a command of the command line hold it. */
 export type Environment = Readonly<Record<string, string | undefined>>
 
 /** Every name of this variable, today's word first. */
 export declare function variableNames(name: Variable | ChecksVariable): string[]
+
+/** The name of this variable as it is written today: the head that the declaration writes, with the variable's own name behind it. */
+export declare function variableWritten(name: Variable | ChecksVariable | OwnVariable): string
 
 /** The name under which this variable is set, today's word first, with its value as it is. Nothing where it is set under none. */
 export declare function variableSet(env: Environment, name: Variable | ChecksVariable): { setAs: string; value: string } | undefined
@@ -27,3 +33,6 @@ export declare function variableDefault(env: Record<string, string | undefined>,
 
 /** The variables that are set under more than one of their names to values that differ: the name that is taken, and the names whose other value is passed over. */
 export declare function setTwice(env: Environment): { taken: string; left: string[] }[]
+
+/** Those variables said in one line: which of their names are not used, and what to do about them, by names alone and never a value. Nothing where there is none. */
+export declare function setTwiceSaid(env: Environment): string | undefined

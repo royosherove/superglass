@@ -1,4 +1,4 @@
-import { variableValue } from '../../../src/api/variables.mjs'
+import { variableValue, variableWritten } from '../../../src/api/variables.mjs'
 import type { HearingAbout, Where } from '../../../src/voice/about'
 
 /**
@@ -13,8 +13,8 @@ import type { HearingAbout, Where } from '../../../src/voice/about'
  * object with a `text`; whisper.cpp refuses with `{"error": …}`.
  */
 
-export const HEAR_URL = 'ARCH3D_HEAR_URL'
-export const HEAR_MODEL = 'ARCH3D_HEAR_MODEL'
+export const HEAR_URL = variableWritten('HEAR_URL')
+export const HEAR_MODEL = variableWritten('HEAR_MODEL')
 const WHISPER_CPP = 'http://127.0.0.1:8080/inference'
 const TRANSCRIPTIONS = '/v1/audio/transcriptions'
 /** How long the program has for one stretch, and for saying that it is there. */

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { variableNames } from '../../src/api/variables.mjs'
 import { NAME } from '../../src/name.mjs'
 import type { RunningServer } from '../../server'
 import { EXIT } from '../errors'
@@ -56,8 +57,8 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-/** The command line and a server as they are in a release (`release`), or in the repository. */
-async function installation(release: boolean): Promise<{ arch3d: (args: string[]) => Promise<{ code: number; out: string; err: string }>; serve: (name: string) => Promise<RunningServer> }> {
+/** The command line, run with these variables beside its own, and a server, as they are in a release (`release`) or in the repository. */
+async function installation(release: boolean): Promise<{ arch3d: (args: string[], env?: NodeJS.ProcessEnv) => Promise<{ code: number; out: string; err: string }>; serve: (name: string) => Promise<RunningServer> }> {
   vi.resetModules()
   if (release) {
     const real = await vi.importActual<typeof import('./installed')>('./installed')
@@ -67,10 +68,10 @@ async function installation(release: boolean): Promise<{ arch3d: (args: string[]
   const { testServer } = await import('./testing')
   return {
     serve: (name) => testServer(root, path.join(root, name)),
-    arch3d: async (args) => {
+    arch3d: async (args, env = {}) => {
       const out: string[] = []
       const err: string[] = []
-      const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: root, home: path.join(root, 'home') }
+      const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...env }, cwd: root, home: path.join(root, 'home') }
       const code = await run(args, io)
       return { code, out: out.join('\n'), err: err.join('\n') }
     },
@@ -97,6 +98,32 @@ describe.each([
     const ran = await arch3d(['serve', '--background', '--port', '0', '--dir', path.join(root, `background-${release}`)])
     expect(ran.err).toBe('')
     expect(ran.out.split('\n').at(-1)?.trim()).toBe(`${line} --server ${server.url}`)
+  })
+})
+
+describe('a start in the background', () => {
+  const [todays, earlier] = variableNames('DIR')
+  /** The workspace's variable under both names, set to two folders that no row serves: the --dir of a row goes before both. */
+  const twoFolders = (): NodeJS.ProcessEnv => ({ [todays]: path.join(root, 'named-first'), [earlier]: path.join(root, 'named-other') })
+  const LINE = `Note: ${todays} and ${earlier} are set to different values. ${earlier} is not used: take it out, or set it to the same value.`
+
+  it('says on standard error, once, the line of a variable that is set under both names to different values, and finds the server that it started', async () => {
+    const { arch3d, serve } = await installation(false)
+    server = await serve('background-two-names')
+    started.url = server.url
+    // Port 0: the command looks for no server that is already there, and starts one.
+    const ran = await arch3d(['serve', '--background', '--port', '0', '--dir', path.join(root, 'background-two-names')], twoFolders())
+    expect(ran.err).toBe(LINE)
+    expect(ran.out.split('\n').at(-1)?.trim()).toBe(`Stop it with: ${NAME.npx} stop --server ${server.url}`)
+  })
+
+  it('`start` says that line once as well, where it starts the app, and goes on to say where the app is running', async () => {
+    const { arch3d, serve } = await installation(false)
+    server = await serve('start-two-names')
+    started.url = server.url
+    const ran = await arch3d(['start', '--port', '0', '--no-open', '--dir', path.join(root, 'start-two-names')], twoFolders())
+    expect(ran.err).toBe(LINE)
+    expect(ran.out.split('\n')[0]).toBe(`${NAME.display} is running at ${server.url} in the background (process 4242)`)
   })
 })
 

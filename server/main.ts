@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { runningAt } from '../src/api/runningAt.mjs'
+import { setTwiceSaid, variableWritten } from '../src/api/variables.mjs'
 import { NAME, TECH } from '../src/name.mjs'
 import { DEFAULT_HOST, DEFAULT_MAX_BODY, DEFAULT_PORT, startServer } from './app'
 
@@ -12,14 +13,14 @@ const HELP = `${NAME.display} server: the web app and its API on this machine.
 
 Usage: node dist-server/server.js [options]
 
-  -p, --port <number>   port to listen on (default ${DEFAULT_PORT}, or ARCH3D_PORT; 0 picks a free one)
+  -p, --port <number>   port to listen on (default ${DEFAULT_PORT}, or ${variableWritten('PORT')}; 0 picks a free one)
       --host <address>  address to listen on (default ${DEFAULT_HOST})
-  -d, --dir <folder>    workspace folder of ${TECH.drawing.written} files (default ./diagrams, or ARCH3D_DIR)
+  -d, --dir <folder>    workspace folder of ${TECH.drawing.written} files (default ./diagrams, or ${variableWritten('DIR')})
       --app <folder>    built web app to serve (default: dist next to the server)
       --max-body <MB>   largest request body, in megabytes (default ${DEFAULT_MAX_BODY / 1024 / 1024})
-      --max-files <MB>  how much the workspace's store of files may hold, in megabytes (default 2048, or ARCH3D_MAX_FILES)
+      --max-files <MB>  how much the workspace's store of files may hold, in megabytes (default 2048, or ${variableWritten('MAX_FILES')})
       --agent-config <file>
-                        harnesses for the agent chat (default: ARCH3D_AGENT_CONFIG, else agent.json in the workspace)
+                        harnesses for the agent chat (default: ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace)
   -h, --help            show this help
 `
 
@@ -59,6 +60,8 @@ async function main(): Promise<void> {
   }
   const megabytes = numberOption('max-body', values['max-body'], 1, 4096)
   const storeMegabytes = numberOption('max-files', values['max-files'], 1, 1048576)
+  const twice = setTwiceSaid(process.env)
+  if (twice !== undefined) process.stderr.write(`${twice}\n`)
   const running = await startServer({
     port: numberOption('port', values.port, 0, 65535),
     host: values.host,

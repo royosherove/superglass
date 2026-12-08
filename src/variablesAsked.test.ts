@@ -3,13 +3,15 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CHECKS_VARIABLES, VARIABLES } from './api/variables.mjs'
+import { placesOf } from '../scripts/name-guard.mjs'
+import { CHECKS_VARIABLES, variableNames, VARIABLES } from './api/variables.mjs'
 import { TECH } from './name.mjs'
 
 /**
  * A variable of the product is read by the one reader (src/api/variables.mjs), under today's technical word and
  * under every earlier one. Held by the sources: a file that read such a variable by its letters would hear one
- * word alone, and a setting under another word would be passed over in silence.
+ * word alone, and a setting under another word would be passed over in silence. And the name of one is said by
+ * the reader: a help or a sentence that typed it would go on saying a word that the declaration has left.
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -26,6 +28,14 @@ const BY_LETTERS = new RegExp(`(?:\\.|\\[['"\`])${HEADS}`)
 const A_CHECKS_BY_LETTERS = new RegExp(`${BY_LETTERS.source}(?:${CHECKS_VARIABLES.join('|')})\\b`)
 /** A call of the reader that types the variable's name between quotation marks: the name. */
 const ASKED_BY_NAME = /\bvariable(?:Names|Set|Value|Default)\((?:[^,()'"`]+,\s*)?['"`]([^'"`]*)['"`]/g
+
+/**
+ * The places of a file where code that runs types the name of a variable, by the guard's own reading: one of
+ * the technical words in capitals, with no underscore before it and an underscore and a capital or a digit
+ * behind it. A comment, a test's own file and a program that only the checks run keep their letters.
+ */
+const typedNames = (file: string, text: string) =>
+  placesOf(file, text).filter(({ kind, word, index }) => kind === 'code that runs' && word === word.toUpperCase() && text[index - 1] !== '_' && /^_[A-Z0-9]/.test(text.slice(index + word.length)))
 
 /**
  * The sources of the app, the server, the command line, the MCP process, the scripts and the browser cases, and
@@ -64,5 +74,22 @@ describe('who reads a variable of the product', () => {
 
   it('no file but the reader asks the declaration for the head of a variable', () => {
     expect(SOURCES.filter(([, text]) => /\bTECH\.variable\b/.test(text)).map(([file]) => file)).toEqual([READER])
+  })
+
+  it('no running code of the app, the server, the command line, the MCP process and the scripts, and neither config, types the name of a variable of the product: a help and a sentence ask the one reader for it', () => {
+    // Reading nothing is no pass: the guard's reading finds each name that code types, and none in a comment.
+    expect(variableNames('PORT').map((name) => typedNames('cli/made-up.ts', `const said = '${name}'`).length)).toEqual(variableNames('PORT').map(() => 1))
+    expect(typedNames('cli/made-up.ts', `// ${variableNames('PORT').join(', ')}`)).toEqual([])
+    // The guard is asked only of a file that holds a head, and a comment of the command line still names a variable.
+    const holding = SOURCES.filter(([, text]) => TECH.variable.read.some((head) => text.includes(head)))
+    expect(holding.map(([file]) => file)).toContain('cli/where.ts')
+    expect(holding.filter(([file, text]) => typedNames(file, text).length > 0).map(([file]) => file)).toEqual([])
+  })
+
+  it('the server’s own program says the line of two names before it starts a server: held by the text of its file, which starts a server where it is loaded', () => {
+    const text = readFileSync(join(ROOT, 'server/main.ts'), 'utf8')
+    const said = text.indexOf('setTwiceSaid(process.env)')
+    expect(said).toBeGreaterThan(-1)
+    expect(text.indexOf('startServer(')).toBeGreaterThan(said)
   })
 })

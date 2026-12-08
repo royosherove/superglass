@@ -5,7 +5,7 @@ import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked,
 import { show } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
 import type { ViewReport } from '../src/api/view'
-import { variableValue } from '../src/api/variables.mjs'
+import { variableValue, variableWritten } from '../src/api/variables.mjs'
 import { isHealthName, sentHeader } from '../src/api/wire.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { NAME } from '../src/name.mjs'
@@ -369,7 +369,7 @@ export class ArchClient {
    * and reaches such an app through its port forward, on this computer's own address.
    */
   signInSaid(): string {
-    return `${this.url} asks for a sign-in in a browser, which a program cannot give. Programs reach this app through the port forward: ARCH3D_SERVER=http://127.0.0.1:4417`
+    return `${this.url} asks for a sign-in in a browser, which a program cannot give. Programs reach this app through the port forward: ${variableWritten('SERVER')}=http://127.0.0.1:4417`
   }
 
   async list(): Promise<DiagramInfo[]> {

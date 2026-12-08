@@ -7,6 +7,7 @@ import type { SignInWay } from '../../src/api/agentSetup'
 import { STYLE_TOOL } from '../../src/api/agentStyle'
 import { EXTENSION_TOOLS } from '../../src/api/extensions'
 import { show } from '../../src/api/fields'
+import { variableWritten } from '../../src/api/variables.mjs'
 import { oneLine } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
 import { givesWeb, NO_WEB } from './web'
@@ -705,7 +706,7 @@ const CREDENTIAL_KEYS = ['signIn', 'keyEnv', 'bedrock'] as const
 /** How the name of a variable ends that is taken for a key, in capitals or not. */
 const KEY_ENDINGS = ['_API_KEY', '_TOKEN', '_SECRET']
 /** The two ways a config file is named when the server starts: the command line's option, and the variable. */
-export const NAMED_AT_START = { option: '--agent-config', variable: 'ARCH3D_AGENT_CONFIG' } as const
+export const NAMED_AT_START = { option: '--agent-config', variable: variableWritten('AGENT_CONFIG') } as const
 /** Both, as a sentence says them. */
 const NAMED_AT_START_SAID = `${NAMED_AT_START.option} or ${NAMED_AT_START.variable}`
 /** Where a config file comes from: one somebody named when the server started, or the workspace's own `agent.json`. */

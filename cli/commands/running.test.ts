@@ -26,10 +26,11 @@ const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 /**
  * `superglass serve` started in this process, on the folder that these words of the command line name (one of
  * the case's own unless it hands others) and with these variables beside the helper's own: how its run ends,
- * a promise that is kept once it says that it is up, and what it printed.
+ * a promise that is kept once it says that it is up, what it printed, and what it said on standard error.
  */
-function serving(folder: string[] = ['--dir', path.join(root, 'diagrams')], env: NodeJS.ProcessEnv = {}): { served: ReturnType<typeof run>; up: Promise<void>; printed: string[] } {
+function serving(folder: string[] = ['--dir', path.join(root, 'diagrams')], env: NodeJS.ProcessEnv = {}): { served: ReturnType<typeof run>; up: Promise<void>; printed: string[]; errors: string[] } {
   const printed: string[] = []
+  const errors: string[] = []
   let said: () => void = () => undefined
   const up = new Promise<void>((resolve) => {
     said = resolve
@@ -39,14 +40,16 @@ function serving(folder: string[] = ['--dir', path.join(root, 'diagrams')], env:
       printed.push(text)
       if (text.startsWith('Superglass is running at ')) said()
     },
-    err: () => undefined,
+    err: (text) => {
+      errors.push(text)
+    },
     outBytes: () => undefined,
     readStdin: async () => '',
     env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...env },
     cwd: root,
     home: homeOf(root),
   }
-  return { served: run(['serve', '--port', '0', ...folder], io), up, printed }
+  return { served: run(['serve', '--port', '0', ...folder], io), up, printed, errors }
 }
 
 describe('a server in the foreground', () => {
@@ -74,6 +77,24 @@ describe('a server in the foreground', () => {
     // The earlier name is set in each start, so that neither serves a folder of the machine.
     expect(await workspaceSaid({ [earlier]: path.join(root, 'of-before') })).toBe(path.join(root, 'of-before'))
     expect(await workspaceSaid({ [todays]: path.join(root, 'of-today'), [earlier]: path.join(root, 'of-before') })).toBe(path.join(root, 'of-today'))
+  })
+
+  it('says one line on standard error before it starts, where a variable is set under both names to different values: both names, the one that is not used and no value; and nothing where the earlier name alone is set, or where both names say the same', async () => {
+    const [todays, earlier] = variableNames('DIR')
+    const [first, other] = [path.join(root, 'said-first'), path.join(root, 'said-other')]
+    /** What a server has said on standard error by the time it says that it is up, started with these variables and no --dir, and ended as Ctrl+C ends one. */
+    const saidBeforeUp = async (env: NodeJS.ProcessEnv): Promise<string[]> => {
+      const { served, up, errors } = serving([], env)
+      await up
+      const said = [...errors]
+      process.emit('SIGINT', 'SIGINT')
+      await served
+      return said
+    }
+    // The earlier name is set in each start, so that none serves a folder of the machine.
+    expect(await saidBeforeUp({ [todays]: first, [earlier]: other })).toEqual([`Note: ${todays} and ${earlier} are set to different values. ${earlier} is not used: take it out, or set it to the same value.`])
+    expect(await saidBeforeUp({ [earlier]: other })).toEqual([])
+    expect(await saidBeforeUp({ [todays]: other, [earlier]: other })).toEqual([])
   })
 
   it('hears a signal every time: one that comes while the server closes finds its listener, and does not end the process in the middle of the close', async () => {

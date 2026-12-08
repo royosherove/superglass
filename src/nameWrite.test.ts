@@ -613,7 +613,7 @@ describe('the command that changes the name, on a small made tree', () => {
     const inTheList = NAME.display === NAME.command ? ['scripts/name-bare-words.tsv:3'] : []
     expect(changeIn(folder, { to: { display: 'Raw', article: 'a', command: 'raw' } })).toEqual({
       writes: new Map(),
-      said: [`The letters of the new name and its command, "raw", stand in the tree already, in ${4 + inTheList.length} places (the first inside \`drawing\`): ${['docs/guide.md:4', 'index.html:4', ...inTheList, 'src/part.ts:6', 'src/part.ts:6'].join(', ')}.`, ...STOP_SAID],
+      said: [`The letters of the new name and its command, "raw", stand in the tree already, in ${3 + inTheList.length} places (the first inside \`draw\`): ${['index.html:4', ...inTheList, 'src/part.ts:6', 'src/part.ts:6'].join(', ')}.`, ...STOP_SAID],
       stopped: true,
     })
     expect(changeIn(folder, { to: { display: 'Raw Ink', article: 'a', command: 'port' } }).said).toEqual(['The letters of the new command, "port", stand in the tree already, in 8 places (the first inside `export`): cli/commands/serve.ts:1, docs/guide.md:3, docs/guide.md:4, docs/guide.md:4, src/part.ts:1, src/part.ts:3, src/part.ts:3, src/part.ts:6.', ...STOP_SAID])

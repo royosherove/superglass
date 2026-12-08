@@ -62,10 +62,32 @@ describe('a variable that a person sets', () => {
     expect(setTwice({})).toEqual([])
   })
 
+  it('says in one line which names are not used where a variable is set under more than one name to different values: each such variable once, no value and no line break; and nothing where there is none', async () => {
+    const { setTwiceSaid } = await variablesOf()
+    expect(setTwiceSaid({ KIT_PORT: '4411', QUIB_PORT: '4522' })).toBe('Note: KIT_PORT and QUIB_PORT are set to different values. QUIB_PORT is not used: take it out, or set it to the same value.')
+    // Under three names, and two variables: in the order of the reader's list, with a space between them.
+    expect(setTwiceSaid({ KIT_DIR: '/a', QUIB_DIR: '/b', ZED_DIR: '/c' })).toBe('Note: KIT_DIR and QUIB_DIR and ZED_DIR are set to different values. QUIB_DIR and ZED_DIR are not used: take them out, or set them to the same value.')
+    expect(setTwiceSaid({ KIT_PORT: '4411', QUIB_PORT: '4522', QUIB_SERVER: 'http://one.example', ZED_SERVER: 'http://other.example' })).toBe(
+      'Note: QUIB_SERVER and ZED_SERVER are set to different values. ZED_SERVER is not used: take it out, or set it to the same value. ' +
+        'KIT_PORT and QUIB_PORT are set to different values. QUIB_PORT is not used: take it out, or set it to the same value.',
+    )
+    // One value under both names, one name alone, and no variable at all.
+    expect([setTwiceSaid({ KIT_PORT: '4411', QUIB_PORT: '4411' }), setTwiceSaid({ QUIB_PORT: '4522', KIT_DIR: '/a' }), setTwiceSaid({})]).toEqual([undefined, undefined, undefined])
+  })
+
   it('names a variable with every word while the form waits and once it has turned', async () => {
     const names = ['KIT_PORT', 'QUIB_PORT', 'ZED_PORT']
     expect((await variablesOf()).variableNames('PORT')).toEqual(names)
     expect((await variablesOf([])).variableNames('PORT')).toEqual(names)
+  })
+
+  it('says a variable’s name as the declaration writes it: with the newest earlier word while the form waits, with today’s once it has turned', async () => {
+    // One that a person sets, one of the checks, and the one that the server sets for its own launcher.
+    const names = ['DIR', 'ROOM', 'LAUNCHER_NODE_OPTIONS'] as const
+    const waiting = await variablesOf()
+    expect(names.map((name) => waiting.variableWritten(name))).toEqual(['QUIB_DIR', 'QUIB_ROOM', 'QUIB_LAUNCHER_NODE_OPTIONS'])
+    const turned = await variablesOf([])
+    expect(names.map((name) => turned.variableWritten(name))).toEqual(['KIT_DIR', 'KIT_ROOM', 'KIT_LAUNCHER_NODE_OPTIONS'])
   })
 
   it('holds the twelve variables that a person sets, as its types name them, and lets the list not be changed', () => {

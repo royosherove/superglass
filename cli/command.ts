@@ -1,4 +1,5 @@
 import type { ParseArgsOptionsConfig } from 'node:util'
+import { variableWritten } from '../src/api/variables.mjs'
 import { NAME, TECH } from '../src/name.mjs'
 import type { Parsed } from './args'
 import type { ExitCode } from './errors'
@@ -59,13 +60,13 @@ export const DIAGRAM_ARGUMENT = `  <diagram>              a diagram in the works
                          or a file (./checkout${TECH.drawing.written}): anything ending in .json or holding a slash`
 
 export const GLOBAL_HELP = `Everywhere
-  --server <url>         the ${NAME.display} server to talk to (default: ARCH3D_SERVER, else
-                         http://127.0.0.1:4317, or the port ARCH3D_PORT names, when it answers;
+  --server <url>         the ${NAME.display} server to talk to (default: ${variableWritten('SERVER')}, else
+                         http://127.0.0.1:4317, or the port ${variableWritten('PORT')} names, when it answers;
                          else the app "start" started for this folder: its note,
                          .arch3d-started.json, is read in ./diagrams here (or --dir, or
-                         ARCH3D_DIR), then in the workspace "start" uses)
+                         ${variableWritten('DIR')}), then in the workspace "start" uses)
   -d, --dir <folder>     work on this workspace folder directly, without a server (when no server
-                         is running: ARCH3D_DIR, else ./diagrams)
+                         is running: ${variableWritten('DIR')}, else ./diagrams)
   --json                 print the result as JSON
   -h, --help             show this help`
 

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { runMcpServer } from '../../mcp/run'
 import { startServer } from '../../server'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
-import { variableValue } from '../../src/api/variables.mjs'
+import { setTwiceSaid, variableValue, variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { asTyped, flag, number, text } from '../args'
 import type { Parsed } from '../args'
@@ -111,8 +111,8 @@ When ${NAME.withArticle} server is already running on the port and serves the sa
 When the one running serves another folder, nothing is started and it exits with 4, saying how to run both.
 
 Options
-  -d, --dir <folder>     the workspace folder (default: ARCH3D_DIR, else ./diagrams)
-  -p, --port <n>         port to listen on (default: ARCH3D_PORT, else 4317; 0 picks a free one)
+  -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ./diagrams)
+  -p, --port <n>         port to listen on (default: ${variableWritten('PORT')}, else 4317; 0 picks a free one)
   --host <address>       address to listen on (default 127.0.0.1: only this machine)
   --open                 open the app in the default browser once it is up
   --background           start it as a process of its own and return when it answers ("${NAME.command} stop" stops
@@ -121,7 +121,7 @@ Options
   --max-body <MB>        largest request body, in megabytes (default 64)
   --max-files <MB>       how much the workspace's store of files may hold, in megabytes (default 2048)
   --agent-config <file>  harnesses for the agent chat in the app (docs/agent.md; default:
-                         ARCH3D_AGENT_CONFIG, else agent.json in the workspace folder)
+                         ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace folder)
   --json                 print { url, port, workspace, app } as one line of JSON
   -h, --help             show this help
 
@@ -171,6 +171,9 @@ Examples
         }
       }
     }
+    // Where a server is about to start, a variable that is set under two names to different values is said once, by its names alone.
+    const twice = setTwiceSaid(ctx.io.env)
+    if (twice !== undefined) ctx.io.err(twice)
     if (flag(args, 'background')) {
       const outcome = await serveInBackground(ctx, args)
       const url = (outcome.json as { url: string }).url
@@ -233,8 +236,8 @@ it: one entry in the client's configuration is all it takes.
 Options
   --config               print the configuration to paste into an MCP client (.mcp.json) and exit;
                          with --server the configuration names that server
-  -d, --dir <folder>     the workspace folder of the server it starts (default: ARCH3D_DIR, else ./diagrams)
-  --server <url>         use this server, which must be running (default: ARCH3D_SERVER)
+  -d, --dir <folder>     the workspace folder of the server it starts (default: ${variableWritten('DIR')}, else ./diagrams)
+  --server <url>         use this server, which must be running (default: ${variableWritten('SERVER')})
   -p, --port <n>         port of the server it starts (default: 4317 when free, else any free port)
   -h, --help             show this help
 
@@ -332,7 +335,7 @@ const stopCommand: Command = {
   group: 'Running',
   summary: `stop the server that "${NAME.command} start" or "${NAME.command} serve" started`,
   usage: `${NAME.command} stop [--server <url>] [options]`,
-  help: `Stops the ${NAME.display} server on this machine (at --server, else ARCH3D_SERVER, else the usual address, else
+  help: `Stops the ${NAME.display} server on this machine (at --server, else ${variableWritten('SERVER')}, else the usual address, else
 where "${NAME.command} start" noted the app of this folder: see --server below). The diagrams stay where they are, as
 files in its workspace folder. A server that an agent session started for itself (the MCP server does) is
 left alone: it stops with that session.

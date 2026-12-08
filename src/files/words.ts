@@ -1,6 +1,7 @@
 /** Every sentence said of a file a diagram uses, in one place: the page, the server and the command line read them here. */
 
 import { show } from '../api/fields'
+import { variableWritten } from '../api/variables.mjs'
 import { firstFewSaid, nameOnOneLine } from '../drop/words'
 import { NAME } from '../name.mjs'
 import type { FileType } from './kinds'
@@ -38,7 +39,7 @@ const START_THE_SERVER = `${NAME.npx} start, ${IN_THE_FOLDER}`
 
 /** The option of megabytes of the commands that start the server, and the variable that sets the store's bound where no option does. */
 const STORE_OPTION = '--max-files'
-const STORE_VARIABLE = 'ARCH3D_MAX_FILES'
+const STORE_VARIABLE = variableWritten('MAX_FILES')
 
 /**
  * Where a full store gets more room, said to whoever runs the server and as no order to the reader: an agent of

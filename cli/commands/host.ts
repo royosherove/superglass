@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { flag, number, text } from '../args'
 import type { Parsed } from '../args'
@@ -82,7 +83,7 @@ const startCommand: Command = {
   usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [options]`,
   help: `Starts ${NAME.display} on this computer, opens it in your browser and says what works. It is "${NAME.command} serve" with the
 sure choices: the server runs in the background, and your diagrams are kept in ONE folder, whichever folder
-you run this from: --dir, else ARCH3D_DIR, else ${TECH.homeFolder.written} in your home, or the folder
+you run this from: --dir, else ${variableWritten('DIR')}, else ${TECH.homeFolder.written} in your home, or the folder
 of an earlier name where you have one.
 
 Your diagrams of today stay where they are: "${NAME.command} serve" keeps them in ./diagrams of the folder it was run
@@ -101,22 +102,22 @@ one line; it stays after a stop, an old one harms nothing, and it is safe to del
 the usual one (--port), the lines it prints name the address or the port, and the note is how every other
 command that is given no address finds the app when nothing answers on the usual port: "${NAME.command} stop",
 "${NAME.command} doctor", "${NAME.command} status", "${NAME.command} open", "${NAME.command} list" and the rest read it in ./diagrams of the
-folder they are typed in (or --dir, or ARCH3D_DIR), then in the workspace "start" uses.
+folder they are typed in (or --dir, or ${variableWritten('DIR')}), then in the workspace "start" uses.
 
 After that it prints the report of "${NAME.command} doctor". It exits with 0 when the app is there and whole, and
 with 1 when a needed part is missing (the report's line that begins "no" says which).
 
 Options
-  -d, --dir <folder>     the workspace folder (default: ARCH3D_DIR, else ~/${TECH.homeFolder.written},
+  -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ~/${TECH.homeFolder.written},
                          or the folder of an earlier name where you have one)
-  -p, --port <n>         port to listen on (default: ARCH3D_PORT, else 4317; 0 picks a free one)
+  -p, --port <n>         port to listen on (default: ${variableWritten('PORT')}, else 4317; 0 picks a free one)
   --no-open              do not open the browser (--open, the default, opens it)
   --host <address>       address to listen on (default 127.0.0.1: only this computer)
   --app <folder>         the built web app to serve (default: dist/ of this installation)
   --max-body <MB>        largest request body, in megabytes (default 64)
   --max-files <MB>       how much the workspace's store of files may hold, in megabytes (default 2048)
   --agent-config <file>  harnesses for the agent chat in the app (docs/agent.md; default:
-                         ARCH3D_AGENT_CONFIG, else agent.json in the workspace folder)
+                         ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace folder)
   --background           always on: "start" returns as soon as the app answers ("${NAME.command} stop" stops it)
   --json                 print { url, workspace, app, started, opened, report } as JSON, with pid and log
                          where a server was started, ownDiagrams (how many) where the folder has
@@ -226,8 +227,8 @@ agent did not answer.
 
 Options
   --try-agent            ask the agent one short question and say whether it answers
-  --server <url>         the ${NAME.display} server to look at (default: ARCH3D_SERVER, else
-                         http://127.0.0.1:4317, or the port ARCH3D_PORT names; where nothing
+  --server <url>         the ${NAME.display} server to look at (default: ${variableWritten('SERVER')}, else
+                         http://127.0.0.1:4317, or the port ${variableWritten('PORT')} names; where nothing
                          answers there, the app "${NAME.command} start" put on another port)
   --json                 print { url, running, here, checks, reach, exit } as JSON: the same facts
   -h, --help             show this help

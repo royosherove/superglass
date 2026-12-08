@@ -258,14 +258,14 @@ describe('"serve" where a server of an agent session answers', () => {
     const served = path.join(root, 'of-a-session')
     const [todays, earlier] = variableNames('DIR')
     await serving(served, async (_server, env) => {
-      /** What "serve" answers with these variables beside the server's port, or its refusal. */
+      /** What "serve" answers with these variables beside the server's port, with what it said on standard error, or its refusal. */
       const answered = async (folders: NodeJS.ProcessEnv): Promise<unknown> => {
         const ran = await arch3d(root, ['serve', '--background', '--json'], { env: { ...env, ...folders } })
-        return ran.code === EXIT.ok ? ran.json() : ran.err
+        return ran.code === EXIT.ok ? { ...ran.json(), said: ran.err } : ran.err
       }
-      // The same folder: the server that is there is the one, and nothing is started.
-      expect(await answered({ [earlier]: served })).toMatchObject({ started: false, workspace: served })
-      expect(await answered({ [todays]: served, [earlier]: path.join(root, 'another') })).toMatchObject({ started: false, workspace: served })
+      // The same folder: the server that is there is the one, nothing is started, and nothing is said of two names.
+      expect(await answered({ [earlier]: served })).toMatchObject({ started: false, workspace: served, said: '' })
+      expect(await answered({ [todays]: served, [earlier]: path.join(root, 'another') })).toMatchObject({ started: false, workspace: served, said: '' })
     }, 'mcp')
   })
 })

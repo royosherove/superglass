@@ -5,7 +5,7 @@ import { createFromOps, describeCheck, describeDocument, readCheckAsked, summari
 import type { DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
 import { idToCopy, show, showBare } from '../../src/api/fields'
 import { runningAt } from '../../src/api/runningAt.mjs'
-import { variableValue } from '../../src/api/variables.mjs'
+import { variableValue, variableWritten } from '../../src/api/variables.mjs'
 import { fileNameParts } from '../../src/model/fileEnds'
 import { cutTo } from '../../src/model/line'
 import { cleanText, LIMITS, serializeDocument } from '../../src/model/validate'
@@ -316,7 +316,7 @@ Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
-  --print                print the address only; do not open a browser (also: ARCH3D_NO_BROWSER=1)
+  --print                print the address only; do not open a browser (also: ${variableWritten('NO_BROWSER')}=1)
   --view <2d|3d>         open in the 2D or the 3D view
 
 ${GLOBAL_HELP}
@@ -460,7 +460,7 @@ export const statusCommand: Command = {
   group: 'Running',
   summary: 'say whether a server is running, and where',
   usage: `${NAME.command} status [options]`,
-  help: `Says whether ${NAME.withArticle} server is answering (at --server, else ARCH3D_SERVER, else the usual address, else
+  help: `Says whether ${NAME.withArticle} server is answering (at --server, else ${variableWritten('SERVER')}, else the usual address, else
 where "${NAME.command} start" noted the app of this folder: see --server below), which folder it serves and whether the
 web app is built. Exits with 0 when one is, 5 when none is.
 

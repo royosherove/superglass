@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME } from '../../src/name.mjs'
 
 /**
@@ -208,7 +209,7 @@ export function becomesProgram(node: NodeIs, launcher: string): boolean {
  * `--require ./x.js` there would have it load a file of that folder before it has asked where it stands. So
  * the launcher's own `node` is started without the variable, and the program it becomes gets it back.
  */
-export const NODE_OPTIONS_CARRIED = 'ARCH3D_LAUNCHER_NODE_OPTIONS'
+export const NODE_OPTIONS_CARRIED = variableWritten('LAUNCHER_NODE_OPTIONS')
 
 /** An environment with the variable `from` under the name `to`, in its own place among the others; what stood under `to` is not in it. */
 const renamed = (environment: NodeJS.ProcessEnv, from: string, to: string): NodeJS.ProcessEnv =>

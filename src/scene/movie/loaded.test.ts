@@ -21,7 +21,8 @@ describe.each(['src/scene/movie/path.ts', 'src/scene/movie/views.ts', 'src/expor
     const runtime = ['src/factory/runStore.ts', 'src/factory/stage.ts', 'src/factory/playback.ts', 'src/scene/bridge.ts']
     expect(loaded.files.filter((file) => page.some((folder) => file.startsWith(folder)) || runtime.includes(file) || file.endsWith('.tsx'))).toEqual([])
     expect(loaded.files.filter((file) => file.startsWith('src/export/') && file !== entry)).toEqual([])
-    // Of what is no TypeScript, the declared name alone: plain JavaScript that imports nothing.
-    expect([...loaded.others.keys()].filter((file) => file !== 'src/name.mjs')).toEqual([])
+    // Of what is no TypeScript: the declared name, which imports nothing, and the reader of the variables' names, which
+    // imports the declared name alone and reads no environment by itself (a sentence of a file's size asks it for a name).
+    expect([...loaded.others.keys()].filter((file) => file !== 'src/name.mjs' && file !== 'src/api/variables.mjs')).toEqual([])
   })
 })

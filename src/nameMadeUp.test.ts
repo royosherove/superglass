@@ -133,7 +133,7 @@ async function commandLineSays(notYet: readonly string[]) {
   }
   const top = topHelp()
   const helps = new Map(COMMANDS.map((command) => [command.name, commandHelp(command)]))
-  return { ending: tech.drawing.written, top, refusal, show: helps.get('show') ?? '', texts: [top, refusal, ...helps.values()] }
+  return { ending: tech.drawing.written, head: tech.variable.written, top, refusal, show: helps.get('show') ?? '', texts: [top, refusal, ...helps.values()] }
 }
 
 describe('made-up technical words in the declaration’s place', () => {
@@ -154,5 +154,18 @@ describe('made-up technical words in the declaration’s place', () => {
     expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.ending, turned.ending)))
     // The server's own program starts a server where it is loaded, so its help is held by the text of its file.
     expect(linesWith(TECH.drawing.read, [readFileSync(new URL('../server/main.ts', import.meta.url), 'utf8')])).toEqual([])
+  })
+
+  it('the helps of the command line say a variable’s name as the declaration writes it: with the earlier word while the form waits, with today’s once it has turned, and no other letter turns with it; the helps of the server’s own program and of the MCP process’s type none', async () => {
+    const waiting = await commandLineSays(['variable'])
+    const turned = await commandLineSays([])
+    // A text that types a name by its letters says that name under any declaration.
+    expect(linesWith(TECH.variable.read, [...waiting.texts, ...turned.texts])).toEqual([])
+    expect(waiting.top).toContain(`${waiting.head}SERVER`)
+    expect(linesWith([turned.head], waiting.texts)).toEqual([])
+    expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.head, turned.head)))
+    // Each of the two programs starts where it is loaded, so its help is held by the text of its file.
+    const programs = ['../server/main.ts', '../mcp/main.ts'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
+    expect(linesWith(TECH.variable.read, programs)).toEqual([])
   })
 })
