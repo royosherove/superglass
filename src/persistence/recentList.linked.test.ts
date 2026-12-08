@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { sentHeader } from '../api/wire.mjs'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { openDiagramOfWorkspace } from '../remote/openDiagram'
@@ -97,7 +98,7 @@ function workspace(diagrams: Record<string, ArchDocument>) {
     saves.set(place, revision(place))
     server.written.push(place)
     // The tab that follows the diagram is told of every save and of who made it, its own saves too.
-    if (Stream.open?.place === place) Stream.open.carry('change', { kind: 'updated', revision: revision(place), by: headers['X-Arch3D-Client'] })
+    if (Stream.open?.place === place) Stream.open.carry('change', { kind: 'updated', revision: revision(place), by: String(sentHeader(headers, 'client')) })
     return answer({ revision: revision(place) })
   })
   return server

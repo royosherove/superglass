@@ -58,7 +58,6 @@ server/agent/index.ts	kept: the MCP server's key	servers = { arch3d: { ...(fill
 server/agent/streams.ts	kept: the MCP server's key	const arch3d = servers.f
 server/agent/streams.ts	kept: the MCP server's key	if (arch3d && arch3d.s
 server/agent/streams.ts	kept: the MCP server's key	r.name === 'arch3d')
-server/app.ts	kept: the health's name	rue, name: 'arch3d', api: API_
 server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
 skills/arch3d/SKILL.md	kept: the MCP server's key	ervers": { "arch3d": { "comman
 skills/arch3d/SKILL.md	kept: the skill's name	name: arch3d

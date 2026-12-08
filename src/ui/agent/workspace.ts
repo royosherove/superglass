@@ -1,3 +1,4 @@
+import { headersSaying } from '../../api/wire.mjs'
 import { flattenToRoot } from '../../model/diagrams'
 import { serializeDocument } from '../../model/validate'
 import { NAME } from '../../name.mjs'
@@ -41,7 +42,7 @@ export async function saveToWorkspace(): Promise<string> {
   try {
     response = await fetch('/api/diagrams', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': 'browser' },
+      headers: { 'Content-Type': 'application/json', ...headersSaying({ client: 'browser' }) },
       // The whole document, inner diagrams included, whichever of them is open right now.
       body: serializeDocument(flattenToRoot(doc), { compact: true }),
     })

@@ -33,7 +33,7 @@ import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { MAX_UI_ACTIONS, addedViewPlays, addedViewRefused, isAddedViewId, personNowSees } from '../src/api/view'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
-import { sentHeader } from '../src/api/wire.mjs'
+import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
 import { hasLoad } from '../src/model/factory'
 import { isMark } from '../src/model/formatMarks'
 import { NAME } from '../src/name.mjs'
@@ -358,7 +358,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // When each half was built, so that a stale one can be told from the other: pictures are drawn by the web
       // app, everything else by this server.
       const builds = { built: await modified(fileURLToPath(import.meta.url)), appBuilt: appBuilt ? await modified(path.join(appDir, 'index.html')) : null }
-      return send(res, 200, { ok: true, name: 'arch3d', api: API_VERSION, workspace: workspace.dir, diagrams: diagrams.length, app: appBuilt, pid: process.pid, ...builds, ...owner })
+      return send(res, 200, { ok: true, name: healthNameWritten(), api: API_VERSION, workspace: workspace.dir, diagrams: diagrams.length, app: appBuilt, pid: process.pid, ...builds, ...owner })
     }
     if (first === 'catalogue' && parts.length === 1) {
       allow('GET')
@@ -423,7 +423,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         'Content-Length': Buffer.byteLength(text),
         'Cache-Control': 'no-store',
         ETag: `"${stored.revision}"`,
-        'X-Arch3D-Revision': String(stored.revision),
+        ...headersSaying({ revision: String(stored.revision) }),
       })
       res.end(text)
       return
@@ -523,10 +523,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         'Content-Length': file.bytes.byteLength,
         'Content-Disposition': contentDisposition(file.filename),
         'Cache-Control': 'no-store',
-        'X-Arch3D-Revision': String(stored.revision),
-        'X-Arch3D-Renderer': file.renderer,
         // A file's name may hold letters a header cannot: the sentence travels percent-encoded.
-        ...(file.said === undefined ? {} : { 'X-Arch3D-Said': encodeURIComponent(file.said) }),
+        ...headersSaying({ revision: String(stored.revision), renderer: file.renderer, ...(file.said === undefined ? {} : { said: encodeURIComponent(file.said) }) }),
       })
       res.end(file.bytes)
       return
@@ -718,12 +716,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (!LOCAL_ORIGIN.test(origin)) throw new HttpError(403, `Requests from ${origin} are not allowed: this API is for pages and programs on this machine.`)
         res.setHeader('Access-Control-Allow-Origin', origin)
         res.setHeader('Vary', 'Origin')
-        res.setHeader('Access-Control-Expose-Headers', 'ETag, Content-Disposition, Location, X-Arch3D-Revision, X-Arch3D-Renderer, X-Arch3D-Said')
+        res.setHeader('Access-Control-Expose-Headers', ['ETag', 'Content-Disposition', 'Location', ...headerNames('revision', 'renderer', 'said')].join(', '))
       }
       if (req.method === 'OPTIONS') {
         res.writeHead(204, {
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, If-Match, X-Arch3D-Client',
+          'Access-Control-Allow-Headers': ['Content-Type', 'If-Match', ...headerNames('client')].join(', '),
           'Access-Control-Max-Age': '600',
         })
         res.end()

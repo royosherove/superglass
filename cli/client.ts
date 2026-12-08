@@ -6,7 +6,7 @@ import { show } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
 import type { ViewReport } from '../src/api/view'
 import { variableValue, variableWritten } from '../src/api/variables.mjs'
-import { isHealthName, sentHeader } from '../src/api/wire.mjs'
+import { headersSaying, isHealthName, sentHeader } from '../src/api/wire.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { NAME } from '../src/name.mjs'
 import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
@@ -249,7 +249,7 @@ export class ArchClient {
   private send(method: string, pathname: string, options: CallOptions = {}): Promise<Answer> {
     const target = new URL(this.url + pathname)
     const payload = options.bytes ?? (options.body === undefined ? undefined : Buffer.from(JSON.stringify(options.body), 'utf8'))
-    const headers: Record<string, string | number> = { Accept: 'application/json', 'X-Arch3D-Client': this.label, ...options.headers }
+    const headers: Record<string, string | number> = { Accept: 'application/json', ...headersSaying({ client: this.label }), ...options.headers }
     if (payload) {
       headers['Content-Type'] = options.bytes ? 'application/octet-stream' : 'application/json'
       headers['Content-Length'] = payload.length

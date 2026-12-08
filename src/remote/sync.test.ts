@@ -25,7 +25,7 @@ import { flattenToRoot } from '../model/diagrams'
 import { fileNamesRead } from '../model/fileEnds'
 import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
-import { NAME } from '../name.mjs'
+import { NAME, TECH } from '../name.mjs'
 import { AT_REVIEWER } from '../factory/bottleneck/testkit'
 import { summarize } from '../factory/engine'
 import { openScenario, useRun } from '../factory/runStore'
@@ -75,6 +75,8 @@ interface FakeServer {
   slow: (ms: number) => void
   /** The revision each save named as the one it was made on (`If-Match`), in order. */
   madeOn: string[]
+  /** Who each save said it is from, in the header of each word that is read, today's first: in order. */
+  saidBy: string[][]
 }
 
 /** A stand-in for the Superglass server that holds one diagram, "checkout", and remembers what was saved to it. */
@@ -88,6 +90,7 @@ function fakeServer(doc: ArchDocument): FakeServer {
   let reached = true
   let delay = 0
   const madeOn: string[] = []
+  const saidBy: string[][] = []
   const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
   Stream.open = []
   vi.stubGlobal('EventSource', Stream)
@@ -103,7 +106,9 @@ function fakeServer(doc: ArchDocument): FakeServer {
         return refusedWith === null ? new Response(null, { status: refused }) : answer({ error: refusedWith }, refused)
       }
       const body = String(init?.body)
-      madeOn.push(((init?.headers ?? {}) as Record<string, string>)['If-Match'])
+      const headers = (init?.headers ?? {}) as Record<string, string>
+      madeOn.push(headers['If-Match'])
+      saidBy.push(TECH.header.read.map((head) => headers[`${head}client`]))
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
       saved.push(body)
       revision += 1
@@ -136,6 +141,7 @@ function fakeServer(doc: ArchDocument): FakeServer {
       delay = ms
     },
     madeOn,
+    saidBy,
   }
 }
 
@@ -210,6 +216,18 @@ describe('a tab linked to a workspace diagram', () => {
     expect(server.saved).toHaveLength(1)
     expect((JSON.parse(server.saved[0]) as { name: string }).name).toBe('Checkout, second draft')
     expect(useRemote.getState().state).toBe('saved')
+  })
+
+  it('a save says the tab’s name in the header of every word', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+
+    useDoc.getState().renameDocument('Checkout, second draft')
+    await vi.advanceTimersByTimeAsync(2000)
+
+    const name = server.saidBy[0]?.[0]
+    expect(name).toEqual(expect.stringMatching(/\S/))
+    expect(server.saidBy).toEqual([TECH.header.read.map(() => name)])
   })
 
   it('lets go of the file when a new diagram is started, also while the diagram inside a shape is open', async () => {

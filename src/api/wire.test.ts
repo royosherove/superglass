@@ -95,3 +95,52 @@ describe('a form that waits, and one that has turned', () => {
     expect(['kit-server', 'quib-server', 'zed-server'].map((mark) => pageIsMarked(pageWith(mark), 'server'))).toEqual([true, true, true])
   })
 })
+
+describe('what the server and a caller write', () => {
+  it('says a thing in the header of every word, today’s first, each with the same value: who asks, and the three of an answer', async () => {
+    const { headersSaying, headerNames } = await wireOf()
+    expect(Object.entries(headersSaying({ client: 'cli' }))).toEqual([
+      ['x-kit-client', 'cli'],
+      ['x-quib-client', 'cli'],
+      ['x-zed-client', 'cli'],
+    ])
+    const answer = headersSaying({ revision: '7', renderer: 'node', said: 'One%20picture' })
+    expect(Object.entries(answer)).toEqual([
+      ['x-kit-revision', '7'],
+      ['x-quib-revision', '7'],
+      ['x-zed-revision', '7'],
+      ['x-kit-renderer', 'node'],
+      ['x-quib-renderer', 'node'],
+      ['x-zed-renderer', 'node'],
+      ['x-kit-said', 'One%20picture'],
+      ['x-quib-said', 'One%20picture'],
+      ['x-zed-said', 'One%20picture'],
+    ])
+    expect(headersSaying({})).toEqual({})
+    expect(headerNames('revision', 'renderer', 'said')).toEqual(Object.keys(answer))
+    expect(headerNames()).toEqual([])
+  })
+
+  it('names a mark of the page under every word, today’s first', async () => {
+    const { pageMarkNames } = await wireOf()
+    expect((['server', 'extensions', 'packs'] as const).map((mark) => pageMarkNames(mark))).toEqual([
+      ['kit-server', 'quib-server', 'zed-server'],
+      ['kit-extensions', 'quib-extensions', 'zed-extensions'],
+      ['kit-packs', 'quib-packs', 'zed-packs'],
+    ])
+  })
+
+  it('writes the earlier word as the health’s name while its form waits, and today’s once it has turned', async () => {
+    expect((await wireOf()).healthNameWritten()).toBe('quib')
+    expect((await wireOf([])).healthNameWritten()).toBe('kit')
+  })
+
+  it('what a maker writes the reader reads, while a form waits and once it has turned', async () => {
+    for (const notYet of [WAITING, []]) {
+      const { headersSaying, sentHeader, healthNameWritten, isHealthName, pageMarkNames, pageIsMarked } = await wireOf(notYet)
+      expect(sentHeader(headersSaying({ client: 'a script' }), 'client')).toBe('a script')
+      expect(isHealthName(healthNameWritten())).toBe(true)
+      expect(pageMarkNames('packs').map((name) => pageIsMarked(pageWith(name), 'packs'))).toEqual([true, true, true])
+    }
+  })
+})

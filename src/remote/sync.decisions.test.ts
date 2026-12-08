@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
 import type { Op } from '../api/ops'
+import { sentHeader } from '../api/wire.mjs'
 import { addDecision, decisionsOf, HIGHEST_NUMBER, tagOf, takesNoneSays } from '../model/decisions'
 import { createDocument } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
@@ -83,7 +84,7 @@ function workspace(first: ArchDocument): Workspace {
     else {
       lands(built.doc)
       save.answer = { changed: true, warnings: built.warnings }
-      tell(headers['X-Arch3D-Client'])
+      tell(String(sentHeader(headers, 'client')))
     }
     return answer({ revision, ...save.answer })
   })

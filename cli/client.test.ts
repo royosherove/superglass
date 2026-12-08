@@ -48,3 +48,17 @@ describe('the answer to an export', () => {
     }
   })
 })
+
+describe('who the client says it is', () => {
+  it('says who asks in the header of every word: the command line’s own name, and a label that it was given', async () => {
+    const asked: IncomingMessage['headers'][] = []
+    const address = await answering((req, res) => {
+      asked.push(req.headers)
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}')
+    })
+    await new ArchClient(address).ask()
+    await new ArchClient(address, 'mcp').ask()
+    const underEachWord = (label: string): string[] => TECH.header.read.map(() => label)
+    expect(asked.map((headers) => TECH.header.read.map((head) => headers[`${head}client`]))).toEqual([underEachWord('cli'), underEachWord('mcp')])
+  })
+})

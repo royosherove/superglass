@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { sentHeader } from '../api/wire.mjs'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { recentRows } from '../persistence/recentList'
@@ -125,7 +126,7 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
     server.written.push(place)
     // The tab that follows the diagram hears of every save, its own too, as the server's stream tells it.
     const read = server.reader(String(init?.body))
-    return answer({ revision: write(place, read.doc, headers['X-Arch3D-Client']), warnings: read.warnings })
+    return answer({ revision: write(place, read.doc, String(sentHeader(headers, 'client'))), warnings: read.warnings })
   })
   return server
 }

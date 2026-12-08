@@ -1,3 +1,4 @@
+import { headersSaying } from '../../api/wire.mjs'
 import type { HearingAbout } from '../../voice/about'
 import type { Heard, HearingServer } from '../../voice/throughServer'
 
@@ -23,7 +24,7 @@ export async function aboutHearing(): Promise<HearingAbout | null> {
 async function hear(wav: Uint8Array, name: string): Promise<Heard> {
   let response: Response
   try {
-    response = await fetch('/api/voice/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav', 'X-Arch3D-Client': name }, body: new Blob([new Uint8Array(wav)]) })
+    response = await fetch('/api/voice/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...headersSaying({ client: name }) }, body: new Blob([new Uint8Array(wav)]) })
   } catch {
     return 'nothing-answers'
   }

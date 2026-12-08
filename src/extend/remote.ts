@@ -1,4 +1,5 @@
 import { AGENT_LABEL } from '../api/agentLabel.mjs'
+import { headersSaying } from '../api/wire.mjs'
 import { isRecord, parseExtension } from './format'
 import type { Extension, ParsedExtension } from './format'
 import type { Known, TakenOut } from './known'
@@ -209,7 +210,7 @@ export class WorkspaceShelf {
       const response = await fetch(address, {
         method,
         cache: 'no-store',
-        headers: { 'X-Arch3D-Client': by === 'agent' ? AGENT_LABEL : this.label, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { ...headersSaying({ client: by === 'agent' ? AGENT_LABEL : this.label }), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       })
       return { status: response.status, body: (await response.json()) as unknown }

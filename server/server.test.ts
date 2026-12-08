@@ -402,6 +402,16 @@ describe('POST /api/diagrams/:id/export', () => {
     return { status: response.status, headers: response.headers, bytes: new Uint8Array(await response.arrayBuffer()) }
   }
 
+  it('answers an export with its renderer and its revision, and the outline with its revision, in the header of every word', async () => {
+    const outline = await call('GET', '/api/diagrams/agent-flow/outline')
+    const revision = /^"(\d+)"$/.exec(outline.headers.get('etag') ?? '')?.[1]
+    expect(revision).toBeDefined()
+    expect(TECH.header.read.map((head) => outline.headers.get(`${head}revision`))).toEqual(TECH.header.read.map(() => revision))
+    const { headers } = await exported('agent-flow', { format: 'svg' })
+    expect(TECH.header.read.map((head) => headers.get(`${head}renderer`))).toEqual(TECH.header.read.map(() => 'node'))
+    expect(TECH.header.read.map((head) => headers.get(`${head}revision`))).toEqual(TECH.header.read.map(() => revision))
+  })
+
   it('renders SVG in Node, with the labels and the font inside', async () => {
     const { status, headers, bytes } = await exported('agent-flow', { format: 'svg' })
     expect(status).toBe(200)
@@ -466,7 +476,8 @@ describe('the web app', () => {
       expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8')
       expect(response.headers.get('cache-control')).toBe('no-cache')
       // The page is marked, so the app knows a server is behind it, that it keeps extensions and that it reads packs, without asking.
-      expect(await response.text()).toBe('<!doctype html><html><head><meta name="arch3d-server" content="1"><meta name="arch3d-extensions" content="1"><meta name="arch3d-packs" content="1"><title>Superglass test app</title></head><body></body></html>')
+      const marks = ['server', 'extensions', 'packs'].flatMap((mark) => TECH.pageMark.read.map((head) => `<meta name="${head}${mark}" content="1">`))
+      expect(await response.text()).toBe(`<!doctype html><html><head>${marks.join('')}<title>Superglass test app</title></head><body></body></html>`)
     }
     const head = await fetch(base, { method: 'HEAD' })
     expect(head.status).toBe(200)
@@ -541,6 +552,15 @@ describe('errors and limits', () => {
     } finally {
       await started.close()
     }
+  })
+
+  it('lets a page of this machine say who asks, and read what an answer says of itself, in the header of every word', async () => {
+    const listed = (answer: Answer, header: string): string[] => (answer.headers.get(header) ?? '').toLowerCase().split(', ')
+    const preflight = await call('OPTIONS', '/api/diagrams/x', undefined, { Origin: 'http://127.0.0.1:5173', 'Access-Control-Request-Method': 'PUT' })
+    expect(listed(preflight, 'access-control-allow-headers')).toEqual(expect.arrayContaining(TECH.header.read.map((head) => `${head}client`)))
+    const local = await call('GET', '/api/health', undefined, { Origin: 'http://localhost:5173' })
+    const ofAnAnswer = TECH.header.read.flatMap((head) => ['revision', 'renderer', 'said'].map((name) => `${head}${name}`))
+    expect(listed(local, 'access-control-expose-headers')).toEqual(expect.arrayContaining(ofAnAnswer))
   })
 
   it('allows pages on this machine to call it, and no others', async () => {

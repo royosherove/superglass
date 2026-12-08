@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
+import { headersSaying } from '../api/wire.mjs'
 import { tooManyPixels } from '../art/drawnSize'
 import { HEAD_BYTES } from '../art/photoSize'
 import { bytesOfPayload, dataUrl, payloadOf } from '../files/base64'
@@ -85,7 +86,7 @@ async function storeOnServer(blob: Blob, name: string, called: string): Promise<
   try {
     const response = await fetch(`${ADDRESS}?name=${encodeURIComponent(name)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', 'X-Arch3D-Client': clientId },
+      headers: { 'Content-Type': 'application/octet-stream', ...headersSaying({ client: clientId }) },
       body: blob,
     })
     const answer: unknown = await response.json()
@@ -128,7 +129,7 @@ export async function storeFile(blob: Blob, name: string, called = name): Promis
 async function answerFor(hash: string): Promise<Response | null> {
   if (!useRemote.getState().connected) return null
   try {
-    const response = await fetch(`${ADDRESS}/${hash}`, { headers: { 'X-Arch3D-Client': clientId } })
+    const response = await fetch(`${ADDRESS}/${hash}`, { headers: headersSaying({ client: clientId }) })
     return response.ok ? response : null
   } catch {
     return null

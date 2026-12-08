@@ -1,4 +1,4 @@
-import { pageIsMarked } from '../api/wire.mjs'
+import { headersSaying, pageIsMarked } from '../api/wire.mjs'
 import type { StreamNews } from './shelf'
 
 /**
@@ -32,7 +32,7 @@ export function workspaceLabel(): string | null {
  */
 export async function askWorkspace(as: string): Promise<unknown> {
   try {
-    const response = await fetch(SHELF_ADDRESS, { cache: 'no-store', headers: { 'X-Arch3D-Client': as } })
+    const response = await fetch(SHELF_ADDRESS, { cache: 'no-store', headers: headersSaying({ client: as }) })
     if (!response.ok) return null
     const listing: unknown = await response.json()
     label = as

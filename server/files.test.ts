@@ -6,6 +6,7 @@ import type { FileCard } from '../src/files/card'
 import { FILE_LIMITS } from '../src/files/limits'
 import { sha256 } from '../src/files/sha256'
 import { fileWords } from '../src/files/words'
+import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { DOWNLOAD_ONLY, storedPath } from './files'
@@ -258,15 +259,20 @@ describe('an export made by the server', () => {
     expect(svg).toContain(SMALL)
   })
 
-  /** What the export's answer says beside its file, of a diagram a case above made. */
-  async function saidOf(id: string): Promise<string | null> {
+  /** What the export's answer says beside its file, of a diagram a case above made: as this header carries it. */
+  async function saidOf(id: string, header = 'X-Arch3D-Said'): Promise<string | null> {
     const response = await fetch(`${base}/api/diagrams/${id}/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'svg' }) })
-    const said = response.headers.get('X-Arch3D-Said')
+    const said = response.headers.get(header)
     return said === null ? null : decodeURIComponent(said)
   }
 
   it('names the file that is not in the store in its answer, and says its small picture was used', async () => {
     expect(await saidOf('not-here')).toBe('1 file is not here: "gone.png". Its small picture was used.')
+  })
+
+  it('says what it says beside an export’s file in the header of every word', async () => {
+    const said = await Promise.all(TECH.header.read.map((head) => saidOf('not-here', `${head}said`)))
+    expect(said).toEqual(TECH.header.read.map(() => '1 file is not here: "gone.png". Its small picture was used.'))
   })
 
   it('says nothing beside the file where every picture is here', async () => {

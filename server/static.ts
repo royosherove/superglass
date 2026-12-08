@@ -2,6 +2,8 @@ import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
+import { pageMarkNames } from '../src/api/wire.mjs'
+import type { PageMark } from '../src/api/wire.mjs'
 import { NAME } from '../src/name.mjs'
 import { POLICY_HEADERS } from './pagePolicy'
 
@@ -9,26 +11,31 @@ import { POLICY_HEADERS } from './pagePolicy'
  * Serves the built web app (the `dist/` folder) so that one address gives people the app and agents the API.
  * Any path that is not a file falls back to `index.html`, which is how `/?doc=<id>` opens a workspace diagram.
  *
- * The page is marked on its way out (`<meta name="arch3d-server">`), which is how the app knows there is a
+ * The page is marked on its way out (`SERVER_MARK`), which is how the app knows there is a
  * server behind it without having to ask: on plain static hosting it then makes no request at all. A second
  * mark says what this server has that an older one has not (`EXTENSIONS_MARK`), and a third (`PACKS_MARK`).
+ * Each mark is laid once for every technical word that is read, so that an app that was built earlier finds
+ * the one it knows.
  *
  * Every page and every file goes out with the page's policy (pagePolicy.ts).
  */
 
+/** A mark as the page carries it: one `meta` for each word, today's first. */
+const markOf = (mark: PageMark): string => pageMarkNames(mark).map((name) => `<meta name="${name}" content="1">`).join('')
+
 /** Read by src/remote/sync.ts. */
-export const SERVER_MARK = '<meta name="arch3d-server" content="1">'
+export const SERVER_MARK = markOf('server')
 /**
  * Read by src/extend/workspace.ts: this server keeps a shelf of extensions (`/api/extensions`), so the app may
  * ask it. Under a server that is older than the app the mark is not there, and the app asks nothing.
  */
-const EXTENSIONS_MARK = '<meta name="arch3d-extensions" content="1">'
+const EXTENSIONS_MARK = markOf('extensions')
 
 /**
  * Read by whatever of the app shows packs: this server reads the workspace's folder `packs/` (`/api/packs`).
  * Under a server that is older than the app the mark is not there, and the app asks nothing.
  */
-const PACKS_MARK = '<meta name="arch3d-packs" content="1">'
+const PACKS_MARK = markOf('packs')
 
 const MARKS = `${SERVER_MARK}${EXTENSIONS_MARK}${PACKS_MARK}`
 

@@ -1,6 +1,6 @@
 import { DID, HELD_PRESENTING } from '../api/view'
 import type { ViewAnswer } from '../api/view'
-import { isHealthName, pageIsMarked } from '../api/wire.mjs'
+import { headersSaying, isHealthName, pageIsMarked } from '../api/wire.mjs'
 import { untoast } from '../commands/context'
 import { workspaceNews } from '../extend/workspace'
 import { tagOf, takesNoneSays } from '../model/decisions'
@@ -619,7 +619,7 @@ class Session {
       const body = JSON.stringify({ view: currentViewState() })
       if (body === this.reported) return
       this.reported = body
-      fetch(address(this.id, '/ui'), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': clientId }, body }).catch(() => {
+      fetch(address(this.id, '/ui'), { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headersSaying({ client: clientId }) }, body }).catch(() => {
         // The view is told again the next time it changes; an agent that asks meanwhile gets the last one.
         this.reported = ''
       })
@@ -634,7 +634,7 @@ class Session {
     if (request === undefined) return
     const view = currentViewState()
     this.reported = JSON.stringify({ view })
-    fetch(address(this.id, '/ui'), { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': clientId }, body: JSON.stringify({ view, request, ...said }) }).catch(() => {
+    fetch(address(this.id, '/ui'), { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headersSaying({ client: clientId }) }, body: JSON.stringify({ view, request, ...said }) }).catch(() => {
       this.reported = ''
     })
   }
@@ -928,7 +928,7 @@ class Session {
       if (last === this.synced) return
       const response = await fetch(address(this.id), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, 'X-Arch3D-Client': this.name },
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) },
         body,
         // The page may be on its way out as well (a link followed); see `save`.
         keepalive: Object.keys(last.nodes).length < 50,
@@ -978,7 +978,7 @@ class Session {
     try {
       const response = await fetch(address(this.id), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, 'X-Arch3D-Client': this.name },
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${this.revision}"`, ...headersSaying({ client: this.name }) },
         body: serializeDocument(flattenToRoot(doc), { compact: true }),
         // Lets a small diagram finish saving while the tab closes; browsers refuse large bodies this way.
         keepalive: leaving && doc !== this.synced && Object.keys(doc.nodes).length < 50,
