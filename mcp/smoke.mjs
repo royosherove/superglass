@@ -18,11 +18,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { variableValue } from '../src/api/variables.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const named = variableValue(process.env, 'SMOKE_BUNDLE')
 // The built command line. ARCH3D_SMOKE_BUNDLE names another build of it (a cli.js made with
 // `vite build --config server/vite.config.ts --outDir <folder>`), to try a change without rebuilding dist-server/.
-const bundle = process.env.ARCH3D_SMOKE_BUNDLE ? path.resolve(process.env.ARCH3D_SMOKE_BUNDLE) : null
+const bundle = named ? path.resolve(named) : null
 const bin = bundle ?? path.join(root, 'cli', 'bin.js')
 const keep = process.argv.includes('--keep')
 

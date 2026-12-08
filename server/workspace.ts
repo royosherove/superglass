@@ -187,6 +187,24 @@ export function refuseLyingTwice(dir: string, id: string): void {
   if (lying.length > 1) throw new WorkspaceError('unreadable', liesTwice(id, lying))
 }
 
+/** What is said of a path at which a new file would be an id's second one: the file that is there, and the two ways on. */
+const secondFile = (id: string, there: string): string =>
+  `${showId(id)} already has a file in the workspace, ${fileSaid(id, there)}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${fileSaid(id, there)}, which replaces what that file holds.`
+
+/**
+ * Refuses a path at which a new file would be an id's second one in a workspace's folder: for a door that writes
+ * an export where its caller says, asked before anything is written. A path that names a file that is there, a
+ * path in another folder and a name that the workspace does not list are let through.
+ * @throws WorkspaceError `exists`
+ */
+export function refuseSecondFile(dir: string, file: string): void {
+  const target = path.resolve(file)
+  const id = idOfFile(path.basename(target))
+  if (path.dirname(target) !== path.resolve(dir) || id === undefined || !isSafeName(id) || existsSync(target)) return
+  const [there] = lyingIn(dir, id)
+  if (there !== undefined) throw new WorkspaceError('exists', secondFile(id, there))
+}
+
 export class Workspace {
   readonly dir: string
   private readonly entries = new Map<string, Entry>()

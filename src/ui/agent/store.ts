@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import type { StoreApi } from 'zustand/vanilla'
 import { PICTURES_A_MESSAGE } from '../../api/chatPictures.mjs'
 import { suggestedIn } from '../../api/suggestedWords'
-import { IN_THE_ARCH3D_FOLDER } from '../../files/words'
+import { IN_THE_FOLDER } from '../../files/words'
 import { NAME } from '../../name.mjs'
 import { AgentApiError } from '../../remote/agent'
 import type { AgentChatRecord, AgentClient, AgentHarness, AgentOption, AgentUiContext } from '../../remote/agent'
@@ -306,7 +306,7 @@ export const LOOK_AGAIN_MS = 30_000
 export const LOOK_LOST_MS = 3000
 
 const STILL_BUSY = 'The agent is still working on an earlier message in this chat. Wait for it to finish, or stop it.'
-export const SERVER_GONE = `The local ${NAME.display} server stopped answering. Start it again with "${SERVE_COMMAND}" ${IN_THE_ARCH3D_FOLDER}, then try again.`
+export const SERVER_GONE = `The local ${NAME.display} server stopped answering. Start it again with "${SERVE_COMMAND}" ${IN_THE_FOLDER}, then try again.`
 const SERVER_RESTARTED = `The local ${NAME.display} server was started again, and the agent stopped with it. What it had changed by then stays.`
 
 function words(error: unknown, fallback: string): string {

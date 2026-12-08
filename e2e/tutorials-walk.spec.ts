@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { sayCounts, startTutorialsApp, TUTORIALS_THEMES, walkTutorials } from '../scripts/walk-tutorials.mjs'
+import { variableValue } from '../src/api/variables.mjs'
 
 /**
  * The walk of the tutorials: every task of every tutorial in the list, carried out by real keys as the card says
@@ -30,8 +31,9 @@ test.afterAll(async () => {
   await app?.close()
 })
 
+const steps = variableValue(process.env, 'TUTORIALS_ONLY')
 // Everything, unless ARCH3D_TUTORIALS_ONLY names tutorials and steps as `--only` does, for a quick look at one.
-const only = process.env.ARCH3D_TUTORIALS_ONLY ? process.env.ARCH3D_TUTORIALS_ONLY.split(',') : null
+const only = steps ? steps.split(',') : null
 
 for (const theme of TUTORIALS_THEMES) {
   // The walk opens private browsers of its own in the test's browser: one a tutorial, and one a step.

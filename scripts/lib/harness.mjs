@@ -13,6 +13,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { variableSet, variableValue } from '../../src/api/variables.mjs'
 import { TECH } from '../../src/name.mjs'
 import { takeSlot } from './slots.mjs'
 
@@ -22,8 +23,9 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 // playwright.config.ts). Linux has no Metal, so with nothing set Chromium draws in software there, which is all a
 // machine without a graphics card can do; on a Linux machine WITH one, ARCH3D_ANGLE=gl-egl draws on the card
 // (`node scripts/probe-browser.mjs` prints the renderer each backend gives).
-const ANGLE = process.env.ARCH3D_ANGLE || 'metal'
-if (!/^[a-z0-9-]+$/.test(ANGLE)) throw new Error(`ARCH3D_ANGLE is "${ANGLE}": name an ANGLE backend, such as metal, gl-egl or vulkan.`)
+const renderer = variableSet(process.env, 'ANGLE')
+const ANGLE = renderer?.value || 'metal'
+if (!/^[a-z0-9-]+$/.test(ANGLE)) throw new Error(`${renderer?.setAs} is "${ANGLE}": name an ANGLE backend, such as metal, gl-egl or vulkan.`)
 
 /** Chromium flags that give headless runs hardware WebGL (Metal via ANGLE on macOS; ARCH3D_ANGLE names another backend). */
 export const CHROMIUM_ARGS = [`--use-angle=${ANGLE}`, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars']
@@ -71,7 +73,7 @@ export async function startApp({ port } = {}) {
     if (shared) return { url: shared, close: async () => {} }
   }
   const p = port ?? (await freePort())
-  const agent = (process.env.ARCH3D_AGENT ?? 'shared').replace(/[^a-z0-9_-]/gi, '_')
+  const agent = (variableValue(process.env, 'AGENT') ?? 'shared').replace(/[^a-z0-9_-]/gi, '_')
   const server = await createServer({
     root: ROOT,
     configFile: path.join(ROOT, 'vite.config.ts'),
@@ -86,12 +88,13 @@ export async function startApp({ port } = {}) {
   return { url: `http://127.0.0.1:${p}/`, close: () => server.close() }
 }
 
+const bootAsked = Number(variableValue(process.env, 'BOOT_TIMEOUT'))
 /**
  * How long a fresh app may take to come up, in milliseconds. A private dev server compiles the app at its first
  * page, and when sixty of them start on one machine that takes far longer than on a quiet one: two minutes by
  * default, or ARCH3D_BOOT_TIMEOUT.
  */
-export const BOOT_TIMEOUT = Number(process.env.ARCH3D_BOOT_TIMEOUT) > 0 ? Number(process.env.ARCH3D_BOOT_TIMEOUT) : 120_000
+export const BOOT_TIMEOUT = bootAsked > 0 ? bootAsked : 120_000
 
 /** Waits until the scene has mounted, fonts are in, and a few frames have been drawn. */
 export async function waitForApp(page, { settle = 600 } = {}) {
@@ -147,7 +150,7 @@ export async function keepFlagsOff(context) {
 export async function withApp(fn, opts = {}) {
   const { query = '', width = 1600, height = 1000, dpr = 1, settle, port, headless = true, flags = false } = opts
   // A browser is a turn on a shared machine: six at a time (./slots.mjs); with no wave this answers at once.
-  const release = await takeSlot('browser', process.env.ARCH3D_AGENT ?? '')
+  const release = await takeSlot('browser', variableValue(process.env, 'AGENT') ?? '')
   let app
   let browser
   try {

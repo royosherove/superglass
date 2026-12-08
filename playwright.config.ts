@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from '@playwright/test'
+import { variableSet, variableValue } from './src/api/variables.mjs'
 
-const port = Number(process.env.ARCH3D_E2E_PORT ?? 5199)
+const port = Number(variableValue(process.env, 'E2E_PORT') ?? 5199)
 // The ANGLE backend that draws WebGL in headless Chromium: "metal", what a Mac has, unless ARCH3D_ANGLE names
 // another. Linux has no Metal, so with nothing set Chromium draws in software there (SwiftShader), which is all a
 // machine without a graphics card can do. On a Linux machine WITH one, ARCH3D_ANGLE=gl-egl draws on the card
 // (`node scripts/probe-browser.mjs` prints the renderer each backend gives on the machine it runs on).
-const angle = process.env.ARCH3D_ANGLE || 'metal'
-if (!/^[a-z0-9-]+$/.test(angle)) throw new Error(`ARCH3D_ANGLE is "${angle}": name an ANGLE backend, such as metal, gl-egl or vulkan.`)
+const renderer = variableSet(process.env, 'ANGLE')
+const angle = renderer?.value || 'metal'
+if (!/^[a-z0-9-]+$/.test(angle)) throw new Error(`${renderer?.setAs} is "${angle}": name an ANGLE backend, such as metal, gl-egl or vulkan.`)
 // While a wave of engineers shares the machine (tmp/.wave, see `sharedMachine` in vite.config.ts) the suite takes
 // two browsers at a time (one for every twelve cores on a larger machine), not one for every other core, and a
 // run of it waits its turn (scripts/lib/slots.mjs).
@@ -26,7 +28,7 @@ const serve = shared
 // second and more, and more again beside the pass's other browsers: a wait of five seconds and a test of ninety do not
 // hold there, so every wait's bound and every test's time are said by what draws. On a card nothing changes, and no
 // test is skipped.
-const software = process.platform === 'linux' && !process.env.ARCH3D_ANGLE
+const software = process.platform === 'linux' && !renderer?.value
 
 export default defineConfig({
   testDir: 'e2e',

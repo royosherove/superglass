@@ -146,7 +146,7 @@ describe.skipIf(!existsSync(join(ROOT, '.git')))('the line `npx superglass`, in 
   it('is shown as the bare line that a button copies only by a file that says the folder beside it', () => {
     const showing = walked.filter((file) => SOURCE.test(file) && file !== 'src/ui/agent/words.ts' && read(file).includes('SERVE_COMMAND'))
     expect(showing).toEqual(expect.arrayContaining(['src/ui/agent/States.tsx', 'src/ui/connect/ConnectDialog.tsx']))
-    expect(showing.filter((file) => !/\bIN_THE_(?:ARCH3D_)?FOLDER\b/.test(read(file)))).toEqual([])
+    expect(showing.filter((file) => !/\bIN_THE_FOLDER\b/.test(read(file)))).toEqual([])
   })
 
   it('is excused only in a file that still gives it with no word of the folder: a name that excuses nothing is taken off the list', () => {

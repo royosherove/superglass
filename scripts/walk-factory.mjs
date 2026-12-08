@@ -64,11 +64,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { variableDefault, variableValue } from '../src/api/variables.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
+const bootAsked = Number(variableValue(process.env, 'BOOT_TIMEOUT'))
 /** How long a fresh app may take to come up (scripts/lib/harness.mjs has the same rule). */
-const BOOT_TIMEOUT = Number(process.env.ARCH3D_BOOT_TIMEOUT) > 0 ? Number(process.env.ARCH3D_BOOT_TIMEOUT) : 120_000
+const BOOT_TIMEOUT = bootAsked > 0 ? bootAsked : 120_000
 
 /** The size check 1 is done at (section 16). */
 export const WALK_VIEWPORT = { width: 1280, height: 720 }
@@ -2296,7 +2298,7 @@ async function loadBottleneckSteps(log, base) {
  */
 export async function startWalkApp() {
   // A dependency cache of its own, so that an app of the walk's own can start beside other private apps.
-  process.env.ARCH3D_AGENT ??= 'walk'
+  variableDefault(process.env, 'AGENT', 'walk')
   const { startApp } = await import('./lib/harness.mjs')
   return startApp()
 }

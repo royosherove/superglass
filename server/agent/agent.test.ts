@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
@@ -297,6 +298,32 @@ describe('a turn', () => {
       expect(Object.values((await server.workspace.get('flow')).document.nodes).map((node) => node.label)).toContain('Fake queue')
     } finally {
       await server.close()
+      await rm(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('the stand-in agent takes each of its three switches under today’s name before the earlier one, and under the earlier one where it alone is set', async () => {
+    // The stand-in by itself, in an environment and a folder of the row's own: this process sets no name.
+    const folder = await mkdtemp(path.join(tmpdir(), 'agent-switches-'))
+    const start = (env: Record<string, string>, args: string[], input = ''): string => execFileSync(process.execPath, [FAKE, ...args], { cwd: folder, env, input, encoding: 'utf8' })
+    const [writesTodays, writesEarlier] = variableNames('FAKE_WRITES')
+    const [setTodays, setEarlier] = variableNames('FAKE_SET')
+    const [leaksTodays, leaksEarlier] = variableNames('FAKE_LEAKS')
+    const [first, other] = [path.join(folder, 'first.json'), path.join(folder, 'other.json')]
+    const saidSet = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, 'utf8')).set
+    /** What the stand-in says, the parts of its stream joined: it says a value cut in two. */
+    const said = (stream: string): string => stream.split('\n').filter(Boolean).map((line) => JSON.parse(line).event?.delta?.text ?? '').join('')
+    try {
+      start({ [writesTodays]: first, [writesEarlier]: other, [setTodays]: 'FIRST_WATCHED', [setEarlier]: 'OTHER_WATCHED', FIRST_WATCHED: '1' }, ['--text', 'hello'])
+      expect(await saidSet(first)).toEqual({ FIRST_WATCHED: true })
+      expect(existsSync(other)).toBe(false)
+      start({ [writesEarlier]: other, [setEarlier]: 'OTHER_WATCHED' }, ['--text', 'hello'])
+      expect(await saidSet(other)).toEqual({ OTHER_WATCHED: false })
+
+      const keys = { FIRST_KEY: 'the first key 1234', OTHER_KEY: 'the other key 5678' }
+      expect(said(start({ ...keys, [leaksTodays]: 'FIRST_KEY', [leaksEarlier]: 'OTHER_KEY' }, [], 'fake:leaks'))).toBe(`My key is ${keys.FIRST_KEY} and that is all.`)
+      expect(said(start({ ...keys, [leaksEarlier]: 'OTHER_KEY' }, [], 'fake:leaks'))).toBe(`My key is ${keys.OTHER_KEY} and that is all.`)
+    } finally {
       await rm(folder, { recursive: true, force: true })
     }
   })

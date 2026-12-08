@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { variableValue } from '../../api/variables.mjs'
 import { HOP_PX } from '../../hereMarker/place'
 import { placeRoom } from '../../stageRoom'
 import type { Declared, FixedBox, RoomBox, RoomInput, RoomSize } from '../../stageRoom'
@@ -220,7 +221,7 @@ describe('the bar over a selection stands where main put it, wherever main had n
 
   it('counts the rooms: 772 of 1,188 are main’s to the px; in 216 main’s place did not keep NEVER; in 144 main was sent onto the drawing; in 56 main’s first wish lay across another shape’s picture', () => {
     expect({ firstWish: firstWish.length, sentClear: sentClear.length, mainOnNever: mainOnNever.length, mainOnDrawing: mainOnDrawing.length, wishOnAPicture: wishOnAPicture.length }).toEqual({ firstWish: 646, sentClear: 126, mainOnNever: 216, mainOnDrawing: 144, wishOnAPicture: 56 })
-    const file = process.env.ARCH3D_ROOM_HEAPS
+    const file = variableValue(process.env, 'ROOM_HEAPS')
     const line = (heap: string, room: Differs): string => `${heap} | ${room.how} | ${room.name} | main ${room.main.x},${room.main.y} ${room.main.width} wide | the room ${room.mine ? `${room.mine.x},${room.mine.y} ${room.mine.width} wide` : 'hidden'}`
     if (file) writeFileSync(file, [...mainOnNever.map((room) => line('main not on NEVER', room)), ...mainOnDrawing.map((room) => line('main on the drawing', room))].join('\n') + '\n')
   })

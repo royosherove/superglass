@@ -28,6 +28,8 @@
   example.
 - Where the workspace refuses to save a diagram, the app says the workspace's own sentence: which files to
   rename, or which limit to raise.
+- An export is refused a path that would give a diagram a second file in its folder: the answer names the
+  file that is there.
 
 ## 0.1.0
 

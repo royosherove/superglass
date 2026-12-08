@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs } from '../../server'
+import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
@@ -122,7 +122,10 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
     if (file.said !== undefined) ctx.io.err(file.said)
     return null
   }
-  const target = await writeOutput(path.resolve(ctx.io.cwd, expandHome(out ?? file.filename, ctx.io.home)), file.bytes)
+  const where = path.resolve(ctx.io.cwd, expandHome(out ?? file.filename, ctx.io.home))
+  // Asked before anything is written: a file that would be a diagram's second one in its folder.
+  refuseSecondFile(handle.workspace(), where)
+  const target = await writeOutput(where, file.bytes)
   return {
     json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, mime: file.mime, renderer: file.renderer, ...(file.said === undefined ? {} : { said: file.said }) },
     text: `Wrote ${pathSaid(target)} (${how})${file.said === undefined ? '' : `\n${file.said}`}`,

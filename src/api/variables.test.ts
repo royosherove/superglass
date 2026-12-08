@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VARIABLES } from './variables.mjs'
+import { CHECKS_VARIABLES, VARIABLES } from './variables.mjs'
 
 /**
  * The reader of the variables that a person sets, over a made-up declaration: today's technical word is `kit`,
@@ -73,5 +73,46 @@ describe('a variable that a person sets', () => {
     const twelve: typeof VARIABLES = ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL']
     expect(VARIABLES).toEqual(twelve)
     expect(Object.isFrozen(VARIABLES)).toBe(true)
+  })
+})
+
+describe('a variable of the repository’s own checks', () => {
+  it('holds the eighteen variables of the checks, as its types name them, none of them one that a person sets, and lets the list not be changed', () => {
+    // The type checker holds this list to the reader's types, and the row holds the reader's own list to it.
+    const eighteen: typeof CHECKS_VARIABLES = ['ANGLE', 'PICTURES_ANGLE', 'E2E_PORT', 'VITE_CACHE', 'AGENT', 'BOOT_TIMEOUT', 'ROOM', 'ROOM_MAIN', 'ROOM_SIGHT', 'ROOM_HEAPS', 'WALK_ONLY', 'TUTORIALS_ONLY', 'SMOKE_BUNDLE', 'TEST_APP', 'BUILT_SERVER', 'FAKE_WRITES', 'FAKE_SET', 'FAKE_LEAKS']
+    expect(CHECKS_VARIABLES).toEqual(eighteen)
+    expect(Object.isFrozen(CHECKS_VARIABLES)).toBe(true)
+    const aPersons: readonly string[] = VARIABLES
+    expect(CHECKS_VARIABLES.filter((name) => aPersons.includes(name))).toEqual([])
+  })
+
+  it('reads a variable of the checks as it reads one that a person sets: under today’s word, under an earlier one where no newer name is set, and under today’s where two are set, also where it is set to nothing', async () => {
+    const { variableSet, variableValue } = await variablesOf()
+    expect(variableValue({ KIT_ROOM: 'new' }, 'ROOM')).toBe('new')
+    expect(variableValue({ ZED_ROOM: 'oldest' }, 'ROOM')).toBe('oldest')
+    expect(variableValue({ QUIB_ROOM: 'earlier', ZED_ROOM: 'oldest' }, 'ROOM')).toBe('earlier')
+    expect(variableValue({ KIT_ROOM: 'new', QUIB_ROOM: 'earlier' }, 'ROOM')).toBe('new')
+    expect(variableValue({ KIT_ROOM: '', QUIB_ROOM: 'earlier' }, 'ROOM')).toBe('')
+    expect(variableSet({ QUIB_ANGLE: 'earlier', ZED_ANGLE: 'oldest' }, 'ANGLE')).toEqual({ setAs: 'QUIB_ANGLE', value: 'earlier' })
+    // Another variable of the checks whose name begins with this one's is not this variable.
+    expect(variableValue({ KIT_ROOM_MAIN: 'another variable' }, 'ROOM')).toBeUndefined()
+  })
+
+  it('lays a default under the name that is written, and only where the variable is set under none of its names: a name that is set under an earlier word, or to nothing, is not beaten', async () => {
+    type Reader = typeof import('./variables.mjs')
+    const after = (reader: Reader, env: Record<string, string | undefined>) => {
+      reader.variableDefault(env, 'AGENT', 'walk')
+      return env
+    }
+    // While the form waits, the name that is written is the one of the newest earlier word.
+    const waiting = await variablesOf()
+    expect(after(waiting, {})).toEqual({ QUIB_AGENT: 'walk' })
+    expect(after(waiting, { ZED_AGENT: 'mine' })).toEqual({ ZED_AGENT: 'mine' })
+    expect(after(waiting, { KIT_AGENT: '' })).toEqual({ KIT_AGENT: '' })
+    expect(after(waiting, { KIT_BOOT_TIMEOUT: 'another variable' })).toEqual({ KIT_BOOT_TIMEOUT: 'another variable', QUIB_AGENT: 'walk' })
+    // Once the form has turned, it is the name of today's word.
+    const turned = await variablesOf([])
+    expect(after(turned, {})).toEqual({ KIT_AGENT: 'walk' })
+    expect(after(turned, { QUIB_AGENT: 'mine' })).toEqual({ QUIB_AGENT: 'mine' })
   })
 })

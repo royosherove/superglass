@@ -16,7 +16,7 @@ import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { OPS_RULES, opsReference } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { EXPORT_FORMATS, EXPORT_WHATS } from '../server'
+import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LYING_NAMES_ARE_SMALL, namesShownLying } from '../server/pictureNames'
@@ -1165,7 +1165,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
         // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
         const inner = typeof exportOptions?.diagram === 'string' ? `-${exportOptions.diagram.replace(/[^A-Za-z0-9_-]+/g, '-')}` : what !== undefined && what !== 'diagram' ? `-${what}` : ''
-        const target = await writeOutput(exportPath(connection.workspace, wanted, `${name}${inner}.${EXPORT_FORMATS[format].extension}`, format), file.bytes)
+        const where = exportPath(connection.workspace, wanted, `${name}${inner}.${EXPORT_FORMATS[format].extension}`, format)
+        // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
+        refuseSecondFile(connection.workspace, where)
+        const target = await writeOutput(where, file.bytes)
         const summary = `Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`
         const isText = format === 'svg' || format === 'json' || format === 'md'
         const text = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined

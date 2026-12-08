@@ -7,7 +7,7 @@ import { agentCommands } from '../../commands/defs/agent'
 import { forgetCommandMeta, splitDefs } from '../../commands/meta'
 import { chordTokens, registerCommands, runCommand, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import { PUT_IN_THE_CHAT } from '../../factory/bottleneck/plays/most'
-import { IN_THE_ARCH3D_FOLDER } from '../../files/words'
+import { IN_THE_FOLDER } from '../../files/words'
 import { initPersistence, shutdownPersistence, startNewDocument } from '../../persistence'
 import { inPractice, leavePracticePage } from '../../persistence/practice'
 import { visit } from '../../persistence/testing/app'
@@ -561,7 +561,7 @@ describe('the Agent tab outside a practice session', () => {
 
   it('where no server answers, says what the chat does and how to start the server, word for word', () => {
     show('absent')
-    expect(hint()).toBe(`The agent chat starts your own agent (Claude Code, Kiro CLI and others) on this computer and lets it draw here. Run this in a terminal, ${IN_THE_ARCH3D_FOLDER}, then carry on in the page it opens.`)
+    expect(hint()).toBe(`The agent chat starts your own agent (Claude Code, Kiro CLI and others) on this computer and lets it draw here. Run this in a terminal, ${IN_THE_FOLDER}, then carry on in the page it opens.`)
   })
 
   it('offers it again once the practice session has ended: the diagram on the stage is the person\'s own then', () => {

@@ -5,15 +5,16 @@ import react from '@vitejs/plugin-react'
 import net from 'node:net'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { variableValue } from './src/api/variables.mjs'
 import { withoutSpaces } from './src/packs/carried.ts'
 
 // Automation (docs/api.md): where `npm run serve` listens, so that `npm run dev` can be used next to it.
-const ARCH3D_SERVER = { host: '127.0.0.1', port: 4317 }
+const LOCAL_SERVER = { host: '127.0.0.1', port: 4317 }
 
 /** True when the local Superglass server is listening. A quick knock on its port, so the dev proxy can stay quiet. */
 function arch3dServerIsUp(): Promise<boolean> {
   return new Promise((resolve) => {
-    const socket = net.connect(ARCH3D_SERVER.port, ARCH3D_SERVER.host)
+    const socket = net.connect(LOCAL_SERVER.port, LOCAL_SERVER.host)
     const answer = (up: boolean) => {
       socket.destroy()
       resolve(up)
@@ -81,7 +82,7 @@ export default defineConfig({
   plugins: [react(), packsWithoutSpaces()],
   worker: { plugins: () => [workerWithoutArtwork(), packsWithoutSpaces()] },
   // Lets several dev servers run side by side without sharing a dependency cache (see scripts/lib/harness.mjs).
-  cacheDir: process.env.ARCH3D_VITE_CACHE ?? 'node_modules/.vite',
+  cacheDir: variableValue(process.env, 'VITE_CACHE') ?? 'node_modules/.vite',
   server: {
     host: '127.0.0.1',
     watch: { ignored: [SCRATCH] },
@@ -90,7 +91,7 @@ export default defineConfig({
     // terminal), anything else under /api a plain 404, and the app behaves exactly as it does without a server.
     proxy: {
       '/api': {
-        target: `http://${ARCH3D_SERVER.host}:${ARCH3D_SERVER.port}`,
+        target: `http://${LOCAL_SERVER.host}:${LOCAL_SERVER.port}`,
         bypass: async (req, res) => {
           if (await arch3dServerIsUp()) return undefined
           if (res && req.url?.split('?')[0] === '/api/health') res.writeHead(204).end()

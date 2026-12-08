@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../src/model/defaults'
+import { LONGEST_FOUND_ID } from '../src/api/fields'
 import { serializeDocument } from '../src/model/validate'
 import { TECH } from '../src/name.mjs'
 import type { ChangeEvent } from './workspace'
-import { Workspace } from './workspace'
+import { refuseSecondFile, Workspace } from './workspace'
 
 /**
  * A diagram's file is read under the ending of today's word and under an earlier one. A file keeps the ending
@@ -23,6 +24,9 @@ const OTHER = TECH.drawing.read.find((end) => end !== WRITTEN) ?? WRITTEN
 const ADD_AGENTS = [{ op: 'addLayer', name: 'Agents' }]
 /** What is said of an id that lies under both endings. */
 const twice = (id: string): string => `"${id}" has 2 files in the workspace, ${id}${TODAYS} and ${id}${EARLIER}: rename all but one, and each is then a diagram of its own.`
+/** What is said of a path at which a new file would be the second one of an id whose file `there` lies in the folder. */
+const second = (id: string, there: string): string =>
+  `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${there}, which replaces what that file holds.`
 
 let dir: string
 let workspace: Workspace
@@ -59,6 +63,16 @@ async function everything(): Promise<Record<string, string>> {
 const listed = async () => (await workspace.list()).map(({ id, name, file, error }) => ({ id, name, file, ...(error === undefined ? {} : { error }) }))
 
 const layerNames = async (id: string): Promise<string[]> => (await workspace.get(id)).document.layers.map((layer) => layer.name)
+
+/** What an export to this path is refused with: nothing where the path is let through. */
+function refusal(file: string): unknown {
+  try {
+    refuseSecondFile(dir, file)
+  } catch (error) {
+    return error
+  }
+  return undefined
+}
 
 describe('a diagram’s file under the ending of today’s word or of an earlier one', () => {
   it('lists a diagram whose file has the earlier ending and one whose file has the new one, each under its id, each with its own file', async () => {
@@ -184,5 +198,29 @@ describe('a diagram’s file under the ending of today’s word or of an earlier
     await workspace.applyOps('a-copy', ADD_AGENTS)
     expect([await layerNames('checkout'), await layerNames('a-copy')]).toEqual([['Layer 1'], ['Layer 1', 'Agents']])
     expect(await shown()).toEqual([`a-copy${TODAYS}`, `checkout${EARLIER}`])
+  })
+
+  it('refuses a path at which a new file would be an id\'s second one in the folder, whichever ending the file that is there has, and names that file: every file of the folder holds what it held', async () => {
+    await lay('yesterday', EARLIER, 'Made yesterday')
+    await lay('renamed', TODAYS, 'Renamed by hand')
+    const before = await everything()
+    expect(refusal(fileOf('yesterday', TODAYS))).toMatchObject({ code: 'exists', status: 409, message: second('yesterday', `yesterday${EARLIER}`) })
+    expect(refusal(fileOf('renamed', EARLIER))).toMatchObject({ code: 'exists', status: 409, message: second('renamed', `renamed${TODAYS}`) })
+    expect(await everything()).toEqual(before)
+  })
+
+  it('lets through a path that names a file that is there, an id that has no file, a name that is no diagram\'s, and a path in a folder beside or under the workspace\'s', async () => {
+    // An id that begins with a dot, and one that is longer than an id may be, are names that the workspace does not list.
+    const notListed = ['.hidden', 'n'.repeat(LONGEST_FOUND_ID + 1)]
+    for (const id of ['checkout', ...notListed]) await lay(id, EARLIER, 'Checkout')
+    const through = [
+      fileOf('checkout', EARLIER),
+      fileOf('orders', TODAYS),
+      path.join(dir, 'checkout.svg'),
+      ...notListed.map((id) => fileOf(id, TODAYS)),
+      path.join(dir, 'exports', `checkout${TODAYS}`),
+      path.join(`${dir}-beside`, `checkout${TODAYS}`),
+    ]
+    for (const file of through) expect(refusal(file)).toBeUndefined()
   })
 })

@@ -50,12 +50,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { variableValue } from '../src/api/variables.mjs'
 import { allowedFor, withinSaid } from './lib/drawn.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
+const bootAsked = Number(variableValue(process.env, 'BOOT_TIMEOUT'))
 /** How long a fresh app may take to come up (scripts/lib/harness.mjs has the same rule). */
-const BOOT_TIMEOUT = Number(process.env.ARCH3D_BOOT_TIMEOUT) > 0 ? Number(process.env.ARCH3D_BOOT_TIMEOUT) : 120_000
+const BOOT_TIMEOUT = bootAsked > 0 ? bootAsked : 120_000
 
 /* ------------------------------------------------------------------ the names of T12, check 1 */
 

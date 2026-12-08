@@ -8,7 +8,7 @@ import type { RunningServer } from '../server'
 import { variableNames } from '../src/api/variables.mjs'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../src/model/loopLogic'
 import { parseDocument } from '../src/model/validate'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { resolveGroup, selectCatalogue } from './commands/catalogue'
 import { nameFromFile } from './commands/diagrams'
 import { exportOptions, formatFromFile } from './commands/output'
@@ -485,6 +485,18 @@ describe('against a running server', () => {
     // A file in the folder the server serves has an address too.
     const viaFile = await arch3d(['open', path.join(running.workspace.dir, 'checkout.arch3d.json'), '--print'], { env: { ARCH3D_SERVER: running.url } })
     expect(viaFile.out).toBe(`${running.url}/?doc=checkout`)
+  })
+
+  it('an export through the server is refused a path in the server\'s workspace that would give a diagram a second file', async () => {
+    const { written, read } = TECH.drawing
+    const there = `checkout${written}`
+    const out = path.join(running.workspace.dir, `checkout${read.find((end) => end !== written)}`)
+    const refused = await arch3d(['export', 'checkout', '--out', out, ...server])
+    expect([refused.code, refused.err]).toEqual([
+      EXIT.refused,
+      `${NAME.command}: "checkout" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${there}, which replaces what that file holds.`,
+    ])
+    expect(existsSync(out)).toBe(false)
   })
 
   it('serve says so when the server is already running, instead of failing', async () => {

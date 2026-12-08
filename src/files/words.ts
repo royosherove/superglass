@@ -33,8 +33,8 @@ function overWords(bytes: number | null, bound: number): string {
 }
 
 /** Where the line that starts the server is typed: in any other folder npx asks its registry for a package of that name, which is not this app. */
-export const IN_THE_ARCH3D_FOLDER = `in the folder where ${NAME.display} is installed`
-const START_THE_SERVER = `${NAME.npx} start, ${IN_THE_ARCH3D_FOLDER}`
+export const IN_THE_FOLDER = `in the folder where ${NAME.display} is installed`
+const START_THE_SERVER = `${NAME.npx} start, ${IN_THE_FOLDER}`
 
 /** The option of megabytes of the commands that start the server, and the variable that sets the store's bound where no option does. */
 const STORE_OPTION = '--max-files'

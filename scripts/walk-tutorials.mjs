@@ -53,6 +53,7 @@ import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { variableDefault, variableValue } from '../src/api/variables.mjs'
 import { BOOT_TIMEOUT, CHROMIUM_ARGS, keepFlagsOff, ROOT, startApp } from './lib/harness.mjs'
 import { takeSlot } from './lib/slots.mjs'
 import { keysFor, toEndButton } from './lib/tutorials-keys.mjs'
@@ -70,7 +71,7 @@ const FIRST = 'firstSteps'
  * the machine, else a dev server of the walk's own on a free port. Returns { url, close }.
  */
 export function startTutorialsApp() {
-  process.env.ARCH3D_AGENT ??= 'walk-tutorials'
+  variableDefault(process.env, 'AGENT', 'walk-tutorials')
   return startApp()
 }
 
@@ -592,7 +593,7 @@ async function main() {
   const ok = results.length === themes.length && results.every((result) => result.ok)
   fs.writeFileSync(
     path.join(outDir, 'tutorials.json'),
-    `${JSON.stringify({ when: new Date().toISOString(), renderer: process.env.ARCH3D_ANGLE || 'nothing set (software on Linux)', viewport: TUTORIALS_VIEWPORT, themes, only, fault, ok, counts, seconds: Math.round((Date.now() - began) / 1000), passes: results.map((result) => ({ theme: result.theme, seconds: result.seconds, walked: result.walked, listed: result.listed, counts: result.counts, pictures: result.pictures.map((file) => path.relative(ROOT, file)) })), expectations: rows }, null, 2)}\n`,
+    `${JSON.stringify({ when: new Date().toISOString(), renderer: variableValue(process.env, 'ANGLE') || 'nothing set (software on Linux)', viewport: TUTORIALS_VIEWPORT, themes, only, fault, ok, counts, seconds: Math.round((Date.now() - began) / 1000), passes: results.map((result) => ({ theme: result.theme, seconds: result.seconds, walked: result.walked, listed: result.listed, counts: result.counts, pictures: result.pictures.map((file) => path.relative(ROOT, file)) })), expectations: rows }, null, 2)}\n`,
   )
   if (fault) {
     const laid = results.reduce((sum, result) => sum + result.faultLaid.done, 0)

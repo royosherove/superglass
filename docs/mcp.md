@@ -350,7 +350,9 @@ Notes on a few of them:
   the MCP server to that Superglass server instead of looking for one or starting its own.
 - **`export_diagram`** writes into `exports/` in the workspace folder unless `path` says otherwise (a relative
   path is taken from the workspace folder). The path comes from a model, so the tool only ever writes a file of
-  the export's own kind: the name is given the format's extension when it lacks it.
+  the export's own kind: the name is given the format's extension when it lacks it. A path that would give a
+  diagram of the workspace a second file is refused before anything is written, and the answer names the file
+  that is there.
 - **`screenshot_diagram`** needs the web app built and Chromium installed, like every picture export; the
   answer says which is missing. The first one takes a couple of seconds, later ones about one.
 - **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"`, and

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { variableValue } from '../src/api/variables.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 
@@ -12,9 +13,10 @@ import type { RunningServer } from './app'
  * Skipped, with the reason, where the app has not been built or Chromium cannot start.
  */
 
+const named = variableValue(process.env, 'TEST_APP')
 // The built web app: dist/, or a private build of it that ARCH3D_TEST_APP names (a folder made with
 // `npx vite build --outDir <folder>`), so that these run where the shared dist/ is not built or is not to be rebuilt.
-const APP = process.env.ARCH3D_TEST_APP ? path.resolve(process.env.ARCH3D_TEST_APP) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
+const APP = named ? path.resolve(named) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 
 async function whyNot(): Promise<string | null> {
   if (!existsSync(path.join(APP, 'index.html'))) return 'the web app has not been built (run "npm run build" first)'

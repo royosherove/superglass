@@ -30,6 +30,7 @@ import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { addressSaid } from '../src/api/runningAt.mjs'
+import { variableValue } from '../src/api/variables.mjs'
 import { BOOT_TIMEOUT, CHROMIUM_ARGS, keepFlagsOff, ROOT } from './lib/harness.mjs'
 import { takeSlot } from './lib/slots.mjs'
 
@@ -49,7 +50,7 @@ const option = (name) => (process.argv.includes(name) ? process.argv[process.arg
 const OUT = path.resolve(ROOT, option('--out') ?? path.join('tmp', NAME))
 const PLACES = { app: path.join(OUT, 'app'), bundle: path.join(OUT, 'bundle'), workspace: path.join(OUT, 'ws'), agent: path.join(OUT, 'agent.json') }
 const SHELF = path.join(PLACES.workspace, 'extensions')
-const PICTURES_ANGLE = process.env.ARCH3D_PICTURES_ANGLE || process.env.ARCH3D_ANGLE || 'metal'
+const PICTURES_ANGLE = variableValue(process.env, 'PICTURES_ANGLE') || variableValue(process.env, 'ANGLE') || 'metal'
 
 /* ------------------------------------------------------------ the rows of the walk */
 

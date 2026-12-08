@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDocument } from '../src/model/defaults'
 import { serializeDocument } from '../src/model/validate'
-import { TECH } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
 import { arch3d } from './host/testing'
 
@@ -15,6 +15,12 @@ import { arch3d } from './host/testing'
 
 /** The endings of a drawing's file, today's first: they are the declaration's. */
 const [TODAYS, EARLIER] = TECH.drawing.read
+/** The ending that a new file gets, and the one that only a file that is there can have. */
+const WRITTEN = TECH.drawing.written
+const OTHER = TECH.drawing.read.find((end) => end !== WRITTEN) ?? WRITTEN
+/** What is said of a path at which a new file would be the second one of an id whose file `there` lies in the folder. */
+const second = (id: string, there: string): string =>
+  `"${id}" already has a file in the workspace, ${there}, and the workspace opens no diagram that has two files: export to another name or folder, or to ${there}, which replaces what that file holds.`
 
 let root: string
 
@@ -36,6 +42,24 @@ async function folderWith(name: string, diagrams: [id: string, end: string, name
 
 /** The names of the files that a folder shows. */
 const shownIn = async (dir: string): Promise<string[]> => (await readdir(dir)).filter((file) => !file.startsWith('.')).sort()
+
+/**
+ * A folder whose one diagram, "checkout", has the ending that is not written, and the two exports of `diagram` that
+ * would lay its second file there: by --out, and by the name that the export gets where the command is typed in
+ * the folder. Each is held to exit 4 and the one sentence, and the folder to what it held.
+ */
+async function refusedSecondFile(name: string, diagram: (dir: string) => string[]): Promise<void> {
+  const dir = await folderWith(name, [['checkout', OTHER, 'checkout']])
+  const there = `checkout${OTHER}`
+  const held = async (): Promise<[string[], string]> => [await shownIn(dir), await readFile(path.join(dir, there), 'utf8')]
+  const before = await held()
+  const refused = [
+    await arch3d(root, ['export', ...diagram(dir), '--out', path.join(dir, `checkout${WRITTEN}`)]),
+    await arch3d(root, ['export', ...diagram(dir), '--format', 'json'], { cwd: dir }),
+  ]
+  for (const { code, err, out } of refused) expect([code, err, out]).toEqual([EXIT.refused, `${NAME.command}: ${second('checkout', there)}`, ''])
+  expect(await held()).toEqual(before)
+}
 
 /** The names of the layers of the drawing that a command shows. */
 const layersOf = async (diagram: string, ...place: string[]): Promise<string[]> => (await arch3d(root, ['show', diagram, ...place, '--json'])).json().document.layers.map((layer: { name: string }) => layer.name)
@@ -97,5 +121,20 @@ describe('a diagram of a folder whose file has the ending of today’s word or o
     const file = path.join(dir, `checkout${TECH.drawing.written}`)
     expect((await arch3d(root, ['new', 'Checkout', '--dir', dir, '--json'])).json()).toMatchObject({ id: 'checkout', file })
     expect(await shownIn(dir)).toEqual([path.basename(file)])
+  })
+
+  it('refuses an export to a path that would give a diagram of the folder a second file, by --out and by the name that the export gets where the command is typed in the folder: exit 4, the one sentence, and nothing written', async () => {
+    await refusedSecondFile('second', (dir) => ['checkout', '--dir', dir])
+  })
+
+  it('refuses an export of a diagram that is given by its path a path that would be that file\'s second one in its own folder, by --out and by the name that the export gets where the command is typed in that folder: exit 4, the one sentence, and nothing written', async () => {
+    await refusedSecondFile('second-by-path', (dir) => [path.join(dir, `checkout${OTHER}`)])
+  })
+
+  it('writes an export over a file that is there and into another folder', async () => {
+    const dir = await folderWith('written', [['checkout', OTHER, 'checkout']])
+    const outs = [path.join(dir, `checkout${OTHER}`), path.join(dir, 'elsewhere', `checkout${WRITTEN}`)]
+    for (const out of outs) expect((await arch3d(root, ['export', 'checkout', '--out', out, '--dir', dir, '--json'])).json()).toMatchObject({ format: 'json', out })
+    expect([await shownIn(dir), await shownIn(path.join(dir, 'elsewhere'))]).toEqual([[`checkout${OTHER}`, 'elsewhere'], [`checkout${WRITTEN}`]])
   })
 })

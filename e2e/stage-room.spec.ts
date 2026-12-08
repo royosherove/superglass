@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { variableValue } from '../src/api/variables.mjs'
 import { WALKED_ROWS } from '../src/stageRoom/tries/faults.ts'
 import type { Finding } from '../src/stageRoom/tries/judge.ts'
 import { TOLERANCE } from '../src/stageRoom/tries/judge.ts'
@@ -32,7 +33,7 @@ import { inSightIn, inSightUnnamed, keepInSight } from './stage-room/sight.ts'
  * in software.
  */
 
-const ASKED = sizeAsked(process.env.ARCH3D_ROOM) !== null
+const ASKED = sizeAsked(variableValue(process.env, 'ROOM')) !== null
 
 const same = (found: Finding, known: Known): boolean => known.rule === found.rule && known.a === found.a && known.b === found.b
 /** A known fault that has grown: further, in px, than main has it, by more than the tolerance. */
@@ -59,10 +60,10 @@ for (const factor of SCREEN_FACTORS) {
           test.info().annotations.push({ type: 'left out of rule 10', description: walked.leftOut })
           console.log(`${at}: ${walked.leftOut}`)
         }
-        const mains = process.env.ARCH3D_ROOM_MAIN === 'write' ? 'written' : known.length > 0 ? 'a known row: not held' : 'held'
+        const mains = variableValue(process.env, 'ROOM_MAIN') === 'write' ? 'written' : known.length > 0 ? 'a known row: not held' : 'held'
         test.info().annotations.push({ type: "main's places", description: mains })
         if (mains === 'written') keepAsMains(at, walked.room)
-        const sight = process.env.ARCH3D_ROOM_SIGHT === 'write'
+        const sight = variableValue(process.env, 'ROOM_SIGHT') === 'write'
         if (sight) keepInSight(fault.name, walked.room)
         const news = walked.findings.filter((found) => !known.some((entry) => same(found, entry) && !grown(found, entry)))
         expect(news.map((found) => `rule ${found.rule}: ${found.says}${known.some((entry) => same(found, entry)) ? ' (KNOWN_ON_MAIN has it, and not so far: it has grown)' : ''}`), row).toEqual([])

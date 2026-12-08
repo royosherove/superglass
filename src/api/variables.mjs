@@ -1,16 +1,20 @@
 import { TECH } from '../name.mjs'
 
 /**
- * The variables of the environment that a person sets. The name of each is a head that follows the technical
- * word of the declaration, with the variable's own name behind it, and each is read under today's word and under
- * every earlier one, today's first. No other module asks which heads are read.
+ * The variables of the environment: those that a person sets, and those that the repository's own checks, walks
+ * and tests read. The name of each is a head that follows the technical word of the declaration, with the
+ * variable's own name behind it, and each is read under today's word and under every earlier one, today's first.
+ * No other module asks which heads are read.
  *
- * It reads no environment by itself: a caller hands it the one that it has. A plain module, so that the server,
- * the command line and a script load the same reader as it stands.
+ * It reads no environment by itself: a caller hands it the one that it has, and a default is laid in that one.
+ * A plain module, so that the server, the command line, a config and a script load the same reader as it stands.
  */
 
 /** The variables that a person sets, each by the name behind the head. */
 export const VARIABLES = Object.freeze(['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL'])
+
+/** The variables that the repository's own checks, walks and tests read, each by the name behind the head: a person who runs the product sets none of them. */
+export const CHECKS_VARIABLES = Object.freeze(['ANGLE', 'PICTURES_ANGLE', 'E2E_PORT', 'VITE_CACHE', 'AGENT', 'BOOT_TIMEOUT', 'ROOM', 'ROOM_MAIN', 'ROOM_SIGHT', 'ROOM_HEAPS', 'WALK_ONLY', 'TUTORIALS_ONLY', 'SMOKE_BUNDLE', 'TEST_APP', 'BUILT_SERVER', 'FAKE_WRITES', 'FAKE_SET', 'FAKE_LEAKS'])
 
 /** Every name of this variable, today's word first. */
 export function variableNames(name) {
@@ -32,6 +36,14 @@ export function variableSet(env, name) {
 /** The value of this variable as it is set, or nothing: what a caller makes of a value that says nothing is its own. */
 export function variableValue(env, name) {
   return variableSet(env, name)?.value
+}
+
+/**
+ * A default is laid under the name that is written today, and only where the variable is set under none of its
+ * names, whatever a name that is set says.
+ */
+export function variableDefault(env, name, value) {
+  if (variableSet(env, name) === undefined) env[TECH.variable.written + name] = value
 }
 
 /**

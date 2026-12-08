@@ -1,7 +1,7 @@
 import { Check, Copy, FolderOpen, GraduationCap, HardDriveUpload, PackageX, ServerOff, TriangleAlert } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { UIEvent, WheelEvent as ReactWheelEvent } from 'react'
-import { IN_THE_ARCH3D_FOLDER } from '../../files/words'
+import { IN_THE_FOLDER } from '../../files/words'
 import { NAME } from '../../name.mjs'
 import type { AgentHarness } from '../../remote/agent'
 import { useUI } from '../../store/uiStore'
@@ -311,7 +311,7 @@ export function NoServer() {
       <EmptyState
         icon={<ServerOff />}
         title={NO_SERVER}
-        hint={`The agent chat starts your own agent (Claude Code, Kiro CLI and others) on this computer and lets it draw here. Run this in a terminal, ${IN_THE_ARCH3D_FOLDER}, then carry on in the page it opens.`}
+        hint={`The agent chat starts your own agent (Claude Code, Kiro CLI and others) on this computer and lets it draw here. Run this in a terminal, ${IN_THE_FOLDER}, then carry on in the page it opens.`}
         action={
           <div className="agent__actions">
             <CommandLine command={SERVE_COMMAND} />

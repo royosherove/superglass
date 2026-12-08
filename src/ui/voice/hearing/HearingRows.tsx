@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useStore } from 'zustand'
-import { IN_THE_ARCH3D_FOLDER } from '../../../files/words'
+import { IN_THE_FOLDER } from '../../../files/words'
 import type { HearingAbout } from '../../../voice/about'
 import { NO_SERVER, SERVE_COMMAND } from '../../agent/words'
 import { Button, Segmented } from '../../kit'
@@ -186,7 +186,7 @@ export function HearingRows() {
         {about === undefined && <p className="hearing__quiet">{say.LOOKING}</p>}
         {about === null && (
           <>
-            <p className="hearing__plain">{`${NO_SERVER}. Start it ${IN_THE_ARCH3D_FOLDER}:`}</p>
+            <p className="hearing__plain">{`${NO_SERVER}. Start it ${IN_THE_FOLDER}:`}</p>
             <CopyLine text={SERVE_COMMAND} label={copy(SERVE_COMMAND)} />
           </>
         )}

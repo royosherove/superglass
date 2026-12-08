@@ -86,6 +86,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { variableValue } from '../src/api/variables.mjs'
 import { allowedFor, drawnInSoftware, withinSaid } from './lib/drawn.mjs'
 
 /** The reference and what of it the checks name (7.4, A). These are the only names used. */
@@ -137,8 +138,9 @@ const view = (id) => VIEWS.find((v) => v.id === id)
 /** The part a view plays (2.3; T3.1): the lead in Build and Story, the load in Simulate, Observe and Bottleneck. */
 const partOf = (id) => (id === 'simulate' || id === 'observe' || id === 'bottleneck' ? 'load' : 'lead')
 
+const bootAsked = Number(variableValue(process.env, 'BOOT_TIMEOUT'))
 /** How long a fresh page may take to come up (the harness's own limit: two minutes on a busy machine). */
-const BOOT = Number(process.env.ARCH3D_BOOT_TIMEOUT) > 0 ? Number(process.env.ARCH3D_BOOT_TIMEOUT) : 120_000
+const BOOT = bootAsked > 0 ? bootAsked : 120_000
 
 // ───────────────────────────────────────────────────────────────────────────── reading the page
 
@@ -1962,7 +1964,7 @@ async function main() {
 
   // A browser is a turn on a machine that many share (./lib/slots.mjs); with nobody else at work this answers at once.
   const { takeSlot } = await import('./lib/slots.mjs')
-  const release = await takeSlot('browser', process.env.ARCH3D_AGENT ?? 'walk-views')
+  const release = await takeSlot('browser', variableValue(process.env, 'AGENT') ?? 'walk-views')
   let app = null
   let browser = null
   const log = []

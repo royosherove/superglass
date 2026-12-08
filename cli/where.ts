@@ -142,6 +142,8 @@ export interface DiagramHandle {
   file: () => string | null
   /** The server it is on, when there is one. */
   server: () => string | null
+  /** The folder that the diagram's file lies in: its workspace's, as its server or this command names it, or, for a file that is given by its path, that file's own folder. */
+  workspace: () => string
   /** For messages: `"checkout" on http://127.0.0.1:4317`, or the file path. */
   describe: () => string
   read: () => Promise<ReadDiagram>
@@ -200,13 +202,14 @@ export function forgivingId(written: string): { current: () => string; run: <T>(
   }
 }
 
-function serverHandle(client: ArchClient, written: string): DiagramHandle {
+function serverHandle(client: ArchClient, written: string, workspace: string): DiagramHandle {
   const id = forgivingId(written)
   return {
     kind: 'server',
     id: id.current,
     file: () => null,
     server: () => client.url,
+    workspace: () => workspace,
     describe: () => `${showId(id.current())} on ${client.url}`,
     read: () => id.run(async (name) => {
       const fetched = await client.get(name)
@@ -245,6 +248,7 @@ function folderHandle(workspace: Workspace, written: string, cwd: string): Diagr
     id: id.current,
     file,
     server: () => null,
+    workspace: () => workspace.dir,
     describe: () => shown(file(), cwd),
     // Revisions are counted by a running server. Here every command reads the file afresh, so there are none.
     read: () => id.run(async (name) => {
@@ -312,6 +316,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     id: () => null,
     file: () => file,
     server: () => null,
+    workspace: () => path.dirname(file),
     describe: () => shown(file, cwd),
     read: async () => ({ ...(await readDiagramFile(file)), revision: null }),
     apply: async (ops, options = {}) => {
@@ -366,5 +371,5 @@ export async function openDiagram(written: string, globals: Globals, io: Io): Pr
   const ref = parseDiagramRef(written, io.cwd, io.home)
   if (ref.kind === 'file') return fileHandle(ref.path, io.cwd)
   const where = await resolveWhere(globals, io)
-  return where.kind === 'server' ? serverHandle(where.client, ref.id) : folderHandle(where.workspace, ref.id, io.cwd)
+  return where.kind === 'server' ? serverHandle(where.client, ref.id, where.health.workspace) : folderHandle(where.workspace, ref.id, io.cwd)
 }

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { variableValue } from '../../src/api/variables.mjs'
 import { NAME } from '../../src/name.mjs'
 import { packageRoot } from '../paths'
 import { bareImports, BUILT, foundInside, importedPackages, ON_DEMAND, packageOf, releasePlan, ReleaseError, resolvesInside, standsAlone } from './plan'
@@ -237,7 +238,7 @@ describe('the plan of this repository', () => {
   })
 
   /** The built Node side this case reads: the repository's, or one built elsewhere and named (a build never goes into a shared checkout). */
-  const builtServer = process.env.ARCH3D_BUILT_SERVER ?? path.join(root, BUILT.server)
+  const builtServer = variableValue(process.env, 'BUILT_SERVER') ?? path.join(root, BUILT.server)
 
   it.skipIf(!existsSync(builtServer))('can be made of the Node side as it is built here: every package it imports is carried or loaded on demand', () => {
     const folder = builtServer

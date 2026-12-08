@@ -430,7 +430,8 @@ Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 | `superglass scaffold <diagram> [--out <folder>] [--dry-run] [--force] [--phase <name>]` | a starter repository made from the drawing: a README that tells its story and says where to begin, a folder for every agent, a page for every gate, store, model, tool, pipeline, test suite and environment, the drawing and its design under `docs`. Every place the drawing does not answer says `TO WRITE:`; nothing is invented. `--force` writes an earlier starter again and keeps every file a person changed. [scaffold.md](scaffold.md) |
 
 `--format` may be left out when `--out` has the extension; `--out` may be left out (the file is then named after
-the diagram, in the current folder); `--out -` writes the file to standard output.
+the diagram, in the current folder); `--out -` writes the file to standard output. A file that would be a
+diagram's second one in its folder is not written: the command names the file that is there and exits with 4.
 
 | Flag | [Export option](api.md#exports) | |
 | --- | --- | --- |

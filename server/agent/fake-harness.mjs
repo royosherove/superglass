@@ -75,15 +75,16 @@ const startedWith = () => {
   return `ARGS ${JSON.stringify(args)}\nENV ${JSON.stringify(env)}`
 }
 
-if (process.env.ARCH3D_FAKE_WRITES) {
-  const names = (process.env.ARCH3D_FAKE_SET ?? '').split(',').filter(Boolean)
+const writes = variableValue(process.env, 'FAKE_WRITES')
+if (writes) {
+  const names = (variableValue(process.env, 'FAKE_SET') ?? '').split(',').filter(Boolean)
   const set = Object.fromEntries(names.map((name) => [name, Boolean(process.env[name])]))
-  writeFileSync(process.env.ARCH3D_FAKE_WRITES, JSON.stringify({ args: argv, cwd: process.cwd(), set }))
+  writeFileSync(writes, JSON.stringify({ args: argv, cwd: process.cwd(), set }))
 }
 
 /** The value of the variable ARCH3D_FAKE_LEAKS names, in two parts. */
 const leaked = () => {
-  const value = process.env[process.env.ARCH3D_FAKE_LEAKS ?? ''] ?? ''
+  const value = process.env[variableValue(process.env, 'FAKE_LEAKS') ?? ''] ?? ''
   const cut = Math.ceil(value.length / 2)
   return [`My key is ${value.slice(0, cut)}`, `${value.slice(cut)} and that is all.`]
 }

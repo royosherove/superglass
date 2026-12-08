@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { sayCounts, startWalkApp, walk, WALK_THEMES, WALK_VIEWPORT } from '../scripts/walk-factory.mjs'
+import { variableValue } from '../src/api/variables.mjs'
 
 /**
  * The walk (docs/design/ai-factory-spec.md, section 16, check 1, with check 25 at each switch of view and the
@@ -40,9 +41,10 @@ const WALKS = [
   { title: 'the walk of Bottleneck, by keyboard alone', steps: ['bottleneck'] },
 ]
 
+const steps = variableValue(process.env, 'WALK_ONLY')
 // Both walks whole, unless ARCH3D_WALK_ONLY names steps as `--only` does (a,b · views · 27 · bottleneck), for a
 // quick look at one: then one test a theme walks what it names.
-const only = process.env.ARCH3D_WALK_ONLY ? process.env.ARCH3D_WALK_ONLY.split(',') : null
+const only = steps ? steps.split(',') : null
 const walks = only ? [{ title: `the walk (${only.join(', ')})`, steps: only }] : WALKS
 
 for (const theme of WALK_THEMES) {
