@@ -1,0 +1,1586 @@
+import { BufferGeometry, Color as LinearColor, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from 'three'
+import { artworkFor, buildRelief, paintOf } from '../art'
+import type { ArtElement, Artwork, Relief, ReliefRegion } from '../art'
+import type { Color, NodeItem, ShapeKind, Size3, Vec2 } from '../model/types'
+import { cornerRadius, footprintOutline, nodeFootprint, personIcon, pointInOutline } from './outline'
+import { isWalled, ZONE_WALLS_USUAL, zoneWallProfile } from './zoneWall'
+
+/**
+ * 3D bodies for every shape kind, as plain three.js geometry (no React): shared by the scene and the exporters.
+ *
+ * LOCAL FRAME of every geometry: footprint centred on the origin in X/Z, base at y = 0, top at y = size.height.
+ * Outline points (x, z) from `outline.ts` are used as local (x, z) as they are, so nothing is mirrored:
+ * seen from straight above, a body looks exactly like its 2D outline.
+ *
+ * HOW A BODY IS BUILT
+ * A body is a *profile* swept around a *contour*. The contour is the footprint outline; the profile is the
+ * silhouette of the body's edge walked from the bottom, up the wall, over the rounded top edge and inward
+ * across the top. Each profile point says how far the contour is scaled toward the centre (`s`), how far it is
+ * inset parallel to itself (`i`) and at what height it sits (`y`), so one mesher makes prisms (inset only),
+ * domes and spheres (scale only) and everything in between. Bodies never grow beyond the footprint.
+ *
+ * PARTS
+ * The surface is split into parts that tile it without overlapping, so each can have its own material and
+ * nothing z-fights:
+ *   fill  everything painted in the fill colour
+ *   rim   the border: a band of `strokeWidth` (measured from above) along the top edge, draped over the bevel
+ *   trim  small details painted in the stroke colour (database bands, the lid ring, pipe collars)
+ * `nodeGeometry` returns the whole body as one geometry (what you get with strokeWidth 0).
+ *
+ * ARTWORK
+ * A shape of kind 'art' is not swept: it is the relief of its artwork (`buildRelief` in src/art), every filled
+ * element a slab standing on the base. `artworkParts` turns that into a few merged, vertex-coloured geometries
+ * and `artworkGeometry(node)` into a single one (see the artwork section at the end of this file).
+ */
+
+export type BodyPart = 'fill' | 'rim' | 'trim'
+
+export interface NodeParts {
+  /** Everything painted in the fill colour. With strokeWidth 0 this is the whole body. */
+  fill: BufferGeometry
+  /** The border band along the top edge, painted in the stroke colour. Null when there is none. */
+  rim: BufferGeometry | null
+  /** Details painted in the stroke colour (bands, rings, collars). Null when there are none. */
+  trim: BufferGeometry | null
+}
+
+/** Radius of the rounded top edge, in world units (smaller on thin or tiny shapes). */
+const BEVEL = 2.4
+/** Segments in the quarter-round of the top edge. */
+const ARC_STEPS = 3
+/** Outline corners sharper than this (degrees) get a hard crease; gentler ones are shaded smooth. */
+const CREASE_DEGREES = 32
+/** How far a sharp corner may be pushed when an outline is inset, as a multiple of the inset distance. */
+const MITER_LIMIT = 3
+/** Cached entries nobody holds are dropped beyond this many (resizing creates one entry per size). */
+const CACHE_LIMIT = 240
+/** Curved outlines are drawn in straight pieces about this long, in world units: smooth even zoomed far in. */
+const CHORD = 5
+
+/* ------------------------------------------------------------------ contour */
+
+interface ContourPoint {
+  x: number
+  z: number
+  /** Inward miter: moving the point by `distance × (mx, mz)` insets both adjacent edges by `distance`. */
+  mx: number
+  mz: number
+}
+
+/** One vertical line of vertices on the swept surface. A sharp contour corner has two (one per side). */
+interface Column {
+  /** Index of the contour point this column stands on. */
+  point: number
+  /** Outward horizontal unit normal. */
+  nx: number
+  nz: number
+  /** Distance from the contour's centre to this column's tangent line: turns scale changes into slopes. */
+  alpha: number
+  /** Position along the perimeter, 0..1 (texture u). */
+  u: number
+}
+
+/** The edge from contour point k to point k + 1. */
+interface Side {
+  /** Unit direction of travel. */
+  dx: number
+  dz: number
+  /** Inward unit normal. */
+  nx: number
+  nz: number
+  /** The column at its start and the column at its end. */
+  columns: [number, number]
+}
+
+interface Contour {
+  /** The outline, clockwise as seen from above, without duplicate points. */
+  points: ContourPoint[]
+  sides: Side[]
+  columns: Column[]
+}
+
+function prepareContour(outline: readonly Vec2[]): Contour {
+  let pts: Vec2[] = []
+  for (const p of outline) {
+    const last = pts[pts.length - 1]
+    if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 1e-6) pts.push(p)
+  }
+  if (pts.length > 1 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].z - pts[pts.length - 1].z) <= 1e-6) pts.pop()
+  // Shoelace in (x, z): positive means clockwise on screen (x right, z down), which the mesher assumes.
+  let area = 0
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[k]
+    const b = pts[(k + 1) % pts.length]
+    area += a.x * b.z - b.x * a.z
+  }
+  if (area < 0) pts = pts.slice().reverse()
+
+  const n = pts.length
+  const sides: Side[] = []
+  const lengths: number[] = []
+  let perimeter = 0
+  for (let k = 0; k < n; k++) {
+    const a = pts[k]
+    const b = pts[(k + 1) % n]
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    const dx = (b.x - a.x) / len
+    const dz = (b.z - a.z) / len
+    sides.push({ dx, dz, nx: -dz, nz: dx, columns: [0, 0] })
+    lengths.push(len)
+    perimeter += len
+  }
+
+  const creaseCos = Math.cos((CREASE_DEGREES * Math.PI) / 180)
+  const points: ContourPoint[] = []
+  const columns: Column[] = []
+  let travelled = 0
+  for (let k = 0; k < n; k++) {
+    const p = pts[k]
+    const before = sides[(k + n - 1) % n]
+    const after = sides[k]
+    const dot = before.nx * after.nx + before.nz * after.nz
+    let mx = before.nx
+    let mz = before.nz
+    if (1 + dot > 1e-3) {
+      mx = (before.nx + after.nx) / (1 + dot)
+      mz = (before.nz + after.nz) / (1 + dot)
+      const len = Math.hypot(mx, mz)
+      if (len > MITER_LIMIT) {
+        mx *= MITER_LIMIT / len
+        mz *= MITER_LIMIT / len
+      }
+    }
+    points.push({ x: p.x, z: p.z, mx, mz })
+    const u = perimeter > 0 ? travelled / perimeter : 0
+    const column = (nx: number, nz: number): number => {
+      columns.push({ point: k, nx, nz, alpha: p.x * nx + p.z * nz, u })
+      return columns.length - 1
+    }
+    if (dot > creaseCos) {
+      // gentle turn: one column, shaded smooth across the two sides
+      const len = Math.hypot(before.nx + after.nx, before.nz + after.nz) || 1
+      const shared = column(-(before.nx + after.nx) / len, -(before.nz + after.nz) / len)
+      before.columns[1] = shared
+      after.columns[0] = shared
+    } else {
+      before.columns[1] = column(-before.nx, -before.nz)
+      after.columns[0] = column(-after.nx, -after.nz)
+    }
+    travelled += lengths[k]
+  }
+  return { points, sides, columns }
+}
+
+/**
+ * The contour scaled toward the centre by `scale` and moved inward by `inset` (outward when negative):
+ * one position per contour point. Where insetting swallows a feature (a corner rounder than the inset, a
+ * short side next to a sharp corner) the points involved are gathered into the corner that replaces it,
+ * so the ring never crosses itself.
+ */
+function ringAt(contour: Contour, scale: number, inset: number): Vec2[] {
+  const { points, sides } = contour
+  const n = points.length
+  const ring = points.map((p) => ({ x: p.x * scale + p.mx * inset, z: p.z * scale + p.mz * inset }))
+  if (inset === 0 || n < 3) return ring
+
+  const GOOD = 0
+  const SPENT = 1 // squeezed to nothing
+  const TURNED = 2 // now running backward: the inset has passed the point where this side vanished
+  // Each pass can uncover sides that vanish in turn (the tip of a thin ellipse goes one piece at a time).
+  for (let pass = 0; pass < 48; pass++) {
+    const state: number[] = []
+    let turned = false
+    for (let k = 0; k < n; k++) {
+      const ex = ring[(k + 1) % n].x - ring[k].x
+      const ez = ring[(k + 1) % n].z - ring[k].z
+      if (ex * sides[k].dx + ez * sides[k].dz < -1e-9) {
+        state.push(TURNED)
+        turned = true
+      } else state.push(Math.hypot(ex, ez) < 1e-9 ? SPENT : GOOD)
+    }
+    if (!turned) break
+    const start = state.indexOf(GOOD)
+    if (start < 0) {
+      // nothing left of the outline at this inset
+      const cx = ring.reduce((sum, p) => sum + p.x, 0) / n
+      const cz = ring.reduce((sum, p) => sum + p.z, 0) / n
+      for (const p of ring) {
+        p.x = cx
+        p.z = cz
+      }
+      break
+    }
+    for (let step = 1; step < n; ) {
+      if (state[(start + step) % n] === GOOD) {
+        step++
+        continue
+      }
+      let length = 0
+      let hasTurned = false
+      while (step + length < n && state[(start + step + length) % n] !== GOOD) {
+        if (state[(start + step + length) % n] === TURNED) hasTurned = true
+        length++
+      }
+      if (hasTurned) {
+        // Replace the vanished sides by the corner where the sides before and after them now meet.
+        const a = (start + step - 1) % n
+        const b = (start + step + length) % n
+        const ax = points[a].x * scale + sides[a].nx * inset
+        const az = points[a].z * scale + sides[a].nz * inset
+        const bx = points[b].x * scale + sides[b].nx * inset
+        const bz = points[b].z * scale + sides[b].nz * inset
+        const denominator = sides[a].dx * sides[b].dz - sides[a].dz * sides[b].dx
+        const first = ring[(start + step) % n]
+        const last = ring[(start + step + length) % n]
+        let x = (first.x + last.x) / 2
+        let z = (first.z + last.z) / 2
+        if (Math.abs(denominator) > 1e-6) {
+          const t = ((bx - ax) * sides[b].dz - (bz - az) * sides[b].dx) / denominator
+          x = ax + sides[a].dx * t
+          z = az + sides[a].dz * t
+        }
+        for (let j = 0; j <= length; j++) {
+          const p = ring[(start + step + j) % n]
+          p.x = x
+          p.z = z
+        }
+      }
+      step += length
+    }
+  }
+  return ring
+}
+
+/**
+ * An outline moved inward (positive distance) or outward (negative) parallel to itself, with mitred corners.
+ * The result runs clockwise as seen from above and has one point per distinct input point, so two offsets of
+ * the same outline can be zipped into a ribbon.
+ */
+export function offsetOutline(outline: readonly Vec2[], distance: number): Vec2[] {
+  return ringAt(prepareContour(outline), 1, distance)
+}
+
+/* ------------------------------------------------------------------ mesher */
+
+class MeshBuilder {
+  readonly positions: number[] = []
+  readonly normals: number[] = []
+  readonly uvs: number[] = []
+  readonly indices: number[] = []
+
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number): number {
+    this.positions.push(x, y, z)
+    this.normals.push(nx, ny, nz)
+    this.uvs.push(u, v)
+    return this.positions.length / 3 - 1
+  }
+
+  triangle(a: number, b: number, c: number): void {
+    this.indices.push(a, b, c)
+  }
+
+  get isEmpty(): boolean {
+    return this.indices.length === 0
+  }
+
+  toGeometry(): BufferGeometry {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
+    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3))
+    geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2))
+    geometry.setIndex(this.indices)
+    return geometry
+  }
+}
+
+type Builders = Record<BodyPart, MeshBuilder>
+
+/**
+ * A point of the profile and the direction the profile is heading there (`ds`, `di`, `dy`: the change of
+ * scale, inset and height along it), from which the surface normal follows. Profiles always run the same
+ * way: outward across the bottom, up the outside, inward across the top.
+ */
+interface ProfilePoint {
+  s: number
+  i: number
+  y: number
+  ds: number
+  di: number
+  dy: number
+}
+
+/** A stretch of profile shaded as one smooth surface; neighbouring runs meet in a crease. */
+interface Run {
+  part: BodyPart
+  points: ProfilePoint[]
+}
+
+/** A flat face closing the body, at one profile position. */
+interface Cap {
+  part: BodyPart
+  s: number
+  i: number
+  y: number
+  up: boolean
+}
+
+interface Recipe {
+  contour: Contour
+  runs: Run[]
+  caps: Cap[]
+}
+
+/** Box the texture coordinates are normalised against. */
+interface UvBox {
+  width: number
+  depth: number
+  height: number
+}
+
+function sweep(out: Builders, recipe: Recipe, box: UvBox): void {
+  const { contour } = recipe
+  const columnCount = contour.columns.length
+  const v = (y: number) => (box.height > 0 ? y / box.height : 0)
+
+  for (const run of recipe.runs) {
+    if (run.points.length < 2) continue
+    const mesh = out[run.part]
+    const first = mesh.positions.length / 3
+    for (const q of run.points) {
+      const ring = ringAt(contour, q.s, q.i)
+      for (const c of contour.columns) {
+        let nx = c.nx * q.dy
+        let ny = q.di - q.ds * c.alpha
+        let nz = c.nz * q.dy
+        const len = Math.hypot(nx, ny, nz)
+        if (len > 1e-9) {
+          nx /= len
+          ny /= len
+          nz /= len
+        } else {
+          nx = 0
+          ny = 1
+          nz = 0
+        }
+        mesh.vertex(ring[c.point].x, q.y, ring[c.point].z, nx, ny, nz, c.u, v(q.y))
+      }
+    }
+    for (let k = 0; k + 1 < run.points.length; k++) {
+      // A ring shrunk to nothing is a pole: its quads degenerate into single triangles.
+      const lowerIsPole = run.points[k].s === 0
+      const upperIsPole = run.points[k + 1].s === 0
+      const lower = first + k * columnCount
+      const upper = lower + columnCount
+      for (const side of contour.sides) {
+        const [a, b] = side.columns
+        if (!upperIsPole) mesh.triangle(lower + a, upper + a, upper + b)
+        if (!lowerIsPole) mesh.triangle(lower + a, upper + b, lower + b)
+      }
+    }
+  }
+
+  for (const cap of recipe.caps) {
+    const mesh = out[cap.part]
+    const ring = ringAt(contour, cap.s, cap.i).map((p) => new Vector2(p.x, p.z))
+    const first = mesh.positions.length / 3
+    for (const p of ring) {
+      mesh.vertex(p.x, cap.y, p.y, 0, cap.up ? 1 : -1, 0, box.width > 0 ? p.x / box.width + 0.5 : 0, box.depth > 0 ? 0.5 - p.y / box.depth : 0)
+    }
+    // triangulateShape may drop a duplicated end point from the array it is given, so it gets a copy.
+    for (const [a, b, c] of ShapeUtils.triangulateShape(ring.slice(), [])) {
+      const pa = ring[a]
+      const pb = ring[b]
+      const pc = ring[c]
+      // y of the triangle's normal, with the ring's (x, y) read as local (x, z)
+      const facesUp = (pb.y - pa.y) * (pc.x - pa.x) - (pb.x - pa.x) * (pc.y - pa.y) > 0
+      if (facesUp === cap.up) mesh.triangle(first + a, first + b, first + c)
+      else mesh.triangle(first + a, first + c, first + b)
+    }
+  }
+}
+
+/* ----------------------------------------------------------------- profiles */
+
+function point(s: number, i: number, y: number, ds: number, di: number, dy: number): ProfilePoint {
+  return { s, i, y, ds, di, dy }
+}
+
+/** A straight stretch of profile between two positions. */
+function straight(part: BodyPart, from: [number, number, number], to: [number, number, number]): Run {
+  const ds = to[0] - from[0]
+  const di = to[1] - from[1]
+  const dy = to[2] - from[2]
+  return { part, points: [point(from[0], from[1], from[2], ds, di, dy), point(to[0], to[1], to[2], ds, di, dy)] }
+}
+
+/** A smooth curve through the given positions; directions come from the neighbours unless given for the ends. */
+function curve(
+  part: BodyPart,
+  positions: Array<[number, number, number]>,
+  startDirection?: [number, number, number],
+  endDirection?: [number, number, number],
+): Run {
+  const last = positions.length - 1
+  const points = positions.map((p, k) => {
+    const a = positions[Math.max(0, k - 1)]
+    const b = positions[Math.min(last, k + 1)]
+    let d: [number, number, number] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+    if (k === 0 && startDirection) d = startDirection
+    if (k === last && endDirection) d = endDirection
+    return point(p[0], p[1], p[2], d[0], d[1], d[2])
+  })
+  return { part, points }
+}
+
+/** Radius of the rounded top edge for a body of this height and footprint. */
+function bevelRadius(height: number, minDimension: number): number {
+  const r = Math.min(BEVEL, height * 0.22, minDimension * 0.1)
+  // Below half a unit the rounding cannot be seen; a plain edge is cheaper and cleaner.
+  return r < 0.5 ? 0 : r
+}
+
+/**
+ * Adds the runs of a rounded top edge: from the top of the wall (inset 0, height `top − bevel`), over the
+ * quarter-round, to the flat top. The outermost `strokeWidth` of it (measured from above) is the rim.
+ * Returns the inset at which the edge ends, where the flat top begins.
+ */
+function topEdge(runs: Run[], top: number, bevel: number, strokeWidth: number, scale = 1): number {
+  const flat = (from: number, to: number, part: BodyPart): Run => straight(part, [scale, from, top], [scale, to, top])
+  if (bevel <= 0) {
+    if (strokeWidth <= 0) return 0
+    runs.push(flat(0, strokeWidth, 'rim'))
+    return strokeWidth
+  }
+  const arcPoint = (angle: number): ProfilePoint =>
+    point(scale, bevel * (1 - Math.cos(angle)), top - bevel + bevel * Math.sin(angle), 0, Math.sin(angle), Math.cos(angle))
+  const angles = Array.from({ length: ARC_STEPS + 1 }, (_, k) => (k / ARC_STEPS) * (Math.PI / 2))
+  if (strokeWidth <= 0) {
+    runs.push({ part: 'fill', points: angles.map(arcPoint) })
+    return bevel
+  }
+  if (strokeWidth >= bevel - 1e-3) {
+    runs.push({ part: 'rim', points: angles.map(arcPoint) })
+    if (strokeWidth > bevel + 1e-3) runs.push(flat(bevel, strokeWidth, 'rim'))
+    return Math.max(bevel, strokeWidth)
+  }
+  // A stroke narrower than the bevel ends part-way up the quarter-round.
+  const split = Math.acos(1 - strokeWidth / bevel)
+  runs.push({ part: 'rim', points: [...angles.filter((a) => a < split - 1e-3), split].map(arcPoint) })
+  runs.push({ part: 'fill', points: [split, ...angles.filter((a) => a > split + 1e-3)].map(arcPoint) })
+  return bevel
+}
+
+/** A V-shaped groove cut into a vertical wall, centred on height `y`. */
+function groove(runs: Run[], part: BodyPart, y: number, halfHeight: number, depth: number, scale = 1): void {
+  runs.push(straight(part, [scale, 0, y - halfHeight], [scale, depth, y]))
+  runs.push(straight(part, [scale, depth, y], [scale, 0, y + halfHeight]))
+}
+
+const bottomCap: Cap = { part: 'fill', s: 1, i: 0, y: 0, up: false }
+
+/* ------------------------------------------------------------------ recipes */
+
+interface PrismOptions {
+  /** Heights of grooves cut into the wall. */
+  grooves?: number[]
+  grooveHalfHeight?: number
+  grooveDepth?: number
+  /** A ring painted on the top face: how far in from the outline it starts, and its width. */
+  lidRing?: { inset: number; width: number }
+}
+
+/** An outline extruded straight up, with a rounded top edge. */
+function prism(outline: readonly Vec2[], height: number, minDimension: number, strokeWidth: number, options: PrismOptions = {}): Recipe {
+  const bevel = bevelRadius(height, minDimension)
+  const stroke = Math.min(Math.max(0, strokeWidth), minDimension * 0.3)
+  const detail: BodyPart = stroke > 0 ? 'trim' : 'fill'
+  const runs: Run[] = []
+
+  const wallTop = height - bevel
+  let y = 0
+  const halfHeight = options.grooveHalfHeight ?? 0
+  for (const at of options.grooves ?? []) {
+    if (at - halfHeight <= y || at + halfHeight >= wallTop) continue
+    runs.push(straight('fill', [1, 0, y], [1, 0, at - halfHeight]))
+    groove(runs, detail, at, halfHeight, options.grooveDepth ?? 0)
+    y = at + halfHeight
+  }
+  if (wallTop > y) runs.push(straight('fill', [1, 0, y], [1, 0, wallTop]))
+
+  let capInset = topEdge(runs, height, bevel, stroke)
+  const ring = options.lidRing
+  if (ring && stroke > 0 && ring.inset > capInset + 0.5) {
+    runs.push(straight('fill', [1, capInset, height], [1, ring.inset, height]))
+    runs.push(straight('trim', [1, ring.inset, height], [1, ring.inset + ring.width, height]))
+    capInset = ring.inset + ring.width
+  }
+  return {
+    contour: prepareContour(outline),
+    runs,
+    caps: [bottomCap, { part: 'fill', s: 1, i: capInset, y: height, up: true }],
+  }
+}
+
+/** An upright can: bands around the side and a ring on the lid make it read as a database from any angle. */
+function cylinder(size: Size3, strokeWidth: number): Recipe {
+  const { width, depth, height } = size
+  const m = Math.min(width, depth)
+  const grooves = height >= 56 ? [height / 3, (height * 2) / 3] : height >= 26 ? [height / 2] : []
+  return prism(shapeOutline('cylinder', width, depth), height, m, strokeWidth, {
+    grooves,
+    grooveHalfHeight: Math.min(1.5, height * 0.04),
+    grooveDepth: Math.min(1.3, m * 0.03),
+    lidRing: m >= 44 ? { inset: Math.max(5, Math.min(11, m * 0.09)), width: Math.max(1, strokeWidth * 0.7) } : undefined,
+  })
+}
+
+/** An ellipse from its north point, clockwise as seen from above (the way `outline.ts` draws one). */
+function ellipse(cx: number, cz: number, hw: number, hd: number, segments: number): Vec2[] {
+  const out: Vec2[] = []
+  for (let k = 0; k < segments; k++) {
+    const a = (k / segments) * Math.PI * 2 - Math.PI / 2
+    out.push({ x: cx + Math.cos(a) * hw, z: cz + Math.sin(a) * hd })
+  }
+  return out
+}
+
+/** Straight pieces needed to draw an arc of this length smoothly. */
+function piecesFor(arcLength: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.ceil(arcLength / CHORD)))
+}
+
+/**
+ * The outline a body is built on. For curved kinds this is the same curve `footprintOutline` describes
+ * (same radii, same corner radius, same starting point and direction) cut into more pieces: the shared
+ * outline uses a fixed number, which shows as flat spots on a large circle or a corner seen at high zoom.
+ * The two never differ by more than a fraction of a unit.
+ */
+function shapeOutline(kind: ShapeKind, width: number, depth: number): Vec2[] {
+  const hw = Math.max(0.5, width / 2)
+  const hd = Math.max(0.5, depth / 2)
+  switch (kind) {
+    case 'ellipse':
+    case 'cylinder':
+    case 'actor':
+      return ellipse(0, 0, hw, hd, 4 * piecesFor((Math.PI * (hw + hd)) / 4, 12, 48))
+    case 'roundedBox':
+    case 'zone':
+    case 'note':
+    case 'image': {
+      const r = Math.max(0, Math.min(cornerRadius(kind, width, depth), hw, hd))
+      if (r < 0.01) return footprintOutline(kind, width, depth)
+      const pieces = piecesFor((Math.PI / 2) * r * 2, 4, 16)
+      const out: Vec2[] = []
+      // corner centres, each swept through a quarter turn clockwise: nw, ne, se, sw
+      const corners: Array<[number, number, number]> = [
+        [-hw + r, -hd + r, Math.PI],
+        [hw - r, -hd + r, Math.PI * 1.5],
+        [hw - r, hd - r, 0],
+        [-hw + r, hd - r, Math.PI / 2],
+      ]
+      for (const [cx, cz, start] of corners) {
+        for (let k = 0; k <= pieces; k++) {
+          const a = start + (k / pieces) * (Math.PI / 2)
+          out.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r })
+        }
+      }
+      return out
+    }
+    default:
+      return footprintOutline(kind, width, depth)
+  }
+}
+
+/** The two outlines of the flat person pictogram: head, then shoulders. */
+function personOutlines(width: number, depth: number): Vec2[][] {
+  const icon = personIcon(width, depth)
+  return [ellipse(icon.head.cx, icon.head.cz, icon.head.r, icon.head.r, 40), icon.body]
+}
+
+/** Height of the base plate the standing figure is on. */
+function actorPlinth(height: number): number {
+  return Math.min(6, Math.max(2, height * 0.05), height * 0.3)
+}
+
+/**
+ * A standing figure: the person pictogram turned into a solid. A base plate that fills the footprint (and
+ * carries the border, so the figure has a crisp outline from above), a rounded body and a floating head.
+ */
+function actor(size: Size3, strokeWidth: number): Recipe {
+  const { width, depth, height } = size
+  const radius = Math.min(width, depth) / 2
+  const plinth = actorPlinth(height)
+  // The body stands on the inner 80% of the plate, so the rounded edge and the border must stay well outside it.
+  const bodyScale = 0.8
+  const bevel = Math.min(bevelRadius(plinth * 2, radius * 2), radius * 0.1)
+  const stroke = Math.min(Math.max(0, strokeWidth), radius * 0.12)
+  const runs: Run[] = []
+  if (plinth - bevel > 0) runs.push(straight('fill', [1, 0, 0], [1, 0, plinth - bevel]))
+  const edge = topEdge(runs, plinth, bevel, stroke)
+  // across the top of the base plate to the foot of the body
+  runs.push(straight('fill', [1, edge, plinth], [bodyScale, 0, plinth]))
+
+  // From the top down: the head, a small gap, the body. Every share is capped as a fraction of the height,
+  // so even a figure squashed almost flat keeps its parts in order and inside its height.
+  const headRadius = Math.min(height * 0.19, radius * 0.52)
+  const headScale = headRadius / radius
+  const bodyTop = height - headRadius * 2 - Math.min(Math.max(1.5, height * 0.03), height * 0.1)
+
+  // body: straight-ish sides that taper a little and close in a round shoulder (a peg-doll silhouette)
+  const body: Array<[number, number, number]> = []
+  const steps = 16
+  for (let k = 0; k <= steps; k++) {
+    const t = (k / steps) * (Math.PI / 2)
+    const rise = Math.sin(t) ** 0.8
+    const scale = k === steps ? 0 : bodyScale * Math.cos(t) ** 0.62 * (1 - 0.16 * rise)
+    body.push([scale, 0, plinth + (bodyTop - plinth) * rise])
+  }
+  runs.push(curve('fill', body, undefined, [-1, 0, 0]))
+
+  // head: a ball floating just above the shoulders, as in the pictogram
+  const headCentre = height - headRadius
+  const head: ProfilePoint[] = []
+  const rings = 16
+  for (let k = 0; k <= rings; k++) {
+    const t = (k / rings) * Math.PI - Math.PI / 2
+    const scale = k === 0 || k === rings ? 0 : headScale * Math.cos(t)
+    head.push(point(scale, 0, headCentre + headRadius * Math.sin(t), -headScale * Math.sin(t), 0, headRadius * Math.cos(t)))
+  }
+  runs.push({ part: 'fill', points: head })
+
+  return { contour: prepareContour(shapeOutline('actor', width, depth)), runs, caps: [bottomCap] }
+}
+
+/**
+ * A cylinder lying along X: flat ends with a rounded edge, and a collar near each end, so it reads as a pipe
+ * (a queue, a stream) from the side and from above. It is swept upright around its axis (profile height =
+ * position along the pipe) and then laid down. The border is the rounded edge of the two ends.
+ */
+function pipe(size: Size3, strokeWidth: number): NodeParts {
+  const { width, depth, height } = size
+  const radius = Math.min(height, depth) / 2
+  const fillet = Math.min(5, radius * 0.22, width * 0.2)
+  const filletScale = fillet / radius
+  const stroke = Math.min(Math.max(0, strokeWidth), width * 0.2)
+  const detail: BodyPart = stroke > 0 ? 'trim' : 'fill'
+
+  // One end of the pipe: the flat face, then its rounded edge. `face` is the axis position of the flat
+  // face and `heading` is +1 at the start (profile leaving the face) and −1 at the far end (arriving at it).
+  const end = (face: number, heading: 1 | -1): Run[] => {
+    const inOrder = <T,>(list: T[]): T[] => (heading === 1 ? list : list.slice().reverse())
+    const at = (angle: number): ProfilePoint =>
+      point(
+        1 - filletScale * (1 - Math.sin(angle)),
+        0,
+        face + heading * fillet * (1 - Math.cos(angle)),
+        heading * filletScale * Math.cos(angle),
+        0,
+        fillet * Math.sin(angle),
+      )
+    const angles = Array.from({ length: 5 }, (_, k) => (k / 4) * (Math.PI / 2))
+    // The stroke covers the part of the rounded edge within `stroke` of the face, as seen from above.
+    const split = stroke >= fillet - 1e-3 ? Math.PI / 2 : Math.acos(1 - stroke / fillet)
+    const pieces: Run[] = [
+      { part: 'fill', points: inOrder([0, 1 - filletScale]).map((s) => point(s, 0, face, heading, 0, 0)) },
+    ]
+    if (stroke <= 0) {
+      pieces.push({ part: 'fill', points: inOrder(angles).map(at) })
+    } else {
+      pieces.push({ part: 'rim', points: inOrder([...angles.filter((a) => a < split - 1e-3), split]).map(at) })
+      if (split < Math.PI / 2 - 1e-3) {
+        pieces.push({ part: 'fill', points: inOrder([split, ...angles.filter((a) => a > split + 1e-3)]).map(at) })
+      }
+    }
+    return inOrder(pieces)
+  }
+
+  // Between the rounded ends: the straight tube, the rest of a wide stroke, and the two collars.
+  const tubeStart = Math.max(fillet, stroke)
+  const collar = Math.max(fillet + 5, Math.min(width * 0.14, 30))
+  const half = 1.4
+  const hasCollars = width >= 70 && collar - half > tubeStart && collar + half < width / 2 - 4
+  const stretches: Array<[number, number]> = hasCollars
+    ? [
+        [tubeStart, collar - half],
+        [collar + half, width - collar - half],
+        [width - collar + half, width - tubeStart],
+      ]
+    : [[tubeStart, width - tubeStart]]
+
+  const runs: Run[] = end(0, 1)
+  if (tubeStart > fillet + 1e-3) runs.push(straight('rim', [1, 0, fillet], [1, 0, tubeStart]))
+  stretches.forEach(([from, to], k) => {
+    if (to > from) runs.push(straight('fill', [1, 0, from], [1, 0, to]))
+    if (k + 1 < stretches.length) groove(runs, detail, k === 0 ? collar : width - collar, half, Math.min(1.1, radius * 0.12))
+  })
+  if (tubeStart > fillet + 1e-3) runs.push(straight('rim', [1, 0, width - tubeStart], [1, 0, width - fillet]))
+  runs.push(...end(width, -1))
+
+  // Upright, the cross-section is the contour: its x becomes −Y once the pipe is laid down, its z stays Z.
+  const section: Vec2[] = []
+  const segments = 48
+  for (let k = 0; k < segments; k++) {
+    const a = (k / segments) * Math.PI * 2
+    section.push({ x: (Math.cos(a) * height) / 2, z: (Math.sin(a) * depth) / 2 })
+  }
+  const builders = newBuilders()
+  sweep(builders, { contour: prepareContour(section), runs, caps: [] }, { width: height, depth, height: width })
+  const parts = toParts(builders)
+  for (const geometry of [parts.fill, parts.rim, parts.trim]) {
+    geometry?.rotateZ(-Math.PI / 2).translate(-width / 2, height / 2, 0)
+  }
+  return parts
+}
+
+/* --------------------------------------------------------------------- build */
+
+function newBuilders(): Builders {
+  return { fill: new MeshBuilder(), rim: new MeshBuilder(), trim: new MeshBuilder() }
+}
+
+function toParts(builders: Builders): NodeParts {
+  return {
+    fill: builders.fill.toGeometry(),
+    rim: builders.rim.isEmpty ? null : builders.rim.toGeometry(),
+    trim: builders.trim.isEmpty ? null : builders.trim.toGeometry(),
+  }
+}
+
+function buildParts(kind: ShapeKind, size: Size3, strokeWidth: number, walls: number): NodeParts {
+  const { width, depth, height } = size
+  if (kind === 'text') return { fill: new BufferGeometry(), rim: null, trim: null }
+  let parts: NodeParts
+  if (kind === 'pipe') {
+    parts = pipe(size, strokeWidth)
+  } else {
+    const m = Math.min(width, depth)
+    let recipes: Recipe[]
+    if (kind === 'cylinder') recipes = [cylinder(size, strokeWidth)]
+    else if (kind === 'actor') recipes = [actor(size, strokeWidth)]
+    else if (kind === 'person') {
+      // The border may be no wider than the thinner part allows: the head's diameter, the shoulders' depth.
+      const icon = personIcon(width, depth)
+      const shoulders = Math.min(width, depth / 2 - (icon.head.cz + icon.head.r))
+      const thinnest = Math.min(icon.head.r * 2, shoulders)
+      recipes = personOutlines(width, depth).map((outline) => prism(outline, height, thinnest, strokeWidth))
+    } else if (isWalled(kind, walls)) {
+      // A zone is its floor (the slab it always was, with no line on it) and the low wall round it: one ring
+      // swept round the same outline, whose numbers and cross-section are zoneWall.ts's. A zone whose walls
+      // are not shown is the frame it was: the slab with its line, as every prism.
+      const outline = shapeOutline(kind, width, depth)
+      const wall = zoneWallProfile(size, strokeWidth, walls).map(({ part, from, to }) => straight(part, [1, ...from], [1, ...to]))
+      recipes = [prism(outline, height, m, 0), { contour: prepareContour(outline), runs: wall, caps: [] }]
+    } else recipes = [prism(shapeOutline(kind, width, depth), height, m, strokeWidth)]
+    const builders = newBuilders()
+    for (const recipe of recipes) sweep(builders, recipe, size)
+    parts = toParts(builders)
+  }
+  inkNormals(parts.rim)
+  // A zone's trim is its wall, modelled and not drawn on: it keeps its true normals, so the top takes the light and a face does not.
+  if (kind !== 'zone') inkNormals(parts.trim)
+  for (const geometry of [parts.fill, parts.rim, parts.trim]) {
+    geometry?.computeBoundingBox()
+    geometry?.computeBoundingSphere()
+  }
+  return parts
+}
+
+/**
+ * The border and the details are ink: drawn on the body, not modelled into it. They take the light like the
+ * top face they belong to, the same on every side, so from above a border is one even colour all the way round
+ * (with true normals the rounded edge under it would shade it light on one side and dark on the other).
+ */
+function inkNormals(geometry: BufferGeometry | null): void {
+  const normals = geometry?.getAttribute('normal')
+  if (!normals) return
+  for (let k = 0; k < normals.count; k++) normals.setXYZ(k, 0, 1, 0)
+}
+
+/* --------------------------------------------------------------------- cache */
+
+interface Entry {
+  parts: NodeParts
+  /** How many callers asked to keep this entry alive (see `retainNodeParts`). */
+  holds: number
+}
+
+const cache = new Map<string, Entry>()
+const entryOf = new WeakMap<NodeParts, Entry>()
+
+/** Sizes are rounded to a tenth of a unit, so shapes that differ by less share one geometry. */
+function roundSize(size: Size3): Size3 {
+  const r = (v: number, min: number) => Math.max(min, Math.round((Number.isFinite(v) ? v : 0) * 10) / 10)
+  return { width: r(size.width, 1), depth: r(size.depth, 1), height: r(size.height, 0.1) }
+}
+
+function trimCache(): void {
+  if (cache.size <= CACHE_LIMIT) return
+  for (const [key, entry] of cache) {
+    if (cache.size <= CACHE_LIMIT) break
+    if (entry.holds > 0) continue
+    cache.delete(key)
+    entry.parts.fill.dispose()
+    entry.parts.rim?.dispose()
+    entry.parts.trim?.dispose()
+  }
+}
+
+/** True for kinds that have a solid body at all (free text does not). */
+export function kindHasBody(kind: ShapeKind): boolean {
+  return kind !== 'text'
+}
+
+/**
+ * The body of a shape split into separately paintable parts that tile its surface (see the file header).
+ * `strokeWidth` is the border width in world units, as seen from above; 0 gives a body with no rim or trim.
+ * `walls` is how large a zone's walls are (zoneWall.ts): the usual for whoever hands nothing.
+ * Cached by kind, rounded size, stroke width and a zone's walls: the same arguments return the same objects.
+ * Do not modify or dispose them.
+ */
+export function nodeParts(kind: ShapeKind, size: Size3, strokeWidth = 0, walls = ZONE_WALLS_USUAL): NodeParts {
+  const rounded = roundSize(size)
+  const stroke = Math.max(0, Math.round((Number.isFinite(strokeWidth) ? strokeWidth : 0) * 10) / 10)
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}|${stroke}|${kind === 'zone' ? walls : ''}`
+  let entry = cache.get(key)
+  if (entry) {
+    // Re-insert so the entry counts as recently used.
+    cache.delete(key)
+    cache.set(key, entry)
+    return entry.parts
+  }
+  entry = { parts: buildParts(kind, rounded, stroke, walls), holds: 0 }
+  entryOf.set(entry.parts, entry)
+  cache.set(key, entry)
+  trimCache()
+  return entry.parts
+}
+
+/**
+ * The whole body of a shape as one geometry (no separate border): what the GLB exporter and the placement
+ * ghost want. Empty for kinds without a body. Cached like `nodeParts`.
+ */
+export function nodeGeometry(kind: ShapeKind, size: Size3): BufferGeometry {
+  return nodeParts(kind, size, 0).fill
+}
+
+/**
+ * Keeps cached parts alive while something is showing them, so resizing other shapes cannot free their GPU
+ * buffers. Pair every call with `releaseNodeParts`. Optional: parts that were let go still work, they are
+ * just uploaded again when next drawn.
+ */
+export function retainNodeParts(parts: NodeParts): void {
+  const entry = entryOf.get(parts)
+  if (entry) entry.holds++
+}
+
+export function releaseNodeParts(parts: NodeParts): void {
+  const entry = entryOf.get(parts)
+  if (!entry) return
+  entry.holds = Math.max(0, entry.holds - 1)
+  if (entry.holds === 0) trimCache()
+}
+
+/* ------------------------------------------------------------------ outlines */
+
+/**
+ * The outlines of a shape's body as seen from above, in footprint-local (x, z): one loop for most kinds, two
+ * for the person pictogram (head, then shoulders). Clockwise on screen, not closed. These are the silhouettes
+ * of `footprintOutline` / `personIcon`; curved ones are cut into finer pieces (see `shapeOutline`).
+ */
+export function bodyOutlines(kind: ShapeKind, width: number, depth: number): Vec2[][] {
+  return kind === 'person' ? personOutlines(width, depth) : [shapeOutline(kind, width, depth)]
+}
+
+/**
+ * The height at which a shape's outline is drawn: the top edge for anything with a flat top, the top of the
+ * base plate for the standing figure, and the ground for the pipe (whose widest part is not an edge) and for
+ * free text.
+ */
+export function outlineHeight(kind: ShapeKind, size: Size3): number {
+  if (kind === 'text' || kind === 'pipe') return 0
+  if (kind === 'actor') return actorPlinth(size.height)
+  return size.height
+}
+
+const loopCache = new Map<string, Vector3[][]>()
+
+/**
+ * Every outline loop of a shape, as closed loops of points in the body's local frame (the first point is
+ * repeated at the end, so a loop can be handed straight to a line). Cached: do not modify.
+ */
+export function outlineLoops(kind: ShapeKind, size: Size3): Vector3[][] {
+  const rounded = roundSize(size)
+  const key = `${kind}|${rounded.width}|${rounded.depth}|${rounded.height}`
+  let loops = loopCache.get(key)
+  if (!loops) {
+    const y = outlineHeight(kind, rounded)
+    loops = bodyOutlines(kind, rounded.width, rounded.depth).map((outline) => {
+      const loop = outline.map((p) => new Vector3(p.x, y, p.z))
+      loop.push(loop[0].clone())
+      return loop
+    })
+    if (loopCache.size >= CACHE_LIMIT) loopCache.delete(loopCache.keys().next().value as string)
+    loopCache.set(key, loops)
+  }
+  return loops
+}
+
+/**
+ * The closed loop of points along a shape's top edge, for drawing its border (see `outlineHeight` for the
+ * few kinds whose outline is not at the top). The person pictogram has two loops; this returns its
+ * shoulders, `outlineLoops` returns both.
+ */
+export function outlineLoop(kind: ShapeKind, size: Size3): Vector3[] {
+  const loops = outlineLoops(kind, size)
+  return loops[loops.length - 1]
+}
+
+/**
+ * How far in from the footprint outline the flat part of a shape's top face begins (the width of its rounded
+ * edge). Anything laid on the top face, like the picture of an image shape, should stay inside it.
+ */
+export function topFaceInset(size: Size3): number {
+  return bevelRadius(size.height, Math.min(size.width, size.depth))
+}
+
+/* ------------------------------------------------------------------- artwork */
+
+/**
+ * A shape made of artwork (kind 'art') is the relief of its artwork: every filled element is a solid slab
+ * standing on the shape's base, later ones taller, and everything stroked is ink lying on top. Seen from
+ * straight above it is the artwork's SVG, exactly: slab tops face up and take the light as a flat top does,
+ * ink is flat and as wide as the stroke, with the stroke's own joins and caps.
+ *
+ * A diagram may hold well over a hundred of these, so a shape is three meshes at most, built once per
+ * artwork, size and body colour and shared by every shape that looks the same.
+ */
+export interface ArtworkParts {
+  /** Every opaque slab, as closed solids in one geometry, coloured per vertex. */
+  solid: BufferGeometry
+  /** Opaque ink: outlines along the slabs' top edges and marks, as flat ribbons facing up. Null when there is none. */
+  ink: BufferGeometry | null
+  /**
+   * Whatever has an opacity of its own (slabs first, then ink), coloured per vertex with alpha: draw it
+   * blended, without writing depth. Null when the artwork has nothing see-through.
+   */
+  glass: BufferGeometry | null
+  /** Height of the tallest slab above the shape's base. */
+  height: number
+  /** The relief the geometry was built from (footprint-local, at the shape's size). */
+  relief: Relief
+}
+
+/** Ink lies this far above the slab it outlines: enough to stay clear of it, too little to see from the side. */
+const INK_LIFT = 0.08
+/** Slabs that would stand exactly level are stepped by this much in drawing order, so a later one covers an earlier one as in the SVG. */
+const TIE_STEP = 0.15
+/** A wall point this close to another slab's edge counts as lying on it. */
+const COVER_TOLERANCE = 0.05
+/** Entries kept per artwork beyond the ones on show (dragging a size or a colour makes one per step). */
+const ART_CACHE_LIMIT = 12
+/** Round joins and caps are drawn in pieces of at most this angle. */
+const ROUND_STEP = Math.PI / 8
+
+type Rgb = readonly [number, number, number]
+
+const rgbCache = new Map<string, Rgb>()
+const scratchColor = new LinearColor()
+
+/** A hex colour as the linear values a colour attribute holds. */
+function rgbOf(color: Color): Rgb {
+  let rgb = rgbCache.get(color)
+  if (!rgb) {
+    scratchColor.set(color)
+    rgb = [scratchColor.r, scratchColor.g, scratchColor.b]
+    if (rgbCache.size >= 4096) rgbCache.clear()
+    rgbCache.set(color, rgb)
+  }
+  return rgb
+}
+
+/** Collects triangles that carry their own colour and, with `alpha`, their own opacity. */
+class PaintBuilder {
+  readonly positions: number[] = []
+  readonly normals: number[] = []
+  readonly colors: number[] = []
+  readonly indices: number[] = []
+  private readonly alpha: boolean
+
+  constructor(alpha: boolean) {
+    this.alpha = alpha
+  }
+
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, color: Rgb, opacity = 1): number {
+    this.positions.push(x, y, z)
+    this.normals.push(nx, ny, nz)
+    if (this.alpha) this.colors.push(color[0], color[1], color[2], opacity)
+    else this.colors.push(color[0], color[1], color[2])
+    return this.positions.length / 3 - 1
+  }
+
+  triangle(a: number, b: number, c: number): void {
+    this.indices.push(a, b, c)
+  }
+
+  /** A triangle lying flat, wound so that it faces up (or down). Slivers with no area are dropped. */
+  flat(a: number, b: number, c: number, up = true): void {
+    const p = this.positions
+    const ny = (p[b * 3 + 2] - p[a * 3 + 2]) * (p[c * 3] - p[a * 3]) - (p[b * 3] - p[a * 3]) * (p[c * 3 + 2] - p[a * 3 + 2])
+    if (Math.abs(ny) < 1e-12) return
+    if (ny > 0 === up) this.indices.push(a, b, c)
+    else this.indices.push(a, c, b)
+  }
+
+  get isEmpty(): boolean {
+    return this.indices.length === 0
+  }
+
+  toGeometry(): BufferGeometry {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
+    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3))
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, this.alpha ? 4 : 3))
+    geometry.setIndex(this.indices)
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+    return geometry
+  }
+}
+
+/** A ring without repeated neighbours or a repeated end point. */
+function cleanRing(points: readonly Vec2[]): Vec2[] {
+  const out: Vec2[] = []
+  for (const p of points) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue
+    const last = out[out.length - 1]
+    if (!last || Math.abs(p.x - last.x) > 1e-6 || Math.abs(p.z - last.z) > 1e-6) out.push(p)
+  }
+  while (out.length > 1 && Math.abs(out[0].x - out[out.length - 1].x) <= 1e-6 && Math.abs(out[0].z - out[out.length - 1].z) <= 1e-6) out.pop()
+  return out
+}
+
+/** Twice the signed area of a ring in (x, z): positive when it runs clockwise as seen from above. */
+function ringTurn(ring: readonly Vec2[]): number {
+  let area = 0
+  for (let k = 0; k < ring.length; k++) {
+    const a = ring[k]
+    const b = ring[(k + 1) % ring.length]
+    area += a.x * b.z - b.x * a.z
+  }
+  return area
+}
+
+interface SlabRegion {
+  outer: Vec2[]
+  holes: Vec2[][]
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+interface Slab {
+  top: number
+  /** Solid enough to hide what is inside it. */
+  opaque: boolean
+  regions: SlabRegion[]
+}
+
+function slabRegion(region: ReliefRegion): SlabRegion | null {
+  const outer = cleanRing(region.outer)
+  if (outer.length < 3) return null
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const p of outer) {
+    minX = Math.min(minX, p.x)
+    maxX = Math.max(maxX, p.x)
+    minZ = Math.min(minZ, p.z)
+    maxZ = Math.max(maxZ, p.z)
+  }
+  return { outer, holes: region.holes.map(cleanRing).filter((h) => h.length >= 3), minX, maxX, minZ, maxZ }
+}
+
+function nearRing(ring: readonly Vec2[], p: Vec2): boolean {
+  for (let k = 0; k < ring.length; k++) {
+    const a = ring[k]
+    const b = ring[(k + 1) % ring.length]
+    const ex = b.x - a.x
+    const ez = b.z - a.z
+    const length2 = ex * ex + ez * ez
+    const t = length2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.z - a.z) * ez) / length2)) : 0
+    const dx = p.x - a.x - ex * t
+    const dz = p.z - a.z - ez * t
+    if (dx * dx + dz * dz <= COVER_TOLERANCE * COVER_TOLERANCE) return true
+  }
+  return false
+}
+
+/** True when the point is inside the region or on its edge. */
+function regionCovers(region: SlabRegion, p: Vec2): boolean {
+  if (p.x < region.minX - COVER_TOLERANCE || p.x > region.maxX + COVER_TOLERANCE) return false
+  if (p.z < region.minZ - COVER_TOLERANCE || p.z > region.maxZ + COVER_TOLERANCE) return false
+  if (nearRing(region.outer, p)) return true
+  if (!pointInOutline(region.outer, p)) return false
+  for (const hole of region.holes) if (pointInOutline(hole, p) && !nearRing(hole, p)) return false
+  return true
+}
+
+/**
+ * The height at which the wall along one side of a slab has to start. Where the side runs inside a lower slab,
+ * or along its edge, that slab already closes the surface up to its own top: a wall there would be buried, or
+ * would lie in the lower slab's wall and fight it for the same pixels.
+ */
+function wallBase(slabs: readonly Slab[], self: number, a: Vec2, b: Vec2): number {
+  const top = slabs[self].top
+  const samples = Math.max(2, Math.min(8, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 6)))
+  let base = 0
+  for (let j = 0; j < slabs.length; j++) {
+    const other = slabs[j]
+    if (j === self || !other.opaque || other.top <= base || other.top >= top - 1e-6) continue
+    for (const region of other.regions) {
+      let covered = true
+      for (let s = 0; s <= samples && covered; s++) {
+        const t = s / samples
+        covered = regionCovers(region, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })
+      }
+      if (covered) {
+        base = other.top
+        break
+      }
+    }
+  }
+  return base
+}
+
+/** The walls along one ring of a slab, from wherever each side has to start up to the slab's top. */
+function addWalls(out: PaintBuilder, ring: readonly Vec2[], isOuter: boolean, top: number, color: Rgb, opacity: number, baseOf: (a: Vec2, b: Vec2) => number): void {
+  const n = ring.length
+  // The solid is inside an outer ring and outside a hole: normals point away from it either way.
+  const away = ringTurn(ring) > 0 === isOuter ? 1 : -1
+  const normals: Vec2[] = []
+  for (let k = 0; k < n; k++) {
+    const a = ring[k]
+    const b = ring[(k + 1) % n]
+    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    normals.push({ x: (away * (b.z - a.z)) / length, z: (away * -(b.x - a.x)) / length })
+  }
+  const creaseCos = Math.cos((CREASE_DEGREES * Math.PI) / 180)
+  /** The normal of side `side` at ring point `k`: shared with the neighbouring side across a gentle turn. */
+  const normalAt = (k: number, side: number): Vec2 => {
+    const before = normals[(k + n - 1) % n]
+    const after = normals[k]
+    if (before.x * after.x + before.z * after.z <= creaseCos) return normals[side]
+    const length = Math.hypot(before.x + after.x, before.z + after.z) || 1
+    return { x: (before.x + after.x) / length, z: (before.z + after.z) / length }
+  }
+  for (let k = 0; k < n; k++) {
+    const a = ring[k]
+    const b = ring[(k + 1) % n]
+    const base = baseOf(a, b)
+    if (base >= top - 1e-6) continue
+    const na = normalAt(k, k)
+    const nb = normalAt((k + 1) % n, k)
+    const a0 = out.vertex(a.x, base, a.z, na.x, 0, na.z, color, opacity)
+    const a1 = out.vertex(a.x, top, a.z, na.x, 0, na.z, color, opacity)
+    const b1 = out.vertex(b.x, top, b.z, nb.x, 0, nb.z, color, opacity)
+    const b0 = out.vertex(b.x, base, b.z, nb.x, 0, nb.z, color, opacity)
+    if (away > 0) {
+      out.triangle(a0, a1, b1)
+      out.triangle(a0, b1, b0)
+    } else {
+      out.triangle(a0, b1, a1)
+      out.triangle(a0, b0, b1)
+    }
+  }
+}
+
+/** The top face of a slab region and, with `floor`, its underside. */
+function addCaps(out: PaintBuilder, region: SlabRegion, top: number, color: Rgb, opacity: number, floor: Rgb | null): void {
+  const contour = region.outer.map((p) => new Vector2(p.x, p.z))
+  const holes = region.holes.map((hole) => hole.map((p) => new Vector2(p.x, p.z)))
+  const points = [contour, ...holes].flat()
+  // The rings are clean already, so the triangulator leaves them as they are and its indices are into `points`.
+  const faces = ShapeUtils.triangulateShape(contour, holes)
+  const upper = out.positions.length / 3
+  for (const p of points) out.vertex(p.x, top, p.y, 0, 1, 0, color, opacity)
+  for (const [a, b, c] of faces) out.flat(upper + a, upper + b, upper + c, true)
+  if (!floor) return
+  const lower = out.positions.length / 3
+  for (const p of points) out.vertex(p.x, 0, p.y, 0, -1, 0, floor, opacity)
+  for (const [a, b, c] of faces) out.flat(lower + a, lower + b, lower + c, false)
+}
+
+type StrokeJoin = ArtElement['lineJoin']
+type StrokeCap = ArtElement['lineCap']
+
+/**
+ * A stroke as a flat ribbon at height `y`, facing up: `width` wide, centred on the line, with the joins and
+ * caps of an SVG stroke. From above it covers exactly what the stroke covers.
+ */
+function addStroke(
+  out: PaintBuilder,
+  line: readonly Vec2[],
+  closed: boolean,
+  width: number,
+  y: number,
+  color: Rgb,
+  opacity: number,
+  join: StrokeJoin,
+  cap: StrokeCap,
+): void {
+  const points = cleanRing(line)
+  const n = points.length
+  const h = width / 2
+  if (n === 0 || !(h > 0)) return
+  const put = (x: number, z: number): number => out.vertex(x, y, z, 0, 1, 0, color, opacity)
+  /** A fan around `centre` from the offset (fx, fz), turning through `angle`. */
+  const fan = (centre: Vec2, fx: number, fz: number, angle: number): void => {
+    const steps = Math.max(1, Math.ceil(Math.abs(angle) / ROUND_STEP))
+    const hub = put(centre.x, centre.z)
+    let previous = put(centre.x + fx, centre.z + fz)
+    for (let s = 1; s <= steps; s++) {
+      const t = (angle * s) / steps
+      const next = put(centre.x + fx * Math.cos(t) - fz * Math.sin(t), centre.z + fx * Math.sin(t) + fz * Math.cos(t))
+      out.flat(hub, previous, next)
+      previous = next
+    }
+  }
+  if (n === 1) {
+    // A line of no length is a dot, when its caps give it any size at all.
+    if (cap === 'round') fan(points[0], h, 0, Math.PI * 2)
+    else if (cap === 'square') {
+      const p = points[0]
+      const corners = [put(p.x - h, p.z - h), put(p.x + h, p.z - h), put(p.x + h, p.z + h), put(p.x - h, p.z + h)]
+      out.flat(corners[0], corners[1], corners[2])
+      out.flat(corners[0], corners[2], corners[3])
+    }
+    return
+  }
+  const loop = closed && n > 2
+  const count = loop ? n : n - 1
+  const directions: Vec2[] = []
+  for (let k = 0; k < count; k++) {
+    const a = points[k]
+    const b = points[(k + 1) % n]
+    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    directions.push({ x: (b.x - a.x) / length, z: (b.z - a.z) / length })
+  }
+  for (let k = 0; k < count; k++) {
+    const a = points[k]
+    const b = points[(k + 1) % n]
+    const d = directions[k]
+    // Square caps make the first and last piece half a width longer.
+    const back = !loop && k === 0 && cap === 'square' ? h : 0
+    const ahead = !loop && k === count - 1 && cap === 'square' ? h : 0
+    const sx = -d.z * h
+    const sz = d.x * h
+    const v0 = put(a.x - d.x * back + sx, a.z - d.z * back + sz)
+    const v1 = put(a.x - d.x * back - sx, a.z - d.z * back - sz)
+    const v2 = put(b.x + d.x * ahead - sx, b.z + d.z * ahead - sz)
+    const v3 = put(b.x + d.x * ahead + sx, b.z + d.z * ahead + sz)
+    out.flat(v0, v1, v2)
+    out.flat(v0, v2, v3)
+  }
+  // Joins: the wedge that opens on the outside of every turn.
+  for (let k = loop ? 0 : 1; k < (loop ? n : n - 1); k++) {
+    const before = directions[(k + count - 1) % count]
+    const after = directions[k % count]
+    const cross = before.x * after.z - before.z * after.x
+    const dot = before.x * after.x + before.z * after.z
+    if (Math.abs(cross) < 1e-9 && dot > 0) continue
+    const p = points[k]
+    const side = cross > 0 ? -1 : 1
+    const fx = -before.z * h * side
+    const fz = before.x * h * side
+    const tx = -after.z * h * side
+    const tz = after.x * h * side
+    if (join === 'round') {
+      fan(p, fx, fz, Math.atan2(cross, dot))
+      continue
+    }
+    const hub = put(p.x, p.z)
+    const from = put(p.x + fx, p.z + fz)
+    const to = put(p.x + tx, p.z + tz)
+    // A mitre longer than four half-widths is cut off, as the SVG default has it.
+    if (join === 'miter' && 1 + dot > 1e-6 && 2 / (1 + dot) <= 16) {
+      const tip = put(p.x + (fx + tx) / (1 + dot), p.z + (fz + tz) / (1 + dot))
+      out.flat(hub, from, tip)
+      out.flat(hub, tip, to)
+    } else out.flat(hub, from, to)
+  }
+  if (!loop && cap === 'round') {
+    const first = directions[0]
+    const last = directions[count - 1]
+    fan(points[0], -first.z * h, first.x * h, Math.PI)
+    fan(points[n - 1], last.z * h, -last.x * h, Math.PI)
+  }
+}
+
+/** How every outline and mark of a relief is joined and capped, read off the artwork's elements. */
+function strokeStyles(art: Artwork, relief: Relief): { outlines: StrokeJoin[]; marks: Array<{ join: StrokeJoin; cap: StrokeCap }> } {
+  // The relief lists filled elements and stroke-only elements in drawing order, leaving out any with nothing
+  // to draw. When it left none out the two line up one to one; otherwise strokes fall back to round.
+  const filled = art.elements.filter((e) => e.fill !== null)
+  const stroked = art.elements.filter((e) => e.fill === null && e.stroke !== null)
+  return {
+    outlines: relief.layers.map((_, k) => (filled.length === relief.layers.length ? filled[k].lineJoin : 'round')),
+    marks: relief.marks.map((_, k) =>
+      stroked.length === relief.marks.length ? { join: stroked[k].lineJoin, cap: stroked[k].lineCap } : { join: 'round', cap: 'round' },
+    ),
+  }
+}
+
+function buildArtwork(art: Artwork, size: Size3, fill: Color | undefined): ArtworkParts {
+  const relief = buildRelief(art, size, fill)
+  const styles = strokeStyles(art, relief)
+
+  // Slabs that stand exactly level are stepped apart in drawing order.
+  const level = new Map<number, number>()
+  const tops = relief.layers.map((layer) => {
+    const key = Math.round(layer.top * 1000)
+    const earlier = level.get(key) ?? 0
+    level.set(key, earlier + 1)
+    return layer.top + earlier * TIE_STEP
+  })
+  const slabs: Slab[] = relief.layers.map((layer, k) => ({
+    top: tops[k],
+    opaque: layer.opacity >= 1,
+    regions: layer.regions.map(slabRegion).filter((r): r is SlabRegion => r !== null),
+  }))
+
+  const solid = new PaintBuilder(false)
+  const ink = new PaintBuilder(false)
+  const glassSlabs = new PaintBuilder(true)
+  const glassInk = new PaintBuilder(true)
+  // Undersides overlap wherever slabs do: one colour for all of them, so it never matters which is drawn.
+  const body = relief.layers.find((layer) => layer.role === 'body') ?? relief.layers[0]
+  const floor = body ? rgbOf(body.color) : null
+
+  relief.layers.forEach((layer, k) => {
+    const slab = slabs[k]
+    const color = rgbOf(layer.color)
+    const out = slab.opaque ? solid : glassSlabs
+    for (const region of slab.regions) {
+      addCaps(out, region, slab.top, color, layer.opacity, slab.opaque ? floor : null)
+      const baseOf = (a: Vec2, b: Vec2) => wallBase(slabs, k, a, b)
+      addWalls(out, region.outer, true, slab.top, color, layer.opacity, baseOf)
+      for (const hole of region.holes) addWalls(out, hole, false, slab.top, color, layer.opacity, baseOf)
+    }
+    if (layer.outline) {
+      const line = slab.opaque ? ink : glassInk
+      const stroke = rgbOf(layer.outline.color)
+      for (const region of slab.regions) {
+        for (const ring of [region.outer, ...region.holes]) {
+          addStroke(line, ring, true, layer.outline.width, slab.top + INK_LIFT, stroke, layer.opacity, styles.outlines[k], 'butt')
+        }
+      }
+    }
+  })
+
+  relief.marks.forEach((mark, k) => {
+    // A mark lies a little above a slab's top as the relief gives it; it rides up with a slab that was stepped.
+    let surface = -Infinity
+    let lifted = 0
+    relief.layers.forEach((layer, j) => {
+      if (layer.top > mark.y + 1e-6 || layer.top < surface - 1e-6) return
+      if (layer.top > surface + 1e-6) lifted = 0
+      surface = layer.top
+      lifted = Math.max(lifted, tops[j] - layer.top)
+    })
+    const out = mark.opacity >= 1 ? ink : glassInk
+    const color = rgbOf(mark.color)
+    for (const line of mark.lines) {
+      addStroke(out, line.points, line.closed, mark.width, mark.y + lifted, color, mark.opacity, styles.marks[k].join, styles.marks[k].cap)
+    }
+  })
+
+  // See-through slabs first, then see-through ink: blended in that order, ink ends up on top.
+  const glass = new PaintBuilder(true)
+  for (const part of [glassSlabs, glassInk]) {
+    const first = glass.positions.length / 3
+    glass.positions.push(...part.positions)
+    glass.normals.push(...part.normals)
+    glass.colors.push(...part.colors)
+    for (const index of part.indices) glass.indices.push(first + index)
+  }
+
+  return {
+    solid: solid.toGeometry(),
+    ink: ink.isEmpty ? null : ink.toGeometry(),
+    glass: glass.isEmpty ? null : glass.toGeometry(),
+    height: tops.reduce((highest, top) => Math.max(highest, top), relief.height),
+    relief,
+  }
+}
+
+interface ArtEntry {
+  parts: ArtworkParts
+  /** Everything in one geometry, made when first asked for. */
+  merged: BufferGeometry | null
+  holds: number
+}
+
+const artCache = new WeakMap<Artwork, Map<string, ArtEntry>>()
+const artEntryOf = new WeakMap<ArtworkParts, { entries: Map<string, ArtEntry>; key: string; entry: ArtEntry }>()
+
+function disposeArtEntry(entry: ArtEntry): void {
+  entry.parts.solid.dispose()
+  entry.parts.ink?.dispose()
+  entry.parts.glass?.dispose()
+  entry.merged?.dispose()
+}
+
+/**
+ * Lets the oldest entries that nobody shows go. The entry `inHand` was built this moment and is about to be
+ * handed out: it stays. A release trims no further than the entry it `released`: what was asked for after
+ * that one may be a view's new look, which the view holds only once it has let the old one go.
+ */
+function trimArtCache(entries: Map<string, ArtEntry>, { inHand, released }: { inHand?: ArtEntry; released?: ArtEntry }): void {
+  for (const [key, entry] of entries) {
+    if (entries.size <= ART_CACHE_LIMIT) break
+    if (entry.holds === 0 && entry !== inHand) {
+      entries.delete(key)
+      disposeArtEntry(entry)
+    }
+    if (entry === released) break
+  }
+}
+
+function artEntry(art: Artwork, size: Size3, fill: Color | undefined): ArtEntry {
+  const rounded = roundSize(size)
+  // A repainted artwork is kept with the artwork it was made from, under its paint: one trim for one picture.
+  const paint = paintOf(art)
+  const key = `${rounded.width}|${rounded.depth}|${rounded.height}|${fill?.toLowerCase() ?? ''}${paint ? `|${paint.key}` : ''}`
+  const source = paint?.source ?? art
+  let entries = artCache.get(source)
+  if (!entries) artCache.set(source, (entries = new Map()))
+  let entry = entries.get(key)
+  if (entry) {
+    // Re-insert so the entry counts as recently used.
+    entries.delete(key)
+    entries.set(key, entry)
+    return entry
+  }
+  entry = { parts: buildArtwork(art, rounded, fill), merged: null, holds: 0 }
+  artEntryOf.set(entry.parts, { entries, key, entry })
+  entries.set(key, entry)
+  trimArtCache(entries, { inHand: entry })
+  return entry
+}
+
+/**
+ * What a shape made of `art` is drawn from, at a size and with a body colour (omit `fill` to keep the
+ * artwork's own). Cached per artwork object, rounded size and colour: the same arguments return the same
+ * objects, so shapes that look alike share their geometry. Do not modify or dispose them.
+ */
+export function artworkParts(art: Artwork, size: Size3, fill?: Color): ArtworkParts {
+  return artEntry(art, size, fill).parts
+}
+
+/** Keeps cached artwork parts alive while something shows them; pair with `releaseArtworkParts`. Optional, like `retainNodeParts`. */
+export function retainArtworkParts(parts: ArtworkParts): void {
+  const held = artEntryOf.get(parts)
+  if (!held) return
+  held.entry.holds++
+  // A trim may have let the entry go between its making and this moment (another look of the picture was built
+  // in the same render). Held, it is the map's again: its release finds it and the next asker shares it.
+  if (!held.entries.has(held.key)) held.entries.set(held.key, held.entry)
+}
+
+export function releaseArtworkParts(parts: ArtworkParts): void {
+  const held = artEntryOf.get(parts)
+  if (!held) return
+  held.entry.holds = Math.max(0, held.entry.holds - 1)
+  if (held.entry.holds > 0) return
+  // An entry whose place another took while the trim had let it go is no longer the map's: no trim would find it.
+  if (held.entries.get(held.key) === held.entry) trimArtCache(held.entries, { released: held.entry })
+  else disposeArtEntry(held.entry)
+}
+
+function mergePainted(geometries: Array<BufferGeometry | null>): BufferGeometry {
+  const positions: number[] = []
+  const normals: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  for (const geometry of geometries) {
+    if (!geometry) continue
+    const first = positions.length / 3
+    const position = geometry.getAttribute('position')
+    const normal = geometry.getAttribute('normal')
+    const color = geometry.getAttribute('color')
+    for (let k = 0; k < position.count; k++) {
+      positions.push(position.getX(k), position.getY(k), position.getZ(k))
+      normals.push(normal.getX(k), normal.getY(k), normal.getZ(k))
+      colors.push(color.getX(k), color.getY(k), color.getZ(k))
+    }
+    const index = geometry.getIndex()
+    if (index) for (let k = 0; k < index.count; k++) indices.push(first + index.getX(k))
+  }
+  const merged = new BufferGeometry()
+  merged.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  merged.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  merged.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  merged.setIndex(indices)
+  merged.computeBoundingBox()
+  merged.computeBoundingSphere()
+  return merged
+}
+
+type ArtNode = Pick<NodeItem, 'kind' | 'size' | 'style' | 'art' | 'artSvg'>
+
+/**
+ * A whole artwork shape as ONE geometry in the body's local frame (base at y = 0): slabs, outlines and marks
+ * merged, with a `color` attribute (three components, linear) to draw with a material that has `vertexColors`
+ * set. Elements with an opacity of their own are included as solid. What the GLB exporter wants.
+ * Null when the shape is not made of artwork or its artwork cannot be found. Cached: clone before changing it.
+ */
+export function artworkGeometry(node: ArtNode): BufferGeometry | null {
+  const art = node.kind === 'art' ? artworkFor(node) : null
+  if (!art) return null
+  const entry = artEntry(art, node.size, node.style.fill)
+  entry.merged ??= mergePainted([entry.parts.solid, entry.parts.glass, entry.parts.ink])
+  return entry.merged
+}
+
+/**
+ * How tall a shape stands above its base: its height, or for artwork the height of its relief (the tallest
+ * slab stands a few steps above `size.height`).
+ */
+export function nodeTopHeight(node: ArtNode): number {
+  const art = node.kind === 'art' ? artworkFor(node) : null
+  return art ? artEntry(art, node.size, node.style.fill).parts.height : node.size.height
+}
+
+/**
+ * The outlines of a particular shape as seen from above (see `bodyOutlines`). A shape made of artwork has
+ * the outline of its artwork, which only the shape knows: prefer this whenever you have the node.
+ */
+export function nodeOutlines(node: Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>): Vec2[][] {
+  if (node.kind === 'art' && artworkFor(node)) return [nodeFootprint(node)]
+  return bodyOutlines(node.kind, node.size.width, node.size.depth)
+}
+
+/**
+ * A plain solid standing on an outline, from the ground up to `height`: closed, facing outward. For things
+ * that are hit or measured rather than looked at, such as the pick target of an artwork shape. The caller owns
+ * the geometry and must dispose it.
+ */
+export function footprintSolid(outline: readonly Vec2[], height: number): BufferGeometry {
+  const top = Math.max(0.1, Number.isFinite(height) ? height : 0)
+  const builders = newBuilders()
+  sweep(
+    builders,
+    {
+      contour: prepareContour(outline),
+      runs: [straight('fill', [1, 0, 0], [1, 0, top])],
+      caps: [bottomCap, { part: 'fill', s: 1, i: 0, y: top, up: true }],
+    },
+    { width: 1, depth: 1, height: top },
+  )
+  const geometry = builders.fill.toGeometry()
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return geometry
+}

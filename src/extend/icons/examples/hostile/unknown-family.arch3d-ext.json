@@ -1,0 +1,23 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "icons",
+  "contract": 1,
+  "name": "Unknown family",
+  "about": "A set that must be refused.",
+  "content": {
+    "grammar": {
+      "paper": "#0b3d91",
+      "ink": "#ffffff",
+      "pen": 2,
+      "dash": true,
+      "corner": 4,
+      "frames": {
+        "stores": "cylinder",
+        "else": "square"
+      },
+      "sign": "glyph"
+    }
+  }
+}

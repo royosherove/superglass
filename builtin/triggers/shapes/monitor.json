@@ -1,0 +1,13 @@
+{
+  "name": "Monitor",
+  "hint": "A watch for one condition, often urgent and for a limited time, that wakes an agent when it fires",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "glyph": "telescope",
+  "style": { "fill": "#ff9f99" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "alert poll",
+  "run": { "makes": "signal", "every": 86400 },
+  "order": 660
+}

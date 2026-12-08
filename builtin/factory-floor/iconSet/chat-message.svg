@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 79" data-height="22">
+  <path d="M24 75L24 72Q24 62 52 62Q80 62 80 72L80 75Q80 78 77 78L27 78Q24 78 24 75Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M3.774 30.954L101.639 36.083L100.226 63.046L2.361 57.917Z" fill="#ffb3d1" stroke="#946879" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M13.712 51.502L75.627 54.747" fill="none" stroke="#16181d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M2.178 14.951L99.939 8.115L101.195 26.071L92.844 35.677L4.061 41.885Z" fill="#ffffff" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M101.195 26.071L92.844 35.677L92.216 26.699Z" fill="#dfe5ee" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M13.744 22.663L39.68 20.849M63.622 19.175L85.568 17.64M14.406 32.14L78.251 27.675" fill="none" stroke="#16181d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M49.4 23L49.4 11.5L52 2.2L54.6 11.5L54.6 23Z" fill="#c6ccd8" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <circle cx="52" cy="23" r="4" fill="#2b303b" data-role="accent" data-raise="5"/>
+</svg>

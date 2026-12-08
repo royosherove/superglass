@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 112" data-height="20">
+  <path d="M14 105Q14 102 17 102L87 102Q90 102 90 105L90 108Q90 111 87 111L17 111Q14 111 14 108Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M40 66Q40 64 42 64L62 64Q64 64 64 66L64 101.5Q64 103.5 62 103.5L42 103.5Q40 103.5 40 101.5Z" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M1 9Q1 1 9 1L95 1Q103 1 103 9L103 61Q103 69 95 69L9 69Q1 69 1 61Z" fill="#111418" stroke="#9aa0aa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="2"/>
+  <path d="M11 13Q11 10 14 10L90 10Q93 10 93 13L93 27Q93 30 90 30L14 30Q11 30 11 27Z" fill="#2b303b" stroke="#6b6e75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M19 15.5L25 20L19 24.5M31 24.5L41 24.5" fill="none" stroke="#6ef2a0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M50 16.5L84 16.5" fill="none" stroke="#6ef2a0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+  <path d="M11.5 48A6.5 6.5 0 1 1 24.5 48A6.5 6.5 0 1 1 11.5 48Z" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M29.5 48A6.5 6.5 0 1 1 42.5 48A6.5 6.5 0 1 1 29.5 48Z" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M47.5 48A6.5 6.5 0 1 1 60.5 48A6.5 6.5 0 1 1 47.5 48Z" fill="#c6ccd8" stroke="#505660" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M54 48L58 44" fill="none" stroke="#16181d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M67.5 47A12.5 12.5 0 1 1 92.5 47A12.5 12.5 0 1 1 67.5 47Z" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M72 47A8 8 0 1 1 88 47A8 8 0 1 1 72 47Z" fill="#e5484d" stroke="#852a2d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <path d="M13 60L23 60M31 60L41 60M49 60L59 60" fill="none" stroke="#f5f7fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+</svg>

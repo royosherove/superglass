@@ -1,0 +1,156 @@
+import { show } from '../api/fields'
+import { readFactory, readRun, simulate } from '../factory/engine'
+import { homeless } from '../factory/movie/edit'
+import { filmTimes } from '../factory/movie/times'
+import type { FilmTimes } from '../factory/movie/times'
+import { homelessWords } from '../factory/movie/words'
+import { startCaption } from '../factory/story/captions'
+import { flattenToRoot } from '../model/diagrams'
+import { scenariosOf } from '../model/factory'
+import { MOVIE_DEFAULTS } from '../model/movie'
+import type { Movie, MovieMode, MovieShape } from '../model/movie'
+import type { ArchDocument, ID } from '../model/types'
+import type { FilmParts } from './timeLeft'
+import { framing } from '../scene/movie/views'
+import type { PixelSize } from './capture'
+import type { VideoFormat } from './video'
+
+/**
+ * A movie as a film (the film's brief, rules 3 and 9): from a movie of the document to what must be on the stage
+ * for its film, the sizes it is offered in and what it will weigh, as data. Nothing here puts anything on the
+ * stage, reads a store or reckons a second or a pose: the recorder asks the time line of `filmTimes` and the
+ * path of `planPath`, the functions the Movie view's Play asks too, so the file is what Play showed.
+ */
+
+/** The movies of a document, in the order they were made. */
+export function moviesOf(doc: ArchDocument): readonly Movie[] {
+  return doc.factory?.movies ?? []
+}
+
+/** What a movie's film is of: what `recordVideo` puts on the stage before the first frame, and takes off after the last. */
+export interface Film {
+  movie: Movie
+  /** The scenario whose story the film tells, whichever scenario is in hand when it is asked for. */
+  scenario: ID
+  /** The view mode the film is in. */
+  mode: MovieMode
+  /** The stops it tells, counted from 1 and both included; absent: all of them. */
+  steps?: [number, number]
+}
+
+/** Why a film cannot be made, in one sentence. */
+export interface NoFilm {
+  refused: string
+}
+
+function quoted(movies: readonly Movie[]): string {
+  const names = movies.map((movie) => show(movie.name))
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/**
+ * The film of the movie asked for by its id or its name; with nothing asked, of the document's first movie. A
+ * movie that is not there is refused in a sentence that names the movies there are; one whose story was removed
+ * in the sentence the Movie view says of it; one of a run in a sentence of its own, until a run is filmed.
+ */
+export function filmOf(doc: ArchDocument, asked?: string): Film | NoFilm {
+  const movies = moviesOf(doc)
+  const movie = asked === undefined ? movies[0] : (movies.find((one) => one.id === asked) ?? movies.find((one) => one.name === asked))
+  if (!movie) {
+    if (movies.length === 0) return { refused: 'This diagram has no movie yet. Make one in the Movie view, then export it.' }
+    const has = movies.length === 1 ? `Its movie is ${quoted(movies)}.` : `Its movies are ${quoted(movies)}.`
+    return { refused: `There is no movie ${show(asked)} in this diagram. ${has}` }
+  }
+  const lost = homeless(movie, doc)
+  if (lost.story) return { refused: homelessWords(lost) }
+  if (!('story' in movie.plays)) return { refused: `The movie ${show(movie.name)} plays a run. Only a movie of a story can be exported so far.` }
+  const { story, steps } = movie.plays
+  return { movie, scenario: story, mode: movie.mode ?? MOVIE_DEFAULTS.mode, ...(steps ? { steps } : {}) }
+}
+
+/**
+ * The time line of a film before it is made, for whoever says its length then: the story worked out as the API
+ * works one out, with the words a capture shows before the first step. The recorder asks `filmTimes` of the
+ * playback's own stops once the story is on the stage.
+ */
+export function filmTimesOf(doc: ArchDocument, film: Film): FilmTimes {
+  const scenario = scenariosOf(doc).find((one) => one.id === film.scenario)
+  if (!scenario) return filmTimes([], film.movie, '')
+  const graph = readFactory(flattenToRoot(doc))
+  const beats = readRun(simulate(graph, scenario, { part: 'lead' }), graph).beats()
+  return filmTimes(beats, film.movie, startCaption(scenario, beats.length, true).text)
+}
+
+/** The name of the movie a film would be of, as its file is named after it; null where there is no such film. */
+export function filmName(doc: ArchDocument, asked?: string): string | null {
+  const film = filmOf(doc, asked)
+  return 'refused' in film ? null : film.movie.name
+}
+
+/**
+ * The stops of a film that fit `limit` seconds with its opening and its ending counted, from 1 and both
+ * included as a story's range is said; null when the whole film fits. The first stop is named whatever it takes.
+ */
+export function stopsThatFit(times: FilmTimes, limit: number): { first: number; last: number } | null {
+  if (times.seconds <= limit + 1e-9 || times.beats.length === 0) return null
+  const first = times.beats[0].index + 1
+  let last = first
+  for (const beat of times.beats) {
+    if (beat.ends + times.ending <= limit + 1e-9) last = beat.index + 1
+  }
+  return { first, last }
+}
+
+/** The smaller sizes a film of a shape is offered in beside its picture's own. */
+const SMALLER: Partial<Record<MovieShape, readonly PixelSize[]>> = { '16:9': [{ width: 1280, height: 720 }] }
+
+/**
+ * The sizes a film of this shape is offered in, the first choice first: the picture the movie is planned for
+ * (1920 × 1080, 1080 × 1080, 1080 × 1920) and what is smaller; a GIF half that picture, and no other.
+ */
+export function filmSizes(shape: MovieShape | undefined, format: VideoFormat): PixelSize[] {
+  const { picture } = framing(shape, { width: 1, height: 1 })
+  if (format === 'gif') return [{ width: picture.width / 2, height: picture.height / 2 }]
+  return [{ width: picture.width, height: picture.height }, ...(SMALLER[shape ?? MOVIE_DEFAULTS.shape] ?? [])]
+}
+
+/** A size as the dialog says it: "1920 × 1080". */
+export const sizeWords = (size: PixelSize): string => `${size.width} × ${size.height}`
+
+/** The size a film is made at: the one chosen while the shape and the format offer it, else their first. */
+export function filmSize(shape: MovieShape | undefined, format: VideoFormat, chosen: PixelSize | null | undefined): PixelSize {
+  const sizes = filmSizes(shape, format)
+  return sizes.find((size) => size.width === chosen?.width && size.height === chosen?.height) ?? sizes[0]
+}
+
+/**
+ * Megabytes a second of film weighs as MP4 at 1920 × 1080: while the camera turns about the whole diagram (the
+ * opening and the ending of the one press's movie) and while the story's steps are told (the camera glides to a
+ * step and rests there). Measured on 26 November 2026 on two films of "AI software factory" (83.7 s: 28.2 MB;
+ * 24.9 s: 13.7 MB): a bound to say before a film is made, not a promise.
+ */
+const MB_A_SECOND = { turning: 0.97, telling: 0.23 } as const
+/** What a film weighs in another format beside the same film as MP4 (WebM at the same size; a GIF at its own size and rate). */
+const FORMAT_WEIGHT: Record<VideoFormat, number> = { mp4: 1, webm: 0.9, gif: 2.7 }
+/** A film of fewer pixels weighs a little more for each of them: 1280 × 720 weighed 0.48 of 1920 × 1080, not 0.44. */
+const PIXELS_POWER = 0.9
+
+/** About how many megabytes a film of this time line weighs at `size`, from the measured figures: one at the least. */
+export function filmWeight(times: Pick<FilmTimes, 'before' | 'ending' | 'seconds'>, size: PixelSize, format: VideoFormat): number {
+  const turning = Math.min(times.seconds, times.before + times.ending)
+  const megabytes = MB_A_SECOND.turning * turning + MB_A_SECOND.telling * (times.seconds - turning)
+  return Math.max(1, Math.round(megabytes * FORMAT_WEIGHT[format] * ((size.width * size.height) / (1920 * 1080)) ** PIXELS_POWER))
+}
+
+/**
+ * How many times as long a frame of the opening took to make as a frame of the steps. In 3D the opening turns
+ * about the whole diagram; a flat movie's pans over it. Measured on 26 November 2026 on films of the one press's
+ * movie (measured: in 3D 47.4 against 12.8 ms a frame at 1280 × 720, 52.6 against 16.9 at
+ * 1920 × 1080, 44.2 against 15.2 on "Agent platform 2027"; flat 24.8 against 13.0).
+ */
+const OPENING_BESIDE_STEPS: Record<MovieMode, number> = { '3d': 3.2, '2d': 1.9 }
+
+/** The parts of a film that are made at a pace of their own, in frames, for whoever tells the time left (`filmPace`). */
+export function filmParts(film: Film, times: Pick<FilmTimes, 'before' | 'ending'>, fps: number): FilmParts {
+  return { opening: Math.round(times.before * fps), ending: Math.round(times.ending * fps), openingBesideSteps: OPENING_BESIDE_STEPS[film.mode] }
+}

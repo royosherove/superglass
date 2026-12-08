@@ -1,0 +1,13 @@
+{
+  "name": "Swarm",
+  "hint": "Many copies of one agent working in parallel on one goal",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "boxes",
+  "style": { "fill": "#56d364" },
+  "size": { "width": 220, "depth": 130, "height": 64 },
+  "sim": { "delay": 0.5 },
+  "words": "fleet",
+  "run": { "workers": 16 },
+  "order": 60
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Spawn sub-agents",
+  "hint": "Starts helper agents to work in parallel",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#a8ecc0" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.3, "routing": "all" },
+  "words": "subagents fan out workers",
+  "run": { "sends": "all" },
+  "order": 200
+}

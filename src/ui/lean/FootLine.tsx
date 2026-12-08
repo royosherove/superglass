@@ -1,0 +1,255 @@
+import { TriangleAlert } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { IS_MAC, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
+import { EXAMPLE_IN_FRONT, FIND, FIT, SAVES_A_FILE } from '../../factory/words/leanLines'
+import { LiveFact } from '../../sim/bar/LiveFact'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { AwsChip } from '../aws/bar/AwsChip'
+import { Boundary } from '../Boundary'
+import { CommandButton } from '../chrome/CommandButton'
+import { keyNames, startsDrawing } from '../chrome/hints'
+import { KeepingBadge } from '../chrome/KeepingBadge'
+import { lineStandsAgain } from '../chrome/leanStands'
+import { ShellSwitch } from '../chrome/ShellSwitch'
+import { DIMMED_SAYS, focusLabel, PLAYHEAD_SAYS } from '../chrome/statusText'
+import { TextSizePair } from '../chrome/TextSizePair'
+import { useCommand } from '../chrome/useCommand'
+import { keepingFacts, useWhereKept } from '../chrome/useKeeping'
+import { openListFromButton, paletteKeyLabel } from '../chrome/usePaletteChord'
+import { useFocusCount, usePlayhead, useStatusHint } from '../chrome/useStatus'
+import { Button, Tooltip } from '../kit'
+import { ModeStatus } from '../modes/ModeStatus'
+import { usePartsShown } from '../modes/parts'
+import { useGestures } from '../settings/choices'
+import { LayerList } from './LayerList'
+import { FOOT_FORMS, useLineFit } from './lineFit'
+import { useRunOnStage } from './runOnStage'
+import { dragsInSimpleWords, footInSimpleWords } from './simpleWords'
+
+/*
+ * THE FOOT LINE of the simple UI (UI-v2), in the status bar's cell at the cell's own height: the sentence of
+ * where the keys go (the classic UI's hint for the state, through the table of rewordings; at rest in Build on
+ * a drawing that holds a shape, the drag that selects several and the drag that moves the view), the facts of a
+ * state, then what never gives way: the layer in hand on a button that opens the list of layers
+ * (./LayerList.tsx), "Fit" with the zoom, "3D", "Find" with its key, where the work is kept in words (the classic UI's own red badge, whose press saves a file, while work
+ * would be lost), "Classic UI", the pair "A− A+", and in the distraction-free build the mode's name and its
+ * button. Every button of it wears one look, the kit's small framed button; every word that is no button
+ * wears none.
+ *
+ * It wears the classic bar's three classes, on its root, its sentence and its row of facts, so that it has
+ * the bar's look in both themes and the mode's own rules; the line itself is laid by the house's measured fit
+ * (./lineFit.ts): the root is the room, its one inner row the thing. What gives way stands in a boundary of its
+ * own, and so does what never does: a fault of the sentence or of a fact leaves the way back, "3D" and the
+ * kept words standing. As it mounts it says that it stands (../chrome/leanStands.ts).
+ */
+
+/** The commands the foot line's buttons run: each is the classic UI's own. */
+const FIT_ALL = 'view.fit'
+const TOGGLE_MODE = 'view.toggleMode'
+const FIND_A_COMMAND = 'help.palette'
+const PLAY = 'run.toggle'
+const DIM = 'layer.focus'
+
+/**
+ * The sentence of where the keys go: the classic UI's hint for the state, in the simple UI's words. Where that
+ * hint is Build's sentence of rest and the drawing holds a shape, the two drags stand in its place, by the
+ * person's own arrangement of the pointer: on an empty drawing there is nothing to drag yet, and Build's
+ * sentence stays.
+ */
+function useSentence(): string {
+  const hint = useStatusHint()
+  const gestures = useGestures()
+  const holdsAShape = useDoc((s) => Object.keys(s.doc.nodes).length > 0)
+  const buildRests = holdsAShape && hint === startsDrawing(paletteKeyLabel())
+  return buildRests ? dragsInSimpleWords(gestures, keyNames(IS_MAC).mod) : footInSimpleWords(hint)
+}
+
+/**
+ * What the sentence keeps where the line is short of room: its first clause, to its semicolon, with the mark
+ * of the cut. The line's forms give this claim its room before the layer's name and the figure after "Fit"
+ * keep theirs (./lineFit.ts); a sentence of one clause claims nothing and gives down to nothing.
+ */
+const claimOf = (says: string): string | undefined => (says.includes(';') ? `${says.slice(0, says.indexOf(';') + 1)}…` : undefined)
+
+/** Whether words end early: in the sentence's own box, or in the box of its words where the sheet lays them as a cell. */
+const endsEarly = (sentence: HTMLElement): boolean => [sentence, ...sentence.children].some((box) => box.scrollWidth > box.clientWidth)
+
+/**
+ * Words that end in an ellipsis where the line is short of room: whole at a rest of the pointer then. They
+ * stand in a part of their own, so that the sheet can measure the line by the sentence's claim.
+ */
+function Sentence() {
+  const says = useSentence()
+  const [cut, setCut] = useState(false)
+  return (
+    <Tooltip content={cut ? says : null}>
+      <p className="chrome-status__hint lean-foot__says" data-claim={claimOf(says)} onPointerEnter={(e) => setCut(endsEarly(e.currentTarget))}>
+        <span className="lean-foot__words">{says}</span>
+      </p>
+    </Tooltip>
+  )
+}
+
+/** The facts of a state, which may give way: live events, the chip of AWS, how far a run on the stage has played where no bar on the drawing says it, and the dimmed layers. */
+function Facts() {
+  const focused = useFocusCount()
+  const playhead = usePlayhead()
+  const shown = usePartsShown()
+  // The foot says of a run what the bar would, where the bar is away: nothing until a run is on the stage, as the
+  // bar counts it. So Build, whose bar comes with the run, has no fact of a run in its foot before one.
+  const runIsOnStage = useRunOnStage()
+  const play = useCommand(PLAY)
+  const dim = useCommand(DIM)
+  return (
+    <span className="lean-foot__gives">
+      <LiveFact />
+      <AwsChip />
+      {playhead !== null && runIsOnStage && !shown('playbackBar') && (
+        <Tooltip content={footInSimpleWords(PLAYHEAD_SAYS)} shortcut={play.chord}>
+          <span className="chrome-status__fact chrome-status__playhead">{playhead}</span>
+        </Tooltip>
+      )}
+      {focused > 0 && (
+        <Tooltip content={footInSimpleWords(DIMMED_SAYS)} shortcut={dim.chord}>
+          <span className="chrome-status__fact lean-foot__dimmed">{focusLabel(focused)}</span>
+        </Tooltip>
+      )}
+    </span>
+  )
+}
+
+/**
+ * "Fit" and the zoom as the scene publishes it: a small part of its own, so that the line is not drawn again
+ * while the wheel turns. Its tip and its name for speech are one sentence, which says the zoom: where the line
+ * is short of room the figure leaves, and a rest of the pointer still says it.
+ */
+function FitButton() {
+  const zoom = useUI((s) => s.zoomPercent)
+  const title = useCommand(FIT_ALL).title ?? FIT
+  const says = `Zoom ${zoom}%. ${title}`
+  return (
+    <CommandButton command={FIT_ALL} label={says} aria-label={says} size="sm" className="lean-foot__button">
+      {FIT}
+      <span className="lean-foot__zoom">{zoom}%</span>
+    </CommandButton>
+  )
+}
+
+/** The key of "Find a command" as the registry prints it now; undefined where it has none. */
+const findKey = (): string | undefined => liveChord(FIND_A_COMMAND)
+
+const SAVE = 'file.save'
+
+/**
+ * The classic badge's button under words of the simple UI's own: its class, its picture, its tone and its
+ * press, which saves a file. (The badge draws the classic UI's words and takes none: ../chrome/KeepingBadge.tsx.)
+ */
+function SavesAFile({ says }: { says: { label: string; detail: string } }) {
+  const save = useCommand(SAVE)
+  return (
+    <Tooltip content={says.detail} shortcut={save.chord}>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={<TriangleAlert />}
+        className="chrome-keeping"
+        data-tone="risk"
+        data-place="nowhere"
+        aria-label={`${says.label}. ${SAVES_A_FILE}`}
+        disabled={save.registered && !save.enabled}
+        onClick={() => runCommand(SAVE)}
+      >
+        {says.label}
+      </Button>
+    </Tooltip>
+  )
+}
+
+/**
+ * Where the work is kept: in words, in the text's own ink; while work would be lost, the classic UI's own
+ * badge, whose press saves a file. Of an example opened by its link, while it is in front, the simple UI says
+ * it in words of its own (their file says why): the classic words say "not kept" of a drawing that the list
+ * under the name says is kept, the moment another is in front.
+ */
+function Kept() {
+  // Read here on every draw: the watcher looks at the document only while somebody reads it.
+  const kept = useWhereKept()
+  const atRisk = kept.tone === 'risk'
+  const example = kept.place === 'nowhere' && keepingFacts().browserCopy === 'example' ? EXAMPLE_IN_FRONT[atRisk ? 'changed' : 'untouched'] : null
+  if (atRisk) {
+    return (
+      <span className="lean-foot__kept" data-tone="risk">
+        {example ? <SavesAFile says={example} /> : <KeepingBadge />}
+      </span>
+    )
+  }
+  const says = example ?? kept
+  return (
+    <Tooltip content={says.detail}>
+      <span className="chrome-status__fact lean-foot__kept" data-tone={kept.tone}>
+        {says.label}
+      </span>
+    </Tooltip>
+  )
+}
+
+/** What never gives way: it cannot shrink and holds the row's end. */
+function Stays() {
+  const threeD = useUI((s) => s.viewMode === '3d')
+  const inMode = useUI((s) => s.buildOnly)
+  const mode = useCommand(TOGGLE_MODE)
+  const find = useCommand(FIND_A_COMMAND)
+  const chord = useSyncExternalStore(onCommandsChanged, findKey, findKey)
+  return (
+    <span className="lean-foot__stays">
+      <FitButton />
+      {/* Lit while the view is 3D, in the house's one look of a lit worded button. */}
+      <CommandButton command={TOGGLE_MODE} label={mode.title ?? ''} size="sm" pressed={threeD} className="chrome-agent lean-foot__button">
+        3D
+      </CommandButton>
+      {/* The tip says the key too: where the line is short of room the key leaves the button (./lean.css) and the word stays. */}
+      <Tooltip content={find.title ?? FIND} shortcut={chord}>
+        {/* The list is a door to shapes: Enter after a pick must reach the stage, not this button. */}
+        <Button size="sm" className="lean-foot__button lean-foot__find" shortcut={chord} disabled={!find.enabled} onClick={openListFromButton}>
+          {FIND}
+        </Button>
+      </Tooltip>
+      <Kept />
+      <ShellSwitch />
+      <TextSizePair />
+      {/* In the distraction-free build: the mode's name and its button, the classic UI's own. */}
+      {inMode && (
+        <span className="lean-foot__mode">
+          <ModeStatus />
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function FootLine() {
+  const room = useRef<HTMLDivElement>(null)
+  const mode = useUI((s) => s.buildOnly)
+  useLineFit(room, FOOT_FORMS)
+  // Said twice (the development server mounts twice), it is said once.
+  useLayoutEffect(() => lineStandsAgain('foot'), [])
+  return (
+    <div className="chrome-status lean-foot" data-testid="lean-foot" data-mode={mode ? '' : undefined} ref={room}>
+      <div className="lean-foot__row">
+        <Boundary name="Status line">
+          <Sentence />
+          <div className="chrome-status__facts lean-foot__facts lean-foot__may-give">
+            <Facts />
+          </div>
+        </Boundary>
+        <Boundary name="Status line’s buttons">
+          <LayerList />
+          <div className="chrome-status__facts lean-foot__facts">
+            <Stays />
+          </div>
+        </Boundary>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,160 @@
+/*
+ * "Options…": the dialog of everything a shape has. The rows are the right bar's own (inspector.css, panel.css);
+ * here is only where the dialog stands and how its head, its strip of tabs and the tab's panel share its height.
+ */
+
+/* The two measures that the page's text size may want to change, named once (the design run `text-size`). */
+:root {
+  --shape-options-w: 560px;
+  --shape-options-panel-min: 160px;
+}
+
+/*
+ * It hangs at the window's right edge, over the right bar (the same fields are in it), and the stage is not
+ * darkened: every change shows on the drawing beside it at once. As tall as the window allows and no less, so
+ * that a change of tab moves nothing: the tab's panel scrolls. (connectTo.css and wrap.css say why for theirs.)
+ *
+ * IT IS NO WALL BEFORE THE DRAWING: a press beside it goes through to the page, so one press on another shape
+ * closes the options and selects that shape (./pressBeside.ts runs the dialog's one way out first).
+ */
+.k-scrim:has(> .shape-options) {
+  place-items: stretch end;
+  background: none;
+  pointer-events: none;
+}
+
+.shape-options {
+  pointer-events: auto;
+}
+
+/* Where it would lie on more than half of its shapes: at the stage's left edge (./place.ts decides, at opening). */
+.k-scrim:has(> .shape-options--left) {
+  place-items: stretch start;
+  padding-left: calc(var(--shape-options-stage-left, 0px) + var(--sp-2));
+}
+
+/* The bar over the selection is put out of the way while the dialog stands: it would lie beside or under it. */
+body:has(.shape-options) .seltool {
+  visibility: hidden;
+}
+
+/* The kit's body no longer scrolls as one: the name and the strip stay, the panel under them scrolls. */
+.shape-options .k-dialog__body {
+  flex: 1 1 auto;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.shape-options__all {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+}
+
+/* The part "name" in its own order: "Kind" (and "Artwork" where the shape has it), then the name, which takes the
+   rest of the row, or a row of its own where the three do not fit one. No word of a row is cut. */
+.shape-options__head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.shape-options__head > [data-part] > * {
+  flex: 1 1 200px;
+}
+
+.shape-options__head > [data-part] > :has(textarea) {
+  flex: 3 1 260px;
+}
+
+/*
+ * The line under the name that says what Enter does is there only while the name is typed in. Its room is kept
+ * when it is not, so that the strip of tabs stands still when the name is left: a press on a tab with the name in
+ * hand must meet the tab, not the row that came up under the pointer.
+ */
+.shape-options__head .k-field--stack:has(textarea):not(:has(.k-field__hint)) {
+  padding-bottom: calc(var(--sp-1) + var(--text-xs) * 1.35);
+}
+
+/* No title is cut, shortened or scrolled sideways: a strip that does not fit one line goes on to a second. */
+.shape-options .k-tabs {
+  flex-wrap: wrap;
+  height: auto;
+  padding: 0;
+}
+
+.shape-options .k-tabs__tab {
+  height: 34px;
+}
+
+.shape-options__panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: var(--shape-options-panel-min);
+  padding: var(--sp-1) var(--sp-1) var(--sp-4) 0;
+  overflow-y: auto;
+}
+
+/* A row keeps its own height: a tab that holds more than fits scrolls, it never presses its rows together. */
+.shape-options__panel > *,
+.shape-options__panel > [data-part] > * {
+  flex: none;
+}
+
+/* Where a tab holds two parts of the list, each wears the list's title. */
+.shape-options__heading {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.shape-options__heading:first-child {
+  margin-top: 0;
+}
+
+/*
+ * "Put the usual numbers back for everything here": the right bar lays it level with its section's title, 30 px
+ * over the rows (panel.css). The dialog has no title there (the tab is it), so the button would lie on the last
+ * letters of the first row, "Set the team…", and take its press. Here it stands in a line of its own under the
+ * rows, at the right, where the keyboard reaches it too: last.
+ */
+.shape-options .bf-all {
+  position: static;
+  display: flex;
+  margin: var(--sp-2) 0 0 auto;
+}
+
+/*
+ * The question asked once before typed words go: a row of its own over the foot's buttons, so that it presses
+ * none of them together and each says its name whole. With nothing asked it takes no room.
+ */
+.shape-options .k-dialog__foot {
+  flex-wrap: wrap;
+}
+
+.shape-options__asks:empty {
+  flex: none;
+}
+
+/* Its two answers stay side by side: under a question too long for them they go to the next line together. */
+.shape-options__answers {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-2);
+}
+
+.shape-options__asks {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-md);
+}

@@ -1,0 +1,548 @@
+/*
+ * "In a run": the rows and the fields of the run properties (docs/design/ai-factory-build.md, 3.4 and 3.5).
+ * Tokens only. The one colour that is not a token is an outcome's tone, handed over as `--bf-tone` by the
+ * component and mixed here with the ink of the theme, so that it reads on both.
+ */
+
+/* --------------------------------------------------------------- the rows */
+
+.bf-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.bf-row {
+  position: relative;
+  min-width: 0;
+}
+
+/* The label takes what its words need and no more than the kit's 40%; the dot hangs in the gutter before it. */
+.bf-row .k-field__label {
+  position: relative;
+  overflow: visible;
+}
+
+.bf-row .k-field__control {
+  gap: 2px;
+}
+
+/* The labels of a shape's rows take a third of the row, a little under the kit's 40%: at the panel's narrowest
+   "One of the ways on" and "It leaves as it came" then show whole (only "Sometimes much longer" is cut, as in
+   the drawing), and the longest label, "Waits for every part", takes two lines. "About it" keeps the same
+   column, so that its fields begin where the rows' do. */
+.bf-rows .bf-row > .k-field:not(.k-field--stack),
+[data-build-fold='shape-about'] > .bf-fold__body > .k-field:not(.k-field--stack) {
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+}
+
+.bf-row__value {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Where "Use the usual" stands: kept in every row, so that the controls end at one edge. */
+.bf-row__back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+}
+
+.bf-row__back > .k-iconbtn {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.bf-row:hover .bf-row__back > .k-iconbtn,
+.bf-row:focus-within .bf-row__back > .k-iconbtn {
+  opacity: 1;
+}
+
+/* A finger has no hover: what it could not find is shown. */
+@media (hover: none) {
+  .bf-row__back > .k-iconbtn {
+    opacity: 1;
+  }
+}
+
+/* A row whose value is several lines (the outcomes): the label stays with the first line, and "Use the usual"
+   stands at the right end of the last, beside "Another way", so that the names keep the width. */
+.bf-row--lines > .k-field {
+  align-items: start;
+}
+
+.bf-row--lines .k-field__label {
+  padding-top: 7px;
+}
+
+/* The dot goes down with the label's words: it hangs from the top of the label, above that padding. */
+.bf-row--lines .bf-dot {
+  top: 7px;
+}
+
+.bf-row--lines .k-field__control {
+  position: relative;
+  align-items: flex-start;
+}
+
+.bf-row--lines .bf-row__back {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+/* The dot: a person set this. */
+.bf-dot {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--sp-3));
+  width: var(--sp-3);
+  height: 1.3em;
+}
+
+.bf-dot::before {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '';
+}
+
+/* ------------------------------------------- the usual in grey, a person's own in ink */
+
+.is-usual > .k-field > .k-field__control :is(.k-input, .k-select),
+.bf-ink.is-usual :is(.k-input, .k-select) {
+  color: var(--text-muted);
+}
+
+.is-own > .k-field > .k-field__label,
+.is-own > .k-field > .k-field__control :is(.k-input, .k-select),
+.bf-ink.is-own :is(.k-input, .k-select) {
+  color: var(--text);
+}
+
+.is-own > .k-field > .k-field__control :is(.k-input, .k-select),
+.bf-ink.is-own :is(.k-input, .k-select) {
+  font-weight: 600;
+}
+
+/* A usual choice among a few: chosen for all to see (a hairline and weight), and still in the grey of the usual. */
+.is-usual .k-seg__opt[aria-checked='true'],
+.bf-ink.is-usual .k-seg__opt[aria-checked='true'] {
+  background: var(--bg-active);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.bf-ink {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------- the fields */
+
+.bf-with-unit {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bf-with-unit > .k-input {
+  flex: 1 1 3.5em;
+  width: auto;
+  min-width: 3em;
+}
+
+.bf-unit {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bf-prefix {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.bf-typed > input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The small menu of rates beside "Every": it ends the field, and takes no room from the words in it. */
+.bf-rates {
+  flex: none;
+}
+
+/* A kind of work: its colour as a small tile with its glyph on it. */
+.bf-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.bf-kind > svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* ----------------------------------------------------------- the outcomes */
+
+.bf-outcomes {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bf-outcome {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* A name of several words takes a second line rather than losing its end: "sent back with changes" is what a
+   reviewer's second outcome reads as, and the column is 87 px at the panel's narrowest. */
+.bf-outcome__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: color-mix(in srgb, var(--bf-tone) 70%, var(--text));
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+[data-theme='light'] .bf-outcome__name {
+  color: color-mix(in srgb, var(--bf-tone) 42%, var(--text));
+}
+
+.bf-outcome > .k-input {
+  flex: none;
+  width: 3.9em;
+  padding: 0 6px;
+}
+
+.bf-outcome--new {
+  flex-wrap: wrap;
+}
+
+/* The box for a name of the person's own leaves the end of its line to "Use the usual". */
+.bf-outcome--new {
+  padding-right: calc(var(--control-h-sm) + var(--sp-1));
+}
+
+.bf-outcome--new > .k-input {
+  flex: 1 1 auto;
+  width: auto;
+  padding: 0 8px;
+}
+
+/* "Another way": a button like the others of the panel, with a plus before its words. */
+.bf-another {
+  align-self: flex-start;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-muted);
+}
+
+.bf-another::before {
+  margin-right: var(--sp-1);
+  content: '+';
+}
+
+.bf-tone {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bf-tone);
+}
+
+/* ------------------------------------------------------ sentences and folds */
+
+.bf-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.bf-note--bad {
+  flex: 1 1 100%;
+  color: var(--danger);
+}
+
+.bf-says {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.bf-says > p {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * "Put the usual numbers back for everything here": on a line of its own under the rows, at the right, last for
+ * the keyboard. It throws numbers away, so it lies on no other control: neither on the section's heading (the
+ * whole of it folds the section) nor on whatever stands before the rows (the row "Team").
+ */
+.bf-all {
+  align-self: flex-end;
+}
+
+/* A part of the section that folds: "More", "About it". */
+.bf-fold {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bf-fold__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin-left: calc(-1 * var(--sp-2));
+}
+
+.bf-fold__toggle {
+  flex: none;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.bf-fold__toggle > .k-icon {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.bf-fold__toggle[aria-expanded='false'] > .k-icon {
+  transform: rotate(-90deg);
+}
+
+.bf-fold__hint {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bf-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding-top: var(--sp-2);
+}
+
+/* -------------------------------------------------------------- "About it" */
+
+/* The three statuses share the width by their words: "Someone else's" needs more of it than "Built". */
+.bf-about__status {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bf-about__status .k-seg--fill > .k-seg__opt {
+  flex: 1 1 auto;
+}
+
+.bf-about__add {
+  align-self: flex-start;
+}
+
+.bf-about__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0 2px 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.bf-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bf-chip > .k-iconbtn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.bf-fact {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bf-addfact {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bf-addfact > .k-input {
+  flex: 1 1 0;
+}
+
+/* ------------------------------------------------- the floating toolbar's controls */
+
+.bf-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.bf-quick .bf-with-unit {
+  flex: none;
+  gap: 3px;
+}
+
+/* A count takes the room of its digits (or of "no limit"), a list the room of its words, up to a point. */
+.bf-quick .bf-count {
+  flex: none;
+  width: 4.8em;
+  min-width: 0;
+}
+
+@supports (field-sizing: content) {
+  .bf-quick .bf-count {
+    width: auto;
+  }
+
+  .bf-quick .bf-count > input {
+    flex: none;
+    width: auto;
+    min-width: 1.6em;
+    max-width: 5em;
+    field-sizing: content;
+  }
+}
+
+.bf-quick :is(.bf-span, .bf-kindselect) {
+  flex: none;
+  width: auto;
+  max-width: 10.5em;
+}
+
+.bf-quick__label {
+  flex: none;
+  padding: 0 2px 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* The words of "Done by" show where the window has room for them; its three pictures always do. */
+@media (max-width: 1439px) {
+  /* Out of sight, and still the name of the picture for whoever cannot see it. */
+  .bf-quick .bf-doer .k-seg__opt > span:not(.k-icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bf-quick .bf-doer .k-seg__opt {
+    position: relative;
+    padding: 0 5px;
+  }
+}
+
+/* ------------------------------------------- a row another view borrows (RunFieldRow) */
+
+/* In the Design tab the dot of a number a person set hangs in the section's own padding. A borrowed row cannot
+   count on that of whoever mounts it (a card's foot of one height clips at its edge), so it keeps the room of
+   its dot inside its own box: the dot is never cut off, and the labels of set and unset rows begin at one edge. */
+.bf-borrowed {
+  padding-left: var(--sp-3);
+}
+
+/* On a card 340 px wide: the label and its field on one line, the label taking what its words need up to two
+   fifths of the row, no hint under it. The place of "Use the usual" is kept, so the fields end at one edge. */
+.bf-row--compact > .k-field:not(.k-field--stack) {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  column-gap: var(--sp-2);
+  align-items: center;
+}
+
+.bf-row--compact .k-field__label {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The dot of a number a person set keeps its room: the label is cut, never the dot. */
+.bf-row--compact.is-own .k-field__label {
+  overflow: visible;
+}
+
+/* A value of several lines on a card (the outcomes): the label and its dot stay with the first line, as in the
+   Design tab (`.bf-row--lines` above gives the label its place beside that line), and do not stand in the
+   middle of the lines. */
+.bf-row--compact.bf-row--lines > .k-field:not(.k-field--stack) {
+  align-items: start;
+}
+
+.bf-row--compact .bf-unit {
+  font-size: var(--text-xs);
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 112" data-height="20">
+  <path d="M6 104Q6 101 9 101L131 101Q134 101 134 104L134 108Q134 111 131 111L9 111Q6 111 6 108Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M113 3Q113 1 115 1L124 1Q126 1 126 3L126 14Q126 16 124 16L115 16Q113 16 113 14Z" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M115.5 4L123.5 4" fill="none" stroke="#e5484d" stroke-width="3" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M115.5 8L123.5 8" fill="none" stroke="#ffb627" stroke-width="3" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M115.5 12L123.5 12" fill="none" stroke="#2fc55e" stroke-width="3" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M1 22Q1 14 9 14L50 14L50 5Q50 1 54 1L86 1Q90 1 90 5L90 14L131 14Q139 14 139 22L139 98Q139 103 134 103L6 103Q1 103 1 98Z" fill="#8e47ff" stroke="#522994" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M10 31Q10 26 15 26L81 26Q86 26 86 31L86 83Q86 88 81 88L15 88Q10 88 10 83Z" fill="#9fd8ff" stroke="#5c7d94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M73 33L67 44M80 36L76 44" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+  <path d="M18 78Q18 76 20 76L76 76Q78 76 78 78L78 82Q78 84 76 84L20 84Q18 84 18 82Z" fill="#2b303b" stroke="#b4bac6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M32 65.5Q32 64 33.5 64L62.5 64Q64 64 64 65.5L64 74.5Q64 76 62.5 76L33.5 76Q32 76 32 74.5Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M39 27.3Q39 26.5 39.8 26.5L56.2 26.5Q57 26.5 57 27.3L57 44.2Q57 45 56.54 45.65L52.44 51.39Q52 52 51.25 52L51.25 52Q50.5 52 50.5 52.75L50.5 62.7Q50.5 63.5 49.7 63.5L46.3 63.5Q45.5 63.5 45.5 62.7L45.5 52.75Q45.5 52 44.75 52L44.75 52Q44 52 43.56 51.39L39.46 45.65Q39 45 39 44.2Z" fill="#8a94a6" stroke="#505660" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <path d="M91.5 47L91.5 67" fill="none" stroke="#f5f7fb" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 30Q98 26 102 26L128 26Q132 26 132 30L132 82Q132 86 128 86L102 86Q98 86 98 82Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M103 33Q103 31 105 31L125 31Q127 31 127 33L127 42Q127 44 125 44L105 44Q103 44 103 42Z" fill="#7fe0b0" stroke="#4a8266" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M107 35.5L117 35.5M107 40L122 40" fill="none" stroke="#16181d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104.4 52A2.6 2.6 0 1 1 109.6 52A2.6 2.6 0 1 1 104.4 52ZM112.4 52A2.6 2.6 0 1 1 117.6 52A2.6 2.6 0 1 1 112.4 52ZM120.4 52A2.6 2.6 0 1 1 125.6 52A2.6 2.6 0 1 1 120.4 52ZM104.4 60A2.6 2.6 0 1 1 109.6 60A2.6 2.6 0 1 1 104.4 60ZM112.4 60A2.6 2.6 0 1 1 117.6 60A2.6 2.6 0 1 1 112.4 60ZM120.4 60A2.6 2.6 0 1 1 125.6 60A2.6 2.6 0 1 1 120.4 60Z" fill="#f5f7fb" data-role="accent" data-raise="3"/>
+  <path d="M107.5 74A7.5 7.5 0 1 1 122.5 74A7.5 7.5 0 1 1 107.5 74Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M110.4 74A4.6 4.6 0 1 1 119.6 74A4.6 4.6 0 1 1 110.4 74Z" fill="#e5484d" stroke="#852a2d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <path d="M102 92L128 92M102 97L128 97" fill="none" stroke="#522994" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+</svg>

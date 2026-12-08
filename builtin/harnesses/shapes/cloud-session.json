@@ -1,0 +1,10 @@
+{
+  "name": "Cloud agent session",
+  "label": "Cloud session",
+  "hint": "An agent working in a hosted sandbox, away from anyone's laptop",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#9aa6c0" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 940
+}

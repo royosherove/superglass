@@ -1,0 +1,54 @@
+/* The Movie view: its card on the stage and the film's frame over the stage. */
+
+.movie-card {
+  display: grid;
+  gap: var(--sp-2);
+  max-width: 336px;
+}
+
+.movie-card__line {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.movie-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.movie-card__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Over the stage alone, under the card and the bars: it takes no pointer, so the stage is worked as always. */
+.movie-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.movie-frame__band,
+.movie-frame__edge {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* What the film does not show: darkened while a person works, on a dark stage and a light one alike, and put out while the film plays. */
+.movie-frame__band {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.movie-frame__band--film {
+  background: #000;
+}
+
+.movie-frame__edge {
+  border: 1px dashed var(--accent);
+}

@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { Fields } from '../../api/fields'
+import { readShapeFilter } from '../../api/filterRead'
+import { checkShapes, shapeFieldNames } from './check'
+import { EXTENSION_SHAPE_FIELDS, EXTENSION_SHAPE_LIMITS, WITHHELD_SHAPE_FIELDS } from './fields'
+
+/*
+ * How an extension says "which shapes" (check.ts, fields.ts): the filter as read, the fields that are not for
+ * an extension, the bounds, and every fault at once. The sentences of the reader itself are held where they are
+ * said (src/api/filterRead.test.ts).
+ */
+
+/** What the check says of a written filter: the filter as read, and every fault. */
+function checked(written: unknown): { filter: unknown; problems: string[] } {
+  const problems: string[] = []
+  return { filter: checkShapes(written, problems, 'content.shapes'), problems }
+}
+
+const faultsOf = (written: unknown): string[] => checked(written).problems
+
+describe('a filter of shapes that an extension wrote', () => {
+  it('is answered as the app\'s one reader reads it: plain data, held to the catalogue', () => {
+    expect(checked({ does: 'Agent', not: { family: 'agent processes' } })).toStrictEqual({ filter: { does: ['agent'], not: { family: ['Agent processes'] } }, problems: [] })
+  })
+
+  it('is read as itself when it is read again', () => {
+    const { filter } = checked({ concept: ['Production', 'deploy'], label: '*prod*', connected: true, not: { not: { kind: 'zone' } } })
+    expect(checked(JSON.parse(JSON.stringify(filter)))).toStrictEqual({ filter, problems: [] })
+  })
+
+  it('is refused in the reader\'s own sentence, with the path in front', () => {
+    expect(faultsOf({ family: 'Robots' })).toEqual([expect.stringMatching(/^"content\.shapes\.family" "Robots" is not one of "Agents", /)])
+  })
+
+  it.each(Object.entries(WITHHELD_SHAPE_FIELDS))('is refused a field that is not for an extension, with why: %s', (field, why) => {
+    expect(faultsOf({ [field]: 'x' })).toEqual([`"content.shapes.${field}" is not for an extension: ${why}`])
+  })
+
+  it('is refused a field that a filter does not have, with the fields an extension may use', () => {
+    expect(faultsOf({ colour: 'red' })).toEqual([`"content.shapes.colour" is not a field of a filter of shapes. Fields: ${shapeFieldNames()}.`])
+  })
+
+  it('is refused a property that every object has, and reaches no prototype', () => {
+    const written: unknown = JSON.parse('{ "__proto__": { "polluted": true }, "does": "agent" }')
+    expect([faultsOf(written).length, ({} as { polluted?: boolean }).polluted]).toEqual([1, undefined])
+  })
+
+  it('is refused a label with more wildcards than an extension\'s holds', () => {
+    expect(faultsOf({ label: '*a*a*a*a*b' })).toEqual(['"content.shapes.label" has 5 wildcards (* and ?); an extension\'s label holds 3 at the most.'])
+  })
+
+  it('is refused a label that is longer than an extension\'s', () => {
+    expect(faultsOf({ label: 'a'.repeat(96) })).toEqual(['"content.shapes.label" is 96 characters long; 80 is the most in an extension.'])
+  })
+
+  it('may have a label at both bounds', () => {
+    expect(faultsOf({ label: `*?*${'a'.repeat(EXTENSION_SHAPE_LIMITS.label - 3)}` })).toEqual([])
+  })
+
+  it('is refused a list that is longer than an extension\'s', () => {
+    expect(faultsOf({ concept: Array.from({ length: 21 }, () => 'production') })).toEqual(['"content.shapes.concept" lists 21 values; 20 is the most in an extension.'])
+  })
+
+  it('may nest "not" inside "not"', () => {
+    expect(faultsOf({ not: { not: { does: 'agent' } } })).toEqual([])
+  })
+
+  it('is refused a "not" that nests deeper, in one sentence however deep it goes', () => {
+    let deep: object = { does: 'agent' }
+    for (let i = 0; i < 30; i++) deep = { not: deep }
+    expect(faultsOf(deep)).toEqual(['"content.shapes.not.not.not" nests too deep: in an extension "not" stands inside "not" and no deeper.'])
+  })
+
+  it('is told every fault at once: what is not for an extension, and the first thing the reader cannot read', () => {
+    expect(faultsOf({ labelMatches: '^a', fill: 'red', family: 'Robots', not: { among: ['n1'] } })).toHaveLength(4)
+  })
+
+  it('is refused what is no filter at all', () => {
+    expect(faultsOf('agents')).toEqual(['"content.shapes" must say which shapes, like { "does": "agent" }, not "agents".'])
+  })
+
+  it('answers no filter where there is a fault', () => {
+    expect(checked({ does: 'agent', locked: true }).filter).toBeNull()
+  })
+})
+
+describe('the fields of a filter, for an extension', () => {
+  it('are, with the fields that are not for one, exactly the fields the reader reads', () => {
+    const refusal = (): string => {
+      try {
+        const fail = (sentence: string): never => {
+          throw new Error(sentence)
+        }
+        readShapeFilter(new Fields({ noSuchField: 1 }, fail, ''), fail, '')
+        return ''
+      } catch (error) {
+        return String(error)
+      }
+    }
+    const read = [...refusal().split('Fields here:')[1].matchAll(/"([A-Za-z]+)"/g)].map((match) => match[1])
+    expect([...Object.keys(EXTENSION_SHAPE_FIELDS), ...Object.keys(WITHHELD_SHAPE_FIELDS)].sort()).toEqual(read.sort())
+  })
+})

@@ -1,0 +1,1507 @@
+import { expect } from 'vitest'
+import { parseArtwork, serializeArtwork } from '../../art/parse'
+import { packArtwork } from '../../art/registry'
+import { readParts } from '../../solid/parts'
+import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAULT_SETTINGS, KINDS } from '../../model/defaults'
+import { COVER_LIMITS } from '../../model/cover'
+import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
+import { flattenToRoot } from '../../model/diagrams'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, Layer, NodeFactory, NodeItem, RunSummary, ShapeKind, SubDiagram } from '../../model/types'
+import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
+import { LIMITS, parseDocument, serializeDocument } from '../../model/validate'
+
+/**
+ * What the tests of `src/model/validate.ts` share: documents to feed it, ways to break them, and an independent
+ * check of what comes out. (Those tests sit in this folder because it is the one the persistence module owns.)
+ */
+
+/* ------------------------------------------------------------------ fixtures */
+
+export type Raw = Record<string, unknown>
+
+/**
+ * T with every optional property made required, all the way down: the type of a fixture that leaves nothing out.
+ * Shapes, layers and connectors are the exceptions to "every property": see `CompleteShape`, `CompleteLayer` and
+ * `CompleteConnector`.
+ */
+type Complete<T> = T extends NodeItem
+  ? CompleteShape
+  : T extends Layer
+    ? CompleteLayer
+    : T extends EdgeItem
+      ? CompleteConnector
+    : T extends FactoryDoc
+      ? CompleteFactory
+      : T extends readonly unknown[]
+      ? { [K in keyof T]: Complete<T[K]> }
+      : T extends object
+        ? CompleteFields<T>
+        : T
+
+type CompleteFields<T> = { [K in keyof T]-?: Complete<T[K]> }
+
+/**
+ * An AI factory part that leaves nothing out but the kept run today may name (`Today.kept`): every case that takes
+ * the fixture's kept run away would be told that today names a run the file does not hold. model/today.test.ts
+ * holds that field.
+ */
+type CompleteFactory = CompleteFields<Omit<FactoryDoc, 'today'>> & { today: Required<Omit<Today, 'kept'>> & { kept?: never } }
+
+/**
+ * A shape that leaves nothing out. Artwork (`art`, `artSvg`) belongs to artwork shapes and to no others, so a
+ * shape has both when its kind is 'art' and neither otherwise: that is all a file can hold. A shape holds parts or
+ * artwork, never both (`partsLook` of the validator), so these shapes, which hold artwork, hold no parts. And none
+ * names a file of the document's table (`file`): the fixture has no table, as every drawing made before there was one.
+ */
+type CompleteShape =
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'art' | 'artSvg' | 'parts' | 'file'>> & { kind: Exclude<ShapeKind, 'art'>; art?: never; artSvg?: never; parts?: never; file?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'parts' | 'file'>> & { kind: 'art'; parts?: never; file?: never })
+
+/**
+ * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
+ * itself says one, and the fixture's connectors join two shapes. validate.loopLogic.test.ts holds that field.
+ */
+type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: never }
+
+/**
+ * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
+ * so a layer has the one or the other: that is all a file can hold.
+ */
+type CompleteLayer =
+  | (CompleteFields<Omit<Layer, 'outlineOnly'>> & { outlineOnly?: never })
+  | (CompleteFields<Omit<Layer, 'solid'>> & { solid?: never })
+
+/**
+ * Artwork text exactly as the app keeps it (`serializeArtwork`), using everything the artwork format has: a base
+ * height, the name on the face, a body, an accent, a raised element, a hole cut with the even-odd rule, a
+ * see-through element and a stroke-only mark.
+ */
+export const ARTWORK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 64" data-height="18" data-label="face">
+  <path d="M12 8 H84 A6 6 0 0 1 90 14 V50 A6 6 0 0 1 84 56 H12 A6 6 0 0 1 6 50 V14 A6 6 0 0 1 12 8 Z" fill="#2fc55e" stroke="#12331f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" data-role="body"/>
+  <rect x="16" y="16" width="64" height="32" rx="4" fill="#f5f7fb" stroke="#12331f" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="miter" fill-rule="evenodd" opacity="0.8"/>
+  <circle cx="30" cy="32" r="7" fill="#ffd23f" data-role="accent" data-raise="3"/>
+  <polygon points="52,24 72,32 52,40" fill="#12331f"/>
+  <line x1="20" y1="52" x2="76" y2="52" fill="none" stroke="#12331f" stroke-width="3" stroke-linecap="square" stroke-linejoin="bevel"/>
+</svg>
+`
+
+/** A second piece of artwork, as plain as artwork gets. */
+export const SMALL_ARTWORK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <ellipse cx="20" cy="20" rx="16" ry="12" fill="#45b6ff" data-role="body"/>
+</svg>
+`
+
+/** Run properties of a shape, every one of them set to something other than its default. */
+const RUN_SHAPE = {
+  role: 'wait',
+  by: 'person',
+  workers: 3,
+  takes: 90,
+  varies: 0.4,
+  hours: 'office',
+  holds: 12,
+  patience: 3600,
+  gathers: 5,
+  joins: true,
+  outcomes: { approved: 0.7, changed: 0.3 },
+  sends: 'all',
+  laps: 2,
+  makes: 'pull-request',
+  every: 600,
+  cost: 0.25,
+  costPerHour: 12,
+  tokens: 1500,
+  fails: 0.05,
+  resumes: true,
+  flaws: 0.1,
+  catches: 0.6,
+  budget: 40,
+  facts: { owner: 'Platform team', status: 'planned' },
+} satisfies Complete<NodeFactory>
+
+/** The same for a connector. */
+const RUN_CONNECTOR = { role: 'call', carries: 'model-call', on: 'failed', only: 'pull-request', share: 0.4, times: 3, parks: true } satisfies Complete<EdgeFactory>
+
+/**
+ * The fixture's kept run: every field the summary of a run has, and how many of the scenario's starts a person
+ * sent while watching (`sent`). A kept run may carry that word though the model's
+ * `RunSummary` does not declare it (a run does: `FactoryRun.sent`); the validator reads and writes it, so it
+ * stands in the fixture, where the sweeps go through it like any other field.
+ */
+const KEPT_RUN = {
+  id: 'r_1',
+  name: 'Before',
+  version: 2,
+  scenarioId: 's_main',
+  scenarioName: 'Ticket to merged pull request',
+  part: 'load',
+  whatIf: { id: 'w_reviewers', name: 'A second reviewer' },
+  sent: 2,
+  keptAt: '2026-11-22T10:00:00.000Z',
+  seed: 7,
+  asDrawn: true,
+  basis: 'abc123',
+  totals: {
+    started: 10,
+    done: 7,
+    failed: 1,
+    dropped: 1,
+    open: 1,
+    escaped: 1,
+    leadTime: { typical: 1200, slow: 5400 },
+    time: { working: 700, withPeople: 200, forPeople: 120, closed: 60, inLine: 80, forMachines: 30, held: 10 },
+    cost: 12.5,
+    tokens: 480000,
+    costPerDone: 1.79,
+    peopleTime: 600,
+    touches: 3,
+    laps: 2,
+    bottleneck: 'n_b',
+  },
+  stations: {
+    n_b: { arrived: 10, finished: 9, outcomes: { approved: 8, changed: 1 }, waited: 400, waitedClosed: 60, held: 10, longestWait: 120, longestLine: 4, worked: 800, busy: 0.6, cost: 3.2, tokens: 1000, caught: 1 },
+  },
+  checks: [{ say: 'Done within the hour', value: 1200, passed: true }],
+} satisfies Complete<RunSummary> & { sent: number }
+
+/**
+ * The AI factory part of a document with nothing left out: a scenario that has a start, a step, a change of each
+ * of the three sorts, an expectation and a clock; a kind of the document's own; office hours; a kept run. What
+ * it points at is in the diagram inside the first shape (`g_inside`), so every reference names its diagram.
+ */
+const FACTORY_DOC = {
+  scenarios: [
+    {
+      id: 's_main',
+      name: 'Ticket to merged pull request',
+      about: 'One ticket, from the board to the main branch.',
+      load: 'stream',
+      starts: [{ at: { node: 'n_a', diagram: 'g_inside' }, when: 30, count: 2, kind: 'task', label: 'Acme, March close' }],
+      steps: [
+        {
+          id: 'st_1',
+          hops: [{ edge: 'e_ab', diagram: 'g_inside', back: true, label: 'tax form' }],
+          say: 'The ticket reaches the agent.',
+          title: 'Ticket arrives',
+          at: { node: 'n_c', diagram: 'g_inside' },
+          notes: 'Say why the ticket was opened.',
+          shows: [{ node: 'n_a', diagram: 'g_inside' }],
+          shot: { position: [120, 90, 160], target: [0, 0, 0], projection: 'orthographic', zoom: 1.5 },
+        },
+      ],
+      changes: [
+        { target: { node: 'n_a', diagram: 'g_inside' }, set: RUN_SHAPE, from: 60, until: 600, say: 'Reviewers: 2 people, now 6' },
+        { target: { edge: 'e_ab', diagram: 'g_inside' }, set: RUN_CONNECTOR, from: 5, until: 50, say: 'The call is made three times' },
+        { target: { concept: 'reviewer' }, set: RUN_SHAPE, from: 10, until: 20, say: 'Every reviewer' },
+      ],
+      expects: [{ measure: 'leadTime', at: { node: 'n_a', diagram: 'g_inside' }, is: 'under', value: 3600, say: 'Done within the hour' }],
+      clock: { day: 4, hour: 18, lasts: 86400, seed: 7 },
+      whatIfs: [
+        {
+          id: 'w_reviewers',
+          name: 'A second reviewer',
+          about: 'Two people review where one did.',
+          play: 'oneMore',
+          by: 'agent',
+          changes: [{ target: { node: 'n_a', diagram: 'g_inside' }, set: RUN_SHAPE, from: 0, until: 86400, say: 'Reviewers: 1 person, now 2' }],
+        },
+      ],
+    },
+  ],
+  kinds: [{ id: 'tax-form', name: 'tax form', color: '#ffe58a', glyph: 'file-text' }],
+  office: { from: 8, to: 18, weekends: true },
+  // Two movies with nothing left out: one of a story and one of a run, and a camera mark of each kind of moment
+  // (the start, a step, a second, the end) and of each kind of view (the whole, the step, a pose, shapes).
+  movies: [
+    {
+      id: 'mv_story',
+      name: 'Launch film',
+      plays: { story: 's_main', steps: [1, 1] },
+      mode: '3d',
+      angle: { heading: 35, tilt: 55 },
+      shape: '16:9',
+      opening: 6,
+      ending: 3,
+      captions: false,
+      marks: [
+        { id: 'mk_start', at: 'start', view: 'whole', way: 'cut', seconds: 2, then: 'orbit', orbit: { about: { node: 'n_a', diagram: 'g_inside' }, degreesPerSecond: 6 } },
+        { id: 'mk_step', at: { step: 'st_1', part: 0.5 }, view: { position: [120, 90, 160], target: [0, 0, 0], projection: 'perspective', zoom: 1 }, way: 'cut', seconds: 0.5, then: 'follow', orbit: { about: { node: 'n_a', diagram: 'g_inside' }, degreesPerSecond: -12 } },
+        { id: 'mk_end', at: 'end', view: 'step', way: 'cut', seconds: 2, then: 'orbit', orbit: { about: { node: 'n_a', diagram: 'g_inside' }, degreesPerSecond: 6 } },
+      ],
+    },
+    {
+      id: 'mv_run',
+      name: 'A day of tickets',
+      plays: { run: 's_main', whatIf: 'w_more', luck: 7, speed: 2 },
+      mode: '2d',
+      angle: { heading: 0, tilt: 0 },
+      shape: '9:16',
+      opening: 0,
+      ending: 3,
+      captions: false,
+      marks: [{ id: 'mk_time', at: { time: 12 }, view: { frame: ['n_a', 'n_b'], viewpoint: 'top' }, way: 'cut', seconds: 2, then: 'orbit', orbit: { about: { node: 'n_a', diagram: 'g_inside' }, degreesPerSecond: 6 } }],
+    },
+  ],
+  kept: [KEPT_RUN],
+  today: { leadTime: 777_600, perDay: 3, costPerDone: 410, peopleTime: 21_600, personHour: 80, workingDays: 220, from: 'The delivery lead of Northwind' },
+  picture: true,
+} satisfies Complete<FactoryDoc>
+
+/**
+ * A document as a file holds it: the main diagram on top. Which diagram is open on the stage (`openDiagramId`,
+ * `trail`) is the one part of the model that is never written and never read.
+ */
+export type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
+
+/**
+ * A document that sets every property the model has, optional ones included, to something other than its default.
+ * Typed as `Complete` so that a property added to the model fails to compile here until the fixture has it, and
+ * the round-trip tests below then fail until the validator and the serialiser handle it.
+ *
+ * Its first two shapes explode into diagrams of their own, which use every property as well. Between them those
+ * cover what the model allows: a diagram shared by shapes of different diagrams, a diagram nested in another, a
+ * shape that explodes into the very diagram it is in, and ids (`n_a`, `e_ab`, `l_base`, `v_1`, `n_art`) that the
+ * main diagram uses too, since ids are unique within one diagram only.
+ *
+ * Every shape and every connector carries run properties, and the document its AI factory part (`FACTORY_DOC`),
+ * whose scenario points into the diagram inside the first shape.
+ *
+ * The shape theme and the built-in artwork the two artwork shapes name are ones no build has ("fixture-theme"):
+ * that is the delicate case, a document from a build with more themes than this one. Both shapes carry artwork
+ * of their own as well, so they stay artwork shapes whichever themes exist.
+ */
+export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions' | 'cover'>> & Required<Pick<SavedDocument, 'phases'>> = {
+  format: 'arch3d',
+  version: 1,
+  id: 'd_full',
+  name: 'Everything',
+  layers: [
+    { id: 'l_base', name: 'Base', visible: true, locked: false, color: '#5b8cff', solid: 0.25 },
+    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1 },
+  ],
+  groundLayerId: 'l_top',
+  nodes: {
+    n_a: {
+      id: 'n_a',
+      layerId: 'l_base',
+      kind: 'image',
+      label: 'First line\nSecond line',
+      position: { x: -120.5, z: 40 },
+      lift: 12,
+      size: { width: 220, depth: 150, height: 6 },
+      rotation: -45,
+      style: {
+        fill: '#FFD23F',
+        stroke: '#000000',
+        strokeWidth: 0,
+        textColor: '#16181d',
+        markColor: '#fefefe',
+        fontSize: 13,
+        bold: false,
+        italic: true,
+        opacity: 0.5,
+        font: 'mono',
+        iconMode: 'mono',
+      },
+      concept: 'service',
+      sim: { role: 'source', rate: 2, delay: 0, routing: 'roundRobin' },
+      factory: RUN_SHAPE,
+      imageSrc: 'data:image/png;base64,iVBORw0KGgo=',
+      locked: true,
+      explodesTo: 'g_inside',
+      linkedDiagram: 'payments.arch3d.json',
+      explainedBy: 'x_shared',
+      mark: { color: '#e69f00', glyph: 'rocket', form: 'diamond' },
+      startPoint: true,
+      endPoint: false,
+      phase: 'p_pilot',
+      until: 'p_scale',
+    },
+    n_b: {
+      id: 'n_b',
+      layerId: 'l_top',
+      kind: 'text',
+      label: '',
+      position: { x: 300, z: -80 },
+      lift: -4,
+      size: { width: 200, depth: 44, height: 0 },
+      rotation: 370,
+      style: {
+        fill: '#fff',
+        stroke: 'auto',
+        strokeWidth: 2.5,
+        textColor: 'auto',
+        markColor: 'auto',
+        fontSize: 20,
+        bold: true,
+        italic: false,
+        opacity: 1,
+        font: 'mono',
+        iconMode: 'mono',
+      },
+      concept: 'database',
+      sim: { role: 'sink', rate: 0, delay: 1.5, routing: 'all' },
+      factory: RUN_SHAPE,
+      imageSrc: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+      locked: false,
+      explodesTo: 'g_shared',
+      linkedDiagram: 'payments.arch3d.json',
+      explainedBy: 'x_rest',
+      mark: { color: '#0072b2', glyph: 'tag', form: 'dot' },
+      startPoint: false,
+      endPoint: true,
+      phase: 'p_pilot',
+      until: 'p_scale',
+    },
+    n_art: {
+      id: 'n_art',
+      layerId: 'l_base',
+      kind: 'art',
+      label: 'Drawn',
+      position: { x: 40, z: 260 },
+      lift: 2,
+      size: { width: 144, depth: 96, height: 30 },
+      rotation: 90,
+      style: {
+        fill: '#ff6b63',
+        stroke: '#101010',
+        strokeWidth: 1,
+        textColor: '#fafafa',
+        markColor: '#101010',
+        fontSize: 12,
+        bold: true,
+        italic: true,
+        opacity: 0.7,
+        font: 'mono',
+        iconMode: 'mono',
+      },
+      concept: 'always-on-agent',
+      sim: { role: 'process', rate: 3, delay: 0.1, routing: 'random' },
+      factory: RUN_SHAPE,
+      imageSrc: 'data:image/png;base64,iVBORw0KGgoAAAA=',
+      locked: true,
+      explodesTo: 'g_inside',
+      linkedDiagram: 'payments.arch3d.json',
+      art: 'fixture-theme/always-on-agent',
+      artSvg: ARTWORK,
+      explainedBy: 'x_rest',
+      mark: { color: '#f0e442', glyph: 'bug', form: 'diamond' },
+      startPoint: true,
+      endPoint: true,
+      phase: 'p_pilot',
+      until: 'p_scale',
+    },
+  },
+  edges: {
+    e_ab: {
+      id: 'e_ab',
+      source: { nodeId: 'n_a', side: 'e', offset: 0.5, inside: 'n_c', insideAt: { side: 'n', offset: -0.5 } },
+      target: { nodeId: 'n_b', side: 's', offset: -1, inside: 'n_s', insideAt: { side: 'w', offset: 1 } },
+      routing: 'curved',
+      label: 'calls',
+      labelAlong: 0.25,
+      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25 },
+      flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
+      factory: RUN_CONNECTOR,
+      waypoints: [
+        { x: 1, z: 2 },
+        { x: -3.5, z: 4 },
+      ],
+      explainedBy: 'x_shared',
+      phase: 'p_pilot',
+      until: 'p_scale',
+    },
+  },
+  settings: {
+    background: '#f3f5f9',
+    layerSpacing: 0,
+    showLayerPlanes: false,
+    showGrid: false,
+    showShadows: true,
+    gridSize: 10,
+    snapToGrid: false,
+    labelMode: 'billboard',
+    shapeTheme: 'fixture-theme',
+    dimLevel: 0.4,
+    sim: { speed: 2, maxPackets: 50, seed: 42, showCounters: true },
+  },
+  factory: FACTORY_DOC,
+  // Three phases (model/phases.ts), outside `Complete`: a phase's change holds for the whole run, so it has no
+  // `from` and no `until`. Every shape and connector below comes in with the second and is gone from the third.
+  phases: [
+    { id: 'p_today', name: 'Today' },
+    { id: 'p_pilot', name: 'Pilot', about: 'The first team tries it.' },
+    { id: 'p_scale', name: 'Scale', about: 'Every team.', changes: [{ target: { node: 'n_a' }, set: { workers: 2 }, say: 'Two at once' }] },
+  ],
+  // One explanation shared by a shape of the main diagram, a shape of `g_inside` and a connector; a second for the rest.
+  explanations: {
+    x_shared: {
+      id: 'x_shared',
+      blocks: [
+        { block: 'heading', runs: [{ text: 'What it is for', strong: true, em: true, code: true, link: 'https://wiki.example.com/run' }] },
+        { block: 'text', runs: [{ text: 'Writes the change.', strong: true, em: true, code: true, link: 'mailto:owner@example.com' }] },
+        { block: 'list', ordered: true, items: [[{ text: 'reads the ticket', strong: true, em: true, code: true, link: 'http://example.com/' }]] },
+        { block: 'picture', src: 'data:image/png;base64,iVBORw0KGgo=', alt: 'The gate' },
+      ],
+    },
+    x_rest: {
+      id: 'x_rest',
+      blocks: [{ block: 'list', ordered: false, items: [[{ text: 'Everything else', strong: true, em: true, code: true, link: 'https://example.com/a?b=c#d' }]] }],
+    },
+  },
+  views: [
+    { id: 'v_1', name: 'Overview', pose: { position: [0, 800, 600], target: [0, 0, 0], projection: 'orthographic', zoom: 1.5 }, start: true },
+  ],
+  diagrams: {
+    g_inside: {
+      id: 'g_inside',
+      name: 'Inside the first shape',
+      layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5 }],
+      groundLayerId: 'l_base',
+      nodes: {
+        n_a: {
+          id: 'n_a',
+          layerId: 'l_base',
+          kind: 'hexagon',
+          label: 'Inner first',
+          position: { x: 10, z: -20 },
+          lift: 3,
+          size: { width: 140, depth: 90, height: 30 },
+          rotation: 15,
+          style: {
+            fill: '#45b6ff',
+            stroke: '#112233',
+            strokeWidth: 1,
+            textColor: '#fff',
+            markColor: '#ffd23f',
+            fontSize: 11,
+            bold: true,
+            italic: true,
+            opacity: 0.75,
+            font: 'mono',
+            iconMode: 'mono',
+          },
+          concept: 'queue',
+          sim: { role: 'process', rate: 4, delay: 0.25, routing: 'random' },
+          factory: RUN_SHAPE,
+          imageSrc: 'data:image/webp;base64,UklGRg==',
+          locked: true,
+          explodesTo: 'g_shared',
+          linkedDiagram: 'payments.arch3d.json',
+          explainedBy: 'x_rest',
+          mark: { color: '#009e73', glyph: 'mail', form: 'triangle' },
+          startPoint: false,
+          endPoint: false,
+          phase: 'p_pilot',
+          until: 'p_scale',
+        },
+        n_c: {
+          id: 'n_c',
+          layerId: 'l_base',
+          kind: 'cloud',
+          label: 'Goes round',
+          position: { x: 260, z: 45 },
+          lift: 0.5,
+          size: { width: 180, depth: 110, height: 12 },
+          rotation: -90,
+          style: {
+            fill: '#9a7df2',
+            stroke: 'auto',
+            strokeWidth: 3,
+            textColor: 'auto',
+            markColor: '#0b1f4d',
+            fontSize: 18,
+            bold: false,
+            italic: false,
+            opacity: 0.9,
+            font: 'mono',
+            iconMode: 'mono',
+          },
+          concept: 'cache',
+          sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
+          factory: RUN_SHAPE,
+          imageSrc: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+          locked: false,
+          explodesTo: 'g_inside',
+          linkedDiagram: 'payments.arch3d.json',
+          explainedBy: 'x_shared',
+          mark: { color: '#cc79a7', glyph: 'key-round', form: 'dot' },
+          startPoint: true,
+          endPoint: false,
+          phase: 'p_pilot',
+          until: 'p_scale',
+        },
+        n_art: {
+          id: 'n_art',
+          layerId: 'l_base',
+          kind: 'art',
+          label: 'Drawn inside',
+          position: { x: -140, z: 150 },
+          lift: 0.25,
+          size: { width: 60, depth: 60, height: 9 },
+          rotation: -30,
+          style: {
+            fill: '#1fc8b8',
+            stroke: 'auto',
+            strokeWidth: 0,
+            textColor: 'auto',
+            markColor: 'auto',
+            fontSize: 13,
+            bold: false,
+            italic: false,
+            opacity: 1,
+            font: 'mono',
+            iconMode: 'mono',
+          },
+          concept: 'unit-tests',
+          sim: { role: 'sink', rate: 0.5, delay: 4, routing: 'all' },
+          factory: RUN_SHAPE,
+          imageSrc: 'data:image/png;base64,iVBORw0KGgoBBBB=',
+          locked: false,
+          explodesTo: 'g_shared',
+          linkedDiagram: 'payments.arch3d.json',
+          art: 'fixture-theme/unit-tests',
+          artSvg: SMALL_ARTWORK,
+          explainedBy: 'x_rest',
+          mark: { color: '#d55e00', glyph: 'zap', form: 'triangle' },
+          startPoint: false,
+          endPoint: true,
+          phase: 'p_pilot',
+          until: 'p_scale',
+        },
+      },
+      edges: {
+        e_ab: {
+          id: 'e_ab',
+          source: { nodeId: 'n_c', side: 'w', offset: 0, inside: 'n_a', insideAt: { side: 'e', offset: 0 } },
+          target: { nodeId: 'n_a', side: 'n', offset: -0.25, inside: 'n_s', insideAt: { side: 's', offset: 0.25 } },
+          routing: 'straight',
+          label: 'feeds',
+          labelAlong: 0.8,
+          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6 },
+          flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
+          factory: RUN_CONNECTOR,
+          waypoints: [{ x: 130, z: 12.5 }],
+          explainedBy: 'x_rest',
+          phase: 'p_pilot',
+          until: 'p_scale',
+        },
+      },
+      views: [
+        { id: 'v_1', name: 'Close up', pose: { position: [50, 300, 120], target: [50, 0, 0], projection: 'perspective', zoom: 2 }, start: true },
+      ],
+    },
+    g_shared: {
+      id: 'g_shared',
+      name: 'Shared by two shapes',
+      layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true }],
+      groundLayerId: 'l_only',
+      nodes: {
+        n_s: {
+          id: 'n_s',
+          layerId: 'l_only',
+          kind: 'note',
+          label: 'Leads back in',
+          position: { x: -5, z: 5 },
+          lift: 1,
+          size: { width: 150, depth: 150, height: 4 },
+          rotation: 5,
+          style: {
+            fill: '#ffe066',
+            stroke: '#000',
+            strokeWidth: 0.5,
+            textColor: '#111111',
+            markColor: '#ffffff',
+            fontSize: 14,
+            bold: false,
+            italic: true,
+            opacity: 0.8,
+            font: 'mono',
+            iconMode: 'mono',
+          },
+          concept: 'user',
+          sim: { role: 'source', rate: 0.2, delay: 5, routing: 'roundRobin' },
+          factory: RUN_SHAPE,
+          imageSrc: 'data:image/svg+xml;base64,PHN2Zy8+',
+          locked: true,
+          explodesTo: 'g_inside',
+          linkedDiagram: 'payments.arch3d.json',
+          explainedBy: 'x_rest',
+          mark: { color: '#56b4e9', glyph: 'user', form: 'diamond' },
+          startPoint: true,
+          endPoint: true,
+          phase: 'p_pilot',
+          until: 'p_scale',
+        },
+      },
+      edges: {},
+      views: [],
+    },
+  },
+}
+
+export function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value))
+}
+
+/** A fresh, mutable copy of the complete fixture, loosely typed so tests can break it. */
+export function full(): Raw {
+  return clone(FULL) as unknown as Raw
+}
+
+/** The value at a path of keys, as a loosely typed object (for reaching into fixtures to break them). */
+export function at(root: unknown, ...path: (string | number)[]): Raw {
+  let here = root as Raw
+  for (const key of path) here = here[key] as Raw
+  return here
+}
+
+/** The smallest thing `parseDocument` accepts. */
+export function bare(extra: Raw = {}): Raw {
+  return { format: 'arch3d', version: 1, ...extra }
+}
+
+/** Two shapes on one layer, as terse as a person would write them by hand. */
+export function handwritten(extra: Raw = {}): Raw {
+  return bare({
+    id: 'd_1',
+    name: 'By hand',
+    layers: [{ id: 'l_1', name: 'Layer 1', visible: true, locked: false, color: '#5b8cff' }],
+    groundLayerId: 'l_1',
+    nodes: {
+      a: { layerId: 'l_1', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } },
+      b: { layerId: 'l_1', kind: 'cylinder', label: 'B', position: { x: 300, z: 0 } },
+    },
+    edges: {},
+    settings: clone(DEFAULT_SETTINGS),
+    views: [],
+    ...extra,
+  })
+}
+
+/**
+ * A document as the app builds one, with diagrams inside its shapes:
+ *
+ *   main       API → Orders, API → Billing    API explodes into g_api; Orders and Billing share g_store
+ *   g_api      Router → Auth                  Router explodes into g_router: a diagram inside a diagram
+ *   g_router   Rules
+ *   g_store    Table
+ *
+ * The main diagram is open. Ids are fixed, so that tests can name what they break.
+ */
+export function nested(): ArchDocument {
+  const shape = (id: string, label: string, x: number, explodesTo?: string) => {
+    const node = createNode({ id, layerId: 'l_1', label, x, z: 0 })
+    if (explodesTo) node.explodesTo = explodesTo
+    return node
+  }
+  const inside = (id: string, name: string, shapes: ReturnType<typeof shape>[], connected = false): SubDiagram => ({
+    id,
+    name,
+    layers: [createLayer('Layer 1', 0, 'l_1')],
+    groundLayerId: 'l_1',
+    nodes: Object.fromEntries(shapes.map((node) => [node.id, node])),
+    edges: connected ? { e_1: createEdge({ id: 'e_1', source: shapes[0].id, target: shapes[1].id }) } : {},
+    views: [],
+  })
+
+  const doc = createDocument('Shop')
+  doc.id = 'd_shop'
+  doc.layers = [createLayer('Layer 1', 0, 'l_1')]
+  doc.groundLayerId = 'l_1'
+  const shapes = [shape('n_api', 'API', 0, 'g_api'), shape('n_orders', 'Orders', 300, 'g_store'), shape('n_billing', 'Billing', 600, 'g_store')]
+  doc.nodes = Object.fromEntries(shapes.map((node) => [node.id, node]))
+  doc.edges = {
+    e_orders: createEdge({ id: 'e_orders', source: 'n_api', target: 'n_orders' }),
+    e_billing: createEdge({ id: 'e_billing', source: 'n_api', target: 'n_billing' }),
+  }
+  doc.diagrams = {
+    g_api: inside('g_api', 'Inside API', [shape('n_router', 'Router', 0, 'g_router'), shape('n_auth', 'Auth', 300)], true),
+    g_router: inside('g_router', 'Inside Router', [shape('n_rules', 'Rules', 0)]),
+    g_store: inside('g_store', 'Storage', [shape('n_table', 'Table', 0)]),
+  }
+  return doc
+}
+
+/**
+ * What a file can say of a document: the document with its main diagram open (`flattenToRoot`), as JSON gives it
+ * back. A document that has had a diagram opened and closed again still carries `openDiagramId: null` and an
+ * empty `trail`, which say "at the main diagram" and are not written.
+ */
+export function saved(doc: ArchDocument): ArchDocument {
+  const { openDiagramId, trail, ...rest } = flattenToRoot(doc)
+  expect(openDiagramId ?? null).toBeNull()
+  expect(trail ?? []).toEqual([])
+  return clone(rest)
+}
+
+/**
+ * The document as a file gives it back when its shapes carry artwork as the text it was drawn in (which is how
+ * `createNode` keeps it): the same artwork, written the one way the app writes it. A copy; the rest is untouched.
+ */
+export function withPlainArtwork(doc: ArchDocument): ArchDocument {
+  const copy = structuredClone(doc)
+  const plain = (nodes: Record<string, NodeItem>) => {
+    for (const node of Object.values(nodes)) {
+      if (node.artSvg === undefined) continue
+      const { artwork } = parseArtwork(node.artSvg)
+      if (!artwork) throw new Error(`Shape "${node.id}" carries text that is not artwork.`)
+      node.artSvg = serializeArtwork(artwork)
+    }
+  }
+  plain(copy.nodes)
+  for (const diagram of Object.values(copy.diagrams ?? {})) plain(diagram.nodes)
+  for (const frame of copy.trail ?? []) plain(frame.nodes)
+  return copy
+}
+
+/* ------------------------------------------- an independent idea of "valid" */
+
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
+const SAFE_ID = /^[A-Za-z0-9_.:-]{1,80}$/
+const EMBEDDED_IMAGE = /^data:image\/[a-z0-9.+-]+(;[a-z0-9.+=_-]+)*;base64,[A-Za-z0-9+/]+={0,2}$/i
+/** The types an entry of the table of files may say, and its bytes as they are kept inside it. */
+const FILE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'model/gltf-binary', 'application/pdf', 'application/zip', 'text/plain', 'application/octet-stream']
+const FILE_DATA = /^data:[a-z0-9.+/-]+;base64,[A-Za-z0-9+/]*={0,2}$/
+// oxlint-disable-next-line no-control-regex -- looking for the control characters the validator promises to remove
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f\ufffe\uffff]/
+const THEME_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}$/
+const ARTWORK_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/
+
+// The AI factory parts, as docs/design/ai-factory-core.md has them (2.2, 2.4, 2.5).
+const OUTCOME_NAME = /^\p{L}[\p{L}\p{M}\p{Nd} ]{0,23}$/u
+const GLYPH_ID = /^[a-z0-9][a-z0-9-]{0,39}$/
+const ISO_MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
+/** A year, as a run counts one: 366 days of seconds. */
+const YEAR = 366 * 86_400
+const MEASURES = [
+  'done', 'failed', 'dropped', 'open', 'leadTime', 'leadTimeSlow', 'waiting', 'line', 'busy', 'cost', 'costPerDone', 'tokens', 'peopleTime', 'touches', 'laps',
+  'longestWait', 'doneShare', 'escaped',
+]
+const RUN_SHAPE_FIELDS = Object.keys(RUN_SHAPE)
+const RUN_CONNECTOR_FIELDS = Object.keys(RUN_CONNECTOR)
+
+// Artwork text, line by line, as the app writes it: a number is at most three decimals, a colour six hex digits,
+// and geometry nothing but numbers, separators and path letters in plain ASCII.
+const N = String.raw`\d+(?:\.\d{1,3})?`
+const ARTWORK_ROOT = new RegExp(`^<svg xmlns="http://www\\.w3\\.org/2000/svg" viewBox="0 0 ${N} ${N}"(?: data-height="${N}")?(?: data-label="face")?>$`)
+const ARTWORK_ELEMENT = new RegExp(
+  '^  <(?:path|rect|circle|ellipse|polygon|polyline|line)' +
+    '(?: (?:d|x|y|width|height|rx|ry|cx|cy|r|points|x1|y1|x2|y2)="[ \\tMmLlHhVvCcSsQqTtAaZz,0-9.eE+-]*")*' +
+    ' fill="(?:none|#[0-9a-f]{6})"' +
+    `(?: stroke="#[0-9a-f]{6}" stroke-width="${N}" stroke-linecap="(?:butt|round|square)" stroke-linejoin="(?:miter|round|bevel)")?` +
+    '(?: fill-rule="evenodd")?' +
+    `(?: opacity="${N}")?` +
+    '(?: data-role="(?:body|accent)")?' +
+    '(?: data-raise="[0-5]")?' +
+    '/>$',
+)
+
+/**
+ * True for artwork text in exactly the form the app keeps: the artwork format and nothing else, so no element,
+ * attribute or value that could run, load or style anything. Judged without the artwork parser.
+ */
+export function isPlainArtwork(text: unknown): boolean {
+  if (typeof text !== 'string' || text.length > 300_000 || !text.endsWith('\n</svg>\n')) return false
+  // Line breaks inside path data are kept as they were written, so an element may run over several lines.
+  const lines = text.slice(0, -'\n</svg>\n'.length).split('\n  <')
+  const [root, ...elements] = lines
+  return (
+    ARTWORK_ROOT.test(root) &&
+    elements.length >= 1 &&
+    elements.length <= 60 &&
+    elements.every((element) => ARTWORK_ELEMENT.test(`  <${element.replace(/\n/g, ' ')}`))
+  )
+}
+
+/**
+ * Everything that is wrong with a document, judged without any of the validator's own code: types, ranges,
+ * references, and that no object carries a property the model does not define. Empty for a valid document.
+ */
+export function problems(doc: ArchDocument): string[] {
+  const found: string[] = []
+  const check = (ok: boolean, what: string) => {
+    if (!ok) found.push(what)
+  }
+  const num = (value: unknown, min: number, max: number) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+  /** A count: how many work at once, wait, gather, come back or arrive, a day of the week, a seed. */
+  const whole = (value: unknown, min: number, max: number) => num(value, min, max) && Number.isInteger(value)
+  const bool = (value: unknown) => typeof value === 'boolean'
+  const id = (value: unknown) => typeof value === 'string' && SAFE_ID.test(value) && !(value in Object.prototype)
+  const hex = (value: unknown) => typeof value === 'string' && HEX.test(value)
+  const auto = (value: unknown) => value === 'auto' || hex(value)
+  /** A concept of the catalogue, as the reader asks it: an AWS tile is one too. */
+  const concept = (value: unknown) => typeof value === 'string' && conceptById(value) !== undefined
+  const label = (value: unknown) => typeof value === 'string' && value.length <= 10_000 && !CONTROL.test(value)
+  const name = (value: unknown) =>
+    typeof value === 'string' && value.trim() !== '' && value.length <= 200 && !/[\n\t]/.test(value) && !CONTROL.test(value)
+  const plain = (value: unknown, where: string, required: string[], optional: string[] = []): value is Raw => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      found.push(`${where} is not an object`)
+      return false
+    }
+    check(Object.getPrototypeOf(value) === Object.prototype, `${where} has a strange prototype`)
+    const keys = Object.keys(value)
+    for (const key of required) check(keys.includes(key), `${where} lacks "${key}"`)
+    for (const key of keys) check(required.includes(key) || optional.includes(key), `${where} has an extra "${key}"`)
+    return true
+  }
+
+  // Nothing but "diagrams" is optional at the top: a parsed document never says which diagram is open.
+  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover'])) {
+    return found
+  }
+  check(doc.format === 'arch3d', 'format')
+  check(doc.version === 1, 'version')
+  check(id(doc.id), 'document id')
+  check(name(doc.name), 'document name')
+
+  // The diagrams that shapes may explode into: any diagram of the document, from any diagram of the document.
+  const diagramIds = new Set(typeof doc.diagrams === 'object' && doc.diagrams !== null ? Object.keys(doc.diagrams) : [])
+  const totals = { shapes: 0, connectors: 0 }
+  // The phases a shape or a connector may name (model/phases.ts): the one it comes in with, the one it is gone from.
+  const phaseIds = new Set<unknown>(Array.isArray(doc.phases) ? doc.phases.map((phase) => phase?.id) : [])
+  const phased = (item: Raw, w: string) => {
+    if ('phase' in item) check(phaseIds.has(item.phase), `${w} comes in with a phase that exists`)
+    if ('until' in item) check(phaseIds.has(item.until), `${w} is gone from a phase that exists`)
+  }
+  // The explanations a shape or a connector may name, and the ones that are named: each must be shown.
+  const explanationIds = new Set(typeof doc.explanations === 'object' && doc.explanations !== null ? Object.keys(doc.explanations) : [])
+  const explained = new Set<unknown>()
+  const explains = (item: Raw, w: string) => {
+    if (!('explainedBy' in item)) return
+    check(typeof item.explainedBy === 'string' && explanationIds.has(item.explainedBy), `${w} shows an explanation that exists`)
+    explained.add(item.explainedBy)
+  }
+
+  // The AI factory parts. A kind of work is named by its id: one of the twenty built-in ones, one of the
+  // document's own, or one this document does not have (the lead's ruling 4a: it is kept as written and reads
+  // as a task), so what is held is that it is an id.
+  const kind = (value: unknown) => id(value)
+  const everyHop = { hops: 0, starts: 0 }
+  const line = (value: unknown, max: number) => typeof value === 'string' && value.length <= max && !/[\n\t]/.test(value) && !CONTROL.test(value)
+  const words = (value: unknown, max: number) => typeof value === 'string' && value.length <= max && !CONTROL.test(value)
+  const key = (value: string) => !(value in Object.prototype) && value !== '__proto__'
+  const outcome = (value: unknown) => typeof value === 'string' && OUTCOME_NAME.test(value) && key(value)
+  /** A map by name: a plain object whose every entry passes. */
+  const map = (value: unknown, where: string, most: number, entry: (name: string, held: unknown) => boolean): void => {
+    if (!plain(value, where, [], Object.keys((value as Raw | null) ?? {}))) return
+    check(Object.keys(value).length <= most, `${where} count`)
+    for (const [name, held] of Object.entries(value)) check(entry(name, held), `${where} entry ${name}`)
+  }
+
+  /** The run properties of a shape (`Partial<NodeFactory>`): only known fields, each within its limits. */
+  function runShape(value: unknown, w: string): void {
+    if (!plain(value, w, [], RUN_SHAPE_FIELDS)) return
+    const f = value
+    if ('role' in f) check(['source', 'work', 'wait', 'none'].includes(f.role as string), `${w} role`)
+    if ('by' in f) check(['agent', 'code', 'person', 'system'].includes(f.by as string), `${w} by`)
+    if ('workers' in f) check(whole(f.workers, 0, 100_000), `${w} workers`)
+    for (const field of ['takes', 'patience', 'every']) if (field in f) check(num(f[field], 0, YEAR), `${w} ${field}`)
+    for (const field of ['varies', 'fails', 'flaws', 'catches']) if (field in f) check(num(f[field], 0, 1), `${w} ${field}`)
+    if ('hours' in f) check(['always', 'office', 'closed'].includes(f.hours as string), `${w} hours`)
+    for (const field of ['holds', 'gathers']) if (field in f) check(whole(f[field], 0, 100_000), `${w} ${field}`)
+    for (const field of ['joins', 'resumes']) if (field in f) check(bool(f[field]), `${w} ${field}`)
+    if ('outcomes' in f) map(f.outcomes, `${w} outcomes`, 8, (name, held) => outcome(name) && num(held, 0, 1))
+    if ('sends' in f) check(['one', 'all'].includes(f.sends as string), `${w} sends`)
+    if ('laps' in f) check(whole(f.laps, 0, 1000), `${w} laps`)
+    if ('makes' in f) check(f.makes === '' || kind(f.makes), `${w} makes`)
+    for (const field of ['cost', 'costPerHour', 'budget', 'tokens']) if (field in f) check(num(f[field], 0, 1e9), `${w} ${field}`)
+    if ('facts' in f) map(f.facts, `${w} facts`, 24, (name, held) => key(name) && name.trim() !== '' && line(name, 40) && words(held, 200))
+  }
+
+  /** The run properties of a connector (`Partial<EdgeFactory>`). */
+  function runConnector(value: unknown, w: string): void {
+    if (!plain(value, w, [], RUN_CONNECTOR_FIELDS)) return
+    const f = value
+    if ('role' in f) check(['flow', 'call', 'uses', 'link'].includes(f.role as string), `${w} role`)
+    if ('carries' in f) check(f.carries === '' || kind(f.carries), `${w} carries`)
+    if ('on' in f) check(f.on === '' || outcome(f.on), `${w} on`)
+    if ('only' in f) check(f.only === '' || kind(f.only), `${w} only`)
+    // The share of visits that make a call is 0 to 1; any other share is a weight among hand-offs, 0 to 100.
+    if ('share' in f) check(num(f.share, 0, f.role === 'call' ? 1 : 100), `${w} share`)
+    if ('times' in f) check(whole(f.times, 0, 1000), `${w} times`)
+    if ('parks' in f) check(bool(f.parks), `${w} parks`)
+  }
+
+  /** A reference to a shape or a connector: it names one that is there, in a diagram that is there. */
+  function pointsAt(value: unknown, w: string, what: 'node' | 'edge', also: string[] = []): void {
+    if (!plain(value, w, [what], ['diagram', ...also])) return
+    const inside = 'diagram' in value ? (doc.diagrams as Raw | undefined)?.[value.diagram as string] : doc
+    check(typeof inside === 'object' && inside !== null && (!('diagram' in value) || Object.hasOwn(doc.diagrams ?? {}, value.diagram as string)), `${w} diagram`)
+    const items = (inside as Raw | undefined)?.[what === 'node' ? 'nodes' : 'edges']
+    check(typeof value[what] === 'string' && typeof items === 'object' && items !== null && Object.hasOwn(items, value[what] as string), `${w} points at something`)
+  }
+
+  /** What a run came to: numbers that are numbers, nothing made up. */
+  const tally = (value: unknown) => num(value, 0, 1e15)
+  const stationId = (value: unknown) => typeof value === 'string' && value.length <= 800 && value.split('/').every((part) => id(part))
+  function runTotals(value: unknown, w: string): void {
+    if (!plain(value, w, ['started', 'done', 'failed', 'dropped', 'open', 'escaped', 'leadTime', 'time', 'cost', 'tokens', 'costPerDone', 'peopleTime', 'touches', 'laps', 'bottleneck'])) return
+    for (const field of ['started', 'done', 'failed', 'dropped', 'open', 'escaped', 'cost', 'tokens', 'peopleTime', 'touches', 'laps']) check(tally(value[field]), `${w} ${field}`)
+    if (value.leadTime !== null && plain(value.leadTime, `${w} lead time`, ['typical', 'slow'])) {
+      check(tally(value.leadTime.typical) && tally(value.leadTime.slow), `${w} lead time values`)
+    }
+    if (plain(value.time, `${w} time`, ['working', 'withPeople', 'forPeople', 'closed', 'inLine', 'forMachines', 'held'])) {
+      check(Object.values(value.time).every(tally), `${w} time values`)
+    }
+    check(value.costPerDone === null || tally(value.costPerDone), `${w} cost for each one done`)
+    check(value.bottleneck === null || stationId(value.bottleneck), `${w} bottleneck`)
+  }
+
+  function factoryPart(value: unknown): void {
+    if (!plain(value, 'factory', ['scenarios', 'kinds', 'office', 'kept'], ['movies', 'picture', 'today'])) return
+    // The mark of a drawing that is not meant to run says true or is not there.
+    check(!('picture' in value) || value.picture === true, 'the mark of a drawing that is not meant to run')
+    if (plain(value.office, 'office hours', ['from', 'to', 'weekends'])) {
+      check(num(value.office.from, 0, 24) && num(value.office.to, 0, 24) && bool(value.office.weekends), 'office hours values')
+    }
+    const ownIds = new Set<unknown>()
+    check(Array.isArray(value.kinds) && value.kinds.length <= 60, 'kind count')
+    for (const kind of Array.isArray(value.kinds) ? value.kinds : []) {
+      if (!plain(kind, 'kind of work', ['id', 'name', 'color', 'glyph'])) continue
+      check(id(kind.id) && !ownIds.has(kind.id), `kind of work id ${String(kind.id)}`)
+      ownIds.add(kind.id)
+      check(name(kind.name) && hex(kind.color) && typeof kind.glyph === 'string' && GLYPH_ID.test(kind.glyph), `kind of work ${String(kind.id)}`)
+    }
+
+    const scenarioIds = new Set<unknown>()
+    check(Array.isArray(value.scenarios) && value.scenarios.length <= 100, 'scenario count')
+    for (const scenario of Array.isArray(value.scenarios) ? value.scenarios : []) {
+      if (!plain(scenario, 'scenario', ['id', 'name', 'about', 'load', 'starts', 'steps', 'changes', 'expects', 'clock'], ['whatIfs'])) continue
+      const w = `scenario ${String(scenario.id)}`
+      check(id(scenario.id) && !scenarioIds.has(scenario.id) && !String(scenario.id).startsWith('builtin:'), `${w} id`)
+      scenarioIds.add(scenario.id)
+      check(name(scenario.name) && words(scenario.about, 2000) && ['one', 'stream'].includes(scenario.load as string), `${w} name, about, load`)
+      if (plain(scenario.clock, `${w} clock`, ['day', 'hour', 'lasts', 'seed'])) {
+        const c = scenario.clock
+        check(whole(c.day, 0, 6) && num(c.hour, 0, 24) && num(c.lasts, 0, YEAR) && whole(c.seed, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), `${w} clock values`)
+      }
+      check(Array.isArray(scenario.starts) && scenario.starts.length <= 10_000, `${w} start count`)
+      everyHop.starts += Array.isArray(scenario.starts) ? scenario.starts.length : 0
+      for (const start of Array.isArray(scenario.starts) ? scenario.starts : []) {
+        if (!plain(start, `${w} start`, ['at', 'when'], ['count', 'kind', 'label'])) continue
+        pointsAt(start.at, `${w} start`, 'node')
+        check(num(start.when, 0, YEAR), `${w} start time`)
+        if ('count' in start) check(whole(start.count, 1, 100_000), `${w} start count`)
+        if ('kind' in start) check(kind(start.kind), `${w} start kind`)
+        if ('label' in start) check(line(start.label, 80), `${w} start label`)
+      }
+      const stepIds = new Set<unknown>()
+      check(Array.isArray(scenario.steps) && scenario.steps.length <= 400, `${w} step count`)
+      for (const step of Array.isArray(scenario.steps) ? scenario.steps : []) {
+        if (!plain(step, `${w} step`, ['id', 'hops', 'say'], ['title', 'at', 'notes', 'shows', 'shot'])) continue
+        check(id(step.id) && !stepIds.has(step.id), `${w} step id ${String(step.id)}`)
+        stepIds.add(step.id)
+        check(words(step.say, 2000), `${w} step caption`)
+        if ('title' in step) check(line(step.title, 200), `${w} step title`)
+        if ('at' in step) pointsAt(step.at, `${w} step`, 'node')
+        if ('notes' in step) check(words(step.notes, 2000), `${w} step notes`)
+        if ('shows' in step) {
+          check(Array.isArray(step.shows) && step.shows.length <= 200, `${w} step shows count`)
+          for (const shown of Array.isArray(step.shows) ? step.shows : []) pointsAt(shown, `${w} step shows`, 'node')
+        }
+        // The camera of a step: the whole diagram, or a pose as a saved view has one.
+        if ('shot' in step && step.shot !== 'whole' && plain(step.shot, `${w} step shot`, ['position', 'target', 'projection', 'zoom'])) {
+          const triple = (value: unknown) => Array.isArray(value) && value.length === 3 && value.every((n) => num(n, -1e7, 1e7))
+          check(triple(step.shot.position) && triple(step.shot.target), `${w} step shot camera`)
+          check(['perspective', 'orthographic'].includes(step.shot.projection as string) && num(step.shot.zoom, 0.0001, 1e6), `${w} step shot lens`)
+        }
+        check(Array.isArray(step.hops) && step.hops.length <= 100, `${w} hop count`)
+        everyHop.hops += Array.isArray(step.hops) ? step.hops.length : 0
+        for (const hop of Array.isArray(step.hops) ? step.hops : []) {
+          pointsAt(hop, `${w} hop`, 'edge', ['back', 'label'])
+          if (typeof hop === 'object' && hop !== null && 'back' in hop) check(bool(hop.back), `${w} hop back`)
+          if (typeof hop === 'object' && hop !== null && 'label' in hop) check(line(hop.label, 200), `${w} hop label`)
+        }
+      }
+      const checkChanges = (changes: unknown, of: string, most: number): void => {
+        check(Array.isArray(changes) && changes.length <= most, `${of} change count`)
+        for (const change of Array.isArray(changes) ? changes : []) {
+          if (!plain(change, `${of} change`, ['target', 'set'], ['from', 'until', 'say'])) continue
+          const target = change.target as Raw | null
+          // What a change sets is fields of a connector when it names one, of a shape otherwise.
+          if (typeof target === 'object' && target !== null && 'edge' in target) {
+            pointsAt(target, `${of} change`, 'edge')
+            runConnector(change.set, `${of} change set`)
+          } else {
+            if (typeof target === 'object' && target !== null && 'node' in target) pointsAt(target, `${of} change`, 'node')
+            else if (plain(target, `${of} change target`, ['concept'])) check(concept(target.concept), `${of} change concept`)
+            runShape(change.set, `${of} change set`)
+          }
+          for (const field of ['from', 'until']) if (field in change) check(num(change[field], 0, YEAR), `${of} change ${field}`)
+          if ('say' in change) check(words(change.say, 2000), `${of} change reason`)
+        }
+      }
+      checkChanges(scenario.changes, w, 100)
+      // What-ifs are optional; a scenario that has the list has at least one, each a name and its changes.
+      if ('whatIfs' in scenario) {
+        check(Array.isArray(scenario.whatIfs) && scenario.whatIfs.length > 0 && scenario.whatIfs.length <= 24, `${w} what-if count`)
+        const whatIfIds = new Set<unknown>()
+        for (const whatIf of Array.isArray(scenario.whatIfs) ? scenario.whatIfs : []) {
+          if (!plain(whatIf, `${w} what-if`, ['id', 'name', 'changes'], ['about', 'play', 'by'])) continue
+          check(id(whatIf.id) && !whatIfIds.has(whatIf.id), `${w} what-if id`)
+          whatIfIds.add(whatIf.id)
+          check(line(whatIf.name, 60), `${w} what-if name`)
+          if ('about' in whatIf) check(words(whatIf.about, 2000), `${w} what-if words`)
+          // The thing to try that made it is any usable id; who made it is an agent, or is not said.
+          if ('play' in whatIf) check(id(whatIf.play), `${w} what-if play`)
+          if ('by' in whatIf) check(whatIf.by === 'agent', `${w} what-if maker`)
+          checkChanges(whatIf.changes, `${w} what-if ${String(whatIf.id)}`, 40)
+        }
+      }
+      check(Array.isArray(scenario.expects) && scenario.expects.length <= 100, `${w} expectation count`)
+      for (const expectation of Array.isArray(scenario.expects) ? scenario.expects : []) {
+        if (!plain(expectation, `${w} expectation`, ['measure', 'is', 'value'], ['at', 'say'])) continue
+        check(MEASURES.includes(expectation.measure as string) && ['under', 'over'].includes(expectation.is as string), `${w} expectation measure`)
+        check(tally(expectation.value), `${w} expectation value`)
+        if ('at' in expectation) pointsAt(expectation.at, `${w} expectation`, 'node')
+        if ('say' in expectation) check(words(expectation.say, 2000), `${w} expectation words`)
+      }
+    }
+
+    // In all, over every scenario: the totals a document is refused past (the lead's ruling 4b).
+    check(everyHop.hops <= 200_000, 'hops in the whole document')
+    check(everyHop.starts <= 200_000, 'starts in the whole document')
+
+    // The movies (model/movie.ts). A movie may play a story, and a camera mark may be on a step or turn round a
+    // shape, that the document no longer has: they are kept and not played, so what is held is that each is an id.
+    const movieIds = new Set<unknown>()
+    check(!('movies' in value) || (Array.isArray(value.movies) && value.movies.length >= 1 && value.movies.length <= 50), 'movie count')
+    const point = (at: unknown) => Array.isArray(at) && at.length === 3 && at.every((n) => num(n, -1e7, 1e7))
+    for (const movie of Array.isArray(value.movies) ? value.movies : []) {
+      if (!plain(movie, 'movie', ['id', 'name', 'plays', 'marks'], ['mode', 'angle', 'shape', 'opening', 'ending', 'captions'])) continue
+      const w = `movie ${String(movie.id)}`
+      check(id(movie.id) && !movieIds.has(movie.id), `${w} id`)
+      movieIds.add(movie.id)
+      check(name(movie.name) && String(movie.name).length <= 80, `${w} name`)
+      if (plain(movie.plays, `${w} plays`, [], ['story', 'steps', 'run', 'whatIf', 'luck', 'speed'])) {
+        const plays = movie.plays
+        const steps = plays.steps
+        // A story with the stops it tells, or a run with what makes it the same run again: never the two.
+        if ('story' in plays) check(id(plays.story) && Object.keys(plays).every((key) => key === 'story' || key === 'steps'), `${w} story`)
+        else check(id(plays.run) && !('steps' in plays), `${w} run`)
+        if ('steps' in plays) check(Array.isArray(steps) && steps.length === 2 && steps.every((n) => whole(n, 1, 400)) && steps[0] <= steps[1], `${w} steps`)
+        if ('whatIf' in plays) check(id(plays.whatIf), `${w} what-if`)
+        if ('luck' in plays) check(whole(plays.luck, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), `${w} luck`)
+        if ('speed' in plays) check([0.25, 0.5, 1, 2, 4, 8, 16].includes(plays.speed as number), `${w} speed`)
+      }
+      if ('mode' in movie) check(['3d', '2d'].includes(movie.mode as string), `${w} mode`)
+      if ('angle' in movie && plain(movie.angle, `${w} angle`, ['heading', 'tilt'])) check(num(movie.angle.heading, -360, 360) && num(movie.angle.tilt, 0, 120), `${w} angle values`)
+      if ('shape' in movie) check(['16:9', '1:1', '9:16'].includes(movie.shape as string), `${w} shape`)
+      if ('opening' in movie) check(num(movie.opening, 0, 30), `${w} opening`)
+      if ('ending' in movie) check(num(movie.ending, 0, 30), `${w} ending`)
+      // Kept only when false: a movie that shows its captions says nothing of them.
+      if ('captions' in movie) check(movie.captions === false, `${w} captions`)
+      const markIds = new Set<unknown>()
+      check(Array.isArray(movie.marks) && movie.marks.length <= 200, `${w} camera mark count`)
+      for (const mark of Array.isArray(movie.marks) ? movie.marks : []) {
+        if (!plain(mark, `${w} camera mark`, ['id', 'at', 'view'], ['way', 'seconds', 'then', 'orbit'])) continue
+        const m = `${w} camera mark ${String(mark.id)}`
+        check(id(mark.id) && !markIds.has(mark.id), `${m} id`)
+        markIds.add(mark.id)
+        const at = mark.at
+        if (typeof at === 'object' && at !== null && 'step' in at) {
+          if (plain(at, `${m} moment`, ['step'], ['part'])) check(id(at.step) && (!('part' in at) || num(at.part, 0, 1)), `${m} step and part`)
+        } else if (at !== 'start' && at !== 'end' && plain(at, `${m} moment`, ['time'])) check(num(at.time, 0, YEAR), `${m} time`)
+        const view = mark.view
+        if (typeof view === 'object' && view !== null && 'frame' in view) {
+          if (plain(view, `${m} frame`, ['frame'], ['viewpoint'])) {
+            const frame = view.frame
+            check(Array.isArray(frame) && frame.length >= 1 && frame.length <= 200 && frame.every(id), `${m} framed shapes`)
+            if ('viewpoint' in view) check(['iso', 'top', 'front', 'side'].includes(view.viewpoint as string), `${m} viewpoint`)
+          }
+        } else if (view !== 'whole' && view !== 'step' && plain(view, `${m} camera`, ['position', 'target', 'projection', 'zoom'])) {
+          check(point(view.position) && point(view.target), `${m} camera position`)
+          check(['perspective', 'orthographic'].includes(view.projection as string) && num(view.zoom, 0.0001, 1e6), `${m} lens`)
+        }
+        if ('way' in mark) check(mark.way === 'cut', `${m} way`)
+        if ('seconds' in mark) check(num(mark.seconds, 0.2, 60), `${m} seconds`)
+        if ('then' in mark) check(['orbit', 'follow'].includes(mark.then as string), `${m} then`)
+        if ('orbit' in mark && plain(mark.orbit, `${m} orbit`, [], ['about', 'degreesPerSecond'])) {
+          const about = mark.orbit.about
+          if ('about' in mark.orbit && plain(about, `${m} orbit shape`, ['node'], ['diagram'])) check(id(about.node) && (!('diagram' in about) || id(about.diagram)), `${m} orbit shape ids`)
+          if ('degreesPerSecond' in mark.orbit) check(num(mark.orbit.degreesPerSecond, -30, 30), `${m} orbit speed`)
+        }
+      }
+    }
+
+    const keptIds = new Set<unknown>()
+    check(Array.isArray(value.kept) && value.kept.length <= 20, 'kept run count')
+    for (const run of Array.isArray(value.kept) ? value.kept : []) {
+      if (!plain(run, 'kept run', ['id', 'name', 'version', 'scenarioId', 'scenarioName', 'part', 'keptAt', 'seed', 'asDrawn', 'basis', 'totals', 'stations', 'checks'], ['whatIf', 'sent'])) continue
+      const w = `kept run ${String(run.id)}`
+      check(id(run.id) && !keptIds.has(run.id), `${w} id`)
+      keptIds.add(run.id)
+      check(name(run.name) && id(run.scenarioId) && name(run.scenarioName), `${w} names`)
+      check(run.version === 2 && ['lead', 'load'].includes(run.part as string), `${w} version and part`)
+      if ('whatIf' in run && plain(run.whatIf, `${w} what-if`, ['id', 'name'])) check(id(run.whatIf.id) && line(run.whatIf.name, 60), `${w} what-if values`)
+      // How many of the scenario's starts a person sent while watching: a whole number from 0 up.
+      if ('sent' in run) check(whole(run.sent, 0, Number.MAX_SAFE_INTEGER), `${w} sent`)
+      check(typeof run.keptAt === 'string' && ISO_MOMENT.test(run.keptAt) && Number.isFinite(Date.parse(run.keptAt)), `${w} date`)
+      check(num(run.seed, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) && bool(run.asDrawn) && line(run.basis, 200), `${w} seed, as drawn, basis`)
+      runTotals(run.totals, `${w} totals`)
+      if (plain(run.stations, `${w} stations`, [], Object.keys((run.stations as Raw | null) ?? {}))) {
+        for (const [station, row] of Object.entries(run.stations)) {
+          const at = `${w} shape ${station}`
+          check(stationId(station), `${at} id`)
+          if (!plain(row, at, ['arrived', 'finished', 'outcomes', 'waited', 'waitedClosed', 'held', 'longestWait', 'longestLine', 'worked', 'busy', 'cost', 'tokens', 'caught'])) continue
+          for (const field of ['arrived', 'finished', 'waited', 'waitedClosed', 'held', 'longestWait', 'longestLine', 'worked', 'cost', 'tokens', 'caught']) check(tally(row[field]), `${at} ${field}`)
+          check(row.busy === null || num(row.busy, 0, 1), `${at} busy`)
+          map(row.outcomes, `${at} outcomes`, Infinity, (outcomeName, held) => key(outcomeName) && outcomeName !== '' && line(outcomeName, 80) && tally(held))
+        }
+      }
+      check(Array.isArray(run.checks), `${w} checks`)
+      for (const made of Array.isArray(run.checks) ? run.checks : []) {
+        if (!plain(made, `${w} check`, ['say', 'value', 'passed'])) continue
+        check(words(made.say, 2000) && (made.value === null || tally(made.value)) && (made.passed === null || bool(made.passed)), `${w} check values`)
+      }
+    }
+    // The numbers of today (model/today.ts): kept only where something was given, each number over nothing within
+    // its limit, and a kept run named as today is one of this file's.
+    if ('today' in value && plain(value.today, 'today', [], [...TODAY_NUMBERS, 'from', 'kept'])) {
+      const today = value.today
+      check(Object.keys(today).length > 0, 'today says nothing')
+      for (const field of TODAY_NUMBERS) check(!(field in today) || (num(today[field], 0, TODAY_LIMITS[field]) && today[field] !== 0), `today ${field}`)
+      check(!('workingDays' in today) || whole(today.workingDays, 1, TODAY_LIMITS.workingDays), 'today working days')
+      check(!('from' in today) || (line(today.from, TODAY_LIMITS.from) && today.from !== ''), 'today from')
+      check(!('kept' in today) || keptIds.has(today.kept), 'today kept run')
+    }
+  }
+
+  /** The content of one diagram: the main one (`of` empty) or one inside a shape. */
+  const content = (d: DiagramContent, of: string): void => {
+    const layerIds = new Set<string>()
+    check(Array.isArray(d.layers) && d.layers.length >= 1 && d.layers.length <= 200, `${of}layer count`)
+    for (const layer of Array.isArray(d.layers) ? d.layers : []) {
+      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly'])) continue
+      // How solid its sheet is: above 0 and up to 1. A see-through sheet keeps no number.
+      if ('solid' in layer) check(num(layer.solid, 0, 1) && layer.solid !== 0, `${of}layer ${layer.id} solid`)
+      // Outline only: kept only when true, and never beside a number.
+      if ('outlineOnly' in layer) check(layer.outlineOnly === true && !('solid' in layer), `${of}layer ${layer.id} outlineOnly`)
+      check(id(layer.id) && !layerIds.has(layer.id), `${of}layer id ${layer.id}`)
+      layerIds.add(layer.id)
+      check(name(layer.name), `${of}layer ${layer.id} name`)
+      check(bool(layer.visible) && bool(layer.locked), `${of}layer ${layer.id} flags`)
+      check(hex(layer.color), `${of}layer ${layer.id} colour`)
+    }
+    check(layerIds.has(d.groundLayerId), `${of}ground layer`)
+
+    if (plain(d.nodes, `${of}nodes`, [], Object.keys(d.nodes ?? {}))) {
+      totals.shapes += Object.keys(d.nodes).length
+      for (const [key, node] of Object.entries(d.nodes)) {
+        const w = `${of}shape ${key}`
+        if (
+          !plain(
+            node,
+            w,
+            ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
+            ['concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until'],
+          )
+        ) {
+          continue
+        }
+        check(node.id === key && id(key), `${w} id`)
+        check(layerIds.has(node.layerId), `${w} layer`)
+        check(Object.hasOwn(KINDS, node.kind), `${w} kind`)
+        check(label(node.label), `${w} label`)
+        if (plain(node.position, `${w} position`, ['x', 'z'])) {
+          check(num(node.position.x, -1e6, 1e6) && num(node.position.z, -1e6, 1e6), `${w} position values`)
+        }
+        check(num(node.lift, -1e5, 1e5), `${w} lift`)
+        if (plain(node.size, `${w} size`, ['width', 'depth', 'height'])) {
+          check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
+        }
+        check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode'])) {
+          const s = node.style
+          check(hex(s.fill), `${w} fill`)
+          check(auto(s.stroke) && auto(s.textColor), `${w} stroke / text colour`)
+          if ('markColor' in s) check(auto(s.markColor), `${w} mark colour`)
+          if ('font' in s) check(s.font === 'mono', `${w} font`)
+          if ('iconMode' in s) check(s.iconMode === 'mono' || s.iconMode === 'outline', `${w} icon mode`)
+          check(num(s.strokeWidth, 0, 100) && num(s.fontSize, 1, 1000) && num(s.opacity, 0, 1), `${w} style numbers`)
+          check(bool(s.bold) && bool(s.italic), `${w} style flags`)
+        }
+        if ('concept' in node) check(concept(node.concept), `${w} concept`)
+        if ('sim' in node && plain(node.sim, `${w} sim`, [], ['role', 'rate', 'delay', 'routing'])) {
+          const s = node.sim
+          if ('role' in s) check(['auto', 'source', 'process', 'sink'].includes(s.role as string), `${w} sim role`)
+          if ('rate' in s) check(num(s.rate, 0, 1000), `${w} sim rate`)
+          if ('delay' in s) check(num(s.delay, 0, 3600), `${w} sim delay`)
+          if ('routing' in s) check(['random', 'all', 'roundRobin'].includes(s.routing as string), `${w} sim routing`)
+        }
+        if ('factory' in node) runShape(node.factory, `${w} run properties`)
+        if ('imageSrc' in node) check(typeof node.imageSrc === 'string' && EMBEDDED_IMAGE.test(node.imageSrc), `${w} image`)
+        // A file is named by a picture shape or an artwork shape alone, and only one the document's table holds.
+        if ('file' in node) check((node.kind === 'image' || node.kind === 'art') && id(node.file) && Object.hasOwn(doc.files ?? {}, node.file as string), `${w} file`)
+        if ('locked' in node) check(bool(node.locked), `${w} locked`)
+        if ('startPoint' in node) check(bool(node.startPoint), `${w} start point`)
+        if ('endPoint' in node) check(bool(node.endPoint), `${w} end point`)
+        phased(node, w)
+        if ('explodesTo' in node) check(typeof node.explodesTo === 'string' && diagramIds.has(node.explodesTo), `${w} explodes into a diagram that exists`)
+        explains(node, w)
+        // The mark of what leaves the shape: never empty, so it always says its colour; its glyph and its form may go.
+        if ('mark' in node && plain(node.mark, `${w} mark`, ['color'], ['glyph', 'form'])) {
+          check(hex(node.mark.color), `${w} mark colour`)
+          if ('glyph' in node.mark) check(typeof node.mark.glyph === 'string' && GLYPH_ID.test(node.mark.glyph), `${w} mark glyph`)
+          if ('form' in node.mark) check(['dot', 'diamond', 'triangle'].includes(node.mark.form as string), `${w} mark form`)
+        }
+        // Artwork: only on artwork shapes, and an artwork shape always has some that can be drawn.
+        if ('art' in node) check(node.kind === 'art' && typeof node.art === 'string' && ARTWORK_ID.test(node.art), `${w} artwork id`)
+        if ('artSvg' in node) check(node.kind === 'art' && isPlainArtwork(node.artSvg), `${w} artwork text`)
+        // A built-in picture is there when the registry can draw the id: its theme's own file, or what stands in for it.
+        if ('parts' in node) check(node.kind === 'art' && !('art' in node) && !('artSvg' in node) && readParts(node.parts).ok, `${w} parts`)
+        // A stored 3D model is a body as well: the file the shape names says in the table that it is one.
+        const model = doc.files?.[node.file as string]?.solid !== undefined
+        if (node.kind === 'art') check('parts' in node || 'artSvg' in node || packArtwork(node.art) !== null || model, `${w} has a body to draw`)
+      }
+    }
+
+    if (plain(d.edges, `${of}edges`, [], Object.keys(d.edges ?? {}))) {
+      totals.connectors += Object.keys(d.edges).length
+      for (const [key, edge] of Object.entries(d.edges)) {
+        const w = `${of}connector ${key}`
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])) continue
+        check(edge.id === key && id(key), `${w} id`)
+        explains(edge, w)
+        phased(edge, w)
+        for (const end of [edge.source, edge.target]) {
+          if (!plain(end, `${w} end`, ['nodeId', 'side'], ['offset', 'inside', 'insideAt'])) continue
+          // The shape inside that the connector goes in at or comes out of: an id, whatever it names.
+          if ('inside' in end) check(id(end.inside), `${w} inside`)
+          // Where on that shape the end stands: a side and a place along it, only beside the shape.
+          if ('insideAt' in end) {
+            const at: unknown = end.insideAt
+            if (plain(at, `${w} place inside`, ['side', 'offset'])) check('inside' in end && ['n', 's', 'e', 'w'].includes(at.side as string) && num(at.offset, -1, 1), `${w} place inside`)
+          }
+          check(Object.hasOwn(d.nodes, end.nodeId), `${w} end exists`)
+          check(['auto', 'n', 's', 'e', 'w', 'up', 'down'].includes(end.side), `${w} side`)
+          // A place along the side: only a compass side has any.
+          if ('offset' in end) check(['n', 's', 'e', 'w'].includes(end.side) && num(end.offset, -1, 1), `${w} offset`)
+        }
+        check(['straight', 'orthogonal', 'curved'].includes(edge.routing), `${w} routing`)
+        check(label(edge.label), `${w} label`)
+        // Where the label stands along the line, when a person put it somewhere: a share of the line's length.
+        if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
+        // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
+        if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'])) {
+          const s = edge.style
+          check(auto(s.color), `${w} colour`)
+          check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)
+          check(['solid', 'dashed', 'dotted'].includes(s.dash), `${w} dash`)
+          check(['none', 'arrow', 'dot', 'bar'].includes(s.arrowStart) && ['none', 'arrow', 'dot', 'bar'].includes(s.arrowEnd), `${w} arrows`)
+        }
+        if ('flow' in edge && plain(edge.flow, `${w} flow`, [], ['enabled', 'speed', 'weight', 'color', 'size'])) {
+          const f = edge.flow
+          if ('enabled' in f) check(bool(f.enabled), `${w} flow enabled`)
+          if ('speed' in f) check(num(f.speed, 1, 1e5), `${w} flow speed`)
+          if ('weight' in f) check(num(f.weight, 0, 1e6), `${w} flow weight`)
+          if ('color' in f) check(auto(f.color), `${w} flow colour`)
+          if ('size' in f) check(num(f.size, 0.1, 1000), `${w} flow size`)
+        }
+        if ('factory' in edge) runConnector(edge.factory, `${w} run properties`)
+        if ('waypoints' in edge) {
+          check(Array.isArray(edge.waypoints) && edge.waypoints.length <= 200, `${w} waypoints`)
+          for (const point of edge.waypoints ?? []) {
+            if (plain(point, `${w} bend point`, ['x', 'z'])) check(num(point.x, -1e6, 1e6) && num(point.z, -1e6, 1e6), `${w} bend point values`)
+          }
+        }
+      }
+    }
+
+    const viewIds = new Set<string>()
+    check(Array.isArray(d.views) && d.views.length <= 200, `${of}view count`)
+    check(!Array.isArray(d.views) || d.views.filter((view) => view?.start !== undefined).length <= 1, `${of}start view count`)
+    for (const view of Array.isArray(d.views) ? d.views : []) {
+      if (!plain(view, `${of}view`, ['id', 'name', 'pose'], ['start'])) continue
+      check(view.start === undefined || view.start === true, `${of}view ${view.id} start`)
+      check(id(view.id) && !viewIds.has(view.id), `${of}view id ${view.id}`)
+      viewIds.add(view.id)
+      check(name(view.name), `${of}view ${view.id} name`)
+      if (plain(view.pose, `${of}view ${view.id} pose`, ['position', 'target', 'projection', 'zoom'])) {
+        for (const triple of [view.pose.position, view.pose.target]) {
+          check(Array.isArray(triple) && triple.length === 3 && triple.every((n) => num(n, -1e7, 1e7)), `${of}view ${view.id} camera`)
+        }
+        check(['perspective', 'orthographic'].includes(view.pose.projection), `${of}view ${view.id} projection`)
+        check(num(view.pose.zoom, 0.0001, 1e6), `${of}view ${view.id} zoom`)
+      }
+    }
+  }
+
+  content(doc, '')
+
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel'])) {
+    const s = doc.settings
+    if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
+    check(typeof s.shapeTheme === 'string' && THEME_ID.test(s.shapeTheme) && !(s.shapeTheme in Object.prototype), 'shape theme')
+    check(hex(s.background), 'background')
+    check(num(s.layerSpacing, 0, 2000), 'layer spacing')
+    check(num(s.gridSize, 1, 200), 'grid size')
+    check(bool(s.showLayerPlanes) && bool(s.showGrid) && bool(s.showShadows) && bool(s.snapToGrid), 'settings flags')
+    check(['flat', 'billboard'].includes(s.labelMode), 'label mode')
+    if (plain(s.sim, 'sim settings', ['speed', 'maxPackets', 'seed', 'showCounters'])) {
+      check(num(s.sim.speed, 0.01, 100), 'sim speed')
+      check(num(s.sim.maxPackets, 0, 100_000), 'sim max packets')
+      check(num(s.sim.seed, -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), 'sim seed')
+      check(bool(s.sim.showCounters), 'sim counters')
+    }
+  }
+
+  // Each diagram inside a shape is a diagram in full, held to everything the main one is held to.
+  if ('diagrams' in doc && plain(doc.diagrams, 'diagrams', [], Object.keys(doc.diagrams ?? {}))) {
+    check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
+    for (const [key, diagram] of Object.entries(doc.diagrams)) {
+      const w = `diagram ${key}`
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'])) continue
+      check(diagram.id === key && id(key), `${w} id`)
+      check(name(diagram.name), `${w} name`)
+      content(diagram, `${w}: `)
+    }
+  }
+  // The phases, in order: one to twelve, each an id and a name; what a phase is about and its changes may be left out.
+  if ('phases' in doc) {
+    const phases: unknown[] = Array.isArray(doc.phases) ? doc.phases : []
+    check(Array.isArray(doc.phases) && phases.length >= 1 && phases.length <= 12, 'phases')
+    phases.forEach((phase, at) => {
+      if (plain(phase, `phase ${at + 1}`, ['id', 'name'], ['about', 'changes'])) check(id(phase.id) && name(phase.name) && String(phase.name).length <= 40, `phase ${at + 1} id and name`)
+    })
+  }
+  // Each file of the table: a plain name, a type of the short list, a size, a hash, and bytes only as base64.
+  if ('files' in doc && plain(doc.files, 'files', [], Object.keys(doc.files ?? {}))) {
+    for (const [key, file] of Object.entries(doc.files)) {
+      const w = `file ${key}`
+      if (!plain(file, w, ['name', 'type', 'bytes', 'hash'], ['data', 'preview', 'solid'])) continue
+      check(id(key), `${w} id`)
+      check(line(file.name, 120) && file.name !== '' && !/[\\/]/.test(file.name as string), `${w} name`)
+      check(FILE_TYPES.includes(file.type as string), `${w} type`)
+      check(Number.isInteger(file.bytes) && (file.bytes as number) >= 0, `${w} size`)
+      check(typeof file.hash === 'string' && /^[0-9a-f]{64}$/.test(file.hash), `${w} hash`)
+      if ('data' in file) check(typeof file.data === 'string' && FILE_DATA.test(file.data), `${w} data`)
+      if ('preview' in file) check(typeof file.preview === 'string' && file.preview.length <= 24000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(file.preview), `${w} preview`)
+      if ('solid' in file && plain(file.solid, `${w} solid`, ['triangles', 'box'], ['plain'])) {
+        const box = file.solid.box
+        check(Number.isInteger(file.solid.triangles) && (file.solid.triangles as number) >= 1, `${w} triangles`)
+        check(Array.isArray(box) && box.length === 3 && box.every((side) => num(side, 0, 1_000_000) && side !== 0), `${w} box`)
+        if ('plain' in file.solid) check(file.solid.plain === true, `${w} plain`)
+      }
+    }
+  }
+  // The table of decisions: the highest number given, and the records in the order of their numbers.
+  if ('decisions' in doc && plain(doc.decisions, 'decisions', ['given', 'records'])) {
+    const given = doc.decisions.given
+    const records: unknown[] = Array.isArray(doc.decisions.records) ? doc.decisions.records : []
+    check(whole(given, 1, Number.MAX_SAFE_INTEGER) && Array.isArray(doc.decisions.records) && records.length <= 200, 'decisions table')
+    let last = 0
+    for (const record of records) {
+      const w = `decision ${records.indexOf(record) + 1}`
+      if (!plain(record, w, ['id', 'number', 'title', 'state', 'about'], ['replacedBy', 'why', 'considered', 'follows', 'by', 'on'])) continue
+      check(id(record.id), `${w} id`)
+      check(whole(record.number, last + 1, given as number), `${w} number`)
+      last = typeof record.number === 'number' ? record.number : last
+      check(name(record.title) && (record.title as string).length <= 140, `${w} title`)
+      check(['proposed', 'decided', 'replaced'].includes(String(record.state)), `${w} state`)
+      check(Array.isArray(record.about) && record.about.length <= 24, `${w} about`)
+    }
+  }
+  // The cover of the design document: three fields of plain words, each within its limit and none empty.
+  if ('cover' in doc && plain(doc.cover, 'cover', [], ['for', 'by', 'intro'])) {
+    for (const [field, most] of Object.entries(COVER_LIMITS)) {
+      const words = doc.cover[field]
+      if (field in doc.cover) check(typeof words === 'string' && words.trim() !== '' && words.length <= most, `cover ${field}`)
+    }
+  }
+  // Each explanation: blocks of the four known kinds, and shown by a shape or a connector of some diagram.
+  if ('explanations' in doc && plain(doc.explanations, 'explanations', [], Object.keys(doc.explanations ?? {}))) {
+    check(Object.keys(doc.explanations).length <= LIMITS.explanations, 'explanation count')
+    let pictureCharacters = 0
+    for (const [key, explanation] of Object.entries(doc.explanations)) {
+      const w = `explanation ${key}`
+      if (!plain(explanation, w, ['id', 'blocks'])) continue
+      check(explanation.id === key && id(key), `${w} id`)
+      check(explained.has(key), `${w} is shown by a shape or a connector`)
+      const blocks: unknown[] = Array.isArray(explanation.blocks) ? explanation.blocks : []
+      check(blocks.length > 0 && blocks.every((block) => plain(block, `${w} block`, ['block'], ['runs', 'ordered', 'items', 'src', 'alt']) && ['text', 'heading', 'list', 'picture'].includes(String(block.block))), `${w} blocks`)
+      // A picture says what it shows and is embedded, or is not there: four an explanation at the most.
+      const pictures = blocks.filter((block): block is Raw => typeof block === 'object' && block !== null && (block as Raw).block === 'picture')
+      check(pictures.length <= EXPLAIN_LIMITS.pictures, `${w} picture count`)
+      for (const picture of pictures) {
+        check(typeof picture.alt === 'string' && picture.alt.length <= EXPLAIN_LIMITS.alt && !CONTROL.test(picture.alt), `${w} picture's words`)
+        check(!('src' in picture) || pictureOf(picture.src) !== null, `${w} picture is embedded`)
+        if (typeof picture.src === 'string') pictureCharacters += picture.src.length
+      }
+    }
+    check(pictureCharacters <= LIMITS.explanationPictures, 'characters of the pictures of all explanations')
+  }
+  check(totals.shapes <= 20_000, 'shapes in the whole document')
+  check(totals.connectors <= 40_000, 'connectors in the whole document')
+  if ('factory' in doc) factoryPart(doc.factory)
+  return found
+}
+
+/**
+ * The properties every successful parse must have, whatever went in: the result is valid, the warnings are
+ * presentable, and the result is a fixed point (saving it and reading it back changes nothing and needs no repairs).
+ */
+export function expectSound(input: unknown): ReturnType<typeof parseDocument> {
+  const result = parseDocument(input)
+  expect(problems(result.doc)).toEqual([])
+  // A file writes negative zero as "0": none may stay in memory, or the document would not be the one its own
+  // file gives back. (`clone` below goes through JSON and would not show it.)
+  expect(negativeZeros(result.doc)).toEqual([])
+  expect(result.repairs).toBeGreaterThanOrEqual(result.warnings.length)
+  expect(result.warnings.length).toBeLessThanOrEqual(LIMITS.warnings)
+  for (const warning of result.warnings) {
+    expect(typeof warning).toBe('string')
+    expect(warning.length).toBeLessThan(400)
+    expect(warning).not.toMatch(/[\n\r]/)
+  }
+  const again = parseDocument(serializeDocument(result.doc))
+  expect(again.warnings).toEqual([])
+  expect(again.doc).toEqual(clone(result.doc))
+  return result
+}
+
+/* ------------------------------------------------------------ test helpers */
+
+/**
+ * The places of a value where negative zero stands, each as a path joined by dots: none, in anything that was
+ * read from a file. `toEqual` tells -0 from 0 and JSON does not, so a reader that kept -0 would hand out a
+ * document, or a record of a run, that differs from the one its own file gives back.
+ */
+export function negativeZeros(value: unknown, path: string[] = [], found: string[] = []): string[] {
+  if (Object.is(value, -0)) found.push(path.join('.'))
+  else if (typeof value === 'object' && value !== null) {
+    for (const key of Object.keys(value)) {
+      path.push(key)
+      negativeZeros((value as Raw)[key], path, found)
+      path.pop()
+    }
+  }
+  return found
+}
+
+/** Paths of every leaf value (and every container) in a JSON value. */
+export function paths(value: unknown, prefix: (string | number)[] = []): (string | number)[][] {
+  if (typeof value !== 'object' || value === null) return [prefix]
+  const keys: (string | number)[] = Array.isArray(value) ? value.map((_, i) => i) : Object.keys(value)
+  return [prefix, ...keys.flatMap((key) => paths((value as Raw)[key], [...prefix, key]))].filter((p) => p.length > 0)
+}
+
+/** A small seeded generator (mulberry32): the fuzz tests must fail the same way every time they fail. */
+export function random(seed: number) {
+  let state = seed >>> 0
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const int = (n: number) => Math.floor(next() * n)
+  const pick = <T>(items: readonly T[]): T => items[int(items.length)]
+  return { next, int, pick }
+}
+export type Random = ReturnType<typeof random>

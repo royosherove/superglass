@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 98" data-height="20">
+  <rect x="3" y="86" width="50" height="10" rx="3" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M131 41L147 41L147 47L143 47L143 87L148 87L148 96L130 96L130 87L135 87L135 47L131 47Z" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="70" y="58" width="38" height="38" rx="3" fill="#e3b77c" stroke="#846a48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M89 60.5L89 93.5" fill="none" stroke="#967952" stroke-width="5.5" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M19 23L19 13A10 10 0 0 1 39 13L39 23Z" fill="#e5484d" stroke="#852a2d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="7" y="21" width="44" height="67" rx="7" fill="#ff9a3d" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <circle cx="29" cy="64" r="11" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <circle cx="29" cy="64" r="6.5" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <rect x="34" y="29" width="113" height="12" rx="3" fill="#ffffff" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M59 35L73 35M88 35L102 35M117 35L131 35" fill="none" stroke="#e5484d" stroke-width="10" stroke-linecap="butt" stroke-linejoin="round"/>
+  <circle cx="37" cy="35" r="10" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <circle cx="37" cy="35" r="3.4" fill="#b4bac6" data-role="accent" data-raise="4"/>
+</svg>

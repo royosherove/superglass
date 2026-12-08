@@ -1,0 +1,11 @@
+{
+  "name": "Custom agent",
+  "hint": "A named agent with its own instructions and tools",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#a8ecc0" },
+  "size": { "width": 124, "depth": 60 },
+  "words": "persona subagent",
+  "run": { "as": "Agents" },
+  "order": 1280
+}

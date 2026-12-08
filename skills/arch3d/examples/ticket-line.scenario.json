@@ -1,0 +1,12 @@
+{
+  "about": "One ticket becomes a merged pull request; CI is red once.",
+  "steps": [
+    { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." },
+    { "hop": "Coding agent -> CI", "say": "CI runs on the branch." },
+    { "hop": "red", "say": "CI is red: the change goes back to the agent." },
+    { "hop": "Coding agent -> CI", "say": "The agent fixes it and CI runs again." },
+    { "hop": "green", "say": "CI is green: a reviewer gets the pull request." },
+    { "hop": "approved", "say": "The reviewer approves, and it is merged." }
+  ],
+  "expects": [{ "measure": "leadTime", "is": "under", "value": 7200, "say": "Merged within two hours" }]
+}

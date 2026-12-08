@@ -1,0 +1,362 @@
+/*
+ * The command palette. It is a kit Dialog, restyled in two ways: it sits near the top of the window like a
+ * search bar rather than in the middle like a form, and its search field stands in for the title bar.
+ */
+
+.k-scrim:has(> .palette) {
+  place-items: start center;
+  padding-top: min(12vh, 96px);
+}
+
+/* The title still names the dialog for assistive technology; on screen the search field says it all. */
+.palette .k-dialog__head {
+  display: none;
+}
+
+.palette .k-dialog__body {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.palette__search {
+  flex: none;
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+
+/* A larger, frameless field: the dialog around it is frame enough. */
+.palette .palette__field,
+.palette .palette__field:hover,
+.palette .palette__field:focus-within {
+  height: 36px;
+  padding: 0 var(--sp-2);
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  font-size: var(--text-lg);
+}
+
+/*
+ * What a pick of the lit row does with the one selected shape, between the field and the rows. Its room is kept
+ * for the whole opening, so the rows stand still while the highlight passes from a shape's row to a command's:
+ * on a row that is no shape it is empty. In a low window the list gives up the height the line takes.
+ */
+.palette__joins {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 28px;
+  /* As a row begins (its place and its padding), so that the sentence stands over the rows' titles. */
+  padding: 0 var(--sp-4);
+  font-size: var(--text-md);
+}
+
+.palette__joins-says {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sentence it changes places with, unseen and of no height: the line's button stands at one place for both. */
+.palette__joins-says[data-other]::after {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-other);
+}
+
+/* The key of a pick on its own while every pick is on its own: unseen, its room kept. */
+.palette__joins .k-kbd.is-unseen {
+  visibility: hidden;
+}
+
+.palette__joins ~ .palette__list {
+  max-height: min(408px, calc(100vh - 288px));
+}
+
+.palette__list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(408px, calc(100vh - 260px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Rows are placed by hand: only the ones near the visible part of the list exist. */
+.palette__rows {
+  position: relative;
+  /* A row gives up its word by the list's own width (the @container rule below), not by the window's. */
+  container: palette-rows / inline-size;
+}
+
+.palette__heading,
+.palette__row {
+  position: absolute;
+  right: var(--sp-2);
+  left: var(--sp-2);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.palette__heading {
+  align-items: flex-end;
+  padding: 0 var(--sp-2) 5px;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.palette__row {
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.palette__row.is-active {
+  background: var(--accent-soft);
+}
+
+.palette__row.is-disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.palette__row.is-disabled.is-active {
+  background: var(--bg-hover);
+}
+
+/* The leading slot: a tick for a toggle that is on, a chip for a colour. */
+.palette__lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.palette__lead > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.25;
+}
+
+.palette__row.is-disabled .palette__lead {
+  color: var(--text-faint);
+}
+
+.palette__swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+  border-radius: 3px;
+}
+
+.palette__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette__title mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.palette__row.is-disabled .palette__title mark {
+  color: inherit;
+}
+
+/* Whose a row's shape is ("Copied pack"): it keeps its width, whatever the title and the explanation take. */
+.palette__whose {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/*
+ * The other name or the everyday word that found a row whose title does not show why it came ("also: S3"), in
+ * quiet ink beside the title. It is never cut, so that a room reads the reason whole: the second line gives way
+ * first, and in a narrow list the word itself leaves (the @container rule below) before a title is cut for it.
+ * A hairline round it sets it apart from the explanation that follows in the same ink.
+ */
+.palette__also {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/*
+ * In a list too narrow for the longest title beside its word (under 392 px, measured on “AWS Application
+ * Migration Service” and “also: MGN”) the title comes first. The word leaves the eye whole, since a word that is
+ * cut is a stub in a box, and stays in the row for a screen reader; and such a row keeps no room for a key it has
+ * not got. Only a row that says a word: every other row, and so all of Basic's list, is laid out as it always was.
+ */
+@container palette-rows (max-width: 391px) {
+  .palette__also {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .palette__row:has(.palette__also) .palette__keys:empty {
+    display: none;
+  }
+}
+
+/*
+ * What the title leaves is shared by the explanation and, in a list that mixes groups, the name of the group.
+ * The explanation matters more (on a greyed row it is the reason), so the group's name is the one to give way,
+ * and it goes whole rather than cut to a few letters: the two sit on a line that may wrap, in a box one line
+ * high, so a name that does not fit beside the explanation moves to a second line that is never seen. An
+ * explanation is only cut when it would not fit the row by itself. The name stays in the row for a screen reader.
+ */
+.palette__rest {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  column-gap: var(--sp-2);
+  min-width: 0;
+  /*
+   * One line high, and the line follows its letter: a larger interface text keeps the feet of g, p and y. 20 px
+   * at the usual 13, as one number of six digits rounded up: the build rounds a sum such as calc(20em / 13) to the
+   * nearest, and the line was 19.98 px high on the built page. The line's height is a LENGTH of this rule's own
+   * letter, never a bare number: the explanation and the group's name have smaller letters and would take a bare
+   * number again against their own (boxes of 18.46 and 16.92 px, their words 1 and 2 px higher than they stood).
+   */
+  height: 1.53847em;
+  overflow: hidden;
+  line-height: 1.53847em;
+}
+
+.palette__hint {
+  /* As wide as its words when the line is being filled, so that the group's name wraps before this is cut. */
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette__spacer {
+  flex: 1 1 0;
+}
+
+.palette__group {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/*
+ * On the highlighted row the faint text sits on the accent tint, where it falls short of 4.5:1 in both themes
+ * (3.99:1 dark, 4.25:1 light, measured). The muted colour passes there (5.34:1 and 4.87:1).
+ */
+.palette__row.is-active .palette__also,
+.palette__row.is-active .palette__hint,
+.palette__row.is-active .palette__whose,
+.palette__row.is-active .palette__group {
+  color: var(--text-muted);
+}
+
+/* On a greyed row the word is as grey as the title it stands beside. */
+.palette__row.is-disabled .palette__also {
+  color: inherit;
+}
+
+/* A greyed row's hint says what the command is waiting for: it is the one thing on the row worth reading. */
+.palette__row.is-disabled .palette__hint {
+  color: var(--text-muted);
+}
+
+.palette__keys {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  min-width: 44px;
+}
+
+.palette__empty {
+  padding: var(--sp-4);
+}
+
+/*
+ * The highlighted row's explanation, whole. One line nearly always; a longer sentence wraps rather than being
+ * cut a second time. The room of two lines is always kept, also while the row has nothing to say: of a greyed
+ * row the line says what its command does and then what it waits for, which takes two lines for some, and the
+ * keys under the line stay where they are while the highlight passes such a row.
+ */
+.palette__about {
+  flex: none;
+  box-sizing: content-box;
+  min-height: 2.8em;
+  padding: var(--sp-2) var(--sp-4) 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.palette__about + .palette__foot {
+  border-top: 0;
+}
+
+.palette__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.palette__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.palette__count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Opened by a connector that was let go on empty space, the list stands beside that place and not under the
+ * window's top. Where that is in the window is set on the dialog as it opens (src/ui/CommandPalette.tsx).
+ */
+.k-scrim:has(> .palette--beside) {
+  place-items: start;
+  padding: 0;
+}
+
+.palette--beside {
+  margin: var(--palette-top, 0) 0 0 var(--palette-left, 0);
+}

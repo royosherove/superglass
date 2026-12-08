@@ -1,0 +1,12 @@
+{
+  "name": "Cloud computer",
+  "hint": "A machine an agent works on. There are only so many",
+  "group": "Environments",
+  "kind": "box",
+  "glyph": "server",
+  "style": { "fill": "#9aa6c0" },
+  "size": { "width": 150, "depth": 90, "height": 40 },
+  "words": "vm instance devbox",
+  "run": { "workers": 10, "takes": 10, "costPerHour": 0.5 },
+  "order": 1790
+}

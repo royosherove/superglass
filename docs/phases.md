@@ -1,0 +1,118 @@
+# Phases: a drawing as it is today and as it will be
+
+A drawing can name its **phases** in order, for example "Today", "Pilot" and "Scale". Every shape and every
+connector **comes in with** a phase and, if it goes, is **gone from** a later one: "gone from Scale" means not
+there as of Scale, nor after. One drawing then shows how a factory grows, in place of several drawings that drift
+apart. An example: File, "Browse examples", "Ticket to pull request in three phases", then the tab "Phases".
+
+## Add phases
+
+Phases have a view of their own in the AI factory interface, with no key of its own: the tab "Phases", or Factory,
+Views, "Phases view", or "Go to Phases" in the list of commands (Ctrl+K; Cmd+K on a Mac).
+
+On a drawing with no phases the view shows a card with one button, "Add phases to this drawing". It makes two
+phases, "Today" and "Next", in one step of Undo. What is drawn already is in "Today". "Next" is in hand: it is the
+phase shown, and what you draw now comes in with it. On a drawing with no shape, "Today" is in hand. A phase is
+the plan, and a shape's "Status" ("Built", "Planned", "Someone else's") is what is true today: neither sets the
+other, and a card over the drawing then offers to have the shapes with the status "Planned" come in with "Next".
+
+## See the drawing as of a phase
+
+In the view "Phases", a drawing with phases has one window at the top of the drawing, named "Phases".
+
+- **The phases by name.** Press a name to take that phase in hand: the drawing is shown, counted and checked as of
+  it. What comes in later is not drawn, and neither is what is gone by then. The two arrows beside the names,
+  "Previous phase" and "Next phase", step from phase to phase and stop at the first and at the last.
+- **"All phases at once"** shows the drawing as the file has it: every phase is drawn and checked together. A
+  drawing opens so. Once anything is gone from a phase, the old way and the new way are both drawn.
+- **The phase in hand** is not in the file and not undone: the browser tab keeps it through a reload.
+- **What the phase brings**, in one line under the names: "Pilot: 6 new, 1 taken away". The first phase says what
+  the drawing starts with: "Today: 5 shapes and 4 connectors".
+- **The story in hand.** A story belongs to no phase, and a step of it may cross a connector that a phase leaves
+  out: the window then says so and names a story that fits, if one does. "Switch to that story" takes it, and
+  pressing a phase takes it by itself where no other can be meant.
+- **Keys.** While the names have the keyboard, the arrow keys choose a phase and Shift+Enter renames it. "Next
+  phase" and "Previous phase" in the list of commands put the keyboard there; Escape gives it back.
+- **The x** hides the window, and "Show phases" at the top left of the drawing brings it back. Drag the window by
+  its top to move it; press its top twice to put it back. This browser keeps both, for every drawing.
+
+In Build, Story, Simulate, Observe, Bottleneck and Movie every phase is drawn and nothing of phases stands over
+the drawing; so too in the Basic interface. A run is of every phase at once, in "Phases" too: where a thing is
+gone from a phase, or a phase changes a number, the status bar says "This run is of all phases at once."
+
+## Say when a thing comes and goes
+
+- **Draw it in its phase.** In the view "Phases", what you draw while a phase is in hand comes in with that phase:
+  a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt or Option held). With "All phases at
+  once" and in every other view, what you draw is there from the first phase; a copy keeps what its original says.
+- **Choose for what is selected.** While shapes or connectors are selected, the window shows two fields, "Comes in
+  with" and "Gone from" ("it stays": gone from no phase), in place of what the phase brings, its number, "Roadmap"
+  and "Present". One choice is one step of Undo for the whole selection, and "Gone from" takes a later phase than
+  "Comes in with". What the phase in hand then leaves out is no longer drawn, and a message says where it went.
+- **In the options**, in every view, the same two fields are rows: under "About it" for a shape, under "In a run"
+  for a connector. In the list of commands, type "shape phase": "Selected shapes come in with a phase..." and
+  "Selected shapes are gone from a phase..." put the keyboard on the field.
+- **A connector follows its shapes.** It is there only when both its ends are, so one that says nothing of phases
+  comes and goes with its shapes. The diagram inside a shape is there only while a shape that holds it is.
+
+## Delete, cut and move
+
+- **Delete with a later phase in hand** leaves what was there in an earlier phase: the thing is gone from the
+  phase in hand and stays in the phases before, and a message says so: '"Ticket" is gone from "Scale". It stays in
+  earlier phases.' What came in with the phase in hand itself is deleted. Both are one step of Undo.
+- **Delete with "All phases at once"** or the first phase in hand, and in every other view, takes a thing out of
+  every phase; where it was drawn in more than one, the message says "from every phase".
+- **Cut** takes a thing out whole: the first Paste after it puts the thing back in every phase it was in.
+- **A shape has one place, name, size and look.** A change of one shows in every phase. With a later phase in hand
+  the status bar says so the first time: '"Review" moved in every phase: a shape has one place.'
+
+## Rename, reorder and remove a phase
+
+"Change phases" in the window is a menu: "Add a phase", "Rename this phase", "Move this phase earlier", "Move this
+phase later" and "Remove this phase...", and with them "Move the phases' window with the arrow keys". The "+"
+beside the names adds a phase after the last one and asks for its name; Escape there takes the new phase back. A
+double press on a name renames it.
+
+- A drawing has at most 12 phases, and a name 1 to 40 characters. No two names are alike, letter case aside.
+- A move that would leave a thing gone before it comes in is refused, and a message says why.
+- **Removing a phase** asks first where its changes go. For "Pilot": 'Merge into "Today"' (the phase before),
+  'Merge into "Scale"' (the phase after) or "Keep it"; Enter takes the first way. Merged into the phase before,
+  that phase is drawn as the removed one was; every other phase is drawn as it was. What is then in no phase at
+  all is deleted, and the question says so before you press: '1 connector is in no other phase and will be
+  deleted: "Build to Review".' One Undo brings back the phase and everything that was deleted with it.
+
+## The roadmap
+
+The roadmap is the drawing read phase by phase. Each phase has a row: what it adds ("New"), what it changes
+("Changed"), what it takes away ("Taken away"), and four measures of one simulated run of the drawing as of that
+phase: "Done" by the [working day](business-case.md#what-each-row-is), "Lead time", "Cost each" and "Waits most",
+the shape where work waits longest. Each number is held against the phase before: "better", "worse" or "the same".
+
+- In the view "Phases" the table stands in the panel under the drawing: the key Y hides and shows it, and
+  "Roadmap" in the window opens it. Press a row to see its phase. Every phase is run with the scenario chosen in
+  "Scenario" over the table; a phase in which nothing was done has no numbers and says why.
+- The window shows one number of the phase in hand, such as "Done 42 a day, was 16 a day (better)". Press it to
+  choose among "Done", "Lead time" and "Cost each".
+- From every other view, Factory, Phases, "Show the roadmap" opens the table as a sheet. "Copy as text" there puts
+  it on the clipboard, to paste into a mail or a document as a table.
+
+## Present and export
+
+- **"Present"** in the window (Shift+5 in the view "Phases"), from two phases on, shows the phases one by one on a
+  bare stage, from the phase in hand, or the first when none is: the Right arrow or Space shows the next, the Left
+  arrow the one before, Escape ends. A plate names each phase with its place ("2 of 3") and its one number, and
+  after the last phase comes the roadmap's table. From every other view Present tells the story in hand.
+- **An export** made with a phase in hand in the view "Phases" is of the drawing as of that phase, and its name
+  says so: "Ticket to pull request in three phases, as of Pilot.svg". JSON is the file itself, always whole. A
+  file of a running view (the results, the story, the trace, the bottleneck, a movie) runs all phases at once.
+
+## In the file, by command line and by MCP
+
+The phases and the two fields of every shape and connector are part of the drawing's file. So are a phase's
+sentence of what it is about and the numbers it changes, as the example's "Scale" gives "Review" six at once: you
+write them in the file, and the app shows them under the roadmap's table (the sentence beside the phase's name,
+the changes under "Changed"). The fields and the rule: [Phases](ARCHITECTURE.md#430-phases) in ARCHITECTURE.md.
+
+The [outline](api.md#the-outline) names a drawing's phases, and a run takes one: `--phase` on the
+[command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). No operation names a
+phase: what an operation draws is there from the first phase.

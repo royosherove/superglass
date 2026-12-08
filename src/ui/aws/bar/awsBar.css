@@ -1,0 +1,27 @@
+/* The button "AWS" of Observe's bar: words, so that a room reads what it is. */
+.aws-bar__button {
+  font-weight: 600;
+}
+
+/* The chip of the connection in the status bar: a dot that says where the connection stands, then the words. */
+.aws-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.aws-chip::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.aws-chip[data-state='off']::before,
+.aws-chip[data-state='stopped']::before {
+  background: var(--text-faint);
+}

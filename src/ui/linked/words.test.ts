@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import { LINK_ADDRESS_SAYS } from '../../model/linkAddress'
+import type { LinkAddressRule } from '../../model/linkAddress'
+import type { LinkedRefusal } from '../../remote/linked'
+import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, findingSays, hasLookAlikeLetters, keptLine, notChangedSays, notCheckedSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
+
+describe('the words of the question', () => {
+  it('has a title of fixed words, with no host in it', () => {
+    expect(QUESTION.title).toBe('Download a linked diagram?')
+  })
+
+  it('says what a yes does: the host is asked now and a copy is kept, and no word of a later check', () => {
+    expect(QUESTION.does).toBe("Superglass's server on this computer asks this host for the file now, keeps a copy in this workspace and opens the copy in a new tab.")
+  })
+
+  it('says of an address that a host named that the host names it, not the shape', () => {
+    expect(QUESTION.host).toBe('This shape links to a diagram on the web, at this host:')
+    expect(QUESTION.hostNamedByHost).toBe('The host of the linked address names this one instead, at this host:')
+  })
+
+  it('offers "Not now" and "Download"', () => {
+    expect([QUESTION.no, QUESTION.yes]).toEqual(['Not now', 'Download'])
+  })
+
+  it('knows a host whose name is shown with letters written out', () => {
+    expect([hasLookAlikeLetters('xn--exmple-4nf.com'), hasLookAlikeLetters('raw.xn--80ak6aa92e.com'), hasLookAlikeLetters('example.com'), hasLookAlikeLetters('axn--b.example')]).toEqual([true, true, false, false])
+  })
+})
+
+describe('the app’s line for a kept copy on the stage', () => {
+  const now = new Date(2026, 11, 5, 14, 30).getTime()
+  const fetched = new Date(2026, 11, 5, 14, 2).getTime()
+  const copy = { name: 'Payments', fetched, own: false, here: false, changed: false, previous: false }
+
+  it('says the app’s own words first, then the host, and the diagram’s name last', () => {
+    expect(keptLine('example.com', { ...copy, own: true }, now)).toBe('Kept in this workspace, your download of 14:02, from example.com: “Payments”.')
+  })
+
+  it('says "your download" only where this browser remembers the person’s yes, and of a copy that the server downloaded that the server did', () => {
+    expect(keptLine('example.com', { ...copy, here: true }, now)).toBe('Kept in this workspace, this server’s download of 14:02, from example.com: “Payments”.')
+    expect(keptLine('example.com', { ...copy, own: true, here: true }, now)).toBe('Kept in this workspace, your download of 14:02, from example.com: “Payments”.')
+  })
+
+  it('says of a copy that nobody here downloaded that it is not checked against the address, and names no time', () => {
+    expect(keptLine('example.com', copy, now)).toBe('Kept in this workspace, not checked against the address, from example.com: “Payments”.')
+  })
+
+  it('lets no name end the quotation and go on in the app’s voice: a quotation mark inside it is written as an apostrophe', () => {
+    const name = 'Payments”, your download of 24 Nov. Kept in this workspace. “'
+    expect(keptLine('example.com', { ...copy, name }, now)).toBe("Kept in this workspace, not checked against the address, from example.com: “Payments', your download of 24 Nov. Kept in this workspace. '”.")
+    expect(copyLine({ ...copy, name }, now)).toBe("A copy is kept in this workspace, not checked against the address: “Payments', your download of 24 Nov. Kept in this workspace. '”.")
+  })
+
+  it.each<[string, string, string]>([
+    ['two primes', 'Payments\u2033. Checked: your download of today. \u2033', "Payments'. Checked: your download of today. '"],
+    ['two curly single marks side by side', 'Payments\u2019\u2019. Checked: your download of 14:02. \u2018\u2018', "Payments'. Checked: your download of 14:02. '"],
+    ['the straight mark', 'Payments". Checked: your download of 14:02. "', "Payments'. Checked: your download of 14:02. '"],
+    ['the high reversed mark', 'Payments\u201f. Checked: your download of 14:02. \u201f', "Payments'. Checked: your download of 14:02. '"],
+    ['two apostrophes', "Payments''. Checked. ''", "Payments'. Checked. '"],
+    ['a mark of each other kind', 'a\u201eb\u00bbc\uff02d\u275ee\u301ef\u02eeg\u02bah\u02ddi\u05f4j\u3003k\u275dl\u2036m', "a'b'c'd'e'f'g'h'i'j'k'l'm"],
+    ['two of a single mark, which are a double one to the eye', 'a\u2032\u2032b\u02bc\u02bcc``d\u00b4\u00b4e\u05f3\u05f3f\u275c\u275cg\u02b9\u02b9h', "a'b'c'd'e'f'g'h"],
+  ])('writes every run of quotation marks in a name as one apostrophe: %s', (_what, name, said) => {
+    expect(keptLine('github.com', { ...copy, name }, now)).toBe(`Kept in this workspace, not checked against the address, from github.com: “${said}”.`)
+    expect(copyLine({ ...copy, name }, now)).toBe(`A copy is kept in this workspace, not checked against the address: “${said}”.`)
+  })
+
+  it('takes the marks that turn the direction of a text out of a name: its letters stay in the order they were written, before the app’s closing mark', () => {
+    const name = 'Payments\u202e20:41 fo daolnwod ruoy :dekcehC \u2067\u200f\u2069'
+    expect(keptLine('github.com', { ...copy, name }, now)).toBe('Kept in this workspace, not checked against the address, from github.com: “Payments20:41 fo daolnwod ruoy :dekcehC”.')
+  })
+
+  it('takes controls and letters that cannot be seen out of a name, and writes every run of spaces and line separators as one space', () => {
+    const name = `Pay\u200bments\u009b\u0085 one\u2028two\u2029three${'\u00a0'.repeat(60)}four\u3000\u2003 five\ufeff\tsix\r\nseven\u00a0\u200b`
+    expect(keptLine('github.com', { ...copy, name }, now)).toBe('Kept in this workspace, not checked against the address, from github.com: “Payments one two three four five six seven”.')
+  })
+
+  it.each<[string, Partial<typeof copy>]>([
+    ['not checked against the address', {}],
+    ['your download of 24 Nov 2025', { own: true, fetched: new Date(2025, 10, 24, 7, 10).getTime() }],
+    ['this server’s download of 24 Nov 2025', { here: true, fetched: new Date(2025, 10, 24, 7, 10).getTime() }],
+  ])('says "%s" before a host of 253 letters, inside the first 80 letters of the line: a cut costs the host’s text alone', (words, of) => {
+    const host = `${'kept-in-this-workspace.your-download-of-today.'.repeat(5).padEnd(249, 'a')}.com`
+    expect(host).toHaveLength(253)
+    const line = keptLine(host, { ...copy, ...of }, now)
+    expect(line).toBe(`Kept in this workspace, ${words}, from ${host}: “Payments”.`)
+    expect(line.slice(0, 80)).toContain(`Kept in this workspace, ${words}, from `)
+  })
+
+  it('spells a month one way, with its year and without', () => {
+    expect(keptLine('example.com', { ...copy, own: true, fetched: new Date(2026, 8, 24, 7, 10).getTime() }, now)).toBe('Kept in this workspace, your download of 24 Sep, from example.com: “Payments”.')
+    expect(keptLine('example.com', { ...copy, own: true, fetched: new Date(2025, 8, 24, 7, 10).getTime() }, now)).toBe('Kept in this workspace, your download of 24 Sep 2025, from example.com: “Payments”.')
+  })
+
+  it('says when in the app’s one way of saying a moment: the time of day for today, the day for an earlier one of this year', () => {
+    expect(keptLine('example.com', { ...copy, own: true, fetched: new Date(2026, 10, 24, 7, 10).getTime() }, now)).toBe('Kept in this workspace, your download of 24 Nov, from example.com: “Payments”.')
+    expect(keptLine('example.com', { ...copy, own: true, fetched: now - 5_000 }, now)).toBe('Kept in this workspace, your download of just now, from example.com: “Payments”.')
+  })
+
+  it('says a time ahead of the clock as its date, never as "just now", and a day of another year with its year', () => {
+    expect(keptLine('example.com', { ...copy, own: true, fetched: new Date(2026, 11, 6, 9, 0).getTime() }, now)).toBe('Kept in this workspace, your download of 6 Dec 2026, from example.com: “Payments”.')
+    expect(keptLine('example.com', { ...copy, own: true, fetched: new Date(2025, 10, 24, 7, 10).getTime() }, now)).toBe('Kept in this workspace, your download of 24 Nov 2025, from example.com: “Payments”.')
+  })
+
+  it('says the same of the copy under the field of a shape’s options', () => {
+    expect(copyLine({ ...copy, own: true }, now)).toBe('A copy is kept in this workspace, your download of 14:02: “Payments”.')
+    expect(copyLine({ ...copy, here: true }, now)).toBe('A copy is kept in this workspace, this server’s download of 14:02: “Payments”.')
+    expect(copyLine(copy, now)).toBe('A copy is kept in this workspace, not checked against the address: “Payments”.')
+  })
+})
+
+describe('the words of a check for changes', () => {
+  it('names its three commands, and the same three as rows that name the host', () => {
+    expect(COPY_COMMANDS).toEqual({ check: 'Check the linked diagram for changes', update: 'Update the linked diagram', previous: 'Use the previous copy of the linked diagram' })
+    expect([COPY_ROWS.check('example.com'), COPY_ROWS.stop('example.com'), COPY_ROWS.update('example.com'), COPY_ROWS.previous('example.com', 'updated')]).toEqual([
+      'Check example.com for changes',
+      'Stop asking example.com',
+      'Update from example.com',
+      'Use the previous copy from example.com',
+    ])
+  })
+
+  it('names the copy that the way back would bring by the one in the copy’s place, and is true of both where the page cannot tell which that is', () => {
+    expect(previousHint('updated')).toBe('The copy from before the last update')
+    expect([COPY_ROWS.previous('example.com', 'previous'), previousHint('previous')]).toEqual(['Use the updated copy from example.com again', 'The updated copy, which you stepped back from'])
+    expect([COPY_ROWS.previous('example.com', undefined), previousHint(undefined)]).toEqual([
+      'Use the other kept copy from example.com',
+      'The other of the two kept copies: the one from before the last update, or the updated one after a step back',
+    ])
+  })
+
+  it('says that it asks and how to stop, by the command’s own title', () => {
+    expect(CHECK_SAYS.asking('example.com')).toBe(`Asking example.com whether the diagram has changed… Choose “${COPY_COMMANDS.check}” again to stop.`)
+    expect(CHECK_SAYS.stopped).toBe('Stopped. Nothing was changed.')
+  })
+
+  it('says each finding in one sentence, and of a change what takes it', () => {
+    const take = `“${COPY_COMMANDS.update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+    expect(findingSays('example.com', { found: 'same', soon: false })).toBe('No change at example.com.')
+    expect(findingSays('example.com', { found: 'same', soon: true })).toBe('Checked a moment ago: no change.')
+    expect(findingSays('example.com', { found: 'changed', soon: false })).toBe(`Changed online. ${take}`)
+    expect(findingSays('example.com', { found: 'changed', soon: true })).toBe(`Checked a moment ago: changed online. ${take}`)
+  })
+
+  it('says of a host that was not reached when the person’s own copy is from, and of any other copy that it stays', () => {
+    const now = new Date(2026, 11, 5, 14, 30).getTime()
+    const mine = { name: 'Payments', fetched: new Date(2026, 10, 24, 7, 10).getTime(), own: true, here: false, changed: false, previous: false }
+    expect(notCheckedSays({ why: 'not-reached' }, mine, now)).toBe('Not reached today: the copy you have is from 24 Nov.')
+    expect(notCheckedSays({ why: 'not-reached' }, { ...mine, own: false }, now)).toBe('Not reached today: the copy you have stays as it is.')
+    expect(notCheckedSays({ why: 'not-reached' }, undefined, now)).toBe('Not reached today: the copy you have stays as it is.')
+  })
+
+  it('says of every other answer its own sentence and that the copy stays, but where there is no copy or no server', () => {
+    expect(notCheckedSays({ why: 'host-said', status: 410 }, undefined, 0)).toBe('The host has nothing at this address (it answered 410). The copy you have stays as it is.')
+    expect(notCheckedSays({ why: 'busy' }, undefined, 0)).toBe('The server is asking a host about a linked diagram just now. Try again when that has ended. The copy you have stays as it is.')
+    expect(notCheckedSays({ why: 'no-copy' }, undefined, 0)).toBe('No copy of this diagram is kept: go inside the shape to download it.')
+    expect(notCheckedSays({ why: 'no-server' }, undefined, 0)).toBe('No Superglass server that downloads linked diagrams answers here.')
+  })
+
+  it('says of an update where it came from and what brings the copy before it back, and of the way back which of the two copies is in use again', () => {
+    expect(updatedSays('example.com')).toBe(`Updated from example.com. “${COPY_COMMANDS.previous}” brings the copy before it back.`)
+    expect(previousSays('example.com', 'previous')).toBe('Using the previous copy from example.com again.')
+    expect(previousSays('example.com', 'updated')).toBe('Using the updated copy from example.com again.')
+    expect(previousSays('example.com', undefined)).toBe('Using the other kept copy from example.com again.')
+  })
+
+  it('says of a fault at an update or at a step back where to see which copy is kept: neither downloads anything', () => {
+    for (const word of ['update', 'previous'] as const) expect(notChangedSays(word, { why: 'failed' })).toBe('Something went wrong on the server. Go inside the shape again to see which copy is kept.')
+  })
+
+  it('begins what the server remembers of a check inside the last minute with "Checked a moment ago", a refusal as a finding', () => {
+    expect(notCheckedSays({ why: 'host-said', status: 404, soon: true }, undefined, 0)).toBe('Checked a moment ago: the host has nothing at this address (it answered 404). The copy you have stays as it is.')
+    expect(notCheckedSays({ why: 'not-reached', soon: true }, undefined, 0)).toBe('Checked a moment ago: not reached today: the copy you have stays as it is.')
+  })
+})
+
+describe('why the copy was not changed', () => {
+  it('says of a folder that could not be written what was not done, for each of the two words, and that the copy is as it was', () => {
+    expect(notChangedSays('update', { why: 'cannot-keep' })).toBe('The server could not write into the folder of linked diagrams in this workspace, so the changed diagram was not taken. Your copy is as it was.')
+    expect(notChangedSays('previous', { why: 'cannot-keep' })).toBe('The server could not write into the folder of linked diagrams in this workspace, so the earlier copy was not brought back. Your copy is as it was.')
+  })
+
+  it('names the command to choose first where nothing is there to take, by its title', () => {
+    expect(notChangedSays('update', { why: 'no-next' })).toBe(`No changed diagram waits to be taken: choose “${COPY_COMMANDS.check}” first.`)
+    expect(notChangedSays('previous', { why: 'no-previous' })).toBe(`No earlier copy of this diagram is kept: one is kept each time you choose “${COPY_COMMANDS.update}”.`)
+  })
+
+  it('says every other refusal as it is said of a download', () => {
+    expect(notChangedSays('update', { why: 'no-copy' })).toBe(refusalSays({ why: 'no-copy' }))
+    expect(notChangedSays('previous', { why: 'needs-the-app' })).toBe(refusalSays({ why: 'needs-the-app' }))
+  })
+})
+
+describe('why no diagram came, in a person’s words', () => {
+  it.each<[LinkedRefusal, string]>([
+    [{ why: 'needs-this-computer' }, 'This Superglass server answers other computers too. A linked diagram is downloaded only by a server that answers this computer alone.'],
+    [{ why: 'needs-the-app' }, "The server took this request for another program's, not this page's, and downloaded nothing."],
+    [{ why: 'not-public' }, 'The name of that host leads to this computer or to a private network, not to the web.'],
+    [{ why: 'busy' }, 'The server is asking a host about a linked diagram just now. Try again when that has ended.'],
+    [{ why: 'too-many' }, 'The server downloads or checks 6 linked diagrams a minute and 60 an hour at the most, whoever asks. Try again later.'],
+    [{ why: 'not-reached' }, 'The host could not be reached, or it did not send the whole diagram within 20 seconds.'],
+    [{ why: 'sends-on' }, 'The diagram is not at this address: the host names another place. Superglass asked nothing of that place.'],
+    [{ why: 'sends-on', to: 'https://raw.example/d.json' }, 'The diagram is not at this address: the host names another place. Superglass asked nothing of that place.'],
+    [{ why: 'wrong-type' }, 'What is at this address is no diagram file: the host says it is another kind of thing, such as a web page.'],
+    [{ why: 'packed' }, 'The host sent the file compressed, though it was asked not to, so it was not read.'],
+    [{ why: 'too-many-pieces' }, 'The host sent the file in too many tiny pieces, and Superglass stopped reading it.'],
+    [{ why: 'too-large' }, 'What is at this address is larger than 10 MB, as it came or as Superglass would keep it. That is the most a linked diagram may weigh.'],
+    [{ why: 'not-a-diagram' }, 'What is at this address is not a Superglass diagram.'],
+    [{ why: 'newer' }, 'What is at this address was made by a newer Superglass than this one.'],
+    [{ why: 'failed' }, 'Something went wrong on the server, and nothing was downloaded.'],
+    [{ why: 'no-server' }, 'No Superglass server that downloads linked diagrams answers here.'],
+    [{ why: 'no-copy' }, 'No copy of this diagram is kept: go inside the shape to download it.'],
+    [{ why: 'full' }, 'The folder of linked diagrams in this workspace is full, so nothing was downloaded. Empty its folder .linked to make room.'],
+    [{ why: 'cannot-keep' }, 'The server could not write into the folder of linked diagrams in this workspace, so nothing was kept or changed.'],
+    [{ why: 'no-next' }, 'No changed diagram waits to be taken: choose “Check the linked diagram for changes” first.'],
+    [{ why: 'not-put-back' }, 'The folder “.linked” of the workspace could not be written, and not every file could be put back where it was. Nothing was removed: your copy is in that folder, whole, but it may lie under another name. docs/running.md says how to bring it back.'],
+    [{ why: 'no-previous' }, 'No earlier copy of this diagram is kept: one is kept each time you choose “Update the linked diagram”.'],
+    [{ why: 'host-said', status: 404 }, 'The host has nothing at this address (it answered 404).'],
+    [{ why: 'host-said', status: 410 }, 'The host has nothing at this address (it answered 410).'],
+    [{ why: 'host-said', status: 401 }, 'The host wants a sign-in for this address (it answered 401). Superglass sends none.'],
+    [{ why: 'host-said', status: 403 }, 'The host wants a sign-in for this address (it answered 403). Superglass sends none.'],
+    [{ why: 'host-said', status: 503 }, 'The host answered 503 and sent no diagram.'],
+  ])('%j', (refusal, sentence) => {
+    expect(refusalSays(refusal)).toBe(sentence)
+  })
+
+  it.each(Object.keys(LINK_ADDRESS_SAYS) as LinkAddressRule[])('an address the server refuses by the rule "%s" is refused in that rule’s own sentence', (rule) => {
+    expect(refusalSays({ why: 'refused-address', rule })).toBe(LINK_ADDRESS_SAYS[rule])
+  })
+
+  it('never blames the person for the server’s own limits', () => {
+    for (const why of ['busy', 'too-many'] as const) expect(refusalSays({ why })).not.toMatch(/\byou\b/i)
+  })
+})

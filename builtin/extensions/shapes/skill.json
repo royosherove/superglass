@@ -1,0 +1,10 @@
+{
+  "name": "Skill",
+  "hint": "Packaged know-how an agent loads when it needs it",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 124, "depth": 60 },
+  "run": { "takes": 0.1 },
+  "order": 1200
+}

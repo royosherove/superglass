@@ -1,0 +1,10 @@
+{
+  "name": "Contract tests",
+  "hint": "Checks that services keep their promises to each other",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#b7d7f7" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.3 },
+  "order": 1670
+}

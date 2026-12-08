@@ -1,0 +1,13 @@
+{
+  "name": "Holdout scenarios",
+  "hint": "Acceptance scenarios kept where the agent that is graded cannot see or edit them",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "glyph": "lock",
+  "style": { "fill": "#d9c7ff" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.5 },
+  "words": "hidden held",
+  "run": { "takes": 300, "outcomes": { "passed": 0.9, "failed": 0.1 }, "catches": 0.7 },
+  "order": 1730
+}

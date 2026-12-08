@@ -1,0 +1,14 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-number",
+  "kind": "view",
+  "contract": 1,
+  "name": "A number",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": 42
+    }
+  }
+}

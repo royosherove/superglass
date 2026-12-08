@@ -1,0 +1,10 @@
+{
+  "name": "WhatsApp",
+  "hint": "People talk to agents over WhatsApp",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#25d366" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "order": 380
+}

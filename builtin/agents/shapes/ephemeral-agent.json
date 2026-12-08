@@ -1,0 +1,10 @@
+{
+  "name": "Ephemeral agent",
+  "hint": "Spins up for one task, then goes away",
+  "group": "Agents",
+  "kind": "cloud",
+  "style": { "fill": "#a8ecc0", "opacity": 0.85 },
+  "sim": { "delay": 0.7 },
+  "words": "temporary worker subagent job",
+  "order": 10
+}

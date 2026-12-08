@@ -1,0 +1,11 @@
+{
+  "name": "Preview environment",
+  "label": "Preview",
+  "hint": "A short-lived environment for one change",
+  "group": "Environments",
+  "kind": "box",
+  "style": { "fill": "#a8d8ff", "opacity": 0.85 },
+  "size": { "width": 180, "depth": 100, "height": 24 },
+  "words": "ephemeral review",
+  "order": 1760
+}

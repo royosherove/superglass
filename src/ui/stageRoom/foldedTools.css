@@ -1,0 +1,18 @@
+/*
+ * The bar over a selection, folded to one button (FoldedTools.tsx). The room says which form it stands in
+ * (`data-folded` on the bar: ui/stageRoom/barInRoom.ts): folded, the button is all of the bar; otherwise the
+ * button is not on the page. `display: none` on both sides and nothing lighter: what
+ * is not shown is out of the keyboard's reach and of a screen reader's too, and each form is measured at its
+ * own size.
+ */
+.seltool:not([data-folded='true']) > .seltool__folded {
+  display: none;
+}
+
+.seltool[data-folded='true'] > :not(.seltool__folded) {
+  display: none;
+}
+
+.seltool__folded {
+  display: inline-flex;
+}

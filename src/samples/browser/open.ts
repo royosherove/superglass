@@ -1,0 +1,173 @@
+import { shortcutLabel } from '../../commands/registry'
+import type { ArchDocument } from '../../model/types'
+import { startNewDocument } from '../../persistence'
+import { bridge } from '../../scene/bridge'
+import { useSim } from '../../sim/simStore'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { rememberLeftIn } from '../../ui/canvas/takesTheStage'
+import { whenFramed } from '../../ui/canvas/whenFramed'
+import { goToView } from '../../ui/inspector/views'
+import { loadSample, SAMPLES } from '../index'
+
+/**
+ * Opening an example (or a blank diagram) from the examples browser: swap the document, show it the way the
+ * example says it opens, close the dialog and say what happened.
+ *
+ * Two things are deliberately left to their owners:
+ * - Nothing here asks "are you sure?". Persistence watches for the document being replaced and keeps the
+ *   outgoing one, to be brought back with File, Reopen previous (persistence/replace.ts).
+ * - Nothing here frames the diagram. The stage frames a replaced document by itself and keeps that framing
+ *   automatic, so the first switch to 3D frames the layers as well; an explicit fit from here would end that.
+ *   The one move made from here is the one an example asks for (`SampleInfo.opens`, `showOpeningView`): its
+ *   view mode, and the camera of the saved view it names. A view mode changed that way is given back to the
+ *   diagram it was changed over when that diagram comes back: the stage's one listener remembers it
+ *   (`rememberLeftIn` of ui/canvas/takesTheStage.ts).
+ */
+
+/**
+ * The "Opened …" messages said here that may still be up, by the id the store holds them under: the browser
+ * takes them down when it is opened again (`takeDownOpenedMessages`).
+ */
+const said = new Set<number>()
+
+/** Says that an example was opened, and remembers the message so it can be taken down. */
+function say(message: string): void {
+  useUI.getState().toast(message, 'success')
+  const up = useUI.getState().toasts
+  // The store never hands an id out twice, so one it no longer holds is not worth remembering.
+  for (const id of said) if (!up.some((toast) => toast.id === id)) said.delete(id)
+  const mine = up.find((toast) => toast.message === message && toast.tone === 'success')
+  if (mine) said.add(mine.id)
+}
+
+/**
+ * Takes down what was said about the example opened last. The browser calls this as it opens: by then the
+ * message is about a diagram on its way out, and messages are drawn over a dialog, at the bottom of the window
+ * where the last row of cards is, so one left up would take the click meant for the card under it.
+ *
+ * It reaches a message for as long as the store holds it (a little over three seconds). The chrome may show it
+ * a second or two longer; keeping every message from taking a dialog's clicks is the chrome's to do.
+ */
+export function takeDownOpenedMessages(): void {
+  const ui = useUI.getState()
+  for (const toast of ui.toasts) if (said.has(toast.id)) ui.dismissToast(toast.id)
+  said.clear()
+}
+
+/** Packets and counters belong to the diagram they ran on; returns whether the data flow was playing. */
+function resetDataFlow(): boolean {
+  const sim = useSim.getState()
+  const wasPlaying = sim.playing
+  sim.stop()
+  return wasPlaying
+}
+
+/**
+ * Shows the open diagram the way the example `id` says it opens (`SampleInfo.opens`; docs/design/
+ * ai-factory-spec.md, 2.11): the view mode it names, and then the camera of the saved view it names, when the
+ * open diagram has a view of that name. Called once the example is the open diagram: by `openSample`, and at a
+ * first run by the app's start.
+ *
+ * An example that does not say how it opens keeps the view mode the stage is in, and an id that is no
+ * example's does nothing.
+ *
+ * The stage frames a replaced diagram by itself, the moment it is replaced, and answers a change of view mode
+ * with a move of its own; the saved view is asked for after both, so it is what stays. A stage that is still
+ * starting is waited for, and given the frames it takes to frame the diagram first (`whenFramed`). The wait ends
+ * with nothing done when another diagram has come onto the stage, when the view is gone, or when the person has
+ * chosen the other view mode meanwhile.
+ */
+export function showOpeningView(id: string): void {
+  const opens = SAMPLES.find((sample) => sample.id === id)?.opens
+  if (!opens) return
+  useUI.getState().setViewMode(opens.mode)
+  const name = opens.view
+  if (name === undefined) return
+  const opening = useDoc.getState().doc.id
+  /** The view by that name of the diagram that was opened, or nothing once another diagram is on the stage. */
+  const view = () => {
+    const { doc } = useDoc.getState()
+    return doc.id === opening ? doc.views.find((saved) => saved.name === name) : undefined
+  }
+  const now = view()
+  if (!now) return
+  if (bridge.camera) {
+    void goToView(now)
+    return
+  }
+  // Another diagram has come onto the stage meanwhile, or the view was removed: there is nothing to show.
+  // And a person who has picked the other view mode while waiting has said what they want to see.
+  whenFramed(
+    () => (useUI.getState().viewMode === opens.mode ? view() : undefined),
+    (saved) => void goToView(saved),
+  )
+}
+
+function opened(doc: ArchDocument, name: string): string {
+  // In the flat view a layered example looks like any other diagram: point at the key that lifts it apart.
+  // An example that opens in 3D by itself is already there, so it is never said of that one.
+  const key = shortcutLabel('view.3d')
+  if (useUI.getState().viewMode === '2d' && doc.layers.length > 1 && key) {
+    return `Opened ${name}. Press ${key} to see its ${doc.layers.length} layers in 3D.`
+  }
+  return `Opened ${name}`
+}
+
+/**
+ * Puts `doc` on the stage in place of the open diagram, shows it by `show`, closes the dialog and says what
+ * `says` answers then: the ONE opening of an example and of a drawing that was made for the person.
+ */
+function putOnStage(doc: ArchDocument, show: () => void, says: () => string): void {
+  const ui = useUI.getState()
+  const wasPlaying = resetDataFlow()
+  const outgoing = useDoc.getState().doc.id
+  const leftInMode = ui.viewMode
+  useDoc.getState().setDocument(doc)
+  // The stage has the new diagram and has framed it: now the view it asks for, which is what stays.
+  show()
+  // The diagram that was there is kept, and when it comes back it is shown in the view mode it was left in.
+  if (useUI.getState().viewMode !== leftInMode) rememberLeftIn(outgoing, leftInMode)
+  ui.openDialog(null)
+  // Someone watching the data flow keeps watching it, on the new diagram.
+  if (wasPlaying) useSim.getState().play()
+  say(says())
+}
+
+/**
+ * Replaces the current diagram with a fresh copy of an example, shown the way the example says it opens.
+ * Returns false when there is no such example.
+ */
+export function openSample(id: string): boolean {
+  const doc = loadSample(id)
+  if (!doc) {
+    useUI.getState().toast('That example could not be opened. Pick another one from the list.', 'error')
+    return false
+  }
+  const name = SAMPLES.find((sample) => sample.id === id)?.name ?? doc.name
+  putOnStage(
+    doc,
+    () => showOpeningView(id),
+    () => opened(doc, name),
+  )
+  return true
+}
+
+/**
+ * Replaces the current diagram with a drawing that was made for the person (from a pattern's answers, from an
+ * import), in Build, and says `says` of it. It opens as an example opens and lands where one lands.
+ */
+export function openMade(doc: ArchDocument, says: string): void {
+  putOnStage(
+    doc,
+    () => useUI.getState().setFactoryView('build'),
+    () => says,
+  )
+}
+
+/** Replaces the current diagram with an empty one. Persistence says so, and where the old one went. */
+export function openBlank(): void {
+  resetDataFlow()
+  startNewDocument()
+  useUI.getState().openDialog(null)
+}

@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { readShape } from '../packs/shape'
+import { shippedPacks } from '../packs/shipped'
+import { conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
+import { CONCEPT_DEFAULTS, resolveNodeFactory } from './factory'
+import { parseDocument } from './validate'
+
+/**
+ * Every shape of the catalogue comes as a file of a pack (builtin/<pack>/shapes), with how it runs and the
+ * everyday words it is found by. A wrong word in such a file is caught here, where the compiler does not see it.
+ */
+describe('the packs that come with the app, as the catalogue takes them', () => {
+  it('read with no fault, and nothing of them is left', () => {
+    expect(SHIPPED_PACKS.map(({ id, faults, left }) => ({ id, faults, left }))).toEqual(shippedPacks().map(({ id }) => ({ id, faults: [], left: [] })))
+  })
+
+  it('give a shape for every file of a shape', () => {
+    expect(SHIPPED_PACKS.map((pack) => [pack.id, pack.shapes.length])).toEqual(shippedPacks().map((pack) => [pack.id, pack.shapes.length]))
+  })
+
+  it("put each shape in the catalogue once, under the name of its file", () => {
+    const shapes = SHIPPED_PACKS.flatMap((pack) => pack.shapes)
+    expect(shapes.length).toBeGreaterThan(0)
+    for (const shape of shapes) {
+      expect(CONCEPTS.filter((concept) => concept.id === shape.id)).toEqual([shape])
+      expect(conceptById(shape.id)).toBe(shape)
+    }
+  })
+
+  it('are every shape of the catalogue, each at a place of its own: none is written in the code, and no two files say the same order', () => {
+    const orders = SHIPPED_PACKS.flatMap((pack) => pack.shapes.map((shape) => pack.orders.get(shape.id)))
+    expect(CONCEPTS).toHaveLength(orders.length)
+    expect(orders.filter((order) => order === undefined)).toEqual([])
+    expect(new Set(orders).size).toBe(orders.length)
+  })
+
+  it('run a shape as its own file says, and no shape by a row that is written anywhere else', () => {
+    const saying = SHIPPED_PACKS.flatMap((pack) => pack.shapes).filter((shape) => shape.run !== undefined)
+    expect(saying.length).toBeGreaterThan(0)
+    for (const shape of saying) expect(CONCEPT_DEFAULTS[shape.id], shape.id).toBe(shape.run)
+    expect(Object.keys(CONCEPT_DEFAULTS).sort()).toEqual(saying.map((shape) => shape.id).sort())
+  })
+})
+
+describe("the numbers of a style that a shape's file can say", () => {
+  /** What the validator makes of a number a drawing stores in a shape's style. */
+  function limited(field: 'opacity' | 'strokeWidth' | 'fontSize', stored: number): number {
+    const doc = createDocument()
+    const node = createNode({ layerId: doc.groundLayerId, style: { [field]: stored } })
+    doc.nodes[node.id] = node
+    return parseDocument(JSON.parse(JSON.stringify(doc))).doc.nodes[node.id].style[field]
+  }
+
+  it.each(['opacity', 'strokeWidth', 'fontSize'] as const)('hold %s to the bounds the validator limits a drawing to', (field) => {
+    const taken = (value: number): boolean => readShape('router', JSON.stringify({ name: 'Router', hint: 'h', group: 'Tools', kind: 'box', style: { [field]: value } }), { kinds: ['box'], groups: ['Tools'], hasGlyph: () => false }).ok
+    const [least, most] = [limited(field, -1e9), limited(field, 1e9)]
+    expect([least, most].map(taken)).toEqual([true, true])
+    expect([least - 0.001, most + 0.001].map(taken)).toEqual([false, false])
+  })
+})
+
+describe('a shape whose file says it is like a shape of the catalogue', () => {
+  it('runs as that shape: by its row of a run and by every rule that asks what a shape runs like', () => {
+    const queue = conceptById('work-queue')
+    if (!queue) throw new Error('The catalogue has no work queue.')
+    CONCEPTS.push({ id: 'ticket-line', name: 'Ticket line', label: 'Ticket line', hint: 'Tickets waiting for an agent', group: queue.group, kind: queue.kind, like: 'work-queue' })
+    try {
+      const doc = createDocument()
+      const run = (concept: string) => resolveNodeFactory(doc, createNode({ concept, layerId: doc.groundLayerId }))
+      expect(runsLike('ticket-line')).toBe('work-queue')
+      expect(run('ticket-line')).toEqual(run('work-queue'))
+      expect(run('work-queue')).not.toEqual(run('step'))
+    } finally {
+      CONCEPTS.pop()
+    }
+  })
+})

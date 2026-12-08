@@ -1,0 +1,364 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp } from '../../commands/defs/testkit'
+import { allCommands, getCommand, IS_MAC, registerCommands } from '../../commands/registry'
+import { useRun } from '../../factory'
+import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, SAID_EARLIER_KEYS } from '../../factory/words/leanLines'
+import { TO_CLASSIC } from '../../factory/words/shellSwitch'
+import { createDocument } from '../../model/defaults'
+import type { FactoryRun } from '../../model/types'
+import { DRAG_A_DOT } from '../../pointer/words'
+import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { keeping } from '../chrome/keeping'
+import type { BrowserCopy, Keeping, KeepingFacts, WorkspaceState } from '../chrome/keeping'
+import { keyNames } from '../chrome/hints'
+import { asWhereNoFolderCame, folderHasCome, footLineFailed, footLineStands } from '../chrome/leanStands'
+import { DIMMED_SAYS, PLAYHEAD_SAYS } from '../chrome/statusText'
+import { leanGivesDocksBack } from '../factory/leanDocks'
+import { HOVER_DELAY } from '../kit/Tooltip'
+import { MODES } from '../modes/words'
+import { chooseGesture, resetGestures } from '../settings/choices'
+import { leanGivesSidePanelBack } from '../sidePanel/away'
+import { FootLine } from './FootLine'
+
+/*
+ * The foot line of the simple UI (UI-v2), in a page without layout: its sentence, its facts, its six controls
+ * and where the work is kept. The stores and the registry are the app's own; where the work is kept and how far
+ * a run has played are handed in (the classic UI's own cases hold how each is made).
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+const kept = vi.hoisted(() => ({ now: null as unknown, facts: { browserCopy: 'kept' } as { browserCopy: string } }))
+vi.mock('../chrome/useKeeping', () => ({ useWhereKept: () => kept.now, keepingFacts: () => kept.facts }))
+/** What the classic UI's hooks answer: the hint for the state (its own cases hold which state says what), how far a run has played, and a fact that fails. */
+const status = vi.hoisted(() => ({ playhead: null as string | null, hint: '', fails: false }))
+vi.mock('../chrome/useStatus', async (original) => {
+  const real = await original<typeof import('../chrome/useStatus')>()
+  return {
+    ...real,
+    usePlayhead: () => status.playhead,
+    useStatusHint: () => status.hint,
+    useFocusCount: () => {
+      if (status.fails) throw new Error('A fact of the foot line failed')
+      return real.useFocusCount()
+    },
+  }
+})
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const CALM: Keeping = keeping({ dirty: false, browserCopy: 'kept', hasFile: false })
+/** Build's sentence of rest, as the classic UI says it. */
+const AT_REST = 'Press / to add a shape by its name, or double-click the stage and type.'
+/** The same as the foot says it where the tool line stands: its first button is named before the key. */
+const AT_REST_BY_TOOL_LINE = 'Press “Shape…” or / to add a shape by its name, or double-click the stage and type.'
+let page: { host: HTMLDivElement; root: Root }
+let ran: string[]
+const foot = () => page.host.querySelector<HTMLElement>('[data-testid="lean-foot"]')!
+const says = () => foot().querySelector('.chrome-status__hint')?.textContent ?? null
+const stays = () => foot().querySelector<HTMLElement>('.lean-foot__stays')!
+const buttons = () => [...stays().querySelectorAll<HTMLButtonElement>('button')]
+const keptWords = () => foot().querySelector<HTMLElement>('.lean-foot__kept')
+const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+const draw = () => act(() => page.root.render(<FootLine />))
+/** A record of a run in which so many pieces of work started: all of a run that the foot and the bar ask of. */
+const aRun = (started: number) => ({ totals: { started }, items: [] }) as unknown as FactoryRun
+/** Where the work is kept, as the chrome's watcher would say it of these facts, and the facts themselves. */
+const keptAs = (facts: KeepingFacts): void => void Object.assign(kept, { now: keeping(facts), facts })
+/** A command of the app under its own title and keys, with a run that is only written down. */
+const recorded = (id: string, does: () => void = () => {}) => registerCommands([{ ...getCommand(id)!, run: () => (ran.push(id), does()), enabled: () => true }])
+/** The registry prints no key for the list of commands from here on: the command and its twin for a field have none. */
+const listLosesItsKeys = () => act(() => registerCommands(allCommands().filter((command) => command.id === 'help.palette' || command.id.startsWith('help.palette.')).map((command) => ({ ...command, keys: [] }))))
+/** What a control says at a rest of the pointer: the words of its tip, and the key after them where the tip prints one. */
+function atARestOn(on: Element): { says: string; key: string | null } {
+  const pointer = (kind: string): void => {
+    const event = new MouseEvent(kind, { bubbles: true })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    act(() => void on.dispatchEvent(event))
+  }
+  vi.useFakeTimers()
+  try {
+    pointer('pointerover')
+    act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+    const tip = document.querySelector('.k-tooltip')
+    const told = { says: tip?.firstElementChild?.textContent ?? '', key: tip?.querySelector('kbd')?.textContent ?? null }
+    pointer('pointerout')
+    act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+    return told
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+beforeEach(() => {
+  kept.facts = { browserCopy: 'kept' }
+  kept.now = CALM
+  Object.assign(status, { playhead: null, hint: AT_REST, fails: false })
+  ran = []
+  resetApp()
+  registerAllCommands()
+  useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null, viewMode: '2d', zoomPercent: 26 })
+  startShell('lean')
+  folderHasCome()
+  page = placeInPage()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  takeOutOfPage(page)
+  startShell(null)
+  asWhereNoFolderCame()
+  leanGivesSidePanelBack()
+  leanGivesDocksBack()
+  resetGestures()
+  useUI.setState({ buildOnly: false })
+  useRun.setState({ run: null })
+})
+
+describe('the foot line of the simple UI', () => {
+  it('holds, after the layer’s button, six controls in their order, each with its word and in one look, the kit’s small framed button: “Fit” with the zoom, “3D”, “Find” with its key, “Classic UI”, and the pair; it wears the classic bar’s three classes, and its facts are two groups: what may give way, then what never does', () => {
+    draw()
+    expect([foot().className, foot().querySelector('p')?.className, [...foot().querySelectorAll('.chrome-status__facts')].map((facts) => facts.firstElementChild?.className)]).toEqual(['chrome-status lean-foot', 'chrome-status__hint lean-foot__says', ['lean-foot__gives', 'lean-foot__stays']])
+    // The layer's button is the line's first button, in the same look, between the two groups: it stands in no group that a form can take off the line.
+    const layer = foot().querySelector<HTMLButtonElement>('button')!
+    expect([layer.getAttribute('data-testid'), layer.className, layer.parentElement?.className, layer.nextElementSibling?.firstElementChild === stays()]).toEqual(['lean-layer', expect.stringMatching(/\bk-btn\b.*\bk-btn--default\b.*\bk-btn--sm\b/), 'lean-foot__row', true])
+    const words = buttons().map((button) => (button.textContent ?? '').replace(/\s+/g, ' ').trim())
+    expect(words.slice(0, 4)).toEqual([`${FIT}26%`, '3D', expect.stringMatching(new RegExp(`^${FIND}`)), TO_CLASSIC])
+    expect([buttons().length, buttons().slice(4).map((button) => button.getAttribute('aria-label') ?? button.textContent)]).toEqual([6, [expect.stringMatching(/smaller/i), expect.stringMatching(/larger/i)]])
+    // One look: the kit's small button, framed (no ghost), on each of the four worded ones.
+    for (const button of buttons().slice(0, 4)) expect(button.className, button.textContent ?? '').toMatch(/\bk-btn\b.*\bk-btn--default\b.*\bk-btn--sm\b/)
+    expect(buttons().slice(0, 3).map((button) => button.getAttribute('data-command'))).toEqual(['view.fit', 'view.toggleMode', null])
+    expect(footLineStands()).toBe(true)
+  })
+
+  it('says the classic UI’s hint for the state through the table of rewordings: the menus by “Menu”, and what a chip says not said again; every other sentence as it is, and the list’s own sentence while the list has the keyboard', () => {
+    const table: [string, string][] = [
+      ['This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.', 'This shape is locked: it stays where it is. Unlock it from Menu, Edit to move or resize it.'],
+      // In Build, where the row stands, Enter opens the name of the one pressed thing: the sentence says that key for the name.
+      ['Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.', 'Open the diagram inside it from Menu, View. Drag to move it, press Return for its name.'],
+      ['These shapes are locked. Unlock them from the Edit menu to change them.', 'These shapes are locked. Unlock them from Menu, Edit to change them.'],
+      ['Drag to move them together. Use the Arrange menu to line them up or space them evenly.', 'Drag to move them together. Use Menu, Arrange to line them up or space them evenly.'],
+      ['Showing only 30 of 42 shapes. Press Esc or Shift+Option+Q to show everything.', 'Press Esc or Shift+Option+Q to show everything.'],
+      ['Inside Review agent. Press Esc to go back.', 'Press Esc to go back.'],
+      ['Restyle them together from the toolbar. Press Delete to remove them.', 'Restyle them together from the toolbar. Press Delete to remove them.'],
+      ['Click a piece of work to follow it. Shift+Q shows what happened at a shape. Y shows the record.', 'Click a piece of work to follow it. Shift+Q shows what happened at a shape. Y shows the record.'],
+      [SAID_EARLIER_KEYS, SAID_EARLIER_KEYS],
+    ]
+    for (const [classic, simple] of table) {
+      status.hint = classic
+      draw()
+      expect(says(), classic).toBe(simple)
+    }
+    // Build's sentence of rest stays on an empty drawing: there is nothing to drag yet.
+    act(() => void resetApp(createDocument()))
+    status.hint = AT_REST
+    draw()
+    expect(says()).toBe(AT_REST_BY_TOOL_LINE)
+  })
+
+  it('names, where the hint is Build’s sentence of rest and the drawing holds a shape, the drag that selects several and then the drag that moves the view, by the person’s own arrangement of the pointer; any other sentence stands there as it stood', () => {
+    const { mod } = keyNames(IS_MAC)
+    draw()
+    expect(says()).toBe(`${mod}-drag on empty space selects several; drag on empty space moves the view.`)
+    act(() => void chooseGesture('box', 'drag'))
+    expect(says()).toBe(`Drag on empty space selects several; ${mod}-drag on empty space moves the view.`)
+    status.hint = DRAG_A_DOT
+    draw()
+    expect(says()).toBe(DRAG_A_DOT)
+  })
+
+  it('says where the work is kept in words, each of the twelve labels in full and in the text’s own ink, with its sentence at a rest and no press; while work would be lost the classic UI’s own badge stands there, whose press saves a file; and a save made while the words are calm is seen at the next draw', () => {
+    const copies: BrowserCopy[] = ['kept', 'withoutPictures', 'example', 'practice', 'full', 'unavailable']
+    const states: Keeping[] = [
+      ...(['loading', 'unsaved', 'saving', 'saved', 'error'] as WorkspaceState[]).map((workspace) => keeping({ dirty: true, browserCopy: 'kept', hasFile: false, workspace })),
+      ...copies.flatMap((browserCopy) => [true, false].flatMap((dirty) => [true, false].flatMap((hasFile) => [true, false].map((restored) => keeping({ dirty, browserCopy, hasFile, restored, fileName: hasFile ? 'Plan.arch3d.json' : null }))))),
+    ]
+    const labels = [...new Set(states.map((state) => state.label))]
+    expect(labels.length).toBe(12)
+    recorded('file.save')
+    for (const state of states.filter((one, at) => states.findIndex((other) => other.label === one.label) === at)) {
+      kept.now = state
+      draw()
+      const words = keptWords()!
+      if (state.tone === 'risk') {
+        const badge = words.querySelector<HTMLButtonElement>('button.chrome-keeping')!
+        expect([badge.textContent, badge.getAttribute('data-tone')], state.label).toEqual([state.label, 'risk'])
+        press(badge)
+      } else expect([words.textContent, words.getAttribute('data-tone'), words.querySelector('button')], state.label).toEqual([state.label, state.tone, null])
+    }
+    expect(ran).toEqual(['file.save', 'file.save', 'file.save'])
+    // The watcher is read on every draw: at risk, then saved to a file: the words are calm again.
+    keptAs({ dirty: true, browserCopy: 'example', hasFile: false })
+    draw()
+    expect(keptWords()?.querySelector('button.chrome-keeping')?.textContent).toBe(EXAMPLE_IN_FRONT.changed.label)
+    keptAs({ dirty: false, browserCopy: 'example', hasFile: true, fileName: 'Tiny.arch3d.json' })
+    draw()
+    expect([keptWords()?.textContent, keptWords()?.querySelector('button')]).toEqual(['Saved to a file', null])
+  })
+
+  it('says of an example opened by its link, while it is in front, that a reload loses what is changed: before a change in words, after one on the red button whose press saves a file, each with the road to where it is kept once it has left the front; where the browser keeps nothing for another reason the classic UI’s words stand', () => {
+    recorded('file.save')
+    keptAs({ dirty: false, browserCopy: 'example', hasFile: false })
+    draw()
+    expect([keptWords()!.textContent, keptWords()!.getAttribute('data-tone'), keptWords()!.querySelector('button')]).toEqual([EXAMPLE_IN_FRONT.untouched.label, 'quiet', null])
+    keptAs({ dirty: true, browserCopy: 'example', hasFile: false })
+    draw()
+    const saves = keptWords()!.querySelector<HTMLButtonElement>('button.chrome-keeping')!
+    expect([saves.textContent, saves.getAttribute('data-tone'), saves.getAttribute('aria-label')]).toEqual([EXAMPLE_IN_FRONT.changed.label, 'risk', `${EXAMPLE_IN_FRONT.changed.label}. Save the diagram to a file`])
+    press(saves)
+    expect(ran).toEqual(['file.save'])
+    for (const says of [EXAMPLE_IN_FRONT.untouched, EXAMPLE_IN_FRONT.changed]) expect(says.detail).toContain('the drawing’s name, Recent.')
+    // Too large to keep, or a browser that stores nothing: a reload loses it wherever it stands, and the classic UI's words say so.
+    for (const browserCopy of ['full', 'unavailable'] as const) {
+      keptAs({ dirty: false, browserCopy, hasFile: false })
+      draw()
+      expect(keptWords()!.textContent, browserCopy).toBe('Changes will not be kept')
+      keptAs({ dirty: true, browserCopy, hasFile: false })
+      draw()
+      expect(keptWords()!.querySelector('button.chrome-keeping')?.textContent, browserCopy).toBe('Not kept: save to a file')
+    }
+  })
+
+  it('lights “3D” while the view is 3D, in the house’s one look of a lit worded button, and turns the view both ways; “Fit” says the zoom the store holds and fits; “Find” prints the key of “Find a command” as the registry prints it, and none where it prints none', () => {
+    recorded('view.toggleMode', () => useUI.setState({ viewMode: useUI.getState().viewMode === '3d' ? '2d' : '3d' }))
+    recorded('view.fit')
+    draw()
+    const [fit, threeD, find] = buttons()
+    expect([threeD.textContent, threeD.getAttribute('aria-pressed'), threeD.classList.contains('chrome-agent')]).toEqual(['3D', 'false', true])
+    press(threeD)
+    expect([useUI.getState().viewMode, buttons()[1].getAttribute('aria-pressed')]).toEqual(['3d', 'true'])
+    press(buttons()[1])
+    expect([useUI.getState().viewMode, buttons()[1].getAttribute('aria-pressed')]).toEqual(['2d', 'false'])
+    expect([fit.querySelector('.lean-foot__zoom')?.textContent, fit.getAttribute('aria-label')]).toEqual(['26%', `Zoom 26%. ${getCommand('view.fit')?.title}`])
+    act(() => useUI.setState({ zoomPercent: 100 }))
+    expect(buttons()[0].querySelector('.lean-foot__zoom')?.textContent).toBe('100%')
+    press(buttons()[0])
+    expect(ran).toEqual(['view.toggleMode', 'view.toggleMode', 'view.fit'])
+    expect([find.querySelector('.k-btn__label')?.textContent, find.getAttribute('aria-keyshortcuts')]).toEqual([FIND, expect.stringMatching(/K$/i)])
+    // Where the registry prints no key for the list (the command and its twin for a field have none), the button is its word alone.
+    listLosesItsKeys()
+    expect([buttons()[2].textContent, buttons()[2].getAttribute('aria-keyshortcuts')]).toEqual([FIND, null])
+  })
+
+  it('says how far a run has played only of a run that is on the stage: in Build before a first Play, where the run bar is not on the drawing, the foot holds no fact of a run, nor of a record in which nothing started on a drawing in which no shape takes part; that record says nothing in the distraction-free build either, and a run on the stage says its place there', () => {
+    status.playhead = 'No steps'
+    draw()
+    const playhead = () => foot().querySelector('.lean-foot__gives .chrome-status__playhead')?.textContent ?? null
+    expect(playhead()).toBeNull()
+    // What the key P leaves behind on an empty drawing: no run, as the bar counts it.
+    act(() => {
+      resetApp(createDocument('Nothing yet'))
+      useRun.setState({ run: aRun(0) })
+    })
+    expect(playhead()).toBeNull()
+    act(() => useUI.setState({ buildOnly: true }))
+    expect(playhead()).toBeNull()
+    act(() => useRun.setState({ run: aRun(1) }))
+    expect(playhead()).toBe('No steps')
+    // Out of the mode the run is on Build's stage and the bar with it: the bar says the run's place.
+    act(() => useUI.setState({ buildOnly: false }))
+    expect(playhead()).toBeNull()
+  })
+
+  it('draws the classic UI’s facts in their states: the dimmed layers in words and the layer in hand on its button, after “Layer:”, their tips through the table; no counts and no “hidden here”; and how far the run has played only while the bar on the drawing is not shown', () => {
+    status.playhead = 'Step 4 of 14'
+    draw()
+    const gives = () => foot().querySelector<HTMLElement>('.lean-foot__gives')!
+    // The layer in hand is a button that never leaves the line: it is no fact of the group that may give way.
+    const layer = () => foot().querySelector('button.lean-foot__layer')
+    expect([layer()?.querySelector('.lean-foot__layer-word')?.textContent, layer()?.querySelector('.lean-foot__layer-name')?.textContent, gives().querySelector('.lean-foot__dimmed'), gives().querySelector('.lean-foot__layer')]).toEqual([LAYER, 'Base', null, null])
+    expect(foot().querySelectorAll('.chrome-status__counts, .chrome-status__aside, .chrome-status__palette').length).toBe(0)
+    // A run is on the stage, and the bar on the drawing says its place: the foot line does not say it a second time.
+    act(() => useRun.setState({ run: aRun(1) }))
+    expect(gives().querySelector('.chrome-status__playhead')).toBeNull()
+    act(() => useUI.setState({ buildOnly: true }))
+    expect(gives().querySelector('.chrome-status__playhead')?.textContent).toBe('Step 4 of 14')
+    act(() => useUI.setState({ buildOnly: false }))
+    act(() => useDoc.getState().updateLayer('base', { visible: false }))
+    expect(layer()?.querySelector('.lean-foot__layer-name')?.textContent).toBe('Base (hidden)')
+    act(() => useUI.setState({ asideLayerIds: ['mid'], focusLayerIds: ['base'] }))
+    expect(gives().querySelector('.lean-foot__dimmed')?.textContent).toBe('Dimmed: all but 1 layer')
+    expect(foot().textContent).not.toMatch(/hidden here|shapes,|connectors/)
+    // The two tips name a menu by its place in the classic UI, and by "Menu" here.
+    expect([PLAYHEAD_SAYS.endsWith('from the Factory menu.'), DIMMED_SAYS.endsWith('from the Layers menu.')]).toEqual([true, true])
+  })
+
+  it('holds, in the distraction-free build, the mode’s name and the button that brings the windows back, after the pair', () => {
+    draw()
+    expect(foot().querySelector('.lean-foot__mode')).toBeNull()
+    act(() => useUI.setState({ buildOnly: true }))
+    const mode = stays().lastElementChild!
+    expect([mode.className, mode.querySelector('.modes-status__name')?.textContent, mode.querySelector('button')?.getAttribute('data-command'), foot().hasAttribute('data-mode')]).toEqual(['lean-foot__mode', MODES.buildOnly.title, MODES.buildOnly.command, true])
+    expect(buttons().length).toBe(7)
+  })
+
+  it('leaves the layer’s button, “Classic UI”, “3D” and the kept words standing where a fact of the line throws: the fault is caught in the part that may give way, and the line still stands', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    status.fails = true
+    draw()
+    expect(foot().querySelector('.boundary-error')?.textContent).toContain('Status line stopped working')
+    expect(foot().querySelector('button.lean-foot__layer .lean-foot__layer-name')?.textContent).toBe('Base')
+    expect(buttons().slice(0, 4).map((button) => (button.textContent ?? '').replace(/\d+%/, ''))).toEqual([FIT, '3D', expect.stringMatching(new RegExp(`^${FIND}`)), TO_CLASSIC])
+    expect([keptWords()?.textContent, footLineStands()]).toEqual([CALM.label, true])
+    // The whole line caught by its cell's boundary is another thing: the veto, which the line ends as it mounts again.
+    footLineFailed()
+    expect(footLineStands()).toBe(false)
+    status.fails = false
+    takeOutOfPage(page)
+    page = placeInPage()
+    draw()
+    expect(footLineStands()).toBe(true)
+  })
+
+  it('keeps the first clause of its sentence where the line is short of room: the sentence’s words stand in a part of their own and the sentence carries its claim, that clause to its semicolon with the mark of the cut; a sentence of one clause claims nothing; and the line is laid in the form that the measured fit names, the layer’s word alone before the figure after “Fit” leaves', async () => {
+    draw()
+    const sentence = () => foot().querySelector<HTMLElement>('.chrome-status__hint')!
+    expect([sentence().firstElementChild?.className, sentence().firstElementChild?.textContent, sentence().getAttribute('data-claim')]).toEqual(['lean-foot__words', says(), `${keyNames(IS_MAC).mod}-drag on empty space selects several;…`])
+    status.hint = DRAG_A_DOT
+    draw()
+    expect([sentence().firstElementChild?.textContent, sentence().hasAttribute('data-claim')]).toEqual([DRAG_A_DOT, false])
+    // A page without layout lays nothing out: the row says how wide it is in each form, in a room of 1,000 px, and the line is fitted again when its words change.
+    const box = (width: number) => ({ width, height: 24, left: 0, top: 0, right: width, bottom: 24, x: 0, y: 0, toJSON: () => ({}) })
+    let widths: Record<string, number> = { 'short-says': 1040, 'layer-alone': 990, 'no-zoom': 950 }
+    foot().getBoundingClientRect = () => box(1000)
+    ;(foot().firstElementChild as HTMLElement).getBoundingClientRect = () => box(widths[foot().getAttribute('data-form') ?? ''] ?? 2000)
+    const saysNow = async (hint: string): Promise<string | null> => {
+      status.hint = hint
+      await act(async () => {
+        page.root.render(<FootLine />)
+        await Promise.resolve()
+      })
+      return foot().getAttribute('data-form')
+    }
+    expect(await saysNow(AT_REST)).toBe('layer-alone')
+    widths = { ...widths, 'layer-alone': 1010 }
+    expect(await saysNow(DRAG_A_DOT)).toBe('no-zoom')
+    widths = { ...widths, 'no-zoom': 1001 }
+    expect(await saysNow(AT_REST)).toBe('least')
+  })
+
+  it('says the zoom at a rest of the pointer on “Fit”, in the one sentence that also names the button for speech: where the line is short of room the figure leaves, and the zoom is still a rest of the pointer away', () => {
+    draw()
+    const fit = buttons()[0]
+    const says = `Zoom 26%. ${getCommand('view.fit')?.title}`
+    expect([atARestOn(fit).says.startsWith(says), fit.getAttribute('aria-label')]).toEqual([true, says])
+  })
+
+  it('says the key of “Find a command” at a rest of the pointer on “Find”, after the command’s title, in the caps that the button prints: where the line is short of room the key leaves the button, and it is still a rest of the pointer away; where the registry prints no key the tip is the title alone', () => {
+    draw()
+    const find = () => buttons()[2]
+    const title = getCommand('help.palette')?.title
+    const printed = find().querySelector('kbd')?.textContent
+    expect(printed).toMatch(/K$/i)
+    expect(atARestOn(find())).toEqual({ says: title, key: printed })
+    listLosesItsKeys()
+    expect(atARestOn(find())).toEqual({ says: title, key: null })
+  })
+})

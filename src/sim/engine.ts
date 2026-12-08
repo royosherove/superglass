@@ -1,0 +1,971 @@
+import type { Color, ID } from '../model/types'
+import { markOnLeaving } from '../workMark/firstMark'
+import { EventQueue } from './eventQueue'
+import { Pulses } from './pulses'
+import { RateMeter } from './rateMeter'
+import { Rng, weightedIndex } from './rng'
+import { closedShapes, EMPTY_TOPOLOGY } from './topology'
+import type { FlowEdge, FlowNode, FlowTopology } from './topology'
+
+/**
+ * The data-flow simulation: packets leave sources, ride connectors, dwell in shapes and are passed on or consumed.
+ *
+ * Pure and deterministic: no three.js, no React, no clock and no `Math.random`. Time only moves when `step(dt)`
+ * is called, and everything inside a step happens in true time order (see `run`), so a run depends on the seed
+ * and the topology, not on how the frames sliced time. That is what lets an exported video replay what was on
+ * screen.
+ *
+ * Two kinds of packet share the connectors:
+ * - traffic, emitted by sources while the simulation plays. Pausing freezes it where it is.
+ * - free packets, injected from outside (a live event, a burst sent while paused). They keep moving while the
+ *   simulation is paused, which is how a live feed animates a diagram that is not playing.
+ */
+
+export { PULSE_SECONDS } from './pulses'
+
+/**
+ * A packet that has ridden this many connectors without getting anywhere is taken to be going round in circles
+ * for good, and is retired so that a loop cannot run forever. It is a safety net and nothing more: a round trip
+ * is delivered long before it (see `onArrive`), and a loop with a way out lets its packets go sooner or later,
+ * a rework cycle after a few laps. What is left for the net is a loop that copies its packets onto every way
+ * out, so that one of each always stays in. A large diagram gets more (see `hopLimit`).
+ */
+export const MAX_HOPS = 64
+/** …or this many connectors for every shape in the flow, when that is more: several laps of the longest loop. */
+const HOPS_PER_SHAPE = 4
+
+/** Pulse level of a shape that sends a packet (an arrival is a full 1). */
+const SEND_PULSE = 0.7
+/** Emission gaps vary by ± this fraction of the period, so sources do not tick like metronomes. */
+const GAP_JITTER = 0.25
+/** A source's first packet leaves within this fraction of its period: prompt, but not all sources at once. */
+const FIRST_GAP = 0.25
+/** Seconds between the packets of one injected batch, so a count of 5 reads as five packets and not as one. */
+const TRAIN_GAP = 0.09
+/** Most packets a single injection may ask for. */
+const MAX_BATCH = 200
+/** Most injected packets that may be waiting for their turn to leave. */
+const MAX_QUEUED = 4000
+
+/** A packet on a connector, as the scene draws it. */
+export interface FlowPacket {
+  readonly id: number
+  readonly edgeId: ID
+  /** Position along the connector: 0 at its start, 1 at its end. */
+  readonly t: number
+  readonly color: Color
+  /** Radius in world units. */
+  readonly size: number
+  /** True when it travels from the connector's end back to its start (a reply reported by a live feed). */
+  readonly reverse: boolean
+}
+
+export interface FlowStats {
+  /** Simulated seconds since the last reset. */
+  time: number
+  /** Packets sent by sources and injections. */
+  emitted: number
+  /** Packets that reached the end of their journey. */
+  delivered: number
+  /** Packets alive right now: on a connector or dwelling in a shape. */
+  inFlight: number
+  /** Of those, the injected ones, which keep moving while the simulation is paused. */
+  free: number
+  /** Packets delivered per simulated second, smoothed. */
+  throughput: number
+  /** Packets retired undelivered: they hit the hop limit or their connector went away. */
+  dropped: number
+  /**
+   * Of those, the ones that were retired at the hop limit: they went round and round a loop and never took a
+   * way out of it. (A loop that has none delivers its packets instead: one lap is a round trip.)
+   */
+  looped: number
+  /** Packets that were due to be sent but were not, because the diagram was at its packet limit. */
+  refused: number
+  /** Packets each shape has handled: the ones it sent plus the ones that arrived. */
+  perNode: Record<ID, number>
+}
+
+export interface InjectOptions {
+  /** A colour that stays with the packet and its copies, instead of each connector's own packet colour. */
+  color?: Color
+  /** Packet radius in world units; defaults to the connector's. */
+  size?: number
+  /**
+   * Whether the packet keeps moving while the simulation is paused (default true). Pass false to add it to the
+   * ordinary traffic instead, which a pause holds in place.
+   */
+  free?: boolean
+}
+
+export interface EdgeInjectOptions extends InjectOptions {
+  /** How many packets, sent as a short train (default 1). */
+  count?: number
+  /** Travel from the connector's end to its start. Such a packet is always consumed on arrival. */
+  reverse?: boolean
+  /** Be consumed where the connector ends instead of being passed on: one reported hop, nothing invented. */
+  terminal?: boolean
+}
+
+/* Event kinds */
+const EMIT = 0
+const RELEASE = 1
+const ARRIVE = 2
+
+/* Wait kinds */
+const HOLD = 0
+const SEND = 1
+const SPAWN = 2
+
+/** What stays with a packet from connector to connector. Flights and waits both carry these. */
+interface Traits {
+  /** Injected rather than emitted by a source: keeps moving while the simulation is paused. */
+  free: boolean
+  /** Colour override that travels with the packet. */
+  tint: Color | null
+  /** Radius override that travels with the packet. */
+  fixedSize: number | null
+  /**
+   * The colour of the first marked shape it left (`FlowNode.mark`), where it has left one: it travels with the
+   * packet and its copies on every connector from there on, in place of `tint` and of each connector's own.
+   */
+  mark: Color | null
+}
+
+/** Everything a paused or parked run needs to carry on later exactly where it stopped (see `snapshot`). */
+export interface FlowSnapshot {
+  readonly topology: FlowTopology
+  readonly flights: readonly unknown[]
+  readonly waits: readonly unknown[]
+  readonly emitters: readonly unknown[]
+  readonly turns: ReadonlyMap<ID, number>
+  readonly handled: ReadonlyMap<ID, number>
+  readonly pulses: ReadonlyMap<ID, number>
+  readonly numbers: Readonly<Record<string, number>>
+}
+
+const TRAFFIC: Traits = { free: false, tint: null, fixedSize: null, mark: null }
+
+/** The list of a packet that has not been anywhere it cannot leave (see `Flight.seen`). */
+const NOWHERE: readonly ID[] = []
+
+interface Flight extends Traits {
+  id: number
+  edgeId: ID
+  t: number
+  color: Color
+  size: number
+  reverse: boolean
+  /** 0..1 along its direction of travel. */
+  progress: number
+  /** Connectors completed before this one. */
+  hops: number
+  /** The shape that sent it: arriving back there completes a round trip. */
+  origin: ID
+  /**
+   * The shapes it has been through, in order, from which there is no way to a place where a journey ends (see
+   * `closedShapes`): arriving at one of them again is a reply, which goes back the way the request came or
+   * completes the round trip there (see `onArrive`). Never changed in place, another list is a new one, so
+   * packets and snapshots can share it.
+   */
+  seen: readonly ID[]
+  terminal: boolean
+  gone: boolean
+}
+
+/** Something waiting for a moment to pass: a packet dwelling in a shape, or an injected packet due to leave. */
+interface Wait extends Traits {
+  kind: number
+  /** Simulated seconds until it is released. */
+  remaining: number
+  /** The shape it dwells in (HOLD) or leaves from (SEND). */
+  nodeId: ID
+  /** The connector it appears on (SPAWN). */
+  edgeId: ID
+  /** Id of the dwelling packet (HOLD): it keeps its id when it moves on. */
+  packetId: number
+  hops: number
+  /** The shape that sent the dwelling packet (HOLD). */
+  origin: ID
+  /** Where the dwelling packet has been that it cannot leave (HOLD), as `Flight.seen`. */
+  seen: readonly ID[]
+  /**
+   * The connector the dwelling packet leaves by when that is already decided: a reply going back the way the
+   * request came (HOLD). Empty when the shape's routing decides.
+   */
+  via: ID
+  reverse: boolean
+  terminal: boolean
+  gone: boolean
+}
+
+interface Emitter {
+  nodeId: ID
+  /** The rate `untilNext` was drawn for, so a rate edit can rescale the wait already under way. */
+  rate: number
+  /** Simulated seconds until its next packet. */
+  untilNext: number
+}
+
+function batchSize(count: number | undefined): number {
+  if (count === undefined) return 1
+  if (!Number.isFinite(count)) return 0
+  return Math.max(0, Math.min(MAX_BATCH, Math.floor(count)))
+}
+
+function injectedTraits(opts: InjectOptions): Traits {
+  const size = opts.size
+  return {
+    free: opts.free !== false,
+    tint: opts.color ?? null,
+    fixedSize: typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : null,
+    mark: null,
+  }
+}
+
+export class FlowEngine {
+  private topo: FlowTopology = EMPTY_TOPOLOGY
+  private rng = new Rng(EMPTY_TOPOLOGY.seed)
+  private flights: Flight[] = []
+  private waits: Wait[] = []
+  private emitters: Emitter[] = []
+  /** Whose turn it is, per shape that routes round-robin. */
+  private turns = new Map<ID, number>()
+  /** Outgoing weights per shape, built on first use and dropped when the topology changes. */
+  private weights = new Map<ID, number[]>()
+  /** The shapes nothing can leave for good, worked out on first use and dropped when the topology changes. */
+  private closed: ReadonlySet<ID> | null = null
+  /** Fades in real time, whatever the speed multiplier: it is a visual, not part of the simulated system. */
+  private pulses = new Pulses()
+  /** Deliveries per simulated second. */
+  private rate = new RateMeter()
+  private handled = new Map<ID, number>()
+  private queue = new EventQueue<Flight | Wait | Emitter>()
+  private single: ID[] = ['']
+  private nextId = 1
+  /** Packets alive: flights plus dwelling packets. Kept current inside a step because the cap depends on it. */
+  private alive = 0
+  private freePackets = 0
+  /** Free packets plus injected packets still waiting to leave: while above zero, a paused scene keeps moving. */
+  private freeTokens = 0
+  /** Injected packets waiting for their turn to leave. */
+  private queued = 0
+  /** True when the lists hold finished entries that the next sweep must remove. */
+  private stale = false
+  /** Length of the window being processed, or -1 between steps. */
+  private windowEnd = -1
+  private windowDelivered = 0
+  private time = 0
+  private emitted = 0
+  private delivered = 0
+  private dropped = 0
+  private looped = 0
+  private refused = 0
+  private changes = 0
+  /** The clock as it stood when a packet last arrived at each shape (`arrivedAt`). */
+  private arrivals = new Map<ID, number>()
+
+  /** The topology the engine is running on. */
+  get topology(): FlowTopology {
+    return this.topo
+  }
+
+  /** Packets currently on connectors, oldest first. The array is reused: read it, do not keep it. */
+  get packets(): readonly FlowPacket[] {
+    return this.flights
+  }
+
+  /**
+   * A number that changes whenever `packets` may have: lets the scene skip rebuilding its buffers on frames
+   * that were drawn for some other reason (the camera moved while the flow stood still).
+   */
+  get revision(): number {
+    return this.changes
+  }
+
+  /** Packets alive right now (on a connector or dwelling in a shape). */
+  get inFlight(): number {
+    return this.alive
+  }
+
+  /**
+   * How many packets are dwelling in each shape right now: the ones that are alive but not among `packets`.
+   * Written into `out`, which is emptied first, and returned; only shapes with a packet in them are listed.
+   * For whoever has to say where the flow is and not only draw it. Ask between steps.
+   */
+  dwelling(out: Map<ID, number> = new Map()): Map<ID, number> {
+    out.clear()
+    for (const wait of this.waits) {
+      if (wait.kind === HOLD) out.set(wait.nodeId, (out.get(wait.nodeId) ?? 0) + 1)
+    }
+    return out
+  }
+
+  /**
+   * The clock (`stats.time`) at the last arrival of a packet at a shape, whether the packet then dwells there or
+   * is delivered there; undefined where none has arrived since the run began or was put back. The clock moves a
+   * step at a time, so this is the clock as the step that carried the packet there ended: after a step, the
+   * shapes a packet reached in it are the ones that read `stats.time`. A packet that travels while the flow is
+   * paused arrives at the clock as it stands. Ask between steps.
+   */
+  arrivedAt(nodeId: ID): number | undefined {
+    return this.arrivals.get(nodeId)
+  }
+
+  /** How many of the packets alive are injected ones, which move even while the simulation is paused. */
+  get freeInFlight(): number {
+    return this.freePackets
+  }
+
+  /**
+   * True while something would still change without the simulation playing: an injected packet is on its way
+   * or a pulse is still fading. The scene keeps rendering (and calling `stepLive`) for as long as this holds.
+   */
+  get active(): boolean {
+    return this.freeTokens > 0 || this.pulses.active
+  }
+
+  /** True when nothing has happened since the last reset: no time has passed and no packet was ever sent. */
+  get pristine(): boolean {
+    return this.time === 0 && this.emitted === 0 && this.alive === 0 && this.queued === 0
+  }
+
+  get stats(): FlowStats {
+    return {
+      time: this.time,
+      emitted: this.emitted,
+      delivered: this.delivered,
+      inFlight: this.alive,
+      free: this.freePackets,
+      throughput: this.rate.value,
+      dropped: this.dropped,
+      looped: this.looped,
+      refused: this.refused,
+      perNode: Object.fromEntries(this.handled),
+    }
+  }
+
+  /** How many packets a shape has handled since the last reset. */
+  handledBy(nodeId: ID): number {
+    return this.handled.get(nodeId) ?? 0
+  }
+
+  /** A shape's pulse: 1 the moment a packet arrives, easing to 0 over about half a second. */
+  pulse(nodeId: ID): number {
+    return this.pulses.of(nodeId)
+  }
+
+  /**
+   * Swaps in a new topology mid-run. Packets on connectors that still exist stay where they are (the same
+   * fraction of the way along, even if the connector changed length); the rest are dropped. Sources keep
+   * their rhythm.
+   */
+  setTopology(next: FlowTopology): void {
+    const prev = this.topo
+    if (next === prev) return
+    this.topo = next
+    this.changes++
+    this.forgetRouting()
+    if (next.seed !== prev.seed) this.rng.reseed(next.seed)
+    // A shape that left the flow (it was removed, hidden, or lost its last connector) stops flashing at once.
+    this.pulses.keep((id) => next.nodes.has(id))
+
+    for (const flight of this.flights) {
+      const edge = next.edges.get(flight.edgeId)
+      if (!edge) {
+        flight.gone = true
+        this.dropped++
+        this.stale = true
+        continue
+      }
+      flight.color = flight.mark ?? flight.tint ?? edge.color
+      flight.size = flight.fixedSize ?? edge.size
+    }
+    for (const wait of this.waits) {
+      const stillThere = wait.kind === SPAWN ? next.edges.has(wait.edgeId) : next.nodes.has(wait.nodeId)
+      if (stillThere) continue
+      wait.gone = true
+      if (wait.kind === HOLD) this.dropped++
+      this.stale = true
+    }
+    this.sweep()
+
+    const running = new Map<ID, Emitter>()
+    for (const emitter of this.emitters) running.set(emitter.nodeId, emitter)
+    this.emitters = next.sources.map((id) => {
+      const node = next.nodes.get(id)!
+      const emitter = running.get(id)
+      if (!emitter) return this.newEmitter(node)
+      if (emitter.rate !== node.rate) {
+        // Keep its place in the cycle: without this, raising a very slow rate would still wait out the old gap.
+        emitter.untilNext *= emitter.rate / node.rate
+        emitter.rate = node.rate
+      }
+      return emitter
+    })
+  }
+
+  /**
+   * Starts over on the flow graph of a different diagram. Unlike `setTopology`, nothing carries over: a shape or
+   * connector of the new diagram that happens to share an id with one of the old diagram is not the same thing,
+   * so no packet, dwell, count or pulse may live on through it. The engine is left exactly as a new one would be.
+   */
+  restart(next: FlowTopology): void {
+    this.topo = next
+    this.forgetRouting()
+    this.reset()
+  }
+
+  /** Removes every packet and pulse, zeroes the counters and restarts the random sequence from the seed. */
+  reset(): void {
+    this.changes++
+    this.flights.length = 0
+    this.waits.length = 0
+    this.turns.clear()
+    this.pulses.clear()
+    this.handled.clear()
+    this.arrivals.clear()
+    this.queue.clear()
+    this.nextId = 1
+    this.alive = 0
+    this.freePackets = 0
+    this.freeTokens = 0
+    this.queued = 0
+    this.stale = false
+    this.windowEnd = -1
+    this.time = 0
+    this.emitted = 0
+    this.delivered = 0
+    this.dropped = 0
+    this.looped = 0
+    this.refused = 0
+    this.rate.clear()
+    this.rng.reseed(this.topo.seed)
+    this.emitters = this.topo.sources.map((id) => this.newEmitter(this.topo.nodes.get(id)!))
+  }
+
+  /**
+   * A copy of the whole run as it stands between steps: packets, dwells, sources' rhythm, counts, pulses, the
+   * clock and the place in the random sequence. `restore` puts it back exactly, so a run can be set aside and
+   * picked up later (the flow of a diagram while one of its shapes' inner diagrams is on the stage, or the run
+   * an exporter played on for the length of a clip), and what follows is what would have followed anyway.
+   */
+  snapshot(): FlowSnapshot {
+    const [first, second] = this.rate.save()
+    return {
+      topology: this.topo,
+      flights: this.flights.filter((f) => !f.gone).map((f) => ({ ...f })),
+      waits: this.waits.filter((w) => !w.gone).map((w) => ({ ...w })),
+      emitters: this.emitters.map((e) => ({ ...e })),
+      turns: new Map(this.turns),
+      handled: new Map(this.handled),
+      pulses: this.pulses.save(),
+      numbers: {
+        rng: this.rng.save(),
+        first,
+        second,
+        nextId: this.nextId,
+        time: this.time,
+        emitted: this.emitted,
+        delivered: this.delivered,
+        dropped: this.dropped,
+        looped: this.looped,
+        refused: this.refused,
+      },
+    }
+  }
+
+  /**
+   * Puts a run back as `snapshot` took it, on the topology it was running on. Follow it with `setTopology` when
+   * the diagram may have been edited since, so packets on connectors that are gone are dropped.
+   */
+  restore(snapshot: FlowSnapshot): void {
+    const n = snapshot.numbers
+    this.topo = snapshot.topology
+    this.forgetRouting()
+    this.queue.clear()
+    this.pulses.load(snapshot.pulses)
+    this.flights = (snapshot.flights as Flight[]).map((f) => ({ ...f }))
+    this.waits = (snapshot.waits as Wait[]).map((w) => ({ ...w }))
+    this.emitters = (snapshot.emitters as Emitter[]).map((e) => ({ ...e }))
+    this.turns = new Map(snapshot.turns)
+    this.handled = new Map(snapshot.handled)
+    // When a packet arrived where is no part of a run set aside: what is put back has no arrival noted.
+    this.arrivals.clear()
+    this.rng.load(n.rng)
+    this.rate.load(n.first, n.second)
+    this.nextId = n.nextId
+    this.time = n.time
+    this.emitted = n.emitted
+    this.delivered = n.delivered
+    this.dropped = n.dropped
+    this.looped = n.looped
+    this.refused = n.refused
+    this.stale = false
+    this.windowEnd = -1
+    this.changes++
+    this.tally()
+  }
+
+  /** Advances the whole simulation by `dt` real seconds (the global speed multiplier is applied here). */
+  step(dt: number): void {
+    this.advance(dt, false)
+  }
+
+  /**
+   * Advances only what was injected (bursts, live events) and lets pulses fade, leaving sources silent and the
+   * regular traffic frozen where it is. This is what runs while the simulation is paused.
+   */
+  stepLive(dt: number): void {
+    this.advance(dt, true)
+  }
+
+  /**
+   * Makes a shape send packets now, along the connectors its routing picks, as a short train when `count` > 1.
+   * Returns how many it will send: 0 when the shape is not part of the flow, has no connector to send along, or
+   * the diagram is at its packet limit; fewer than asked when the limit leaves room for only some of them.
+   */
+  inject(nodeId: ID, count = 1, opts: InjectOptions = {}): number {
+    const node = this.topo.nodes.get(nodeId)
+    const n = batchSize(count)
+    if (!node || n === 0) return 0
+    if (node.out.length === 0) {
+      // Nothing to send along, but show that the shape was poked.
+      this.pulses.bump(nodeId, SEND_PULSE)
+      return 0
+    }
+    const traits = injectedTraits(opts)
+    this.changes++
+    if (this.send(node, 0, traits) === 0) return this.turnedAway(n)
+    const more = this.roomFor(n - 1)
+    for (let i = 1; i <= more; i++) this.enqueue(SEND, i * TRAIN_GAP, nodeId, '', traits, false, false)
+    this.tally()
+    return 1 + more
+  }
+
+  /**
+   * Puts packets at the start of a connector (at its end, with `reverse`).
+   * Returns how many it will send: 0 when the connector is not part of the flow or the diagram is at its packet
+   * limit; fewer than asked when the limit leaves room for only some of them.
+   */
+  injectOnEdge(edgeId: ID, opts: EdgeInjectOptions = {}): number {
+    const edge = this.topo.edges.get(edgeId)
+    const n = batchSize(opts.count)
+    if (!edge || n === 0) return 0
+    const traits = injectedTraits(opts)
+    const reverse = opts.reverse === true
+    const terminal = opts.terminal === true
+    this.changes++
+    if (this.spawn(edge, 0, traits, reverse, terminal) === 0) return this.turnedAway(n)
+    const more = this.roomFor(n - 1)
+    for (let i = 1; i <= more; i++) this.enqueue(SPAWN, i * TRAIN_GAP, '', edgeId, traits, reverse, terminal)
+    this.tally()
+    return 1 + more
+  }
+
+  /** The first packet of an injection found the diagram full: the rest of its train is not sent either. */
+  private turnedAway(asked: number): number {
+    this.refused += asked - 1
+    return 0
+  }
+
+  /** How many more of a train's packets may queue up: what the packet limit (and the queue) has room for. */
+  private roomFor(wanted: number): number {
+    const room = Math.min(this.topo.maxPackets - this.alive - this.queued, MAX_QUEUED - this.queued)
+    const more = Math.max(0, Math.min(wanted, room))
+    this.refused += wanted - more
+    return more
+  }
+
+  /* ------------------------------------------------------------ stepping */
+
+  private advance(dt: number, freeOnly: boolean): void {
+    if (!Number.isFinite(dt) || dt <= 0) return
+    this.pulses.fade(dt)
+    const window = dt * this.topo.speed
+    if (!(window > 0)) return
+    if (freeOnly) {
+      if (this.freeTokens === 0) return
+    } else {
+      this.time += window
+    }
+
+    this.windowDelivered = 0
+    this.run(window, freeOnly)
+
+    this.rate.add(this.windowDelivered, window)
+    // When the last free packet has landed nothing steps the estimate down any more:
+    // clear it rather than leave a stale rate standing.
+    if (freeOnly && this.freeTokens === 0) this.rate.clear()
+  }
+
+  /**
+   * Processes one window of simulated time. Everything due inside it (a source's turn to emit, a packet reaching
+   * the end of its connector, a dwell running out) is queued with its exact moment and handled in time order;
+   * whatever an event sets in motion is scheduled into the same window too. Packets not due simply move along.
+   */
+  private run(window: number, freeOnly: boolean): void {
+    const queue = this.queue
+    queue.clear()
+    this.windowEnd = window
+    this.changes++
+
+    if (!freeOnly) for (const emitter of this.emitters) this.scheduleEmitter(emitter, 0)
+    // Whatever is created while events are handled schedules itself, so only scan what existed at the start.
+    const waitCount = this.waits.length
+    for (let i = 0; i < waitCount; i++) {
+      const wait = this.waits[i]
+      if (!freeOnly || wait.free) this.scheduleWait(wait, 0)
+    }
+    const flightCount = this.flights.length
+    for (let i = 0; i < flightCount; i++) {
+      const flight = this.flights[i]
+      if (!freeOnly || flight.free) this.scheduleFlight(flight, 0)
+    }
+
+    for (let event = queue.pop(); event; event = queue.pop()) {
+      if (event.kind === ARRIVE) this.onArrive(event.target as Flight, event.at)
+      else if (event.kind === RELEASE) this.onRelease(event.target as Wait, event.at)
+      else this.onEmit(event.target as Emitter, event.at)
+    }
+
+    this.windowEnd = -1
+    this.sweep()
+  }
+
+  /* `at` is the moment inside the window from which the thing being scheduled starts counting. */
+
+  private scheduleEmitter(emitter: Emitter, at: number): void {
+    const left = this.windowEnd - at
+    if (emitter.untilNext <= left) this.queue.push(at + emitter.untilNext, EMIT, emitter)
+    else emitter.untilNext -= left
+  }
+
+  private scheduleWait(wait: Wait, at: number): void {
+    const left = this.windowEnd - at
+    if (wait.remaining <= left) this.queue.push(at + wait.remaining, RELEASE, wait)
+    else wait.remaining -= left
+  }
+
+  private scheduleFlight(flight: Flight, at: number): void {
+    const edge = this.topo.edges.get(flight.edgeId)!
+    const duration = edge.length / edge.speed
+    const need = (1 - flight.progress) * duration
+    const left = this.windowEnd - at
+    if (need <= left) {
+      this.queue.push(at + need, ARRIVE, flight)
+      return
+    }
+    flight.progress += left / duration
+    flight.t = flight.reverse ? 1 - flight.progress : flight.progress
+  }
+
+  private onEmit(emitter: Emitter, at: number): void {
+    const node = this.topo.nodes.get(emitter.nodeId)!
+    this.send(node, at, TRAFFIC)
+    emitter.untilNext = this.gap(node)
+    this.scheduleEmitter(emitter, at)
+  }
+
+  private onArrive(flight: Flight, at: number): void {
+    flight.gone = true
+    this.alive--
+    this.stale = true
+    const edge = this.topo.edges.get(flight.edgeId)!
+    const nodeId = flight.reverse ? edge.from : edge.to
+    const node = this.topo.nodes.get(nodeId)!
+    this.pulses.bump(nodeId, 1)
+    this.count(nodeId, 1)
+    this.arrivals.set(nodeId, this.time)
+    // Back at the shape that sent it: a reply reaching whoever asked, or a lap of a loop reaching its starter,
+    // is a completed round trip, not something to pass on again.
+    const home = nodeId === flight.origin
+    if (flight.terminal || flight.reverse || home || node.role === 'sink' || node.out.length === 0) {
+      this.deliver()
+      return
+    }
+    let seen = flight.seen
+    let via: ID = ''
+    if (this.noWayOut().has(nodeId)) {
+      // From here on the packet can only go round: there is no way to a sink or a dead end any more. Coming
+      // back to a shape it has been through is a reply reaching the shape that passed the request on (user →
+      // API ⇄ database), or one lap of a ring that something outside feeds.
+      const been = seen.indexOf(nodeId)
+      if (been < 0) {
+        seen = [...seen, nodeId]
+      } else {
+        // A reply goes on the way the request came: to the shape that first sent the packet here, when a
+        // connector leads back there, and so on until it is home (client ⇄ API ⇄ database). Where none does,
+        // the round trip is complete here.
+        const asker = been > 0 ? seen[been - 1] : flight.origin
+        via = node.out.find((id) => this.topo.edges.get(id)!.to === asker) ?? ''
+        if (via === '') {
+          this.deliver()
+          return
+        }
+        seen = seen.slice(0, been)
+      }
+    }
+    if (flight.hops + 1 >= this.hopLimit()) {
+      this.dropped++
+      this.looped++
+      return
+    }
+    const hold: Wait = {
+      kind: HOLD,
+      remaining: node.delay,
+      nodeId,
+      edgeId: '',
+      packetId: flight.id,
+      hops: flight.hops + 1,
+      origin: flight.origin,
+      seen,
+      via,
+      free: flight.free,
+      tint: flight.tint,
+      fixedSize: flight.fixedSize,
+      mark: flight.mark,
+      reverse: false,
+      terminal: false,
+      gone: false,
+    }
+    this.waits.push(hold)
+    this.alive++
+    this.scheduleWait(hold, at)
+  }
+
+  private onRelease(wait: Wait, at: number): void {
+    wait.gone = true
+    this.stale = true
+    if (wait.kind === HOLD) {
+      this.alive--
+      const node = this.topo.nodes.get(wait.nodeId)!
+      // The shape may have become an end point while the packet was dwelling in it.
+      if (node.role === 'sink' || node.out.length === 0) this.deliver()
+      else this.forward(node, wait, at)
+      return
+    }
+    this.queued--
+    if (wait.kind === SEND) this.send(this.topo.nodes.get(wait.nodeId)!, at, wait)
+    else this.spawn(this.topo.edges.get(wait.edgeId)!, at, wait, wait.reverse, wait.terminal)
+  }
+
+  /* ------------------------------------------------------------- packets */
+
+  /**
+   * A source's (or an injection's) turn: new packets on the connectors the shape's routing picks.
+   * Returns how many were sent; the ones the packet limit had no room for are counted as refused.
+   */
+  private send(node: FlowNode, at: number, traits: Traits): number {
+    const outputs = this.outputs(node)
+    let made = 0
+    for (const edgeId of outputs) {
+      if (this.alive >= this.topo.maxPackets) break
+      this.launch(this.topo.edges.get(edgeId)!, at, this.nextId++, 0, node.id, NOWHERE, traits, false, false)
+      made++
+    }
+    this.refused += outputs.length - made
+    if (made === 0) return 0
+    this.emitted += made
+    this.count(node.id, made)
+    this.pulses.bump(node.id, SEND_PULSE)
+    return made
+  }
+
+  /** A dwelling packet moves on: it keeps its id on the first connector, copies get new ones. */
+  private forward(node: FlowNode, held: Wait, at: number): void {
+    // A reply's way is already decided (see `onArrive`), as long as that connector is still there.
+    const back = held.via === '' ? undefined : this.topo.edges.get(held.via)
+    if (back) {
+      this.launch(back, at, held.packetId, held.hops, held.origin, held.seen, held, false, false)
+      return
+    }
+    const outputs = this.outputs(node)
+    let made = 0
+    for (const edgeId of outputs) {
+      // The packet itself always continues; only the extra copies of an "all" fan-out respect the cap.
+      if (made > 0 && this.alive >= this.topo.maxPackets) break
+      const id = made === 0 ? held.packetId : this.nextId++
+      this.launch(this.topo.edges.get(edgeId)!, at, id, held.hops, held.origin, held.seen, held, false, false)
+      made++
+    }
+    this.refused += outputs.length - made
+  }
+
+  /** An injected packet appears on a specific connector. Returns 1, or 0 when the packet limit refused it. */
+  private spawn(edge: FlowEdge, at: number, traits: Traits, reverse: boolean, terminal: boolean): number {
+    if (this.alive >= this.topo.maxPackets) {
+      this.refused++
+      return 0
+    }
+    const from = reverse ? edge.to : edge.from
+    this.launch(edge, at, this.nextId++, 0, from, NOWHERE, traits, reverse, terminal)
+    this.emitted++
+    this.count(from, 1)
+    this.pulses.bump(from, SEND_PULSE)
+    return 1
+  }
+
+  private launch(
+    edge: FlowEdge,
+    at: number,
+    id: number,
+    hops: number,
+    origin: ID,
+    seen: readonly ID[],
+    traits: Traits,
+    reverse: boolean,
+    terminal: boolean,
+  ): void {
+    // What leaves a marked shape has that shape's colour from there on (`NodeItem.mark`), whatever colour it
+    // came in and whatever its connectors' own are, unless it left a marked shape before: the first mark stays.
+    const mark = markOnLeaving(traits.mark, this.topo.nodes.get(reverse ? edge.to : edge.from)?.mark ?? null)
+    const flight: Flight = {
+      id,
+      edgeId: edge.id,
+      t: reverse ? 1 : 0,
+      color: mark ?? traits.tint ?? edge.color,
+      size: traits.fixedSize ?? edge.size,
+      reverse,
+      progress: 0,
+      hops,
+      origin,
+      seen,
+      free: traits.free,
+      tint: traits.tint,
+      fixedSize: traits.fixedSize,
+      mark,
+      terminal,
+      gone: false,
+    }
+    this.flights.push(flight)
+    this.alive++
+    // Between steps it simply sits at the start of its connector until the next one.
+    if (this.windowEnd >= 0) this.scheduleFlight(flight, at)
+  }
+
+  /** Queues an injected packet that leaves a little later (the rest of a train). Only called between steps. */
+  private enqueue(
+    kind: number,
+    delay: number,
+    nodeId: ID,
+    edgeId: ID,
+    traits: Traits,
+    reverse: boolean,
+    terminal: boolean,
+  ): void {
+    this.waits.push({
+      kind,
+      remaining: delay,
+      nodeId,
+      edgeId,
+      packetId: -1,
+      hops: 0,
+      origin: '',
+      seen: NOWHERE,
+      via: '',
+      free: traits.free,
+      tint: traits.tint,
+      fixedSize: traits.fixedSize,
+      mark: traits.mark,
+      reverse,
+      terminal,
+      gone: false,
+    })
+    this.queued++
+  }
+
+  /** The connectors a packet leaving `node` takes: all of them, or the one whose turn / luck it is. */
+  private outputs(node: FlowNode): readonly ID[] {
+    const out = node.out
+    if (out.length <= 1 || node.routing === 'all') return out
+    if (node.routing === 'roundRobin') {
+      const turn = (this.turns.get(node.id) ?? 0) % out.length
+      this.turns.set(node.id, turn + 1)
+      this.single[0] = out[turn]
+      return this.single
+    }
+    let weights = this.weights.get(node.id)
+    if (!weights) {
+      weights = out.map((id) => this.topo.edges.get(id)!.weight)
+      this.weights.set(node.id, weights)
+    }
+    this.single[0] = out[weightedIndex(weights, this.rng.next())]
+    return this.single
+  }
+
+  private deliver(): void {
+    this.delivered++
+    this.windowDelivered++
+  }
+
+  /** Connectors a packet may ride before it is taken to be going round in circles for good. */
+  private hopLimit(): number {
+    return Math.max(MAX_HOPS, HOPS_PER_SHAPE * this.topo.nodes.size)
+  }
+
+  /** The shapes of the topology from which nothing can reach a place where a journey ends. */
+  private noWayOut(): ReadonlySet<ID> {
+    this.closed ??= closedShapes(this.topo)
+    return this.closed
+  }
+
+  /** What was worked out about the routing of the topology no longer holds: it is being replaced. */
+  private forgetRouting(): void {
+    this.weights.clear()
+    this.closed = null
+  }
+
+  private count(nodeId: ID, n: number): void {
+    this.handled.set(nodeId, (this.handled.get(nodeId) ?? 0) + n)
+  }
+
+  /* ---------------------------------------------------------- bookkeeping */
+
+  private newEmitter(node: FlowNode): Emitter {
+    return { nodeId: node.id, rate: node.rate, untilNext: (FIRST_GAP * this.rng.next()) / node.rate }
+  }
+
+  /** Seconds until a source's next packet: its period, give or take the jitter (which averages out to zero). */
+  private gap(node: FlowNode): number {
+    return (1 + GAP_JITTER * (2 * this.rng.next() - 1)) / node.rate
+  }
+
+  /** Drops finished packets and waits from the lists (keeping their order) and recounts. */
+  private sweep(): void {
+    if (this.stale) {
+      this.stale = false
+      let n = 0
+      for (const flight of this.flights) if (!flight.gone) this.flights[n++] = flight
+      this.flights.length = n
+      n = 0
+      for (const wait of this.waits) if (!wait.gone) this.waits[n++] = wait
+      this.waits.length = n
+    }
+    this.tally()
+  }
+
+  /** Recounts from the lists, so the counters the scene polls every frame can never drift. */
+  private tally(): void {
+    let alive = this.flights.length
+    let freePackets = 0
+    let freeQueued = 0
+    let queued = 0
+    for (const flight of this.flights) {
+      if (flight.free) freePackets++
+    }
+    for (const wait of this.waits) {
+      if (wait.kind === HOLD) {
+        alive++
+        if (wait.free) freePackets++
+      } else {
+        queued++
+        if (wait.free) freeQueued++
+      }
+    }
+    this.alive = alive
+    this.freePackets = freePackets
+    this.freeTokens = freePackets + freeQueued
+    this.queued = queued
+  }
+}

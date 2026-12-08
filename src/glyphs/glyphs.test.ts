@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { CUSTOM_GLYPHS } from './custom'
+import { GLYPH_DATA } from './data'
+import { glyphDataUrl, glyphGroup, glyphIds, glyphMarkup, glyphNodes, glyphSvg, hasGlyph } from './index'
+
+describe('glyphs', () => {
+  it('knows lucide and custom glyphs and nothing else', () => {
+    expect(hasGlyph('bot')).toBe(true)
+    expect(hasGlyph('custom:explode')).toBe(true)
+    expect(hasGlyph('definitely-not-a-glyph')).toBe(false)
+    // A name every plain object has is no glyph: a file may name one, and whoever draws it must not throw.
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+      expect(hasGlyph(name)).toBe(false)
+      expect(glyphNodes(name)).toBeNull()
+      expect(glyphMarkup(name)).toBe('')
+    }
+    expect(hasGlyph(undefined)).toBe(false)
+    expect(glyphNodes('nope')).toBeNull()
+    expect(glyphIds().length).toBe(Object.keys(GLYPH_DATA).length + Object.keys(CUSTOM_GLYPHS).length)
+  })
+
+  it('every glyph is made of plain svg elements with string attributes and no stroke or fill of its own', () => {
+    const tags = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse'])
+    for (const id of glyphIds()) {
+      const nodes = glyphNodes(id)!
+      expect(nodes.length, id).toBeGreaterThan(0)
+      for (const [tag, attrs] of nodes) {
+        expect(tags.has(tag), `${id}: <${tag}>`).toBe(true)
+        expect(attrs.key, id).toBeUndefined()
+        for (const v of Object.values(attrs)) expect(typeof v).toBe('string')
+      }
+    }
+  })
+
+  it('writes markup, a standalone svg and a positioned group', () => {
+    expect(glyphMarkup('bot')).toContain('<path d="M12 8V4H8"/>')
+    expect(glyphMarkup('nope')).toBe('')
+    const svg = glyphSvg('bot', { color: '#ff0000', size: 64 })!
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24"')).toBe(true)
+    expect(svg).toContain('stroke="#ff0000"')
+    expect(svg.endsWith('</svg>')).toBe(true)
+    expect(glyphSvg('nope')).toBeNull()
+    const group = glyphGroup('bot', 100, 50, 48, '#fff')
+    expect(group).toContain('translate(76 26) scale(2)')
+    expect(glyphGroup('nope', 0, 0, 10, '#fff')).toBe('')
+    expect(glyphDataUrl('bot')!.startsWith('data:image/svg+xml;charset=utf-8,%3Csvg')).toBe(true)
+  })
+
+  it('escapes colours that are not plain hex so markup stays well formed', () => {
+    const svg = glyphSvg('bot', { color: '"><script>' })!
+    expect(svg).not.toContain('<script>')
+  })
+})

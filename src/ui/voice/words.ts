@@ -1,0 +1,156 @@
+import { NAME } from '../../name.mjs'
+import type { HearingAbout } from '../../voice/about'
+import type { Dropped, HearingFault, NoPause } from '../../voice/recogniser'
+import type { SpokenAct } from '../../voice/spoken'
+import type { SendWay } from './sendWay'
+
+/** Every sentence a person reads of talking to the agent, in one place; the dialog "How the app hears" has its own (./hearing/words.ts). */
+
+export const LISTEN_TITLE = 'Talk to the agent'
+export const LISTEN_KEYWORDS = 'microphone speak dictate hands free speech say'
+/** When a spoken message goes, as the command's hint and the microphone's help say it: they follow the row "Send". */
+const SENT_WHEN: Record<SendWay, string> = { pause: 'when you pause', say: 'when you say “send it”' }
+export function listenHint(way: SendWay): string {
+  return `What you say is written in the message box and sent ${SENT_WHEN[way]}`
+}
+
+/** The command that opens "How the app hears", and the button that does where nothing can hear. */
+export const HEARING_TITLE = 'How the app hears…'
+export const HEARING_KEYWORDS = 'whisper recogniser set up install steps try it voice hearing speech sound listen microphone settings send it when i stop talking'
+export const HEARING_HINT = 'Start Whisper on your Mac, try it, choose when your words are sent'
+
+export const LISTENING = 'Listening'
+/** The same in the short sign, whose head has room for a word: what the microphone is doing, never a sentence. */
+export const OPENING_BRIEF = 'Waiting'
+export const OPENING = `${OPENING_BRIEF} for your browser to allow the microphone`
+export const WRITING = 'Writing it down…'
+export const STOP_LISTENING = 'Stop listening'
+export const STOP_AGENT = 'Stop the agent'
+export const GO_ON = 'Go on'
+export const CLOSE = 'Close'
+export const WORKING = 'Working'
+export const NOT_NOW = 'Not now'
+/** The sign's head after a fault ended listening. */
+export const MIC_OFF = 'The microphone is off'
+export const MIC_OFF_BRIEF = 'Mic off'
+/** Beside the sign's button: the way to turn it off with no pointer. */
+export const SAY_STOP = 'or say “stop listening”'
+/** Beside the sign's button "How the app hears…": the way to it with no pointer, by the key of the list of commands. */
+export function orInTheList(chord: string | undefined): string {
+  return chord === undefined ? '' : `or press ${chord} and type “how the app hears”`
+}
+/** The microphone button's help card: it names the way to the choice of when a message goes, which has no button while Whisper answers. */
+export function micHelp(way: SendWay): string {
+  return `Talk to the agent: what you say is written here and sent ${SENT_WHEN[way]}. Press again, or say “stop listening”, to turn the microphone off. To choose when it is sent, find “${HEARING_TITLE}” in the list of commands.`
+}
+
+/** Under the message box while the microphone is on. */
+export const LISTENING_HINT = {
+  pause: 'Listening. Say “scratch that” or “stop listening”.',
+  say: 'Listening. Say “send it”, “scratch that” or “stop listening”.',
+} as const
+/** In the sign while heard words wait for "send it": nothing goes by itself. */
+export const SAY_SEND_IT = 'Say “send it” to send.'
+/** The sign's button where a room is too loud to hear a pause: it turns the row "Send". */
+export const SEND_ONLY_ON_SAY = 'Send only when I say “send it”'
+
+/** While no pause comes, on a line of the sign's own until one does. */
+export const NO_PAUSE: Record<NoPause, string> = {
+  cut: 'Still listening: writing down the first part.',
+  'too-loud': 'Too loud to hear a pause.',
+}
+export const DIALOG_OPEN = 'A dialog is open: not sent.'
+export const DRAWING_CHANGED = 'The drawing changed: say it again.'
+export const AGENT_WORKING = 'The agent is working: your words wait.'
+/** The sign's head when the page was hidden and the browser did not let the microphone go on by itself. */
+export const PAUSED_BRIEF = 'Paused'
+export const PAUSED = `${PAUSED_BRIEF}: press the microphone to go on`
+export const NOTHING_TO_SEND = 'Nothing to send.'
+export const SCRATCHED = 'taken out of the message.'
+export const NOTHING_TO_SCRATCH = 'nothing heard to take out.'
+
+/** Why words that waited for the agent are not sent by themselves, by how its turn ended. */
+export const NOT_SENT_AFTER = {
+  asked: 'The agent asked something: say “send it” or “scratch that”.',
+  failed: 'The agent could not finish: say “send it” or “scratch that”.',
+  stopped: 'The agent was stopped: say “send it” or “scratch that”.',
+} as const
+
+/** The sign's line for a spoken turn that the person stopped. */
+export const AGENT_STOPPED = 'The agent was stopped.'
+/** While a heard message is held. */
+export const HOLDING = 'Sends in a moment.'
+/** After the words in the short sign's one line, once they have gone to the agent. */
+export const SENT = 'Sent'
+
+/** What the sign says of a stretch that was never written down; nothing of one that was too short to be speech. */
+export const DROPPED: Record<Dropped, string | null> = {
+  'too-short': null,
+  'too-many': 'Too much at once: say it again.',
+  refused: 'That could not be written down: say it again.',
+}
+
+/** What the sign says when one of the app's own words could not run and its command gives no reason. */
+export const CANNOT: Partial<Record<SpokenAct, string>> = {
+  undo: 'Nothing to undo.',
+  redo: 'Nothing to redo.',
+}
+
+/**
+ * How the chat's line of a diagram the agent made begins (server/agent/activity.ts writes it; the page cannot
+ * read the server's file), and what the sign says of it where the server named no diagram to bring onto the
+ * stage: it is made in the workspace and not shown.
+ */
+export const MADE_A_DIAGRAM = 'Created the diagram '
+export function madeNotShown(line: string): string {
+  return `${line}. Open it from the list of diagrams.`
+}
+/** The diagram a spoken turn made has come onto the stage: it has a chat of its own, so the talk starts fresh there. */
+export function nowOn(name: string): string {
+  return `Now on “${name}”: a new chat.`
+}
+
+/** "Heard “undo”: Undo": one of the app's own words, and what became of it. */
+export function heardSays(phrase: string, became: string): string {
+  return `Heard “${phrase}”: ${became}`
+}
+
+/** A turn's answer as the sign carries it: its first line, cut with "…" where there is more. */
+export function oneLine(text: string): string {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  if (lines.length === 0) return ''
+  return lines.length > 1 ? `${lines[0]} …` : lines[0]
+}
+
+/**
+ * Where the sound goes with Whisper through the app's server, by where the server says its Whisper program
+ * stands. Each ends "Superglass keeps none of it.": the app does not speak for a program it does not run.
+ */
+export function soundGoesWords(about: HearingAbout): string {
+  const kept = `${NAME.display} keeps none of it.`
+  if (about.where === 'this machine') return `The sound goes to Whisper on this machine; ${kept}`
+  if (about.where === 'the server') return `The sound goes to the server that serves this app; ${kept}`
+  return `The sound is passed by this app's server to ${about.host}; ${kept}`
+}
+
+/** The one sentence before the browser's own question. */
+export function beforeTheQuestion(about: HearingAbout): string {
+  return `Your browser will ask to use the microphone. ${NAME.display} listens only while its sign is on the page. ${soundGoesWords(about)}`
+}
+
+/** Why nothing can be heard, one sentence each. */
+export const FAULT: Record<HearingFault, string> = {
+  'not-available-here': 'This browser gives a page no microphone it can read. Chrome, Edge, Safari and Firefox on a Mac do.',
+  'no-secure-address': 'A browser gives the microphone only to a page on a secure address: https, localhost or 127.0.0.1. This page is on neither.',
+  'no-leave': 'The browser did not allow the microphone. Allow it for this page in the browser’s own settings for the site (the mark beside the address), then press the microphone again.',
+  'no-microphone': 'The browser found no microphone on this machine.',
+  'nothing-answers': 'Nothing can hear yet: no Whisper program answers this app’s server.',
+  failed: 'The microphone could not be read.',
+}
+
+/** Why there is no message box to talk into: the Agent tab's states, in the tab's own words. */
+export const NO_BOX = {
+  unavailable: 'The agent chat is not available on this server yet',
+  localOnly: 'This diagram lives only in this browser',
+  practice: 'This is a tutorial’s practice drawing',
+} as const

@@ -1,0 +1,12 @@
+{
+  "name": "Rules and steering",
+  "label": "Rules",
+  "hint": "Standing instructions the agent always follows",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffe58a" },
+  "size": { "width": 124, "depth": 60 },
+  "words": "instructions guidelines",
+  "run": { "takes": 0.1 },
+  "order": 1260
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Kiro web session",
+  "hint": "A Kiro agent session running in the browser",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#b48cff" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 750
+}

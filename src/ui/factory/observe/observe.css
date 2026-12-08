@@ -1,0 +1,156 @@
+/*
+ * The Observe view's card on the stage (docs/design/ai-factory-spec.md, 11.6) and its buttons on the playback
+ * bar. The card's frame (its place, its border, its 360 px) is the shell's `.factory-card`; these are the lines
+ * inside it, all four at every window size (11.2 draws them at 1280 × 720), and one more for a piece of work
+ * while the run is compared with another. Tokens only.
+ */
+
+/* ------------------------------------------------------------------ the card */
+
+/*
+ * One width, whatever the lines say: the shell's frame is as wide as what is in it, and the stage is framed
+ * beside the card, so a card that grew and shrank with its text at every moment moved the drawing with it
+ * (11.6: picking a row never moves the camera). The frame's own 360 px, less its padding and its border.
+ */
+.observe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: calc(360px - 2 * var(--sp-3) - 2px);
+  max-width: 100%;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.observe-card__head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  /* The small buttons are as tall as two lines of text would be: keep the head as tall as a line with them or without. */
+  min-height: var(--control-h-sm);
+}
+
+.observe-card__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.observe-card__head > .observe-card__title {
+  padding: 0 var(--sp-1);
+}
+
+.observe-card__head > .observe-card__title:first-child {
+  padding-left: 0;
+}
+
+.observe-card__line {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A line that can be a long sentence ("In line at Approval inside Deploy pipeline for 5.1 h, nothing ahead of
+ * it"): it runs on to a second line, as 11.6 draws where a piece of work is, and is cut only after that. Its
+ * tooltip has the whole of it.
+ */
+.observe-card__line--long {
+  display: -webkit-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.observe-card__kbd {
+  margin-left: var(--sp-2);
+  vertical-align: baseline;
+}
+
+/* The fourth line of a piece of work: the strip of its time so far, and the share of it spent working. */
+.observe-card__time {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.observe-card__strip {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 96px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bg-inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.observe-card__stretch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  min-width: 1px;
+  /* The colour of the kind of work in hand, as the dock's bars have it. */
+  --ink: var(--observe-kind, var(--accent));
+}
+
+/* Worked on: solid. With a call out: the same colour, lighter. */
+.observe-card__stretch[data-kind='work'] {
+  background: var(--ink);
+}
+
+.observe-card__stretch[data-kind='out'] {
+  background: var(--ink);
+  opacity: 0.45;
+}
+
+/* In line: hatched, on a tint. */
+.observe-card__stretch[data-kind='wait'] {
+  background:
+    repeating-linear-gradient(135deg, var(--ink) 0 1.5px, transparent 1.5px 4px),
+    color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* Held: a dotted outline. */
+.observe-card__stretch[data-kind='hold'] {
+  border: 1px dotted var(--ink);
+}
+
+.observe-card__share {
+  flex: none;
+}
+
+@media (forced-colors: active) {
+  .observe-card__stretch {
+    --ink: CanvasText;
+  }
+
+  .observe-card__stretch[data-kind='work'],
+  .observe-card__stretch[data-kind='out'] {
+    border: 1px solid CanvasText;
+    background: none;
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------- the buttons on the playback bar */
+
+/* Highlight: its icon is in the accent colour while a look is on. */
+.observe-extras__look--on > .k-icon {
+  color: var(--accent);
+}

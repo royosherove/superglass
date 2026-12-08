@@ -1,0 +1,12 @@
+{
+  "name": "Webhook",
+  "hint": "Another system calls a URL and the run starts",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffb627" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "http callback",
+  "run": { "makes": "event" },
+  "order": 500
+}

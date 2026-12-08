@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 80" data-height="22">
+  <path d="M77 35.5L102 35.5L102 44.5L97.5 44.5L95 49L92.5 44.5L90 49L87.5 44.5L85 48L82.5 44.5L77 44.5Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M97 40A13.5 13.5 0 1 1 124 40A13.5 13.5 0 1 1 97 40ZM105.5 40A5 5 0 1 0 115.5 40A5 5 0 1 0 105.5 40Z" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <rect x="3" y="3" width="62" height="74" rx="8" fill="#6fd3e6" stroke="#407a85" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M9.5 10.5A1 1 0 1 1 11.5 10.5A1 1 0 1 1 9.5 10.5ZM56.5 10.5A1 1 0 1 1 58.5 10.5A1 1 0 1 1 56.5 10.5ZM9.5 69.5A1 1 0 1 1 11.5 69.5A1 1 0 1 1 9.5 69.5ZM56.5 69.5A1 1 0 1 1 58.5 69.5A1 1 0 1 1 56.5 69.5Z" fill="none" stroke="#407a85" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="25" r="7" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <circle cx="44" cy="25" r="7" fill="#b4424a" stroke="#852a2d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <rect x="14" y="47" width="40" height="16" rx="3" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M20.5 55L47.5 55" fill="none" stroke="#16181d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="63" y="22" width="11" height="36" rx="3" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <rect x="72" y="28" width="9" height="24" rx="2" fill="#dfe5ee" stroke="#81858a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+</svg>

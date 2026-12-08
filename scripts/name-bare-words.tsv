@@ -1,0 +1,98 @@
+cli/bin.js	the command	// The `superglass` command (t
+cli/commands/factory.ts	the command	e flags of "superglass
+cli/errors.ts	the command	* How the `superglass` command en
+cli/host/installed.ts	the command	** Whether `superglass` typed in a
+cli/host/installed.ts	the command	ad. A bare `superglass` is on the
+cli/host/installed.ts	the command	folder by `superglass` where `npm
+cli/main.ts	the command	* The `superglass` command, a
+cli/main.ts	the command	n.js` (the `superglass`
+cli/paths.ts	kept: the skill's folder	'skills', 'arch3d')
+cli/release/plan.ts	the command	heir text: `superglass`, and `supe
+cli/run.ts	the command	* The `superglass` command: f
+cli/skill.ts	kept: the skill's folder	der to put `arch3d/` into, or
+cli/skill.ts	kept: the skill's folder	to, or the `arch3d` folder its
+cli/skill.ts	kept: the skill's name	ILL_NAME = 'arch3d'
+cli/skill.ts	kept: the skill's name	LL.md named arch3d), so it is
+cli/skillFiles.ts	kept: the skill's name	ame:\s*["']?arch3d["']?\s*$/m.
+cli/skillFiles.ts	kept: the skill's name	lls itself `arch3d`: something
+cli/vocabulary.ts	kept: a format id or mark	a kind: { "arch3d": "shape/1"
+docs/ARCHITECTURE.md	the command	.js` | the `superglass` bin: runs
+docs/ARCHITECTURE.md	the command	cli/`: the `superglass` command (n
+docs/ARCHITECTURE.md	the command	ctory. The `superglass` command, t
+docs/ARCHITECTURE.md	the command	under it, `superglass` where `npm
+docs/README.md	the command	.md) | The `superglass` command: e
+docs/agent.md	kept: an agent's profile	ive --agent arch3d …` with an
+docs/agent.md	kept: the MCP server's key	ervers": { "arch3d": … } }` ·
+docs/api.md	kept: a format id or mark	"format": "arch3d", "version"
+docs/api.md	kept: a format id or mark	"parts": { "arch3d": "shape/1"
+docs/api.md	kept: the MCP server's key	ervers": { "arch3d": { "comman
+docs/api.md	kept: the health's name	e, "name": "arch3d", "api": 1,
+docs/api.md	the command	- **[The `superglass` command](c
+docs/api.md	the command	lease: its `superglass` launcher).
+docs/changelog.md	the command	line: the `superglass` command. S
+docs/cli.md	kept: a format id or mark	"parts": { "arch3d": "shape/1"
+docs/cli.md	kept: the skill's name	.md` named `arch3d`) is never
+docs/cli.md	the command	# The `superglass` command
+docs/cli.md	the command	install | `superglass …` |
+docs/design-document.md	the command	here is no `superglass document`,
+docs/live-aws/recorded-request.json	kept: a format id or mark	"arch3d": {
+docs/live-aws/recorded-request.md	kept: a format id or mark	nd the key `arch3d` beside `re
+docs/mcp.md	kept: the MCP server's key	"arch3d": {
+docs/mcp.md	the command	ss and the `superglass` command fi
+docs/running.md	the command	d is typed `superglass …` after `n
+docs/running.md	the command	launchers `superglass` and `super
+docs/running.md	the command	named `superglass`, and nothi
+docs/traces.md	kept: a format id or mark	| `format: 'arch3d'` | A diagr
+mcp/server.ts	kept: a format id or mark	"parts": { "arch3d": "shape/1"
+mcp/server.ts	kept: a format id or mark	concept: { "arch3d": "shape/1"
+mcp/server.ts	kept: a name in the temporary folder	(tmpdir(), 'arch3d')
+mcp/server.ts	kept: the MCP server's key	er({ name: 'arch3d', title: NA
+server/agent/context.ts	kept: the MCP server's key	MCP server "arch3d"). You have
+server/agent/harnesses.ts	kept: an agent's profile	'--agent', 'arch3d', `--trust-
+server/agent/harnesses.ts	kept: an agent's profile	name: 'arch3d',
+server/agent/harnesses.ts	kept: the MCP server's key	er-names', 'arch3d', '-p', '{p
+server/agent/harnesses.ts	kept: the MCP server's key	ervers": { "arch3d": … } }`.
+server/agent/harnesses.ts	kept: the MCP server's key	pServers: { arch3d: MCP_SERVER
+server/agent/harnesses.ts	kept: the MCP server's key	pServers: { arch3d: { ...MCP_S
+server/agent/index.ts	kept: the MCP server's key	servers = { arch3d: { ...(fill
+server/agent/streams.ts	kept: the MCP server's key	const arch3d = servers.f
+server/agent/streams.ts	kept: the MCP server's key	if (arch3d && arch3d.s
+server/agent/streams.ts	kept: the MCP server's key	r.name === 'arch3d')
+server/app.ts	kept: the health's name	rue, name: 'arch3d', api: API_
+server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
+skills/arch3d/SKILL.md	kept: the MCP server's key	ervers": { "arch3d": { "comman
+skills/arch3d/SKILL.md	kept: the skill's name	name: arch3d
+skills/arch3d/SKILL.md	the command	2. **The `superglass` command**
+skills/arch3d/SKILL.md	the command	If `superglass` is not on
+skills/arch3d/SKILL.md	the command	t as `node <superglass folder>/cli
+skills/arch3d/reference.md	kept: a format id or mark	{ "arch3d": "shape/1"
+skills/arch3d/reference.md	kept: the MCP server's key	"arch3d": { "comman
+skills/arch3d/reference.md	the command	command.** `superglass` when it is
+skills/arch3d/reference.md	the command	wise `node <superglass folder>/cli
+src/api/connect.ts	kept: the MCP server's key	pServers: { arch3d: { command:
+src/api/connect.ts	kept: the MCP server's key	ude mcp add arch3d --', comman
+src/api/ops.ts	kept: a format id or mark	s parts: { "arch3d": "shape/1"
+src/aws/fixture/agentcoreGateway.ts	kept: a format id or mark	pOf(spans), arch3d: resolved }
+src/aws/live/asEvents.ts	kept: a format id or mark	ceSpans' | 'arch3d'>
+src/aws/live/asEvents.ts	kept: a format id or mark	ourceSpans, arch3d }: Recordin
+src/aws/live/asEvents.ts	kept: a format id or mark	rdedRequest.arch3d
+src/commands/fragment.ts	kept: a format id or mark	arch3d: FRAGMENT_M
+src/commands/fragment.ts	kept: a format id or mark	format: 'arch3d',
+src/commands/fragment.ts	kept: a format id or mark	lue of the `arch3d` property t
+src/extend/format.ts	kept: a format id or mark	'person' | 'arch3d'
+src/model/defaults.ts	kept: a format id or mark	format: 'arch3d',
+src/model/types.ts	kept: a format id or mark	format: 'arch3d'
+src/model/validate.ts	kept: a format id or mark	T_FORMAT = 'arch3d'
+src/patterns/reference.ts	kept: a format id or mark	not begin {"arch3d": "${MARK}"
+src/patterns/reference.ts	kept: a format id or mark	trusted: `{"arch3d":"reference
+src/persistence/pictures.ts	kept: the browser's database	DATABASE = 'arch3d'
+src/sim/simStore.ts	kept: window.arch3d	= { ...host.arch3d, flow: flow
+src/sim/simStore.ts	kept: window.arch3d	host.arch3d = { ...host
+src/sim/simStore.ts	kept: window.arch3d	nknown as { arch3d?: Record<st
+src/solid/parts.ts	kept: a format id or mark	*   { "arch3d": "shape/1"
+src/solid/parts.ts	kept: a format id or mark	=== '' ? { arch3d: 'shape/1',
+src/solid/parts.ts	kept: a format id or mark	arch3d: 'shape/1'
+src/solid/parts.ts	kept: a format id or mark	parts } : { arch3d: 'shape/1',
+src/solid/words.ts	kept: a format id or mark	NG_MARK = '"arch3d" must be "s
+src/solid/words.ts	kept: a format id or mark	arts are { "arch3d": "shape/1"
+src/solid/words.ts	kept: a format id or mark	rm. It has "arch3d", "name", "

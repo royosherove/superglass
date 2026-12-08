@@ -1,0 +1,9 @@
+{
+  "name": "Boundary",
+  "hint": "A network, account, team or bounded context",
+  "group": "Architecture",
+  "kind": "zone",
+  "words": "zone group vpc network account team context region",
+  "run": { "role": "none" },
+  "order": 2130
+}

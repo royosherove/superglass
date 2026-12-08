@@ -1,0 +1,10 @@
+{
+  "name": "Strands Evals",
+  "hint": "Evaluators, detectors, red teaming and simulators that check an agent before it ships",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#c5efe6" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.5 },
+  "order": 1720
+}

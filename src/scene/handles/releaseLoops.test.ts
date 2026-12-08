@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+import type { ThreeEvent } from '@react-three/fiber'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getRoutes } from '../../geometry/routing'
+import type { ArchDocument, ID, Vec2 } from '../../model/types'
+import { agentPlatform } from '../../samples/factory/agentPlatform'
+import { kitchen, tiny } from '../../samples/testing'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { loopsOf } from '../../ui/connectors/handling/loops'
+import { bendsBesideMoved, movedEndSays, movedShapeSays } from './bendRemoval'
+import { cancelHandleDrag } from './drag'
+import { startEndDrag } from './edgeDrags'
+import { useHandleState } from './handleStore'
+import { startAxisMove, startPlaneMove } from './nodeDrags'
+import { planOf } from './waypointMath'
+
+/**
+ * Rule D where a drag of a HANDLE ends: a shape moved by the 3D gizmo's arrows or its square,
+ * and an end of a connector dragged to another shape, give back the bend points that would leave the line
+ * looping back on itself, in the drag's own undo step, with one toast. And of a moved shape's connector the
+ * bend point beside the shape goes, not one far down the line. A moved END takes the short way:
+ * the bend point its line would run out to and come back from is given back at any width.
+ *
+ * The scene is a stand-in camera that looks straight down with one pixel per world unit: a pointer at client
+ * (x, y) is over the plan's point (x, z = y).
+ */
+vi.mock('../bridge', () => ({
+  bridge: { camera: null, root: null, store: null, pointer: { clientX: 0, clientY: 0, overStage: false } },
+  pointerRay: (x: number, y: number) => ({ origin: { x, y: 5000, z: y }, direction: { x: 0, y: -1, z: 0 } }),
+  screenToPlane: (x: number, y: number, planeY: number) => ({ x, y: planeY, z: y }),
+  screenToVertical: () => null,
+  worldToScreen: (p: { x: number; z: number }) => ({ x: p.x, y: p.z, behind: false }),
+  invalidate: () => {},
+}))
+vi.mock('../interaction', () => ({ interaction: { claimPointer: vi.fn() } }))
+
+function press(x: number, y: number): ThreeEvent<PointerEvent> {
+  const native = new PointerEvent('pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y })
+  return { clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', ctrlKey: false, nativeEvent: native, stopPropagation: () => {} } as unknown as ThreeEvent<PointerEvent>
+}
+
+function fire(type: 'pointermove' | 'pointerup', x: number, y: number): void {
+  window.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, pointerId: 1, clientX: x, clientY: y }))
+}
+
+const doc = (): ArchDocument => useDoc.getState().doc
+const bends = (id: ID = 'e_ab'): Vec2[] | undefined => doc().edges[id].waypoints
+const past = (): number => useDoc.getState().past.length
+const toasts = (): string[] => useUI.getState().toasts.map((t) => t.message)
+
+/** Client > Route of `tiny` with its one leg slid `by` units down: two bend points, five square legs, no loop. */
+function slidTiny(by: number): ArchDocument {
+  const next: ArchDocument = JSON.parse(JSON.stringify(tiny()))
+  next.edges.e_ab.waypoints = [{ x: -98.75, z: by }, { x: -56.25, z: by }]
+  return next
+}
+
+function open(document: ArchDocument): void {
+  cancelHandleDrag()
+  useDoc.getState().setDocument(document)
+  useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, viewMode: '3d', gesture: null, toasts: [] })
+  useHandleState.setState({ hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, givenBack: null })
+}
+
+beforeEach(() => open(slidTiny(40)))
+
+describe('a shape moved by the 3D gizmo asks rule D at its release', () => {
+  /** Client stands at (-200, 0): the gizmo is pressed there and pulled `dx` units toward Route. */
+  const cases: Array<[string, () => void]> = [
+    ["the arrow along x", () => startAxisMove(press(-200, 0), ['n_a'], { x: -200, y: 0, z: 0 }, 'x', 'ew-resize')],
+    ['the square between the arrows', () => startPlaneMove(press(-200, 0), ['n_a'], { x: -200, y: 0, z: 0 })],
+  ]
+  for (const [name, start] of cases) {
+    it(`${name}: Client moved 80 toward Route after a slide gives the bend points back, with the toast, in one undo step`, () => {
+      const before = doc()
+      expect(loopsOf(before, 'e_ab')).toBe(0)
+      start()
+      fire('pointermove', -160, 0)
+      fire('pointermove', -120, 0)
+      // While the shape is in hand the bend points stay, and the line loops: this is what was left before.
+      expect(doc().nodes.n_a.position.x).toBe(-120)
+      expect(bends()).toHaveLength(2)
+      expect(loopsOf(doc(), 'e_ab')).toBeGreaterThan(0)
+      fire('pointerup', -120, 0)
+      expect(doc().nodes.n_a.position).toMatchObject({ x: -120, z: 0 })
+      expect(loopsOf(doc(), 'e_ab')).toBe(0)
+      const gone = 2 - (bends()?.length ?? 0)
+      expect(gone).toBeGreaterThan(0)
+      expect(toasts()).toEqual([movedShapeSays(gone)])
+      expect(past()).toBe(1)
+      useDoc.getState().undo()
+      expect(doc()).toEqual(before)
+    })
+  }
+
+  it('a move that leaves no loop gives nothing back and says nothing', () => {
+    startAxisMove(press(-200, 0), ['n_a'], { x: -200, y: 0, z: 0 }, 'x', 'ew-resize')
+    fire('pointermove', -220, 0)
+    fire('pointermove', -240, 0)
+    fire('pointerup', -240, 0)
+    expect(doc().nodes.n_a.position.x).toBe(-240)
+    expect(bends()).toEqual([{ x: -98.75, z: 40 }, { x: -56.25, z: 40 }])
+    expect(toasts()).toEqual([])
+    expect(past()).toBe(1)
+  })
+
+  it('both shapes of a bent connector moved together: its bend points move along, and none is given back', () => {
+    startAxisMove(press(-200, 0), ['n_a', 'n_b'], { x: -200, y: 0, z: 0 }, 'x', 'ew-resize')
+    fire('pointermove', -160, 0)
+    fire('pointermove', -120, 0)
+    fire('pointerup', -120, 0)
+    expect(bends()).toEqual([{ x: -18.75, z: 40 }, { x: 23.75, z: 40 }])
+    expect(toasts()).toEqual([])
+  })
+})
+
+describe("an end's drag asks rule D where the end is held, and says so at its release", () => {
+  it('the source end dropped on the third shape after a slide: the bend point that would make the line loop goes, and the toast says so', () => {
+    // Slid 60: with the end on Database the line runs under the shapes to the leg and back up beside itself.
+    open(slidTiny(60))
+    const before = doc()
+    const from = getRoutes(before).get('e_ab')!.points[0]
+    expect(startEndDrag(press(from.x, from.z), 'e_ab', 'source')).toBe(true)
+    fire('pointermove', 100, 0)
+    fire('pointermove', 280, 0)
+    // In hand the connector is drawn as it will land: on Database, without the bend point that would make it
+    // loop, and nothing is said yet.
+    expect(doc().edges.e_ab.source.nodeId).toBe('n_c')
+    expect(loopsOf(doc(), 'e_ab')).toBe(0)
+    expect(bends()?.length ?? 0).toBeLessThan(2)
+    expect(toasts()).toEqual([])
+    // Carried on over nothing, the document has it as it was, every bend point with it; and back on Database, as before.
+    fire('pointermove', 280, 300)
+    expect(doc()).toEqual(before)
+    fire('pointermove', 280, 0)
+    expect(loopsOf(doc(), 'e_ab')).toBe(0)
+    fire('pointerup', 280, 0)
+    expect(doc().edges.e_ab.source).toMatchObject({ nodeId: 'n_c', side: 'auto' })
+    expect(loopsOf(doc(), 'e_ab')).toBe(0)
+    const gone = 2 - (bends()?.length ?? 0)
+    expect(gone).toBeGreaterThan(0)
+    expect(toasts()).toEqual([movedEndSays(gone)])
+    expect(past()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toEqual(before)
+  })
+
+  it('an end moved behind its bend points takes the short way: the bend points its line would run out to and back from are given back, however wide that turn, and the toast says so', () => {
+    const before = doc()
+    const from = getRoutes(before).get('e_ab')!.points[0]
+    startEndDrag(press(from.x, from.z), 'e_ab', 'source')
+    fire('pointermove', 100, 0)
+    fire('pointermove', 280, 0)
+    fire('pointerup', 280, 0)
+    expect(doc().edges.e_ab.source.nodeId).toBe('n_c')
+    // Slid 40, the line from Database ran out to the leg and back 42.5 units apart: no loop by rule D's count
+    // of a stub, and a turn back all the same for an end that was moved.
+    expect(loopsOf(doc(), 'e_ab')).toBe(0)
+    const gone = 2 - (bends()?.length ?? 0)
+    expect(gone).toBeGreaterThan(0)
+    expect(toasts()).toEqual([movedEndSays(gone)])
+    expect(past()).toBe(1)
+    useDoc.getState().undo()
+    expect(doc()).toEqual(before)
+  })
+
+  describe("the look's own case: the kitchen's bent connector, its end at the pipe moved behind its bend points", () => {
+    /** The elbowed connector with its long piece dragged 45 px down: two bend points, the far one beside the pipe. */
+    const NEAR: Vec2 = { x: -400, z: 160 }
+    const FAR: Vec2 = { x: 77, z: 160 }
+
+    it.each([
+      ['west', 'w', -250],
+      ['east', 'e', -150],
+    ] as const)('held on the %s side of the sticky note the far bend point is away already; let go, the toast says so, and one undo gives it back', (_name, side, x) => {
+      const bent = kitchen()
+      bent.edges.e_7.waypoints = [{ ...NEAR }, { ...FAR }]
+      open(bent)
+      const before = doc()
+      const line = getRoutes(before).get('e_7')!.points
+      startEndDrag(press(line[line.length - 1].x, line[line.length - 1].z), 'e_7', 'target')
+      fire('pointermove', -100, 120)
+      fire('pointermove', x, 230)
+      // Held there the line is drawn as it will land: it no longer runs past the note to the far bend point and back.
+      expect(doc().edges.e_7.target).toMatchObject({ nodeId: 'n_note', side })
+      expect(bends('e_7')).toEqual([NEAR])
+      expect(toasts()).toEqual([])
+      fire('pointerup', x, 230)
+      expect(bends('e_7')).toEqual([NEAR])
+      expect(toasts()).toEqual([movedEndSays(1)])
+      expect(past()).toBe(1)
+      useDoc.getState().undo()
+      expect(doc()).toEqual(before)
+    })
+  })
+
+  it('a hump drawn by hand before the drag is kept where the end moves on past it: both its bend points stay and nothing is said', () => {
+    // The leg slid 40 units up: the line rises to it and comes down again 42.5 units on, past its two bend points.
+    open(slidTiny(-40))
+    const before = doc()
+    const line = getRoutes(before).get('e_ab')!.points
+    startEndDrag(press(line[line.length - 1].x, line[line.length - 1].z), 'e_ab', 'target')
+    fire('pointermove', 150, -90)
+    fire('pointermove', 280, 0)
+    // On Database the line still rises at the hump's first corner and runs on the way it ran: the turn it had.
+    expect(doc().edges.e_ab.target.nodeId).toBe('n_c')
+    expect(bends()).toEqual(before.edges.e_ab.waypoints)
+    fire('pointerup', 280, 0)
+    expect(bends()).toEqual(before.edges.e_ab.waypoints)
+    expect(toasts()).toEqual([])
+    expect(past()).toBe(1)
+  })
+
+  it('a line that looped before the drag keeps what it had', () => {
+    // A hairpin a person left: the second corner of a slid leg alone.
+    const start = slidTiny(40)
+    start.edges.e_ab.waypoints = [{ x: -56.25, z: 40 }]
+    open(start)
+    const had = loopsOf(doc(), 'e_ab')
+    expect(had).toBeGreaterThan(0)
+    const to = getRoutes(doc()).get('e_bc')!.points[0]
+    const from = getRoutes(doc()).get('e_ab')!.points
+    startEndDrag(press(from[from.length - 1].x, from[from.length - 1].z), 'e_ab', 'target')
+    fire('pointermove', to.x + 60, 0)
+    fire('pointermove', 280, 0)
+    fire('pointerup', 280, 0)
+    expect(doc().edges.e_ab.target.nodeId).toBe('n_c')
+    expect(loopsOf(doc(), 'e_ab')).toBeLessThanOrEqual(had)
+    expect(toasts()).toEqual([])
+  })
+})
+
+describe('of a moved shape the bend point beside it goes, not one far down the line', () => {
+  const far = (at: Vec2, shape: Vec2): number => Math.hypot(at.x - shape.x, at.z - shape.z)
+
+  it("the reference's Kill switch moved 60 down: the corner beside it is given back and the hand-made route stays", () => {
+    const base = agentPlatform()
+    const id = 'e_kill_switch_to_lead_runtime'
+    const shape = base.nodes.n_kill_switch
+    const had = base.edges[id].waypoints!
+    expect(had).toEqual([{ x: 840, z: -1040 }, { x: 840, z: -290 }, { x: -840, z: -290 }])
+    const moved: ArchDocument = JSON.parse(JSON.stringify(base))
+    moved.nodes.n_kill_switch.position.z += 60
+    expect(loopsOf(moved, id)).toBe(1)
+    const { left, gone } = bendsBesideMoved(moved, new Map([['n_kill_switch', { x: shape.position.x, z: shape.position.z }]]))
+    expect(gone).toBe(1)
+    // The one that went stood 120 units from the shape; before, the one 700 units away went and this one stayed.
+    expect(left.get(id)).toEqual([{ x: 840, z: -290 }, { x: -840, z: -290 }])
+    expect(far(had[0], shape.position)).toBeLessThan(130)
+    const after: ArchDocument = { ...moved, edges: { ...moved.edges, [id]: { ...moved.edges[id], waypoints: left.get(id) } } }
+    expect(loopsOf(after, id)).toBe(0)
+    // It still runs down the right and along the bottom, as it was drawn.
+    const corners = planOf(getRoutes(after).get(id)!.points).corners
+    expect(corners.some((c) => Math.abs(c.x - 840) < 1 && Math.abs(c.z + 290) < 1)).toBe(true)
+    expect(corners.every((c) => c.z > -1041)).toBe(true)
+  })
+})

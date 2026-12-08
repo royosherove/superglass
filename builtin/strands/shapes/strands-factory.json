@@ -1,0 +1,10 @@
+{
+  "name": "Strands Factory",
+  "hint": "An open source software factory built on Strands: its agents turn issues into tested pull requests",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#0d9488" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "software factory autonomous",
+  "order": 797
+}

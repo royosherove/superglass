@@ -1,0 +1,10 @@
+{
+  "name": "Decision",
+  "hint": "Routes work one way or another",
+  "group": "Flow",
+  "kind": "diamond",
+  "style": { "fill": "#2fc55e" },
+  "sim": { "routing": "random" },
+  "words": "branch condition if choice rule",
+  "order": 1990
+}

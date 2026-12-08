@@ -1,0 +1,495 @@
+/* The side tab "Bottleneck" (ai-factory-toc.md, T3.4): "On top of:", the playbook under its five headings, the
+   other what-ifs, what is worth a look, the foot. Tokens only. */
+
+.bn-tab {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.bn-tab > * {
+  flex: none;
+}
+
+.bn-tab__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bn-tab__note,
+.bn-tab__asks,
+.bn-tab__watch {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bn-tab__count {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ "On top of:" */
+
+.bn-tab__ground-list,
+.bn-tab__five,
+.bn-tab__rows,
+.bn-tab__misfit-list,
+.bn-tab__others,
+.bn-tab__looks,
+.bn-tab__cannot-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bn-tab__ground-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.bn-tab__ground-line > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ the five */
+
+.bn-tab__five {
+  gap: var(--sp-1);
+}
+
+.bn-tab__heading-title {
+  margin: 0;
+  font: inherit;
+}
+
+.bn-tab__fold,
+.bn-tab__more {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  width: 100%;
+  min-height: var(--control-h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bn-tab__more {
+  width: auto;
+  align-items: center;
+  color: var(--text-muted);
+}
+
+.bn-tab__fold:hover,
+.bn-tab__more:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.bn-tab__fold:focus-visible,
+.bn-tab__more:focus-visible,
+.bn-tab__name:focus-visible,
+.bn-tab__number-value:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.bn-tab__mark {
+  flex: none;
+  width: 14px;
+  color: var(--text-muted);
+  transform: translateY(2px);
+}
+
+.bn-tab__heading.is-open .bn-tab__heading-name,
+.bn-tab__heading-name {
+  font-weight: 600;
+}
+
+.bn-tab__heading-note {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.bn-tab__answer {
+  margin: 0 0 0 calc(14px + var(--sp-1));
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.bn-tab__found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 2px 0 0 calc(14px + var(--sp-1));
+}
+
+.bn-tab__heading-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-1) calc(14px + var(--sp-1));
+}
+
+.bn-tab__again {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+/* Its button says what it does in whole words ("Keep this change and look for the next bottleneck"): in the tab's width it takes two lines. */
+.bn-tab__again .k-btn {
+  height: auto;
+  min-height: var(--control-h-sm);
+  max-width: 100%;
+}
+
+.bn-tab__again .k-btn__label {
+  white-space: normal;
+  text-align: left;
+}
+
+/* ------------------------------------------------------------ a thing to try */
+
+.bn-tab__rows {
+  gap: 2px;
+}
+
+.bn-tab__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px var(--sp-1) 2px var(--sp-2);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+/* The row in hand is the list's cursor: a lit row, not a radio. */
+.bn-tab__row.is-hand {
+  border-left-color: var(--accent);
+  background: var(--bg-inset);
+}
+
+.bn-tab__row.is-aside .bn-tab__name {
+  color: var(--text-faint);
+}
+
+.bn-tab__row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bn-tab__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* A row's button in a word and its menu keep their width: a name that wraps gives way, never the button's word. */
+.bn-tab__row-head > .k-btn,
+.bn-tab__row-head > .k-iconbtn {
+  flex: none;
+}
+
+/* A thing to try and its button in words ("Try", "Put this question in the chat") stand on one line where both are
+   whole there. Where they are not, the button goes under the name: the name keeps its line, and gives way only
+   where it is longer than the row. After a radio it leaves the radio's place, so that the radio stays before it.
+   The row's menu stays at the end of the name's line, as in a row with no button: it has its own room beside
+   every line of the row, so that it is never left alone on a line. */
+.bn-tab__row-head:has(> .k-btn) {
+  position: relative;
+  flex-wrap: wrap;
+  padding-right: calc(var(--control-h-sm) + var(--sp-1));
+}
+
+.bn-tab__row-head:has(> .k-btn) > .bn-tab__radio ~ .bn-tab__name {
+  max-width: calc(100% - 13px - var(--sp-1));
+}
+
+.bn-tab__row-head:has(> .k-btn) > .k-iconbtn {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.bn-tab__called {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.bn-tab__row.is-hand .bn-tab__name {
+  font-weight: 600;
+}
+
+.bn-tab__radio {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.bn-tab__agent {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.bn-tab__why {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bn-tab__result {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.bn-tab__triangle {
+  font-size: var(--text-xs);
+}
+
+.bn-tab__triangle[data-gain='more'] {
+  color: var(--ok);
+}
+
+.bn-tab__triangle[data-gain='less'] {
+  color: var(--danger);
+}
+
+.bn-tab__number {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.bn-tab__number-value {
+  min-width: 2.5em;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--line-control, var(--line));
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: default;
+}
+
+.bn-tab__act {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 2px;
+}
+
+.bn-tab__misfit {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.bn-tab__misfit-name {
+  color: var(--text-muted);
+}
+
+.bn-tab__misfit-why {
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ other what-ifs */
+
+.bn-tab__others {
+  gap: 2px;
+}
+
+.bn-tab__other {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bn-tab__other-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: var(--sp-1);
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.bn-tab__other-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bn-tab__other .bn-tab__why,
+.bn-tab__other .bn-tab__result {
+  margin-left: calc(13px + var(--sp-1));
+  color: var(--text-muted);
+}
+
+/* What the what-if on the stage holds, a line a change, each with its ×: as the lines of "On top of:". */
+.bn-tab__changes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bn-tab__change {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.bn-tab__change > .bn-tab__why {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A what-if's name while it is typed: the field stands where the name stood, after the radio's place. */
+.bn-tab__rename {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: calc(13px + var(--sp-1));
+}
+
+/* ------------------------------------------------------------ worth a look */
+
+.bn-tab__looks {
+  gap: var(--sp-1);
+}
+
+.bn-tab__look {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr);
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.bn-tab__dot {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+}
+
+.bn-tab__dot[data-level='bad'] {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.bn-tab__dot[data-level='warn'] {
+  border-color: var(--warn);
+  background: var(--warn);
+}
+
+.bn-tab__look-say {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.bn-tab__look-acts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  gap: var(--sp-1);
+}
+
+.bn-tab__look-acts:empty {
+  display: none;
+}
+
+.bn-tab__more-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* ------------------------------------------------------------ the foot */
+
+.bn-tab__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+.bn-tab__cannot-list {
+  gap: 2px;
+  padding-top: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.bn-tab__luck {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}

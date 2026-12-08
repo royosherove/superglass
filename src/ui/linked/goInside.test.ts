@@ -1,0 +1,147 @@
+import { readFileSync } from 'node:fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocument, createNode } from '../../model/defaults'
+import type { LinkAddress } from '../../model/linkAddress'
+import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
+import { openDiagramOf } from '../../scene/diagramTransition'
+import { addressesAreAskedBy } from '../../scene/linkFollower'
+import { useDoc } from '../../store/docStore'
+import { fileOf, importsOf, sourcesOf } from '../../testing/imports'
+import { goInsideByPress } from './goInside'
+
+vi.mock('../../scene/diagramTransition', () => ({ openDiagramOf: vi.fn(async () => true) }))
+
+const ADDRESS = 'https://diagrams.example/team/payments.arch3d.json'
+const asked = vi.fn<(address: LinkAddress) => void>()
+
+/** A drawing with a Diagram shape linked as given, the same shape with a diagram inside it, and a plain shape. */
+function show(linkedDiagram?: string): void {
+  const doc = createDocument()
+  const layerId = doc.layers[0].id
+  doc.nodes.sheet = { ...createNode({ layerId, id: 'sheet', concept: LINKED_DIAGRAM_CONCEPT }), ...(linkedDiagram === undefined ? {} : { linkedDiagram }) }
+  doc.nodes.holds = { ...createNode({ layerId, id: 'holds', concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: ADDRESS, explodesTo: 'd_inside' }
+  doc.nodes.plain = createNode({ layerId, id: 'plain' })
+  useDoc.getState().setDocument(doc)
+}
+
+beforeEach(() => {
+  asked.mockClear()
+  vi.mocked(openDiagramOf).mockClear()
+  addressesAreAskedBy(asked)
+})
+
+describe('a person’s own press to go inside a shape', () => {
+  it('asks about the address of a Diagram shape that links to the web, and goes nowhere', async () => {
+    show(ADDRESS)
+    expect(await goInsideByPress('sheet')).toBe(false)
+    expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }]])
+    expect(openDiagramOf).not.toHaveBeenCalled()
+  })
+
+  it('asks whatever the handler says of making a diagram inside', async () => {
+    show(ADDRESS)
+    await goInsideByPress('sheet', { create: false })
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(openDiagramOf).not.toHaveBeenCalled()
+  })
+
+  it('asks about the address as it is kept, however the document spells it', async () => {
+    show('  HTTPS://Diagrams.Example/team/payments.arch3d.json#top ')
+    await goInsideByPress('sheet')
+    expect(asked.mock.calls).toEqual([[{ address: ADDRESS, host: 'diagrams.example' }]])
+  })
+
+  it.each([
+    ['a Diagram shape that links to a diagram of the workspace', 'sheet', 'payments.arch3d.json'],
+    ['a Diagram shape with no link', 'sheet', undefined],
+    ['a Diagram shape whose address is not taken', 'sheet', 'https://localhost/d.json'],
+    ['a Diagram shape whose link is no https address', 'sheet', 'http://diagrams.example/d.json'],
+    ['a Diagram shape with a diagram inside it, which opens that one', 'holds', ADDRESS],
+    ['any other shape', 'plain', ADDRESS],
+    ['a shape that is not there', 'gone', ADDRESS],
+  ])('goes on as before for %s: nobody is asked', async (_what, id, link) => {
+    show(link)
+    expect(await goInsideByPress(id)).toBe(true)
+    expect(vi.mocked(openDiagramOf).mock.calls).toEqual([[id, { fromStart: true }]])
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('hands on what the handler handed over, with the word that shows the diagram from its start view', async () => {
+    show('payments.arch3d.json')
+    await goInsideByPress('plain', { create: false })
+    expect(vi.mocked(openDiagramOf).mock.calls).toEqual([['plain', { create: false, fromStart: true }]])
+  })
+})
+
+/** A line that takes a whole module, whatever is in it: by a star, by passing all of it on, or by loading it when it runs. */
+const takesAll = (takes: string): boolean => takes === '' || takes.startsWith('*')
+
+/** The files of the app, tests apart, that take `name` from the module `from`, by its name or with the whole module. */
+function importersOf(name: string, from: string): string[] {
+  const named = new RegExp(`\\b${name}\\b`)
+  return sourcesOf('src').filter((file) => importsOf(file).some((line) => fileOf(line.from, file) === from && (named.test(line.takes) || takesAll(line.takes))))
+}
+
+describe('who hands the word that shows a diagram from its start view', () => {
+  const says = (file: string, word: RegExp): boolean => word.test(readFileSync(file, 'utf8'))
+
+  it('is this door alone: of the files that name `openDiagramOf`, the word stands in the function’s own and in the door’s', () => {
+    const named = sourcesOf('src').filter((file) => says(file, /\bopenDiagramOf\b/))
+    expect(named).toEqual(expect.arrayContaining(['src/remote/uiActions.ts', 'src/export/video.ts', 'src/factory/runStore.ts', 'src/scene/diagramWay.ts']))
+    expect(named.filter((file) => says(file, /\bfromStart\b/))).toEqual(['src/scene/diagramTransition.ts', 'src/ui/linked/goInside.ts'])
+  })
+
+  it('is handed as true by this door and by no other file of the app, whatever it calls', () => {
+    expect(sourcesOf('src').filter((file) => says(file, /\bfromStart:\s*true\b/))).toEqual(['src/ui/linked/goInside.ts'])
+  })
+})
+
+describe('who may open the question', () => {
+  it('is the seven handlers of a person’s own press and nobody else', () => {
+    expect(importersOf('goInsideByPress', 'src/ui/linked/goInside.ts')).toEqual([
+      'src/commands/defs/diagrams.ts',
+      'src/scene/interaction/controller.ts',
+      'src/scene/nodes/NodeBadge.tsx',
+      'src/ui/factory/story/recording.ts',
+      'src/ui/inside/insideMenu.ts',
+      'src/ui/inspector/quickActions.ts',
+      'src/ui/whatIs/InsideRow.tsx',
+    ])
+  })
+
+  it('is asked through the seam by that one function alone, and said once, as the commands load', () => {
+    expect(importersOf('askAboutAddress', 'src/scene/linkFollower.ts')).toEqual(['src/ui/linked/goInside.ts'])
+    expect(importersOf('addressesAreAskedBy', 'src/scene/linkFollower.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+  })
+
+  it('is answered by the one who asks the server for the kept copy first: the commands name it, and the question itself for an address a host named', () => {
+    expect(importersOf('goKept', 'src/ui/linked/kept.ts')).toEqual(['src/commands/defs/diagrams.ts', 'src/ui/linked/LinkedQuestion.tsx'])
+  })
+
+  it('is opened where no copy is kept, and by nobody else', () => {
+    expect(importersOf('askAbout', 'src/ui/linked/ask.ts')).toEqual(['src/ui/linked/kept.ts'])
+    expect(importersOf('useLinkedQuestion', 'src/ui/linked/ask.ts')).toEqual(['src/ui/linked/LinkedQuestion.tsx'])
+  })
+
+  it('is the one place that sends a request: the kept copy is asked for at the press, the download by the question alone', () => {
+    expect(importersOf('askLinked', 'src/remote/linked.ts')).toEqual(['src/ui/linked/check.ts', 'src/ui/linked/download.ts', 'src/ui/linked/kept.ts'])
+    expect(importersOf('downloadCopy', 'src/ui/linked/download.ts')).toEqual(['src/ui/linked/LinkedQuestion.tsx'])
+    expect(sourcesOf('src').filter((file) => readFileSync(file, 'utf8').includes('/api/linked'))).toEqual(['src/remote/linked.ts'])
+  })
+
+  it('has a check for changes, an update and the way back sent by one file, whose three doors the commands alone open', () => {
+    expect(importersOf('askLinkedCheck', 'src/remote/linked.ts')).toEqual(['src/ui/linked/check.ts'])
+    for (const door of ['checkByPress', 'takeUpdate', 'takePrevious']) expect(importersOf(door, 'src/ui/linked/check.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+    // A row of the shape's own menu runs the command: the menu itself names none of the three doors.
+    expect(importsOf('src/scene/overlay/contextMenu.ts').filter((line) => line.from.includes('ui/linked/check'))).toEqual([])
+  })
+
+  it('holds every way of importing: a star, a module passed on whole and a lazy import are read as taking each name', () => {
+    expect([takesAll('* as linked'), takesAll('*'), takesAll(''), takesAll('{ askAbout }')]).toEqual([true, true, true, false])
+  })
+
+  it('is not named by going into a diagram itself, which programs, films and runs call', () => {
+    const lines = importsOf('src/scene/diagramTransition.ts')
+    expect(lines.filter((line) => /askAboutAddress|addressesAreAskedBy/.test(line.takes) || line.from.includes('ui/linked'))).toEqual([])
+  })
+})

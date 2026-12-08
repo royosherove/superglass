@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import { pictureFootprint, pictureSize } from './pictureSize'
+
+/** The first 24 bytes of a PNG of this size: its signature and the head of IHDR. */
+function pngOf(width: number, height: number): Uint8Array {
+  const head = new Uint8Array(24)
+  head.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+  const view = new DataView(head.buffer)
+  view.setUint32(16, width)
+  view.setUint32(20, height)
+  return head
+}
+
+/** The bytes of plain letters. */
+const ascii = (text: string): number[] => [...text].map((letter) => letter.charCodeAt(0))
+
+describe('pictureSize: a picture’s size from its own header', () => {
+  it('reads a PNG’s width and height from its first chunk', () => {
+    expect(pictureSize(pngOf(1024, 768))).toEqual({ width: 1024, height: 768 })
+    expect(pictureSize(pngOf(70_000, 3))).toEqual({ width: 70_000, height: 3 })
+  })
+
+  it('reads a GIF’s screen, the low byte first', () => {
+    expect(pictureSize(Uint8Array.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x2c, 0x01, 0xc8, 0x00]))).toEqual({ width: 300, height: 200 })
+  })
+
+  it('finds a JPEG’s frame after the segments before it, and reads the height, then the width', () => {
+    const app0 = [0xff, 0xe0, 0x00, 0x06, 1, 2, 3, 4]
+    const tables = [0xff, 0xc4, 0x00, 0x04, 9, 9]
+    const frame = [0xff, 0xc2, 0x00, 0x11, 8, 0x02, 0x58, 0x03, 0x20, 3, 0, 0, 0]
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, ...app0, ...tables, ...frame]))).toEqual({ width: 800, height: 600 })
+  })
+
+  it('finds a JPEG’s frame after a fill byte and after markers that stand alone, and none where the picture’s own data begins first', () => {
+    const frame = [0xff, 0xc0, 0x00, 0x11, 8, 0x02, 0x58, 0x03, 0x20, 3, 0, 0, 0]
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, 0xff, ...frame]))).toEqual({ width: 800, height: 600 })
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, 0xff, 0x01, 0xff, 0xd0, ...frame]))).toEqual({ width: 800, height: 600 })
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, ...frame]))).toBeNull()
+  })
+
+  it('reads a GIF’s first frame beside its screen: a frame that is larger makes the picture that large, as a browser draws it', () => {
+    const gif = (screen: number[], ...after: number[][]): Uint8Array => Uint8Array.from([...ascii('GIF89a'), ...screen, ...after.flat()])
+    // A frame of 23,000 x 23,000 px in a screen of 1 x 1.
+    const frame = [0x2c, 0, 0, 0, 0, 0xd8, 0x59, 0xd8, 0x59, 0]
+    expect(pictureSize(gif([1, 0, 1, 0, 0, 0, 0], frame))).toEqual({ width: 23_000, height: 23_000 })
+    // The same after a table of two colours and a block of another kind: its label, its data in pieces, a piece of nought.
+    expect(pictureSize(gif([1, 0, 1, 0, 0x80, 0, 0], [1, 2, 3, 4, 5, 6], [0x21, 0xf9, 4, 0, 0, 0, 0, 0], frame))).toEqual({ width: 23_000, height: 23_000 })
+    // A frame within its screen leaves the screen's size.
+    expect(pictureSize(gif([0x2c, 0x01, 0xc8, 0x00, 0, 0, 0], [0x2c, 0, 0, 0, 0, 10, 0, 10, 0, 0]))).toEqual({ width: 300, height: 200 })
+  })
+
+  it('reads a GIF’s first frame where it is laid: one off its screen’s corner makes the picture as large as the frame’s far corner', () => {
+    // A frame of 1 x 1 px at left and top 22,999, in a screen of 1 x 1.
+    const frame = [0x2c, 0xd7, 0x59, 0xd7, 0x59, 1, 0, 1, 0, 0]
+    expect(pictureSize(Uint8Array.from([...ascii('GIF89a'), 1, 0, 1, 0, 0, 0, 0, ...frame]))).toEqual({ width: 23_000, height: 23_000 })
+  })
+
+  it('answers nothing for a GIF of more blocks before its first frame than are stepped over: a browser walks on to the frame, of whatever size', () => {
+    // A frame of 6,000 x 6,000 px in a screen of 1 x 1, after blocks of another kind.
+    const gif = (...before: number[][]): Uint8Array => Uint8Array.from([...ascii('GIF89a'), 1, 0, 1, 0, 0, 0, 0, ...before.flat(), 0x2c, 0, 0, 0, 0, 0x70, 0x17, 0x70, 0x17, 0])
+    const empty = (count: number): number[][] => new Array<number[]>(count).fill([0x21, 0xfe, 0])
+    expect(pictureSize(gif(...empty(3_999)))).toEqual({ width: 6_000, height: 6_000 })
+    expect(pictureSize(gif(...empty(4_000)))).toBeNull()
+    // Each piece of a block's data is a step: one block of 3,999 pieces is as many as are stepped over.
+    const pieces = (count: number): number[] => [0x21, 0xfe, ...new Array<number[]>(count).fill([1, 0x41]).flat(), 0]
+    expect(pictureSize(gif(pieces(3_998)))).toEqual({ width: 6_000, height: 6_000 })
+    expect(pictureSize(gif(pieces(3_999)))).toBeNull()
+  })
+
+  it('reads an animated GIF of forty frames by its first: the blocks that say how it plays stand before it, and the walk ends there', () => {
+    const plays = [0x21, 0xff, 11, ...ascii('NETSCAPE2.0'), 3, 1, 0, 0, 0]
+    const frame = [0x21, 0xf9, 4, 0, 2, 0, 0, 0, 0x2c, 0, 0, 0, 0, 0xdc, 0x05, 0xdc, 0x05, 0, 2, 2, 0x4c, 0x01, 0]
+    const gif = Uint8Array.from([...ascii('GIF89a'), 0xdc, 0x05, 0xdc, 0x05, 0x80, 0, 0, 200, 30, 30, 0, 0, 0, ...plays, ...new Array<number[]>(40).fill(frame).flat(), 0x3b])
+    expect(pictureSize(gif)).toEqual({ width: 1_500, height: 1_500 })
+  })
+
+  it('answers nothing for a JPEG with a marker that no picture has before its frame: what stands behind it is not walked as a segment', () => {
+    const frame = [0xff, 0xc0, 0x00, 0x11, 8, 0x02, 0x58, 0x03, 0x20, 3, 0, 0, 0]
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, 0xff, 0x00, 0x00, 0x04, 1, 2, ...frame]))).toBeNull()
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xbf, 0x00, 0x04, 1, 2, ...frame]))).toBeNull()
+  })
+
+  it('reads a WebP’s size from each of its three heads, and none from a head it does not know', () => {
+    const webp = (kind: string, ...after: number[]): Uint8Array => Uint8Array.from([...ascii('RIFF'), 0, 0, 0, 0, ...ascii('WEBP'), ...ascii(kind), 0, 0, 0, 0, ...after, ...new Array<number>(10).fill(0)])
+    // Lossy: three bytes of its frame, its start code, then 14 bits of width and 14 of height.
+    expect(pictureSize(webp('VP8 ', 0, 0, 0, 0x9d, 0x01, 0x2a, 0x20, 0x03, 0x58, 0x02))).toEqual({ width: 800, height: 600 })
+    // Lossless: its mark, then 14 bits of width less one and 14 of height less one.
+    expect(pictureSize(webp('VP8L', 0x2f, 0xfe, 0xbf, 0xff, 0x0f))).toEqual({ width: 16_383, height: 16_383 })
+    // Extended: four bytes of what it holds, then 24 bits of width less one and 24 of height less one.
+    expect(pictureSize(webp('VP8X', 0, 0, 0, 0, 0xfe, 0x3f, 0, 0xfe, 0x3f, 0))).toEqual({ width: 16_383, height: 16_383 })
+    expect(pictureSize(webp('ALPH', 1, 2, 3, 4))).toBeNull()
+  })
+
+  it('reads a BMP’s width and height, the low bytes first', () => {
+    expect(pictureSize(Uint8Array.from([...ascii('BM'), ...new Array<number>(16).fill(0), 0x20, 0x03, 0, 0, 0x58, 0x02, 0, 0]))).toEqual({ width: 800, height: 600 })
+  })
+
+  it('reads a BMP with the old header of 12 bytes: its width and its height are 16 bits each there', () => {
+    // After the file's head of 14 bytes: the header's own length, then 640 and 480, one plane, 24 bits.
+    expect(pictureSize(Uint8Array.from([...ascii('BM'), ...new Array<number>(12).fill(0), 12, 0, 0, 0, 0x80, 0x02, 0xe0, 0x01, 1, 0, 24, 0]))).toEqual({ width: 640, height: 480 })
+  })
+
+  it('answers nothing for a header that is cut short, a size of nothing, and a file that is no such picture', () => {
+    expect(pictureSize(pngOf(640, 480).subarray(0, 17))).toBeNull()
+    expect(pictureSize(pngOf(0, 480))).toBeNull()
+    expect(pictureSize(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 1, 2]))).toBeNull()
+    expect(pictureSize(new TextEncoder().encode('%PDF-1.7 and then some more text'))).toBeNull()
+  })
+})
+
+describe('pictureFootprint: the shape of a picture that comes by its path', () => {
+  it('keeps the picture’s proportions within 320 by 320', () => {
+    expect(pictureFootprint({ width: 2000, height: 2000 })).toEqual({ width: 320, depth: 320 })
+    expect(pictureFootprint({ width: 800, height: 400 })).toEqual({ width: 320, depth: 160 })
+    expect(pictureFootprint({ width: 200, height: 100 })).toEqual({ width: 200, depth: 100 })
+  })
+
+  it('does not let an icon become a speck', () => {
+    expect(pictureFootprint({ width: 16, height: 16 })).toEqual({ width: 48, depth: 48 })
+  })
+})

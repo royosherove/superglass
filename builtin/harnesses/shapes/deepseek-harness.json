@@ -1,0 +1,9 @@
+{
+  "name": "DeepSeek harness",
+  "hint": "A coding harness driving DeepSeek models",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#4d6bfe" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "order": 840
+}

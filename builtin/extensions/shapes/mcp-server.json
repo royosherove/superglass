@@ -1,0 +1,11 @@
+{
+  "name": "Tool or MCP server",
+  "label": "MCP server",
+  "hint": "A capability agents can call: an MCP server, an API or a CLI",
+  "group": "Extensions",
+  "kind": "box",
+  "style": { "fill": "#8a94a6" },
+  "size": { "height": 36 },
+  "words": "integration function",
+  "order": 1230
+}

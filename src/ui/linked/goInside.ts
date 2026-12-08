@@ -1,0 +1,25 @@
+import { addressLinkedBy } from '../../model/linkedDiagram'
+import { openDiagramOf } from '../../scene/diagramTransition'
+import { askAboutAddress } from '../../scene/linkFollower'
+import { useDoc } from '../../store/docStore'
+
+/**
+ * A PERSON'S OWN PRESS TO GO INSIDE A SHAPE.
+ *
+ * A Diagram shape may link to a diagram on the web. The copy that the workspace keeps of it is asked for, and
+ * where none is kept the question about downloading it is opened, from here and nowhere else (./kept.ts has
+ * what follows the press). So this function is called by the handlers of a
+ * person's own press alone: the pointer, the chip in a shape's corner, the command, the inspector, the Story
+ * view's "Go inside", the menu of an end inside a shape and the row of a shape's card. Whatever a program, a
+ * film, a run or a reload drives calls `openDiagramOf` itself, which opens nothing for such a shape and asks
+ * nothing.
+ *
+ * Every other shape goes on to `openDiagramOf` with what the handler handed over, and with the word that shows
+ * the diagram from its start view (`fromStart`): a person who goes inside is shown it as it says it opens.
+ */
+export function goInsideByPress(...asked: Parameters<typeof openDiagramOf>): Promise<boolean> {
+  const address = addressLinkedBy(useDoc.getState().doc.nodes[asked[0]])
+  if (!address) return openDiagramOf(asked[0], { ...asked[1], fromStart: true })
+  askAboutAddress(address)
+  return Promise.resolve(false)
+}

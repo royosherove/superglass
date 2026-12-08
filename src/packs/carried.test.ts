@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import { withoutSpaces } from './carried'
+import { shippedPacks } from './shipped'
+
+describe("the text of a pack's file as a build carries it", () => {
+  it('has no line break and no space between its words, and says what the file says', () => {
+    const file = '{\n  "name": "Work queue",\n  "style": { "fill": "#ff9a3d" },\n  "sides": [ 1, 2 ],\n\t"order": 1890\r\n}\n'
+    expect(withoutSpaces(file)).toBe('{"name":"Work queue","style":{"fill":"#ff9a3d"},"sides":[1,2],"order":1890}')
+  })
+
+  it('keeps every text as it is written: its spaces, a quote inside it and a backslash at its end', () => {
+    const file = '{ "hint": "Say \\"go\\" , then wait", "path": "a\\\\", "next": " , " }'
+    expect(withoutSpaces(file)).toBe('{"hint":"Say \\"go\\" , then wait","path":"a\\\\","next":" , "}')
+  })
+
+  it('keeps every number as it is written', () => {
+    expect(withoutSpaces('{ "order": 1e999, "takes": 1.0, "lift": -0 }')).toBe('{"order":1e999,"takes":1.0,"lift":-0}')
+  })
+
+  it.each([
+    ['two numbers with a space between them, which would read as one', '{ "order": 1 2 }'],
+    ['a text that never ends', '{ "name": "Work queue }'],
+    ['a file saved with a byte order mark', '﻿{ "name": "Work queue" }'],
+    ['an empty file', ''],
+  ])('carries a file that is no JSON as it is written, for its reader to say so: %s', (_what, file) => {
+    expect(withoutSpaces(file)).toBe(file)
+  })
+
+  it('says of every file of the packs that come with the app what the file says, in fewer characters', () => {
+    const texts = shippedPacks().flatMap((pack) => [pack.manifest, ...pack.shapes.map((shape) => shape.text)])
+    expect(texts.length).toBeGreaterThan(200)
+    for (const text of texts) {
+      const carried = withoutSpaces(text)
+      expect(JSON.parse(carried)).toEqual(JSON.parse(text))
+      expect(carried.length).toBeLessThan(text.length)
+      expect(carried).not.toMatch(/\n/)
+    }
+  })
+})

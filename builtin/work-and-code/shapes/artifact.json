@@ -1,0 +1,11 @@
+{
+  "name": "Artifact",
+  "hint": "What the factory ships: a build, a release or a report",
+  "group": "Work and code",
+  "kind": "parallelogram",
+  "style": { "fill": "#1d1f24" },
+  "sim": { "role": "sink" },
+  "words": "deliverable output",
+  "run": { "makes": "release" },
+  "order": 1410
+}

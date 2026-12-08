@@ -1,0 +1,9 @@
+{
+  "name": "Step",
+  "hint": "A step in a flow",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffffff" },
+  "words": "task activity process action",
+  "order": 1950
+}

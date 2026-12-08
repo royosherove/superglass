@@ -1,0 +1,27 @@
+/*
+ * The status bar's switch between the classic UI and the simple one (./ShellSwitch.tsx): the kit's small
+ * outlined button as it is, in the text's own colour and the bar's letters.
+ */
+
+/* Whether the bar has room for the switch is pairFit.ts's to say, by `hidden`, which the kit's own `display` would undo. */
+button.chrome-status__shell[hidden] {
+  display: none;
+}
+
+/* The button sits flush with the bottom of the window, which would cut an outer focus ring: it goes inside. */
+button.chrome-status__shell:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/*
+ * Where its command cannot run: greyed for a person and not disabled for the browser, so that a resting pointer
+ * still reaches it and its tooltip, which says why. It looks as a disabled button of the kit does.
+ */
+button.chrome-status__shell[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+button.chrome-status__shell[aria-disabled='true']:hover,
+button.chrome-status__shell[aria-disabled='true']:active {
+  background: var(--bg-raised);
+}

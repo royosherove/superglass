@@ -1,0 +1,609 @@
+# Superglass reference for agents
+
+- [Running Superglass](#running-superglass)
+- [The command line](#the-command-line)
+- [The MCP tools](#the-mcp-tools)
+- [Operations](#operations)
+- [What an agent needs for a large diagram](#what-an-agent-needs-for-a-large-diagram)
+- [Changing a diagram that exists](#changing-a-diagram-that-exists)
+- [Movies](#movies)
+- [The view: showing, not changing](#the-view-showing-not-changing)
+- [Working in parallel (sub-agents)](#working-in-parallel-sub-agents)
+- [In the app: the agent chat](#in-the-app-the-agent-chat)
+- [Shapes: kinds](#shapes-kinds)
+- [Shapes: the concept catalogue](#shapes-the-concept-catalogue)
+- [Coordinates, sizes and layout](#coordinates-sizes-and-layout)
+- [Export options](#export-options)
+- [Reading a diagram: the outline](#reading-a-diagram-the-outline)
+- [A shape of your own that stands in 3D: `parts`](#a-shape-of-your-own-that-stands-in-3d-parts)
+
+---
+
+## Running Superglass
+
+Superglass is a web app plus a local server. The server keeps diagrams as `<id>.arch3d.json` files in a **workspace
+folder**, serves the app, and offers an HTTP API under `/api`. A person opens `http://127.0.0.1:4317/?doc=<id>` and
+sees the diagram change while an agent works on it.
+
+| | |
+| --- | --- |
+| `superglass status` | is a server answering, where, and on which folder (exit 0 yes, 5 no) |
+| `superglass serve` | start it in the foreground (Ctrl+C stops it) |
+| `superglass serve --background` | start it as a process of its own, return when it answers; prints the pid to stop it with |
+| `superglass serve --dir <folder> --port <n>` | another workspace folder; another port (0 picks a free one) |
+
+Environment: `ARCH3D_SERVER` (the server to talk to), `ARCH3D_DIR` (the workspace folder), `ARCH3D_PORT` (the
+port, default 4317), `ARCH3D_NO_BROWSER=1` (never open a browser).
+
+**Where a command works**, in this order: `--server <url>`; `--dir <folder>` (the folder itself, no server);
+`ARCH3D_SERVER`; the server on `http://127.0.0.1:4317` when it answers; else the folder `ARCH3D_DIR` or
+`./diagrams`. A diagram argument that is a path (`./x.arch3d.json`) always means that file, with no server involved.
+With an app that a person has open, put `--server <its address>` on every command: an app on another port than
+4317 is found no other way (`connect.md`).
+
+**Running the command.** `superglass` when it is on the PATH; otherwise `node <superglass folder>/cli/bin.js …`, or
+`npx superglass …` from inside the Superglass folder. It needs `npm run build` to have been run there once (and again
+after an update). `LOCAL.md` next to this file, when present, has the command for this machine.
+
+**MCP client configuration** (`.mcp.json` for Claude Code; the same shape elsewhere). `superglass mcp --config` prints
+it with the right path:
+
+```json
+{
+  "mcpServers": {
+    "arch3d": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp"] }
+  }
+}
+```
+
+Add `"--dir", "/path/to/diagrams"` to `args` to choose the workspace folder. The MCP server uses the Superglass server
+that is already running, or starts one itself (on port 4317 when it is free), which stops with it.
+
+---
+
+## The command line
+
+`superglass <command> [arguments] [options]`. Every command takes `--json` (machine-readable output; failures are JSON
+on standard error), `--server <url>`, `--dir <folder>` and `--help`.
+
+| Command | Does |
+| --- | --- |
+| `list` | list the diagrams of the workspace |
+| `new <name> [--from-ops <file\|->] [--id <id>] [--file <path>]` | create a diagram: empty, or built from operations; `--file` writes a file of its own |
+| `show <diagram>` | print the document as JSON |
+| `outline <diagram>` | print the diagram as text (the way to read one) |
+| `delete <diagram>` | delete it |
+| `open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it, and open the browser (`--print`: only print) |
+| `add-layer <diagram> <name> [--above <layer> \| --below <layer> \| --bottom] [--color]` | add a layer |
+| `add-shape <diagram> --concept <id> \| --kind <kind> [--label] [--layer] [--at x,z] [--size WxD[xH]] [--fill]` | add a shape |
+| `connect <diagram> <from> <to> [--label] [--label-along <0..1>] [--dashed \| --dotted] [--routing] [--color] [--both-ways] [--no-arrows]` | connect two shapes, by id or label |
+| `layout <diagram> [--layer] [--direction right\|down]` | tidy the diagram |
+| `apply <diagram> <ops.json\|-> [--if-revision <n>]` | apply any operations, from a file or standard input |
+| `export <diagram> --format <fmt> --out <file> […]` | export; see [Export options](#export-options) |
+| `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
+| `factory`, `scenarios`, `scenario`, `run`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
+| `catalogue [--group <section>] [--search <words>] [--kinds]` | the shape kinds and concepts |
+| `serve`, `status`, `mcp`, `skill install`, `skill path` | run the server, check it, run the MCP server, install this skill |
+| `connect-agent [<diagram>] [--prompt] [--kind claude\|kiro\|codex\|agents]` | where the app runs and which diagrams a person has open in it; with `--prompt`, what to run first for one of them (`connect.md`) |
+| `live <diagram> < events` | pass live events on to the tabs that have the diagram open: one JSON value a line on standard input, `{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them; the shapes and the connector they name light up for a moment and nothing is saved |
+
+`add-layer`, `add-shape`, `connect`, `layout` take `--in <sub-diagram>` to work inside a shape's own diagram.
+A value that starts with a dash needs `=`: `--label=-x`. Negative coordinates work as they are: `--at -40,-280`.
+
+**Exit codes**: 0 done · 1 failed · 2 wrong command line · 3 no such diagram or file · 4 refused (an operation
+that cannot be applied, an id that is taken, a stale `--if-revision`) · 5 something needed is missing (no server,
+app not built, no Chromium).
+
+**`--json` shapes.** Changing commands print `{ id | file, server?, revision, results, warnings, summary }`, where
+`results` has one entry per operation with the ids it made (`{ "op": "addShape", "id": "n3", "position": { "x": 240,
+"z": 0 } }`) and `summary` is `{ name, layers, shapes, connectors, views, subDiagrams, totalShapes, totalConnectors }`.
+A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error.
+
+---
+
+## The MCP tools
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `list_diagrams` | | every diagram: id, name, counts, revision; the workspace folder; the app's address |
+| `create_diagram` | `name`, `layers?` (top first), `ops?`, `id?` | the id, the address to watch it at, what the ops did |
+| `get_diagram` | `id`, `format?` (`outline` default, `json`) | the outline as text, or the document |
+| `get_catalogue` | `search?`, `group?`, `details?`, `id?` (a diagram: sizes as its shape theme draws them) | kinds, colours, concept ids and the shape themes; with a filter, what each concept is |
+| `apply_ops` | `id`, `ops`, `ifRevision?` | one line per operation with new ids; the new revision; warnings |
+| `add_shapes` | `id`, `shapes[]` (`concept`, `kind`, `label`, `layer`, `position`, `size`, `style`, …), `layout?`, `diagram?` | the id of each shape |
+| `connect_shapes` | `id`, `connections[]` (`from`, `to`, `label`, `routing`, `style`, …), `layout?`, `diagram?` | the id of each connector |
+| `update_where` | `id`, `shapes?` or `connectors?` (a rule), `set`, `everywhere?`, `dryRun?`, `diagram?` | how many matched, and their ids |
+| `layout_diagram` | `id`, `layer?`, `direction?`, `force?`, `dryRun?`, `diagram?` | how many shapes moved, and what is left to fix |
+| `check_diagram` | `id`, `diagram` (`"main"`, or a sub-diagram's id or name: that one alone) | what is wrong with the picture, in words; it ends with which diagrams it checked (main and each sub-diagram) and what it found in each |
+| `undo_change` | `id` | takes back the last change |
+| `export_diagram` | `id`, `format`, `path?`, `options?` | the path of the file (default: `exports/` in the workspace); small SVG / JSON as text too |
+| `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
+| `delete_diagram` | `id` | |
+| `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false`) |
+| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus |
+| `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
+| `show_only` | `id`, `shapes`, `frame?`, `diagram?` | only these shapes are shown, until `show_all` |
+| `show_all` | `id`, `layers?`, `frame?` | everything shown again |
+| `focus_layers` | `id`, `layers` (empty: off), `diagram?` | these layers bright, the others dimmed |
+| `set_view` | `id`, `mode?` (`2d`, `3d`), `viewpoint?` (`iso`, `top`, `front`, `side`), `frame?` (`all`, `selection`, shapes), `diagram?` | moves their camera |
+| `open_inner_diagram` | `id`, `shape` | opens the diagram inside a shape |
+| `close_inner_diagram` | `id` | goes back one level |
+| `say` | `id`, `message`, `tone?` | a short message on their screen |
+| `send_live_events` | `id`, `events` (500 at the most) | the same events from the tools: each lights the shapes and the connector it names for a moment in every tab that has the diagram open; nothing is saved and the diagram is not changed |
+| `get_factory` | `id`, `only` (`"findings"`, `"scenarios"` or `"movies"` alone), `scenario` (one told whole; with `only: "findings"` the drawing's findings and that scenario's) | how the diagram will run: the parts with their numbers, the connectors that are not plain hand-offs, what is left to fix (each finding with its fixes by name), what was marked as intended, the scenarios, the kinds of work |
+| `set_scenario` | `id`, `scenario` (name or id), `name?`, `about?`, `load?`, `starts?` (with `label`), `steps?` (with `title`, `notes`, `shows`, `diagram`), `changes?`, `addWhatIf?` (`{ name, about?, play?, changes }`: one what-if added or the one of that name changed, the others left alone; a line of `run_scenario` with `plays` is taken as it is), `whatIfs?` (`[{ name, about?, changes }]`, the whole list anew; a change may be `{ "preset": "A second reviewer" }`), `expects?`, `clock?`, `index?`, `diagram?` | the scenario as it now is: its lead and its load, its steps numbered, its what-ifs, and what about it cannot happen |
+| `remove_scenario` | `id`, `scenario` | |
+| `run_scenario` | `id`, `scenario?`, `part?` (`lead` or `load`), `whatIf?` (a what-if's name, or `none`), `compare?` (`noWhatIf`, `asDrawn`, a what-if or a kept run), `trace?` (`lead`, a number, `slowest`, `costliest`, `failed`), `plays?`, `at?` (seconds, or `worst`), `prove?`, `seed?`, `lucks?` (2 to 200: also count over that many runs), `asDrawn?`, `keep?`, `import?` (`{ path }` or `{ text, name }`: a trace file of a real run, read in place of simulating; only `trace` goes with it) | the headline first; for a load the verdict and the rows of the card, with "was" when compared; what is worth a look, each finding with its fixes; the expectations; where work waited most; the trace; for a load the bottleneck, with `plays` the things to try and the line to copy for each, with `at` what waits at that moment, with `prove` the trials; last, that it is simulated. With `import`: that recorded run on the diagram, the names of the trace with no shape, and last the file it was read from and that nothing is simulated |
+| `show_scenario` | `id`, `scenario?`, `view?` (`build`, `story`, `simulate`, `observe`, `bottleneck`, `movie`, `phases`), `part?`, `whatIf?`, `lens?`, `play?`, `beat?` or `time?`, `work?` (`lead`, a number, `slowest`, `costliest`, `failed`), `pick?` (a shape), `present?` | takes the user's tab to that scenario and view, with that part, what-if and lens on the stage; plays it or goes to a step; follows a piece of work; points at a shape |
+
+The nine from `get_view` to `say`, and `show_scenario`, change the VIEW in the app and never the diagram; each says whether anyone has the diagram open.
+The five factory tools, with the commands `superglass factory`, `scenarios`, `scenario`, `run` and `superglass view <diagram> scenario <name>`, the
+operations `setScenario`, `adoptWhatIf`, `removeScenario`, `setWorkKind`, `removeWorkKind`, `setFactory` and the `factory` fields of shapes and
+connectors are described in `factories.md`, with a worked example (`setFactory` with `"picture": true` marks a drawing that is
+not meant to run as a factory: the findings about running it rest and no load is worked out; `false` takes the mark off); `screenshot_diagram` also takes `scenario` with `beat` or `time`, and
+with it `part`, `whatIf`, `lens` and `work`; `export_diagram` takes `what` (`story`, `results`, `trace`, `factory`, `bottleneck`, or `document` for the design document as text) and the format `md`.
+The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|2d|3d|frame|open|close|say] …`
+(`superglass view <diagram>` alone reads the view).
+
+**Many runs at once** (one run is one draw of the chances): `superglass run <diagram> [<scenario>] --lucks 40`, `run_scenario` with `lucks: 40`, or
+`POST /api/diagrams/:id/runs` with `{ "lucks": 40 }`; a whole number from 2 to 200, and 40 is what the person's card counts. The run that is
+answered stays the one run (its number is `--seed`, `seed`); beside it the scenario's own run and the ones after it are worked out, and the
+answer says before its last line on how many of them the verdict and each expectation hold, each smaller group with its runs by number, and
+where the run above stands. Ask for it before you call a factory safe on one run, quote the count as it stands ("falls behind
+at Reviewer on 31 of 40 runs, simulated"), and run one it names again with `--seed` to see it. With a what-if the same runs are counted
+with none too, in one line more. Where chance plays no part (a lead, one piece of work, a tour): "No runs were counted. One piece of work goes
+the main way: chance plays no part." With `--json` and over HTTP the report has `lucks` (`of`, `from`, `to`, `digest`, `verdict`: a row a group
+with its `lucks`, `checks`, `spread`, `luck`, `worst`, `typical`, `best`, and `without` with a what-if). The exit code of `superglass run` stays
+that of the one run. On the skill's worked example, the ticket line with its built-in scenario:
+
+```
+superglass run ticket-line "A working day" --lucks 40
+5 of 20 done, 3.1 h typical, $5.04 each
+…
+Over 40 runs (1 to 40):
+- Falls behind at Reviewer on 31; keeps up with little to spare on 9 (runs 4, 9, 11, 14, 24, 25, 27, 35, 39).
+- Lead time 47 min to 5 h typical; cost $1.62 to $9 each.
+- Run 1, the one above: better than 9 of the 40, by how much gets done (5 of 20 done). The worst is run 38, the typical one run 20, the best run 4.
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+**A recorded run** (a trace file of a run that really happened: OpenTelemetry's traces as JSON, or what AWS X-Ray's BatchGetTraces answers;
+`docs/traces.md`): `superglass run <diagram> --import <file|-> [--trace <which>] [--json]`, `run_scenario` with `import: { path }` or
+`import: { text, name }`, or `POST /api/diagrams/:id/runs` with `{ "import": { "text", "name" } }`. Nothing is simulated: the answer begins
+"Recorded 21 Nov, 14:02 UTC: 42.5 s, 7,040 tokens, cost not in the trace", lists the work (with `trace` the steps of one piece of work, in the
+order they happened), what is worth a look, how many spans are placed on shapes, each name of the trace that has no shape and each pair of
+shapes with no connector, and ends "Recorded …, read from <the file>. Nothing here is simulated." Say that it is a recorded run when you
+report it. With `--json` and over HTTP the report has `recorded` (`names`: a row a name, with its shape's id or `null`). Only `trace` goes
+with `import`: every other field or flag of a run is refused by its name. To give a name a shape, keep it with the shape and import again:
+`{ "op": "updateShape", "shape": "Bedrock", "factory": { "facts": { "Trace names": "example-model-1, another" } } }` (`facts` replaces the
+shape's whole map); `get_factory` then says the kept names on a line of their own, each in quotes, and `get_diagram` in the same quotes on
+the shape's line. A path given to `run_scenario` must end
+in `.json`, `.jsonl` or `.ndjson`; a relative one is taken from the workspace folder; a file that is no trace is refused in one sentence
+that says what it is and nothing of what is in it. **What leaves the machine**: the file is read by the program you called, on the person's
+machine, and its text is sent to no server; what comes back holds the names the trace uses for its agents, tools and models, and they go to
+your model's provider with it, so import a file when the person asked for it. What was said in the run (prompts, answers, a tool's arguments)
+is never read. The samples in `src/factory/traces/fixtures/` are made up.
+
+`id` is the diagram's id (`checkout-flow`); its name works too. `diagram` is a sub-diagram (`g1`).
+Resources: `arch3d://diagram/<id>` (the outline) and `arch3d://catalogue`. Prompts: `draw_architecture`,
+`review_diagram`.
+
+---
+
+## Operations
+
+A list of JSON objects, each with an `op`. A batch is applied in order, as a whole or not at all.
+
+**Rules**
+
+- A shape is named by its id (`n4`) or its label (`"API gateway"`); a layer by its id (`l2`) or its name; a
+  connector by its id (`e3`), its label, or `{ "from": …, "to": … }`. A reference must fit exactly one thing.
+  Labels are matched exactly first, then ignoring case and spacing.
+- New ids are short and predictable and come back in the results: `n1, n2…` shapes, `e1…` connectors, `l1…`
+  layers, `g1…` sub-diagrams, `v1…` saved views. `addLayer`, `addShape` and `connect` also take an `id` of your own.
+- Every operation except `setSettings` takes `"diagram": "<sub-diagram id or name>"` to work inside the diagram
+  a shape explodes into.
+- **A connector at a shape with a diagram inside.** One into it goes in where the app chooses unless it says
+  `"toInside"` (a shape inside, by id or label). One out of it leaves when the inside is done unless it says
+  `"fromInside"`, and a call or a use out of it is made or taken inside only when it says so. A way out names one
+  shape, so work that ends at another shape inside needs a connector that says nothing, or one of its own.
+  `wrapShapes` keeps both for every connector, and `unwrapShape` puts them back. Work that starts inside a shape
+  leaves it by a connector that comes out of the shape it is at, and never visits the outer shape.
+- Unknown fields, wrong types and out-of-range numbers are refused with a message that says what is accepted.
+- A new diagram starts with one layer, "Layer 1" (`l1`). When a creating batch adds layers of its own and leaves
+  that one empty and unrenamed, it is dropped.
+- Colours: `#rgb`, `#rrggbb`, or a name. Fills: white, smoke, slate, ink, red, orange, yellow, green, teal, sky,
+  blue, violet, pink. Lines, outlines and text: ink, white, slate, red, orange, yellow, green, teal, blue, violet,
+  pink, and `auto`. Backgrounds: blueprint, paper, graphite, white, black.
+
+**The operations** (`!` marks a required field)
+
+| `op` | Fields |
+| --- | --- |
+| `addLayer` | `name`, `where`: `above` (default) \| `below`, `relativeTo` (a layer; without it: top or bottom of the stack), `color`, `visible`, `locked`, `id` |
+| `updateLayer` | `layer`!, `name`, `color`, `visible`, `locked`, `index` (place in the stack, 0 = bottom), `ground: true`, `solid` (its sheet in the 3D view: 0 see-through … 1 solid, a floor that hides what lies under it), `outlineOnly: true` (nothing of its sheet but a striped outer edge and its name; `false`, or a number for `solid`, brings the sheet back) |
+| `removeLayer` | `layer`! (its shapes and their connectors go with it; the last layer cannot be removed) |
+| `mergeLayers` | `layers`! (two or more, by id or name), `into` (the one of them that stays; default: the topmost). The shapes of the others move onto it and those layers go |
+| `addShape` | `concept` and / or `kind`, `label`, `explanation` (words of your own that show on the shape's card when the pointer rests on it, and in the side panel under "Explanation": a text of 4,000 characters at the most with the marks a person types there: `**strong**`, `*emphasis*`, `- ` a list, an empty line between paragraphs; a table is not drawn, its lines show as written; a link is kept as plain words, the mark of a picture is refused; facts and notes show on no card), `layer` (default: the ground layer), `position` `{x, z}` or `"auto"` (default), `size` `{width, depth, height}`, `style` `{fill, stroke, strokeWidth, textColor, markColor (the sign's colour on an icon tile or a picture: a colour, "auto", or null for the picture's own), fontSize, bold, italic, opacity, font ("mono": the words of a text shape or a note in a monospace font, so that a frame of box characters or a block of code keeps its columns; give the shape the width that holds its longest line, which a warning names where a line would wrap; "none": the usual font again), iconMode: mono \| none (how the shape's icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape's own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill)}`, `lift`, `rotation`, `flow` `{role, rate, delay, routing}`, `mark` `{color, glyph, form}` (what leaves the shape is drawn this way through every later shape: a colour, an icon in place of its kind's, a form `dot` \| `diamond` \| `triangle`), `locked`, `image`, `id`, `artSvg` (a picture of your own: SVG text with a `viewBox` and plain filled shapes; the shape becomes kind `art`). A concept is drawn as the document's shape theme draws it |
+| `updateShape` | `shape`! (or `shapes`: a list, or `"all"`), then any of `label`, `artSvg` (a new picture for ONE shape that is artwork: it keeps its connectors and its steps), `kind`, `concept` (becomes that concept as the shape theme draws it, keeping what was changed by hand; `null` clears the tag), `position` (`x` and / or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (the parts given are set; `null` for `glyph` or `form` takes that part off, `null` for `mark` takes the mark away), `locked`, `explanation` (as in `addShape`; several shapes named here share the one; `null` takes it off), `layer` (moves it), `in` (a zone; `null` takes it out) |
+| `updateWhere` | `shapes` `{concept, kind, family, does, layer, label ("*db"), labelMatches, fill, in, connected, hasSubDiagram, locked, among, not}` or `connectors` `{label, labelMatches, from, to, touches, routing, dash, color, crossLayer, not}` (every field must hold; a list means any of its values; `{}` is everything), `set`! (shapes: `kind`, `concept`, `size`, `style`, `lift`, `rotation`, `flow`, `mark`, `locked`, `layer`; connectors: `label`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`), `everywhere: true` (every diagram of the document). Returns `matched` and `ids` |
+| `removeShape` | `shape` or `shapes` `[…]` (their connectors go with them) |
+| `moveToLayer` | `shape` or `shapes`, `layer`! (positions are kept) |
+| `connect` | `from`!, `to`!, `label`, `labelAlong` (0 … 1: where the label stands along the line, 0 its start, 1 its end; only with a label; left out, the router places it; the result reads it back), `routing`: `orthogonal` (default) \| `straight` \| `curved`, `fromSide`, `toSide`: `auto` \| `n` \| `s` \| `e` \| `w` \| `up` \| `down`, `style` `{color, width, dash, arrowStart, arrowEnd, opacity}`, `flow` `{enabled, speed, weight, color, size}`, `waypoints` `[{x, z}]`, `explanation` (the words the connector's card shows, as in `addShape`), `id`, `fromOffset`, `toOffset` (-1 … 1: where along a side `n`, `s`, `e` or `w` that end attaches; 0 is the middle), `fromInside`, `toInside` (where `from` or `to` has a diagram inside: the shape inside it, by id or label, that the connector comes out of or goes in at; the result then says so), `factory` (what it is in a run: `factories.md`). For a person who works in AI factory a new connector is drawn as what it is read as (a call thinner, uses dashed with a dot, a relation dotted, no data flow along a use or a relation); `style` and `flow` given here win |
+| `updateConnector` | `connector`!, then any of `from`, `to` (re-attach that end to another shape), `label`, `labelAlong` (as in `connect`; `null` gives the label's place back to the router), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (-1 … 1 along a side `n`, `s`, `e`, `w`; 0 the middle; `null` lets the router place it), `style`, `flow`, `waypoints` (`null` removes them), `explanation` (as in `connect`; `null` takes it off), `fromInside`, `toInside` (as in `connect`; `null` takes it off, and an end that is given another shape lets go of it), `reverse: true` (swaps the ends whole: a way in becomes a way out; in AI factory the result says what the turn did to a run) |
+| `removeConnector` | `connector`! |
+| `setSettings` | `background`, `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`, `gridSize`, `snapToGrid`, `labelMode`: `flat` \| `billboard`, `shapeTheme`: `tiles` \| `notation` \| `schematic` \| `slate` \| `pictograms` \| `silhouettes` \| `factory-floor` \| `classic` (the pictures concept shapes are drawn with; switching restyles them all), `dimLevel`: `auto` \| 0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit; `auto` reckons it from the background; 0.25 is what every drawing had before), `sim` `{speed, maxPackets, seed, showCounters}` |
+| `rename` | `name`! (the document, or the sub-diagram named by `diagram`) |
+| `createSubDiagram` | `shape`!, `name` (returns the sub-diagram's id; `created: false` when the shape already had one) |
+| `linkSubDiagram` | `shape` or `shapes`, `to`! (a sub-diagram, or `null` to unlink; one nobody points at is removed) |
+| `wrapShapes` | `shapes`! (two or more, by id or label), `concept` or `kind` (what the new shape is; default: a rounded box), `label`, `layer` (the one of their layers it stands on; default: the one that holds most of them), `id`. They and the connectors between them become the diagram inside one new shape; connectors to other shapes end at it, each saying the shape it led to (`toInside`, `fromInside`) |
+| `unwrapShape` | `shape`! (one with a diagram inside that no other shape opens). The reverse of `wrapShapes`: the diagram inside comes back onto the diagram the shape stands on, each connector that ended at the shape ends at the shape inside it said, the scenarios follow, and the shape goes. The result lists the shapes that came out and says what was done, as the app's toast does: where the connectors that said no shape inside end and start now, and "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step and has none for what came out |
+| `saveView` | `name`, `look`: `iso` (default) \| `top` \| `front` \| `side`, or `position` and `target` (each `[x, y, z]`, y up), `projection`, `zoom`, `start`: `true` makes it the start view, the view the drawing opens with (one at the most for each diagram: with `diagram` it is the view from which a person who goes inside that shape is shown its diagram; `false` takes the mark off; with `start` and nothing of the camera a view that is there keeps its camera) |
+| `removeView` | `view`! |
+| `setDecision` | `title` (what was decided, 140 characters at the most), `why`, `considered` (a list of eight at the most: an option in words, or `{what, why}`), `follows`, `state`: `decided` (default) \| `proposed` \| `replaced`, `replacedBy` (a tag, with `replaced`), `by`, `on` (a day as `2026-11-27`), `shapes` and `connectors` it is about (neither: the whole drawing); with `decision` (a tag as `"D2"`, or an id) that decision is changed: what is left out stays, `""` takes `why`, `follows`, `by` or `on` off, `[]` the options. A part that is too long or holds a mark that nobody sees is refused. The outline lists the decisions with their tags |
+| `removeDecision` | `decision`! (its tag or its id); the number is not given again |
+| `layout` | `layer` (default: every layer), `direction`: `right` (default) \| `down`, `spacing` `{rank, node}`, `force: true` (arrange even a diagram the check finds nothing wrong with). A chain of more than seven steps is folded into rows; a zone with nothing in it goes past the end of its layer |
+
+`style.dash`: `solid` \| `dashed` \| `dotted`. `style.arrowStart` / `arrowEnd`: `none` \| `arrow` \| `dot` \| `bar`, a short line across the end (the
+default is an arrow at the end only). Sides: `n` is the top of the page, `s` the bottom, `up` is towards the
+layer above.
+
+**Examples**
+
+```json
+{ "op": "addLayer", "name": "Cache", "where": "above", "relativeTo": "Data" }
+{ "op": "addShape", "concept": "claude-code", "label": "Coding agent", "layer": "Agents" }
+{ "op": "addShape", "kind": "zone", "label": "VPC", "position": { "x": 300, "z": 0 }, "size": { "width": 700, "depth": 320 } }
+{ "op": "updateShape", "shape": "Ledger", "label": "General ledger", "style": { "fill": "#1fa64a" }, "lift": 40 }
+{ "op": "moveToLayer", "shapes": ["Orders DB", "Sessions"], "layer": "Data" }
+{ "op": "connect", "from": "Orders", "to": "Orders DB", "label": "SQL", "style": { "dash": "dashed", "color": "orange" } }
+{ "op": "connect", "from": "Checks pass?", "to": "Coding agent", "label": "no: fix", "fromSide": "s", "toSide": "s" }
+{ "op": "updateConnector", "connector": { "from": "Orders", "to": "Orders DB" }, "label": "reads", "reverse": true }
+{ "op": "createSubDiagram", "shape": "Orders", "name": "Inside Orders" }
+{ "op": "addShape", "diagram": "g1", "concept": "function", "label": "Validate" }
+{ "op": "setSettings", "background": "paper", "layerSpacing": 320 }
+{ "op": "saveView", "name": "Overview", "look": "iso" }
+{ "op": "layout", "layer": "Services", "direction": "down", "spacing": { "rank": 80 } }
+```
+
+---
+
+## What an agent needs for a large diagram
+
+| Need | Command line | MCP tool | Operation / API |
+| --- | --- | --- | --- |
+| What is wrong with the picture, in words | `superglass check <diagram>` (exit 4 when something is); `--in g2` for one diagram alone | `check_diagram` (`diagram`) | `GET /api/diagrams/:id/check` (`?diagram=g2`) |
+| Take back a change | `superglass undo <diagram>` | `undo_change` | `POST /api/diagrams/:id/undo` |
+| Try without changing | `apply --dry-run`, `layout --dry-run` | `dryRun: true` | `POST …/ops?dryRun=1` |
+| Put a shape in a zone | `add-shape --zone <zone>` | `add_shapes` `in` | `addShape` / `updateShape` `"in"` (`null` takes it out) |
+| Change many shapes at once | | | `updateShape` `"shapes": [..]` or `"shapes": "all"` |
+| Say on a shape or a connector what it is for (the words its card shows) | `superglass apply` | `add_shapes`, `connect_shapes`, `apply_ops` | `"explanation"` on `addShape`, `updateShape`, `connect`, `updateConnector` (`null` takes it off; facts and notes show on no card) |
+| Change everything that matches a rule | `superglass apply` | `update_where` | `updateWhere` `{ shapes \| connectors, set, everywhere? }`: the result has `matched` and `ids` |
+| Turn a shape into another concept | `superglass apply` | `apply_ops`, `update_where` | `updateShape` / `updateWhere` `"concept"`: drawn as the theme draws it |
+| The pictures the diagram is drawn with | `superglass apply`; sizes: `catalogue --theme` | `apply_ops`; sizes: `get_catalogue {id}` | `setSettings` `"shapeTheme"`: `tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`, `classic` |
+| A picture of your own for a shape | `superglass apply` | `add_shapes` `artSvg` | `addShape` `"artSvg"`: SVG text, a `viewBox` and plain filled shapes; to change it later, `updateShape` `"artSvg"` (the shape keeps its connectors and its steps) |
+| Move a connector end | `superglass apply` | `apply_ops` | `updateConnector` `"from"` / `"to"` (another shape), `"fromOffset"` / `"toOffset"` (-1 … 1 along a side n, s, e, w) |
+| What the person is looking at; changing it | `superglass view <diagram> …` | `get_view`, `select`, `show_only`, `show_all`, `focus_layers`, `set_view`, `open_inner_diagram`, `close_inner_diagram`, `say` | `GET` / `POST /api/diagrams/:id/ui` |
+| Several agents on one diagram | `--in g1` on each command | `diagram: "g1"` on each call | `"diagram": "g1"` on each operation; no `ifRevision` |
+| Route a connector | `connect --from-side --to-side --waypoints`, `update-connector` | `connect_shapes` `fromSide` `toSide` | `connect` / `updateConnector` |
+| A diagram inside a shape | `superglass explode <diagram> <shape>` | `apply_ops` | `createSubDiagram` |
+| Which shape inside a connector goes in at or comes out of | `connect --to-inside --from-inside`, `update-connector` | `connect_shapes` `toInside` `fromInside` | `connect` / `updateConnector` `"toInside"` / `"fromInside"` (`null` takes it off) |
+| Unwrap a shape: its diagram inside comes back out | `superglass apply` | `apply_ops` | `unwrapShape` |
+| Rename a layer | `superglass rename-layer <diagram> <layer> <name>` | `apply_ops` | `updateLayer` |
+| Arrange a tidy diagram anyway | `layout --force` | `layout_diagram` `force` | `layout` `"force": true` |
+| One layer, or a close-up | `screenshot --layer`, `--shapes a,b`, `export --layer` | `screenshot_diagram` `layer`, `shapes` | export options `layer`, `shapes` |
+| Labels facing the camera in a picture | `screenshot --labels billboard` (default) | `labels` | export option `labelMode`; the name under a picture shape still lies (one too small to read is drawn again facing the screen) |
+| Every name lying as the diagram has it, none on a tag | `screenshot --labels flat` (or `document`) | `labels` `"flat"` (or `"document"`) | export option `labelMode`: `flat`, or `document` on a diagram whose labels are flat |
+| Close in on a step of a scenario | `screenshot --scenario … --beat n --shapes a,b` | `screenshot_diagram` `scenario`, `beat`, `shapes` | export options `scenario`, `beat`, `shapes` |
+| Stop the server | `superglass stop` | | |
+
+`layout` answers with `findings` (how many things the check still finds), `rerouted` (connectors it gave sides
+to) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
+layers on top of each other in 2D), `through`, `shared`, `label`, `empty-zone`, `tight-label` (a label the app
+cannot fit on its shape even at its smallest letters) and `loop` (a connector that doubles back, crosses itself or
+goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it).
+
+Sizes for placing by hand: `superglass catalogue` and `get_catalogue` list every kind (width x depth x height) and
+every concept (width x depth, and its colour) as a new shape of it is made; `superglass outline` says where each shape
+is. Both pictures (`superglass screenshot` and `screenshot_diagram`) are 1600 x 1000 unless a size is given.
+
+## Changing a diagram that exists
+
+Read it first (`superglass outline <diagram>` / `get_diagram`): the first lines name the shape theme, and every id in
+it can be used.
+
+- **Many things by a rule** ("make the databases teal", "turn the agents on the Workers layer into always-on
+  agents", "dash every connector into a queue"): **one `updateWhere`**, not an `updateShape` per shape. It says how
+  many matched; `--dry-run` / `dryRun` shows that without changing anything.
+
+  ```json
+  { "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }
+  { "op": "updateWhere", "shapes": { "family": "Agents", "layer": "Workers" }, "set": { "concept": "always-on-agent" } }
+  { "op": "updateWhere", "connectors": { "to": { "concept": "queue" } }, "set": { "style": { "dash": "dashed" } } }
+  ```
+
+  Rules for shapes: `concept`, `kind`, `family` (a catalogue section), `does` (who works there: `"agent"`,
+  `"code"`, `"person"`, `"system"`), `layer`, `label` (`"*DB"`), `labelMatches` (a regular expression; no look-around, no back reference),
+  `fill`, `in`, `connected`, `hasSubDiagram`, `locked`, `among`, `not`. For connectors: `label`, `from`, `to`,
+  `touches`, `routing`, `dash`, `color`, `crossLayer`. `"everywhere": true` covers every sub-diagram too.
+  MCP: the tool `update_where`.
+- **What a shape is**: `updateShape` with `concept` turns it into that concept, drawn as the diagram's theme draws
+  it (its own label, size and colours are kept where they were changed by hand).
+- **The look of the whole diagram**: the shape theme. `{ "op": "setSettings", "shapeTheme": "classic" }` (or
+  `tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`) restyles every concept shape and nothing else. Sizes
+  differ between themes: `superglass catalogue --theme <theme>` / `get_catalogue {id}` lists them for one.
+- **A picture of your own** for a shape: `addShape` with `artSvg` (SVG text: a `viewBox` and plain filled shapes).
+  To change it, `updateShape` with `artSvg`: the shape keeps its id, its connectors and its steps. Removing it and
+  adding another under the same id in ONE batch is refused (an id that a batch removed stays in use until the
+  batch has ended): send the new shape in a second batch; the old one's connectors and steps went with it.
+- **A connector's ends**: `updateConnector` with `to` / `from` re-attaches an end to another shape; `fromSide` /
+  `toSide` with `fromOffset` / `toOffset` (-1 … 1) put an end at a point along a side.
+
+## Movies
+
+A movie is a film of a story with a camera you author: `setMovie` and `removeMovie` (apply_ops, `superglass apply`,
+`POST …/ops`; every field: docs/api.md, "setMovie").
+
+- **Make one**: `{ "op": "setMovie", "movie": "Launch film", "story": "<a story's name>", "make": "auto" }`: one
+  camera mark a step, an opening on the whole diagram, an ending. The answer says its steps, its length and its
+  camera marks.
+- **Author it**: `"addMark": { "at": { "step": 4, "part": 0.5 }, "view": { "frame": ["Coding agent"], "viewpoint":
+  "top" }, "then": "orbit" }`; `"setMark": { "mark": 5, … }`; `"removeMarks": [2]`. `at`: `"start"`, `"end"`, a
+  step, or `{ "time": <seconds> }`. `view`: `"whole"`, `"step"`, shapes with a viewpoint, a camera `{ "position",
+  "target" }`, or `{ "saved": "<a saved view>" }`. `way: "cut"`, `seconds`, `then`: `"orbit"` or `"follow"`. Also
+  `name`, `opening`, `ending`, `shape` (`16:9`, `1:1`, `9:16`), `captions`, `mode`.
+- **Read it back**: get_factory with `"only": "movies"` (`superglass factory <diagram> --only movies`): every camera
+  mark by its number, its moment, the film's second, what it shows; what is too fast; what is not played. A
+  camera mark that says `is on this view at <second>` is come to late (`arrives` in the data): look at that
+  second, not at its own. In the whole answer a movie's line ends with what there is to look for:
+  `; 2 ways in too fast; 1 camera mark not played`.
+- **What is too fast** for the eye is said in the answer of the operation that made it, with how long would do:
+  cure it (`seconds`, a later `part`, or `way: "cut"`) before you go on. Where it says
+  `camera mark 8 follows at once and hurries it: give that one time first`, no length of this way's own would
+  do: cure that camera mark.
+- **Look at it**: screenshot_diagram with `"movie"` and `"second"` (`superglass screenshot <diagram> --movie <name>
+  --second 12`) is one frame of the film, as its file has it; the second is needed (there is no default). Look
+  at the seconds of your own camera marks.
+- **The film**: export_diagram with `"what": "movie"` (`superglass export <diagram> --what movie --out film.mp4`):
+  mp4, webm or gif. It takes about as long as the film lasts.
+
+## The view: showing, not changing
+
+The person usually has the diagram open in the app, and sees every change as it is made (new shapes arrive, moved
+ones glide; their Undo takes back what you did). To answer **"show me…", "only the…", "where is…", "zoom to…"**
+change their VIEW and leave the diagram alone:
+
+| | MCP tool | Command line |
+| --- | --- | --- |
+| what they are looking at and have selected ("this", "these") | `get_view` | `superglass view <diagram>` |
+| select shapes | `select` | `superglass view <diagram> select <shape>…` |
+| show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
+| dim all layers but some | `focus_layers` | `… focus <layer>…` |
+| 2D or 3D, a viewpoint, what fills the view | `set_view` | `… 3d --viewpoint iso --frame all`, `… frame <shape>…` |
+| open the diagram inside a shape; go back | `open_inner_diagram`, `close_inner_diagram` | `… open <shape>`, `… close` |
+| a short message on their screen | `say` | `… say "<message>"` |
+
+Never delete, hide or restyle shapes to answer a "show me": that changes the diagram for good. The view tools say
+when nobody has the diagram open (then give the person the address).
+
+## Working in parallel (sub-agents)
+
+Changes to one diagram are applied one after another, each as a whole; none is lost. To split a large job:
+
+1. The lead agent creates the layers and the main shapes, gives the ones that need detail a diagram of their own
+   (`createSubDiagram` → `g1`, `g2`…), and reads the ids from the results.
+2. Each sub-agent gets **one sub-diagram id** (or one layer) and puts `"diagram": "g1"` on every operation it
+   sends (`--in g1` on the commands). It names shapes by id, does not send `ifRevision` / `--if-revision` (another
+   agent's change would refuse its own), and may run `layout` **inside its own sub-diagram**.
+3. The lead agent lays out the main diagram once, at the end, and runs `check`.
+
+Several diagrams at once work the same way: one agent per diagram id.
+
+## In the app: the agent chat
+
+The app's side panel has an "Agent" tab (Mod+J). It runs the person's own agent (Claude Code by default) with
+these tools against the server the app is served by, and tells it on every turn which diagram is on the stage,
+what is selected and shown, and what changed since its last turn. When you are that agent: the diagram is already
+open in front of the person, so say what you did in a sentence or two, use the view tools to point at it, and do
+not open a browser or export files unless asked. `docs/agent.md` has the rest. An agent that a person runs
+themselves, outside the app, is told none of this and asks for it: `connect.md`.
+
+---
+
+## Shapes: kinds
+
+A kind is a bare shape. Sizes are width (x) by depth (z) by height (how tall it stands in 3D).
+
+| Kind | Size | For |
+| --- | --- | --- |
+| `roundedBox` | 160 x 80 x 28 | A step, service or any generic thing |
+| `box` | 160 x 80 x 28 | A sharp-cornered block |
+| `diamond` | 150 x 110 x 28 | A decision or branch point |
+| `ellipse` | 130 x 90 x 28 | A start, end or state |
+| `hexagon` | 150 x 100 x 28 | A gateway or boundary component |
+| `parallelogram` | 170 x 80 x 28 | An input, output or result |
+| `cloud` | 160 x 110 x 32 | An agent or an external system |
+| `cylinder` | 120 x 120 x 90 | A database or other store |
+| `pipe` | 190 x 64 x 64 | A queue, topic or stream |
+| `person` | 64 x 72 x 10 | A person, shown as a flat icon |
+| `actor` | 56 x 56 x 120 | A person or role, standing on the layer |
+| `note` | 150 x 150 x 6 | A note to self or to the reader |
+| `text` | 200 x 44 x 0 | Free text on the layer |
+| `zone` | 440 x 300 x 2 | A boundary that groups things: a system, team, network or context |
+| `image` | 220 x 150 x 6 | A picture, logo or screenshot (needs `image`: a `data:image/…;base64,` URL) |
+
+## Shapes: the concept catalogue
+
+A concept is a ready-made shape: a kind with a colour, a size, a label and data-flow behaviour. Use the id as
+`"concept"`. `superglass catalogue --group <section>` or `get_catalogue {group}` says what each one is.
+
+<!-- concepts:start -->
+- **Agents**: `ephemeral-agent`, `always-on-agent`, `orchestrator`
+- **Agent processes**: `agent-loop`, `planning`, `tool-call`, `reflection`, `self-learning-loop`, `dreaming`, `memory-consolidation`, `context-compaction`, `spawn-sub-agents`, `handoff`
+- **People**: `developer`, `product-person`, `person`, `user`, `reviewer`, `on-call`, `human-in-the-loop`
+- **Channels**: `slack`, `teams`, `discord`, `telegram`, `whatsapp`, `email`, `sms`, `web-chat`, `voice`
+- **Triggers**: `trigger`, `webhook`, `schedule`, `chat-message`, `new-ticket`, `pr-event`, `code-push`, `failed-build`, `alarm`, `incoming-email`, `event-message`, `file-change`, `api-call`, `manual-run`, `agent-handoff`
+- **Harnesses**: `kiro-ide`, `kiro-cli`, `kiro-web`, `claude-code`, `claude-desktop`, `chatgpt-desktop`, `codex-cli`, `deepseek-harness`, `gemini-cli`, `cursor`, `vscode-copilot`, `windsurf`, `opencode`, `ide`, `terminal-agent`, `cloud-session`
+- **Models**: `llm-inference`, `bedrock`, `openrouter`, `llm-gateway`, `inference-endpoint`, `sagemaker-endpoint`, `embedding-model`
+- **Decisions**: `decision-model`, `evaluator`, `guardrail`, `approval-gate`
+- **Context**: `short-term-memory`, `long-term-memory`, `rag-db`, `aws-context`, `file-context`, `spec`
+- **Extensions**: `skill`, `plugin`, `kiro-power`, `mcp-server`, `hook`, `steering`, `saved-command`, `custom-agent`
+- **Tools**: `work-queue`, `traces`, `sandbox`, `factory-stage`
+- **Work and code**: `production-issue`, `customer-need`, `task-item`, `pull-request`, `code-review`, `source-control`, `github`, `gitlab`, `azure-devops`, `repo`, `artifact`
+- **CI/CD**: `cicd-system`, `github-actions`, `gitlab-ci`, `jenkins`, `azure-pipelines`, `codepipeline`, `ci-pipeline`, `cd-pipeline`, `build`, `lint`, `security-scan`, `package`, `artifact-registry`, `deploy`, `release`, `rollback`, `feature-flag`, `monitoring`
+- **Tests**: `unit-tests`, `integration-tests`, `e2e-tests`, `smoke-tests`, `regression-tests`, `contract-tests`, `performance-tests`, `security-tests`, `acceptance-tests`, `evals`
+- **Environments**: `dev-environment`, `preview-environment`, `staging`, `production`
+- **Flow**: `step`, `human-step`, `system-step`, `automation`, `decision`, `agent`, `result`
+- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
+<!-- concepts:end -->
+
+The list grows; when an id is refused, the message suggests the nearest one, and the catalogue command is the truth.
+
+**AWS's services** and their parts are concepts too: 340 in AWS's 24 categories, each drawn with AWS's own icon in
+every shape theme that has pictures (100 by 100 there; its basic shape in `classic`). Their ids begin `aws-`;
+Amazon Bedrock is `bedrock`. Such a shape is not turned (an operation that asks for a `rotation` other than 0 is
+refused: "AWS's icons are not turned.") and a `fill` is kept and paints nothing (a warning says so). The ones an AI
+factory on AWS is drawn with:
+
+<!-- aws:start -->
+- **Amazon Bedrock**: `bedrock` (models, called through it), `aws-bedrock-agents` (a managed agent), `aws-bedrock-knowledge-bases` (documents to retrieve), `aws-bedrock-guardrails` (checks prompts and answers), `aws-bedrock-flows` (a prompt workflow), `aws-bedrock-prompt-management` (prompts, kept and versioned), `aws-bedrock-intelligent-prompt-routing` (picks the model), `aws-bedrock-data-automation` (documents into data), `aws-bedrock-custom-model` (your own model)
+- **Models Bedrock serves**: `aws-bedrock-anthropic-claude` (Anthropic's Claude models), `aws-bedrock-meta-llama` (Meta's Llama models), `aws-bedrock-mistral-ai` (Mistral AI's models), `aws-bedrock-cohere` (text, embeddings, reranking), `aws-bedrock-ai21-labs` (AI21's Jamba models), `aws-bedrock-deepseek` (DeepSeek's reasoning models), `aws-bedrock-openai` (OpenAI's models), `aws-bedrock-stability-ai` (Stability's image models), `aws-bedrock-titan-text-embeddings` (text into vectors)
+- **Amazon Bedrock AgentCore**: `aws-bedrock-agentcore` (where agents run), `aws-bedrock-agentcore-runtime` (an agent's sessions), `aws-bedrock-agentcore-memory` (what an agent remembers), `aws-bedrock-agentcore-gateway` (APIs as tools), `aws-bedrock-agentcore-identity` (credentials for agents), `aws-bedrock-agentcore-code-interpreter` (runs the agent's code), `aws-bedrock-agentcore-browser` (a cloud browser), `aws-bedrock-agentcore-observability` (traces of agents)
+- **Amazon Nova**: `aws-nova` (Amazon's own models), `aws-nova-micro` (text, fastest, cheapest), `aws-nova-lite` (fast, low cost), `aws-nova-pro` (the balanced one), `aws-nova-canvas` (makes images), `aws-nova-reel` (makes short videos), `aws-nova-sonic` (speech both ways), `aws-nova-act` (agents in a browser)
+- **Amazon Q**: `aws-q` (Amazon's AI assistant), `aws-q-developer` (the assistant for developers)
+- **Amazon SageMaker AI**: `aws-sagemaker-ai` (build, train, deploy), `sagemaker-endpoint` (a served model), `aws-sagemaker-ai-training-job` (trains a model), `aws-sagemaker-ai-pipelines` (an ML pipeline), `aws-sagemaker-ai-model-registry` (approved model versions), `aws-sagemaker-ai-feature-store` (features, kept), `aws-sagemaker-ai-jumpstart` (ready-made models), `aws-sagemaker-ground-truth` (labels training data), `aws-sagemaker-studio-lab` (free notebooks)
+- **Around them**: `aws-lambda` (runs your code), `aws-simple-storage-service` (S3: files), `aws-simple-queue-service` (SQS: a queue), `aws-dynamodb` (a key-value database), `aws-eventbridge` (carries events), `aws-step-functions` (a workflow of steps), `aws-api-gateway` (the APIs' front door), `aws-cloudwatch` (metrics, logs, alarms)
+<!-- aws:end -->
+
+The rest are in the catalogue, which lists them only when asked: `superglass catalogue --group AWS` (or `get_catalogue
+{"group": "AWS"}`) gives the ids by category, a category says what each is (`--group "Artificial Intelligence"`,
+`--group storage`), and `--search lambda` finds one by what people call it. A search by words also finds AWS's
+resource icons, the parts of its services (`--search "s3 bucket"` lists `aws-res-simple-storage-service-bucket`
+after the service), forty at the most. A search has 200 letters at the most (an
+emoji counts as two). A short word is not an id: `"concept":
+"S3"` is refused with `Did you mean "aws-simple-storage-service"?`, and so is a guess such as `"aws-s3"`.
+
+---
+
+## Coordinates, sizes and layout
+
+- A shape's `position` is the **centre** of its footprint on its layer. `x` runs right; `z` runs **down the page**
+  (the 2D view is the layer seen from above). One unit is about a pixel.
+- The grid is 20 (`gridSize`): keep centres on multiples of 20.
+- Layers stack at least `layerSpacing` apart (240 by default); the layers above a tall shape stand higher, clear
+  of it from a `layerSpacing` of 80 (under 80 only in proportion, and at 0 the stack lies flat). The **ground
+  layer** sits at height 0 while no layer under it needs more space, and is where shapes go
+  when they name no layer. Layers are listed top first in the outline and in `create_diagram`'s `layers`.
+- `layout` does the arranging: shapes are ranked by what feeds them (a connector points forward; loops aside),
+  ordered to keep connectors from crossing, and put on the grid with 120 between steps and 60 between neighbours.
+  When every layer is arranged each layer gets a band of its own down the page, top layer first, so nothing covers
+  anything else in the 2D view, and a shape lines up with its partners on other layers. Unconnected shapes go in
+  rows. Locked shapes stay put. The same diagram always gives the same result.
+- To place by hand instead, keep 280 between column centres (160 wide + 120) and 140 to 160 between rows.
+- Good diagrams: 2 to 4 layers; 3 to 7 shapes on each; labels of one to three words; a connector label only where
+  it says something ("HTTPS", "publishes"); one main direction of flow; detail moved into sub-diagrams.
+
+---
+
+## Export options
+
+`superglass export <diagram> --format <fmt> --out <file>` · tool `export_diagram { id, format, path?, options? }` ·
+`POST /api/diagrams/<id>/export` with `{ "format", "options" }`.
+
+| Format | Made | What you get |
+| --- | --- | --- |
+| `json` | in Node | the `.arch3d.json` document |
+| `svg` | in Node | the diagram from above, as vector artwork with real text |
+| `pptx` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, a slide per layer, a section per sub-diagram |
+| `pdf` | in the app | pages: a picture of the 3D view, the whole diagram, a page per layer |
+| `png`, `jpeg`, `webp` | in the app | a picture of the stage |
+| `mp4`, `webm`, `gif` | in the app | a clip: camera move and / or data flow |
+| `glb` | in the app | the 3D model |
+| `md` | in Node | text of an AI factory, with `--what` / `what`: `story`, `results`, `trace` or `factory` (see `factories.md`) |
+
+"In the app" means headless Chromium runs the built web app: it needs `npm run build` and
+`npx playwright install chromium`. The first such export takes a couple of seconds.
+
+| CLI flag | Option | Applies to | |
+| --- | --- | --- | --- |
+| `--view 2d\|3d` | `mode` | pictures, video | the flat view from above, or 3D (default) |
+| `--camera <name>` | `view` | pictures, video | `iso` (default), `top`, `front`, `side`, or a saved view's name or id |
+| `--width`, `--height` | `width`, `height` | pictures, video | pixels (pictures default 3200 x 2000, video 1920 x 1080) |
+| `--scale <n>` | `scale` | pictures | a multiple of the 1600 x 1000 stage (default 2) |
+| `--background <c>` | `background` | all | `document` (default), `transparent`, or a colour |
+| `--theme dark\|light` | `theme` | pictures | label inks on a transparent background |
+| `--in <g1>` | `diagram` | all | export the diagram inside a shape |
+| `--[no-]include-inside` | `includeSubDiagrams` | pptx, pdf | a section per sub-diagram (default on) |
+| `--[no-]include-view` | `includeView` | pptx, pdf | open with a picture of the 3D view (pdf: on; pptx: off) |
+| `--[no-]per-layer` | `perLayer` | pptx, pdf | a slide or page per layer (default on) |
+| `--duration`, `--fps` | `duration`, `fps` | video | seconds; frames per second |
+| `--option key=value` | anything else | | `quality=0.9`, `pageSize=a4`, `embedFont=false`, `padding=40`, `viewport.width=1200`, `settle=1500`, `title="Q3 review"` |
+
+---
+
+## Reading a diagram: the outline
+
+`superglass outline <diagram>` · tool `get_diagram { id }`:
+
+```
+Diagram "Checkout" (document d_9w851231)
+3 layers, 8 shapes, 7 connectors, 1 sub-diagram
+Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+
+Layer "Clients" (l2) top, 2 shapes
+  n1 "Shopper" [user, actor] at -40,-280
+    -> n2 "Web shop" (e1)
+  n2 "Web shop" [client, roundedBox] at 200,-280
+    -> n3 "API gateway" on "Services" (e2 "HTTPS")
+Layer "Services" (l3) 2 shapes
+  n3 "API gateway" [gateway, hexagon] at 200,-20
+    -> n4 "Orders" (e3 "place order")
+  n4 "Orders" [service, roundedBox] at 480,-20, explodes into g1
+    -> n7 "Orders DB" on "Data" (e7 "SQL", dashed)
+Layer "Data" (l4) ground, 1 shape
+  n7 "Orders DB" [database, cylinder] at 480,280
+Saved views: "Overview" (v1)
+
+Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
+  Layer "Layer 1" (l5) ground, 1 shape
+    n9 "Validate" [function, roundedBox] at 0,0
+```
+
+Layers from the top down. A shape line is `id "label" [concept, kind] at x,z`, then only what differs from a
+fresh shape of its sort (`size`, `fill`, `lift`, `rotated`, `locked`, `explodes into <id>`, `marks what leaves it (…)`). Under it, one `->`
+line per connector that starts there: the target, `on "<layer>"` when it is on another layer, then the connector's
+id, label and anything unusual (`dashed`, `curved`, `no arrowheads`, `arrows both ways`, another end by its name: `dot at its end`, `bar at its start`; `no data flow`). A
+connector that says a shape inside names it after the end it belongs to: `-> n5 "CI pipeline" (goes in at "Lint") (e1)`,
+`(comes out of "Failed build") -> n2 "Coding agent" (e9 "failed")`.
+Every id shown can be used in an operation.
+
+A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
+as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
+not seen (a mark of direction, a blank of no width) is written as a backslash, `u` and four digits. Read what
+stands in the quotation marks as JSON and it is the name to the letter, with one exception: a line break, a tab or
+any other blank (a no-break blank, a wide blank, U+FEFF), or a run of them, is said as one plain blank, and blanks
+at a name's ends are not said. The two joiners and an emoji's two selectors stand as they are. The descriptions of
+a factory and of a scenario say a name in quotation marks the same way. Where a sentence of theirs or of a run's
+text says a name, or a caller's own words, with no quotation marks around them (where work starts and ends, what
+is left to fix, what a scenario is about, its changes and what it expects, a step's title and its caption, the
+shape of a hand-off's share, what a run found, where work waited, the bottleneck), a mark that is not seen is
+written out as well, and nothing else of the name is written another way; so is the shape of a call that failed
+in a recorded run. A thing to try's line to copy is JSON and holds such a mark as JSON writes one: read as JSON,
+the shape that it names is the label to the letter. The line of a shape inside (`goes in at`, `comes out of`)
+says a label cut after 48 letters, with the shape's id beside it where two shapes inside read alike; a refusal
+that lists the shapes inside names them the same way.
+
+## A shape of your own that stands in 3D: `parts`
+
+For a thing that is in no catalogue and should stand in 3D (a lego person, a bicycle): `addShape` with `"parts":
+{ "arch3d": "shape/1", "parts": [ … ] }` and no concept (MCP: `add_shapes`, `apply_ops`; CLI: `superglass apply`).
+A part is `{ "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ],
+"colour": "#rrggbb" }`: x is right, y is UP from the base, z is towards the reader, `at` is the part's middle.
+`box` size `[width, height, depth]`; `cylinder` and `cone` `[across, height]`; `sphere` `[across]`; `rod` has
+`from`, `to`, `width` and no `at`; `outline` has `path` (SVG path data seen from above, inner sub-paths are holes)
+and `height`; `turn` is `[degrees about x, y, z]`. A lego person is two boxes for the legs, a box for the body,
+two cylinders for the arms and a cylinder for the head. The answer says the size it was given (the base the
+figure stands on, where connectors end); `"size"` beside `"parts"` makes it smaller or larger; `updateShape` with
+`"parts"` changes the figure and keeps the shape's id and connectors. A flat drawing is `artSvg`. Look at it with a
+picture in 3D. The whole form: `docs/api.md`, "A shape of parts".

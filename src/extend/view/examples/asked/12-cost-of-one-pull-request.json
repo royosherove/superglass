@@ -1,0 +1,41 @@
+{
+  "asks": "What does one finished pull request cost, and how many did we finish?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-per-piece",
+    "kind": "view",
+    "contract": 1,
+    "name": "Per piece",
+    "about": "What one finished piece of work costs.",
+    "content": {
+      "icon": "receipt",
+      "lens": "cost",
+      "card": {
+        "say": "{measure.done} finished, {measure.costPerDone} each.",
+        "facts": [
+          {
+            "name": "Failed",
+            "value": "{measure.failed}"
+          },
+          {
+            "name": "Dropped",
+            "value": "{measure.dropped}"
+          },
+          {
+            "name": "Still open",
+            "value": "{measure.open}"
+          },
+          {
+            "name": "Share that was done",
+            "value": "{measure.doneShare}"
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "measure": "costPerDone"
+  }
+}

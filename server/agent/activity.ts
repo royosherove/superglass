@@ -1,0 +1,576 @@
+import { STYLE_CHANGED, STYLE_TOOL } from '../../src/api/agentStyle'
+import { kindWord } from '../../src/api/extensions'
+import { NULL_TAKES_OFF } from '../../src/api/ops'
+import { EXTENSION_LIMITS } from '../../src/extend/format'
+import { knownById, takenOut } from '../../src/extend/known'
+import { PLAYS } from '../../src/factory/bottleneck'
+import { LENSES } from '../../src/factory/lenses'
+import { formatSpan } from '../../src/factory/words'
+import { FACTORY_LIMITS } from '../../src/model/validate'
+
+/**
+ * What an agent did, as one plain line a person can read: "Read the diagram", "Added 3 shapes and 2
+ * connectors", "Showed only 4 shapes". Made from the name of the tool it called and the arguments it gave.
+ *
+ * `kind` is for a small icon next to the line in the chat.
+ *
+ * The lines are read on screen, so they keep the screen's words (ai-factory-toc.md, its table of
+ * words): an entry of the playbook is "a thing to try", and the view is named as its tab is.
+ */
+
+export type ActivityKind = 'read' | 'add' | 'change' | 'remove' | 'view' | 'agent' | 'other'
+
+export interface Activity {
+  line: string
+  kind: ActivityKind
+}
+
+type Input = Record<string, unknown>
+
+function isRecord(value: unknown): value is Input {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`
+}
+
+/** The most of a kept run's name that a line of the chat says. */
+const KEPT_NAME = 100
+
+/** Text an agent supplied, cut to a length that fits one line and with nothing that breaks one. */
+export function brief(value: unknown, most = 60): string {
+  const text = String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text.length > most ? `${text.slice(0, most - 1)}…` : text
+}
+
+/** The most of a file's path that a line says. */
+const SAID_PATH = 200
+
+/** The most of a page's address that a line says: its front, where it goes. */
+const SAID_ADDRESS = 200
+
+/** A path an agent supplied, on one line and cut at its front: what stays is its end, the file's own name. */
+function briefEnd(value: unknown, most: number): string {
+  const text = brief(value, Number.MAX_SAFE_INTEGER)
+  return text.length > most ? `…${text.slice(text.length - most + 1)}` : text
+}
+
+function listed(parts: string[]): string {
+  if (parts.length <= 1) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+}
+
+/** How many things a reference names: a list counts its items, anything else is one. */
+function amount(value: unknown): number {
+  return Array.isArray(value) ? value.length : 1
+}
+
+/** What an operation changes, when it names shapes by a list or by "all". */
+function shapesOf(op: Input): number | 'all' {
+  if (op.shapes === 'all' || isRecord(op.where) || isRecord(op.match)) return 'all'
+  return op.shapes !== undefined ? amount(op.shapes) : 1
+}
+
+const isUpdate = (op: Input): boolean => op.op === 'updateShape' || op.op === 'updateConnector'
+
+/** The fields of an update that say which shapes or which connector it is of. */
+const NAMES_ITS_ITEMS = ['op', 'diagram', 'shape', 'shapes', 'connector']
+
+/** True for a field of an update that is written as null where null is a deed: it takes that thing off (the operations' own list). */
+const takesOff = (op: Input, key: string): boolean => op[key] === null && NULL_TAKES_OFF[op.op as keyof typeof NULL_TAKES_OFF].includes(key)
+
+/**
+ * An update of a shape or a connector that carries this one field and nothing else of it. A field written as
+ * null beside it carries nothing, since an agent's tools send null for what they leave alone: but for the few
+ * fields where null takes a thing off, which is a change like any other.
+ */
+function carriesOnly(op: Input, field: string): boolean {
+  if (!isUpdate(op) || op[field] === undefined) return false
+  return Object.keys(op).every((key) => key === field || NAMES_ITS_ITEMS.includes(key) || op[key] === undefined || (op[key] === null && !takesOff(op, key)))
+}
+
+/** The operations that are of shapes, among those a line counts by what they are of: the others are of one connector. */
+const OF_SHAPES = ['addShape', 'updateShape']
+/** The operations that take the field "explanation". */
+const EXPLAINS = [...OF_SHAPES, 'connect', 'updateConnector']
+
+/** The shapes a list of operations names: "3 shapes", or "the shapes that match" where one names them by a rule or all. */
+function shapesIn(ops: Input[]): string {
+  return ops.some((op) => shapesOf(op) === 'all') ? 'the shapes that match' : plural(ops.reduce((sum, op) => sum + (shapesOf(op) as number), 0), 'shape')
+}
+
+/** The shapes and the connectors a list of operations names: "2 shapes and 1 connector". */
+function itemsIn(ops: Input[]): string {
+  const shapes = ops.filter((op) => OF_SHAPES.includes(String(op.op)))
+  return listed([...(shapes.length > 0 ? [shapesIn(shapes)] : []), ...(ops.length > shapes.length ? [plural(ops.length - shapes.length, 'connector')] : [])])
+}
+
+/**
+ * What a list of operations says of explanations, wherever one was written: with a new shape or connector too,
+ * and beside whatever else an update carries. They are words on a card, of which "Added" and "Changed" tell
+ * nothing. null on a new shape takes nothing off.
+ */
+function explanationsSaid(list: Input[]): string[] {
+  const written = list.filter((op) => EXPLAINS.includes(String(op.op)) && op.explanation !== undefined)
+  const explained = written.filter((op) => op.explanation !== null)
+  const takenOff = written.filter((op) => op.explanation === null && isUpdate(op))
+  return [...(explained.length > 0 ? [`explained ${itemsIn(explained)}`] : []), ...(takenOff.length > 0 ? [`took the explanation off ${itemsIn(takenOff)}`] : [])]
+}
+
+/** What a tool was handed as a list of operations: each as it is, or as the operation the tool stands for (a shape of add_shapes is an addShape). */
+const asOps = (items: unknown, op?: string): Input[] => (Array.isArray(items) ? items.filter(isRecord).map((item) => (op === undefined ? item : { ...item, op })) : [])
+
+/** True for facts that are none: `"facts": null` and an empty map take a shape's facts off. */
+const noFacts = (facts: unknown): boolean => facts === null || (isRecord(facts) && Object.keys(facts).length === 0)
+
+/** The parts of a line as one sentence: "Added 3 shapes and 2 connectors, tidied the layout". A part that has an "and" of its own is set off with commas. */
+function sentenceOf(parts: string[]): string {
+  const line = parts.some((part) => part.includes(' and ')) ? parts.join(', ') : listed(parts)
+  return line[0].toUpperCase() + line.slice(1)
+}
+
+/** The tool's own name, whatever the harness calls it: `mcp__arch3d__add_shapes`, `arch3d___add_shapes`, `@arch3d/add_shapes`. */
+export function toolName(name: string): string {
+  return name.replace(/^mcp__arch3d__|^arch3d_{2,3}|^@arch3d\//, '')
+}
+
+/** Whether a tool makes a diagram, by the name a harness gives it. */
+export function makesDiagram(name: string): boolean {
+  return toolName(name) === 'create_diagram'
+}
+
+/**
+ * The id of the diagram that create_diagram made, read from what the tool answered: its answer begins
+ * `Created "review-team" (Review team)` (mcp/server.ts; made.test.ts holds the two together). Undefined where
+ * the answer names none: the chat's line then offers nothing to open.
+ */
+export function diagramMade(answer: string): string | undefined {
+  return /^Created "([a-z0-9][a-z0-9_-]{0,79})" \(/.exec(answer)?.[1]
+}
+
+/** Whether a tool belongs to the Superglass MCP server, by the name a harness gives it. */
+export function isArch3dTool(name: string): boolean {
+  return toolName(name) !== name
+}
+
+/** A batch of operations in words: "Added 3 shapes and 2 connectors, changed 1 shape and tidied the layout". */
+export function describeOps(ops: unknown): Activity {
+  const list = Array.isArray(ops) ? ops.filter(isRecord) : []
+  const count = (name: string): number => list.filter((op) => op.op === name).length
+  const added: string[] = []
+  const changed: string[] = []
+  const removed: string[] = []
+  const other: string[] = []
+
+  if (count('addLayer') > 0) added.push(plural(count('addLayer'), 'layer'))
+  if (count('addShape') > 0) added.push(plural(count('addShape'), 'shape'))
+  if (count('connect') > 0) added.push(plural(count('connect'), 'connector'))
+  if (count('createSubDiagram') > 0) added.push(plural(count('createSubDiagram'), 'inner diagram'))
+  // A saveView that brings "start" says which saved view the drawing opens with, or takes that mark off: on a
+  // view that is there it adds nothing. So it is said once, as a change, and never counted among what was added
+  // (the line read "Added 1 saved view" over an answer that said the view is no longer the start view).
+  const marks = list.filter((op) => op.op === 'saveView' && op.start !== undefined).length
+  if (count('saveView') > marks) added.push(plural(count('saveView') - marks, 'saved view'))
+
+  // An update that writes only an explanation, only run properties or only facts changes nothing a person sees
+  // on the stage: the line says which it was, where "Changed 3 shapes" left them to guess:
+  // a person must be able to see what was edited.
+  const ofARun = list.filter((op) => carriesOnly(op, 'factory'))
+  const ofFacts = ofARun.filter((op) => isRecord(op.factory) && Object.keys(op.factory).every((key) => key === 'facts'))
+  const factsOff = ofFacts.filter((op) => isRecord(op.factory) && noFacts(op.factory.facts))
+  const noted = ofFacts.filter((op) => !factsOff.includes(op))
+  const behaves = ofARun.filter((op) => !ofFacts.includes(op))
+  const said = new Set([...list.filter((op) => carriesOnly(op, 'explanation')), ...ofARun])
+
+  const updates = list.filter((op) => (op.op === 'updateShape' || op.op === 'moveToLayer') && !said.has(op))
+  if (updates.length > 0) changed.push(shapesIn(updates))
+  if (count('updateWhere') > 0) changed.push('everything that matches a rule')
+  const connectors = list.filter((op) => op.op === 'updateConnector' && !said.has(op)).length
+  if (connectors > 0) changed.push(plural(connectors, 'connector'))
+  if (count('updateLayer') > 0) changed.push(plural(count('updateLayer'), 'layer'))
+  if (count('setSettings') > 0) changed.push('the settings')
+  if (count('setWorkKind') > 0) changed.push(plural(count('setWorkKind'), 'kind of work', 'kinds of work'))
+  if (count('setFactory') > 0) changed.push('the office hours')
+  if (marks > 0) changed.push('the start view')
+  other.push(...explanationsSaid(list))
+  if (behaves.length > 0) other.push(`changed how ${itemsIn(behaves)} ${behaves.length === 1 && shapesOf(behaves[0]) === 1 ? 'behaves' : 'behave'} in a run`)
+  if (noted.length > 0) other.push(`noted facts about ${itemsIn(noted)}`)
+  if (factsOff.length > 0) other.push(`took the facts off ${itemsIn(factsOff)}`)
+
+  const gone = (name: string, key: string): number => list.filter((op) => op.op === name).reduce((sum, op) => sum + amount(op[key] ?? op[`${key}s`]), 0)
+  if (count('removeShape') > 0) removed.push(plural(gone('removeShape', 'shape'), 'shape'))
+  if (count('removeConnector') > 0) removed.push(plural(gone('removeConnector', 'connector'), 'connector'))
+  if (count('removeLayer') > 0) removed.push(plural(count('removeLayer'), 'layer'))
+  if (count('removeView') > 0) removed.push(plural(count('removeView'), 'saved view'))
+  if (count('removeScenario') > 0) removed.push(plural(count('removeScenario'), 'scenario'))
+  if (count('removeMovie') > 0) removed.push(plural(count('removeMovie'), 'movie'))
+  if (count('removeDecision') > 0) removed.push(plural(count('removeDecision'), 'decision'))
+  if (count('removeWorkKind') > 0) removed.push(plural(count('removeWorkKind'), 'kind of work', 'kinds of work'))
+
+  // linkSubDiagram makes no diagram: it gives shapes one that is there already, or with "to": null takes theirs
+  // off them (the diagram may stay, where another shape opens it). So neither is counted among what was added.
+  const links = list.filter((op) => op.op === 'linkSubDiagram')
+  const given = links.filter((op) => op.to !== null)
+  const taken = links.filter((op) => op.to === null)
+  if (given.length > 0) other.push(`gave ${shapesIn(given)} an inner diagram that was there already`)
+  if (taken.length > 0) other.push(`took the inner diagram off ${shapesIn(taken)}`)
+  if (count('rename') > 0) other.push('renamed the diagram')
+  if (count('mergeLayers') > 0) other.push('merged layers')
+  // Made or changed: the operation is the same for both, so the line says neither. One that adds a what-if
+  // ("addWhatIf") leaves the rest of its scenario as it was: it wrote a what-if, not the scenario.
+  const whatIfs = list.filter((op) => op.op === 'setScenario' && isRecord(op.addWhatIf)).length
+  const wrote = [...(count('setScenario') > whatIfs ? [plural(count('setScenario') - whatIfs, 'scenario')] : []), ...(whatIfs > 0 ? [plural(whatIfs, 'what-if')] : []), ...(count('setMovie') > 0 ? [plural(count('setMovie'), 'movie')] : []), ...(count('setDecision') > 0 ? [plural(count('setDecision'), 'decision')] : [])]
+  if (wrote.length > 0) other.push(`wrote ${listed(wrote)}`)
+  // "Write the what-if into the drawing", the app's command: said here in the words the command line has for it.
+  if (count('adoptWhatIf') > 0) other.push(count('adoptWhatIf') === 1 ? 'wrote a what-if into the drawing' : `wrote ${count('adoptWhatIf')} what-ifs into the drawing`)
+  if (count('layout') > 0) other.push('tidied the layout')
+  if (count('wrapShapes') > 0) other.push(count('wrapShapes') === 1 ? 'wrapped shapes in a new shape' : `wrapped shapes in ${count('wrapShapes')} new shapes`)
+  // The reverse ("Unwrap this shape"): what was inside a shape stands on its diagram again, and the shape is gone.
+  if (count('unwrapShape') > 0) other.push(count('unwrapShape') === 1 ? 'unwrapped a shape' : `unwrapped ${count('unwrapShape')} shapes`)
+
+  const known = [
+    ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
+    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape'],
+    ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision'],
+  ]
+  const rest = list.filter((op) => !known.includes(String(op.op))).length
+  if (rest > 0) other.push(`made ${plural(rest, 'other change')}`)
+
+  const parts = [
+    ...(added.length > 0 ? [`added ${listed(added)}`] : []),
+    ...(changed.length > 0 ? [`changed ${listed(changed)}`] : []),
+    ...(removed.length > 0 ? [`removed ${listed(removed)}`] : []),
+    ...other,
+  ]
+  if (parts.length === 0) return { line: 'Changed the diagram', kind: 'change' }
+  const kind: ActivityKind = added.length > 0 ? 'add' : removed.length > 0 && changed.length === 0 && other.length === 0 ? 'remove' : 'change'
+  return { line: sentenceOf(parts), kind }
+}
+
+/** What a rule matches, in a few words: "the database shapes", "the shapes on Data", "the connectors that match". */
+function matched(input: Input): string {
+  const one = (value: unknown): string => brief(Array.isArray(value) ? value.join(', ') : value, 40)
+  const rule = isRecord(input.shapes) ? input.shapes : null
+  if (!rule) return isRecord(input.connectors) ? 'the connectors that match a rule' : 'everything that matches a rule'
+  const keys = Object.keys(rule)
+  if (keys.length === 1 && (rule.concept !== undefined || rule.kind !== undefined || rule.family !== undefined)) return `the ${one(rule.concept ?? rule.kind ?? rule.family)} shapes`
+  if (keys.length === 1 && rule.layer !== undefined) return `the shapes on ${one(rule.layer)}`
+  if (keys.length === 1 && Array.isArray(rule.among)) return plural(rule.among.length, 'shape')
+  return 'the shapes that match a rule'
+}
+
+/** A scenario as the agent named it, for a line: "Ticket to merged pull request", in quotes. */
+function scenarioWords(value: unknown): string {
+  const name = brief(value, 50)
+  return name ? `"${name}"` : 'in hand'
+}
+
+/** True for text an agent gave that has something in it. */
+function said(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+/** "none", as the tools take it for "no what-if". */
+function isNone(value: string): boolean {
+  return value.trim().toLowerCase() === 'none'
+}
+
+/** The views show_scenario takes a tab to, by the names on their tabs. */
+const VIEW_NAMES: Record<string, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
+
+/**
+ * A moment of a run as an agent gave it, in seconds from its start: "5 days in", "at the start"; null when it
+ * gave none, or one no run can reach (a run lasts a year at the most): such a number is not said as a time.
+ */
+function momentIn(value: unknown): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > FACTORY_LIMITS.seconds) return null
+  return value < 0.5 ? 'at the start' : `${formatSpan(value)} in`
+}
+
+/**
+ * What a run was asked to say of its bottleneck beside its card (T8.2): the things to try ("plays"), what work
+ * waits for at a moment ("at") and the trials of "Prove it" ("prove"). Empty when it was asked for none.
+ */
+function askedOfBottleneck(args: Input): string {
+  const asked: string[] = []
+  if (args.plays === true) asked.push('the things to try')
+  const moment = args.at === 'worst' ? 'at the worst moment' : momentIn(args.at)
+  if (moment !== null) asked.push(`what waits ${moment}`)
+  if (args.prove === true) asked.push('the trials of "Prove it"')
+  return asked.length === 0 ? '' : `, with ${listed(asked)}`
+}
+
+/**
+ * The name of the what-if a call adds ("addWhatIf"): the one it gives (a what-if whole, or one change with a name
+ * beside it), else the name of the thing to try that made it ("play"). A what-if with no name of its own goes by
+ * that thing's name (docs/api.md, setScenario), and the line a run's text gives for a ready-made change has
+ * none: `{ "preset": "Works all hours", "at": "Reviewers", "play": "allHours" }` stands in the person's tab as
+ * "Open when work is waiting", so the chat names it so. Empty where the call gives neither: "a what-if".
+ */
+function addedWhatIf(value: unknown): { name: string } | null {
+  if (!isRecord(value)) return null
+  if (said(value.name)) return { name: brief(value.name, 60) }
+  const made = PLAYS.find((play) => play.id === value.play)
+  return { name: made ? brief(made.name, 60) : '' }
+}
+
+function viewLine(input: Input): string {
+  const mode = input.mode ?? input.viewMode ?? input.view
+  const camera = input.viewpoint ?? input.camera
+  const frame = input.frame
+  const parts: string[] = []
+  if (mode === '2d' || mode === 'flat') parts.push('switched to the flat view')
+  else if (mode === '3d') parts.push('switched to the 3D view')
+  if (typeof camera === 'string') parts.push(`looked from ${brief(camera, 24)}`)
+  if (frame !== undefined) parts.push(frame === 'selection' ? 'framed the selection' : Array.isArray(frame) || isRecord(frame) ? 'framed some shapes' : 'framed everything')
+  if (parts.length === 0) return 'Changed the view'
+  const line = listed(parts)
+  return line[0].toUpperCase() + line.slice(1)
+}
+
+/** "a view" for the kind an extension says; "an extension" for a kind this server does not read. */
+function aKind(kind: unknown): string {
+  const word = kindWord(kind)
+  return `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`
+}
+
+/** The name an extension goes by in a line: as the server's shelf has it, else as it was taken out, else its id. */
+function extensionNamed(id: unknown): string {
+  const kept = typeof id === 'string' ? (knownById(id)?.extension?.name ?? takenOut().find((gone) => gone.id === id)?.name) : undefined
+  return brief(kept ?? id, EXTENSION_LIMITS.name)
+}
+
+/**
+ * The line for a call of `set_extension`, read off the server's shelf as it stands when the call is told: a new
+ * id is an offer, one a person added is a change, one that still waits for its button is a changed offer.
+ */
+function setExtensionLine(args: Input): Activity {
+  if (!isRecord(args.extension)) return { line: `Switched ${args.on === false ? 'off' : 'on'} ${extensionNamed(args.id)}`, kind: 'change' }
+  const { id, kind, name } = args.extension
+  const kept = typeof id === 'string' ? knownById(id)?.extension : undefined
+  const named = brief(name, EXTENSION_LIMITS.name)
+  if (!kept) return { line: `Offered ${aKind(kind)}: ${named}`, kind: 'add' }
+  return { line: kept.accepted ? `Changed the ${kindWord(kind)} ${named}` : `Changed the offer ${named}`, kind: 'change' }
+}
+
+/** The chat's line for a look at the pictures of a message (get_message_pictures): at one of them, or at all of them. */
+function lookLine(picture: unknown): string {
+  return Number.isInteger(picture) ? `Looked at picture ${String(picture)} of your message` : 'Looked at the pictures of your message'
+}
+
+const LOOK = /^Looked at (?:picture \d+|the pictures) of your message$/
+
+/** Which message's pictures a call of get_message_pictures asked for: the chat and the turn it named. */
+export interface Look {
+  chat: string
+  turn: number
+}
+
+/** What a tool call asked to look at, where it is a call for a message's pictures that names a chat and a turn; else nothing. */
+export function lookOf(name: string, input: unknown): Look | undefined {
+  if (toolName(name) !== 'get_message_pictures' || !isRecord(input)) return undefined
+  const { chat, turn } = input
+  return typeof chat === 'string' && typeof turn === 'number' ? { chat, turn } : undefined
+}
+
+/**
+ * The line of a look that was not at the pictures of the message in hand: under that message "of your message"
+ * would say what is not so. A look that was refused has its reason after those words, in brackets.
+ */
+export function lookedElsewhere(line: string): string {
+  return line.replace(/ of your message(?=$| \()/, ' of an earlier message')
+}
+
+/**
+ * Whether a line of the chat is a look at a message's pictures that the agent itself made and that went well: a
+ * sub-agent's line and a failed call's begin with other words.
+ */
+export function lookedAtPictures(line: string): boolean {
+  return LOOK.test(line)
+}
+
+/** A turn's last line where an agent whose calls the server sees answered a message with pictures, well, without one such look. */
+export function answeredWithoutLooking(count: number): string {
+  return count === 1 ? 'The agent answered without looking at your picture.' : 'The agent answered without looking at your pictures.'
+}
+
+/**
+ * The line for one tool call. `name` is the tool's name as the harness reports it; `input` its arguments.
+ * Tools of the Superglass MCP server get a sentence of their own; anything else is named as it is.
+ */
+export function describeToolCall(name: string, input: unknown): Activity {
+  const args: Input = isRecord(input) ? input : {}
+  const tool = toolName(name)
+  const dry = args.dryRun === true
+  const shapes = Array.isArray(args.shapes) ? args.shapes.length : Array.isArray(args.ids) ? args.ids.length : null
+
+  switch (tool) {
+    case 'list_diagrams':
+      return { line: 'Listed the diagrams', kind: 'read' }
+    case 'get_diagram':
+      return { line: args.format === 'json' ? 'Read the whole document' : 'Read the diagram', kind: 'read' }
+    case 'get_catalogue':
+      return { line: typeof args.search === 'string' && args.search.trim() ? `Looked up "${brief(args.search, 40)}" in the catalogue` : typeof args.group === 'string' ? `Read the ${brief(args.group, 30)} shapes in the catalogue` : 'Read the catalogue of shapes', kind: 'read' }
+    case 'get_view':
+      return { line: 'Asked what you are looking at', kind: 'read' }
+    case 'check_diagram':
+      return { line: 'Checked the picture', kind: 'read' }
+    case 'screenshot_diagram':
+      return { line: `Looked at the diagram${args.view === '2d' ? ' from above' : ' in 3D'}${typeof args.layer === 'string' ? `, layer ${brief(args.layer, 30)}` : ''}`, kind: 'read' }
+    case 'get_message_pictures':
+      return { line: lookLine(args.picture), kind: 'read' }
+    case 'create_diagram':
+      return { line: sentenceOf([`created the diagram "${brief(args.name, 40)}"`, ...explanationsSaid(asOps(args.ops))]), kind: 'add' }
+    case 'add_shapes': {
+      const count = Array.isArray(args.shapes) ? args.shapes.length : 0
+      return { line: sentenceOf([`added ${plural(count, 'shape')}`, ...explanationsSaid(asOps(args.shapes, 'addShape')), ...(args.layout === true ? ['tidied the layout'] : [])]), kind: 'add' }
+    }
+    case 'connect_shapes': {
+      const count = Array.isArray(args.connections) ? args.connections.length : 0
+      return { line: sentenceOf([`added ${plural(count, 'connector')}`, ...explanationsSaid(asOps(args.connections, 'connect')), ...(args.layout === true ? ['tidied the layout'] : [])]), kind: 'add' }
+    }
+    case 'apply_ops': {
+      const described = describeOps(args.ops)
+      return dry ? { line: `Tried without changing anything: ${described.line[0].toLowerCase()}${described.line.slice(1)}`, kind: 'read' } : described
+    }
+    case 'update_where': {
+      const what = matched(args)
+      return dry ? { line: `Checked what a change to ${what} would do`, kind: 'read' } : { line: `Changed ${what}`, kind: 'change' }
+    }
+    case 'layout_diagram':
+      return dry ? { line: 'Checked what tidying the layout would do', kind: 'read' } : { line: 'Tidied the layout', kind: 'change' }
+    case 'undo_change':
+      return { line: 'Took back the last change', kind: 'change' }
+    case STYLE_TOOL:
+      return { line: STYLE_CHANGED, kind: 'change' }
+    case 'delete_diagram':
+      return { line: `Deleted the diagram "${brief(args.id, 40)}"`, kind: 'remove' }
+    case 'export_diagram':
+      return { line: `Exported the diagram as ${brief(args.format, 10) || 'a file'}`, kind: 'other' }
+    case 'open_in_browser':
+      return { line: 'Opened the diagram in the browser', kind: 'view' }
+    case 'select': {
+      const connectors = Array.isArray(args.connectors) ? args.connectors.length : 0
+      const parts = [...(shapes ? [plural(shapes, 'shape')] : []), ...(connectors > 0 ? [plural(connectors, 'connector')] : [])]
+      return { line: parts.length === 0 ? 'Cleared the selection' : `Selected ${listed(parts)}`, kind: 'view' }
+    }
+    case 'show_only':
+      return { line: shapes === null ? 'Showed only part of the diagram' : `Showed only ${plural(shapes, 'shape')}`, kind: 'view' }
+    case 'show_all':
+      return { line: 'Showed everything again', kind: 'view' }
+    case 'focus_layers': {
+      const layers = Array.isArray(args.layers) ? args.layers.length : null
+      return { line: layers === null || layers === 0 ? 'Brought every layer back into focus' : `Focused ${plural(layers, 'layer')}`, kind: 'view' }
+    }
+    case 'set_view':
+      return { line: viewLine(args), kind: 'view' }
+    case 'open_inner_diagram':
+      return { line: `Opened the diagram inside ${brief(args.shape ?? args.diagram ?? 'a shape', 40)}`, kind: 'view' }
+    case 'close_inner_diagram':
+      return { line: 'Went back out to the main diagram', kind: 'view' }
+    case 'say':
+      return { line: `Left a note on the stage: ${brief(args.message, 80)}`, kind: 'view' }
+    case 'get_factory':
+      return { line: 'Read how the diagram will run', kind: 'read' }
+    case 'set_scenario': {
+      // One what-if added to a scenario, or the one of that name changed ("addWhatIf", T8.2): the scenario's
+      // others stay, so the line says the what-if and not that the scenario was written.
+      const added = addedWhatIf(args.addWhatIf)
+      if (added) return { line: `Wrote ${added.name ? `the what-if "${added.name}"` : 'a what-if'} of the scenario ${scenarioWords(args.scenario ?? args.name)}`, kind: 'change' }
+      return { line: `Wrote the scenario ${scenarioWords(args.name ?? args.scenario)}`, kind: 'change' }
+    }
+    case 'remove_scenario':
+      return { line: `Removed the scenario ${scenarioWords(args.scenario)}`, kind: 'remove' }
+    case 'run_scenario': {
+      // The part that was run, when the agent chose one: "the load of "Month-end close"".
+      const part = args.part === 'lead' || args.part === 'load' ? `the ${args.part} of ` : ''
+      const named = typeof args.scenario === 'string' && args.scenario.trim() !== ''
+      const what = named ? `${part || 'the scenario '}${scenarioWords(args.scenario)}` : `${part}the first scenario`
+      const whatIf = said(args.whatIf) && !isNone(args.whatIf) ? ` with the what-if "${brief(args.whatIf, 60)}"` : ''
+      const drawn = args.asDrawn === true ? ' on the factory as drawn' : ''
+      // What it is set beside: the same scenario without the what-if, the factory as drawn, or a run by its name
+      // (another what-if, or a kept run: the name is said whole, long enough to hold the one the agent is told to
+      // keep under, "Before the agent's change: <the scenario's name>", since it is how the person finds that run).
+      const beside = said(args.compare) ? args.compare.trim() : ''
+      const compared = !beside ? '' : /^no[\s-]?what[\s-]?if$/i.test(beside) ? ', compared with no what-if' : /^as[\s-]?drawn$/i.test(beside) ? ', compared with the factory as drawn' : `, compared with "${brief(beside, KEPT_NAME)}"`
+      const kept = said(args.keep) ? `, and kept the run as "${brief(args.keep, KEPT_NAME)}"` : ''
+      // What it was asked to say of the bottleneck: the things to try, what waits at a moment, the trials.
+      const more = askedOfBottleneck(args)
+      // A run changes nothing in the diagram unless it is kept.
+      return { line: `Ran ${what}${whatIf}${drawn}${compared}${more}${kept}`, kind: kept ? 'change' : 'read' }
+    }
+    case 'show_scenario': {
+      const view = typeof args.view === 'string' && Object.hasOwn(VIEW_NAMES, args.view) ? ` in ${VIEW_NAMES[args.view]}` : ''
+      const step = typeof args.beat === 'number' && Number.isInteger(args.beat) ? args.beat : null
+      // A step, or the moment a view that moves in time is taken to ("time", in seconds): "5 days in".
+      const moment = step === null ? momentIn(args.time) : null
+      const how =
+        step !== null
+          ? args.play === true
+            ? `, playing from step ${step}`
+            : `, at step ${step}`
+          : moment !== null
+            ? args.play === true
+              ? `, playing from ${moment.replace(/^at /, '')}`
+              : `, ${moment}`
+            : args.play === true
+              ? ', playing'
+              : ''
+      const part = args.part === 'lead' || args.part === 'load' ? `the ${args.part} of ` : ''
+      const whatIf = !said(args.whatIf) ? '' : isNone(args.whatIf) ? ' with no what-if' : ` with the what-if "${brief(args.whatIf, 60)}"`
+      // The lens by the name the app gives it, the piece of work it follows, and the shape it points at.
+      const lens = LENSES.find((known) => known.id === args.lens)
+      const through = !lens ? '' : lens.id === 'none' ? ', with no lens' : `, through the lens "${lens.name}"`
+      const work = args.work
+      const following =
+        typeof work === 'number' && Number.isInteger(work)
+          ? `, following piece of work ${work}`
+          : work === 'lead' || work === 'first'
+            ? ', following the lead'
+            : work === 'slowest' || work === 'costliest'
+              ? `, following the ${work} piece of work`
+              : work === 'failed'
+                ? ', following the first piece of work that failed'
+                : ''
+      const pointing = said(args.pick) ? `, pointing at "${brief(args.pick, 50)}"` : ''
+      const presenting = args.present === true ? ', presenting' : ''
+      return { line: `Showed you ${part}the scenario ${scenarioWords(args.scenario)}${whatIf}${view}${how}${through}${following}${pointing}${presenting}`, kind: 'view' }
+    }
+    case 'get_extensions':
+      return { line: said(args.kind) ? `Read how ${aKind(args.kind)} is described` : said(args.id) ? `Read the extension ${extensionNamed(args.id)}` : 'Read what is added to the app', kind: 'read' }
+    case 'try_extension':
+      return { line: `Tried ${aKind(isRecord(args.extension) ? args.extension.kind : undefined)}`, kind: 'read' }
+    case 'set_extension':
+      return setExtensionLine(args)
+    case 'remove_extension':
+      return { line: `Took out ${extensionNamed(args.id)}`, kind: 'remove' }
+    default:
+      break
+  }
+
+  if (tool === 'Task' || tool === 'Agent') {
+    const what = brief(args.description ?? args.prompt, 70)
+    // One started in the background works on while the agent does other things; the chat says when it is done.
+    const started = args.run_in_background === true ? 'Started a sub-agent in the background' : 'Started a sub-agent'
+    return { line: what ? `${started}: ${what}` : started, kind: 'agent' }
+  }
+  // What an agent that was started in a folder of the person's does with a file there (index.ts says a path under
+  // that folder from the folder).
+  if (tool === 'Read') return { line: args.file_path === undefined ? 'Read a file' : `Read ${briefEnd(args.file_path, SAID_PATH)}`, kind: 'read' }
+  if (tool === 'Glob') return { line: `Looked for files named ${brief(args.pattern, 80)}`, kind: 'read' }
+  if (tool === 'Grep') return { line: `Searched the files for "${brief(args.pattern, 60)}"`, kind: 'read' }
+  // What an agent that is given the web read of it (./web.ts), by the address it asked for: the person sees where it went.
+  if (tool === 'WebFetch') return { line: said(args.url) ? `Read the page ${brief(args.url, SAID_ADDRESS)}` : 'Read a page of the web', kind: 'read' }
+  if (tool === 'WebSearch') return { line: said(args.query) ? `Searched the web for "${brief(args.query, 80)}"` : 'Searched the web', kind: 'read' }
+  // A tool this file does not know (a new Superglass tool, or one of a harness from the config file): its name, in words.
+  return { line: `Used ${brief(tool.replace(/[_-]+/g, ' '), 50)}`, kind: 'other' }
+}
+
+/** The line for a tool call that failed, with the reason the tool gave. */
+export function describeFailure(call: Activity, reason: string): Activity {
+  const why = brief(reason, 200)
+  return { line: `This did not work: ${call.line[0].toLowerCase()}${call.line.slice(1)}${why ? ` (${why})` : ''}`, kind: 'other' }
+}

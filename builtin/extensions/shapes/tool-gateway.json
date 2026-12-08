@@ -1,0 +1,12 @@
+{
+  "name": "Tool gateway",
+  "hint": "One governed door to every tool, with tool search in place of loading every description",
+  "group": "Extensions",
+  "kind": "hexagon",
+  "glyph": "router",
+  "style": { "fill": "#8a94a6" },
+  "sim": { "delay": 0.1 },
+  "words": "mcp proxy",
+  "run": { "workers": 0, "takes": 0.05, "tokens": 0, "cost": 0 },
+  "order": 1290
+}

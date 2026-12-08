@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 78 116" data-height="22">
+  <path d="M33 84L45 84L45 110L33 110L33 84Z" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M22 105L56 105A3 3 0 0 1 59 108L59 111A3 3 0 0 1 56 114L22 114A3 3 0 0 1 19 111L19 108A3 3 0 0 1 22 105Z" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M23 22L55 22A22 22 0 0 1 77 44L77 86A3 3 0 0 1 74 89L4 89A3 3 0 0 1 1 86L1 44A22 22 0 0 1 23 22Z" fill="#f2a100" stroke="#8c5d00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M15 36L63 36A4 4 0 0 1 67 40L67 42A4 4 0 0 1 63 46L15 46A4 4 0 0 1 11 42L11 40A4 4 0 0 1 15 36Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M22 2.6L67 12.2L60.9 41L39.2 41L15 35.9Z" fill="#ffffff" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M23.2 4.4L41.4 22L65.25 13.3" fill="none" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M22 56L56 56A3 3 0 0 1 59 59L59 75A3 3 0 0 1 56 78L22 78A3 3 0 0 1 19 75L19 59A3 3 0 0 1 22 56Z" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M24 63L54 63M24 70L45 70" fill="none" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

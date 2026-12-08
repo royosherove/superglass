@@ -1,0 +1,10 @@
+{
+  "name": "Short-term memory",
+  "hint": "Context that lasts for one session or task",
+  "group": "Context",
+  "kind": "cylinder",
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 120, "depth": 120, "height": 30 },
+  "words": "scratchpad working",
+  "order": 1090
+}

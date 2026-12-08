@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { examplesIn } from './examples'
+
+describe('the examples a kind ships', () => {
+  it('are offered under the name each file says, in the order of the files\' names, and read only when asked for', async () => {
+    const read: string[] = []
+    const file = (path: string, extension: unknown) => [path, async () => (read.push(path), extension)] as const
+    const files = Object.fromEntries([file('./b-second.arch3d-ext.json', { name: ' Second ' }), file('./a-first.arch3d-ext.json', { name: 'First' })])
+    expect(read).toEqual([])
+    expect(await examplesIn(files)).toEqual([
+      { name: 'First', extension: { name: 'First' } },
+      { name: 'Second', extension: { name: ' Second ' } },
+    ])
+    expect(read).toEqual(['./a-first.arch3d-ext.json', './b-second.arch3d-ext.json'])
+  })
+
+  it('fall back on the file\'s own name where the file says none', async () => {
+    const files = { './folder/plain.arch3d-ext.json': async () => ({ name: 7 }), './bare.arch3d-ext.json': async () => 'no object' }
+    expect((await examplesIn(files)).map((one) => one.name)).toEqual(['bare', 'plain'])
+  })
+})

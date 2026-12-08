@@ -1,0 +1,11 @@
+{
+  "name": "Reviewer agent",
+  "hint": "Checks another agent's work, usually in one lane: correctness, security or tests",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "eye",
+  "style": { "fill": "#f7a8a3" },
+  "sim": { "delay": 0.4 },
+  "run": { "takes": 120, "tokens": 15000, "cost": 0.2, "outcomes": { "approved": 0.9, "changed": 0.1 }, "flaws": 0, "catches": 0.5 },
+  "order": 70
+}

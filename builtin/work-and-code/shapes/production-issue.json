@@ -1,0 +1,11 @@
+{
+  "name": "Production issue",
+  "hint": "Something broke in production and needs fixing",
+  "group": "Work and code",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffffff" },
+  "sim": { "role": "source" },
+  "words": "bug incident outage alert",
+  "run": { "role": "source", "every": 14400, "makes": "incident" },
+  "order": 1310
+}

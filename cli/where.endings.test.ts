@@ -1,0 +1,101 @@
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createDocument } from '../src/model/defaults'
+import { serializeDocument } from '../src/model/validate'
+import { TECH } from '../src/name.mjs'
+import { EXIT } from './errors'
+import { arch3d } from './host/testing'
+
+/**
+ * The command line on a folder with no server: a diagram is found by its id whichever ending its file has, and a
+ * file that is given by its path keeps its earlier states under one name.
+ */
+
+/** The endings of a drawing's file, today's first: they are the declaration's. */
+const [TODAYS, EARLIER] = TECH.drawing.read
+
+let root: string
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'cli-endings-'))
+})
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+/** A workspace folder of a case's own, with these diagrams laid as another program would: an id, its file's ending, its name. */
+async function folderWith(name: string, diagrams: [id: string, end: string, name: string][] = []): Promise<string> {
+  const dir = path.join(root, name)
+  await mkdir(dir)
+  for (const [id, end, called] of diagrams) await writeFile(path.join(dir, `${id}${end}`), serializeDocument(createDocument(called)))
+  return dir
+}
+
+/** The names of the files that a folder shows. */
+const shownIn = async (dir: string): Promise<string[]> => (await readdir(dir)).filter((file) => !file.startsWith('.')).sort()
+
+/** The names of the layers of the drawing that a command shows. */
+const layersOf = async (diagram: string, ...place: string[]): Promise<string[]> => (await arch3d(root, ['show', diagram, ...place, '--json'])).json().document.layers.map((layer: { name: string }) => layer.name)
+
+describe('a diagram of a folder whose file has the ending of today’s word or of an earlier one', () => {
+  it('finds a diagram of a folder by its id under either ending', async () => {
+    const dir = await folderWith('found', [['yesterday', EARLIER, 'Made yesterday'], ['renamed', TODAYS, 'Renamed by hand']])
+    for (const [id, end] of [['yesterday', EARLIER], ['renamed', TODAYS]]) {
+      const file = path.join(dir, `${id}${end}`)
+      expect((await arch3d(root, ['add-layer', id, 'Agents', '--dir', dir])).code).toBe(EXIT.ok)
+      expect(await layersOf(id, '--dir', dir)).toEqual(['Layer 1', 'Agents'])
+      // The change went into the file that was found, and an answer names that file.
+      expect(await layersOf(file)).toEqual(['Layer 1', 'Agents'])
+      expect((await arch3d(root, ['undo', id, '--dir', dir, '--json'])).json()).toMatchObject({ id, file, remaining: 0 })
+    }
+    expect(await shownIn(dir)).toEqual([`renamed${TODAYS}`, `yesterday${EARLIER}`])
+    expect((await arch3d(root, ['delete', 'renamed', '--dir', dir, '--json'])).json()).toEqual({ id: 'renamed', file: path.join(dir, `renamed${TODAYS}`), deleted: true })
+    expect(await shownIn(dir)).toEqual([`yesterday${EARLIER}`])
+  })
+
+  it('keeps the earlier states of a file that is given by its path under one name, whichever ending it has', async () => {
+    const dir = await folderWith('by-path', [['checkout', EARLIER, 'Checkout']])
+    const [earlier, todays] = [EARLIER, TODAYS].map((end) => path.join(dir, `checkout${end}`))
+    expect((await arch3d(root, ['add-layer', earlier, 'Agents'])).code).toBe(EXIT.ok)
+    // The person renames the file to the new ending: the state that was kept for it is still its own.
+    await rename(earlier, todays)
+    expect((await arch3d(root, ['add-layer', todays, 'Tools'])).code).toBe(EXIT.ok)
+    expect(await readdir(path.join(dir, '.history'))).toEqual(['checkout'])
+    for (const left of [['Layer 1', 'Agents'], ['Layer 1']]) {
+      expect((await arch3d(root, ['undo', todays])).code).toBe(EXIT.ok)
+      expect(await layersOf(todays)).toEqual(left)
+    }
+    expect(await shownIn(dir)).toEqual([`checkout${TODAYS}`])
+  })
+
+  it('changes and undoes neither of two files of one id by its path, and still reads each', async () => {
+    const dir = await folderWith('twice', [['checkout', EARLIER, 'Made yesterday']])
+    const [earlier, todays] = [EARLIER, TODAYS].map((end) => path.join(dir, `checkout${end}`))
+    expect((await arch3d(root, ['add-layer', earlier, 'Agents'])).code).toBe(EXIT.ok)
+    await writeFile(todays, serializeDocument(createDocument('A copy')))
+    /** Both files and the states that are kept under their one name. */
+    const held = async (): Promise<string[]> => [await readFile(earlier, 'utf8'), await readFile(todays, 'utf8'), ...(await readdir(path.join(dir, '.history', 'checkout')))]
+    const before = await held()
+    const byItsId = await arch3d(root, ['undo', 'checkout', '--dir', dir])
+    expect(byItsId.err).toContain(`"checkout" has 2 files in the workspace, checkout${TODAYS} and checkout${EARLIER}: rename all but one, and each is then a diagram of its own.`)
+    for (const file of [earlier, todays]) {
+      for (const refused of [await arch3d(root, ['add-layer', file, 'Tools']), await arch3d(root, ['undo', file])]) expect([refused.code, refused.err]).toEqual([byItsId.code, byItsId.err])
+    }
+    expect([await layersOf(earlier), await layersOf(todays)]).toEqual([['Layer 1', 'Agents'], ['Layer 1']])
+    expect(await held()).toEqual(before)
+    // Once the copy has a name of its own, the first file is undone from its own state.
+    await rename(todays, path.join(dir, `a-copy${TODAYS}`))
+    expect((await arch3d(root, ['undo', earlier])).code).toBe(EXIT.ok)
+    expect(await layersOf(earlier)).toEqual(['Layer 1'])
+  })
+
+  it('names the file of a new diagram as it lies', async () => {
+    const dir = await folderWith('new')
+    const file = path.join(dir, `checkout${TECH.drawing.written}`)
+    expect((await arch3d(root, ['new', 'Checkout', '--dir', dir, '--json'])).json()).toMatchObject({ id: 'checkout', file })
+    expect(await shownIn(dir)).toEqual([path.basename(file)])
+  })
+})

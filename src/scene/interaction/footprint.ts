@@ -1,0 +1,45 @@
+import { nodeFootprint } from '../../geometry/outline'
+import { nodeStandingHeight } from '../../model/geometry'
+import type { NodeItem, Vec2 } from '../../model/types'
+
+/**
+ * A shape as the pointer sees it: its outline from above and how tall it stands.
+ *
+ * Both are the foundation's own answers (`nodeFootprint`, `nodeStandingHeight`), which everything else draws
+ * from. The pointer asks constantly (each connection dot is placed and hit-tested from the outline on every
+ * frame, and every ray test needs both), so the outline of a basic shape, which is built afresh on every call,
+ * is remembered here by kind and size. A shape made of artwork has the outline of its picture, which follows the
+ * picture into its dents and is not convex; the foundation remembers that one itself.
+ */
+
+type Shaped = Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>
+
+/** Sizes change continuously while a shape is resized: the memo may not grow without bound. */
+const LIMIT = 400
+
+const basicOutlines = new Map<string, readonly Vec2[]>()
+
+/**
+ * The shape's footprint outline in its own frame (centred, unrotated): the silhouette every other module
+ * draws, so dots, drop targets, ghosts and picking all agree with the picture. The result is shared between
+ * callers.
+ */
+export function outlineOf(node: Shaped): readonly Vec2[] {
+  if (node.kind === 'art') return nodeFootprint(node)
+  const key = `${node.kind}:${node.size.width}:${node.size.depth}`
+  let outline = basicOutlines.get(key)
+  if (!outline) {
+    if (basicOutlines.size >= LIMIT) basicOutlines.clear()
+    outline = nodeFootprint(node)
+    basicOutlines.set(key, outline)
+  }
+  return outline
+}
+
+/**
+ * How far the shape reaches above its base. For most shapes that is their height. Artwork stands taller than
+ * the height it is given: that is the height of its first slab, and the later ones rise out of it step by step.
+ */
+export function standingHeight(node: Shaped): number {
+  return nodeStandingHeight(node)
+}

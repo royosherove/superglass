@@ -1,0 +1,773 @@
+/*
+ * The Story tab of the side panel (docs/design/ai-factory-spec.md, 9.4). Tokens only: the one colour that is
+ * not a token is data (the tone of an outcome, the colour of a kind of work), handed over as `--tone`. The
+ * dock and the cards on the stage have style sheets of their own; the list of ways on is the stage card's
+ * (`.story-ways`, in recording.css), here as a part of the tab.
+ */
+
+.story-tab {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* What gives way when the side panel is at its narrowest is decided by the tab's own width, not the window's. */
+  container: story-tab / inline-size;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.story-tab--empty {
+  padding: var(--sp-3);
+}
+
+/* A button never pushes the panel wider: its words are cut short instead. */
+.story-tab .k-btn {
+  max-width: 100%;
+}
+
+.story-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.story-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.story-note .k-kbd {
+  vertical-align: baseline;
+}
+
+.story-count {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A section's count stands left of its chevron ("Steps 14 v", as 3.5 draws it). The kit puts what a header
+ * holds beside its title after the chevron, so here the title takes the whole row, the count is laid over it
+ * one gap left of the chevron (an icon is `--sp-4` wide), and a press on the count is a press on the header.
+ */
+.story-counted > .k-section__head {
+  position: relative;
+}
+
+.story-counted > .k-section__head .k-section__actions {
+  position: absolute;
+  right: calc(var(--sp-2) + var(--sp-4) + var(--sp-1));
+  pointer-events: none;
+}
+
+/* Room for four figures between the name and the chevron, so a long name is cut short before the count. */
+.story-counted > .k-section__head .k-section__name {
+  margin-right: calc(4ch + var(--sp-1));
+}
+
+/* Record is on: the dot of the Record button, in its colour, on the button that stops it. */
+.story-tab__stop .k-icon {
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------- nothing drawn, and what is said first */
+
+.story-empty__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.story-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) 0;
+}
+
+.story-notices:empty {
+  display: none;
+}
+
+.story-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.story-notice__say {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.story-notice__action {
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------------------------------ the story */
+
+.story-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+}
+
+.story-head__top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.story-head__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* The name is the way into renaming: a press anywhere on it starts typing. */
+.story-head__rename {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: -2px calc(var(--sp-1) * -1);
+  padding: 2px var(--sp-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: text;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.story-head__rename:hover {
+  background: var(--bg-hover);
+}
+
+.story-head__rename:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The last word of the name and the pencil after it stay on one line: the pencil never stands alone on the next. */
+.story-head__last {
+  white-space: nowrap;
+}
+
+.story-head__pencil {
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  color: var(--text-faint);
+  vertical-align: baseline;
+}
+
+.story-head__rename:hover .story-head__pencil {
+  color: var(--text-muted);
+}
+
+.story-head__field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.story-head__fold {
+  flex: none;
+}
+
+.story-head__fold[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+
+.story-head__fold svg {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.story-head__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.story-head__details[hidden] {
+  display: none;
+}
+
+/* The hour needs five figures; the day takes the rest. */
+.story-tab .story-head__hour {
+  flex: none;
+  width: 76px;
+}
+
+/* At the panel's narrowest the day and the hour do not fit beside their label: the label goes above them. */
+@container story-tab (max-width: 360px) {
+  .story-tab .story-head__when {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-1);
+  }
+}
+
+/* The one sentence that says what a story is, under the scenario's name. */
+.story-head__is {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------------------- the step in hand */
+
+/* "Caption" and, at the end of its line, the small button that puts the cursor in the box with its words selected. */
+.story-step__caption > .k-field__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.story-step__problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.story-step__problem svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+}
+
+/* Words Story wrote, where the path cannot be kept and so cannot be typed over: quieter than words of the person's own. */
+.story-step input:read-only,
+.story-step textarea:read-only {
+  color: var(--text-muted);
+}
+
+/* The buttons of the step in hand, and the one under "Other ways this goes", say what they do in whole words: at the panel's narrowest a long one takes two lines. */
+.story-step .k-row .k-btn,
+.story-ways__another .k-btn {
+  height: auto;
+  min-height: var(--control-h-sm);
+}
+
+.story-step .k-row .k-btn__label,
+.story-ways__another .k-btn__label {
+  white-space: normal;
+  text-align: left;
+}
+
+.story-step__count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Past what the stage shows, in the warn colour: as it is on the dark panel, deepened on the light one so that it can be read. */
+.story-step__count[data-long] {
+  color: var(--tone);
+}
+
+[data-theme='light'] .story-step__count[data-long] {
+  color: color-mix(in srgb, var(--tone) 45%, var(--text));
+}
+
+.story-moves {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.story-moves__label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.story-moves__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-moves__move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--sp-2);
+  min-width: 0;
+}
+
+.story-moves__ends {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-moves__role {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.story-moves__becomes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.story-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+}
+
+.story-kind__tile {
+  flex: none;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1px solid color-mix(in srgb, var(--text) 30%, transparent);
+  border-radius: 2px;
+  background: var(--tone);
+}
+
+.story-tab .story-moves__design {
+  align-self: flex-start;
+  margin-left: calc(var(--sp-2) * -1);
+}
+
+/* What a step brings onto the stage: the names, then the two buttons, on the next line where they do not fit. */
+.story-shows {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.story-shows__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.story-shows__names {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.story-step__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.story-step__outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.story-step__outcome::before {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+  content: '';
+}
+
+/* --------------------------------------------------------------------------------- the steps */
+
+.story-steps.is-stale .story-steps__list {
+  opacity: 0.55;
+}
+
+.story-steps__list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* The list rolls inside itself past this many rows: four and half of the next, so that it shows there are more,
+     and so that the button that adds a step and the box "Caption" under it stay in sight in a window 720 px high. */
+  --rows-in-sight: 4.5;
+  max-height: calc(var(--control-h-sm) * var(--rows-in-sight));
+  margin: 0 calc(var(--sp-1) * -1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.story-steps__row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  min-height: var(--control-h-sm);
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  cursor: default;
+  /* A story of four hundred steps lays out the rows in view only. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--control-h-sm);
+}
+
+.story-steps__row:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.story-steps__row[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The list clips what is drawn outside a row, so the ring is drawn inside it. After a pointer's click the list
+   itself holds the keyboard for the row in hand, and that row wears the ring. */
+.story-steps__row:focus-visible,
+.story-steps__list:focus > .story-steps__row[aria-selected='true'] {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* One ring, on the row: the list wears none of its own (src/styles/base.css gives one to whatever has the keyboard). */
+.story-steps__list:focus {
+  box-shadow: none;
+}
+
+.story-steps__number {
+  flex: none;
+  min-width: 3ch;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-align: right;
+}
+
+.story-steps__row[aria-selected='true'] .story-steps__number {
+  color: var(--text-muted);
+}
+
+.story-steps__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A step told together with the one before it: under that stop, with no number, its name starting one step in
+ * from where the titles start (the number's three figures and the gap after them, then the indent).
+ */
+.story-steps__row--folded {
+  padding-left: calc(var(--sp-1) + 3ch + var(--sp-2) + var(--sp-3));
+}
+
+.story-steps__tone {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.story-steps__flag {
+  display: inline-flex;
+  flex: none;
+  color: var(--danger);
+}
+
+.story-steps__flag svg {
+  width: 13px;
+  height: 13px;
+}
+
+.story-steps__here {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+
+/*
+ * The three small buttons of the row in hand: they keep their size, the title gives way. They are a pointer's,
+ * so they stand there while the pointer or the keyboard is in the list; at other times the title has the whole
+ * row, as the other rows' have, and what is typed in "Caption" is read there as far as a row goes.
+ */
+.story-steps__deeds {
+  display: none;
+  flex: none;
+  align-items: center;
+}
+
+.story-steps__list:is(:hover, :focus-within) .story-steps__deeds {
+  display: flex;
+}
+
+/* ------------------------------------------------------------------------- adding a step */
+
+/* What ends the list of steps: the button, the line that says what a press will do, the rows a press does not take. */
+.story-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.story-next__aside {
+  color: var(--text);
+}
+
+/* The quiet button at the end of the line: the kit's ghost with an edge, so that it is seen to be a button. */
+.story-next .story-next__elsewhere {
+  border-color: var(--line-strong);
+}
+
+/*
+ * The list is the stage card's: in the tab it takes the width of the section. Past three rows and a half it rolls
+ * inside itself, so that the box "Caption" under the block stays in sight where many ways lead on.
+ */
+.story-next .story-ways {
+  align-self: stretch;
+  max-height: calc(var(--control-h-sm) * 3.5);
+  margin: 0 calc(var(--sp-1) * -1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/*
+ * The rows take the keyboard after a press on the button by a pointer as by a key: the row Enter takes is framed
+ * whenever the keyboard is in the list (the stage card frames it for a keyboard's focus alone, recording.css).
+ */
+.story-next .story-ways:focus > .story-ways__row[data-active] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/*
+ * A line over the rows it names ("A new piece of work can start:"). It starts where the section's own words
+ * start, and stands a little apart from the rows above it.
+ */
+.story-on__new {
+  padding: 0 var(--sp-1) 2px;
+}
+
+.story-on__new:not(:first-child) {
+  padding-top: var(--sp-1);
+}
+
+/* The fold of the path stands inside "Steps": it starts where the section's own words start. */
+.story-steps__path > .k-section__head,
+.story-steps__path > .k-section__body {
+  padding-inline: 0;
+}
+
+.story-steps__path > .k-section__body {
+  padding-bottom: 0;
+}
+
+/* The other ways to a story, under the button that adds the first step: each a quieter door with one line. */
+.story-doors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.story-doors__way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/*
+ * The line that starts the tutorial: as wide as its words, like the doors above it. Where the panel is too short
+ * to show the doors whole, the line keeps to the panel's foot, on the panel's own ground, so that it is whole in
+ * view whatever the sentences above it take; scrolled to, it stands in its place under the last door. It outranks
+ * the kit's see-through ghost button by its parent, and gives way to the kit's hover and press.
+ */
+.story-doors > .story-doors__lesson {
+  position: sticky;
+  bottom: var(--sp-1);
+  align-self: flex-start;
+  max-width: 100%;
+  background: var(--bg-panel);
+}
+
+/* -------------------------------------------------------------------------------- other ways */
+
+.story-ways__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-ways__way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--sp-2);
+  font-size: var(--text-sm);
+}
+
+.story-ways__at {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.story-ways__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ----------------------------------------------------------------------------------- telling */
+
+.story-telling__row {
+  display: flex;
+  min-width: 0;
+}
+
+/* A switch's words go onto a second line at the panel's narrowest, instead of out of it. */
+.story-telling__row .k-switch {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.story-telling__row .k-switch__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* ---------------------------------------------------------------------------------- problems */
+
+.story-problems__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-problems__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  box-sizing: border-box;
+  width: calc(100% + var(--sp-2));
+  margin: 0 calc(var(--sp-1) * -1);
+  padding: var(--sp-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+  cursor: default;
+}
+
+.story-problems__row:hover {
+  background: var(--bg-hover);
+}
+
+.story-problems__row[aria-current] {
+  background: var(--accent-soft);
+}
+
+.story-problems__row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.story-problems__mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  color: var(--danger);
+}
+
+.story-problems__say {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .story-steps__row[aria-selected='true'],
+  .story-problems__row[aria-current] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .story-steps__tone,
+  .story-kind__tile,
+  .story-step__outcome::before {
+    forced-color-adjust: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-head__rename,
+  .story-head__fold svg {
+    transition: none;
+  }
+}

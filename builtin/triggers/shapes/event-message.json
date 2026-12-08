@@ -1,0 +1,13 @@
+{
+  "name": "Event or queue message",
+  "label": "Event",
+  "hint": "A message arrives on a queue or an event bus",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffc27a" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "kafka sqs bus",
+  "run": { "makes": "event" },
+  "order": 590
+}

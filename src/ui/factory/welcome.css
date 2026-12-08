@@ -1,0 +1,60 @@
+/*
+ * The welcome card of the AI factory interface (docs/design/ai-factory-spec.md, 2.11): one floating card at the
+ * top centre of the stage, in the stage's overlay. Tokens only; the buttons are the kit's.
+ */
+
+.factory-welcome {
+  position: absolute;
+  /* Until the stage has been measured: the top centre. Welcome.tsx then writes where it stands, in pixels. */
+  top: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 2 * var(--sp-3)));
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.factory-welcome[data-placed] {
+  transform: none;
+}
+
+.factory-welcome__title {
+  margin: 0 0 var(--sp-1);
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.factory-welcome__text {
+  margin: 0;
+  /* Words wrap between words: a key such as Shift+1 is never cut at its plus. */
+  overflow-wrap: break-word;
+}
+
+/* The offer at the left, "Not now" at the right; one under the other where the card is too narrow for both. */
+.factory-welcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+/*
+ * The card takes the keyboard by itself as it appears, so where the keyboard is must show however the person
+ * pointed last: the ring every control has under the keyboard, here also when a click on the interface switch
+ * is what brought the card up.
+ */
+.factory-welcome .k-btn:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

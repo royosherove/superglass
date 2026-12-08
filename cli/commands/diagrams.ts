@@ -1,0 +1,510 @@
+import path from 'node:path'
+import { diagramFile } from '../../server'
+import type { DiagramInfo } from '../../server'
+import { createFromOps, describeCheck, describeDocument, readCheckAsked, summarize } from '../../src/api'
+import type { DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
+import { idToCopy, show, showBare } from '../../src/api/fields'
+import { runningAt } from '../../src/api/runningAt.mjs'
+import { variableValue } from '../../src/api/variables.mjs'
+import { fileNameParts } from '../../src/model/fileEnds'
+import { cutTo } from '../../src/model/line'
+import { cleanText, LIMITS, serializeDocument } from '../../src/model/validate'
+import { NAME, TECH } from '../../src/name.mjs'
+import { flag, number, readOps, text } from '../args'
+import { openInBrowser } from '../browser'
+import { ArchClient, defaultServerUrl } from '../client'
+import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
+import type { Command, Context } from '../command'
+import { CliError, EXIT, UsageError } from '../errors'
+import { fileExists, readSource, sameFolder, writeDiagramFile } from '../files'
+import { counts, jsonPrinted, plural, table } from '../format'
+import { serverLookedAt, startedApp } from '../host/found'
+import { commandName } from '../host/installed'
+import { stopLine } from '../host/words'
+import { LONGEST_PATH, pathSaid } from '../pathSaid'
+import { toCopy } from '../toCopy'
+import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
+import type { DiagramHandle } from '../where'
+
+/** The commands that deal in whole diagrams: list, new, show, outline, delete, open, status. */
+
+function age(iso: string): string {
+  const then = Date.parse(iso)
+  return Number.isFinite(then) && then > 0 ? new Date(then).toISOString().replace('T', ' ').slice(0, 16) : ''
+}
+
+const listCommand: Command = {
+  name: 'list',
+  group: 'Diagrams',
+  summary: 'list the diagrams in the workspace',
+  usage: `${NAME.command} list [options]`,
+  help: `Lists the diagrams of the workspace: the running server's, or the workspace folder when no server is running.
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} list
+  ${NAME.command} list --dir ~/diagrams --json`,
+  options: {},
+  positionals: [0, 0],
+  run: async (ctx) => {
+    const where = await resolveWhere(ctx.globals, ctx.io)
+    const diagrams: DiagramInfo[] = where.kind === 'server' ? await where.client.list() : await where.workspace.list()
+    const place = describeWhere(where)
+    const json = where.kind === 'server' ? { server: place, workspace: where.health.workspace, diagrams } : { workspace: place, diagrams }
+    if (diagrams.length === 0) {
+      return { json, text: `No diagrams yet ${where.kind === 'server' ? 'on' : 'in'} ${place}.\nCreate one with: ${commandName()} new "My diagram"` }
+    }
+    const rows = diagrams.map((d) =>
+      d.error ? [idToCopy(d.id), '(cannot be read)', '', '', '', d.error] : [idToCopy(d.id), showBare(d.name), String(d.layers), String(d.shapes), String(d.connectors), age(d.modified)],
+    )
+    return {
+      json,
+      text: `${plural(diagrams.length, 'diagram')} ${where.kind === 'server' ? 'on' : 'in'} ${place}\n\n${table(['ID', 'NAME', 'LAYERS', 'SHAPES', 'CONNECTORS', 'MODIFIED (UTC)'], rows)}`,
+    }
+  },
+}
+
+/** `software-factory.arch3d.json` → `Software factory` */
+export function nameFromFile(file: string): string {
+  const base = fileStem(file)
+    .replace(/[-_]+/g, ' ')
+    .trim()
+  return base === '' ? 'Untitled diagram' : base.charAt(0).toUpperCase() + base.slice(1)
+}
+
+interface Made {
+  json: Record<string, unknown>
+  where: string
+  summary: DocumentSummary
+  results?: OpResult[]
+  warnings: string[]
+  hint: string
+}
+
+/** The line that says how a shape is added to a new file, for a person to copy: it names the file only where a shell hands its name on as it is. */
+export const addToItWith = (file: string): string => `Add to it with, for example: ${commandName()} add-shape ${toCopy(file, '<the file>', LONGEST_PATH)} --concept service --label Orders`
+
+const newCommand: Command = {
+  name: 'new',
+  group: 'Diagrams',
+  summary: 'create a diagram: empty, or built from operations',
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]`,
+  help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
+its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
+leave it unused, it is dropped.
+
+Arguments
+  <name>                 the diagram's name, such as "Checkout flow". Its id is made from the name
+                         (checkout-flow). A name ending in .json is taken as --file.
+
+Options
+  --from-ops <file|->    build it from a batch of operations: a JSON file, or - for standard input
+                         (see "${NAME.command} apply --help" for the operations)
+  --id <id>              choose the id: lower-case letters, digits, "-" and "_"
+  --file <path>          write the diagram to this file instead of the workspace (no server involved)
+  --name <name>          with a file as the argument: the diagram's name (default: from the file name)
+  --force                with --file: replace the file when it exists
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} new "Checkout flow"
+  ${NAME.command} new "Software factory" --from-ops factory.ops.json
+  ${NAME.command} new "Agent flow" --file ./docs/agent-flow${TECH.drawing.written}
+  echo '[{"op":"addShape","concept":"developer"}]' | ${NAME.command} new Sketch --from-ops -`,
+  options: {
+    'from-ops': { type: 'string' },
+    id: { type: 'string' },
+    file: { type: 'string' },
+    name: { type: 'string' },
+    force: { type: 'boolean' },
+  },
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const written = args.positionals[0]
+    const writtenIsFile = /\.json$/i.test(written)
+    const fileOption = text(args, 'file')
+    if (writtenIsFile && fileOption !== undefined) throw new UsageError('Give the file once: as the argument or with --file.', 'new')
+    const file = fileOption ?? (writtenIsFile ? written : undefined)
+    const name = (text(args, 'name') ?? (writtenIsFile ? nameFromFile(written) : written)).replace(/\s+/g, ' ').trim()
+    if (name === '') throw new UsageError('The name is empty.', 'new')
+    const id = text(args, 'id')
+    const source = text(args, 'from-ops')
+    const ops = source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label))
+
+    let made: Made
+    if (file !== undefined) {
+      if (id !== undefined) throw new UsageError('--id names a diagram in a workspace. With --file, the file name is its name.', 'new')
+      const target = path.resolve(ctx.io.cwd, expandHome(file, ctx.io.home))
+      if (!flag(args, 'force') && (await fileExists(target))) {
+        throw new CliError(`${pathSaid(target)} already exists. Use --force to replace it, or change it with "${commandName()} apply".`, EXIT.refused)
+      }
+      // Even with no operations, so that the first layer has the id operations promise (l1). The name is held as a
+      // workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
+      const built = createFromOps(cutTo(cleanText(name, 'name'), LIMITS.name), ops ?? [])
+      await writeDiagramFile(target, built.doc)
+      const said = shown(target, ctx.io.cwd)
+      made = {
+        json: { file: target, name: built.doc.name },
+        where: said,
+        summary: summarize(built.doc),
+        results: ops === undefined ? undefined : built.results,
+        warnings: built.warnings,
+        hint: addToItWith(said),
+      }
+    } else {
+      const where = await resolveWhere(ctx.globals, ctx.io)
+      if (where.kind === 'server') {
+        const created = await where.client.create({ name, id, ops })
+        made = {
+          json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url },
+          where: `"${created.id}" on ${where.client.url}`,
+          summary: created.summary,
+          results: created.results,
+          warnings: created.warnings,
+          hint: `Open it at ${created.url}`,
+        }
+      } else {
+        const created = await where.workspace.create({ name, id, ops }, 'cli')
+        const target = diagramFile(where.workspace.dir, created.id)
+        made = {
+          json: { id: created.id, file: target, name: created.document.name, revision: null },
+          where: `"${created.id}" in ${where.workspace.dir}`,
+          summary: summarize(created.document),
+          results: created.results,
+          warnings: created.warnings,
+          hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
+        }
+      }
+    }
+    return {
+      json: { ...made.json, results: made.results ?? [], warnings: made.warnings, summary: made.summary },
+      text: `Created ${made.where} (${counts(made.summary)})\n${made.hint}`,
+      warnings: made.warnings,
+    }
+  },
+}
+
+const showCommand: Command = {
+  name: 'show',
+  group: 'Diagrams',
+  summary: 'print the document as JSON',
+  usage: `${NAME.command} show <diagram> [options]`,
+  help: `Prints the whole document as JSON, as it is kept in its ${TECH.drawing.written} file: the main diagram at the top level
+and the diagrams inside shapes under "diagrams". A mark that no person sees is written as its JSON escape, which
+a parser reads as the same mark. For reading, "${NAME.command} outline" is far shorter.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+${GLOBAL_HELP}
+                         (with --json: { id, revision, warnings, document })
+
+Examples
+  ${NAME.command} show checkout > checkout${TECH.drawing.written}
+  ${NAME.command} show ./checkout${TECH.drawing.written} --json`,
+  options: {},
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+    const read = await handle.read()
+    return {
+      json: { ...identity(handle), revision: read.revision, warnings: read.warnings, document: read.document },
+      text: jsonPrinted(serializeDocument(read.document)),
+      warnings: read.warnings,
+    }
+  },
+}
+
+const outlineCommand: Command = {
+  name: 'outline',
+  group: 'Diagrams',
+  summary: 'print the diagram as a text outline',
+  usage: `${NAME.command} outline <diagram> [options]`,
+  help: `Prints the diagram as text: its layers from the top down, the shapes on each with their ids, labels and
+positions, the connectors that leave each shape, then the diagrams inside shapes. Every id shown can be used in
+an operation, but a phase's: a drawing's phases stand behind its name, its counts and its settings, by id and
+name. This is the way to read a diagram.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+${GLOBAL_HELP}
+                         (with --json: { id, revision, outline, summary })
+
+Examples
+  ${NAME.command} outline checkout
+  ${NAME.command} outline ./checkout${TECH.drawing.written}`,
+  options: {},
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+    const read = await handle.read()
+    const outline = describeDocument(read.document)
+    return {
+      json: { ...identity(handle), revision: read.revision, outline, summary: summarize(read.document), warnings: read.warnings },
+      text: outline,
+      warnings: read.warnings,
+    }
+  },
+}
+
+const deleteCommand: Command = {
+  name: 'delete',
+  group: 'Diagrams',
+  summary: 'delete a diagram',
+  usage: `${NAME.command} delete <diagram> [--if-revision <n>] [options]`,
+  help: `Deletes a diagram: its file is removed. There is no undo.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --if-revision <n>      only when the diagram is still at this revision (needs a running server)
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} delete scratch`,
+  options: { 'if-revision': { type: 'string' } },
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+    await handle.remove(number(text(args, 'if-revision'), '--if-revision', { min: 0, integer: true }))
+    return { json: { ...identity(handle), deleted: true }, text: `Deleted ${handle.describe()}` }
+  },
+}
+
+/** The address of the app showing this diagram, when a server is serving the folder it lives in. */
+async function servedAt(ctx: Context, handle: DiagramHandle, mode: '2d' | '3d' | undefined): Promise<string | null> {
+  const direct = handle.url(mode)
+  if (direct !== null) return direct
+  const file = handle.file()
+  const id = file === null ? undefined : fileNameParts('drawing', path.basename(file))?.stem
+  if (file === null || id === undefined) return null
+  let client: ArchClient
+  try {
+    client = new ArchClient(ctx.globals.server ?? variableValue(ctx.io.env, 'SERVER') ?? defaultServerUrl(ctx.io.env))
+  } catch {
+    return null
+  }
+  const folder = path.dirname(file)
+  const health = await client.health()
+  // Where the server looked at does not show the file's folder, the app `start` noted for that folder may.
+  const serving = health && (await sameFolder(health.workspace, folder)) ? client : (await startedApp(folder))?.client
+  return serving ? serving.urlOf(id, mode) : null
+}
+
+/** The command that serves a diagram's folder, for a person to copy: it names the folder only where there is one and a shell hands its name on as it is. */
+export const serveItWith = (folder: string): string => `${commandName()} serve --dir ${toCopy(folder, '<the folder>', LONGEST_PATH)} --background`
+
+const openCommand: Command = {
+  name: 'open',
+  group: 'Diagrams',
+  summary: 'print the address of the app showing a diagram, and open it',
+  usage: `${NAME.command} open <diagram> [--print] [--view 2d|3d] [options]`,
+  help: `Prints the address at which the app shows the diagram, and opens it in the default browser. While it is
+open there, every change made from the command line, by an agent or in a file appears on the stage as it happens.
+
+The diagram has to be served: a workspace diagram on a running server, or a file in the folder a running server
+serves. Start one with "${NAME.command} serve --background".
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --print                print the address only; do not open a browser (also: ARCH3D_NO_BROWSER=1)
+  --view <2d|3d>         open in the 2D or the 3D view
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} open checkout
+  ${NAME.command} open checkout --print --view 2d`,
+  options: { print: { type: 'boolean' }, view: { type: 'string' } },
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const view = text(args, 'view')?.toLowerCase()
+    if (view !== undefined && view !== '2d' && view !== '3d') throw new UsageError(`--view must be 2d or 3d; got ${show(view)}.`, 'open')
+    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+    // Reading it first: an address is only worth printing when the diagram is there.
+    await handle.read()
+    const url = await servedAt(ctx, handle, view)
+    if (url === null) {
+      const file = handle.file()
+      throw new CliError(
+        `${handle.describe()} is not being served, so there is no address to open. Start a server on its folder with: ${serveItWith(file === null ? '' : path.dirname(file))}` +
+          ' (when another server holds the port, add --port 0 for a free one and pass its address with --server)',
+        EXIT.unavailable,
+      )
+    }
+    const opened = !flag(args, 'print') && openInBrowser(url, ctx.io.env)
+    return { json: { ...identity(handle), url, opened }, text: opened ? `${url}\nOpened in the browser.` : url }
+  },
+}
+
+/**
+ * What is left to fix in the factory, after what the check says of the picture: the findings of the one list
+ * (the Build view's, `superglass factory`'s and get_factory's), each numbered, by its group, with its sentence and
+ * under it its fixes by name. Empty when there is nothing to fix.
+ */
+export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'level' | 'group' | 'code' | 'say' | 'fixes' | 'ops'>>): string {
+  if (problems.length === 0) return ''
+  const count = (level: string): number => problems.filter((problem) => problem.level === level).length
+  const counted = [count('error') > 0 ? `${count('error')} will not run` : '', count('warning') > 0 ? `${count('warning')} worth fixing` : '', count('hint') > 0 ? plural(count('hint'), 'idea') : ''].filter(Boolean)
+  const lines = problems.flatMap((problem, index) => {
+    const number = `${index + 1}. `
+    const line = `  ${number}${problem.group}: ${problem.say.replace(/\s+/g, ' ').trim()} (${problem.code})`
+    const under = [...(problem.fixes.length > 0 ? [`Fixes: ${problem.fixes.map((fix) => JSON.stringify(fix)).join(' · ')}`] : []), ...(problem.ops === undefined ? [] : [problem.ops])]
+    return [line, ...under.map((one) => `  ${' '.repeat(number.length)}${one}`)]
+  })
+  return `\n\nAs a factory, to fix (${counted.join(', ')}):\n${lines.join('\n')}`
+}
+
+/** The command that lists the factory's findings of a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
+export const factoryOfIt = (diagram: string): string => `${commandName()} factory ${toCopy(diagram, '<the diagram>', LONGEST_PATH)}`
+
+const checkCommand: Command = {
+  name: 'check',
+  group: 'Diagrams',
+  summary: 'say in words what is wrong with the picture: overlaps, crossed shapes, connectors that loop, labels',
+  usage: `${NAME.command} check <diagram> [options]`,
+  help: `Looks at the diagram the way the picture is drawn and lists what a person would see at once: shapes that
+overlap, a connector that runs through a shape or along another connector (so the picture shows a relationship
+that is not there) or loops over itself, a connector label lying on a shape, a zone with nothing in it, a label
+the app cannot fit on its shape. Run it after "${NAME.command} layout" and after placing things by hand; it sees what a
+small screenshot hides.
+
+Then it says what is left to fix when the diagram runs as a factory, as the Build view of the app lists it:
+each finding by its group (will not run, worth fixing, ideas) with its sentence and under it its fixes by
+name (nothing starts work, a failed outcome with no way on, a loop without a limit, a scenario's step that
+cannot happen); "${NAME.command} factory" has the rest.
+
+It ends with what it checked: the main diagram and each diagram inside a shape, with what it found in each.
+A connector that loops over itself (it doubles back, crosses itself or goes round its own end) is named with
+the operation that straightens it. A label is reported only where the app cannot fit it on its shape.
+
+Exits with 0 when nothing is found in the picture and with 4 when something is, so a script can stop on it.
+What it says about the factory does not change the exit code.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --in <diagram>         check one diagram alone: main, or a diagram inside a shape by its id (g1) or its
+                         name. The answer says which diagrams were not checked, and the factory's list
+                         (which is of the whole drawing) is left out.
+
+${GLOBAL_HELP}
+                         (with --json: { findings: [{ kind, message, shapes, connectors, diagram }],
+                         checked: [{ diagram, name, inside, shapes, connectors, findings }], notChecked,
+                         factory: [{ level, group, code, title, say, at, fixes, canBeIntended }] })
+
+Examples
+  ${NAME.command} check checkout
+  ${NAME.command} check checkout --in g2
+  ${NAME.command} check ./checkout${TECH.drawing.written} --json`,
+  options: { in: { type: 'string' } },
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+    const one = text(args, 'in')
+    const report = await handle.check(readCheckAsked(one === undefined ? {} : { diagram: one }))
+    const exit = report.findings.length > 0 ? EXIT.refused : EXIT.ok
+    const said = describeCheck(report).trimEnd()
+    // The factory's list is of the whole drawing: with one diagram asked for it is left out, and a line says where it is.
+    if (one !== undefined) return { json: { ...identity(handle), ...report }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(args.positionals[0])}.`, exit }
+    // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
+    const { problems, marked } = await handle.factory({ only: 'findings' })
+    return { json: { ...identity(handle), ...report, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${marked}`}${toFixText(problems)}`, exit }
+  },
+}
+
+const undoCommand: Command = {
+  name: 'undo',
+  group: 'Diagrams',
+  summary: 'take back the last change (a layout, a batch, an edit in the app)',
+  usage: `${NAME.command} undo <diagram> [options]`,
+  help: `Puts the diagram back as it was before the last change made through ${NAME.display}: a command, a batch of operations,
+a layout, or an edit saved from the app. Run it again to go one more step back; the last 50 states are kept
+(in a hidden .history folder next to the diagram). There is no redo.
+
+A run kept with "${NAME.command} run --keep" is a record of what was seen, not a change: it is not a step to take back,
+and it stays in the diagram whatever is undone.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} layout checkout && ${NAME.command} screenshot checkout --out look.png --view 2d   # worse than before?
+  ${NAME.command} undo checkout`,
+  options: {},
+  positionals: [1, 1],
+  run: async (ctx, args) => {
+    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+    const undone = await handle.undo()
+    return {
+      json: { ...identity(handle), revision: undone.revision, summary: undone.summary, remaining: undone.remaining },
+      text: `Took back the last change to ${handle.describe()}: ${counts(undone.summary)}${undone.revision === null ? '' : ` (revision ${undone.revision})`}`,
+    }
+  },
+}
+
+export const statusCommand: Command = {
+  name: 'status',
+  group: 'Running',
+  summary: 'say whether a server is running, and where',
+  usage: `${NAME.command} status [options]`,
+  help: `Says whether ${NAME.withArticle} server is answering (at --server, else ARCH3D_SERVER, else the usual address, else
+where "${NAME.command} start" noted the app of this folder: see --server below), which folder it serves and whether the
+web app is built. Exits with 0 when one is, 5 when none is.
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} status
+  ${NAME.command} status --json`,
+  options: {},
+  positionals: [0, 0],
+  run: async (ctx) => {
+    let client: ArchClient
+    try {
+      client = await serverLookedAt(ctx.globals, ctx.io)
+    } catch (error) {
+      throw new UsageError(error instanceof Error ? error.message : String(error), 'status')
+    }
+    const health = await client.health(5000)
+    if (!health) {
+      const folder = path.resolve(ctx.io.cwd, expandHome(ctx.globals.dir ?? variableValue(ctx.io.env, 'DIR') ?? 'diagrams', ctx.io.home))
+      return {
+        json: { running: false, url: client.url, folder },
+        text: `No ${NAME.display} server is answering at ${client.url}.\nStart one with: ${commandName()} serve --background   (it returns at once; plain "${commandName()} serve" runs until interrupted)\nUntil then, commands work on the folder ${folder} directly.`,
+        exit: EXIT.unavailable,
+      }
+    }
+    const owner = health.startedBy === undefined ? {} : { startedBy: health.startedBy }
+    const stamp = (iso: string | null | undefined): string => (iso ? age(iso) : '')
+    // Pictures are drawn by the web app and everything else by the server: when the two were built apart, say so.
+    const stale = health.built && health.appBuilt && Date.parse(health.built) - Date.parse(health.appBuilt) > 60_000
+    const folder = path.resolve(ctx.io.cwd, expandHome(ctx.globals.dir ?? variableValue(ctx.io.env, 'DIR') ?? 'diagrams', ctx.io.home))
+    const used = ctx.globals.server !== undefined || variableValue(ctx.io.env, 'SERVER') !== undefined || health.startedBy === undefined || (await sameFolder(health.workspace, folder))
+    return {
+      json: { running: true, url: client.url, workspace: health.workspace, diagrams: health.diagrams, app: health.app, api: health.api, pid: health.pid ?? null, built: health.built ?? null, appBuilt: health.appBuilt ?? null, usedByCommandsHere: used, ...owner },
+      text:
+        `${runningAt(client.url)}${health.pid ? ` (process ${health.pid})` : ''}\n` +
+        `  Workspace  ${health.workspace} (${plural(health.diagrams, 'diagram')})\n` +
+        `  Web app    ${health.app ? `built${stamp(health.appBuilt) ? ` ${stamp(health.appBuilt)} UTC` : ''}` : 'not built: run "npm run build" for the app and for picture exports'}` +
+        (stamp(health.built) ? `\n  Server     built ${stamp(health.built)} UTC` : '') +
+        (stale ? '\n             The web app is older than the server: pictures may not show what newer exports do. Run "npm run build".' : '') +
+        (health.startedBy === undefined
+          ? `\n  Stop it with: ${stopLine(client.url, ctx.io.env)}`
+          : `\n  Started by ${health.startedBy === 'mcp' ? 'an agent session (the MCP server)' : health.startedBy}: it stops with it.`) +
+        (used ? '' : `\n  Commands run from this folder do NOT use it: they work on ${folder}. Add --server ${client.url} to work on its diagrams.`),
+    }
+  },
+}
+
+export const diagramCommands: Command[] = [listCommand, newCommand, showCommand, outlineCommand, checkCommand, undoCommand, deleteCommand, openCommand]

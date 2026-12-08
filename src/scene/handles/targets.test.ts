@@ -1,0 +1,352 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
+import type { ArchDocument, ID } from '../../model/types'
+import { isLayerInert } from '../../store/selectors'
+import { useUI } from '../../store/uiStore'
+import { ghostedLayerIds, resetDive, stepDive, unrevealedLayerIds } from '../layerDive'
+import type { Ray3 } from './axisMath'
+import { pickDropTarget } from './dropTarget'
+import { layerResponds, resolveHandleTargets } from './targets'
+import type { HandleContext } from './targets'
+
+/** Two layers: `a` and `b` on the lower one (its id is `base`), `c` on `upper`; `ab` stays on the lower layer, `ac` is a riser. */
+function sample(): ArchDocument {
+  const doc = createDocument('t')
+  doc.layers[0].id = 'base'
+  doc.groundLayerId = 'base'
+  const upper = createLayer('Upper', 1, 'upper')
+  doc.layers.push(upper)
+  for (const n of [
+    createNode({ id: 'a', layerId: 'base', x: 0, z: 0 }),
+    createNode({ id: 'b', layerId: 'base', x: 300, z: 0 }),
+    createNode({ id: 'c', layerId: 'upper', x: 0, z: 200 }),
+  ]) {
+    doc.nodes[n.id] = n
+  }
+  for (const e of [createEdge({ id: 'ab', source: 'a', target: 'b' }), createEdge({ id: 'ac', source: 'a', target: 'c' })]) {
+    doc.edges[e.id] = e
+  }
+  return doc
+}
+
+function ctx(over: Partial<HandleContext> = {}): HandleContext {
+  return {
+    tool: 'select',
+    exporting: false,
+    diagramTransition: null,
+    editing: null,
+    gesture: null,
+    selection: { nodeIds: [], edgeIds: [] },
+    viewMode: '2d',
+    gizmo: true,
+    layerInert: () => false,
+    ownDrag: false,
+    ...over,
+  }
+}
+
+const one = { nodeIds: ['a'], edgeIds: [] }
+const two = { nodeIds: ['a', 'b'], edgeIds: [] }
+const upperOne = { nodeIds: ['c'], edgeIds: [] }
+const acrossLayers = { nodeIds: ['a', 'c'], edgeIds: [] }
+const edge = { nodeIds: [], edgeIds: ['ab'] }
+const riser = { nodeIds: [], edgeIds: ['ac'] }
+
+/** Everything but the given layers is inert: what putting those layers in focus does. */
+const focusOn =
+  (...layerIds: ID[]) =>
+  (layerId: ID) =>
+    !layerIds.includes(layerId)
+/** The given layers are inert: what the dive does to the layers the camera has passed through. */
+const ghosted =
+  (...layerIds: ID[]) =>
+  (layerId: ID) =>
+    layerIds.includes(layerId)
+
+describe('which handles to show', () => {
+  it('nothing without a selection', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx())).toEqual({ kind: 'none' })
+  })
+
+  it('one shape gets resize and rotate; height, lift and the gizmo only in the 3D view', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx({ selection: one }))).toEqual({
+      kind: 'node',
+      nodeId: 'a',
+      vertical: false,
+      gizmo: false,
+    })
+    expect(resolveHandleTargets(doc, ctx({ selection: one, viewMode: '3d' }))).toEqual({
+      kind: 'node',
+      nodeId: 'a',
+      vertical: true,
+      gizmo: true,
+    })
+    expect(resolveHandleTargets(doc, ctx({ selection: one, viewMode: '3d', gizmo: false }))).toEqual({
+      kind: 'node',
+      nodeId: 'a',
+      vertical: true,
+      gizmo: false,
+    })
+  })
+
+  it('several shapes get one gizmo, in the 3D view with the gizmo on, and nothing otherwise', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx({ selection: two }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d', gizmo: false }))).toEqual({ kind: 'none' })
+    expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({
+      kind: 'group',
+      nodeIds: ['a', 'b'],
+    })
+  })
+
+  it('the group gizmo moves only the shapes that can be edited', () => {
+    const doc = sample()
+    doc.nodes.b.locked = true
+    expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({ kind: 'group', nodeIds: ['a'] })
+    doc.nodes.a.locked = true
+    expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d' }))).toEqual({ kind: 'none' })
+  })
+
+  it('one connector gets end and bend handles', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx({ selection: edge }))).toEqual({ kind: 'edge', edgeId: 'ab' })
+    expect(resolveHandleTargets(doc, ctx({ selection: riser }))).toEqual({ kind: 'edge', edgeId: 'ac' })
+    expect(resolveHandleTargets(doc, ctx({ selection: { nodeIds: [], edgeIds: ['ab', 'ac'] } }))).toEqual({ kind: 'none' })
+  })
+
+  it('a shape selected together with connectors still gets its handles', () => {
+    const doc = sample()
+    const t = resolveHandleTargets(doc, ctx({ selection: { nodeIds: ['a'], edgeIds: ['ab'] } }))
+    expect(t.kind).toBe('node')
+  })
+})
+
+describe('when handles stay away', () => {
+  it('while exporting, with another tool, or while a label is being typed', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx({ selection: one, exporting: true })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, tool: 'hand' })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, tool: 'connect' })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, tool: 'place' })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, editing: { type: 'node', id: 'a' } })).kind).toBe('none')
+  })
+
+  it('during another gesture, but not during their own drag or while the camera moves', () => {
+    const doc = sample()
+    for (const gesture of ['move', 'marquee', 'connect'] as const) {
+      expect(resolveHandleTargets(doc, ctx({ selection: one, gesture })).kind).toBe('none')
+    }
+    expect(resolveHandleTargets(doc, ctx({ selection: one, gesture: 'move', ownDrag: true })).kind).toBe('node')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, gesture: 'resize', ownDrag: true })).kind).toBe('node')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, gesture: 'orbit' })).kind).toBe('node')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, gesture: 'pan' })).kind).toBe('node')
+  })
+
+  it('on a locked shape, a locked layer or a hidden layer', () => {
+    const locked = sample()
+    locked.nodes.a.locked = true
+    expect(resolveHandleTargets(locked, ctx({ selection: one })).kind).toBe('none')
+
+    const lockedLayer = sample()
+    lockedLayer.layers[0].locked = true
+    expect(resolveHandleTargets(lockedLayer, ctx({ selection: one })).kind).toBe('none')
+
+    const hidden = sample()
+    hidden.layers[0].visible = false
+    expect(resolveHandleTargets(hidden, ctx({ selection: one })).kind).toBe('none')
+    expect(resolveHandleTargets(hidden, ctx({ selection: edge })).kind).toBe('none')
+  })
+
+  it('on a selection that no longer exists', () => {
+    const doc = sample()
+    expect(resolveHandleTargets(doc, ctx({ selection: { nodeIds: ['gone'], edgeIds: [] } })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: { nodeIds: [], edgeIds: ['gone'] } })).kind).toBe('none')
+  })
+})
+
+describe('inert layers: out of focus, or ghosted by the dive', () => {
+  it('a shape on a layer that is out of focus has no handles; one on a layer in focus keeps them', () => {
+    const doc = sample()
+    const layerInert = focusOn('upper')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, layerInert })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, viewMode: '3d', layerInert })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: upperOne, viewMode: '3d', layerInert }))).toEqual({
+      kind: 'node',
+      nodeId: 'c',
+      vertical: true,
+      gizmo: true,
+    })
+  })
+
+  it('several layers can be in focus at once', () => {
+    const doc = sample()
+    const layerInert = focusOn('base', 'upper')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, layerInert })).kind).toBe('node')
+    expect(resolveHandleTargets(doc, ctx({ selection: upperOne, layerInert })).kind).toBe('node')
+  })
+
+  it('a shape on a layer the camera has dived through has no handles; the layer underneath keeps them', () => {
+    const doc = sample()
+    const layerInert = ghosted('upper')
+    expect(resolveHandleTargets(doc, ctx({ selection: upperOne, viewMode: '3d', layerInert })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, viewMode: '3d', layerInert })).kind).toBe('node')
+  })
+
+  it('the group gizmo leaves out the shapes on inert layers, and goes when none is left', () => {
+    const doc = sample()
+    const view = { selection: acrossLayers, viewMode: '3d' as const }
+    expect(resolveHandleTargets(doc, ctx(view))).toEqual({ kind: 'group', nodeIds: ['a', 'c'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: ghosted('upper') }))).toEqual({ kind: 'group', nodeIds: ['a'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: focusOn('upper') }))).toEqual({ kind: 'group', nodeIds: ['c'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, layerInert: ghosted('base', 'upper') }))).toEqual({ kind: 'none' })
+  })
+
+  it('what "show only" has taken off the stage has no handles', () => {
+    const doc = sample()
+    const only = (...ids: ID[]) => (id: ID) => ids.includes(id)
+    // One shape: handles when it is among the shapes shown, none when it is not.
+    expect(resolveHandleTargets(doc, ctx({ selection: one, shown: only('a', 'b') })).kind).toBe('node')
+    expect(resolveHandleTargets(doc, ctx({ selection: one, shown: only('b') })).kind).toBe('none')
+    // Several shapes: the gizmo moves the ones that are shown, and goes when none is.
+    const view = { selection: acrossLayers, viewMode: '3d' as const }
+    expect(resolveHandleTargets(doc, ctx({ ...view, shown: only('c') }))).toEqual({ kind: 'group', nodeIds: ['c'] })
+    expect(resolveHandleTargets(doc, ctx({ ...view, shown: only('b') }))).toEqual({ kind: 'none' })
+    // A connector is on the stage only when both of its ends are.
+    expect(resolveHandleTargets(doc, ctx({ selection: edge, shown: only('a', 'b') })).kind).toBe('edge')
+    expect(resolveHandleTargets(doc, ctx({ selection: edge, shown: only('a') })).kind).toBe('none')
+    // Nothing said about it: everything is on the stage.
+    expect(resolveHandleTargets(doc, ctx({ selection: one })).kind).toBe('node')
+  })
+
+  it('a connector takes the weaker of its two ends: one end on an inert layer and its handles go', () => {
+    const doc = sample()
+    // Within the layer in focus: handles. Within a layer out of focus: none.
+    expect(resolveHandleTargets(doc, ctx({ selection: edge, layerInert: focusOn('base') })).kind).toBe('edge')
+    expect(resolveHandleTargets(doc, ctx({ selection: edge, layerInert: focusOn('upper') })).kind).toBe('none')
+    // A riser between a layer that reacts and one that does not is drawn faint, so it is left alone too.
+    expect(resolveHandleTargets(doc, ctx({ selection: riser, layerInert: focusOn('base') })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: riser, layerInert: focusOn('upper') })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: riser, layerInert: ghosted('upper') })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: riser, layerInert: focusOn('base', 'upper') })).kind).toBe('edge')
+  })
+
+  it('follows the editor: the layers in focus and the layers ghosted by the dive, as the store has them', () => {
+    const doc = sample()
+    const live = (selection: HandleContext['selection']) =>
+      resolveHandleTargets(doc, ctx({ selection, viewMode: '3d', layerInert: isLayerInert })).kind
+    expect([live(one), live(upperOne), live(riser)]).toEqual(['node', 'node', 'edge'])
+
+    useUI.getState().setFocusLayers(['upper'])
+    expect([live(one), live(upperOne), live(riser)]).toEqual(['none', 'node', 'none'])
+    useUI.getState().toggleFocusLayer('base')
+    expect([live(one), live(upperOne), live(riser)]).toEqual(['node', 'node', 'edge'])
+    useUI.getState().setFocusLayers([])
+
+    useUI.getState().setGhostLayers(['upper'])
+    expect([live(one), live(upperOne), live(riser)]).toEqual(['node', 'none', 'none'])
+    useUI.getState().setGhostLayers([])
+    expect([live(one), live(upperOne), live(riser)]).toEqual(['node', 'node', 'edge'])
+  })
+
+  afterEach(() => {
+    useUI.setState({ focusLayerIds: [], ghostLayerIds: [] })
+  })
+})
+
+describe('reveal on zoom: a layer that has not come into view yet', () => {
+  /** What the stage does in every frame: move the reveal on for where the camera is, and publish the result. */
+  function lookDownFrom(doc: ArchDocument, height: number): void {
+    stepDive(doc, { y: height, forwardY: -1 }, { dive: false, reveal: true }, 10)
+    useUI.getState().setGhostLayers(ghostedLayerIds())
+  }
+  const live = (doc: ArchDocument, selection: HandleContext['selection']) =>
+    resolveHandleTargets(doc, ctx({ selection, viewMode: '3d', layerInert: isLayerInert })).kind
+  /** A connector end dropped straight down on the plan point (x, z). */
+  const dropAt = (doc: ArchDocument, x: number, z: number) => {
+    const ray: Ray3 = { origin: { x, y: 9000, z }, direction: { x: 0, y: -1, z: 0 } }
+    return pickDropTarget(doc, ray, (n) => layerResponds(doc, isLayerInert, n.layerId))?.id ?? null
+  }
+
+  it('has no handles on its shapes or its connectors, and nothing a connector end can be dropped on', () => {
+    const doc = sample()
+    lookDownFrom(doc, 6000)
+    expect(unrevealedLayerIds()).toEqual(['base'])
+    // `a` and `b` are on the layer below, which is not drawn at all; `c` is on the layer in view.
+    expect([one, upperOne, edge, riser].map((selection) => live(doc, selection))).toEqual(['none', 'node', 'none', 'none'])
+    // The gizmo of a selection that spans both layers moves only what is in view.
+    const across = ctx({ selection: acrossLayers, viewMode: '3d', layerInert: isLayerInert })
+    expect(resolveHandleTargets(doc, across)).toEqual({ kind: 'group', nodeIds: ['c'] })
+    expect(dropAt(doc, 300, 0)).toBeNull()
+    expect(dropAt(doc, 0, 200)).toBe('c')
+  })
+
+  it('gets them all back once the camera has zoomed in far enough for it to appear', () => {
+    const doc = sample()
+    lookDownFrom(doc, 6000)
+    lookDownFrom(doc, 260)
+    expect(unrevealedLayerIds()).toEqual([])
+    expect([one, upperOne, edge, riser].map((selection) => live(doc, selection))).toEqual(['node', 'node', 'edge', 'edge'])
+    expect(dropAt(doc, 300, 0)).toBe('b')
+  })
+
+  afterEach(() => {
+    resetDive()
+    useUI.setState({ ghostLayerIds: [] })
+  })
+})
+
+describe('while a shape explodes into its diagram or a diagram collapses back', () => {
+  it('there are no handles of any kind, not even for a handle that was being dragged', () => {
+    const doc = sample()
+    for (const diagramTransition of ['entering', 'leaving'] as const) {
+      expect(resolveHandleTargets(doc, ctx({ selection: one, diagramTransition })).kind).toBe('none')
+      expect(resolveHandleTargets(doc, ctx({ selection: one, viewMode: '3d', diagramTransition })).kind).toBe('none')
+      expect(resolveHandleTargets(doc, ctx({ selection: two, viewMode: '3d', diagramTransition })).kind).toBe('none')
+      expect(resolveHandleTargets(doc, ctx({ selection: edge, diagramTransition })).kind).toBe('none')
+      expect(
+        resolveHandleTargets(doc, ctx({ selection: one, gesture: 'resize', ownDrag: true, diagramTransition })).kind,
+      ).toBe('none')
+    }
+    expect(resolveHandleTargets(doc, ctx({ selection: one, diagramTransition: null })).kind).toBe('node')
+  })
+})
+
+describe('connectors across layers', () => {
+  it('keep their handles when one end is on a locked layer, lose them when an end is hidden', () => {
+    const doc = sample()
+    doc.layers[1].locked = true
+    expect(resolveHandleTargets(doc, ctx({ selection: riser })).kind).toBe('edge')
+    doc.layers[0].locked = true
+    expect(resolveHandleTargets(doc, ctx({ selection: riser })).kind).toBe('none')
+    doc.layers[0].locked = false
+    doc.layers[1].locked = false
+    doc.layers[1].visible = false
+    expect(resolveHandleTargets(doc, ctx({ selection: riser })).kind).toBe('none')
+  })
+
+  it('a locked end does not rescue a connector whose other end is inert', () => {
+    const doc = sample()
+    doc.layers[1].locked = true
+    expect(resolveHandleTargets(doc, ctx({ selection: riser, layerInert: ghosted('base') })).kind).toBe('none')
+    expect(resolveHandleTargets(doc, ctx({ selection: riser, layerInert: ghosted('upper') })).kind).toBe('none')
+  })
+})
+
+describe('layers a connector end can be dropped on', () => {
+  it('are shown, not locked and not inert', () => {
+    const doc = sample()
+    const nothingInert = () => false
+    expect(layerResponds(doc, nothingInert, 'base')).toBe(true)
+    expect(layerResponds(doc, nothingInert, 'missing')).toBe(false)
+    expect(layerResponds(doc, ghosted('upper'), 'base')).toBe(true)
+    expect(layerResponds(doc, ghosted('upper'), 'upper')).toBe(false)
+    expect(layerResponds(doc, focusOn('upper'), 'base')).toBe(false)
+    doc.layers[0].locked = true
+    expect(layerResponds(doc, nothingInert, 'base')).toBe(false)
+    doc.layers[0].locked = false
+    doc.layers[0].visible = false
+    expect(layerResponds(doc, nothingInert, 'base')).toBe(false)
+  })
+})

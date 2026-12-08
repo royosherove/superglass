@@ -1,0 +1,12 @@
+{
+  "name": "Microsoft Teams",
+  "label": "Teams",
+  "hint": "People talk to agents in Microsoft Teams",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#5059c9" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "words": "ms",
+  "order": 350
+}

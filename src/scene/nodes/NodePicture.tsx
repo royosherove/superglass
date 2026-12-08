@@ -1,0 +1,216 @@
+import { Text } from '@react-three/drei'
+import { memo, Suspense, useRef } from 'react'
+import { PlaneGeometry } from 'three'
+import type { MeshBasicMaterial, MeshStandardMaterial } from 'three'
+import { NOT_DRAWN_BECAUSE } from '../../art/drawn'
+import { topFaceInset } from '../../geometry/shapes3d'
+import { glyphTexture } from '../../glyphs/texture'
+import { inkFor } from '../../model/colors'
+import type { Color, Size3 } from '../../model/types'
+import { invalidate } from '../bridge'
+import { labelFont } from '../fonts'
+import { noRaycast } from './constants'
+import { usePicture } from './imageTextures'
+import { displayText, needsSystemFont } from './labelText'
+import { paintOpacity, usePresencePaint } from './presence'
+import { SystemText } from './systemText'
+
+const UNIT_PLANE = new PlaneGeometry(1, 1)
+/** Lying on the slab with the top of the picture toward north (−Z), so it is upright seen from above. */
+const FACE_UP: [number, number, number] = [-Math.PI / 2, 0, 0]
+/** Space between the picture and the rounded edge of its slab: a thin frame in the slab's fill colour. */
+const MARGIN = 0.6
+/** How far the picture is raised above the slab's top face. */
+const LIFT = 0.15
+/** How strong the mark of a missing picture is: a quiet note on the slab, not a picture of its own. */
+const MISSING_OPACITY = 0.55
+const NOT_DRAWN = 'Picture not drawn'
+/** What the mark says. A picture that the one place did not draw for a reason of its own says the reason. */
+const MISSING_TEXT = {
+  missing: 'Picture missing',
+  failed: 'Picture cannot be shown',
+  'over-full': NOT_DRAWN,
+  'too-slow': `${NOT_DRAWN}: ${NOT_DRAWN_BECAUSE['too-slow']}`,
+  'no-room': `${NOT_DRAWN}: ${NOT_DRAWN_BECAUSE['no-room']}`,
+} as const
+
+export interface NodePictureProps {
+  /** Data URL of the picture. */
+  src: string | undefined
+  /** What the shape says of the file it shows: in the place of a picture that is not there, or lying on the one that stands in. */
+  says?: string
+  size: Size3
+  /** The slab's colour: what the mark of a missing picture is read against. */
+  fill: Color
+  /** 1, or less when the shape is dimmed or translucent. */
+  opacity: number
+}
+
+/** Words that lie on a picture are read against anything it shows: white, on a dark band along its lower edge. */
+const NOTE = { ink: '#ffffff', band: '#000000', bandOpacity: 0.62 } as const
+
+/** What a missing picture's text object exposes that the mark sets directly. */
+interface TextObject {
+  fillOpacity: number
+}
+
+interface MissingWordsProps {
+  text: string
+  fontSize: number
+  color: Color
+  /** As for the frame above the words: 1, or less when the shape is dimmed or translucent. */
+  opacity: number
+  maxWidth: number
+  position: [number, number, number]
+  /** How strong the words are at their fullest: a quiet note on a bare slab, unless they lie on a picture's band. */
+  strength?: number
+}
+
+/**
+ * The words of the mark. The text renderer suspends while the label font loads, so the words are there later
+ * than the frame above them, and they set their own strength when they are: painted by the mark around them,
+ * which was done painting by then, the words of a file that had just been opened stayed at full strength.
+ *
+ * The words may hold a file's name, and with it what the label font cannot draw (an arrow, Hebrew, Chinese):
+ * they are painted with the system's fonts then, as a shape's name is. The text renderer would fetch a font
+ * for them from a public server, and where it cannot, draw no words here again.
+ */
+function MissingWords({ text, fontSize, color, opacity, maxWidth, position, strength = MISSING_OPACITY }: MissingWordsProps) {
+  const words = useRef<TextObject>(null)
+  usePresencePaint((presence) => {
+    if (words.current) words.current.fillOpacity = opacity * presence * strength
+  })
+  const shown = displayText(text)
+  if (needsSystemFont(shown)) {
+    return (
+      <group position={position} rotation={FACE_UP}>
+        <SystemText text={shown} fontSize={fontSize} bold={false} italic={false} color={color} opacity={opacity * strength} maxWidth={maxWidth} anchorX="center" anchorY="top" pickable={false} />
+      </group>
+    )
+  }
+  return (
+    <Text
+      ref={words}
+      font={labelFont(false, false)}
+      fontSize={fontSize}
+      color={color}
+      maxWidth={maxWidth}
+      textAlign="center"
+      anchorX="center"
+      anchorY="top"
+      depthOffset={-1}
+      position={position}
+      rotation={FACE_UP}
+      raycast={noRaycast}
+    >
+      {shown}
+    </Text>
+  )
+}
+
+interface PictureNoteProps {
+  text: string
+  fontSize: number
+  opacity: number
+  /** The picture the note lies on, as it is drawn on the slab. */
+  width: number
+  depth: number
+  y: number
+}
+
+/**
+ * What a picture that stands in for a file says of it ("File not here"), on a dark band along its lower
+ * edge. Without it a small picture looks like the whole one.
+ */
+export function PictureNote({ text, fontSize, opacity, width, depth, y }: PictureNoteProps) {
+  const band = useRef<MeshBasicMaterial>(null)
+  usePresencePaint((presence) => {
+    const shown = opacity * presence * NOTE.bandOpacity
+    if (band.current && band.current.opacity !== shown) band.current.opacity = shown
+  })
+  const height = Math.min(depth, fontSize * 2.2)
+  const z = (depth - height) / 2
+  return (
+    <>
+      <mesh geometry={UNIT_PLANE} position={[0, y, z]} rotation={FACE_UP} scale={[width, height, 1]} raycast={noRaycast}>
+        <meshBasicMaterial ref={band} color={NOTE.band} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} />
+      </mesh>
+      {/* The words wait for the label font; the picture must not wait with them. */}
+      <Suspense fallback={null}>
+        <MissingWords text={text} fontSize={fontSize} color={NOTE.ink} opacity={opacity} maxWidth={width - 8} position={[0, y + LIFT, z - fontSize * 0.62]} strength={1} />
+      </Suspense>
+    </>
+  )
+}
+
+/**
+ * The mark on an image shape that has no picture to show: a picture frame and a few words, in the ink that
+ * reads on the slab. Without it such a shape is a bare slab, which cannot be told from an empty box.
+ */
+function MissingPicture({ size, fill, opacity, status, says }: { size: Size3; fill: Color; opacity: number; status: keyof typeof MISSING_TEXT; says: string | undefined }) {
+  const ink = inkFor(fill)
+  const glyph = glyphTexture('image', ink, invalidate)
+  const material = useRef<MeshBasicMaterial>(null)
+  usePresencePaint((presence) => {
+    const shown = opacity * presence * MISSING_OPACITY
+    if (material.current && material.current.opacity !== shown) material.current.opacity = shown
+  })
+  const room = Math.min(size.width, size.depth)
+  const side = Math.min(48, room * 0.36)
+  const fontSize = Math.min(13, size.width / 11)
+  // The words go under the frame when the slab has room for both; a small slab gets the frame alone.
+  const worded = fontSize >= 5 && size.depth >= side + fontSize * 3.2
+  const y = size.height + LIFT
+  return (
+    <>
+      {glyph && (
+        <mesh geometry={UNIT_PLANE} position={[0, y, worded ? -fontSize * 0.8 : 0]} rotation={FACE_UP} scale={[side, side, 1]} raycast={noRaycast}>
+          <meshBasicMaterial ref={material} map={glyph} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+        </mesh>
+      )}
+      {worded && (
+        // The words wait for the label font; the frame, and the rest of the shape, must not wait with them.
+        <Suspense fallback={null}>
+          <MissingWords
+            text={status === 'missing' ? (says ?? MISSING_TEXT.missing) : MISSING_TEXT[status]}
+            fontSize={fontSize}
+            color={ink}
+            opacity={opacity}
+            maxWidth={size.width - 16}
+            position={[0, y, side / 2 - fontSize * 0.4]}
+          />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
+/**
+ * The picture of an image shape, lying on its slab. The whole picture is always shown at its own
+ * proportions: if the footprint has been dragged to another shape the picture is fitted inside it, never
+ * stretched or cropped, and the slab's fill shows around it (and through a picture's transparent parts).
+ * A shape whose picture is missing, cannot be read or is not handed to the browser says so on its slab.
+ */
+export const NodePicture = memo(function NodePicture({ src, says, size, fill, opacity }: NodePictureProps) {
+  const picture = usePicture(src)
+  const material = useRef<MeshStandardMaterial>(null)
+  // JPEGs cannot be transparent; anything else might be, and is blended over the slab.
+  const mayHaveGaps = !src?.startsWith('data:image/jpeg')
+  usePresencePaint((presence) => paintOpacity(material.current, opacity * presence, mayHaveGaps))
+  if (picture.status === 'loading') return null
+  if (picture.status !== 'ready') return <MissingPicture size={size} fill={fill} opacity={opacity} status={picture.status} says={says} />
+  const { image } = picture
+  const inset = topFaceInset(size) + MARGIN
+  const roomWidth = Math.max(1, size.width - inset * 2)
+  const roomDepth = Math.max(1, size.depth - inset * 2)
+  const depth = Math.min(roomDepth, roomWidth / image.aspect)
+  const width = depth * image.aspect
+  return (
+    <>
+      <mesh geometry={UNIT_PLANE} position={[0, size.height + LIFT, 0]} rotation={FACE_UP} scale={[width, depth, 1]} receiveShadow raycast={noRaycast}>
+        <meshStandardMaterial ref={material} map={image.texture} roughness={0.8} metalness={0} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+      </mesh>
+      {says !== undefined && <PictureNote text={says} fontSize={Math.min(13, size.width / 11)} opacity={opacity} width={width} depth={depth} y={size.height + LIFT * 2} />}
+    </>
+  )
+})

@@ -1,0 +1,13 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Silhouettes",
+  "about": "Each family has an outline of its own; the name sits on the shape.",
+  "release": "1.0.0",
+  "brings": {
+    "iconSet": {
+      "contract": 1,
+      "order": 7
+    }
+  }
+}

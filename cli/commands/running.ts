@@ -1,0 +1,376 @@
+import { spawn } from 'node:child_process'
+import { openSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { runMcpServer } from '../../mcp/run'
+import { startServer } from '../../server'
+import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
+import { variableValue } from '../../src/api/variables.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
+import { asTyped, flag, number, text } from '../args'
+import type { Parsed } from '../args'
+import { openInBrowser } from '../browser'
+import { ArchClient, defaultServerUrl } from '../client'
+import { GLOBAL_HELP } from '../command'
+import type { Command, Context, Outcome } from '../command'
+import { statusCommand } from './diagrams'
+import { CliError, EXIT, UsageError } from '../errors'
+import { sameFolder } from '../files'
+import { jsonSaid, plural } from '../format'
+import { serverLookedAt } from '../host/found'
+import { commandName } from '../host/installed'
+import { stopLine } from '../host/words'
+import { LONGEST_PATH, pathSaid } from '../pathSaid'
+import { appDir, cliScript, packageRoot, skillDir } from '../paths'
+import { installSkill, localNotes, SKILL_TARGETS, skillDestination } from '../skill'
+import { toCopy } from '../toCopy'
+import { expandHome } from '../where'
+import { mcpEntry } from '../../src/api/connect'
+import type { McpEntry } from '../../src/api/connect'
+
+/** The commands that run or set something up rather than work on a diagram: serve, mcp, skill. */
+
+/**
+ * The MCP client configuration that starts this installation's MCP server, ready to paste into `.mcp.json`.
+ * With `server` the MCP process attaches to that server and starts none of its own.
+ */
+export function mcpConfig(root: string, dir?: string, server?: string): McpEntry {
+  return mcpEntry(cliScript(root), { ...(dir === undefined ? {} : { dir }), ...(server === undefined ? {} : { server }) })
+}
+
+function workspaceOption(ctx: Context): string | undefined {
+  return ctx.globals.dir === undefined ? undefined : path.resolve(ctx.io.cwd, expandHome(ctx.globals.dir, ctx.io.home))
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Starts `superglass serve` as a process of its own and waits until it answers. */
+/**
+ * How a folder is served while another server holds the port, and how it is worked on with no server, for a
+ * person to copy: both name the folder only where a shell hands its name on as it is.
+ */
+export const serveBesideWith = (folder: string): string => {
+  const dir = `--dir ${toCopy(folder, '<the folder>', LONGEST_PATH)}`
+  return `Start this one on a free port and use the address it prints: ${commandName()} serve ${dir} --port 0 --background (then add --server <that address> to your commands), or work on the folder without a server: ${dir}.`
+}
+
+async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
+  const log = path.join(tmpdir(), `arch3d-serve-${Date.now()}.log`)
+  const passed = ['serve']
+  for (const name of ['port', 'host', 'app', 'max-body', 'max-files', 'agent-config'] as const) {
+    const value = text(args, name)
+    if (value !== undefined) passed.push(`--${name}=${value}`)
+  }
+  const dir = workspaceOption(ctx)
+  if (dir !== undefined) passed.push(`--dir=${dir}`)
+  const out = openSync(log, 'a')
+  const child = spawn(process.execPath, [process.argv[1], ...passed], { cwd: ctx.io.cwd, env: ctx.io.env, detached: true, stdio: ['ignore', out, out] })
+  let exited: number | null = null
+  child.on('exit', (code) => {
+    exited = code ?? 1
+  })
+  child.unref()
+  const read = (): string => {
+    try {
+      return readFileSync(log, 'utf8')
+    } catch {
+      return ''
+    }
+  }
+  for (let waited = 0; waited < 20_000; waited += 150) {
+    const url = addressSaid(read())
+    if (url !== undefined) {
+      const health = await new ArchClient(url).health()
+      if (health) {
+        const stillOurs = exited === null
+        return {
+          json: { url, workspace: health.workspace, app: health.app, pid: stillOurs ? child.pid : null, log, started: stillOurs },
+          text: stillOurs
+            ? `${runningAt(url)} in the background (process ${child.pid})\n  Workspace  ${health.workspace}\n  Log        ${log}\n  Stop it with: ${stopLine(url, ctx.io.env)}`
+            : `${runningAt(url, { already: true })}\n  Workspace  ${health.workspace}`,
+        }
+      }
+    }
+    if (exited !== null) break
+    await sleep(150)
+  }
+  const said = read().trim()
+  throw new CliError(`The server did not start${said ? `: ${said.split('\n').slice(-3).join(' ').replace(new RegExp(`^${NAME.pattern.command}: `), '')}` : `. Its output is in ${log}.`}`, exited === null ? EXIT.failed : EXIT.unavailable)
+}
+
+const serveCommand: Command = {
+  name: 'serve',
+  group: 'Running',
+  summary: 'start the local server: the app for people, the API for programs',
+  usage: `${NAME.command} serve [--dir <folder>] [--port <n>] [--open] [--background] [options]`,
+  help: `Starts ${NAME.display} on this machine. One address serves both the app (open it in a browser, and open a diagram at
+/?doc=<id> to watch it change) and the API under /api (docs/api.md). Diagrams are ${TECH.drawing.written} files in the
+workspace folder. Runs until interrupted (Ctrl+C), unless --background is given.
+
+When ${NAME.withArticle} server is already running on the port and serves the same folder, this says so and exits with 0.
+When the one running serves another folder, nothing is started and it exits with 4, saying how to run both.
+
+Options
+  -d, --dir <folder>     the workspace folder (default: ARCH3D_DIR, else ./diagrams)
+  -p, --port <n>         port to listen on (default: ARCH3D_PORT, else 4317; 0 picks a free one)
+  --host <address>       address to listen on (default 127.0.0.1: only this machine)
+  --open                 open the app in the default browser once it is up
+  --background           start it as a process of its own and return when it answers ("${NAME.command} stop" stops
+                         it). Use this from a script or an agent: without it the command does not return.
+  --app <folder>         the built web app to serve (default: dist/ of this installation)
+  --max-body <MB>        largest request body, in megabytes (default 64)
+  --max-files <MB>       how much the workspace's store of files may hold, in megabytes (default 2048)
+  --agent-config <file>  harnesses for the agent chat in the app (docs/agent.md; default:
+                         ARCH3D_AGENT_CONFIG, else agent.json in the workspace folder)
+  --json                 print { url, port, workspace, app } as one line of JSON
+  -h, --help             show this help
+
+Examples
+  ${NAME.command} serve
+  ${NAME.command} serve --dir ~/diagrams --port 5000 --open
+  ${NAME.command} serve --background && ${NAME.command} status`,
+  options: {
+    port: { type: 'string', short: 'p' },
+    host: { type: 'string' },
+    open: { type: 'boolean' },
+    background: { type: 'boolean' },
+    app: { type: 'string' },
+    'max-body': { type: 'string' },
+    'max-files': { type: 'string' },
+    'agent-config': { type: 'string' },
+  },
+  positionals: [0, 0],
+  run: async (ctx, args) => {
+    const port = number(text(args, 'port'), '--port', { min: 0, max: 65535, integer: true })
+    const megabytes = number(text(args, 'max-body'), '--max-body', { min: 1, max: 4096 })
+    const storeMegabytes = number(text(args, 'max-files'), '--max-files', { min: 1, max: 1048576 })
+    const host = text(args, 'host')
+    const dir = workspaceOption(ctx)
+
+    // Already there? Starting it twice should not be an error for whoever just wants it running.
+    if (port !== 0 && (host === undefined || host === '127.0.0.1' || host === 'localhost')) {
+      const client = new ArchClient(port === undefined ? defaultServerUrl(ctx.io.env) : `http://127.0.0.1:${port}`)
+      const health = await client.health(1000)
+      if (health) {
+        // The folder this command would serve: the one it was given, else the one commands here work on.
+        const wanted = dir ?? path.resolve(ctx.io.cwd, expandHome(variableValue(ctx.io.env, 'DIR') || 'diagrams', ctx.io.home))
+        // A server someone runs on purpose is the one commands here use, whatever folder it serves; one that an
+        // agent session started for itself is used only for its own folder (see resolveWhere).
+        if (!(await sameFolder(health.workspace, wanted)) && (dir !== undefined || health.startedBy !== undefined)) {
+          const whose = health.startedBy === 'mcp' ? ' (it belongs to an agent session, the MCP server, and stops with it)' : ''
+          throw new CliError(
+            `${NAME.withCapitalArticle} server is already running at ${client.url}, serving another folder: ${health.workspace}${whose}. ` +
+              `This command would serve ${wanted}. ${serveBesideWith(wanted)}`,
+            EXIT.refused,
+          )
+        }
+        if (flag(args, 'open')) openInBrowser(client.url, ctx.io.env)
+        return {
+          json: { url: client.url, workspace: health.workspace, app: health.app, started: false },
+          text: `${runningAt(client.url, { already: true })}\n  Workspace  ${health.workspace}`,
+        }
+      }
+    }
+    if (flag(args, 'background')) {
+      const outcome = await serveInBackground(ctx, args)
+      const url = (outcome.json as { url: string }).url
+      if (flag(args, 'open')) openInBrowser(url, ctx.io.env)
+      return outcome
+    }
+
+    const appFolder = text(args, 'app')
+    const folderSet = variableValue(ctx.io.env, 'DIR')
+    const running = await startServer({
+      port,
+      host,
+      dir: dir ?? (folderSet ? path.resolve(ctx.io.cwd, expandHome(folderSet, ctx.io.home)) : path.resolve(ctx.io.cwd, 'diagrams')),
+      appDir: appFolder === undefined ? appDir() : path.resolve(ctx.io.cwd, expandHome(appFolder, ctx.io.home)),
+      maxBody: megabytes === undefined ? undefined : megabytes * 1024 * 1024,
+      maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,
+      // An empty value (`--agent-config=$UNSET`) names nothing, exactly as an empty ARCH3D_AGENT_CONFIG does.
+      agentConfig: text(args, 'agent-config') ? path.resolve(ctx.io.cwd, expandHome(text(args, 'agent-config') as string, ctx.io.home)) : undefined,
+    })
+    const health = await new ArchClient(running.url).health()
+    if (ctx.json) {
+      ctx.io.out(jsonSaid({ url: running.url, port: running.port, workspace: running.workspace.dir, app: health?.app ?? false }))
+    } else {
+      ctx.io.out(
+        `${runningAt(running.url)}\n` +
+          `  API        ${running.url}/api  (docs/api.md)\n` +
+          `  Workspace  ${running.workspace.dir}\n` +
+          `  Open a diagram at ${running.url}/?doc=<id>` +
+          (health?.app ? '' : '\n  The web app has not been built: run "npm run build" for the app and for picture exports.'),
+      )
+    }
+    if (flag(args, 'open')) openInBrowser(running.url, ctx.io.env)
+    await new Promise<void>((resolve) => {
+      const stop = (): void => {
+        running.close().then(resolve, resolve)
+      }
+      // Heard every time, as the server's own script hears them: a closing terminal sends its hang-up twice and a
+      // person presses Ctrl+C again, and a signal that finds no listener ends the process in the middle of its close.
+      process.on('SIGINT', stop)
+      process.on('SIGTERM', stop)
+      // A closed terminal window or a dropped SSH session: unheard, it would end the server with nothing closed.
+      process.on('SIGHUP', stop)
+    })
+    return null
+  },
+}
+
+const mcpCommand: Command = {
+  name: 'mcp',
+  group: 'Running',
+  summary: 'start the MCP server on stdio, for an agent to draw with',
+  usage: `${NAME.command} mcp [--dir <folder>] [--server <url>] [--port <n>] [--config]`,
+  help: `Starts the ${NAME.display} MCP server on standard input and output: tools for an agent to list, create, read, change,
+lay out, export and look at diagrams (docs/mcp.md). It is started by an MCP client, not by hand.
+
+It uses the ${NAME.display} server you have running on http://127.0.0.1:4317 ("${NAME.command} serve") when there is one, so the
+agent draws into the workspace you have open in the app. Otherwise it starts a server itself, which stops with
+it: one entry in the client's configuration is all it takes.
+
+Options
+  --config               print the configuration to paste into an MCP client (.mcp.json) and exit;
+                         with --server the configuration names that server
+  -d, --dir <folder>     the workspace folder of the server it starts (default: ARCH3D_DIR, else ./diagrams)
+  --server <url>         use this server, which must be running (default: ARCH3D_SERVER)
+  -p, --port <n>         port of the server it starts (default: 4317 when free, else any free port)
+  -h, --help             show this help
+
+Examples
+  ${NAME.command} mcp --config
+  ${NAME.command} mcp --dir ~/diagrams`,
+  options: { port: { type: 'string', short: 'p' }, config: { type: 'boolean' } },
+  positionals: [0, 0],
+  run: async (ctx, args) => {
+    if (flag(args, 'config')) {
+      const config = mcpConfig(packageRoot(), workspaceOption(ctx), ctx.globals.server)
+      return { json: config, text: jsonSaid(config, 2) }
+    }
+    await runMcpServer({
+      server: ctx.globals.server,
+      dir: ctx.globals.dir,
+      port: number(text(args, 'port'), '--port', { min: 0, max: 65535, integer: true }),
+      env: ctx.io.env,
+      cwd: ctx.io.cwd,
+      home: ctx.io.home,
+    })
+    return null
+  },
+}
+
+const TARGETS = Object.keys(SKILL_TARGETS).join(', ')
+
+const PATH = 'path'
+/** What "skill" does, by the word after its name. */
+const SKILL_VERBS = ['install', PATH] as const
+
+const skillCommand: Command = {
+  name: 'skill',
+  group: 'Running',
+  summary: `install the agent skill that teaches an agent to use ${NAME.display}`,
+  usage: `${NAME.command} skill install [--target claude|kiro|codex|agents|<folder>] [--force] [--server <url>]\n       ${NAME.command} skill path`,
+  help: `The agent skill is a folder (SKILL.md, a reference, examples) that tells an agent when and how to use ${NAME.display}:
+with the MCP tools when it has them, with this command line otherwise.
+
+  install                copy the skill to where an agent harness looks for skills, and add LOCAL.md to
+                         the copy: the command that runs this installation and its MCP configuration
+  path                   print where the skill is in this installation (to copy or link it yourself)
+
+Options
+  --target <where>       claude (default): ~/.claude/skills/arch3d
+                         kiro:             ~/.kiro/skills/arch3d
+                         codex:            ~/.codex/skills/arch3d
+                         agents:           ~/.agents/skills/arch3d
+                         or a folder: the skill goes into <folder>/arch3d (for a project's own skills,
+                         use for example --target .claude/skills)
+  --force                overwrite ${NAME.withArticle} skill that is already there. Without it nothing is
+                         overwritten; a folder that is not ${NAME.withArticle} skill is never written into.
+  --server <url>         with install: the MCP configuration it prints and writes into LOCAL.md names
+                         this server, so that the agent's tools attach to the app that runs there
+  --json                 print { dir, files, replaced, mcpConfig }
+  -h, --help             show this help
+
+Examples
+  ${NAME.command} skill install
+  ${NAME.command} skill install --target kiro
+  ${NAME.command} skill install --target .claude/skills --force
+  ${NAME.command} skill path`,
+  options: { target: { type: 'string' }, force: { type: 'boolean' } },
+  positionals: [1, 1],
+  verbs: { at: 0, names: SKILL_VERBS },
+  run: async (ctx, args) => {
+    const action = args.positionals[0]
+    if (!SKILL_VERBS.some((known) => known === action)) throw new UsageError(`"skill ${asTyped(action)}" is not something this command does: use "skill install" or "skill path".`, 'skill')
+    const source = skillDir()
+    if (action === PATH) {
+      if (text(args, 'target') !== undefined || flag(args, 'force')) throw new UsageError('"skill path" takes no options.', 'skill')
+      return { json: { path: source }, text: source }
+    }
+    const destination = skillDestination(text(args, 'target'), ctx.io.home, ctx.io.cwd)
+    // The address of a running app goes into the entry: an MCP process started without it looks on port 4317
+    // alone, and starts a server of its own where nothing answers there.
+    const config = mcpConfig(packageRoot(), undefined, ctx.globals.server)
+    const installed = await installSkill(source, destination.dir, flag(args, 'force') === true, localNotes(packageRoot(), config))
+    const who = destination.harness ? ` for ${SKILL_TARGETS[destination.harness].name}` : ''
+    return {
+      json: { ...installed, target: destination.harness ?? 'path', mcpConfig: config },
+      text:
+        `${installed.replaced ? 'Updated' : 'Installed'} the ${NAME.display} skill${who} in ${pathSaid(installed.dir)} (${plural(installed.files.length, 'file')})\n` +
+        `${installed.files.map((file) => `  ${file}`).join('\n')}\n\n` +
+        'Start a new agent session for it to be picked up.\n' +
+        `To give the agent the ${NAME.display} tools as well, add the MCP server to its configuration (.mcp.json):\n` +
+        `${jsonSaid(config, 2)}\n` +
+        `(Other targets: ${TARGETS}, or a folder.)`,
+    }
+  },
+}
+
+const stopCommand: Command = {
+  name: 'stop',
+  group: 'Running',
+  summary: `stop the server that "${NAME.command} start" or "${NAME.command} serve" started`,
+  usage: `${NAME.command} stop [--server <url>] [options]`,
+  help: `Stops the ${NAME.display} server on this machine (at --server, else ARCH3D_SERVER, else the usual address, else
+where "${NAME.command} start" noted the app of this folder: see --server below). The diagrams stay where they are, as
+files in its workspace folder. A server that an agent session started for itself (the MCP server does) is
+left alone: it stops with that session.
+
+Exits with 0 when it stopped one, 5 when none was running.
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} stop`,
+  options: {},
+  positionals: [0, 0],
+  run: async (ctx) => {
+    let client: ArchClient
+    try {
+      client = await serverLookedAt(ctx.globals, ctx.io)
+    } catch (error) {
+      throw new UsageError(error instanceof Error ? error.message : String(error), 'stop')
+    }
+    const health = await client.health(3000)
+    if (!health) return { json: { stopped: false, url: client.url }, text: `No ${NAME.display} server is answering at ${client.url}: there is nothing to stop.`, exit: EXIT.unavailable }
+    if (health.startedBy !== undefined) {
+      throw new CliError(`The server at ${client.url} was started by ${health.startedBy === 'mcp' ? 'an agent session (the MCP server)' : health.startedBy} for its own use and stops with it. It is left running.`, EXIT.refused)
+    }
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(client.url) || typeof health.pid !== 'number') {
+      throw new CliError(`The server at ${client.url} is not a process this command can stop from here. Stop it where it was started (Ctrl+C, or "kill <its process>").`, EXIT.refused)
+    }
+    try {
+      process.kill(health.pid, 'SIGTERM')
+    } catch (error) {
+      throw new CliError(`Process ${health.pid} could not be stopped: ${error instanceof Error ? error.message : String(error)}`, EXIT.failed)
+    }
+    for (let waited = 0; waited < 5000; waited += 100) {
+      if (!(await client.health(300))) return { json: { stopped: true, url: client.url, pid: health.pid, workspace: health.workspace }, text: `Stopped the ${NAME.display} server at ${client.url} (process ${health.pid}). Its diagrams are in ${health.workspace}.` }
+      await sleep(100)
+    }
+    throw new CliError(`Process ${health.pid} was asked to stop but the server at ${client.url} is still answering.`, EXIT.failed)
+  },
+}
+
+export const runningCommands: Command[] = [serveCommand, statusCommand, stopCommand, mcpCommand, skillCommand]

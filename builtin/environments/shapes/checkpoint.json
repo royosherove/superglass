@@ -1,0 +1,12 @@
+{
+  "name": "Checkpoint",
+  "hint": "A saved machine image, to clone, suspend, resume, fork or roll back from",
+  "group": "Environments",
+  "kind": "cylinder",
+  "glyph": "history",
+  "style": { "fill": "#7a8296" },
+  "size": { "width": 110, "depth": 110, "height": 36 },
+  "words": "snapshot restore",
+  "run": { "takes": 4 },
+  "order": 1800
+}

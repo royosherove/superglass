@@ -1,0 +1,348 @@
+import { History, Library, Search } from 'lucide-react'
+import { useId, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { shapeThemes } from '../../art'
+import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
+import { Button, cx, IconButton, isImeKey, Popover, TextField, Toolbar } from '../kit'
+import { armConcept } from './arm'
+import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
+import { openAwsDoor } from './awsDoorOpen'
+import { familyOfConcept } from './families'
+import { FlyoutSurface } from './FlyoutSurface'
+import {
+  gridColumn,
+  gridRowStep,
+  groupsOf,
+  hasArtwork,
+  libraryEntries,
+  RECENT_SECTION,
+  recentEntries,
+  searchLibrary,
+  sectionAt,
+  sectionIndex,
+  sectionInView,
+  sections,
+  sectionStart,
+  stepIndex,
+} from './library'
+import type { LibraryEntry } from './library'
+import { BREAK, pickRowId } from './pick'
+import type { PickEntry } from './pick'
+import { PickList } from './PickList'
+import { recentConcepts } from './recent'
+import { useShapeTheme } from './themes'
+import { ThemeSwitcher } from './ThemeSwitcher'
+import { useFlyoutPick } from './useFlyoutPick'
+
+export interface ConceptLibraryProps {
+  /** Id of the concept the place tool is armed with, or null. */
+  armed: string | null
+}
+
+/**
+ * The library button and its flyout: ready-made concepts, each a shape with a colour, a label and a
+ * data-flow role, shown the way the diagram's shape theme draws them. One list holds them all, section
+ * after section, with what was picked lately repeated at the top; the index beside it jumps to a section
+ * and shows which one is in view. In a theme with artwork the list is a grid of pictures, and the theme
+ * itself is chosen at the top. Type to search every section, arrows to move, Enter to pick.
+ */
+export function ConceptLibrary({ armed }: ConceptLibraryProps) {
+  return (
+    <Popover
+      side="right"
+      align="start"
+      label="Concept library"
+      className="rail-flyout rail-flyout--library"
+      trigger={({ open }) => (
+        <IconButton
+          size="lg"
+          icon={<Library />}
+          label="Library. Search every shape, with the flow and architecture sets"
+          // A factory concept that is armed lights its family's button and a service of AWS the door "AWS";
+          // the library answers for the rest.
+          active={open || (armed !== null && familyOfConcept(armed) === null && !isAwsOnly(armed))}
+          tooltipSide="right"
+          data-rail="library"
+        />
+      )}
+    >
+      {({ close }) => <LibraryPanel armed={armed} close={close} />}
+    </Popover>
+  )
+}
+
+/** How far Page Up / Page Down move the highlight: lines of the list, or rows of the grid. */
+const PAGE = 8
+const PAGE_ROWS = 3
+
+/** Tiles to a row when the library is a grid. The flyout is as wide as it takes to show them (rail.css). */
+const COLUMNS = 4
+
+function toPick(entry: LibraryEntry): PickEntry {
+  // A service of AWS shows its short word, as in the door "AWS"; its whole name is in the tooltip.
+  if (isAwsEntry(entry)) return awsPick(entry)
+  return { id: entry.id, name: entry.name, hint: entry.hint, kind: entry.kind, fill: entry.fill, art: entry.art }
+}
+
+/**
+ * What a typing finds in the Library: the catalogue's matches, then in one last section "AWS" the services of AWS
+ * and their parts, and after them the resource types of AWS CloudFormation.
+ */
+function searchEverything(all: readonly LibraryEntry[], themeId: string, query: string) {
+  return withTypes(searchWithAws(all, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION))
+}
+
+function LibraryPanel({ armed, close }: { armed: string | null; close: () => void }) {
+  const listId = useId()
+  const field = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // The library shows the diagram's shape theme, and follows it when it changes (from here, a hotkey, undo).
+  const themeId = useShapeTheme()
+  const all = useMemo(() => libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId), [themeId])
+  /** Pictures deserve room: a theme with artwork is laid out as a grid of tiles, the basic shapes as a list. */
+  const grid = useMemo(() => hasArtwork(all), [all])
+  const groups = useMemo(() => groupsOf(all), [all])
+  /**
+   * What was picked lately, as it stood when the library opened. A pick is remembered the moment a row is
+   * pressed; taking it in right away would shuffle the rows under the pointer that is still pressing.
+   */
+  const [recentIds] = useState(() => [...recentConcepts()])
+  const recent = useMemo(() => recentEntries(all, recentIds), [all, recentIds])
+
+  const [query, setQuery] = useState('')
+  const searching = query.trim() !== ''
+  /**
+   * A search looks through AWS's services too: their matches stand in one last section, "AWS". Until something
+   * is typed the library is the catalogue alone, and nothing of AWS's is made or drawn.
+   */
+  const found = useMemo(() => (searching ? searchEverything(all, themeId, query) : { ...searchLibrary(all, query), moreTypes: 0 }), [all, query, searching, themeId])
+  /** The list as shown. A search does not repeat the recent picks: they are in the catalogue anyway. */
+  const shown = useMemo(() => sections(found.entries, searching ? [] : recent), [found, recent, searching])
+  const rows = useMemo(() => shown.flatMap((section) => section.rows.map((row) => row.entry)), [shown])
+  const picks = useMemo(
+    () =>
+      shown.map((section) => ({
+        title: section.group,
+        rows: section.rows.map(({ entry, index }) => ({ entry: toPick(entry), index })),
+        // The types that were found and are not drawn are told under the section they stand in.
+        ...(found.moreTypes > 0 && section.group === AWS_SECTION ? { more: moreTypesLine(found.moreTypes) } : {}),
+      })),
+    [shown, found],
+  )
+  /** The index ends with "AWS": the door's count until something is typed (the row opens the door), then AWS's matches. */
+  const index = useMemo(
+    () =>
+      searching
+        ? sectionIndex([...groups, AWS_SECTION], shown, recent.length > 0)
+        : [...sectionIndex(groups, shown, recent.length > 0), { group: AWS_SECTION, count: awsListed().length }],
+    [groups, shown, recent, searching],
+  )
+
+  // Open on the armed concept when there is one (as a rule the latest pick, so the first row), else at the top.
+  const [active, setActive] = useState(() => Math.max(0, rows.findIndex((entry) => entry.id === armed)))
+  /** True while the keyboard (or a jump from the index) drives the highlight, false once the pointer does. */
+  const [keyboard, setKeyboard] = useState(true)
+  /** Mirrors `keyboard` for the scroll handler, which can run before the next render. */
+  const byKeyboard = useRef(true)
+  /**
+   * The column a walk up or down the grid keeps to, so that passing a row too short to have it does not
+   * pull the walk to the left. Null whenever the highlight last moved some other way.
+   */
+  const column = useRef<number | null>(null)
+  /** The section at the top of the list, kept up to date while the pointer scrolls it. */
+  const [inView, setInView] = useState<string | null>(null)
+  const { onPress, pick, carry, surface } = useFlyoutPick((entry, keep) => armConcept(entry.id, keep), close)
+
+  /**
+   * The section the index marks: the one the highlighted row is in while the keyboard drives, the one at
+   * the top of the list once the pointer scrolls. (After a jump it is the section jumped to, even when the
+   * list is too near its end to bring that section all the way up.)
+   */
+  const current = keyboard ? sectionAt(shown, active) : inView
+
+  const highlight = (next: number, keepColumn: number | null = null) => {
+    column.current = keepColumn
+    setActive(next)
+    setKeyboard(true)
+    byKeyboard.current = true
+  }
+
+  /** The pointer takes over from the keyboard. Until it scrolls the list, the index stays where it was. */
+  const handOver = () => {
+    column.current = null
+    if (!byKeyboard.current) return
+    byKeyboard.current = false
+    setKeyboard(false)
+    setInView(current)
+  }
+
+  const search = (text: string) => {
+    setQuery(text)
+    // The closest match while searching; back at the top once the field is empty again.
+    highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(all, themeId, text).best)
+  }
+
+  /** Brings a section to the top of the list and highlights its first row, ready for Enter. */
+  const jump = (group: string) => {
+    const start = sectionStart(shown, group)
+    const el = list.current
+    if (start < 0 || !el) return
+    const top = el.getBoundingClientRect().top
+    for (const section of el.querySelectorAll<HTMLElement>('[data-section]')) {
+      if (section.dataset.section === group) el.scrollTop += section.getBoundingClientRect().top - top
+    }
+    highlight(start)
+  }
+
+  const onScroll = () => {
+    const el = list.current
+    if (!el || byKeyboard.current) return
+    const top = el.getBoundingClientRect().top
+    const tops = [...el.querySelectorAll<HTMLElement>('[data-section]')].map((s) => s.getBoundingClientRect().top - top)
+    const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+    setInView(shown[sectionInView(tops, atEnd)]?.group ?? null)
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // A key that an input method takes to compose a word (Enter picks its candidate) is not ours.
+    if (isImeKey(e.nativeEvent)) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const count = rows.length
+    const vertical = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    const paging = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : 0
+    const sideways = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (grid && count > 0 && (vertical !== 0 || paging !== 0)) {
+      // Among tiles, up and down keep to their column; a page is a few rows and stops at the ends.
+      const keep = column.current ?? gridColumn(shown, COLUMNS, active)
+      const next =
+        vertical !== 0
+          ? gridRowStep(shown, COLUMNS, active, vertical, { column: keep })
+          : gridRowStep(shown, COLUMNS, active, paging * PAGE_ROWS, { column: keep, wrap: false })
+      highlight(next, keep)
+    } else if (grid && count > 0 && sideways !== 0) {
+      // Left and right are the tiles on either side, on into the next row. (The caret in what was typed
+      // gives way: it is a word or two, mended with Backspace.)
+      highlight(stepIndex(count, active, sideways))
+    } else if (vertical !== 0) {
+      highlight(stepIndex(count, active, vertical))
+    } else if (paging !== 0 && count > 0) {
+      highlight(Math.max(0, Math.min(count - 1, Math.max(0, active) + paging * PAGE)))
+    } else if (sideways !== 0 && query === '') {
+      // In an empty field the caret has nowhere to go: left and right step from section to section instead.
+      const stops = shown.map((section) => section.group)
+      const at = current === null ? -1 : stops.indexOf(current)
+      const next = stops[stepIndex(stops.length, at, sideways)]
+      if (next !== undefined) jump(next)
+    } else if (e.key === 'Enter') {
+      const entry = rows[active]
+      // With Shift, what Enter arms stays armed: a key is not a press, so the stage cannot tell by itself.
+      if (entry) pick(toPick(entry), e.shiftKey)
+    } else if (e.key === 'Escape' && query !== '') {
+      // The first Esc clears what was typed; the next one closes the flyout.
+      search('')
+    } else {
+      return
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <FlyoutSurface anchored {...surface}>
+      <div className="rail-flyout__head">
+        <TextField
+          ref={field}
+          icon={<Search />}
+          value={query}
+          onChange={search}
+          onKeyDown={onKeyDown}
+          placeholder="Search concepts"
+          role="combobox"
+          aria-label="Search concepts"
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={active >= 0 && rows.length > 0 ? pickRowId(listId, active) : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          data-autofocus=""
+        />
+      </div>
+      {/* Nothing to choose between while the basic shapes are the only theme there is. */}
+      {shapeThemes().length > 1 && <ThemeSwitcher themeId={themeId} onDone={() => field.current?.focus()} />}
+      <div className={cx('rail-library', grid && 'rail-library--grid')}>
+        <Toolbar orientation="vertical" flat className="rail-library__index" aria-label="Sections">
+          {index.map((entry) => (
+            <Button
+              key={entry.group}
+              variant="ghost"
+              size="sm"
+              className={cx('rail-library__section', entry.group === current && 'is-current')}
+              icon={entry.group === RECENT_SECTION ? <History /> : undefined}
+              aria-current={entry.group === current ? 'true' : undefined}
+              // A section the search left empty has nowhere to jump to.
+              disabled={entry.count === 0}
+              data-section-jump={entry.group}
+              onClick={(e) => {
+                if (entry.group === AWS_SECTION && !searching) {
+                  // AWS's services have a door of their own on the rail: the row opens it.
+                  close()
+                  openAwsDoor()
+                  return
+                }
+                jump(entry.group)
+                // Chosen with the keyboard: carry on in the list, from the search field that drives it.
+                if (e.detail === 0) field.current?.focus()
+              }}
+            >
+              <span className="rail-library__name">{entry.group}</span>
+              {(searching || entry.group === AWS_SECTION) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
+            </Button>
+          ))}
+        </Toolbar>
+        {rows.length > 0 ? (
+          <PickList
+            ref={list}
+            id={listId}
+            aria-label="Concepts"
+            className="rail-flyout__list"
+            sections={picks}
+            layout={grid ? 'grid' : 'list'}
+            columns={COLUMNS}
+            active={active}
+            keyboard={keyboard}
+            armedId={armed}
+            onHover={(at) => {
+              handOver()
+              setActive(at)
+            }}
+            onPress={onPress}
+            onCarry={carry}
+            onPick={pick}
+            onScroll={onScroll}
+            onWheel={handOver}
+            onTouchMove={handOver}
+            onPointerDown={(e) => {
+              // A press on the list itself, not on a row, is a press on its scroll bar.
+              if (e.target === e.currentTarget) handOver()
+            }}
+          />
+        ) : (
+          <div className="rail-flyout__none" role="status">
+            <p>No concept matches “{query.trim()}”. Try “database”, “queue” or “agent”.</p>
+          </div>
+        )}
+        {/* A tile says what it is for in its tooltip, which the keyboard never raises: say it here instead. */}
+        {grid && keyboard && rows[active] && (
+          <div className="rail-library__detail" aria-hidden="true" data-library-detail="">
+            <p className="rail-about">
+              <span className="rail-library__detail-name">{isAwsEntry(rows[active]) ? rows[active].full : rows[active].name}</span>
+              {BREAK}
+              <span className="rail-library__detail-hint">{isAwsEntry(rows[active]) ? awsAbout(rows[active]) : rows[active].hint}</span>
+            </p>
+          </div>
+        )}
+      </div>
+    </FlyoutSurface>
+  )
+}

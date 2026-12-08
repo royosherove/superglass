@@ -1,0 +1,11 @@
+{
+  "name": "Build",
+  "hint": "Compile and bundle the change",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#b8aef7" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.4 },
+  "words": "compile",
+  "order": 1520
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Gemini CLI",
+  "hint": "Gemini as a coding agent in the terminal",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#4285f4" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "words": "google",
+  "order": 850
+}

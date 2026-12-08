@@ -1,0 +1,17 @@
+/**
+ * The local Superglass server as a library: what the CLI and the MCP server build on.
+ *
+ *   const running = await startServer({ dir: './diagrams', port: 0 })
+ *   await running.workspace.create({ name: 'Checkout', ops: [...] })
+ *   const png = await running.exporter.export(doc, 'png', { view: 'iso' })
+ *   await running.close()
+ *
+ * `Workspace` can also be used on its own (no HTTP) to read and change the diagram files of a folder.
+ */
+export { API_VERSION, DEFAULT_HOST, DEFAULT_MAX_BODY, DEFAULT_PORT, startServer } from './app'
+export type { RunningServer, ServerOptions } from './app'
+export { EXPORT_FORMATS, EXPORT_WHATS, Exporter, ExportError, isExportFormat, isExportWhat, notExportedAs } from './render'
+export type { ExportedFile, ExporterOptions, ExportFormat, ExportRequestOptions, ExportWhat } from './render'
+export { readRunAsked } from './runs'
+export { diagramFile, diagramsAmong, refuseLyingTwice, slugify, Workspace, WorkspaceError } from './workspace'
+export type { ChangeEvent, DiagramInfo, NewDiagram, StoredDiagram, WorkspaceErrorCode, WriteOptions } from './workspace'

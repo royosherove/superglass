@@ -1,0 +1,52 @@
+{
+  "asks": "What do my people spend their time on?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-people",
+    "kind": "view",
+    "contract": 1,
+    "name": "People",
+    "about": "Where people work, and how much.",
+    "content": {
+      "icon": "users",
+      "lens": "people",
+      "card": {
+        "say": "People worked {measure.peopleTime} in this run. Times a person was needed: {measure.touches}.",
+        "facts": [
+          {
+            "name": "Most of it at",
+            "value": "{top.name}: {top.worked}"
+          }
+        ]
+      },
+      "dock": {
+        "title": "People",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "worked",
+              "arrived",
+              "waited",
+              "busy"
+            ],
+            "sort": "worked",
+            "where": {
+              "field": "by",
+              "is": "is",
+              "value": "person"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "shape": "Reviewer",
+    "field": "worked"
+  }
+}

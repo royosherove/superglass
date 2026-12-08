@@ -1,0 +1,9 @@
+{
+  "name": "Kiro Mobile",
+  "hint": "Kiro cloud sessions followed and steered on a phone",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#c7a6ff" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 760
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Verifier agent",
+  "hint": "Proves a change by using the product, and attaches the evidence",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "badge-check",
+  "style": { "fill": "#8fe3b0" },
+  "sim": { "delay": 0.5 },
+  "words": "qa tester proof",
+  "run": { "takes": 300, "tokens": 40000, "cost": 0.6, "outcomes": { "passed": 0.85, "failed": 0.15 }, "flaws": 0, "catches": 0.6 },
+  "order": 100
+}

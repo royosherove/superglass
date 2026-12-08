@@ -1,0 +1,2611 @@
+{
+  "format": "arch3d",
+  "version": 1,
+  "id": "d_y999c2l2",
+  "name": "Delivery workflow",
+  "settings": {
+    "background": "#f3f5f9",
+    "layerSpacing": 300,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_workflow", "name": "Workflow", "visible": true, "locked": false, "color": "#5b8cff" }
+  ],
+  "groundLayerId": "l_workflow",
+  "views": [],
+  "nodes": {
+    "n_production_issue": {
+      "id": "n_production_issue",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "PRODUCTION ISSUE",
+      "position": { "x": -1300, "z": 320 },
+      "lift": 0,
+      "size": { "width": 192, "depth": 117, "height": 10 },
+      "rotation": 0,
+      "style": {
+        "fill": "#e5383b",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "production-issue",
+      "sim": { "role": "source", "rate": 0.4 },
+      "art": "tiles/production-issue"
+    },
+    "n_customer_need": {
+      "id": "n_customer_need",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "CUSTOMER NEED",
+      "position": { "x": -1300, "z": 640 },
+      "lift": 0,
+      "size": { "width": 192, "depth": 117, "height": 10 },
+      "rotation": 0,
+      "style": {
+        "fill": "#e64d9a",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "customer-need",
+      "sim": { "role": "source", "rate": 0.5 },
+      "art": "tiles/customer-need"
+    },
+    "n_decide_on_call": {
+      "id": "n_decide_on_call",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "DECISION\nMODEL",
+      "position": { "x": -980, "z": -320 },
+      "lift": 0,
+      "size": { "width": 180, "depth": 180, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1f9d55",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "decision-model",
+      "sim": { "delay": 0.2, "routing": "random" },
+      "art": "tiles/decision-model"
+    },
+    "n_on_call_person": {
+      "id": "n_on_call_person",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "ON CALL PERSON\n(DECISION)",
+      "position": { "x": -660, "z": -320 },
+      "lift": 0,
+      "size": { "width": 144, "depth": 168, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#f5a700",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "on-call",
+      "sim": { "delay": 1.2 },
+      "art": "tiles/on-call"
+    },
+    "n_agent_on_call": {
+      "id": "n_agent_on_call",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "AGENT",
+      "position": { "x": -660, "z": -640 },
+      "lift": 0,
+      "size": { "width": 156, "depth": 165, "height": 30 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "always-on-agent",
+      "sim": { "delay": 0.4 },
+      "art": "tiles/always-on-agent",
+      "explodesTo": "g_inside_agent"
+    },
+    "n_decide_triage": {
+      "id": "n_decide_triage",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "DECISION\nMODEL",
+      "position": { "x": -980, "z": 640 },
+      "lift": 0,
+      "size": { "width": 180, "depth": 180, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1f9d55",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "decision-model",
+      "sim": { "delay": 0.2, "routing": "random" },
+      "art": "tiles/decision-model"
+    },
+    "n_triage_by_people": {
+      "id": "n_triage_by_people",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "TRIAGE BY PEOPLE",
+      "position": { "x": -820, "z": 320 },
+      "lift": 0,
+      "size": { "width": 144, "depth": 168, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#8b5cf6",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "product-person",
+      "sim": { "delay": 1.4 },
+      "art": "tiles/product-person"
+    },
+    "n_agent_triage": {
+      "id": "n_agent_triage",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "AGENT",
+      "position": { "x": -820, "z": 0 },
+      "lift": 0,
+      "size": { "width": 156, "depth": 165, "height": 30 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "always-on-agent",
+      "sim": { "delay": 0.4 },
+      "art": "tiles/always-on-agent",
+      "explodesTo": "g_inside_agent"
+    },
+    "n_jira_item": {
+      "id": "n_jira_item",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "JIRA ITEM",
+      "position": { "x": -660, "z": 640 },
+      "lift": 0,
+      "size": { "width": 192, "depth": 117, "height": 10 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2684ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "task-item",
+      "sim": { "delay": 0.3 },
+      "art": "tiles/task-item"
+    },
+    "n_decide_coding": {
+      "id": "n_decide_coding",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "DECISION\nMODEL",
+      "position": { "x": -340, "z": 640 },
+      "lift": 0,
+      "size": { "width": 180, "depth": 180, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1f9d55",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "decision-model",
+      "sim": { "delay": 0.2, "routing": "random" },
+      "art": "tiles/decision-model"
+    },
+    "n_person_writing_code": {
+      "id": "n_person_writing_code",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "PERSON WRITING CODE",
+      "position": { "x": -180, "z": 320 },
+      "lift": 0,
+      "size": { "width": 144, "depth": 168, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#3d6dff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "developer",
+      "sim": { "delay": 2 },
+      "art": "tiles/developer"
+    },
+    "n_agent_coding": {
+      "id": "n_agent_coding",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "AGENT",
+      "position": { "x": -180, "z": 0 },
+      "lift": 0,
+      "size": { "width": 156, "depth": 165, "height": 30 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "always-on-agent",
+      "sim": { "delay": 0.6 },
+      "art": "tiles/always-on-agent",
+      "explodesTo": "g_inside_agent"
+    },
+    "n_new_pr": {
+      "id": "n_new_pr",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "NEW PR",
+      "position": { "x": -20, "z": 640 },
+      "lift": 0,
+      "size": { "width": 192, "depth": 117, "height": 10 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2da44e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "pull-request",
+      "sim": { "delay": 0.3 },
+      "art": "tiles/pull-request"
+    },
+    "n_ci": {
+      "id": "n_ci",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "LINT/CI BUILD/TEST",
+      "position": { "x": 300, "z": 640 },
+      "lift": 0,
+      "size": { "width": 300, "depth": 108, "height": 24 },
+      "rotation": 0,
+      "style": {
+        "fill": "#6b70f0",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "ci-pipeline",
+      "sim": { "delay": 0.8 },
+      "art": "tiles/ci-pipeline",
+      "explodesTo": "g_inside_ci"
+    },
+    "n_decide_review": {
+      "id": "n_decide_review",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "DECISION\nMODEL",
+      "position": { "x": 620, "z": 640 },
+      "lift": 0,
+      "size": { "width": 180, "depth": 180, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1f9d55",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "decision-model",
+      "sim": { "delay": 0.2, "routing": "random" },
+      "art": "tiles/decision-model"
+    },
+    "n_dev_code_review": {
+      "id": "n_dev_code_review",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "DEV CODE REVIEW",
+      "position": { "x": 780, "z": 320 },
+      "lift": 0,
+      "size": { "width": 144, "depth": 168, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1f9d55",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "reviewer",
+      "sim": { "delay": 1.4 },
+      "art": "tiles/reviewer"
+    },
+    "n_agent_review": {
+      "id": "n_agent_review",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "AGENT",
+      "position": { "x": 780, "z": 0 },
+      "lift": 0,
+      "size": { "width": 156, "depth": 165, "height": 30 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "always-on-agent",
+      "sim": { "delay": 0.4 },
+      "art": "tiles/always-on-agent",
+      "explodesTo": "g_inside_agent"
+    },
+    "n_person_ui_feedback": {
+      "id": "n_person_ui_feedback",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "PERSON UI FEEDBACK",
+      "position": { "x": 780, "z": -320 },
+      "lift": 0,
+      "size": { "width": 210, "depth": 210, "height": 14 },
+      "rotation": 0,
+      "style": {
+        "fill": "#e5484d",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "human-in-the-loop",
+      "sim": { "delay": 1.6 },
+      "art": "tiles/human-in-the-loop"
+    },
+    "n_prod_pipeline": {
+      "id": "n_prod_pipeline",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "PROD PIPELINE",
+      "position": { "x": 940, "z": 640 },
+      "lift": 0,
+      "size": { "width": 300, "depth": 108, "height": 24 },
+      "rotation": 0,
+      "style": {
+        "fill": "#4338ca",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "cd-pipeline",
+      "sim": { "delay": 0.8 },
+      "art": "tiles/cd-pipeline",
+      "explodesTo": "g_inside_pipeline"
+    },
+    "n_prod_feature_deployed": {
+      "id": "n_prod_feature_deployed",
+      "layerId": "l_workflow",
+      "kind": "art",
+      "label": "PROD FEATURE\nDEPLOYED",
+      "position": { "x": 1300, "z": 640 },
+      "lift": 0,
+      "size": { "width": 276, "depth": 156, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1faa59",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 25.5,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "production",
+      "sim": { "role": "sink" },
+      "art": "tiles/production"
+    }
+  },
+  "edges": {
+    "e_production_issue_to_decide_on_call": {
+      "id": "e_production_issue_to_decide_on_call",
+      "source": { "nodeId": "n_production_issue", "side": "n" },
+      "target": { "nodeId": "n_decide_on_call", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 },
+      "waypoints": [
+        { "x": -1300, "z": -320 }
+      ]
+    },
+    "e_production_issue_to_decide_triage": {
+      "id": "e_production_issue_to_decide_triage",
+      "source": { "nodeId": "n_production_issue", "side": "e" },
+      "target": { "nodeId": "n_decide_triage", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 },
+      "waypoints": [
+        { "x": -1140, "z": 320 },
+        { "x": -1140, "z": 640 }
+      ]
+    },
+    "e_customer_need_to_decide_triage": {
+      "id": "e_customer_need_to_decide_triage",
+      "source": { "nodeId": "n_customer_need", "side": "e" },
+      "target": { "nodeId": "n_decide_triage", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 }
+    },
+    "e_decide_on_call_to_on_call_person": {
+      "id": "e_decide_on_call_to_on_call_person",
+      "source": { "nodeId": "n_decide_on_call", "side": "e" },
+      "target": { "nodeId": "n_on_call_person", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "weight": 0.4, "color": "#ff9a3d", "size": 10 }
+    },
+    "e_decide_on_call_to_agent_on_call": {
+      "id": "e_decide_on_call_to_agent_on_call",
+      "source": { "nodeId": "n_decide_on_call", "side": "n" },
+      "target": { "nodeId": "n_agent_on_call", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "weight": 0.6, "color": "#45b6ff", "size": 10 },
+      "waypoints": [
+        { "x": -980, "z": -640 }
+      ]
+    },
+    "e_on_call_person_to_new_pr": {
+      "id": "e_on_call_person_to_new_pr",
+      "source": { "nodeId": "n_on_call_person", "side": "e" },
+      "target": { "nodeId": "n_new_pr", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": -20, "z": -320 }
+      ]
+    },
+    "e_agent_on_call_to_new_pr": {
+      "id": "e_agent_on_call_to_new_pr",
+      "source": { "nodeId": "n_agent_on_call", "side": "e" },
+      "target": { "nodeId": "n_new_pr", "side": "n", "offset": 0.5 },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "color": "#45b6ff", "size": 10 }
+    },
+    "e_decide_triage_to_triage_by_people": {
+      "id": "e_decide_triage_to_triage_by_people",
+      "source": { "nodeId": "n_decide_triage", "side": "n" },
+      "target": { "nodeId": "n_triage_by_people", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "weight": 0.4, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": -980, "z": 320 }
+      ]
+    },
+    "e_decide_triage_to_agent_triage": {
+      "id": "e_decide_triage_to_agent_triage",
+      "source": { "nodeId": "n_decide_triage", "side": "n", "offset": -0.5 },
+      "target": { "nodeId": "n_agent_triage", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "weight": 0.6, "color": "#45b6ff", "size": 10 }
+    },
+    "e_triage_by_people_to_jira_item": {
+      "id": "e_triage_by_people_to_jira_item",
+      "source": { "nodeId": "n_triage_by_people", "side": "e" },
+      "target": { "nodeId": "n_jira_item", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": -660, "z": 320 }
+      ]
+    },
+    "e_agent_triage_to_jira_item": {
+      "id": "e_agent_triage_to_jira_item",
+      "source": { "nodeId": "n_agent_triage", "side": "e" },
+      "target": { "nodeId": "n_jira_item", "side": "n", "offset": 0.5 },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "color": "#45b6ff", "size": 10 }
+    },
+    "e_jira_item_to_decide_coding": {
+      "id": "e_jira_item_to_decide_coding",
+      "source": { "nodeId": "n_jira_item", "side": "e" },
+      "target": { "nodeId": "n_decide_coding", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 }
+    },
+    "e_decide_coding_to_person_writing_code": {
+      "id": "e_decide_coding_to_person_writing_code",
+      "source": { "nodeId": "n_decide_coding", "side": "n" },
+      "target": { "nodeId": "n_person_writing_code", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "weight": 0.4, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": -340, "z": 320 }
+      ]
+    },
+    "e_decide_coding_to_agent_coding": {
+      "id": "e_decide_coding_to_agent_coding",
+      "source": { "nodeId": "n_decide_coding", "side": "n", "offset": -0.5 },
+      "target": { "nodeId": "n_agent_coding", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "weight": 0.6, "color": "#45b6ff", "size": 10 }
+    },
+    "e_person_writing_code_to_new_pr": {
+      "id": "e_person_writing_code_to_new_pr",
+      "source": { "nodeId": "n_person_writing_code", "side": "e" },
+      "target": { "nodeId": "n_new_pr", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": -20, "z": 320 }
+      ]
+    },
+    "e_agent_coding_to_new_pr": {
+      "id": "e_agent_coding_to_new_pr",
+      "source": { "nodeId": "n_agent_coding", "side": "e" },
+      "target": { "nodeId": "n_new_pr", "side": "n", "offset": 0.5 },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "color": "#45b6ff", "size": 10 }
+    },
+    "e_new_pr_to_ci": {
+      "id": "e_new_pr_to_ci",
+      "source": { "nodeId": "n_new_pr", "side": "e" },
+      "target": { "nodeId": "n_ci", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 }
+    },
+    "e_ci_to_decide_review": {
+      "id": "e_ci_to_decide_review",
+      "source": { "nodeId": "n_ci", "side": "e" },
+      "target": { "nodeId": "n_decide_review", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 }
+    },
+    "e_decide_review_to_dev_code_review": {
+      "id": "e_decide_review_to_dev_code_review",
+      "source": { "nodeId": "n_decide_review", "side": "n" },
+      "target": { "nodeId": "n_dev_code_review", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "weight": 0.2, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": 620, "z": 320 }
+      ]
+    },
+    "e_decide_review_to_agent_review": {
+      "id": "e_decide_review_to_agent_review",
+      "source": { "nodeId": "n_decide_review", "side": "n", "offset": -0.5 },
+      "target": { "nodeId": "n_agent_review", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "weight": 0.6, "color": "#45b6ff", "size": 10 }
+    },
+    "e_decide_review_to_person_ui_feedback": {
+      "id": "e_decide_review_to_person_ui_feedback",
+      "source": { "nodeId": "n_decide_review", "side": "n" },
+      "target": { "nodeId": "n_person_ui_feedback", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "weight": 0.2, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": 620, "z": -320 }
+      ]
+    },
+    "e_dev_code_review_to_prod_pipeline": {
+      "id": "e_dev_code_review_to_prod_pipeline",
+      "source": { "nodeId": "n_dev_code_review", "side": "e" },
+      "target": { "nodeId": "n_prod_pipeline", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": 940, "z": 320 }
+      ]
+    },
+    "e_agent_review_to_prod_pipeline": {
+      "id": "e_agent_review_to_prod_pipeline",
+      "source": { "nodeId": "n_agent_review", "side": "e" },
+      "target": { "nodeId": "n_prod_pipeline", "side": "n", "offset": 0.3 },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "#3d6dff",
+        "width": 3.75,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "color": "#45b6ff", "size": 10 }
+    },
+    "e_person_ui_feedback_to_prod_pipeline": {
+      "id": "e_person_ui_feedback_to_prod_pipeline",
+      "source": { "nodeId": "n_person_ui_feedback", "side": "e" },
+      "target": { "nodeId": "n_prod_pipeline", "side": "n" },
+      "routing": "orthogonal",
+      "label": "approve",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 240, "weight": 0.7, "color": "#ff9a3d", "size": 10 },
+      "waypoints": [
+        { "x": 1100, "z": -320 },
+        { "x": 1100, "z": 540 },
+        { "x": 940, "z": 540 }
+      ]
+    },
+    "e_person_ui_feedback_to_agent_coding": {
+      "id": "e_person_ui_feedback_to_agent_coding",
+      "source": { "nodeId": "n_person_ui_feedback", "side": "n" },
+      "target": { "nodeId": "n_agent_coding", "side": "n" },
+      "routing": "orthogonal",
+      "label": "reject",
+      "style": {
+        "color": "#e5383b",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 400, "weight": 0.3, "color": "#ff6b63", "size": 10 },
+      "waypoints": [
+        { "x": 780, "z": -480 },
+        { "x": -180, "z": -480 }
+      ]
+    },
+    "e_prod_pipeline_to_prod_feature_deployed": {
+      "id": "e_prod_pipeline_to_prod_feature_deployed",
+      "source": { "nodeId": "n_prod_pipeline", "side": "e" },
+      "target": { "nodeId": "n_prod_feature_deployed", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 3.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "flow": { "speed": 300, "color": "#2fc55e", "size": 10 }
+    }
+  },
+  "diagrams": {
+    "g_inside_agent": {
+      "id": "g_inside_agent",
+      "name": "Inside an agent",
+      "layers": [
+        { "id": "l_inside_agent_models", "name": "Models and context", "visible": true, "locked": false, "color": "#9a7df2" },
+        { "id": "l_inside_agent_agent", "name": "Agent", "visible": true, "locked": false, "color": "#2fc5a0" }
+      ],
+      "groundLayerId": "l_inside_agent_models",
+      "views": [
+        {
+          "id": "v_inside_agent_overview",
+          "name": "Overview",
+          "pose": {
+            "position": [1025, 1687, 1909],
+            "target": [0, 100, -20],
+            "projection": "perspective",
+            "zoom": 1
+          }
+        },
+        {
+          "id": "v_inside_agent_loop",
+          "name": "Plan, act, check",
+          "pose": {
+            "position": [-585, 821, 1154],
+            "target": [0, 120, -160],
+            "projection": "perspective",
+            "zoom": 1
+          }
+        }
+      ],
+      "nodes": {
+        "n_inside_agent_trigger": {
+          "id": "n_inside_agent_trigger",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Trigger",
+          "position": { "x": -840, "z": -340 },
+          "lift": 0,
+          "size": { "width": 98, "depth": 90, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffd21f",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "trigger",
+          "sim": { "role": "source", "rate": 0.35 },
+          "art": "tiles/trigger"
+        },
+        "n_inside_agent_chat_message": {
+          "id": "n_inside_agent_chat_message",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Chat message",
+          "position": { "x": -840, "z": -140 },
+          "lift": 0,
+          "size": { "width": 98, "depth": 90, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#5b63d6",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "chat-message",
+          "sim": { "role": "source", "rate": 0.45 },
+          "art": "tiles/chat-message"
+        },
+        "n_inside_agent_guardrail": {
+          "id": "n_inside_agent_guardrail",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Guardrail",
+          "position": { "x": -600, "z": -240 },
+          "lift": 0,
+          "size": { "width": 108, "depth": 108, "height": 16 },
+          "rotation": 0,
+          "style": {
+            "fill": "#dc2f2f",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "guardrail",
+          "sim": { "delay": 0.1 },
+          "art": "tiles/guardrail"
+        },
+        "n_inside_agent_loop": {
+          "id": "n_inside_agent_loop",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Agent loop",
+          "position": { "x": -360, "z": -240 },
+          "lift": 0,
+          "size": { "width": 136, "depth": 104, "height": 14 },
+          "rotation": 0,
+          "style": {
+            "fill": "#8fe6b4",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "agent-loop",
+          "sim": { "delay": 0.5, "routing": "all" },
+          "art": "tiles/agent-loop"
+        },
+        "n_inside_agent_planning": {
+          "id": "n_inside_agent_planning",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Planning",
+          "position": { "x": -120, "z": -240 },
+          "lift": 0,
+          "size": { "width": 136, "depth": 104, "height": 14 },
+          "rotation": 0,
+          "style": {
+            "fill": "#a9dcff",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "planning",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/planning"
+        },
+        "n_inside_agent_tool_call": {
+          "id": "n_inside_agent_tool_call",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Tool call",
+          "position": { "x": 120, "z": -240 },
+          "lift": 0,
+          "size": { "width": 136, "depth": 104, "height": 14 },
+          "rotation": 0,
+          "style": {
+            "fill": "#cfd5e0",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "tool-call",
+          "sim": { "delay": 0.3, "routing": "all" },
+          "art": "tiles/tool-call"
+        },
+        "n_inside_agent_evaluator": {
+          "id": "n_inside_agent_evaluator",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Evaluator",
+          "position": { "x": 360, "z": -240 },
+          "lift": 0,
+          "size": { "width": 120, "depth": 120, "height": 16 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffd21f",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "evaluator",
+          "sim": { "delay": 0.4, "routing": "random" },
+          "art": "tiles/evaluator"
+        },
+        "n_inside_agent_handoff": {
+          "id": "n_inside_agent_handoff",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Handoff",
+          "position": { "x": 600, "z": -240 },
+          "lift": 0,
+          "size": { "width": 136, "depth": 104, "height": 14 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffc9ad",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "handoff",
+          "sim": { "delay": 0.2 },
+          "art": "tiles/handoff"
+        },
+        "n_inside_agent_artifact": {
+          "id": "n_inside_agent_artifact",
+          "layerId": "l_inside_agent_agent",
+          "kind": "art",
+          "label": "Artifact",
+          "position": { "x": 840, "z": -240 },
+          "lift": 0,
+          "size": { "width": 96, "depth": 110, "height": 40 },
+          "rotation": 0,
+          "style": {
+            "fill": "#c9925a",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "artifact",
+          "sim": { "role": "sink" },
+          "art": "tiles/artifact"
+        },
+        "n_inside_agent_mcp_server": {
+          "id": "n_inside_agent_mcp_server",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "MCP server",
+          "position": { "x": 360, "z": 0 },
+          "lift": 0,
+          "size": { "width": 110, "depth": 90, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#5b6b84",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "mcp-server",
+          "art": "tiles/mcp-server"
+        },
+        "n_inside_agent_skill": {
+          "id": "n_inside_agent_skill",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "Skill",
+          "position": { "x": 600, "z": 0 },
+          "lift": 0,
+          "size": { "width": 110, "depth": 90, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffc933",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "skill",
+          "art": "tiles/skill"
+        },
+        "n_inside_agent_llm_gateway": {
+          "id": "n_inside_agent_llm_gateway",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "LLM gateway",
+          "position": { "x": -600, "z": 0 },
+          "lift": 0,
+          "size": { "width": 132, "depth": 84, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#6d28d9",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "llm-gateway",
+          "sim": { "delay": 0.1 },
+          "art": "tiles/llm-gateway"
+        },
+        "n_inside_agent_bedrock": {
+          "id": "n_inside_agent_bedrock",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "Bedrock",
+          "position": { "x": -600, "z": 240 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ff9900",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "bedrock",
+          "sim": { "delay": 0.6 },
+          "art": "tiles/bedrock"
+        },
+        "n_inside_agent_openrouter": {
+          "id": "n_inside_agent_openrouter",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "OpenRouter",
+          "position": { "x": -360, "z": 240 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#5865f2",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "openrouter",
+          "sim": { "delay": 0.6 },
+          "art": "tiles/openrouter"
+        },
+        "n_inside_agent_short_term": {
+          "id": "n_inside_agent_short_term",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "Short-term\nmemory",
+          "position": { "x": -360, "z": 0 },
+          "lift": 0,
+          "size": { "width": 84, "depth": 104, "height": 12 },
+          "rotation": 0,
+          "style": {
+            "fill": "#7cc6ff",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "short-term-memory",
+          "art": "tiles/short-term-memory"
+        },
+        "n_inside_agent_long_term": {
+          "id": "n_inside_agent_long_term",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "Long-term\nmemory",
+          "position": { "x": -120, "z": 0 },
+          "lift": 0,
+          "size": { "width": 98, "depth": 118, "height": 22 },
+          "rotation": 0,
+          "style": {
+            "fill": "#2148c7",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "long-term-memory",
+          "art": "tiles/long-term-memory"
+        },
+        "n_inside_agent_rag_db": {
+          "id": "n_inside_agent_rag_db",
+          "layerId": "l_inside_agent_models",
+          "kind": "art",
+          "label": "RAG DB",
+          "position": { "x": 120, "z": 0 },
+          "lift": 0,
+          "size": { "width": 91, "depth": 111, "height": 22 },
+          "rotation": 0,
+          "style": {
+            "fill": "#0a9bb8",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "rag-db",
+          "art": "tiles/rag-db"
+        }
+      },
+      "edges": {
+        "e_inside_agent_trigger_to_guardrail": {
+          "id": "e_inside_agent_trigger_to_guardrail",
+          "source": { "nodeId": "n_inside_agent_trigger", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_guardrail", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 },
+          "waypoints": [
+            { "x": -720, "z": -340 },
+            { "x": -720, "z": -240 }
+          ]
+        },
+        "e_inside_agent_chat_message_to_guardrail": {
+          "id": "e_inside_agent_chat_message_to_guardrail",
+          "source": { "nodeId": "n_inside_agent_chat_message", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_guardrail", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 },
+          "waypoints": [
+            { "x": -720, "z": -140 },
+            { "x": -720, "z": -240 }
+          ]
+        },
+        "e_inside_agent_guardrail_to_loop": {
+          "id": "e_inside_agent_guardrail_to_loop",
+          "source": { "nodeId": "n_inside_agent_guardrail", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_loop", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_agent_loop_to_planning": {
+          "id": "e_inside_agent_loop_to_planning",
+          "source": { "nodeId": "n_inside_agent_loop", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_planning", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_agent_planning_to_tool_call": {
+          "id": "e_inside_agent_planning_to_tool_call",
+          "source": { "nodeId": "n_inside_agent_planning", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_tool_call", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_agent_tool_call_to_evaluator": {
+          "id": "e_inside_agent_tool_call_to_evaluator",
+          "source": { "nodeId": "n_inside_agent_tool_call", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_evaluator", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_agent_evaluator_to_loop": {
+          "id": "e_inside_agent_evaluator_to_loop",
+          "source": { "nodeId": "n_inside_agent_evaluator", "side": "n" },
+          "target": { "nodeId": "n_inside_agent_loop", "side": "n" },
+          "routing": "orthogonal",
+          "label": "try again",
+          "style": {
+            "color": "#e5383b",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "weight": 0.3, "size": 9 },
+          "waypoints": [
+            { "x": 360, "z": -360 },
+            { "x": -360, "z": -360 }
+          ]
+        },
+        "e_inside_agent_evaluator_to_handoff": {
+          "id": "e_inside_agent_evaluator_to_handoff",
+          "source": { "nodeId": "n_inside_agent_evaluator", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_handoff", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "weight": 0.7, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_agent_handoff_to_artifact": {
+          "id": "e_inside_agent_handoff_to_artifact",
+          "source": { "nodeId": "n_inside_agent_handoff", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_artifact", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_agent_tool_call_to_mcp_server": {
+          "id": "e_inside_agent_tool_call_to_mcp_server",
+          "source": { "nodeId": "n_inside_agent_tool_call", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_mcp_server", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 340, "color": "#ff9a3d", "size": 9 },
+          "waypoints": [
+            { "x": 240, "z": -240 },
+            { "x": 240, "z": -110 },
+            { "x": 360, "z": -110 }
+          ]
+        },
+        "e_inside_agent_tool_call_to_skill": {
+          "id": "e_inside_agent_tool_call_to_skill",
+          "source": { "nodeId": "n_inside_agent_tool_call", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_skill", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 340, "color": "#ff9a3d", "size": 9 },
+          "waypoints": [
+            { "x": 240, "z": -240 },
+            { "x": 240, "z": -110 },
+            { "x": 600, "z": -110 }
+          ]
+        },
+        "e_inside_agent_loop_to_llm_gateway": {
+          "id": "e_inside_agent_loop_to_llm_gateway",
+          "source": { "nodeId": "n_inside_agent_loop", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_llm_gateway", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 380, "color": "#8f7df2", "size": 9 },
+          "waypoints": [
+            { "x": -240, "z": -240 },
+            { "x": -240, "z": -110 },
+            { "x": -600, "z": -110 }
+          ]
+        },
+        "e_inside_agent_llm_gateway_to_bedrock": {
+          "id": "e_inside_agent_llm_gateway_to_bedrock",
+          "source": { "nodeId": "n_inside_agent_llm_gateway", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_bedrock", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 380, "weight": 3, "color": "#8f7df2", "size": 9 },
+          "waypoints": [
+            { "x": -480, "z": 0 },
+            { "x": -480, "z": 130 },
+            { "x": -600, "z": 130 }
+          ]
+        },
+        "e_inside_agent_llm_gateway_to_openrouter": {
+          "id": "e_inside_agent_llm_gateway_to_openrouter",
+          "source": { "nodeId": "n_inside_agent_llm_gateway", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_openrouter", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 380, "weight": 2, "color": "#8f7df2", "size": 9 },
+          "waypoints": [
+            { "x": -480, "z": 0 },
+            { "x": -480, "z": 130 },
+            { "x": -360, "z": 130 }
+          ]
+        },
+        "e_inside_agent_loop_to_short_term": {
+          "id": "e_inside_agent_loop_to_short_term",
+          "source": { "nodeId": "n_inside_agent_loop", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_short_term", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 340, "color": "#45b6ff", "size": 9 },
+          "waypoints": [
+            { "x": -240, "z": -240 },
+            { "x": -240, "z": -110 },
+            { "x": -360, "z": -110 }
+          ]
+        },
+        "e_inside_agent_loop_to_long_term": {
+          "id": "e_inside_agent_loop_to_long_term",
+          "source": { "nodeId": "n_inside_agent_loop", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_long_term", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 340, "color": "#45b6ff", "size": 9 },
+          "waypoints": [
+            { "x": -240, "z": -240 },
+            { "x": -240, "z": -110 },
+            { "x": -120, "z": -110 }
+          ]
+        },
+        "e_inside_agent_loop_to_rag_db": {
+          "id": "e_inside_agent_loop_to_rag_db",
+          "source": { "nodeId": "n_inside_agent_loop", "side": "e" },
+          "target": { "nodeId": "n_inside_agent_rag_db", "side": "n" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "dashed",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 340, "color": "#45b6ff", "size": 9 },
+          "waypoints": [
+            { "x": -240, "z": -240 },
+            { "x": -240, "z": -110 },
+            { "x": 120, "z": -110 }
+          ]
+        }
+      }
+    },
+    "g_inside_ci": {
+      "id": "g_inside_ci",
+      "name": "Inside CI",
+      "layers": [
+        { "id": "l_inside_ci_checks", "name": "Checks", "visible": true, "locked": false, "color": "#9a7df2" }
+      ],
+      "groundLayerId": "l_inside_ci_checks",
+      "views": [],
+      "nodes": {
+        "n_inside_ci_pr_event": {
+          "id": "n_inside_ci_pr_event",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "PR event",
+          "position": { "x": -600, "z": 0 },
+          "lift": 0,
+          "size": { "width": 98, "depth": 90, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#5d6f8f",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "pr-event",
+          "sim": { "role": "source", "rate": 0.5, "routing": "all" },
+          "art": "tiles/pr-event"
+        },
+        "n_inside_ci_lint": {
+          "id": "n_inside_ci_lint",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "Lint",
+          "position": { "x": -120, "z": -200 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#6f74ee",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "lint",
+          "sim": { "delay": 0.2 },
+          "art": "tiles/lint"
+        },
+        "n_inside_ci_build": {
+          "id": "n_inside_ci_build",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "Build",
+          "position": { "x": -360, "z": 0 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#8389f6",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "build",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/build"
+        },
+        "n_inside_ci_unit_tests": {
+          "id": "n_inside_ci_unit_tests",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "Unit tests",
+          "position": { "x": -120, "z": 0 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#22a55b",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "unit-tests",
+          "sim": { "delay": 0.2 },
+          "art": "tiles/unit-tests"
+        },
+        "n_inside_ci_integration_tests": {
+          "id": "n_inside_ci_integration_tests",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "Integration\ntests",
+          "position": { "x": 120, "z": 0 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#0f9488",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "integration-tests",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/integration-tests"
+        },
+        "n_inside_ci_security_scan": {
+          "id": "n_inside_ci_security_scan",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "Security scan",
+          "position": { "x": -120, "z": 200 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#c2255c",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "security-scan",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/security-scan"
+        },
+        "n_inside_ci_verdict": {
+          "id": "n_inside_ci_verdict",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "All green?",
+          "position": { "x": 360, "z": 0 },
+          "lift": 0,
+          "size": { "width": 120, "depth": 120, "height": 16 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ffd21f",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "evaluator",
+          "sim": { "delay": 0.2, "routing": "random" },
+          "art": "tiles/evaluator"
+        },
+        "n_inside_ci_ready": {
+          "id": "n_inside_ci_ready",
+          "layerId": "l_inside_ci_checks",
+          "kind": "parallelogram",
+          "label": "Ready for\nreview",
+          "position": { "x": 600, "z": 0 },
+          "lift": 0,
+          "size": { "width": 170, "depth": 80, "height": 28 },
+          "rotation": 0,
+          "style": {
+            "fill": "#1d1f24",
+            "stroke": "auto",
+            "strokeWidth": 2,
+            "textColor": "auto",
+            "fontSize": 15,
+            "bold": true,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "result",
+          "sim": { "role": "sink" }
+        },
+        "n_inside_ci_failed_build": {
+          "id": "n_inside_ci_failed_build",
+          "layerId": "l_inside_ci_checks",
+          "kind": "art",
+          "label": "Failed build",
+          "position": { "x": 600, "z": -200 },
+          "lift": 0,
+          "size": { "width": 98, "depth": 90, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ff8a80",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "failed-build",
+          "sim": { "role": "sink" },
+          "art": "tiles/failed-build"
+        }
+      },
+      "edges": {
+        "e_inside_ci_pr_event_to_build": {
+          "id": "e_inside_ci_pr_event_to_build",
+          "source": { "nodeId": "n_inside_ci_pr_event", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_build", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_ci_pr_event_to_lint": {
+          "id": "e_inside_ci_pr_event_to_lint",
+          "source": { "nodeId": "n_inside_ci_pr_event", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_lint", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 },
+          "waypoints": [
+            { "x": -480, "z": 0 },
+            { "x": -480, "z": -200 }
+          ]
+        },
+        "e_inside_ci_pr_event_to_security_scan": {
+          "id": "e_inside_ci_pr_event_to_security_scan",
+          "source": { "nodeId": "n_inside_ci_pr_event", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_security_scan", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 },
+          "waypoints": [
+            { "x": -480, "z": 0 },
+            { "x": -480, "z": 200 }
+          ]
+        },
+        "e_inside_ci_build_to_unit_tests": {
+          "id": "e_inside_ci_build_to_unit_tests",
+          "source": { "nodeId": "n_inside_ci_build", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_unit_tests", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_ci_unit_tests_to_integration_tests": {
+          "id": "e_inside_ci_unit_tests_to_integration_tests",
+          "source": { "nodeId": "n_inside_ci_unit_tests", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_integration_tests", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_ci_integration_tests_to_verdict": {
+          "id": "e_inside_ci_integration_tests_to_verdict",
+          "source": { "nodeId": "n_inside_ci_integration_tests", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_verdict", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_ci_lint_to_verdict": {
+          "id": "e_inside_ci_lint_to_verdict",
+          "source": { "nodeId": "n_inside_ci_lint", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_verdict", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 },
+          "waypoints": [
+            { "x": 240, "z": -200 },
+            { "x": 240, "z": 0 }
+          ]
+        },
+        "e_inside_ci_security_scan_to_verdict": {
+          "id": "e_inside_ci_security_scan_to_verdict",
+          "source": { "nodeId": "n_inside_ci_security_scan", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_verdict", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 },
+          "waypoints": [
+            { "x": 240, "z": 200 },
+            { "x": 240, "z": 0 }
+          ]
+        },
+        "e_inside_ci_verdict_to_ready": {
+          "id": "e_inside_ci_verdict_to_ready",
+          "source": { "nodeId": "n_inside_ci_verdict", "side": "e" },
+          "target": { "nodeId": "n_inside_ci_ready", "side": "w" },
+          "routing": "orthogonal",
+          "label": "pass",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "weight": 0.85, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_ci_verdict_to_failed_build": {
+          "id": "e_inside_ci_verdict_to_failed_build",
+          "source": { "nodeId": "n_inside_ci_verdict", "side": "n" },
+          "target": { "nodeId": "n_inside_ci_failed_build", "side": "w" },
+          "routing": "orthogonal",
+          "label": "fail",
+          "style": {
+            "color": "#e5383b",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "weight": 0.15, "color": "#ff6b63", "size": 9 },
+          "waypoints": [
+            { "x": 360, "z": -200 }
+          ]
+        }
+      }
+    },
+    "g_inside_pipeline": {
+      "id": "g_inside_pipeline",
+      "name": "Inside the production pipeline",
+      "layers": [
+        { "id": "l_inside_pipeline_environments", "name": "Environments", "visible": true, "locked": false, "color": "#f6a23c" },
+        { "id": "l_inside_pipeline_steps", "name": "Pipeline", "visible": true, "locked": false, "color": "#9a7df2" }
+      ],
+      "groundLayerId": "l_inside_pipeline_environments",
+      "views": [
+        {
+          "id": "v_inside_pipeline_overview",
+          "name": "Overview",
+          "pose": {
+            "position": [705, 1454, 1584],
+            "target": [0, 100, 0],
+            "projection": "perspective",
+            "zoom": 1
+          }
+        },
+        {
+          "id": "v_inside_pipeline_release",
+          "name": "The way to production",
+          "pose": {
+            "position": [-1232, 731, 940],
+            "target": [-80, 80, 40],
+            "projection": "perspective",
+            "zoom": 1
+          }
+        }
+      ],
+      "nodes": {
+        "n_inside_pipeline_build": {
+          "id": "n_inside_pipeline_build",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Build",
+          "position": { "x": -600, "z": -240 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#8389f6",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "build",
+          "sim": { "rate": 0.5, "delay": 0.4 },
+          "art": "tiles/build"
+        },
+        "n_inside_pipeline_unit_tests": {
+          "id": "n_inside_pipeline_unit_tests",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Unit tests",
+          "position": { "x": -360, "z": -240 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#22a55b",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "unit-tests",
+          "sim": { "delay": 0.2 },
+          "art": "tiles/unit-tests"
+        },
+        "n_inside_pipeline_integration_tests": {
+          "id": "n_inside_pipeline_integration_tests",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Integration\ntests",
+          "position": { "x": -120, "z": -240 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#0f9488",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "integration-tests",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/integration-tests"
+        },
+        "n_inside_pipeline_security_scan": {
+          "id": "n_inside_pipeline_security_scan",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Security scan",
+          "position": { "x": 120, "z": -240 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#c2255c",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "security-scan",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/security-scan"
+        },
+        "n_inside_pipeline_package": {
+          "id": "n_inside_pipeline_package",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Package",
+          "position": { "x": 360, "z": -240 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#585ce2",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "package",
+          "sim": { "delay": 0.3 },
+          "art": "tiles/package"
+        },
+        "n_inside_pipeline_deploy_staging": {
+          "id": "n_inside_pipeline_deploy_staging",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Deploy to\nstaging",
+          "position": { "x": 600, "z": -240 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#4338ca",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "deploy",
+          "sim": { "delay": 0.5 },
+          "art": "tiles/deploy"
+        },
+        "n_inside_pipeline_staging": {
+          "id": "n_inside_pipeline_staging",
+          "layerId": "l_inside_pipeline_environments",
+          "kind": "art",
+          "label": "Staging",
+          "position": { "x": 600, "z": 0 },
+          "lift": 0,
+          "size": { "width": 184, "depth": 104, "height": 12 },
+          "rotation": 0,
+          "style": {
+            "fill": "#f5b301",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "staging",
+          "sim": { "delay": 0.4 },
+          "art": "tiles/staging"
+        },
+        "n_inside_pipeline_smoke_tests": {
+          "id": "n_inside_pipeline_smoke_tests",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Smoke tests",
+          "position": { "x": 360, "z": 0 },
+          "lift": 0,
+          "size": { "width": 100, "depth": 100, "height": 20 },
+          "rotation": 0,
+          "style": {
+            "fill": "#7b8f96",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "smoke-tests",
+          "sim": { "delay": 0.2 },
+          "art": "tiles/smoke-tests"
+        },
+        "n_inside_pipeline_approval": {
+          "id": "n_inside_pipeline_approval",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Approval",
+          "position": { "x": 120, "z": 0 },
+          "lift": 0,
+          "size": { "width": 120, "depth": 120, "height": 16 },
+          "rotation": 0,
+          "style": {
+            "fill": "#ff8a1f",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "approval-gate",
+          "sim": { "delay": 0.6, "routing": "random" },
+          "art": "tiles/approval-gate"
+        },
+        "n_inside_pipeline_deploy_production": {
+          "id": "n_inside_pipeline_deploy_production",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Deploy to\nproduction",
+          "position": { "x": -120, "z": 0 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#4338ca",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "deploy",
+          "sim": { "delay": 0.5 },
+          "art": "tiles/deploy"
+        },
+        "n_inside_pipeline_production": {
+          "id": "n_inside_pipeline_production",
+          "layerId": "l_inside_pipeline_environments",
+          "kind": "art",
+          "label": "Production",
+          "position": { "x": -360, "z": 0 },
+          "lift": 0,
+          "size": { "width": 184, "depth": 104, "height": 16 },
+          "rotation": 0,
+          "style": {
+            "fill": "#1faa59",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "production",
+          "sim": { "role": "sink" },
+          "art": "tiles/production"
+        },
+        "n_inside_pipeline_rollback": {
+          "id": "n_inside_pipeline_rollback",
+          "layerId": "l_inside_pipeline_steps",
+          "kind": "art",
+          "label": "Rollback",
+          "position": { "x": -240, "z": 240 },
+          "lift": 0,
+          "size": { "width": 124, "depth": 72, "height": 24 },
+          "rotation": 0,
+          "style": {
+            "fill": "#e5484d",
+            "stroke": "auto",
+            "strokeWidth": 0,
+            "textColor": "auto",
+            "fontSize": 17,
+            "bold": false,
+            "italic": false,
+            "opacity": 1
+          },
+          "concept": "rollback",
+          "sim": { "delay": 0.3 },
+          "art": "tiles/rollback"
+        }
+      },
+      "edges": {
+        "e_inside_pipeline_build_to_unit_tests": {
+          "id": "e_inside_pipeline_build_to_unit_tests",
+          "source": { "nodeId": "n_inside_pipeline_build", "side": "e" },
+          "target": { "nodeId": "n_inside_pipeline_unit_tests", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_pipeline_unit_tests_to_integration_tests": {
+          "id": "e_inside_pipeline_unit_tests_to_integration_tests",
+          "source": { "nodeId": "n_inside_pipeline_unit_tests", "side": "e" },
+          "target": { "nodeId": "n_inside_pipeline_integration_tests", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_pipeline_integration_tests_to_security_scan": {
+          "id": "e_inside_pipeline_integration_tests_to_security_scan",
+          "source": { "nodeId": "n_inside_pipeline_integration_tests", "side": "e" },
+          "target": { "nodeId": "n_inside_pipeline_security_scan", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_pipeline_security_scan_to_package": {
+          "id": "e_inside_pipeline_security_scan_to_package",
+          "source": { "nodeId": "n_inside_pipeline_security_scan", "side": "e" },
+          "target": { "nodeId": "n_inside_pipeline_package", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_pipeline_package_to_deploy_staging": {
+          "id": "e_inside_pipeline_package_to_deploy_staging",
+          "source": { "nodeId": "n_inside_pipeline_package", "side": "e" },
+          "target": { "nodeId": "n_inside_pipeline_deploy_staging", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "size": 9 }
+        },
+        "e_inside_pipeline_deploy_staging_to_staging": {
+          "id": "e_inside_pipeline_deploy_staging_to_staging",
+          "source": { "nodeId": "n_inside_pipeline_deploy_staging", "side": "e" },
+          "target": { "nodeId": "n_inside_pipeline_staging", "side": "e" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "color": "#2fc55e", "size": 9 },
+          "waypoints": [
+            { "x": 720, "z": -240 },
+            { "x": 720, "z": 0 }
+          ]
+        },
+        "e_inside_pipeline_staging_to_smoke_tests": {
+          "id": "e_inside_pipeline_staging_to_smoke_tests",
+          "source": { "nodeId": "n_inside_pipeline_staging", "side": "w" },
+          "target": { "nodeId": "n_inside_pipeline_smoke_tests", "side": "e" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_pipeline_smoke_tests_to_approval": {
+          "id": "e_inside_pipeline_smoke_tests_to_approval",
+          "source": { "nodeId": "n_inside_pipeline_smoke_tests", "side": "w" },
+          "target": { "nodeId": "n_inside_pipeline_approval", "side": "e" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_pipeline_approval_to_deploy_production": {
+          "id": "e_inside_pipeline_approval_to_deploy_production",
+          "source": { "nodeId": "n_inside_pipeline_approval", "side": "w" },
+          "target": { "nodeId": "n_inside_pipeline_deploy_production", "side": "e" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_pipeline_deploy_production_to_production": {
+          "id": "e_inside_pipeline_deploy_production_to_production",
+          "source": { "nodeId": "n_inside_pipeline_deploy_production", "side": "w" },
+          "target": { "nodeId": "n_inside_pipeline_production", "side": "e" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "auto",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 300, "weight": 0.85, "color": "#2fc55e", "size": 9 }
+        },
+        "e_inside_pipeline_deploy_production_to_rollback": {
+          "id": "e_inside_pipeline_deploy_production_to_rollback",
+          "source": { "nodeId": "n_inside_pipeline_deploy_production", "side": "w" },
+          "target": { "nodeId": "n_inside_pipeline_rollback", "side": "n" },
+          "routing": "orthogonal",
+          "label": "fails",
+          "style": {
+            "color": "#e5383b",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 380, "weight": 0.15, "color": "#ff6b63", "size": 9 },
+          "waypoints": [
+            { "x": -240, "z": 0 }
+          ]
+        },
+        "e_inside_pipeline_rollback_to_production": {
+          "id": "e_inside_pipeline_rollback_to_production",
+          "source": { "nodeId": "n_inside_pipeline_rollback", "side": "w" },
+          "target": { "nodeId": "n_inside_pipeline_production", "side": "w" },
+          "routing": "orthogonal",
+          "label": "",
+          "style": {
+            "color": "#e5383b",
+            "width": 2.5,
+            "dash": "solid",
+            "arrowStart": "none",
+            "arrowEnd": "arrow",
+            "opacity": 1
+          },
+          "flow": { "speed": 380, "color": "#ff6b63", "size": 9 },
+          "waypoints": [
+            { "x": -500, "z": 240 },
+            { "x": -500, "z": 0 }
+          ]
+        }
+      }
+    }
+  }
+}

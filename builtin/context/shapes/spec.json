@@ -1,0 +1,10 @@
+{
+  "name": "Spec",
+  "hint": "The written intent the factory builds from",
+  "group": "Context",
+  "kind": "note",
+  "style": { "fill": "#ffffff", "strokeWidth": 2, "bold": true },
+  "size": { "width": 120, "depth": 130 },
+  "words": "requirements prd design plan",
+  "order": 1150
+}

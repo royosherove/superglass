@@ -1,0 +1,378 @@
+import { footprintBounds, footprintUnion, nodeBaseY } from '../../../model/geometry'
+import type { Rect2 } from '../../../model/geometry'
+import { isNodeEditable, layerElevation, nodesOnLayer } from '../../../model/layers'
+import { drawnInHand } from '../../../model/phases'
+import type { ID, Selection, Vec2, Vec3 } from '../../../model/types'
+import { getDoc, useDoc } from '../../../store/docStore'
+import { isNodeShown } from '../../../store/selectors'
+import { useUI } from '../../../store/uiStore'
+import { closestOnAxis } from '../../handles/axisMath'
+import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
+import { activeGrid, sayEdgeOnMove } from '../create'
+import { standingHeight } from '../footprint'
+import type { Gesture } from '../gesture'
+import { dragThreshold, planePoint, rayAt, sightSine, travelled, unitsPerPixelAt } from '../pointer'
+import type { PointerSample, PressInfo } from '../pointer'
+import { heldOverAShape } from '../../dropInto/heldOver'
+import { resolveDrag } from '../snapping'
+import type { Axis } from '../snapping'
+import { clearGuides, showGuides } from '../visuals'
+import { bendsWithin, edgesWithin, moveSet } from '../zones'
+import { createMarqueeGesture } from './marquee'
+
+/** How close, in screen pixels, an edge or centre must come to another shape's to snap onto it. */
+const ALIGN_PIXELS = 6
+/** Upper bound for that tolerance in world units, so a far-out or edge-on view cannot make everything snap. */
+const MAX_ALIGN_UNITS = 48
+
+/**
+ * Sine of the angle between the sight line and a layer below which the layer is seen too edge-on to follow the
+ * pointer on it (about 15 degrees): there a pixel up or down the screen is many units of depth (four times and
+ * more), and an unsteady click would throw a shape far into the distance.
+ */
+const EDGE_ON_SINE = 0.26
+
+const AXIS_DIRECTION: Record<Axis, Vec3> = { x: { x: 1, y: 0, z: 0 }, z: { x: 0, y: 0, z: 1 } }
+
+/** Lining up with another shape is worked out in floating point: keep 74.99999999999999 out of the document. */
+function tidy(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+/**
+ * How the pointer is followed. Normally on the horizontal plane the shape was grabbed at. On a layer seen
+ * edge-on that is not possible, and the drag keeps to the one axis of the layer that runs across the screen,
+ * the way the gizmo's arrows do: the shape slides sideways under the pointer and never moves in depth.
+ */
+type Follow =
+  | { on: 'plane'; planeY: number; origin: Vec2 }
+  | { on: 'rail'; axis: Axis; origin: Vec3; start: number }
+
+/** Where along the rail's line the pointer is, or null when it cannot tell. */
+function alongRail(rail: Extract<Follow, { on: 'rail' }>, p: PointerSample): number | null {
+  const ray = rayAt(p.clientX, p.clientY)
+  return ray ? closestOnAxis(ray, rail.origin, AXIS_DIRECTION[rail.axis]) : null
+}
+
+/** How to follow the pointer from this press, or null when it cannot be followed at all. */
+function followFrom(press: PointerSample, centre: Vec2, planeY: number): Follow | null {
+  const sine = sightSine(press.clientX, press.clientY)
+  if (sine === null) return null
+  if (sine >= EDGE_ON_SINE) {
+    const origin = planePoint(press.clientX, press.clientY, planeY)
+    return origin ? { on: 'plane', planeY, origin: { x: origin.x, z: origin.z } } : null
+  }
+  const at: Vec3 = { x: centre.x, y: planeY, z: centre.z }
+  const scale = unitsPerPixelAt(at)
+  if (!scale) return null
+  // The axis that covers more of the screen per unit is the one lying across it.
+  const axis: Axis = scale.x <= scale.z ? 'x' : 'z'
+  if (!Number.isFinite(scale[axis])) return null
+  const rail: Follow = { on: 'rail', axis, origin: at, start: 0 }
+  const start = alongRail(rail, press)
+  if (start === null) return null
+  rail.start = start
+  return rail
+}
+
+/** Everything fixed at the moment the pointer passes the click threshold and the shapes start to follow it. */
+interface Drag {
+  /** Start position of every shape that moves. */
+  starts: Map<ID, Vec2>
+  /** Start of the hand-placed bends of every connector that runs between two of the moving shapes. */
+  bends: Map<ID, Vec2[]>
+  grabStart: Vec2
+  follow: Follow
+  /** Whether Option was held when the drag took this form (a copy, or a zone without what is in it). */
+  alt: boolean
+  movingStart: Rect2[]
+  targets: Rect2[]
+  toleranceX: number
+  toleranceZ: number
+  guidesY: number
+  applied: Vec2
+  /** The selection to put back when a duplicating drag is cancelled. */
+  restore: Selection | null
+}
+
+/**
+ * Press on a shape with the Select tool: selects it, and moves the selection once the pointer travels.
+ *
+ * Selection follows the Miro / Figma convention: pressing an unselected shape selects it at once (Shift adds
+ * it); pressing a shape that is already selected changes nothing until release, so a group can be dragged by any
+ * of its members, and only a plain click collapses the selection to that shape (Shift-click removes it).
+ *
+ * Connectors between the shapes that move keep their shape: their hand-placed bends travel with them, as they
+ * do when the same shapes are moved with the arrow keys.
+ *
+ * Option may also be pressed once the drag is under way: the drag starts over from where the shapes were, as
+ * a copy (or, for a zone on its own, without what is in it). In the 3D view that is the only way to duplicate
+ * by dragging: a press with Option already held orbits the view there (see controller.ts). Letting go of
+ * Option does not take the copy back, so it does not matter which is released first, the key or the button.
+ *
+ * A finger leaves the camera listening until it starts to drag (`ownsCamera`): it may be the first finger of
+ * a pinch, and the camera can only make a pinch of fingers it has seen land.
+ *
+ * `clickSelects: false` is for a press that is not on the shape itself (the inside of a selected zone, which is
+ * empty space as far as clicking goes): the drag moves the shape all the same, but a click changes nothing here.
+ */
+export function createMoveGesture(
+  press: PressInfo,
+  nodeId: ID,
+  grabY: number | null,
+  options: { clickSelects?: boolean } = {},
+): Gesture {
+  const ui = useUI.getState()
+  const pressed = getDoc().nodes[nodeId]
+  const wasSelected = ui.selection.nodeIds.includes(nodeId)
+  /** What was selected before the press: put back when the press is called off before it has dragged anything. */
+  const selectedBefore: Selection = { nodeIds: [...ui.selection.nodeIds], edgeIds: [...ui.selection.edgeIds] }
+  if (!wasSelected) ui.select({ nodeIds: [nodeId] }, { additive: press.mods.shift })
+  if (pressed && (!wasSelected || !press.mods.shift)) ui.setActiveLayer(pressed.layerId)
+
+  let drag: Drag | null = null
+  /** Takes over when the pressed shape cannot move: dragging from a locked shape selects with a marquee instead. */
+  let marquee: Gesture | null = null
+  let dragging = false
+  let dead = false
+  let last: PointerSample = press
+
+  const begin = (p: PointerSample): void => {
+    dragging = true
+    const before = getDoc()
+    const grabbed = before.nodes[nodeId]
+    if (!grabbed) {
+      dead = true
+      return
+    }
+    if (!isNodeEditable(before, grabbed)) {
+      marquee = createMarqueeGesture(press)
+      return
+    }
+
+    const selection = useUI.getState().selection
+    // Alt means two things in the pointer map (ARCHITECTURE.md 4.4), told apart the way the status bar tells
+    // them: dragging a zone that is the whole selection, it moves the zone without its contents; dragging
+    // anything else, it duplicates what is dragged. Mod always leaves the contents of zones behind.
+    const loneZone = grabbed.kind === 'zone' && selection.nodeIds.length === 1 && selection.edgeIds.length === 0
+    const carry = !p.mods.mod && !(p.mods.alt && loneZone)
+    const duplicate = p.mods.alt && !loneZone
+    // What "show only" has taken off the stage cannot be touched, selected or not, in a zone or not.
+    let ids = moveSet(before, selection.nodeIds, carry).filter(isNodeShown)
+    let grabId = nodeId
+
+    const base = nodeBaseY(before, grabbed)
+    const top = base + Math.max(standingHeight(grabbed), 0)
+    // Tracking the pointer at the height it grabbed the shape keeps the grabbed spot under the cursor in 3D.
+    const planeY = grabY === null ? base : Math.max(base, Math.min(top, grabY))
+    const follow = ids.includes(nodeId) ? followFrom(press, grabbed.position, planeY) : null
+    if (!follow) {
+      dead = true
+      return
+    }
+    // Said once per drag, not every time Option restarts it.
+    if (follow.on === 'rail' && !drag) sayEdgeOnMove()
+
+    const store = useDoc.getState()
+    store.begin()
+    let restore: Selection | null = null
+    if (duplicate) {
+      const edges = drawnInHand(before, edgesWithin(before, ids), store.phaseForNew)
+      const copies = store.insertFragment(
+        { nodes: ids.map((id) => before.nodes[id]), edges },
+        { fallbackLayerId: useUI.getState().activeLayerId },
+      )
+      const nodeCopy = new Map(ids.map((id, i) => [id, copies.nodeIds[i]]))
+      const edgeCopy = new Map(edges.map((e, i) => [e.id, copies.edgeIds[i]]))
+      restore = { nodeIds: [...selection.nodeIds], edgeIds: [...selection.edgeIds] }
+      useUI.getState().select({
+        nodeIds: selection.nodeIds.map((id) => nodeCopy.get(id)).filter((id): id is ID => !!id),
+        edgeIds: selection.edgeIds.map((id) => edgeCopy.get(id)).filter((id): id is ID => !!id),
+      })
+      ids = copies.nodeIds
+      grabId = nodeCopy.get(nodeId) ?? nodeId
+    }
+
+    const doc = getDoc()
+    const moving = new Set(ids)
+    const grab = doc.nodes[grabId]
+    const starts = new Map(ids.map((id) => [id, { ...doc.nodes[id].position }]))
+    const bends = new Map(bendsWithin(doc, ids).map((edge) => [edge.id, edge.waypoints.map((w) => ({ ...w }))]))
+    // Alignment is judged for the grabbed shape and for the moving shapes on its layer as one block.
+    const movingStart = [footprintBounds(grab)]
+    const sameLayer = ids.map((id) => doc.nodes[id]).filter((n) => n.layerId === grab.layerId)
+    const block = sameLayer.length > 1 ? footprintUnion(sameLayer) : null
+    if (block) movingStart.push(block)
+    const scale = unitsPerPixelAt({ x: grab.position.x, y: layerElevation(doc, grab.layerId), z: grab.position.z })
+
+    drag = {
+      starts,
+      bends,
+      grabStart: { ...grab.position },
+      follow,
+      alt: p.mods.alt,
+      movingStart,
+      // Shapes line up only with shapes on the grabbed one's own layer. That layer reacts (the shape on it was
+      // just grabbed), so nothing on a layer that is out of focus or a ghost is ever a snapping reference; nor
+      // is anything that "show only" has taken off the stage.
+      targets: nodesOnLayer(doc, grab.layerId)
+        .filter((n) => !moving.has(n.id) && isNodeShown(n.id))
+        .map(footprintBounds),
+      toleranceX: Math.min(MAX_ALIGN_UNITS, ALIGN_PIXELS * (scale?.x ?? 1)),
+      toleranceZ: Math.min(MAX_ALIGN_UNITS, ALIGN_PIXELS * (scale?.z ?? 1)),
+      guidesY: layerElevation(doc, grab.layerId),
+      applied: { x: 0, z: 0 },
+      restore,
+    }
+    useUI.getState().setGesture('move')
+  }
+
+  /** Option went down mid-drag: put everything back and start the drag over as a copy. */
+  const restart = (p: PointerSample): void => {
+    if (!drag) return
+    useDoc.getState().cancel()
+    if (drag.restore) useUI.getState().select(drag.restore)
+    clearGuides()
+    begin(p)
+    if (dead) drag = null
+  }
+
+  const update = (p: PointerSample): void => {
+    if (!drag) return
+    // Undo (or anything else that ends the document gesture) during the drag takes the shapes away from us.
+    if (!useDoc.getState().inGesture()) {
+      drag = null
+      dead = true
+      clearGuides()
+      return
+    }
+    if (p.mods.alt && !drag.alt) {
+      restart(p)
+      if (!drag) return
+    }
+    const store = useDoc.getState()
+    const follow = drag.follow
+    let raw: Vec2
+    if (follow.on === 'plane') {
+      const hit = planePoint(p.clientX, p.clientY, follow.planeY)
+      if (!hit) return
+      raw = { x: hit.x - follow.origin.x, z: hit.z - follow.origin.z }
+    } else {
+      const along = alongRail(follow, p)
+      if (along === null) return
+      raw = follow.axis === 'x' ? { x: along - follow.start, z: 0 } : { x: 0, z: along - follow.start }
+    }
+    const { delta, guides } = resolveDrag({
+      raw,
+      lock: follow.on === 'rail' ? (follow.axis === 'x' ? 'z' : 'x') : undefined,
+      grabStart: drag.grabStart,
+      movingStart: drag.movingStart,
+      targets: drag.targets,
+      grid: activeGrid(p.mods),
+      align: !p.mods.mod,
+      toleranceX: drag.toleranceX,
+      toleranceZ: drag.toleranceZ,
+      constrain: p.mods.shift,
+    })
+    showGuides(guides, drag.guidesY)
+    if (delta.x === drag.applied.x && delta.z === drag.applied.z) return
+    drag.applied = delta
+    const { starts, bends } = drag
+    store.apply((d) => {
+      for (const [id, start] of starts) {
+        const node = d.nodes[id]
+        if (!node) continue
+        node.position.x = tidy(start.x + delta.x)
+        node.position.z = tidy(start.z + delta.z)
+      }
+      for (const [id, start] of bends) {
+        const waypoints = d.edges[id]?.waypoints
+        if (!waypoints || waypoints.length !== start.length) continue
+        waypoints.forEach((w, i) => {
+          w.x = tidy(start[i].x + delta.x)
+          w.z = tidy(start[i].z + delta.z)
+        })
+      }
+    })
+  }
+
+  /** The drag as a rest over another shape needs it (scene/dropInto): none before it begins, under a marquee or once dead. */
+  const facts = () => (drag && !marquee && !dead ? { ids: [...drag.starts.keys()], copy: drag.restore !== null, onRail: drag.follow.on === 'rail' } : null)
+
+  return heldOverAShape(press, nodeId, {
+    pointerId: press.pointerId,
+    get ownsCamera() {
+      return press.pointerType !== 'touch' || dragging
+    },
+    pending: false,
+    get dragging() {
+      return dragging
+    },
+
+    move(p) {
+      last = p
+      if (dead) return
+      if (!dragging) {
+        if (travelled(press, p) < dragThreshold(press.pointerType)) return
+        begin(p)
+      }
+      if (marquee) marquee.move(p)
+      else update(p)
+    },
+
+    modifiers(p) {
+      // Shift and Mod take effect the moment they are pressed, not at the next pointer move.
+      if (drag) update({ clientX: last.clientX, clientY: last.clientY, mods: p.mods })
+    },
+
+    release(p) {
+      if (marquee) return marquee.release(p)
+      if (drag) {
+        update(p)
+        // A bend point beside a shape that moved alone is given back where the line would loop back on itself,
+        // in this drag's own undo step, and one toast says how many went.
+        const gone = giveBackBesideMoved(drag.starts)
+        if (gone > 0) useUI.getState().toast(movedShapeSays(gone))
+        useDoc.getState().commit()
+        clearGuides()
+        return 'done'
+      }
+      if (dragging || dead || !wasSelected || options.clickSelects === false) return 'done'
+      const now = useUI.getState()
+      if (press.mods.shift) {
+        now.select({ nodeIds: [nodeId] }, { toggle: true })
+      } else if (now.selection.nodeIds.length + now.selection.edgeIds.length > 1) {
+        now.select({ nodeIds: [nodeId] })
+      }
+      return 'done'
+    },
+
+    cancel() {
+      if (marquee) {
+        marquee.cancel()
+      } else if (drag) {
+        useDoc.getState().cancel()
+        if (drag.restore) useUI.getState().select(drag.restore)
+        clearGuides()
+      } else if (!dragging && !wasSelected) {
+        // Called off while it was still only a press (a second finger made it a pinch, something else claimed
+        // it): the press never happened, so it has not selected anything either.
+        useUI.getState().select(selectedBefore)
+      }
+      drag = null
+      dead = true
+    },
+
+    interrupt() {
+      if (marquee) {
+        marquee.interrupt()
+      } else if (drag) {
+        // The shapes stay where they were last seen, as one undo step.
+        useDoc.getState().commit()
+        clearGuides()
+      }
+      drag = null
+      dead = true
+    },
+  }, facts)
+}

@@ -1,0 +1,12 @@
+Every file in this folder is MADE UP. No system wrote them: the names of models are no real models, the ids are
+hashes of labels, the times and counts are invented. They are true to a SHAPE (OpenTelemetry's OTLP JSON, one
+object or one object a line; AWS X-Ray's BatchGetTraces), not to any run. What a right reading of each gives is
+pinned in the tests of the folder above (src/factory/traces/*.test.ts) and said in docs/traces.md.
+
+The tests read these files as TEXT and never import them: one holds a key "__proto__", two are lines, one is cut
+short on purpose. The three large samples (one long line, spans 400 and 50,000 deep, a file past a limit of
+spans) are made by ../fixtures.ts.
+
+The character that turns the direction of text (U+202E) in broken-hostile-names.otlp.json, and in the test
+src/ui/factory/traces/store.test.ts, is test data: a name written to mislead. GitHub shows its warning about
+"bidirectional Unicode text" on both files for that reason.

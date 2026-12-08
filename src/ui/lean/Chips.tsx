@@ -1,0 +1,130 @@
+import { useMemo, useSyncExternalStore } from 'react'
+import { inFactory } from '../../commands/interface'
+import { runCommand } from '../../commands/registry'
+import { useRun } from '../../factory'
+import { AGENT_AT_WORK, CONTINUE, notShown, SEE_ALL, STOPPING } from '../../factory/words/leanLines'
+import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
+import { useSim } from '../../sim/simStore'
+import { useDoc } from '../../store/docStore'
+import { useRunDebug } from '../../store/runDebug'
+import { useUI } from '../../store/uiStore'
+import { agentIsWorking } from '../agent/actions'
+import { useAgent } from '../agent/agent'
+import { stopSaysNow } from '../breakpoints/onStop'
+import { CommandButton } from '../chrome/CommandButton'
+import { useCommand } from '../chrome/useCommand'
+import { useCounts } from '../chrome/useStatus'
+import { Button, Tooltip } from '../kit'
+import { onBreakMark } from '../runWatch/follow'
+import { notShownNow } from './layerRows'
+
+/*
+ * THE CHIPS of the simple UI's (UI-v2's) place line: a standing condition, said for as long as it lasts
+ * whatever else is said meanwhile, with the one press that ends it. Each is words and one button in a holder
+ * of the folder's own; it is no saying, no row of "Said earlier" and no region. In their order: the stop of a
+ * run at a breakpoint, shapes that are not shown, an agent at work.
+ */
+
+/** The commands the three presses run: each is the classic UI's own, under the chip's word. */
+const PLAY = { factory: 'run.toggle', basic: 'flow.toggle' } as const
+const SHOW_ALL = 'view.showAll'
+/** What "See all" runs for the eyes: after "Show everything" where an eye is closed too, and in its place where an eye alone is closed. */
+const SHOW_ALL_LAYERS = 'layer.showAll'
+const STOP_AGENT = 'agent.stop'
+
+function Chip({ name, words, more, children }: { name: string; words: string; more?: string; children: React.ReactNode }) {
+  return (
+    <span className="lean-chip" data-chip={name} data-testid={`lean-chip-${name}`}>
+      <Tooltip content={more === undefined ? words : `${words} ${more}`} side="bottom">
+        <span className="lean-chip__says">
+          <span className="lean-chip__words">{words}</span>
+          {more !== undefined && ' '}
+          {more !== undefined && <span className="lean-chip__more">{more}</span>}
+        </span>
+      </Tooltip>
+      {children}
+    </span>
+  )
+}
+
+/** Tells `listener` whenever what the stop's sayer would say may have changed: the run, the stop, the breakpoints, Basic's data flow, and that the values of a stop were seen. */
+function onStopChange(listener: () => void): () => void {
+  const stops = [useRunDebug.subscribe(listener), useRun.subscribe(listener), useSim.subscribe(listener), useDoc.subscribe(listener), useUI.subscribe(listener), onBreakMark(listener)]
+  return () => stops.forEach((stop) => stop())
+}
+
+/** A run that stands at a breakpoint: the stop's own sentence, with how the values are found until they were seen once, and "Continue". */
+function StopChip() {
+  const says = useSyncExternalStore(onStopChange, stopSaysNow, stopSaysNow)
+  const play = PLAY[inFactory() ? 'factory' : 'basic']
+  const title = useCommand(play).title
+  if (says === null) return null
+  // The sentence of the stop is never cut; how the values are found gives way first.
+  const hinted = says.endsWith(` ${WATCH_HINT_AT_STOP}`)
+  return (
+    <Chip name="stop" words={hinted ? says.slice(0, -WATCH_HINT_AT_STOP.length - 1) : says} more={hinted ? WATCH_HINT_AT_STOP : undefined}>
+      <CommandButton command={play} label={title ?? CONTINUE} size="sm" tooltipSide="bottom">
+        {CONTINUE}
+      </CommandButton>
+    </Chip>
+  )
+}
+
+/**
+ * Shapes that are not shown: a person's "show only", the layers whose eye is closed (each shape counted once,
+ * the layers named), and the layers an agent set aside on this page. Never while a story holds the set; while
+ * a phase holds the stage no eye is counted. "See all" is one button: "Show everything" where that can run,
+ * which then opens the eyes too; "Show all layers" where an eye alone is closed.
+ */
+function NotShownChip() {
+  const layers = useDoc((s) => s.doc.layers)
+  const nodes = useDoc((s) => s.doc.nodes)
+  const shownIds = useUI((s) => (s.shownBy === 'person' ? s.shownNodeIds : null))
+  const asideIds = useUI((s) => s.asideLayerIds)
+  const eyes = useUI((s) => !s.phaseHolds)
+  const total = useCounts().nodes
+  const everything = useCommand(SHOW_ALL)
+  const allLayers = useCommand(SHOW_ALL_LAYERS)
+  const { shown, hidden, aside } = useMemo(() => notShownNow({ layers, nodes, shownIds, aside: asideIds, eyes }), [layers, nodes, shownIds, asideIds, eyes])
+  if (shown === null && aside === 0) return null
+  const press = everything.enabled ? everything : allLayers
+  const eyeClosed = eyes && layers.some((layer) => !layer.visible)
+  return (
+    <Chip name="not-shown" words={notShown(shown, total, aside, hidden)}>
+      <CommandButton command={press.id} label={press.title ?? SEE_ALL} size="sm" tooltipSide="bottom" afterRun={everything.enabled && eyeClosed ? () => runCommand(SHOW_ALL_LAYERS) : undefined}>
+        {SEE_ALL}
+      </CommandButton>
+    </Chip>
+  )
+}
+
+/** An agent at work on the drawing on the stage, whatever is in front: reading the chat's store asks no server anything. */
+function AgentChip() {
+  const working = useAgent(() => agentIsWorking())
+  const stopping = useAgent((s) => s.stopping !== null)
+  const title = useCommand(STOP_AGENT).title
+  if (!working) return null
+  return (
+    <Chip name="agent" words={AGENT_AT_WORK}>
+      {stopping ? (
+        <Button size="sm" disabled>
+          {STOPPING}
+        </Button>
+      ) : (
+        <CommandButton command={STOP_AGENT} label={title ?? ''} size="sm" tooltipSide="bottom">
+          {title}
+        </CommandButton>
+      )}
+    </Chip>
+  )
+}
+
+export function Chips() {
+  return (
+    <>
+      <StopChip />
+      <NotShownChip />
+      <AgentChip />
+    </>
+  )
+}

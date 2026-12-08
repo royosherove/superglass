@@ -1,0 +1,337 @@
+/*
+ * Decisions: the dialog (a list that scrolls under its head, the form of the record in hand under it), the
+ * fold of the Design tab and the part of a shape's card. Sized to be read from the back of a room: the dialog's
+ * words are the large text size, a row is one line.
+ */
+.decisions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--text-lg);
+}
+
+.decisions__head {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.decisions__head > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Opened as the list, with no form open: the list takes the dialog's whole height and scrolls inside it. */
+.decisions--list {
+  min-height: 0;
+}
+
+.decisions--list .decisions__list {
+  flex: 0 1 auto;
+  min-height: 84px;
+  max-height: none;
+}
+
+/* The two buttons say their names whole. */
+.decisions__head > button {
+  flex: none;
+}
+
+/* The list scrolls; the head above it and the form under it stay in view. */
+.decisions__list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  /* Beside an open form: three rows in a window 720 px high, seven in one of 1080, so that the form stays in view. */
+  max-height: clamp(84px, calc(100vh - 620px), 220px);
+  overflow-y: auto;
+  scroll-padding-block: var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1);
+}
+
+.decisions__none {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-muted);
+}
+
+.decisions__row {
+  display: grid;
+  flex: none;
+  grid-template-columns: 3.2em 5.2em minmax(0, 1fr) minmax(0, 14em) auto;
+  gap: var(--sp-3);
+  align-items: center;
+  min-height: 34px;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* The ways on of the row in hand, side by side. */
+.decisions__row-ways {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.decisions__row:hover {
+  background: var(--bg-hover);
+}
+
+.decisions__row[aria-selected='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.decisions__state-word,
+.decisions__row-about {
+  color: var(--text-muted);
+}
+
+.decisions__title,
+.decisions__row-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decisions__title {
+  font-weight: 600;
+}
+
+.decisions__row--replaced .decisions__title {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.decisions__which {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decisions__form {
+  display: grid;
+  grid-template-columns: 13em minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-3);
+  align-items: start;
+}
+
+.decisions__form > label,
+.decisions__form > span {
+  padding-top: 0.3em;
+  color: var(--text-muted);
+}
+
+.decisions__form input,
+.decisions__form textarea {
+  font-size: var(--text-lg);
+}
+
+.decisions__considered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  align-items: flex-start;
+}
+
+.decisions__option {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: var(--sp-2);
+  align-items: center;
+  width: 100%;
+}
+
+/* Under the options: "Add another" with its key, how a row goes by the keyboard, and the way back of one removed. */
+.decisions__option-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  align-items: center;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.decisions__option-ways > span {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+.decisions__removed {
+  color: var(--text);
+}
+
+.decisions__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  align-items: center;
+}
+
+.decisions__state > label {
+  color: var(--text-muted);
+}
+
+.decisions__by {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+
+.decisions__on {
+  flex: 0 0 10.5em;
+}
+
+.decisions__about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.decisions__whole {
+  color: var(--text-muted);
+}
+
+.decisions__chip {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+  padding: 0 0 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+/* What keeps the form from being saved, said where the eye is when Save is pressed. It takes no room while it says nothing. */
+.decisions__says:empty {
+  display: none;
+}
+
+.decisions__says {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: var(--danger);
+}
+
+.decisions__foot {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  width: 100%;
+}
+
+.decisions__keys {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--sp-4);
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.decisions__keys > span {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+/* ------------------------------------------------------------ the Design tab's fold */
+
+.decisions-fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  align-items: stretch;
+}
+
+.decisions-fold__row,
+.decisions-card__line {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.decisions-fold__row,
+button.decisions-card__line {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+button.decisions-fold__row:hover,
+button.decisions-card__line:hover {
+  background: var(--bg-hover);
+}
+
+button.decisions-fold__row:focus-visible,
+button.decisions-card__line:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* ------------------------------------------------------------------ a shape's card */
+
+/* Under the card's head and a person's own words, behind a hairline as those are. */
+.decisions-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.2em;
+}
+
+.decisions-card:not(:first-child) {
+  margin-top: 0.3em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--line);
+}
+
+/* For an audience a decision's words are as large as the words of the explanation above them. */
+[data-audience] > .decisions-card {
+  font-size: var(--whatis-name);
+}
+
+.decisions-card__why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: pre-line;
+}
+
+.decisions-card__considered,
+.decisions-card__more,
+.decisions-card__signed {
+  color: var(--text-muted);
+}
+
+.decisions-card__whole {
+  white-space: pre-line;
+}
+
+.decisions-card__options {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.decisions-card__record:not(:first-child) {
+  margin-top: 0.6em;
+}
+
+.decisions-card__record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}

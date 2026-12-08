@@ -1,0 +1,10 @@
+{
+  "name": "Review app",
+  "hint": "A team's own screen for checking work before it goes on",
+  "group": "Channels",
+  "kind": "box",
+  "glyph": "clipboard-check",
+  "style": { "fill": "#7fd6e8" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 450
+}

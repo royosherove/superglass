@@ -1,0 +1,11 @@
+{
+  "name": "Artifact registry",
+  "label": "Registry",
+  "hint": "Where images and packages are stored",
+  "group": "CI/CD",
+  "kind": "cylinder",
+  "style": { "fill": "#8a94a6" },
+  "size": { "width": 110, "depth": 110, "height": 60 },
+  "words": "ecr docker npm",
+  "order": 1560
+}

@@ -1,0 +1,435 @@
+/*
+ * "In a run" for connectors, "Factory" for the whole diagram, and the connectors' controls on the floating
+ * toolbar (docs/design/ai-factory-build.md, 3.4 and 3.5). Tokens only. The rows themselves, with their grey and
+ * their ink, are panel.css's (`UsualRow`); this adds what only these sections have, and one rule the shapes'
+ * rows share with them: a list that says its words whole (`.bc-words`). The colours that are not tokens are
+ * data: the tone of an outcome and the colour of a kind of work, set by the components.
+ */
+
+/* --------------------------------------------------------------- the rows */
+
+.bc-rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/*
+ * The label column of a row. The names here are short ("Takes only", "Office hours", "How often": about 60 px
+ * of the 75 this gives them at the panel's narrowest), so the list beside them has the room of its longest
+ * entries: "Any kind of work", and "approval request" behind the tile of its kind.
+ */
+.bc-rows .bf-row:not(.bc-row--switch) > .k-field:not(.k-field--stack) {
+  grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+}
+
+/*
+ * A list in a row of "In a run" says its words whole: words that are longer than the room beside the label
+ * take a second line rather than losing their end ("Sometimes much longer" under "Varies", a kind of the
+ * person's own with a long name under "Takes only" and "Carries"), as the list of "When" does below.
+ */
+.bf-row .k-select.bc-words {
+  /* Two pixels from the gap before the caret: "It leaves as it came" was a fraction of a pixel too long for its line. */
+  gap: 4px;
+  height: auto;
+  min-height: var(--control-h);
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.bf-row .k-select.bc-words > .k-select__value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bc-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bc-note--bad {
+  color: var(--danger);
+}
+
+/* The words round a number: "in 3, 33%", "In … of visits". */
+.bc-unit {
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- "This is" */
+
+/* Four words side by side in the width of the panel: the options give up their padding, never their words. */
+.bc-roles.k-seg--fill > .k-seg__opt {
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+/* What the drawing says is chosen in grey: it still has to be told at a glance from what is not chosen, in both
+   themes, so it keeps the weight and the edge of a choice and gives up only the accent. */
+.is-usual .bc-roles.k-seg > .k-seg__opt[aria-checked='true'],
+.is-usual .bc-readwrite.k-seg > .k-seg__opt[aria-checked='true'] {
+  background: var(--bg-active);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* The sentence that names the two shapes is what the row says, so it reads as text and not as a footnote. */
+.bc-row--role .k-field__hint {
+  margin-top: 2px;
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bc-row--role.is-usual .k-field__hint {
+  color: var(--text-muted);
+}
+
+/* The sentence, and under it the line that says nobody chose: "Read from the drawing." */
+.bc-sentence,
+.bc-read {
+  display: block;
+}
+
+.bc-read {
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+/* Catches a press on the segment that is lit, which the control itself says nothing of. No box of its own: the
+   four stand in the row, and on the floating toolbar, exactly as they did. */
+.bc-keep {
+  display: contents;
+}
+
+/* The four looks: a solid line with an arrow, a thinner one, dashed with a dot at its end, dotted with no head. */
+.bc-role-picture {
+  display: block;
+  width: 28px;
+  height: 16px;
+}
+
+.bc-roles--pictures .k-icon {
+  width: 28px;
+  height: 16px;
+}
+
+/* The kit gives every icon one stroke; these four differ by theirs. */
+.bc-roles--pictures .k-icon > svg {
+  stroke-width: inherit;
+}
+
+/* ------------------------------------------------------------------ "When" */
+
+/* The list, and under it the box for a name that is yet to be typed ("Another way…", "A new kind…"). */
+.bc-when,
+.bc-carries {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* "Any way that has no connector of its own" is the usual value and longer than the panel is wide: the list
+   that holds it may take two lines, so that the whole of it is read. */
+.bc-when > .k-select {
+  height: auto;
+  min-height: var(--control-h);
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.bc-when > .k-select .k-select__value {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------- "Share" and "How often" */
+
+.bc-weight,
+.bc-often {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bc-weight > .k-input {
+  flex: none;
+  width: 4.2em;
+}
+
+.bc-often .bf-share {
+  flex: none;
+  width: 4.4em;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- "Carries" */
+
+/* "Reads" and "Writes" above the list of kinds: the label stays with the first line. */
+.bc-lines {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bc-row--lines > .k-field {
+  align-items: start;
+}
+
+.bc-row--lines .k-field__label {
+  padding-top: 7px;
+}
+
+.bc-row--lines .k-field__control {
+  align-items: flex-start;
+}
+
+/* ------------------------------------------------ "Lets go while it waits" */
+
+/* A switch needs little room and its name a lot: the name takes the row, the switch its end. */
+.bc-row--switch > .k-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.bc-row--switch .k-field__hint {
+  grid-column: 1 / -1;
+}
+
+.bc-row--switch .bf-row__value {
+  justify-content: flex-end;
+}
+
+/* ---------------------------------------------------------------- "Factory" */
+
+.bc-hours {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bc-hours > .k-input {
+  flex: 1 1 3em;
+  min-width: 0;
+}
+
+.bc-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bc-kinds__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--control-h-sm);
+}
+
+.bc-kinds__title {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.bc-kinds__count {
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+/* One kind of the document's own: its colour, its name, its glyph, and the way to take it out. */
+.bc-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bc-kind > .k-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bc-kind > .k-select {
+  flex: none;
+  width: 52px;
+  min-width: 0;
+}
+
+/* The glyph's own name is said to a screen reader and in the open list; the closed select shows the picture. */
+.bc-kind > .k-select .k-select__value {
+  display: none;
+}
+
+.bc-glyph {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.bc-kinds__add {
+  align-self: flex-start;
+}
+
+/* The line about what takes part is a button: a click colours the drawing by who does the work. */
+.bc-takes.k-btn {
+  justify-content: flex-start;
+  height: auto;
+  min-height: var(--control-h);
+  margin: 0 calc(-1 * var(--sp-2));
+  padding: var(--sp-1) var(--sp-2);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+
+.bc-takes .k-btn__label {
+  overflow: visible;
+  white-space: normal;
+}
+
+.bc-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.bc-check > .k-btn {
+  flex: none;
+}
+
+/* ------------------------------------------- the floating toolbar's controls */
+
+.bc-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.bc-quick .bf-with-unit {
+  flex: none;
+  gap: 3px;
+}
+
+.bc-quick .bf-count {
+  flex: none;
+  width: 3.4em;
+  min-width: 0;
+}
+
+.bc-quick .bc-readwrite {
+  flex: none;
+  display: inline-flex;
+}
+
+.bc-quick .bc-readwrite > .k-seg__opt {
+  flex: none;
+  padding: 0 8px;
+}
+
+/*
+ * A value on the bar that opens its field: the name of the row in grey, what it holds in ink. Its width is capped
+ * by its words: a picture drawn before them says the room it takes (the icon on "When": ui/lineSigns/lineSigns.css)
+ * and has it beside them.
+ */
+.bc-chip.k-btn {
+  max-width: calc(12.5em + var(--bc-chip-picture, 0px));
+  padding: 0 7px;
+}
+
+.bc-chip .k-btn__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bc-chip__name {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.bc-chip__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bc-chip.is-usual .bc-chip__value {
+  color: var(--text-muted);
+}
+
+.bc-chip.is-own .bc-chip__value {
+  font-weight: 600;
+}
+
+/* The field a chip opens, in its popover. */
+.bc-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 264px;
+  padding: var(--sp-3);
+}
+
+/* "Frees its place" pressed in: the asker frees its place while the call waits. */
+.bc-toggle.k-btn[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/*
+ * The button says "Frees its place" on a bar that is whole and "Frees" on one that has taken its first step
+ * (`plain`, src/ui/inspector/barSteps.ts), which every further step keeps. With the one word the button is
+ * exactly as wide as it was when it said "Lets go", 64 px: the bar's place follows its width, and one bar over a
+ * call stands with under a pixel to spare, so a button one pixel wider or narrower moves a bar.
+ * The whole sentence is on a resting pointer and in the button's name for a screen reader.
+ */
+.bc-toggle__brief {
+  display: none;
+}
+
+.seltool[data-plain='true'] .bc-toggle {
+  flex: none;
+  width: 64px;
+}
+
+.seltool[data-plain='true'] .bc-toggle__whole {
+  display: none;
+}
+
+.seltool[data-plain='true'] .bc-toggle__brief {
+  display: inline;
+}

@@ -1,0 +1,336 @@
+import type PptxGenJS from 'pptxgenjs'
+import { cornerRadius, hexagonInset, parallelogramSkew } from '../../geometry/outline'
+import type { Color, ID } from '../../model/types'
+import { artBox } from './build'
+import { insideTitle } from './deck'
+import type { Box, PathCommand, Pt } from './path'
+import { containPicture, pictureSize } from './pictureSize'
+import { artPictureKey } from './pictures'
+import {
+  addLinkedShape,
+  addLinkedText,
+  footprint,
+  frameOf,
+  FREEFORM,
+  hex,
+  insets,
+  linePoints,
+  nameGrowth,
+  nameStyle,
+  percent,
+  round,
+  singleLine,
+  slideLink,
+  tightBox,
+} from './pptxSlide'
+import type { LineProps, Mapping, ShapeName, Slide, SlideLink, TextOptions } from './pptxSlide'
+import { canCapRadius, LABEL_PAD, WALL_ROLE, ZONE_TITLE_INSET } from './symbols'
+import type { FlatImage, FlatInside, FlatLabel, FlatPart, FlatShape } from './types'
+
+/**
+ * Shapes on a diagram slide.
+ *
+ * Presets wherever PowerPoint has one that Keynote and Quick Look also draw (rectangle, rounded rectangle,
+ * diamond, ellipse, hexagon, parallelogram, can). Clouds, sticky notes and the person / figure pictograms are
+ * freeforms traced from the same outlines as the SVG: PowerPoint's own "cloud" and "folded corner" presets are
+ * simply left out by Apple's importer, which would lose those shapes in previews.
+ *
+ * A shape made of artwork is a picture of the artwork (a PNG, which every program shows; see `artPicture` in
+ * pptx.ts) with its name in a text box, under it or on it. The picture is placed at the size the artwork has
+ * in its shape (fitted, centred, never stretched: `artBox`), so it is the same picture as on the stage.
+ *
+ * A shape that has a diagram inside gets the stacked-sheets mark at its top-right corner. When that diagram has
+ * a slide in the deck, the shape, its caption and the mark are all links to it.
+ */
+
+function fillOf(shape: FlatShape, color: Color | null, fillOpacity = shape.fillOpacity): PptxGenJS.ShapeFillProps | undefined {
+  if (!color) return undefined
+  const transparency = percent(1 - shape.opacity * fillOpacity)
+  return transparency ? { color: hex(color), transparency } : { color: hex(color) }
+}
+
+function outlineOf(shape: FlatShape, m: Mapping): LineProps | undefined {
+  if (!shape.stroke) return undefined
+  const line: LineProps = { color: hex(shape.stroke), width: linePoints(shape.strokeWidth, m) }
+  const transparency = percent(1 - shape.opacity)
+  if (transparency) line.transparency = transparency
+  return line
+}
+
+/** Adds a shape with its text inside (PowerPoint wraps the text itself), or without text when there is none. */
+function addBody(slide: Slide, name: ShapeName, options: TextOptions, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
+  if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: name }, link)
+  else addLinkedShape(slide, name, options as PptxGenJS.ShapeProps, link)
+}
+
+/**
+ * A preset's first adjustment, as pptxgenjs sets it (`rectRadius`): a length that PowerPoint reads relative to
+ * the shape's short side. That is the corner radius of a rounded rectangle, and equally the inset of a
+ * hexagon's corners, the slant of a parallelogram and the height of a can's lid.
+ */
+function adjustment(units: number, m: Mapping): number {
+  return round(Math.max(0.0001, units * m.scale))
+}
+
+/**
+ * A shape drawn with one of PowerPoint's presets. Its name is the preset's own text, except a name that is
+ * turned while its symbol stays upright (`label.turn`), which is a text box over it.
+ */
+function addPreset(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const own = shape.label && !shape.label.turn ? shape.label : null
+  addPresetBody(slide, shape, own, m, link)
+  if (shape.label && !own) addTextBox(slide, shape, shape.label, m, `${singleLine(shape.name)} (label)`, link)
+}
+
+function addPresetBody(slide: Slide, shape: FlatShape, label: FlatLabel | null, m: Mapping, link: SlideLink | null): void {
+  const { kind, width, height } = shape
+  const base: TextOptions = {
+    ...frameOf(shape, footprint(shape), m),
+    objectName: singleLine(shape.name),
+    fill: fillOf(shape, shape.fill),
+    line: outlineOf(shape, m),
+    margin: insets(LABEL_PAD, 0, LABEL_PAD, 0, m),
+  }
+  const adjust = (units: number) => adjustment(units, m)
+  switch (kind) {
+    case 'box':
+      return addBody(slide, 'rect', base, label, m, link)
+    case 'roundedBox':
+      return addBody(slide, 'roundRect', { ...base, rectRadius: adjust(cornerRadius(kind, width, height)) }, label, m, link)
+    case 'zone':
+      addZoneWall(slide, shape, m, link)
+      return addBody(
+        slide,
+        'roundRect',
+        { ...base, rectRadius: adjust(cornerRadius(kind, width, height)), margin: insets(ZONE_TITLE_INSET, ZONE_TITLE_INSET * 0.75, ZONE_TITLE_INSET, 0, m) },
+        label,
+        m,
+        link,
+      )
+    case 'diamond':
+      return addBody(slide, 'diamond', { ...base, margin: 0 }, label, m, link)
+    case 'ellipse':
+      return addBody(slide, 'ellipse', { ...base, margin: 0 }, label, m, link)
+    case 'hexagon':
+      return addBody(slide, 'hexagon', { ...base, margin: 0, rectRadius: adjust(hexagonInset(width, height)) }, label, m, link)
+    case 'parallelogram':
+      return addBody(slide, 'parallelogram', { ...base, margin: 0, rectRadius: adjust(parallelogramSkew(width, height)) }, label, m, link)
+    case 'cylinder':
+      return addBody(slide, 'can', { ...base, rectRadius: adjust(2 * Math.min(canCapRadius(width, height), height / 4)) }, label, m, link)
+    case 'pipe': {
+      // A can on its side: the preset turned a quarter turn (its lid ends up at the east end), with the text
+      // turned back so that it still reads left to right.
+      const lying = { minX: -height / 2, minY: -width / 2, maxX: height / 2, maxY: width / 2 }
+      return addBody(
+        slide,
+        'can',
+        { ...base, ...frameOf(shape, lying, m, 90), vert: 'vert270', rectRadius: adjust(2 * Math.min(canCapRadius(width, height), width / 4)) },
+        label,
+        m,
+        link,
+      )
+    }
+    default:
+      return addBody(slide, 'rect', base, label, m, link)
+  }
+}
+
+/** Freeform points for a path, relative to the top-left corner of its box, in inches. */
+export function freeformPoints(path: readonly PathCommand[], origin: Pt, m: Mapping): NonNullable<PptxGenJS.ShapeProps['points']> {
+  const px = (x: number) => round((x - origin.x) * m.scale)
+  const py = (y: number) => round((y - origin.y) * m.scale)
+  const points: NonNullable<PptxGenJS.ShapeProps['points']> = []
+  for (const c of path) {
+    if (c.op === 'Z') points.push({ close: true })
+    else if (c.op === 'M') points.push({ x: px(c.x), y: py(c.y), moveTo: true })
+    else if (c.op === 'L') points.push({ x: px(c.x), y: py(c.y) })
+    else points.push({ x: px(c.x), y: py(c.y), curve: { type: 'cubic', x1: px(c.x1), y1: py(c.y1), x2: px(c.x2), y2: py(c.y2) } })
+  }
+  return points
+}
+
+/** A zone's wall seen from above, under the zone's own frame: its band as one freeform with a hole, as strong as the stage paints the wall. */
+function addZoneWall(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const wall = shape.parts.find((part) => part.role === WALL_ROLE)
+  if (!wall) return
+  const box = tightBox(wall.path)
+  const options: PptxGenJS.ShapeProps = {
+    ...frameOf(shape, box, m),
+    objectName: `${singleLine(shape.name)} (${wall.role})`,
+    fill: fillOf(shape, wall.fill, wall.fillOpacity),
+    points: freeformPoints(wall.path, { x: box.minX, y: box.minY }, m),
+  }
+  addLinkedShape(slide, FREEFORM, options, link)
+}
+
+/** A shape drawn as one freeform per part (clouds, sticky notes, the person and figure pictograms). */
+function addFreeform(slide: Slide, shape: FlatShape, m: Mapping, link: SlideLink | null): void {
+  const name = singleLine(shape.name)
+  const faceLabel = shape.label && shape.label.valign === 'middle' ? shape.label : null
+  // Nothing to draw the label on (no fill and no outline): the text stands alone.
+  if (faceLabel && shape.parts.length === 0) addTextBox(slide, shape, faceLabel, m, name, link)
+  shape.parts.forEach((part: FlatPart, index) => {
+    const box = tightBox(part.path)
+    const options: TextOptions = {
+      ...frameOf(shape, box, m),
+      objectName: index === 0 ? name : `${name} (${part.role})`,
+      fill: fillOf(shape, part.fill),
+      line: outlineOf(shape, m),
+      margin: insets(LABEL_PAD, 0, LABEL_PAD, 0, m),
+    }
+    const label = index === 0 ? faceLabel : null
+    if (part.role === 'head') {
+      addLinkedShape(slide, 'ellipse', options as PptxGenJS.ShapeProps, link)
+      return
+    }
+    const points = freeformPoints(part.path, { x: box.minX, y: box.minY }, m)
+    if (label) addLinkedText(slide, label.text, { ...options, ...nameStyle(label, m), shape: FREEFORM, points } as TextOptions, link)
+    else addLinkedShape(slide, FREEFORM, { ...options, points } as PptxGenJS.ShapeProps, link)
+  })
+}
+
+/** A text box for a label that is not inside a shape: a caption below a pictogram, a name on artwork, or free text. */
+function addTextBox(slide: Slide, shape: FlatShape, label: FlatLabel, m: Mapping, name: string, link: SlideLink | null): void {
+  // A name that is set larger than the slide's scale makes it gets the room for it, about the same anchor.
+  const grow = nameGrowth(label, m)
+  const width = label.maxWidth * grow
+  const left = label.align === 'middle' ? label.x - width / 2 : label.x
+  // A little spare height keeps the last line clear when PowerPoint's font runs taller than ours.
+  const height = label.height * 1.15 * grow
+  const top = label.valign === 'middle' ? label.y - height / 2 : label.y
+  const box = { minX: left, minY: top, maxX: left + width, maxY: top + height }
+  // A name with a turn of its own goes where that turn takes it, about the shape's centre.
+  const frame = frameOf(label.turn ? { ...shape, rotation: shape.rotation + label.turn } : shape, box, m)
+  addLinkedText(
+    slide,
+    label.text,
+    {
+      ...frame,
+      ...nameStyle(label, m),
+      objectName: name,
+      margin: 0,
+      isTextBox: true,
+    },
+    link,
+  )
+}
+
+/** The stacked-sheets mark of a diagram inside the shape: a round plate and the sheets on it. */
+function addInsideMark(slide: Slide, shape: FlatShape, inside: FlatInside, m: Mapping, link: SlideLink | null): void {
+  const name = `${singleLine(shape.name)} (diagram inside)`
+  for (const part of inside.parts) {
+    const plate = part.role === 'plate'
+    const box = plate
+      ? { minX: inside.x - inside.radius, minY: inside.y - inside.radius, maxX: inside.x + inside.radius, maxY: inside.y + inside.radius }
+      : tightBox(part.path)
+    const options: PptxGenJS.ShapeProps = {
+      ...frameOf(shape, box, m),
+      objectName: plate ? name : `${name}, ${part.role}`,
+      fill: part.fill ? { color: hex(part.fill) } : undefined,
+      line: part.stroke ? { color: hex(part.stroke), width: linePoints(part.strokeWidth, m) } : undefined,
+    }
+    if (plate) addLinkedShape(slide, 'ellipse', options, link)
+    else addLinkedShape(slide, FREEFORM, { ...options, points: freeformPoints(part.path, { x: box.minX, y: box.minY }, m) }, link)
+  }
+}
+
+export { artPictureKey }
+
+/**
+ * The box an image shape's picture is placed in: the one the flat diagram gives it, which has the picture's
+ * proportions. A picture whose size could not be read there (a format redrawn as a PNG for the deck) is fitted
+ * into that box here, from the size of what the deck carries: a slide stretches a picture over its frame.
+ */
+function pictureBox(image: FlatImage, data: string): Box {
+  const box = { minX: image.x, minY: image.y, maxX: image.x + image.width, maxY: image.y + image.height }
+  return image.fitted ? box : containPicture(box, pictureSize(data))
+}
+
+function addShapeBody(slide: Slide, shape: FlatShape, m: Mapping, pictures: ReadonlyMap<string, string | null>, link: SlideLink | null): void {
+  const name = singleLine(shape.name)
+  switch (shape.kind) {
+    case 'art': {
+      // The picture keeps its proportions: a shape that is wider or deeper than its artwork has room to spare.
+      const frame = frameOf(shape, artBox(shape), m)
+      const key = shape.image?.href ?? artPictureKey(shape)
+      const data = key ? pictures.get(key) : null
+      if (data) {
+        const transparency = percent(1 - shape.opacity)
+        // A picture registers its link in its own way, so it gets a link object of its own.
+        slide.addImage({ ...frame, data, objectName: name, altText: name, ...(transparency ? { transparency } : {}), ...(link ? { hyperlink: { ...link } } : {}) })
+      } else {
+        // Artwork that cannot be found, or that could not be drawn here: a plain block keeps its place.
+        addLinkedShape(slide, 'rect', { ...frame, fill: fillOf(shape, shape.fill), line: outlineOf(shape, m), objectName: name }, link)
+      }
+      if (shape.label) addTextBox(slide, shape, shape.label, m, `${name} (${shape.label.valign === 'middle' ? 'label' : 'caption'})`, link)
+      return
+    }
+    case 'text':
+      if (shape.label) {
+        const box = footprint(shape)
+        addLinkedText(slide, shape.label.text, { ...frameOf(shape, box, m), ...nameStyle(shape.label, m), objectName: name, margin: 0, isTextBox: true }, link)
+      }
+      return
+    case 'cloud':
+    case 'note':
+      addFreeform(slide, shape, m, link)
+      return
+    case 'person':
+    case 'actor':
+      addFreeform(slide, shape, m, link)
+      if (shape.label) addTextBox(slide, shape, shape.label, m, `${name} (caption)`, link)
+      return
+    case 'image': {
+      const data = shape.image ? pictures.get(shape.image.href) : null
+      // The card: the slab the picture lies on, in the shape's fill and with its outline. It shows around a
+      // picture of other proportions than its shape and through a picture's transparent parts, as on the stage.
+      // It alone keeps the shape's place when there is no picture, or one that cannot be shown here.
+      addLinkedShape(
+        slide,
+        'roundRect',
+        {
+          ...frameOf(shape, footprint(shape), m),
+          fill: fillOf(shape, shape.fill),
+          line: outlineOf(shape, m),
+          rectRadius: adjustment(cornerRadius(shape.kind, shape.width, shape.height), m),
+          objectName: data ? `${name} (card)` : name,
+        },
+        link,
+      )
+      if (data && shape.image) {
+        const transparency = percent(1 - shape.opacity)
+        // A picture registers its link in its own way, so it gets a link object of its own.
+        slide.addImage({
+          ...frameOf(shape, pictureBox(shape.image, data), m),
+          data,
+          objectName: name,
+          altText: name,
+          ...(transparency ? { transparency } : {}),
+          ...(link ? { hyperlink: { ...link } } : {}),
+        })
+      }
+      if (shape.label) addTextBox(slide, shape, shape.label, m, `${name} (caption)`, link)
+      return
+    }
+    default:
+      addPreset(slide, shape, m, link)
+  }
+}
+
+/**
+ * Adds a shape to a diagram slide. `links` says which slide each sub-diagram starts on: a shape with a
+ * diagram inside becomes a link to that slide (and keeps its mark without one when the diagram is not in the deck).
+ */
+export function addShape(
+  slide: Slide,
+  shape: FlatShape,
+  m: Mapping,
+  pictures: ReadonlyMap<string, string | null>,
+  links: ReadonlyMap<ID, number> = new Map(),
+): void {
+  const target = shape.inside ? links.get(shape.inside.diagramId) : undefined
+  // One link object for every piece of the shape: its mark is what registers the link on the slide.
+  const link = shape.inside && target ? slideLink(target, insideTitle(shape.inside.diagramName)) : null
+  addShapeBody(slide, shape, m, pictures, link)
+  if (shape.inside) addInsideMark(slide, shape, shape.inside, m, link)
+}

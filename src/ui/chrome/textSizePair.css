@@ -1,0 +1,53 @@
+/*
+ * The pair "A− A+" at the foot of the window: one press makes the interface text smaller or larger. Its letters
+ * are the page's own size and not the status line's smaller one: who needs the pair cannot read the smallest
+ * letters, and so the pair grows with the choice it makes.
+ */
+.chrome-status__text-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Whether the bar has room for the pair is pairFit.ts's to say, by `hidden`, which the group's own `display` would undo. */
+.chrome-status__text-size[hidden] {
+  display: none;
+}
+
+/* The layer's fact goes before the pair too (pairFit.ts): its own `display` would undo `hidden` as well. */
+.chrome-status__layer[hidden] {
+  display: none;
+}
+
+button.chrome-status__text-step {
+  padding: 0 6px;
+  color: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+/*
+ * The kit's label is a line of 1.4: at the largest letters (20 px) a box of 28 px in a control of 24, which
+ * passes the window's foot. 1.2 is the face's own height: the label stays in its button and cuts no letter.
+ */
+button.chrome-status__text-step .k-btn__label {
+  line-height: 1.2;
+}
+
+/* The buttons sit flush with the bottom of the window, which would cut an outer focus ring: it goes inside. */
+button.chrome-status__text-step:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/*
+ * A step that has nowhere to go: greyed for a person and not disabled for the browser, so that a resting
+ * pointer still reaches it and its tooltip, which says why. It looks as a disabled button of the kit does.
+ */
+button.chrome-status__text-step[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+button.chrome-status__text-step[aria-disabled='true']:hover,
+button.chrome-status__text-step[aria-disabled='true']:active {
+  background: transparent;
+}

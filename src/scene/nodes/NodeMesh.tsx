@@ -1,0 +1,381 @@
+import { useFrame } from '@react-three/fiber'
+import type { ThreeEvent } from '@react-three/fiber'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Group } from 'three'
+import { paintedArtwork } from '../../art'
+import { useOfficialArt } from '../../art/official/useOfficialArt'
+import { stationLook } from '../../factory/stage'
+import { nodeFootprint } from '../../geometry/outline'
+import { artworkParts } from '../../geometry/shapes3d'
+import { zoneWalled } from '../../geometry/zoneWall'
+import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
+import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
+import { hoverColor, inkFor, isDark, labelOnBackground, resolveStroke, resolveTextColor, selectionColor } from '../../model/colors'
+import { nodeLabelPlacement } from '../../model/defaults'
+import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
+import { isLayerLocked, layerElevation } from '../../model/layers'
+import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
+import { nodePulse, nodeWorking } from '../../sim/pulse'
+import { bodyParts, namesModel } from '../../solid/body'
+import { PictureOf } from '../../remote/files'
+import { useDoc } from '../../store/docStore'
+import { useLayerOutOfFocus, useNodeShown } from '../../store/selectors'
+import { useUI } from '../../store/uiStore'
+import { interaction } from '../interaction'
+import { presenceOpacity } from '../layerDive'
+import { nodeRise } from '../layerMotion/motion'
+import { easeOut, easeOutBack, nodeArrival } from '../liveChanges'
+import {
+  ARRIVE_FROM,
+  DIMMED_OPACITY,
+  HOVER_STROKE,
+  LEAVE_TO,
+  raycastIfDrawn,
+  SELECTED_EXTRA_STROKE,
+  SELECTED_MIN_STROKE,
+  swollenScale,
+} from './constants'
+import { artFaceSpot } from './labelLayout'
+import { NodeArt } from './NodeArt'
+import { NodeBadge } from './NodeBadge'
+import { NodeBody } from './NodeBody'
+import { NodeHighlight } from './NodeHighlight'
+import { NodeLabel } from './NodeLabel'
+import type { NameLit } from './NodeLabel'
+import { NodeModel } from './NodeModel'
+import { NodePickTarget } from './NodePickTarget'
+import { NodePicture } from './NodePicture'
+import { NodeRing, WorkRing } from './NodeRing'
+import { NodeStoredModel } from './NodeStoredModel'
+import type { RingGiver, WorkGiver } from './NodeRing'
+import { IDLE_FLAGS, useNodeFlags } from './nodeState'
+import { noteOnStage, noteRing, ringLeftWith } from './onStage'
+import type { NodeFlags } from './nodeState'
+import { createPresence, PresenceContext, setPresence } from './presence'
+import { STACK_STEP, stackRank } from './stacking'
+
+/**
+ * A shape that can be pointed at is solid: whatever the press on it turns out to mean (a selection, the start
+ * of a drag, nothing at all with the Hand tool), it never also lands on what is behind the shape, such as the
+ * name tab of a layer further down or the badge of a shape underneath.
+ */
+function swallow(e: ThreeEvent<MouseEvent>): void {
+  e.stopPropagation()
+}
+
+/** What a shape takes from the diagram around it. */
+interface Setting {
+  /** World height of its layer. */
+  elevation: number
+  /** How many levels it is stacked above shapes it overlaps (see stacking.ts). */
+  rank: number
+  background: Color
+  layerLocked: boolean
+  /** The diagram's names face the camera instead of lying flat. */
+  billboardLabels: boolean
+}
+
+/** How far gone a shape that was just removed is: 0 just removed … 1 gone. Written by NodesView every frame. */
+export interface Leaving {
+  progress: number
+}
+
+interface NodeViewProps {
+  node: NodeItem
+  setting: Setting
+  flags: NodeFlags
+  /** Set for a shape that is no longer in the diagram and is drawn a moment longer while it fades. */
+  leaving?: Leaving
+}
+
+function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
+  const { id, kind, size, style, layerId } = node
+  const { elevation, rank, background, layerLocked, billboardLabels } = setting
+  const in3d = useUI((s) => s.viewMode === '3d')
+  const walls = useZoneWallsInUse()
+  // Only the AI factory interface lights a shape for a room: Basic has no piece for it.
+  const factory = useUI((s) => s.appMode === 'factory')
+  const drawnLabel = useLabelWithLink(node)
+
+  // Content of a locked layer, of a layer that is out of focus and of one the camera has dived through is
+  // out of the pointer's reach: with nothing of it to hit, a press goes on to whatever is behind it. So is a
+  // shape that is on its way out. (And one that is on its way in but has not begun to appear: that changes
+  // from frame to frame, so the group answers for it when a ray is cast; see `raycastIfDrawn`.)
+  const pickable = !leaving && !flags.inert && !layerLocked
+  const handlers = useMemo(
+    () =>
+      pickable
+        ? {
+            onPointerDown: (e: ThreeEvent<PointerEvent>) => {
+              interaction.nodePointerDown(e, id)
+              e.stopPropagation()
+            },
+            onPointerOver: () => interaction.nodePointerEnter(id),
+            onPointerOut: () => interaction.nodePointerLeave(id),
+            onDoubleClick: (e: ThreeEvent<MouseEvent>) => interaction.nodeDoubleClick(e, id),
+            onClick: swallow,
+          }
+        : null,
+    [pickable, id],
+  )
+  // A shape that goes away (or out of reach) under the pointer gets no pointer-out of its own.
+  useEffect(() => {
+    if (!pickable) return
+    return () => interaction.nodePointerLeave(id)
+  }, [pickable, id])
+
+  // A shape made of artwork is drawn from its artwork: the relief, and the outline that goes with it. One
+  // whose artwork cannot be found is drawn, picked and outlined as the plain block of its footprint.
+  useOfficialArt() // an official picture that comes after its square is drawn the moment it is there
+  const art = kind === 'art' ? paintedArtwork(node) : null
+  const { art: artId, artSvg } = node
+  const relief = useMemo(() => (art ? artworkParts(art, size, style.fill) : null), [art, size, style.fill])
+  const footprint = useMemo(() => (art ? nodeFootprint({ kind, size, art: artId, artSvg }) : null), [art, kind, size, artId, artSvg])
+  // Artwork stands taller than its base: whatever goes on top of a shape, or around the top of it, clears all of it.
+  // (As drawn, a relief can be a hair taller than its artwork says: slabs that tie are stepped apart.)
+  const standing = useMemo(
+    () => Math.max(nodeStandingHeight({ kind, size, art: artId, artSvg }), relief?.height ?? 0),
+    [kind, size, artId, artSvg, relief],
+  )
+  // Artwork may carry its name on its face instead of as a caption underneath.
+  const placement = nodeLabelPlacement(node)
+  const face = useMemo(
+    () => (art && placement === 'face' && relief ? artFaceSpot(relief.relief, size, style.fontSize) : null),
+    [art, placement, relief, size, style.fontSize],
+  )
+
+  // A shape of parts is drawn from its parts: the solid they build, standing on the shape's base.
+  const figure = bodyParts(node)
+
+  const group = useRef<Group>(null)
+  /** Lights the shape up for a data-flow pulse; the body (or the relief) fills it in, since the materials are its own. */
+  const flash = useRef<((strength: number) => void) | null>(null)
+  const shownPulse = useRef(0)
+  /** Gives the shape the ring of its group in a lens, or takes it away; the ring fills it in (NodeRing). */
+  const ring = useRef<RingGiver | null>(null)
+  /** Gives the shape the ring that marks it as lit while someone presents, as strong as it is lit; the same piece fills it in. */
+  const spot = useRef<RingGiver | null>(null)
+  /** Gives the shape the ring it wears while it is working on something, or takes it away; the ring fills it in (WorkRing). */
+  const work = useRef<WorkGiver | null>(null)
+  /** Tells the name under the shape how far the shape is lit, so that the name begins outside that ring; the name fills it in (NodeLabel). */
+  const named = useRef<NameLit | null>(null)
+  // How solid the shape is right now: its layer's presence (which changes every frame while the camera dives
+  // through the layer) times its own, while it arrives or leaves; and how far it has stepped back for what is
+  // lit in a run of the AI factory interface. Both go to the pieces of the shape directly (see presence.ts)
+  // rather than through React.
+  const [presence] = useState(() => createPresence(presenceOpacity(layerId)))
+  /** Puts the shape in the state this moment asks for. True when how solid it is has changed. */
+  const step = (): boolean => {
+    // Arriving, a shape grows to its size with a small overshoot while it fades in; leaving, it shrinks a
+    // little while it fades out (docs/ARCHITECTURE.md 4.15). Its name is part of it either way.
+    let fade = 1
+    let grow = 1
+    if (leaving) {
+      const gone = easeOut(leaving.progress)
+      fade = 1 - gone
+      grow = 1 - (1 - LEAVE_TO) * gone
+    } else {
+      const arrival = nodeArrival(id)
+      if (arrival < 1) {
+        fade = easeOut(arrival)
+        grow = ARRIVE_FROM + (1 - ARRIVE_FROM) * easeOutBack(arrival)
+      }
+    }
+    const shown = presenceOpacity(layerId) * fade
+    // 1 as usual, in Basic and with no run on the stage; less while something else is lit. A shape that is
+    // leaving stays as far back as it stood.
+    const look = stationLook(id)
+    const changed = setPresence(presence, shown, look.emphasis)
+    // The ring of its group in the lens: read here every frame, and something happens only when it changes.
+    // A shape that was removed is no longer in any group: it keeps the ring its object wore and fades with it.
+    // One that a step of a story takes off the stage leaves as a picture of itself, an object nobody has drawn
+    // (liveChanges.ts): it is still in the diagram and in its group, so the stage still answers for it.
+    const worn = leaving ? ringLeftWith(node) : undefined
+    const tint = worn === undefined ? look.tint : worn
+    if (!leaving) noteRing(node, tint)
+    ring.current?.(tint)
+    // Lit in front of a room (the look's `lit`): a ring in the colour a selection has on this canvas, by as much
+    // as the shape is lit. One that is leaving wears none.
+    const lit = leaving ? 0 : (look.lit ?? 0)
+    spot.current?.(lit > 0 ? selectionColor(background) : null, lit)
+    // At work: a ring that beats, in the place the other two leave free. One that is leaving wears none.
+    const working = leaving ? undefined : nodeWorking(id)
+    work.current?.(working, tint !== null, lit > 0)
+    named.current?.(lit)
+    // A layer that has not been revealed yet is not there at all: nothing of its shapes is drawn, however faintly.
+    // A shape that has stepped back is there, and takes the pointer as it always does.
+    const body = group.current
+    if (body && body.visible !== shown > 0) body.visible = shown > 0
+    // On its way to another layer the shape is drawn part of the way there (scene/layerMotion): the document
+    // has it at its end place already. One that is leaving goes from where it stood.
+    const height = elevation + node.lift + rank * STACK_STEP + (leaving ? 0 : nodeRise(id))
+    if (body && body.position.y !== height) body.position.y = height
+    const pulse = leaving ? 0 : nodePulse(id)
+    const scale = swollenScale(standing, pulse, grow)
+    if (body && body.scale.x !== scale) body.scale.setScalar(scale)
+    if (pulse !== shownPulse.current) {
+      shownPulse.current = pulse
+      flash.current?.(pulse)
+    }
+    return changed
+  }
+  useFrame(({ invalidate }) => {
+    // Whoever moves the layers' presence may run after this shape in the frame: one more frame makes sure
+    // the last step of a fade is drawn.
+    if (step()) invalidate()
+  })
+  // And at once when it is mounted, so that a shape which is arriving is never drawn whole first, whoever
+  // draws the next picture of the scene.
+  useLayoutEffect(() => {
+    step()
+  })
+
+  const dim = flags.outOfFocus ? DIMMED_OPACITY : 1
+  const { selected, hovered } = flags
+  const highlight = selected ? selectionColor(background) : hovered ? hoverColor(background) : null
+  const strokeWidth = selected
+    ? Math.max(style.strokeWidth + SELECTED_EXTRA_STROKE, SELECTED_MIN_STROKE)
+    : hovered
+      ? Math.max(style.strokeWidth, HOVER_STROKE)
+      : style.strokeWidth
+  const stroke = resolveStroke(node, background)
+  /** What every ring of the shape is told of it. */
+  const ringed = { parent: group, kind, size, footprint, relief: relief?.relief, opacity: dim, front: selected, light: !isDark(background), top: standing }
+
+  return (
+    <PresenceContext value={presence}>
+      <group
+        ref={group}
+        name={leaving ? `node-leaving:${id}` : `node:${id}`}
+        // A shape overlapping an earlier one of the same height sits a hair higher, so their tops never tie.
+        position={[node.position.x, elevation + node.lift + rank * STACK_STEP, node.position.z]}
+        rotation={[0, nodeRotationY(node), 0]}
+        raycast={raycastIfDrawn}
+        {...handlers}
+      >
+        {figure ? (
+          <NodeModel parts={figure} model={null} size={size} fill={style.fill} opacity={style.opacity * dim} shadow={!flags.inert} pulse={flash} flat={!in3d} />
+        ) : namesModel(node) ? (
+          <NodeStoredModel node={node} size={size} fill={style.fill} opacity={style.opacity * dim} shadow={!flags.inert} pulse={flash} flat={!in3d} />
+        ) : relief ? (
+          <NodeArt parts={relief} fill={style.fill} opacity={style.opacity * dim} shadow={!flags.inert} pulse={flash} />
+        ) : kind !== 'text' ? (
+          <NodeBody
+            kind={kind}
+            size={size}
+            fill={style.fill}
+            fillOpacity={style.opacity * dim}
+            wash={style.opacity}
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+            highlight={highlight}
+            inkOpacity={dim}
+            shadow={!flags.inert}
+            pulse={flash}
+            rank={rank}
+          />
+        ) : null}
+        {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
+        {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
+        {!flags.editing && (
+          <NodeLabel
+            kind={kind}
+            label={drawnLabel}
+            size={size}
+            style={style}
+            placement={placement}
+            // Ink for whatever the name is drawn on: the shape's own colour for a name on its face (artwork
+            // that carries its name included), the sheet for a caption or a title.
+            color={resolveTextColor(node, background)}
+            // Standing up on a tag in the shape's colour, it is read against that.
+            tagColor={style.textColor === 'auto' ? inkFor(style.fill) : style.textColor}
+            fill={style.fill}
+            stroke={stroke}
+            standing={standing}
+            turn={nodeRotationY(node)}
+            in3d={in3d}
+            billboard={billboardLabels}
+            opacity={dim}
+            face={face}
+            nodeId={leaving ? undefined : id}
+            lit={factory ? named : undefined}
+          />
+        )}
+        {node.explodesTo && (
+          <NodeBadge
+            nodeId={id}
+            kind={kind}
+            size={size}
+            fill={style.fill}
+            background={background}
+            onBackground={labelOnBackground(node)}
+            opacity={dim}
+            pickable={pickable}
+            front={selected || hovered}
+            footprint={footprint}
+            top={standing}
+          />
+        )}
+        {highlight && (
+          <NodeHighlight kind={kind} size={kind === 'zone' ? zoneWalled(size, walls) : size} color={highlight} selected={selected} footprint={footprint} relief={relief?.relief} top={standing} />
+        )}
+        <NodeRing {...ringed} tint={ring} />
+        {factory && <NodeRing {...ringed} lit tint={spot} />}
+        <WorkRing {...ringed} wear={work} />
+      </group>
+    </PresenceContext>
+  )
+}
+
+function LiveNode({ node }: { node: NodeItem }) {
+  const { id, layerId } = node
+  const elevation = useDoc((s) => layerElevation(s.doc, layerId))
+  const rank = useDoc((s) => stackRank(s.doc, id))
+  const background = useDoc((s) => s.doc.settings.background)
+  const layerLocked = useDoc((s) => isLayerLocked(s.doc, layerId))
+  const billboardLabels = useDoc((s) => s.doc.settings.labelMode === 'billboard')
+  const flags = useNodeFlags(id, layerId)
+  const setting = useMemo(
+    () => ({ elevation, rank, background, layerLocked, billboardLabels }),
+    [elevation, rank, background, layerLocked, billboardLabels],
+  )
+  return <NodeView node={node} setting={setting} flags={flags} />
+}
+
+/**
+ * One shape in the scene: body (or, for artwork, relief), border, picture, label, the badge of a shape that opens into a diagram,
+ * hover / selection marks and the ring of a lens, placed on its layer.
+ * Subscribes to its own shape only, so dragging one shape does not re-render the others.
+ * Pointer events are forwarded to the interaction controller; nothing is decided here, except that a shape
+ * which can be pointed at keeps a press or a click from also reaching what is behind it.
+ * A shape that "show only" has taken off the stage is not drawn at all, like a shape on a hidden layer.
+ */
+export const NodeMesh = memo(function NodeMesh({ id }: { id: ID }) {
+  const node = useDoc((s) => s.doc.nodes[id])
+  const shown = useNodeShown(id)
+  useEffect(() => {
+    if (node) noteOnStage(node, shown)
+  }, [node, shown])
+  return node && shown ? <LiveNode node={node} /> : null
+})
+
+/**
+ * A shape that was just removed from the diagram, drawn a moment longer from the shape and the document it
+ * was last part of, shrinking a little and fading (docs/ARCHITECTURE.md 4.15). It is a picture of what was
+ * there: it cannot be pointed at, hovered or selected.
+ */
+export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leaving }: { node: NodeItem; doc: ArchDocument; leaving: Leaving }) {
+  const outOfFocus = useLayerOutOfFocus(node.layerId)
+  const setting = useMemo(
+    () => ({
+      elevation: layerElevation(doc, node.layerId),
+      rank: stackRank(doc, node.id),
+      background: doc.settings.background,
+      layerLocked: true,
+      billboardLabels: doc.settings.labelMode === 'billboard',
+    }),
+    [doc, node],
+  )
+  const flags = useMemo(() => ({ ...IDLE_FLAGS, outOfFocus }), [outOfFocus])
+  return <NodeView node={node} setting={setting} flags={flags} leaving={leaving} />
+})

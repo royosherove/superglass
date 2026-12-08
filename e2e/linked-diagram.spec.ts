@@ -1,0 +1,765 @@
+import { createHash } from 'node:crypto'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
+import { openOptionsOfPressed } from './optionsOfPressed.ts'
+
+/**
+ * A "Diagram" shape links to another diagram of the workspace: it is found after "/", linked in its options by
+ * the name of a diagram the workspace has, named on the stage with that diagram, and Cmd+Enter opens the diagram
+ * in a tab. A typed path that leaves the workspace's folder is refused where it is typed.
+ *
+ * A link may also be a web address that begins with https://: the shape then says the address's host, and going
+ * inside asks before anything is downloaded. Once a download is kept, going inside opens the copy at once and
+ * asks nobody. A kept copy is checked for changes by a command of the list: the changed diagram opens in a new
+ * tab only when a person takes it, and the copy before it comes back by a command too. NO CASE HERE REACHES THE WEB: the case itself answers the route that would have the server
+ * download (`page.route`), so the server behind the page is never asked to.
+ *
+ * THESE CASES NEED THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in: each makes its two
+ * diagrams there through the API and takes them away again. Against a page with no server they are skipped.
+ * Real keys and a real pointer, in the classic interface and in the simple one.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const INTERFACES = [
+  { where: 'the classic interface', shell: '' },
+  { where: 'the simple interface', shell: '&shell=lean' },
+]
+
+const CONCEPT = 'linked-diagram'
+const TAB = '.doc-tabs [role="tab"]'
+
+interface Made {
+  id: string
+  name: string
+}
+
+/** Whether the app's server answers behind the page: a build that is served as plain files has none. */
+async function serverIsBehind(request: APIRequestContext): Promise<boolean> {
+  const health = await request.get('/api/health').catch(() => null)
+  const body = (await health?.json().catch(() => null)) as { name?: string } | null
+  return body?.name === 'arch3d'
+}
+
+async function make(request: APIRequestContext, name: string, ops: unknown[] = []): Promise<Made> {
+  const made = await request.post('/api/diagrams', { data: { name, ops } })
+  expect(made.status(), `the workspace makes "${name}"`).toBe(201)
+  return { id: ((await made.json()) as { id: string }).id, name }
+}
+
+const dialog = (page: Page): Locator => page.getByRole('dialog')
+const says = (page: Page): Locator => dialog(page).locator('[data-link-says]')
+const lit = (page: Page): Locator => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
+const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept ?? null)
+const onStage = (page: Page): Promise<string> => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name as string)
+const linkOf = (page: Page, id: string): Promise<string | undefined> =>
+  page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId]?.linkedDiagram as string | undefined, id)
+const select = (page: Page, id: string) => page.evaluate((nodeId) => window.__arch3d.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
+
+/** Every text the stage draws, as the scene holds it. */
+const drawn = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const texts: string[] = []
+    window.__arch3d.bridge.root.scene.traverse((thing: { text?: unknown }) => {
+      if (typeof thing.text === 'string') texts.push(thing.text)
+    })
+    return texts
+  })
+
+/** A host of 201 letters: the end of a host says whose it is, so the question must show it to its last label. */
+const HOST = `${'a'.repeat(60)}.${'b'.repeat(60)}.${'c'.repeat(60)}.last-label.example`
+const LAST_LABEL = 'last-label.example'
+const ADDRESS = `https://${HOST}/team/payments.arch3d.json`
+const ELSEWHERE = 'https://raw.example/team/payments.arch3d.json'
+
+const question = (page: Page): Locator => page.getByRole('dialog', { name: 'Download a linked diagram?' })
+/** The ids of the workspace's diagrams that are called `name`: other cases make diagrams of their own beside this one. */
+const workspaceHas = async (request: APIRequestContext, name: string): Promise<string[]> =>
+  ((await (await request.get('/api/diagrams')).json()) as { diagrams: Array<{ id: string; name: string }> }).diagrams.filter((each) => each.name === name).map((each) => each.id)
+
+/** Goes inside the selected Diagram shape with the keyboard: its question opens. */
+async function askByKey(page: Page, id: string): Promise<void> {
+  await select(page, id)
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(question(page)).toBeVisible()
+}
+
+/**
+ * Opens the question and presses at once where "Download" stands and beside the dialog. True where both presses
+ * fell inside the question's first 700 ms, which a busy machine may miss: the caller tries again then.
+ */
+async function pressedAtOnce(page: Page, id: string): Promise<boolean> {
+  await askByKey(page, id)
+  const at = (await question(page).locator('[data-linked-yes]').boundingBox())!
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
+  await page.mouse.click(6, at.y)
+  return (await page.locator('[data-takes-presses="false"]').count()) === 1
+}
+
+/** The three commands about the copy that the workspace keeps of a linked diagram: the check, the update, the step back. */
+const COPY_COMMANDS = ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked'] as const
+
+/** The title of a command, as the list of commands shows it. */
+const titleOf = (page: Page, id: string): Promise<string> =>
+  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+
+/** Whether a command can run now. One that cannot is greyed in the list. */
+const canRun = (page: Page, id: string): Promise<boolean> =>
+  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === command)!.enabled?.() ?? true, id)
+
+/** Runs a command from the list of commands, by its title typed after "/". */
+async function runFromList(page: Page, title: string): Promise<void> {
+  await page.keyboard.press('/')
+  await page.keyboard.type(title)
+  await expect(lit(page)).toContainText(title)
+  await page.keyboard.press('Enter')
+}
+
+/** Opens the options of the selected shape at "Linked diagram", as a person does in the interface in use. */
+async function openLinkOptions(page: Page, id: string, simple: boolean): Promise<void> {
+  await select(page, id)
+  await openOptionsOfPressed(page, simple)
+  await dialog(page).getByRole('tab', { name: 'Linked diagram' }).click()
+  await expect(says(page)).toBeVisible()
+}
+
+async function closeOptions(page: Page): Promise<void> {
+  // The first Escape may only leave a field.
+  for (let press = 0; press < 3 && (await dialog(page).count()) > 0; press++) await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+}
+
+for (const { where, shell } of INTERFACES) {
+  test(`${where}: a Diagram shape is linked by the offer, names its diagram and opens it in a tab; a path out of the workspace is refused`, async ({ page, request }) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: a linked diagram is a diagram of its workspace.')
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Home ${tag}`)
+    const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+    const file = `${payments.id}.arch3d.json`
+    try {
+      const asked: string[] = []
+      page.on('request', (each) => asked.push(each.url()))
+      const errors = await openApp(page, `doc=${home.id}&mode=2d${shell}`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+
+      // The shape: "/" finds it by "diagram", and it lands with a click.
+      await page.keyboard.press('/')
+      await page.keyboard.type('diagram')
+      await expect(lit(page)).toContainText('Diagram')
+      await page.keyboard.press('Enter')
+      await expect.poll(() => inHand(page)).toBe(CONCEPT)
+      const before = await nodeCount(page)
+      const centre = await stageCentre(page)
+      await page.mouse.click(centre.x, centre.y)
+      await expect.poll(() => nodeCount(page)).toBe(before + 1)
+      const [id] = await lastNodeIds(page, 1)
+      // The new shape's name is being edited: leave it as it is.
+      await page.keyboard.press('Escape')
+      await expect.poll(async () => (await drawn(page)).some((text) => text.includes('No diagram yet'))).toBe(true)
+
+      // Its link: the workspace's diagrams are offered by name, and the one that is chosen is named.
+      await openLinkOptions(page, id, shell !== '')
+      await expect(says(page)).toHaveText('No diagram yet')
+      await dialog(page).getByRole('combobox').click()
+      await page.getByRole('option', { name: payments.name }).click()
+      await expect.poll(() => linkOf(page, id)).toBe(file)
+      await expect(says(page)).toHaveText(payments.name)
+
+      // A path that leaves the workspace is refused in one sentence: the link stays, and nothing is asked of it.
+      const field = dialog(page).locator('[data-link-file]')
+      await field.fill('../secret.arch3d.json')
+      await field.press('Enter')
+      await expect(says(page)).toHaveText(/^That path leaves the workspace's folder: [^.]*payments\.arch3d\.json, or to a web address that begins with https:\/\/\.$/)
+      expect(await linkOf(page, id)).toBe(file)
+      expect(asked.filter((url) => url.includes('secret'))).toEqual([])
+      await closeOptions(page)
+
+      // The shape says what it links to under its own name.
+      await expect.poll(async () => (await drawn(page)).some((text) => text.includes(payments.name))).toBe(true)
+
+      // Cmd+Enter opens the linked diagram in a tab of its own, in front.
+      await select(page, id)
+      await page.keyboard.press('ControlOrMeta+Enter')
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(page.locator(TAB)).toHaveCount(2)
+
+      // The tab a person came from is the way back; the same gesture again goes to the same tab, and makes no third.
+      await page.locator(TAB).first().click()
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      await select(page, id)
+      await page.keyboard.press('ControlOrMeta+Enter')
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(page.locator(TAB)).toHaveCount(2)
+
+      // The workspace's file keeps the link, and so a page that is loaded again has it.
+      await page.locator(TAB).first().click()
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      await expect
+        .poll(async () => ((await (await request.get(`/api/diagrams/${home.id}`)).json()) as { document: { nodes: Record<string, { linkedDiagram?: string }> } }).document.nodes[id]?.linkedDiagram)
+        .toBe(file)
+      await page.reload()
+      await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      await expect.poll(() => linkOf(page, id)).toBe(file)
+      await expect.poll(async () => (await drawn(page)).some((text) => text.includes(payments.name))).toBe(true)
+      expect(errors).toEqual([])
+    } finally {
+      for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+    }
+  })
+
+  test(`${where}: a Diagram shape linked by a web address says its host, asks before anything is downloaded, and opens the download in a new tab`, async ({ page, request }, testInfo) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+    const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+    try {
+      // The case answers the route itself, as the server does: `open` answers the copy that is kept of an address
+      // or `no-copy`, and a `fetch` that brings a diagram keeps it. `answer` is what a host would bring next.
+      const sent: Array<{ address: string; do: string }> = []
+      const kept = new Map<string, unknown>()
+      let answer: { status: number; body: unknown } = { status: 502, body: { error: '…', code: 'not-reached' } }
+      await page.route('**/api/linked', async (route) => {
+        const asked = route.request().postDataJSON() as { address: string; do: string }
+        sent.push(asked)
+        const copy = kept.get(asked.address)
+        const next = copy !== undefined ? { status: 200, body: copy } : asked.do === 'open' ? { status: 404, body: { error: '…', code: 'no-copy' } } : answer
+        if (asked.do === 'fetch' && next.status === 201) kept.set(asked.address, next.body)
+        await route.fulfill({ status: next.status, contentType: 'application/json', body: JSON.stringify(next.body) })
+      })
+      const downloads = (): unknown[] => sent.filter((each) => each.do === 'fetch')
+      const errors = await openApp(page, `doc=${home.id}&mode=2d${shell}`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      const id = await page.evaluate(
+        (concept) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id,
+        CONCEPT,
+      )
+
+      // The field: an address that is not taken is refused in the sentence of its rule, and nothing of it is kept.
+      await openLinkOptions(page, id, shell !== '')
+      const field = dialog(page).locator('[data-link-file]')
+      await field.fill('https://localhost/payments.arch3d.json')
+      await field.press('Enter')
+      await expect(says(page)).toHaveText('The host is this computer or one of a private network. A linked diagram comes from the web.')
+      expect(await linkOf(page, id)).toBeUndefined()
+      // One that is taken is kept as it is spelled, and the section says its host.
+      await field.fill(`https://${HOST.toUpperCase()}/team/payments.arch3d.json#top`)
+      await field.press('Enter')
+      await expect.poll(() => linkOf(page, id)).toBe(ADDRESS)
+      await expect(says(page)).toHaveText(HOST)
+      await closeOptions(page)
+      // The shape says the host under its own name.
+      await expect.poll(async () => (await drawn(page)).some((text) => text.includes(LAST_LABEL))).toBe(true)
+
+      // FOR ITS FIRST 700 ms THE QUESTION TAKES NO PRESS: one on "Download" sends nothing, and one beside the
+      // dialog leaves it open.
+      let inTime = false
+      for (let attempt = 0; attempt < 4 && !inTime; attempt++) {
+        inTime = await pressedAtOnce(page, id)
+        if (inTime) {
+          await expect(question(page)).toBeVisible()
+          expect(downloads()).toEqual([])
+        }
+        // "Not now" holds the focus all the while, so Enter says no; where the presses came too late, Esc closes what they left.
+        await page.keyboard.press(inTime ? 'Enter' : 'Escape')
+        await expect(question(page)).toHaveCount(0)
+        sent.length = 0
+      }
+      expect(inTime, 'two presses fell inside the question’s first 700 ms in one of four attempts').toBe(true)
+
+      // The question: a title of fixed words; the host alone on a line of its own, in the code font, whole to its
+      // last label inside the dialog; under it the whole address; "Not now" has the focus.
+      await askByKey(page, id)
+      // Measured and pictured once it has come to rest.
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      const host = question(page).locator('[data-linked-host]')
+      await expect(host).toHaveText(HOST)
+      await expect(question(page).locator('[data-linked-address]')).toHaveText(ADDRESS)
+      await expect(question(page).locator('[data-linked-does]')).toHaveText("Superglass's server on this computer asks this host for the file now, keeps a copy in this workspace and opens the copy in a new tab.")
+      await expect(question(page).getByRole('button', { name: 'Not now' })).toBeFocused()
+      const laid = await host.evaluate((el, lastLabel) => {
+        const text = el.firstChild as Text
+        const range = document.createRange()
+        range.setStart(text, text.length - lastLabel.length)
+        range.setEnd(text, text.length)
+        const last = range.getBoundingClientRect()
+        const box = el.closest('[role="dialog"]')!.getBoundingClientRect()
+        const style = getComputedStyle(el)
+        return {
+          lastLabelInside: last.width > 0 && last.left >= box.left && last.right <= box.right && last.top >= box.top && last.bottom <= box.bottom,
+          cut: el.scrollWidth > el.clientWidth + 1 || style.textOverflow === 'ellipsis',
+          lines: el.getBoundingClientRect().height / parseFloat(style.fontSize),
+          font: style.fontFamily,
+        }
+      }, LAST_LABEL)
+      expect(laid.lastLabelInside).toBe(true)
+      expect(laid.cut).toBe(false)
+      expect(laid.lines).toBeGreaterThan(3)
+      expect(laid.font).toContain('monospace')
+      const picture = testInfo.outputPath('the-question.png')
+      await page.screenshot({ path: picture })
+      await testInfo.attach('the question', { path: picture, contentType: 'image/png' })
+      // Esc says no too.
+      await page.keyboard.press('Escape')
+      await expect(question(page)).toHaveCount(0)
+      expect(downloads()).toEqual([])
+
+      // A double click on the bar's button over the shape: the first press opens the question and the second
+      // answers nothing.
+      await select(page, id)
+      const onBar = page.locator('.seltool__open')
+      if (await onBar.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
+        await onBar.dblclick()
+        await expect(question(page)).toBeVisible()
+        expect(downloads()).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(question(page)).toHaveCount(0)
+      }
+
+      // "Download": the kept copy was asked for at the press, and the yes sends ONE download with the address the
+      // question showed. The diagram opens in a new tab under an id of the page's own making, and the app says
+      // where it came from and that the workspace keeps it.
+      const served = ((await (await request.get(`/api/diagrams/${payments.id}`)).json()) as { document: unknown }).document
+      const card = { name: payments.name, host: HOST, fetched: new Date().toISOString(), bytes: 2048, fetchedHere: true }
+      answer = { status: 201, body: { address: ADDRESS, host: HOST, card, document: served } }
+      sent.length = 0
+      await askByKey(page, id)
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      await question(page).getByRole('button', { name: 'Download' }).click()
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(page.locator(TAB)).toHaveCount(2)
+      await expect(question(page)).toHaveCount(0)
+      expect(sent).toEqual([
+        { address: ADDRESS, do: 'open' },
+        { address: ADDRESS, do: 'fetch' },
+      ])
+      const copyId = await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)
+      expect(copyId).toMatch(/^linked\.d_[a-z0-9]{8}$/)
+      const keptLine = new RegExp(`^Kept in this workspace, your download of (just now|\\d\\d:\\d\\d), from ${HOST.replaceAll('.', '\\.')}: “${payments.name}”\\.$`)
+      await expect(page.getByText(keptLine).first()).toBeVisible()
+      // The copy is no diagram of the workspace's own: its list has the one that was made there and no other.
+      await page.waitForTimeout(1500)
+      expect(await workspaceHas(request, payments.name)).toEqual([payments.id])
+
+      // The tab a person came from is the way back. A COPY IS KEPT NOW, SO GOING INSIDE OPENS IT AT ONCE: no
+      // question, no download, and the copy's own tab comes to the front: no third tab.
+      await page.locator(TAB).first().click()
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      sent.length = 0
+      await select(page, id)
+      await page.keyboard.press('ControlOrMeta+Enter')
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(question(page)).toHaveCount(0)
+      await expect(page.locator(TAB)).toHaveCount(2)
+      expect(sent).toEqual([{ address: ADDRESS, do: 'open' }])
+      expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)).toBe(copyId)
+      await expect(page.getByText(keptLine).first()).toBeVisible()
+      const keptPicture = testInfo.outputPath('the-kept-copy.png')
+      await page.screenshot({ path: keptPicture })
+      await testInfo.attach('the kept copy, opened at once', { path: keptPicture, contentType: 'image/png' })
+
+      // Where the copy is gone from the folder, going inside asks again. A host that sends on: its place stands
+      // on a line of its own, and is asked about by a new question once that button has stood for a moment.
+      await page.locator(TAB).first().click()
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      kept.clear()
+      sent.length = 0
+      answer = { status: 502, body: { error: '…', code: 'sends-on', to: ELSEWHERE } }
+      await askByKey(page, id)
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      await question(page).getByRole('button', { name: 'Download' }).click()
+      await expect(question(page).locator('[data-linked-says]')).toHaveText('The diagram is not at this address: the host names another place. Superglass asked nothing of that place.')
+      await expect(question(page).locator('[data-linked-to]')).toHaveText(ELSEWHERE)
+      const instead = question(page).getByRole('button', { name: 'Ask about that address instead' })
+      await expect(instead).not.toHaveAttribute('aria-disabled', 'true')
+      await instead.click()
+      await expect(question(page).locator('[data-linked-host]')).toHaveText('raw.example')
+      await expect(question(page)).toContainText('The host of the linked address names this one instead, at this host:')
+      await expect(question(page).locator('[data-linked-says]')).toHaveCount(0)
+
+      // A refusal says its sentence in the question, which stays open with "Close", and nothing opens.
+      answer = { status: 502, body: { error: '…', code: 'not-reached' } }
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      await question(page).getByRole('button', { name: 'Download' }).click()
+      await expect(question(page).locator('[data-linked-says]')).toHaveText('The host could not be reached, or it did not send the whole diagram within 20 seconds.')
+      // The address that the host named was asked for as a kept copy first, as a press on a shape asks.
+      expect(sent).toEqual([
+        { address: ADDRESS, do: 'open' },
+        { address: ADDRESS, do: 'fetch' },
+        { address: ELSEWHERE, do: 'open' },
+        { address: ELSEWHERE, do: 'fetch' },
+      ])
+      await expect(question(page).locator('[data-linked-no]')).toHaveText('Close')
+      await question(page).locator('[data-linked-no]').click()
+      await expect(question(page)).toHaveCount(0)
+      await expect(page.locator(TAB)).toHaveCount(2)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      expect(errors).toEqual([])
+    } finally {
+      for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+    }
+  })
+
+  test(`${where}: a kept copy is checked for changes from the list of commands; the changed diagram opens in a new tab when it is taken, the copy before it comes back, and the same command then brings the updated one again`, async ({ page, request }, testInfo) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+    const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+    const changed = await make(request, `Payments changed ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+    const linked = 'https://diagrams.example/team/payments.arch3d.json'
+    try {
+      const documentOf = async (made: Made): Promise<unknown> => ((await (await request.get(`/api/diagrams/${made.id}`)).json()) as { document: unknown }).document
+      // The case answers the route itself, as the server does: a check answers what the host is said to have, an
+      // update makes the changed diagram the copy, and at each way back the two kept copies change places.
+      const kept = { name: payments.name, host: 'diagrams.example', fetched: new Date(Date.now() - 120_000).toISOString(), bytes: 2048, fetchedHere: true, changed: false, previous: false }
+      const copies = {
+        update: { card: { ...kept, name: changed.name, fetched: new Date().toISOString(), previous: true }, document: await documentOf(changed) },
+        previous: { card: { ...kept, previous: true }, document: await documentOf(payments) },
+      }
+      let hostHas: 'same' | 'changed' = 'same'
+      let inPlace: keyof typeof copies = 'previous'
+      const sent: string[] = []
+      await page.route('**/api/linked', async (route) => {
+        const asked = route.request().postDataJSON() as { address: string; do: 'check' | 'update' | 'previous' }
+        sent.push(asked.do)
+        if (asked.do !== 'check') inPlace = asked.do === 'previous' && inPlace === 'previous' ? 'update' : asked.do
+        const body = asked.do === 'check' ? { found: hostHas, card: { ...kept, changed: hostHas === 'changed' } } : copies[inPlace]
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ address: asked.address, host: 'diagrams.example', ...body }) })
+      })
+      const errors = await openApp(page, `doc=${home.id}&mode=2d${shell}`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      const id = await page.evaluate(
+        ([concept, address]) => {
+          const { useDoc } = window.__arch3d
+          const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id
+          useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
+            draft.nodes[shape].linkedDiagram = address
+          })
+          return shape
+        },
+        [CONCEPT, linked],
+      )
+
+      const [check, update, previous] = await Promise.all(COPY_COMMANDS.map((command) => titleOf(page, command)))
+
+      // With the shape selected, the command asks the host: no change, and nothing opens.
+      await select(page, id)
+      await runFromList(page, check)
+      await expect(page.getByText('No change at diagrams.example.').first()).toBeVisible()
+
+      // The host has another diagram now: the check says so and what takes it, and still opens nothing.
+      hostHas = 'changed'
+      await runFromList(page, check)
+      await expect(page.getByText(`Changed online. “${update}”, in the list of commands or in the shape's menu, opens it in a new tab.`).first()).toBeVisible()
+      await expect(page.locator(TAB)).toHaveCount(1)
+      expect(sent).toEqual(['check', 'check'])
+
+      // With an update known, "linked" typed whole leads with the check, which changes nothing: Enter takes no
+      // update that the typing did not ask for.
+      await page.keyboard.press('/')
+      await page.keyboard.type('linked')
+      await expect(lit(page)).toContainText(check)
+      await page.keyboard.press('Escape')
+      const picture = testInfo.outputPath('the-check.png')
+      await page.screenshot({ path: picture })
+      await testInfo.attach('a check that found a change', { path: picture, contentType: 'image/png' })
+
+      // The person takes it: the changed diagram is in front in a new tab, under an id of the page's own making.
+      await runFromList(page, update)
+      await expect.poll(() => onStage(page)).toBe(changed.name)
+      await expect(page.locator(TAB)).toHaveCount(2)
+      await expect(page.getByText(`Updated from diagrams.example. “${previous}” brings the copy before it back.`).first()).toBeVisible()
+      expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)).toMatch(/^linked\.d_[a-z0-9]{8}$/)
+
+      // From inside the new copy, with nothing selected, the way back: the copy before it, in a tab of its own.
+      await runFromList(page, previous)
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(page.locator(TAB)).toHaveCount(3)
+      await expect(page.getByText('Using the previous copy from diagrams.example again.').first()).toBeVisible()
+      expect(sent).toEqual(['check', 'check', 'update', 'previous'])
+
+      // The same command again: the list says that it brings the updated copy now, the two change places once
+      // more, and the app says which of them is in use.
+      await page.keyboard.press('/')
+      await page.keyboard.type(previous)
+      await expect(lit(page)).toContainText('The updated copy, which you stepped back from')
+      await page.keyboard.press('Enter')
+      await expect.poll(() => onStage(page)).toBe(changed.name)
+      await expect(page.locator(TAB)).toHaveCount(3)
+      await expect(page.getByText('Using the updated copy from diagrams.example again.').first()).toBeVisible()
+      expect(sent).toEqual(['check', 'check', 'update', 'previous', 'previous'])
+      expect(errors).toEqual([])
+    } finally {
+      for (const each of [home, payments, changed]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+    }
+  })
+}
+
+/** Gives the one Diagram shape of the open diagram a link, as a file or a program gives it one, and answers its id. */
+async function linkTheShape(page: Page, link: string): Promise<string> {
+  return page.evaluate(
+    ([concept, to]) => {
+      const { useDoc } = window.__arch3d
+      const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id
+      useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
+        draft.nodes[shape].linkedDiagram = to
+      })
+      return shape
+    },
+    [CONCEPT, link],
+  )
+}
+
+test('a copy that came with the folder under the address a host names opens with no second question, and is never called the person’s own download', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+  const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+  const first = 'https://first.example/team/payments.arch3d.json'
+  try {
+    // The case answers the route itself. The shape's own address sends on to another, and the folder came with
+    // a copy under that other address: the server answers it from the folder, says that it did not download it,
+    // and its small file names a time that is ahead of the clock.
+    const served = ((await (await request.get(`/api/diagrams/${payments.id}`)).json()) as { document: unknown }).document
+    const planted = { address: ELSEWHERE, host: 'raw.example', card: { name: payments.name, host: 'raw.example', fetched: new Date(Date.now() + 3_600_000).toISOString(), bytes: 2048, fetchedHere: false }, document: served }
+    const sent: Array<{ address: string; do: string }> = []
+    await page.route('**/api/linked', async (route) => {
+      const asked = route.request().postDataJSON() as { address: string; do: string }
+      sent.push(asked)
+      const next =
+        asked.address === ELSEWHERE
+          ? { status: 200, body: planted }
+          : asked.do === 'open'
+            ? { status: 404, body: { error: '…', code: 'no-copy' } }
+            : { status: 502, body: { error: '…', code: 'sends-on', to: ELSEWHERE } }
+      await route.fulfill({ status: next.status, contentType: 'application/json', body: JSON.stringify(next.body) })
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    const id = await linkTheShape(page, first)
+
+    await askByKey(page, id)
+    await question(page).locator('[data-takes-presses="true"]').waitFor()
+    await question(page).getByRole('button', { name: 'Download' }).click()
+    const instead = question(page).getByRole('button', { name: 'Ask about that address instead' })
+    await expect(instead).not.toHaveAttribute('aria-disabled', 'true')
+    await instead.click()
+
+    // The copy opens at once: no question says that a host is asked now, and no download is sent for that address.
+    await expect.poll(() => onStage(page)).toBe(payments.name)
+    await expect(question(page)).toHaveCount(0)
+    expect(sent).toEqual([
+      { address: first, do: 'open' },
+      { address: first, do: 'fetch' },
+      { address: ELSEWHERE, do: 'open' },
+    ])
+    await expect(page.getByText(`Kept in this workspace, not checked against the address, from raw.example: “${payments.name}”.`).first()).toBeVisible()
+    expect(await page.evaluate(() => window.localStorage.getItem('arch3d.linked.yes.v1'))).toBeNull()
+    expect(errors).toEqual([])
+  } finally {
+    for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+  }
+})
+
+test('a copy that lies in the workspace’s folder opens at once through the server’s own route: no question, no download, and the app says that it is not checked against the address', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the copy of this case is laid into its workspace.')
+  const { workspace } = (await (await request.get('/api/health')).json()) as { workspace?: string }
+  test.skip(workspace === undefined || !path.isAbsolute(workspace), 'The server does not say where its workspace lies.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+  const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+  const address = `https://diagrams.example/team/kept-${tag}.arch3d.json`
+  // The two files of a kept copy as the server writes them, both named by the SHA-256 of the address: the
+  // diagram, and the small file of its facts. This server did not download the copy: it finds it in its folder.
+  const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
+  const folder = path.join(workspace!, '.linked')
+  const named = path.join(folder, sha256(address))
+  const copy = JSON.stringify(((await (await request.get(`/api/diagrams/${payments.id}`)).json()) as { document: unknown }).document)
+  const facts = { version: 1, host: 'diagrams.example', fetched: new Date().toISOString(), bytes: Buffer.byteLength(copy), sha256: sha256(copy), written: sha256(copy) }
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(`${named}.json`, copy)
+  writeFileSync(`${named}.meta.json`, JSON.stringify(facts))
+  try {
+    // The server itself answers for the kept copy. Any other word that the page might send is answered here,
+    // so that nothing of this case can have the server ask a host.
+    const sent: string[] = []
+    await page.route('**/api/linked', async (route) => {
+      const asked = route.request().postDataJSON() as { do: string }
+      sent.push(asked.do)
+      if (asked.do === 'open') await route.continue()
+      else await route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: '…', code: 'not-reached' }) })
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    const id = await linkTheShape(page, address)
+    await select(page, id)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect.poll(() => onStage(page)).toBe(payments.name)
+    await expect(question(page)).toHaveCount(0)
+    await expect(page.locator(TAB)).toHaveCount(2)
+    expect(sent).toEqual(['open'])
+    expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)).toMatch(/^linked\.d_[a-z0-9]{8}$/)
+    await expect(page.getByText(`Kept in this workspace, not checked against the address, from diagrams.example: “${payments.name}”.`).first()).toBeVisible()
+    expect(errors).toEqual([])
+  } finally {
+    for (const file of [`${named}.json`, `${named}.meta.json`]) rmSync(file, { force: true })
+    for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+  }
+})
+
+test('a diagram of ten Diagram shapes with web addresses is opened, selected shape by shape and loaded again: nothing is asked about any of them', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(
+    request,
+    `Ten ${tag}`,
+    Array.from({ length: 10 }, (_, n) => ({ op: 'addShape', concept: CONCEPT, label: `Elsewhere ${n}` })),
+  )
+  try {
+    const asked: string[] = []
+    page.on('request', (each) => {
+      if (each.url().includes('/api/linked')) asked.push(each.postData() ?? '')
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    // Each shape is given an address of its own, as a program or a file gives it one.
+    const ids = await page.evaluate((concept) => {
+      const { useDoc } = window.__arch3d
+      const found = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).filter((node) => node.concept === concept).map((node) => node.id)
+      useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
+        found.forEach((id, n) => {
+          draft.nodes[id].linkedDiagram = `https://diagrams.example/team/${n}.arch3d.json`
+        })
+      })
+      return found
+    }, CONCEPT)
+    expect(ids).toHaveLength(10)
+    const hostsDrawn = async (): Promise<number> => (await drawn(page)).filter((text) => text.includes('diagrams.example')).length
+    await expect.poll(hostsDrawn).toBeGreaterThanOrEqual(10)
+    // A program selects each shape in turn, which draws its options beside the stage.
+    for (const id of ids) await select(page, id)
+    // The workspace's file has the links, so the page that is loaded again opens a diagram of ten such shapes.
+    const linkedInFile = async (): Promise<number> => {
+      const file = (await (await request.get(`/api/diagrams/${home.id}`)).json()) as { document: { nodes: Record<string, { linkedDiagram?: string }> } }
+      return Object.values(file.document.nodes).filter((node) => node.linkedDiagram?.startsWith('https://')).length
+    }
+    await expect.poll(linkedInFile).toBe(10)
+    await page.reload()
+    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+    await expect.poll(hostsDrawn).toBeGreaterThanOrEqual(10)
+    await page.waitForTimeout(1000)
+    expect(asked).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+  }
+})
+
+test('an update with nothing to take says what to choose first and is not offered again; a folder that cannot be written leaves the copy as it was', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+  try {
+    // The case answers the route itself, as the server answers once it has started again: the card of its last
+    // check says that a changed diagram waits and that an earlier copy is kept, and it has neither to give.
+    const card = { name: 'Payments', host: 'diagrams.example', fetched: new Date(Date.now() - 120_000).toISOString(), bytes: 2048, fetchedHere: false, changed: true, previous: true }
+    const refusal = (status: number, code: string, more: Record<string, unknown> = {}) => ({ status, body: { error: 'A sentence of the server.', code, ...more } })
+    let answers: Record<'check' | 'update' | 'previous', { status: number; body: unknown }> = {
+      check: { status: 200, body: { found: 'changed', card } },
+      update: refusal(404, 'no-next'),
+      previous: refusal(404, 'no-previous'),
+    }
+    const sent: string[] = []
+    await page.route('**/api/linked', async (route) => {
+      const asked = route.request().postDataJSON() as { do: 'check' | 'update' | 'previous' }
+      sent.push(asked.do)
+      const { status, body } = answers[asked.do]
+      await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    const id = await linkTheShape(page, 'https://diagrams.example/team/payments.arch3d.json')
+    const [check, update, previous] = await Promise.all(COPY_COMMANDS.map((command) => titleOf(page, command)))
+    const said = (sentence: string): Promise<void> => expect(page.getByText(sentence).first()).toBeVisible()
+    const offered = (): Promise<boolean[]> => Promise.all([canRun(page, COPY_COMMANDS[1]), canRun(page, COPY_COMMANDS[2])])
+    const takeIt = `“${update}”, in the list of commands or in the shape's menu, opens it in a new tab.`
+
+    await select(page, id)
+    await runFromList(page, check)
+    await said(`Changed online. ${takeIt}`)
+    expect(await offered()).toEqual([true, true])
+
+    // Nothing waits after all. The app says what to choose first, and neither is offered again until a card says so.
+    await runFromList(page, update)
+    await said(`No changed diagram waits to be taken: choose “${check}” first.`)
+    await runFromList(page, previous)
+    await said(`No earlier copy of this diagram is kept: one is kept each time you choose “${update}”.`)
+    expect(await offered()).toEqual([false, false])
+
+    // Inside the server's minute a check is answered from the last one. Then the folder cannot be written: each
+    // of the two says what was not done and that the copy is as it was, and both stay offered.
+    answers = { check: { status: 200, body: { found: 'changed', soon: true, card } }, update: refusal(507, 'cannot-keep'), previous: refusal(507, 'cannot-keep') }
+    await runFromList(page, check)
+    await said(`Checked a moment ago: changed online. ${takeIt}`)
+    await runFromList(page, update)
+    await said('The server could not write into the folder of linked diagrams in this workspace, so the changed diagram was not taken. Your copy is as it was.')
+    await runFromList(page, previous)
+    await said('The server could not write into the folder of linked diagrams in this workspace, so the earlier copy was not brought back. Your copy is as it was.')
+    expect(await offered()).toEqual([true, true])
+
+    // A file could not be put back where it was: the copy may lie under another name, and neither is offered.
+    answers = { ...answers, update: refusal(507, 'not-put-back') }
+    await runFromList(page, update)
+    await said('The folder “.linked” of the workspace could not be written, and not every file could be put back where it was. Nothing was removed: your copy is in that folder, whole, but it may lie under another name. docs/running.md says how to bring it back.')
+    expect(await offered()).toEqual([false, false])
+
+    // A copy that this server did not download is asked for whole, so a host that answers "not changed" is said as it answered.
+    answers = { ...answers, check: refusal(502, 'host-said', { status: 304 }) }
+    await runFromList(page, check)
+    await said('The host answered 304 and sent no diagram. The copy you have stays as it is.')
+    answers = { ...answers, check: refusal(507, 'cannot-keep') }
+    await runFromList(page, check)
+    await said('The server could not write into the folder of linked diagrams in this workspace, so nothing was kept or changed. The copy you have stays as it is.')
+
+    await expect(page.locator(TAB)).toHaveCount(1)
+    expect(sent).toEqual(['check', 'update', 'previous', 'check', 'update', 'previous', 'update', 'check', 'check'])
+    expect(errors).toEqual([])
+  } finally {
+    await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+  }
+})
+
+test('Escape says no to the question and keeps the shape selected: the key that asked asks again', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagram of this case is made in its workspace.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+  try {
+    // No copy is kept, so each going inside asks. The case answers the route itself, and nothing is downloaded.
+    const sent: string[] = []
+    await page.route('**/api/linked', async (route) => {
+      sent.push((route.request().postDataJSON() as { do: string }).do)
+      await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: '…', code: 'no-copy' }) })
+    })
+    const errors = await openApp(page, `doc=${home.id}&mode=2d`)
+    await expect.poll(() => onStage(page)).toBe(home.name)
+    const id = await linkTheShape(page, 'https://first.example/team/payments.arch3d.json')
+    const selected = (): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
+
+    await askByKey(page, id)
+    await page.keyboard.press('Escape')
+    await expect(question(page)).toHaveCount(0)
+    expect(await selected()).toEqual([id])
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(question(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(question(page)).toHaveCount(0)
+    expect(await selected()).toEqual([id])
+    expect(sent).toEqual(['open', 'open'])
+    expect(errors).toEqual([])
+  } finally {
+    await request.delete(`/api/diagrams/${home.id}`).catch(() => null)
+  }
+})

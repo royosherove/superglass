@@ -1,0 +1,236 @@
+import { isMark } from '../../model/formatMarks'
+import { cutTo, jsonOf, oneLine } from '../../model/line'
+import { NAME } from '../../name.mjs'
+import { describe, EXTENSION_LIMITS, isRecord } from '../format'
+
+/**
+ * A pack: a folder a person copies into `packs/` of their workspace (docs/api.md, "Packs"). Its one small
+ * file, `arch3d-pack.json`, says what the pack is called and which kinds of things it brings; the things
+ * themselves lie in the folder of their kind's name (`icons/*.svg`, `shapes/*.json`).
+ *
+ * - The file holds NO PATH AND NO ID: the folder's name is the pack's id, so no pack can take another's.
+ * - A pack is data, never code: a kind this app does not know is left and said, and the rest is taken.
+ * - What is read here is a stranger's text: every word of it is one line, cut to a bound, before it is said.
+ *
+ * Pure: the server reads a pack's folder with it (server/packs.ts), and so may whatever reads one later.
+ */
+
+/** The small file's name, in a pack's folder. */
+export const PACK_FILE = 'arch3d-pack.json'
+const PACK_FORMAT = 'arch3d-pack'
+const PACK_VERSION = 1
+
+/** What a folder with no small file says of itself: it is taken as a pack of icons under its folder's name. */
+export const NO_MANIFEST = `no ${PACK_FILE}: taken as a folder of icons`
+
+export const PACK_LIMITS = {
+  /** Packs read in one workspace. */
+  packs: 20,
+  /** Pictures one pack brings. */
+  icons: 2_000,
+  /** Shapes one pack brings: so many files of its shapes are read. */
+  shapes: 200,
+  /** Names of one folder that are looked at at all: past them a folder is not read on, so that a question has an end whatever a folder holds. */
+  names: 10_000,
+  /** Characters of a picture's name (its file's, without ".svg") and of a pack's folder's. */
+  fileName: 80,
+  /** Bytes of one picture. */
+  svgBytes: 200_000,
+  /** Bytes of one shape's file. */
+  shapeBytes: 8_000,
+  /** Bytes of one pack's pictures in all. */
+  packBytes: 16 * 1024 * 1024,
+  /** Bytes of the small file. */
+  manifestBytes: 20_000,
+  /** Pictures handed by one request. */
+  asked: 24,
+  /** A pack's own name: one line. */
+  name: 40,
+  /** Its release: a word such as "1.0.0". */
+  release: 20,
+  /** Characters of one sentence a pack's row says: a longer one is cut there, and says so. */
+  sentence: 1_000,
+} as const
+
+/** What a pack may bring, with the contract of each kind that this app reads: one row a kind. */
+const BRINGS = { icons: 1, shapes: 1, iconSet: 1 } as const
+export type PackKind = keyof typeof BRINGS
+
+/**
+ * The kinds read of a pack that a person copied into a workspace. Which kinds are read of a pack is its reader's
+ * to say, by the road the pack came by, and never the pack's own: a kind the reader does not hand is left, as
+ * one this app does not know.
+ */
+export const COPIED_KINDS: readonly PackKind[] = ['icons']
+
+/**
+ * The kinds the server reads of a pack in a workspace: what it lists, and hands to the page as text. The loader
+ * (src/packs/take.ts) takes a kind of a copied pack once the app lays it where it belongs.
+ */
+export const SERVED_KINDS: readonly PackKind[] = ['icons', 'shapes']
+
+function isPackKind(kind: string, kinds: readonly PackKind[]): kind is PackKind {
+  return kinds.some((known) => known === kind)
+}
+
+/** What a pack says of itself, as far as this app takes it. */
+export interface PackSaid {
+  /** Its own name; empty where it gives none, and its folder's name stands. */
+  name: string
+  /** One sentence. */
+  about: string
+  release: string
+  /** The kinds it brings that this app takes. */
+  brings: PackKind[]
+  /** What of it was left, and why: a sentence each. */
+  left: string[]
+}
+
+export type ManifestRead = { ok: true; said: PackSaid } | { ok: false; faults: string[] }
+
+/** The name a pack goes by: its own, or its folder's where it gives none; one line of `PACK_LIMITS.name` characters either way. */
+export function nameOf(said: Pick<PackSaid, 'name'>, id: string): string {
+  return said.name || cutTo(seenLine(id), PACK_LIMITS.name)
+}
+
+/** One pack, as `GET /api/packs` answers it. */
+export interface PackRow {
+  /** Its folder's name. */
+  id: string
+  name: string
+  about: string
+  release: string
+  /** Where it came from; null for a pack that was copied by hand. */
+  from: null
+  /** Moves when a file of the pack changes. */
+  mark: string
+  /** The names of its pictures: `GET /api/packs/<id>/icons?name=` hands their text. */
+  icons: string[]
+  /** The ids of its shapes, each read and taken by the app's reader of a shape's file: `GET /api/packs/<id>/shapes?name=` hands their text. */
+  shapes: string[]
+  /** What was left, and why. */
+  left: string[]
+  /** Why nothing of it was taken: a pack with a fault brings nothing. */
+  faults: string[]
+}
+
+export interface PackListing {
+  /** The full path of the folder a pack is copied into. */
+  folder: string
+  packs: PackRow[]
+  /** What of the folder itself is no pack, a sentence each: pictures that lie loose in it, names past the bound. */
+  left: string[]
+  /** Why no pack is read, ending with what to do: the folder is a link or a file, or cannot be listed. Null where it is read, or is not there. */
+  unread: string | null
+}
+
+export interface PackIcons {
+  icons: { name: string; svg: string }[]
+}
+
+export interface PackShapes {
+  /**
+   * Each shape asked for that the pack brings: the text of its file `shapes/<id>.json`, and whether it has a
+   * picture of its own, `shapes/<id>.svg`. A picture's text is handed only to a request that asks for it
+   * (`svg=1`): `svg` is then that text, or null where the file cannot be read. To any other request a shape with
+   * a picture says no `svg`. A shape with no picture says null either way.
+   */
+  shapes: { id: string; text: string; picture: boolean; svg?: string | null }[]
+}
+
+const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release', 'brings']
+
+function bringsLike(kinds: readonly PackKind[]): string {
+  return `{ ${kinds.map((kind) => `"${kind}": { "contract": ${BRINGS[kind]} }`).join(', ')} }`
+}
+
+function looksLike(kinds: readonly PackKind[]): string {
+  return `It looks like { "format": "${PACK_FORMAT}", "version": ${PACK_VERSION}, "name": "Hello pack", "brings": ${bringsLike(kinds)} }.`
+}
+
+function refused(fault: string): ManifestRead {
+  return { ok: false, faults: [fault] }
+}
+
+/** Rows the server's list of packs has at the most: the packs that are read, and as many again that say why they are not. */
+export const PACK_ROWS_MOST = 2 * PACK_LIMITS.packs
+
+/**
+ * The letters of a line that nobody sees: the second set of control characters, the soft hyphen, the zero-width
+ * space and non-joiner, the line and paragraph separators, the word joiner and the byte order mark. Not the
+ * zero-width joiner (U+200D): it makes one sign of several in a person's own text.
+ */
+const UNSEEN = /[\u0080-\u009f\u00ad\u200b\u200c\u2028\u2029\u2060\ufeff]/g
+
+/** A text of a pack as one line of what a person sees: no name looks empty, or like another, by letters that do not show. */
+export function seenLine(text: string): string {
+  return oneLine(text.replace(UNSEEN, ''))
+}
+
+/** A text a file gives under `key`, as one line of `most` characters; empty where it gives none. */
+export function lineOf(raw: Record<string, unknown>, key: string, most: number, faults: string[]): string {
+  const value = raw[key]
+  if (value === undefined) return ''
+  if (typeof value !== 'string') {
+    faults.push(`"${key}" must be a text; it is ${describe(value)}.`)
+    return ''
+  }
+  return cutTo(seenLine(value), most).trim()
+}
+
+/** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
+function bringsOf(raw: unknown, kinds: readonly PackKind[], faults: string[], left: string[]): PackKind[] {
+  if (!isRecord(raw)) {
+    faults.push(`"brings" must say what the pack brings, like "brings": ${bringsLike(kinds)}; it is ${describe(raw)}.`)
+    return []
+  }
+  const taken: PackKind[] = []
+  for (const [kind, said] of Object.entries(raw)) {
+    if (kind === 'views') {
+      left.push(`This pack also brings a view. ${NAME.display} takes no view from a pack yet: nothing of a pack is run as code.`)
+      continue
+    }
+    if (!isPackKind(kind, kinds)) {
+      left.push(`This pack brings ${describe(kind)}, which this ${NAME.display} does not know: it was left. Update ${NAME.display} to take it.`)
+      continue
+    }
+    const contract = isRecord(said) ? said.contract : undefined
+    if (typeof contract !== 'number' || !Number.isInteger(contract) || contract < 1) {
+      faults.push(`"brings.${kind}" must name the contract its files were written for, like { "contract": ${BRINGS[kind]} }; it is ${describe(said)}.`)
+    } else if (contract > BRINGS[kind]) {
+      left.push(`The ${kind} of this pack were written for contract ${contract}; this app reads contract ${BRINGS[kind]} of a pack's ${kind}: they were left. Update ${NAME.display} to take them.`)
+    } else taken.push(kind)
+  }
+  return taken
+}
+
+/**
+ * Reads the text of a pack's small file, taking the `kinds` its caller reads. A file with a fault says each in a
+ * sentence, and its pack brings nothing.
+ */
+export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_KINDS): ManifestRead {
+  let raw: unknown
+  try {
+    raw = jsonOf(text)
+  } catch {
+    return refused(`${PACK_FILE} is not JSON, so nothing of this pack was read. ${looksLike(kinds)}`)
+  }
+  if (!isRecord(raw)) return refused(`${PACK_FILE} must be one JSON object; it is ${describe(raw)}. ${looksLike(kinds)}`)
+  if (!isMark('pack', raw.format)) return refused(`This is not a pack's file: "format" must be "${PACK_FORMAT}"; it is ${describe(raw.format)}.`)
+  const version = raw.version
+  if (typeof version === 'number' && Number.isInteger(version) && version > PACK_VERSION) {
+    return refused(`This pack is version ${version} of ${PACK_FILE}; this app reads version ${PACK_VERSION}. Update ${NAME.display} to take it.`)
+  }
+
+  const faults: string[] = []
+  const left: string[] = []
+  if (version !== PACK_VERSION) faults.push(`"version" must be ${PACK_VERSION}; it is ${describe(version)}.`)
+  const name = lineOf(raw, 'name', PACK_LIMITS.name, faults)
+  const about = lineOf(raw, 'about', EXTENSION_LIMITS.about, faults)
+  const release = lineOf(raw, 'release', PACK_LIMITS.release, faults)
+  const brings = bringsOf(raw.brings, kinds, faults, left)
+  for (const key of Object.keys(raw)) {
+    if (!SAID.includes(key)) left.push(`Ignored the unknown property ${describe(key)}.`)
+  }
+  return faults.length > 0 ? { ok: false, faults } : { ok: true, said: { name, about, release, brings, left } }
+}

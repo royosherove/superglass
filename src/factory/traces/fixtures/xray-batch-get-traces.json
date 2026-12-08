@@ -1,0 +1,20 @@
+{
+  "Traces": [
+    {
+      "Id": "1-6b01a458-1a46e6a68c37e8f969bab5d6",
+      "Duration": 42.5,
+      "LimitExceeded": false,
+      "Segments": [
+        {
+          "Id": "3a4e1429d8328e4a",
+          "Document": "{\"id\":\"3a4e1429d8328e4a\",\"name\":\"support-agent\",\"start_time\":1795269720,\"end_time\":1795269762.5,\"trace_id\":\"1-6b01a458-1a46e6a68c37e8f969bab5d6\",\"annotations\":{\"session\":\"conv-1041\"},\"subsegments\":[{\"id\":\"492d256eb22bde36\",\"name\":\"Bedrock Runtime\",\"start_time\":1795269720.4,\"end_time\":1795269726.9,\"namespace\":\"aws\",\"aws\":{\"operation\":\"Converse\",\"region\":\"eu-west-1\",\"request_id\":\"ba3aaa326538b3d5db029de8609bcbe7\"},\"http\":{\"response\":{\"status\":200}}},{\"id\":\"7c569b7720549a34\",\"name\":\"search_orders\",\"start_time\":1795269727,\"end_time\":1795269729.3,\"subsegments\":[{\"id\":\"26fe5fea4f2f9226\",\"name\":\"DynamoDB\",\"start_time\":1795269727.2,\"end_time\":1795269729.1,\"namespace\":\"aws\",\"aws\":{\"operation\":\"Query\",\"region\":\"eu-west-1\",\"table_name\":\"orders\",\"request_id\":\"c4753eef6a9a42a9ef230da98d2c74f5\"},\"http\":{\"response\":{\"status\":200}}}]},{\"id\":\"5fa45cfef130dfbd\",\"name\":\"Bedrock Runtime\",\"start_time\":1795269729.4,\"end_time\":1795269738.1,\"namespace\":\"aws\",\"aws\":{\"operation\":\"Converse\",\"region\":\"eu-west-1\",\"request_id\":\"b409b4619b97fa4fc2c5e1d0a1b46c9b\"},\"http\":{\"response\":{\"status\":200}}},{\"id\":\"dca287fdb1bbd7bd\",\"name\":\"send_reply\",\"start_time\":1795269738.2,\"end_time\":1795269739,\"subsegments\":[{\"id\":\"807ad75520d8bbe5\",\"name\":\"Lambda\",\"start_time\":1795269738.3,\"end_time\":1795269738.9,\"namespace\":\"aws\",\"aws\":{\"operation\":\"Invoke\",\"region\":\"eu-west-1\",\"function_name\":\"send-reply\",\"request_id\":\"36fc0ad2f552a0eb4af93e255b8cee3a\"},\"http\":{\"response\":{\"status\":200}}}]},{\"id\":\"316a00c150721a40\",\"name\":\"Bedrock Runtime\",\"start_time\":1795269739.1,\"end_time\":1795269762.3,\"namespace\":\"aws\",\"aws\":{\"operation\":\"Converse\",\"region\":\"eu-west-1\",\"request_id\":\"e97f31a6f62c105439de7e0d5331eca7\"},\"http\":{\"response\":{\"status\":200}}}]}"
+        },
+        {
+          "Id": "f3ff6a1849d7c865",
+          "Document": "{\"id\":\"f3ff6a1849d7c865\",\"name\":\"send-reply\",\"start_time\":1795269738.35,\"end_time\":1795269738.85,\"trace_id\":\"1-6b01a458-1a46e6a68c37e8f969bab5d6\",\"parent_id\":\"807ad75520d8bbe5\",\"origin\":\"AWS::Lambda::Function\",\"aws\":{\"account_id\":\"123456789012\",\"request_id\":\"48ea98ead9bde1df660f1aa7ce26a058\"}}"
+        }
+      ]
+    }
+  ],
+  "UnprocessedTraceIds": []
+}

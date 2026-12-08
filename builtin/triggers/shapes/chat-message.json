@@ -1,0 +1,12 @@
+{
+  "name": "Chat message",
+  "hint": "Someone asks in a channel or mentions the agent",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "mention",
+  "run": { "makes": "request" },
+  "order": 520
+}

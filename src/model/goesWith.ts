@@ -1,0 +1,227 @@
+import { conceptById, runsLike } from './defaults'
+import type { ConceptGroup } from './defaults'
+import { CONCEPT_DEFAULTS, resolveNodeFactory } from './factory'
+import { hasAlready } from './hasAlready'
+import type { Has } from './hasAlready'
+import { neighboursOf } from './neighbours'
+import type { Made } from './shapeWords'
+import type { DiagramContent, LinkRole, NodeItem } from './types'
+
+/**
+ * What usually goes with a shape: the ONE table of the offers beside a new shape and of the menu
+ * "Add what goes with this shape…". The items that are commonly attached to a shape of its kind,
+ * such as a memory or a sandbox, are offered next to it where it has none close by, and so is what
+ * commonly starts an agent. Pure: the window draws the offers and makes the shapes (src/ui/suggest).
+ */
+
+/** How the new item is joined: a connector from the shape to it, one from it into the shape, or a zone round the shape and no connector. */
+export type Way = 'out' | 'in' | 'round'
+
+/** Shapes by what they run as: whole families but the concepts named `apart`, and beside them single concepts by id. */
+export interface RunsAs {
+  families: readonly ConceptGroup[]
+  concepts: readonly string[]
+  apart: readonly string[]
+}
+
+interface RowBase {
+  /** What the shape in hand must run as for the row to be its own; a zone is never a host. */
+  host: RunsAs
+  /** The row's own name in the table. */
+  id: string
+  /** The offer's word. */
+  says: string
+  way: Way
+  /** What a run must read the connector as. NEVER STORED on a connector: the model's rules read it so, and the test of this table holds that they do. */
+  reads: Exclude<LinkRole, 'link'> | null
+  /** True for a row that stands beside the shape; the others are in the menu alone. */
+  first: boolean
+}
+
+/** A row that makes one item. */
+export interface ItemRow extends RowBase {
+  /** The concept the new shape is made as. */
+  concept: string
+  /** What counts as having the item beside the concept itself. */
+  countsToo: RunsAs
+}
+
+/** A row that opens a list of concepts to choose one from. */
+export interface ListRow extends RowBase {
+  opens: readonly string[]
+  /** The concept whose picture stands for the whole list. */
+  picture: string
+}
+
+export type Row = ItemRow | ListRow
+
+/**
+ * What commonly starts an agent, ONE list: the five of Build's fix "Add a trigger in front of …" in its order
+ * (src/factory/advice/fixes.ts), then what starts work in a software factory, then the rest of the library's
+ * triggers. Each is a source of work; each is said by its concept's label.
+ */
+export const COMMON_TRIGGERS: readonly string[] = [
+  'chat-message',
+  'new-ticket',
+  'schedule',
+  'webhook',
+  'alarm',
+  'pr-event',
+  'code-push',
+  'failed-build',
+  'monitor',
+  'event-message',
+  'incoming-email',
+  'file-change',
+  'api-call',
+  'manual-run',
+  'agent-handoff',
+]
+
+const NOTHING_MORE: RunsAs = { families: [], concepts: [], apart: [] }
+
+/**
+ * "AI agent", every harness, AWS's agents through what each runs as, and a workflow's agent step. "Custom agent"
+ * apart: it is drawn with the Extensions, and the model's rules read a connector INTO an extension as a call, so
+ * a trigger in front of it would start nothing.
+ */
+const AGENT: RunsAs = { families: ['Agents', 'Harnesses'], concepts: ['agent-step'], apart: ['custom-agent'] }
+
+/** A row of an agent that makes one item. In the examples 27 shapes run as agents: the counts are of those. */
+function forAgent(id: string, says: string, concept: string, way: Way, reads: RowBase['reads'], first: boolean, countsToo: Partial<RunsAs> = {}): ItemRow {
+  return { host: AGENT, id, says, concept, way, reads, first, countsToo: { ...NOTHING_MORE, ...countsToo } }
+}
+
+/** Every row, in the order the offers and the menu show them. */
+export const GOES_WITH: readonly Row[] = [
+  // The owner's own first two words.
+  forAgent('memory', 'Memory', 'long-term-memory', 'out', 'call', true, { concepts: ['short-term-memory'] }),
+  forAgent('sandbox', 'Sandbox', 'sandbox', 'round', null, true, { concepts: ['agent-runtime'] }),
+  { host: AGENT, id: 'trigger', says: 'Trigger', opens: COMMON_TRIGGERS, picture: 'trigger', way: 'in', reads: 'flow', first: true },
+  // 10 of 27 agents call a gateway or a model (`llm-gateway` 7, `bedrock` 2): any of them counts.
+  forAgent('model', 'Model', 'model', 'out', 'call', true, { families: ['Models'] }),
+  forAgent('tools', 'Tools', 'mcp-server', 'out', 'call', true, { concepts: ['tool-gateway'] }),
+  forAgent('knowledge', 'Knowledge base', 'rag-db', 'out', 'call', false),
+  // 9 of 27 agents use a computer.
+  forAgent('computer', 'Computer', 'computer', 'out', 'uses', false),
+  forAgent('skill', 'Skill', 'skill', 'out', 'call', false),
+  forAgent('traces', 'Traces', 'traces', 'out', 'call', false),
+  // 8 of 27 agents ask a person or a channel.
+  forAgent('person', 'Person to ask', 'inbox', 'out', 'call', false),
+]
+
+/** The concept a shape runs like; undefined for a shape that was made from none. */
+function likeOf(node: Made): string | undefined {
+  return node.concept === undefined ? undefined : runsLike(node.concept)
+}
+
+/**
+ * The family a shape runs as: its concept's own word where it has one ("AI agent" is drawn with Flow and runs
+ * as an agent), else its concept's group; an AWS shape by what it is like. Undefined for a shape with no
+ * concept: the table knows nothing that goes with a plain box.
+ */
+export function runsAs(node: Made): string | undefined {
+  const like = likeOf(node)
+  if (like === undefined) return undefined
+  // A concept's id may be any word: the table's own rows alone are asked.
+  const row = Object.hasOwn(CONCEPT_DEFAULTS, like) ? CONCEPT_DEFAULTS[like] : undefined
+  return row?.as ?? conceptById(like)?.group
+}
+
+/** True for a shape that is one of `set`. */
+function isOneOf(set: RunsAs, node: Made): boolean {
+  const like = likeOf(node)
+  if (like === undefined) return false
+  if (set.concepts.includes(like)) return true
+  const family = runsAs(node)
+  return !set.apart.includes(like) && set.families.some((one) => one === family)
+}
+
+/** True for a shape that counts as a row's item: it runs like the row's concept, or as one of `countsToo`. */
+function countsFor(row: ItemRow, node: NodeItem): boolean {
+  return likeOf(node) === row.concept || isOneOf(row.countsToo, node)
+}
+
+/** Why a trigger cannot be added: the shape that leads into the host, and whether it is that trigger itself or a shape that nothing starts. */
+export interface LedInto {
+  shape: NodeItem
+  by: 'same' | 'noWayIn'
+}
+
+/** One concept of a row's list, with why it cannot be chosen now; null while it can. */
+export interface Choice {
+  concept: string
+  /** What the menu calls it, which is the new shape's name too. */
+  says: string
+  has: LedInto | null
+}
+
+/** A row that makes one item, with the shape that counts as the item already and how; null while the shape has none. */
+export interface ItemOffer {
+  row: ItemRow
+  has: Has | null
+}
+
+/** A row that opens a list, with each of its choices. */
+export interface ListOffer {
+  row: ListRow
+  /** True while nothing hands work into the shape: the offer stands beside it only then. */
+  wanted: boolean
+  choices: readonly Choice[]
+}
+
+export type Offer = ItemOffer | ListOffer
+
+/** True for an offer that opens a list. */
+export function opensList(offer: Offer): offer is ListOffer {
+  return 'choices' in offer
+}
+
+/** The shapes that hand work into a shape, in the document's order. */
+function handingIn(content: DiagramContent, node: NodeItem): NodeItem[] {
+  return neighboursOf(content, node.id)
+    .filter((neighbour) => neighbour.end === 'target' && neighbour.says.role === 'flow')
+    .map((neighbour) => neighbour.other)
+}
+
+/** True for a shape that starts no work and that no connector leads into: work never arrives there. */
+function nothingStartsIt(content: DiagramContent, node: NodeItem): boolean {
+  if (resolveNodeFactory(content, node).role === 'source') return false
+  return !Object.values(content.edges).some((edge) => edge.target.nodeId === node.id)
+}
+
+/**
+ * A row's list for a shape. A trigger is greyed where the same concept leads into the shape already, and where a
+ * shape that nothing starts hands work into it: with a trigger added the work would start at the trigger and
+ * that shape would be left with no way in.
+ */
+function listOffer(content: DiagramContent, node: NodeItem, row: ListRow): ListOffer {
+  const leading = handingIn(content, node)
+  const stranded = leading.find((other) => nothingStartsIt(content, other))
+  const choices = row.opens.map((concept): Choice => {
+    const same = leading.find((other) => likeOf(other) === concept)
+    const has: LedInto | null = same ? { shape: same, by: 'same' } : stranded ? { shape: stranded, by: 'noWayIn' } : null
+    return { concept, says: conceptById(concept)?.label ?? concept, has }
+  })
+  return { row, wanted: leading.length === 0, choices }
+}
+
+/**
+ * The rows of what a kind of shape runs as, in the table's order, before any drawing is asked: what a button
+ * that adds the shape can say of it. Empty for a zone, for a kind with no concept and for one the table has no
+ * row for.
+ */
+export function goesWithKind(made: Made): readonly Row[] {
+  if (made.kind === 'zone') return []
+  return GOES_WITH.filter((row) => isOneOf(row.host, made))
+}
+
+/**
+ * What goes with a shape: the rows of its kind (`goesWithKind`), each with whether the shape has the item
+ * already (./hasAlready.ts).
+ */
+export function offersFor(content: DiagramContent, node: NodeItem): Offer[] {
+  return goesWithKind(node).map((row) =>
+    'opens' in row ? listOffer(content, node, row) : { row, has: hasAlready(content, node, (other) => countsFor(row, other)) },
+  )
+}

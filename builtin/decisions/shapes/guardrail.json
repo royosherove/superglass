@@ -1,0 +1,11 @@
+{
+  "name": "Guardrail",
+  "hint": "Stops unsafe or off-policy input and output",
+  "group": "Decisions",
+  "kind": "hexagon",
+  "style": { "fill": "#ff6b63" },
+  "sim": { "delay": 0.1 },
+  "words": "safety policy filter moderation",
+  "run": { "outcomes": { "allowed": 0.98, "denied": 0.02 }, "catches": 0.2 },
+  "order": 1050
+}

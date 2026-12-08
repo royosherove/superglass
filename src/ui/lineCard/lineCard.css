@@ -1,0 +1,21 @@
+/*
+ * What a connector says on its card (./LineSays.tsx): one line for each thing, in the card's letters, under the
+ * card's name. Each line is a sentence of the card (`.whatis__sentence` of src/ui/whatIs/whatIs.css: three
+ * lines at the most on the card that comes to a pointer).
+ */
+.line-says {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+}
+
+/* What only the tags say is the quiet line: the stage shows it already. */
+.line-says > [data-line='tags'] {
+  color: var(--text-muted);
+}
+
+/* In the card that is open nothing is cut: a person asked for it to read it whole. */
+.whatis-open__card > .line-says > .whatis__sentence {
+  display: block;
+  overflow: visible;
+}

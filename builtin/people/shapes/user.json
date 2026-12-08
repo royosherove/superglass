@@ -1,0 +1,11 @@
+{
+  "name": "User",
+  "hint": "Someone using the system",
+  "group": "People",
+  "kind": "actor",
+  "style": { "fill": "#ff9a3d" },
+  "sim": { "role": "source" },
+  "words": "actor customer role",
+  "run": { "role": "source", "every": 3600, "makes": "request" },
+  "order": 280
+}

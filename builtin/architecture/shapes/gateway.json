@@ -1,0 +1,9 @@
+{
+  "name": "API gateway",
+  "hint": "The front door for requests",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#1fc8b8" },
+  "words": "ingress proxy load balancer router edge",
+  "order": 2040
+}

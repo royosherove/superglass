@@ -1,0 +1,12 @@
+{
+  "name": "Folder",
+  "hint": "A directory in the shared filesystem: definitions, extensions, uploads, hand-off folders",
+  "group": "Context",
+  "kind": "box",
+  "glyph": "folder",
+  "style": { "fill": "#ffe58a" },
+  "size": { "width": 130, "depth": 70, "height": 30 },
+  "words": "dir path",
+  "run": { "takes": 0.05 },
+  "order": 1190
+}

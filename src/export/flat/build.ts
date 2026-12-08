@@ -1,0 +1,567 @@
+import { artFit, buildRelief, paintedArtwork } from '../../art'
+import type { Artwork } from '../../art'
+import { drawnHere } from '../../art/drawn'
+import type { Hears } from '../../art/drawn'
+import { bodyPicture } from './solid'
+import { nodeFootprint, pointInOutline } from '../../geometry/outline'
+import { getRoutes } from '../../geometry/routing'
+import type { RoutedEdge } from '../../geometry/routeTypes'
+import { zoneWallStrength } from '../../geometry/zoneWall'
+import { inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveStroke, resolveTextColor, toHex } from '../../model/colors'
+import { KINDS, nodeLabelPlacement } from '../../model/defaults'
+import type { LabelPlacement } from '../../model/defaults'
+import { subDiagramsOf } from '../../model/diagrams'
+import { halfShownEdges } from '../../model/halfShown'
+import { unrotateLocal } from '../../model/geometry'
+import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
+import { artFaceSpot, captionBlock, footprintSouth } from '../../scene/nodes/labelLayout'
+import { lineHeightOf } from '../../scene/nodes/textFit'
+import { measureMono, monoWords } from '../monoWords'
+import { blockWidth, fitText, LINE_HEIGHT, measureText, tidyLabel, wrapText } from '../text'
+import {
+  barFacings,
+  distanceToPolyline,
+  headSize,
+  leaveShape,
+  planPolyline,
+  pointAlong,
+  polylineLength,
+  simplifyPolyline,
+} from './connectors'
+import { resolvePageBackground, shownDiagramName } from './deck'
+import type { PageBackground } from './deck'
+import { fadingFrom } from './halfShown'
+import { loopSign, signBox } from './loopSign'
+import { growBox, pathBox, rotatePoint, unionBox } from './path'
+import type { Box, Pt } from './path'
+import { pictureBox, pictureSize } from './pictureSize'
+import { soundEdge, soundNode } from './sound'
+import { insideMark, labelBox, symbolParts, symbolSilhouette, WALL_ROLE } from './symbols'
+import type { LabelBox, Tone } from './symbols'
+import type { FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape } from './types'
+import { xmlSafe } from './xml'
+
+export interface FlatOptions {
+  /**
+   * Layers to draw, always in stack order, bottom to top. Default: the visible layers, with the connectors that
+   * fade toward a hidden one. Layers asked for here are drawn alone: nothing fades toward the others.
+   */
+  layerIds?: readonly ID[]
+  /**
+   * Show only (`useUI`'s `shownNodeIds`): the shapes to draw, with the connectors whose two ends are both
+   * among them. Null, absent or empty: every shape. The page is framed on what is drawn.
+   */
+  shownNodeIds?: readonly ID[] | null
+  /**
+   * Page colour (see `PageBackground`); null or `'transparent'` for no page. Default: the document's
+   * background. `'auto'` colours are resolved against it, and against white when it is transparent.
+   */
+  background?: PageBackground
+  /** Space around the drawing, in diagram units. Default 40. */
+  padding?: number
+  /**
+   * The pictures of the 3D models that the page has in hand, by their keys (`solidPictures` and `modelPictures`
+   * of ./solid.ts). A model whose picture is not among them is drawn as its base, with its name.
+   */
+  modelPictures?: ReadonlyMap<string, string | null>
+  /**
+   * Who is told of a picture that the drawing leaves out because a room of this page gave it up (src/art/drawn.ts):
+   * the hearer of whoever makes the drawing's text. Default: whoever makes an export now, as an export's drawer asks.
+   */
+  tell?: Hears
+}
+
+export const DEFAULT_PADDING = 40
+
+/**
+ * Size and style of connector labels (the document has no setting for them): the stage's own
+ * (`EDGE_LABEL` in scene/edges/look.ts), so a label is as large in an export as it is in the app.
+ */
+const EDGE_LABEL = { fontSize: 13, maxWidth: 180, padX: 4, padY: 1.5, radius: 3, plateOpacity: 0.9 }
+
+/** A path shorter than this, seen from above, has nothing to draw (a riser between two stacked shapes). */
+const MIN_VISIBLE_LENGTH = 1
+
+/** Chip colour for a layer whose own colour is unusable. */
+const FALLBACK_LAYER_COLOR: Color = '#8a94a6'
+
+/** Used when nothing is drawn, so every export still has a sensible, non-empty page. */
+const EMPTY_BOX: Box = { minX: -160, minY: -90, maxX: 160, maxY: 90 }
+
+function toneColor(tone: Tone, fill: Color): Color | null {
+  if (tone === 'none') return null
+  if (tone === 'light') return luminance(fill) > 0.75 ? mix(fill, '#000000', 0.07) : mix(fill, '#ffffff', 0.24)
+  if (tone === 'dark') return luminance(fill) < 0.05 ? mix(fill, '#ffffff', 0.28) : mix(fill, '#000000', 0.2)
+  return fill
+}
+
+/** The label as it will be drawn: without stray blank lines or characters no output format can carry. */
+function cleanLabel(label: string): string {
+  return tidyLabel(xmlSafe(label))
+}
+
+/** A short single-line name for an element: its label on one line, else what it is. */
+function displayName(label: string, fallback: string): string {
+  const name = cleanLabel(label).replace(/\s+/g, ' ').trim() || fallback
+  return name.length > 60 ? `${name.slice(0, 59)}…` : name
+}
+
+function labelBlock(label: FlatLabel): Box {
+  const left = label.align === 'middle' ? label.x - label.width / 2 : label.x
+  const top = label.valign === 'middle' ? label.y - label.height / 2 : label.y
+  const padX = label.plate?.padX ?? 0
+  const padY = label.plate?.padY ?? 0
+  return { minX: left - padX, minY: top - padY, maxX: left + label.width + padX, maxY: top + label.height + padY }
+}
+
+/** Where a shape's name goes: the shape's own placement, except that free text is its own label wherever that says. */
+function placementOf(node: NodeItem): LabelPlacement {
+  return node.kind === 'text' ? 'face' : nodeLabelPlacement(node)
+}
+
+/**
+ * Room for a shape's name. The stage decides it (scene/nodes/labelLayout.ts), so that an export puts every
+ * name where the app shows it: a name on the face of artwork lies on the middle of the artwork's body, which
+ * need not be the middle of the shape.
+ */
+function nameBox(node: NodeItem, placement: LabelPlacement, art: Artwork | null): LabelBox {
+  const { width, depth } = node.size
+  if (placement === 'face' && art) {
+    const spot = artFaceSpot(buildRelief(art, node.size, node.style.fill), node.size, node.style.fontSize)
+    return { x: spot.x, y: spot.z, width: spot.maxWidth, height: spot.maxHeight, align: 'middle', valign: 'middle' }
+  }
+  return labelBox(node.kind, width, depth, node.style.fontSize, placement)
+}
+
+/** Words in the monospace font are placed as one block and begin at its left edge, as on the stage. */
+function fromTheLeft(box: LabelBox, width: number): Pick<FlatLabel, 'x' | 'align' | 'font'> {
+  return { x: box.align === 'middle' ? box.x - width / 2 : box.x, align: 'start', font: 'mono' }
+}
+
+function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null): FlatLabel | null {
+  const mono = monoWords(node)
+  const text = mono ?? cleanLabel(node.label)
+  if (!text) return null
+  const bold = node.style.bold
+  // The monospace font has no slanted cut: such words stand upright, as on the stage.
+  const italic = mono === null && node.style.italic
+  const measure = mono === null ? measureText : measureMono
+  const placement = placementOf(node)
+  const box = nameBox(node, placement, art)
+  // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size.
+  const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure })
+  const lineHeight = fontSize * lineHeightOf(text, mono === null ? undefined : 'mono')
+  let y = box.y
+  let width = blockWidth(lines, fontSize, bold, italic, measure)
+  let height = lines.length * lineHeight
+  // A name under its shape takes the room the stage gives it: it starts where the stage starts it, and is
+  // never given less room than the stage's own measure of it.
+  const caption = placement === 'below' ? captionBlock(node) : null
+  if (caption) {
+    y = footprintSouth(node) + caption.gap
+    width = Math.max(width, caption.width)
+    height = Math.max(height, caption.depth)
+  }
+  return {
+    text,
+    lines,
+    x: box.x,
+    y,
+    align: box.align,
+    ...(mono !== null && fromTheLeft(box, width)),
+    valign: box.valign,
+    maxWidth: box.width,
+    fontSize,
+    ...(fontSize < node.style.fontSize - 1e-6 ? { shrunk: true as const } : {}),
+    lineHeight,
+    bold,
+    italic,
+    // Ink for whatever the name is drawn on: the page under a caption or a title, the shape's fill on its face.
+    color: resolveTextColor(node, inkBackground),
+    width,
+    height,
+  }
+}
+
+/**
+ * Kinds whose symbol is a side view of something that stands up: a can for a cylinder, a standing figure. On
+ * the stage such a shape is seen from above, and turning it about its own axis changes nothing but the
+ * direction of its name; in an export the symbol stays upright in the same way, and only the name turns.
+ */
+export function standsUpright(kind: ShapeKind): boolean {
+  return kind === 'cylinder' || kind === 'actor'
+}
+
+/**
+ * The size a shape's symbol is drawn at: the shape's own, except for a symbol that stands upright. That one
+ * is drawn where the stage shows its shape, in the bounds of the footprint as the shape is turned. The
+ * footprint of both upright kinds is an ellipse: a round one takes the same room whichever way it faces, and
+ * one that is wider than deep is deeper than wide after a quarter turn.
+ */
+function drawnSize(node: NodeItem): { width: number; depth: number } {
+  const { width, depth } = node.size
+  const turn = node.rotation || 0
+  if (!standsUpright(node.kind) || turn % 180 === 0) return { width, depth }
+  const angle = (turn * Math.PI) / 180
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  return { width: Math.hypot(width * c, depth * s), depth: Math.hypot(width * s, depth * c) }
+}
+
+/**
+ * The outline a shape is drawn with, which is where connectors stop and where the mark of a diagram inside
+ * hangs: the kind's symbol at the size it is drawn at, or the artwork's own outline for a shape made of artwork.
+ */
+function drawnOutline(node: NodeItem) {
+  if (node.kind === 'art') return nodeFootprint(node)
+  const { width, depth } = drawnSize(node)
+  return symbolSilhouette(node.kind, width, depth)
+}
+
+/**
+ * The mark of a shape that has a diagram inside, in the page's own ink so that it reads the same on a shape of
+ * any colour: a plate in the ink with a rim in the page colour, and the sheets in the page colour on it.
+ */
+function buildInside(node: NodeItem, diagram: SubDiagram, inkBackground: Color): FlatInside {
+  const { width, depth } = drawnSize(node)
+  const mark = insideMark(node.kind, width, depth, node.kind === 'art' ? drawnOutline(node) : undefined)
+  const ink = inkFor(inkBackground)
+  return {
+    diagramId: diagram.id,
+    diagramName: displayName(typeof diagram.name === 'string' ? diagram.name : '', 'Diagram'),
+    x: mark.x,
+    y: mark.y,
+    radius: mark.radius,
+    parts: [
+      { role: 'plate', path: mark.plate, fill: ink, stroke: inkBackground, strokeWidth: mark.radius * 0.16, dash: null },
+      { role: 'sheets', path: mark.sheets, fill: inkBackground, stroke: null, strokeWidth: 0, dash: null },
+    ],
+  }
+}
+
+/**
+ * The picture of an image shape where the stage shows it: whole and at its own proportions, as large as fits
+ * the flat top of its slab, centred. A picture whose size cannot be read gets the whole of that room.
+ */
+function buildPicture(node: NodeItem, href: string): FlatImage {
+  const natural = pictureSize(href)
+  const box = pictureBox(node.size, natural)
+  return { href, x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, fitted: natural !== null }
+}
+
+function buildShape(node: NodeItem, inkBackground: Color, diagrams: Readonly<Record<ID, SubDiagram>>, solid: FlatImage | null, tell: Hears | undefined): FlatShape {
+  // The size the symbol is drawn at: the shape's own, or the room a turned upright symbol's shape takes.
+  const { width, depth } = drawnSize(node)
+  const style = node.style
+  const isZone = node.kind === 'zone'
+  // A picture that is not handed to a browser (src/art/imageText.ts), or that a room of this page gave up (src/art/drawn.ts), is left out: its slab stands at the shape's size.
+  const picture = node.kind === 'image' ? drawnHere(node.imageSrc, tell) : undefined
+  // Artwork brings its own lines: the shape's border does not apply to it.
+  const art = node.kind === 'art' ? paintedArtwork(node) : null
+  // A shape with a body of its own brings `solid`, the picture of its front (flat/solid.ts): no block is drawn under it.
+  const strokeWidth = node.kind === 'text' || art || solid ? 0 : style.strokeWidth
+  const stroke = strokeWidth > 0 ? resolveStroke(node, inkBackground) : null
+  const { opacity } = style
+  // A link to a diagram that is not there (any more) is no diagram inside.
+  const diagram = typeof node.explodesTo === 'string' && Object.hasOwn(diagrams, node.explodesTo) ? diagrams[node.explodesTo] : null
+
+  // A symbol that stands upright does not turn with its shape: the turn goes to the name alone.
+  const turn = node.rotation || 0
+  const upright = standsUpright(node.kind) && turn % 360 !== 0
+  const label = shapeLabel(node, inkBackground, art)
+
+  const parts: FlatPart[] = []
+  // An image shape keeps its slab under the picture: the card that shows around a fitted picture and through
+  // the transparent parts of one.
+  for (const part of art || solid ? [] : symbolParts(node.kind, width, depth)) {
+    const fill = toneColor(part.tone, style.fill)
+    if (!fill && !stroke) continue
+    // A zone's wall is a band as strong as the stage paints the wall, with no line of its own: the line is the floor's.
+    const wall = part.role === WALL_ROLE
+    parts.push({
+      role: part.role,
+      path: part.path,
+      fill,
+      stroke: wall ? null : stroke,
+      strokeWidth: wall ? 0 : strokeWidth,
+      // Every outline is a solid line, a zone's too: that is how the stage draws them.
+      dash: null,
+      ...(wall && { fillOpacity: zoneWallStrength(opacity) }),
+    })
+  }
+
+  return {
+    id: node.id,
+    kind: node.kind,
+    name: displayName(node.label, KINDS[node.kind].name),
+    layerId: node.layerId,
+    cx: node.position.x,
+    cy: node.position.z,
+    width,
+    height: depth,
+    rotation: upright ? 0 : turn,
+    fill: style.fill,
+    stroke,
+    strokeWidth,
+    opacity: isZone ? 1 : opacity,
+    fillOpacity: isZone ? opacity : 1,
+    parts,
+    image: picture ? buildPicture(node, picture) : solid,
+    art,
+    label: label && upright ? { ...label, turn } : label,
+    inside: diagram ? buildInside(node, diagram, inkBackground) : null,
+  }
+}
+
+/**
+ * The box a shape's artwork is drawn in, in the shape's local coordinates: the picture at its own proportions,
+ * as large as fits the shape and centred on it. The whole footprint for a shape without artwork.
+ */
+export function artBox(shape: Pick<FlatShape, 'art' | 'width' | 'height'>): Box {
+  const fit = shape.art ? artFit(shape.art, shape.width, shape.height) : { width: shape.width, depth: shape.height }
+  return { minX: -fit.width / 2, minY: -fit.depth / 2, maxX: fit.width / 2, maxY: fit.depth / 2 }
+}
+
+/** The upright box around `box` turned about the origin by `degrees`. */
+function turnedBox(box: Box, degrees: number): Box {
+  if (!degrees) return box
+  const corners = [
+    { x: box.minX, y: box.minY },
+    { x: box.maxX, y: box.minY },
+    { x: box.maxX, y: box.maxY },
+    { x: box.minX, y: box.maxY },
+  ].map((p) => rotatePoint(p, degrees))
+  return {
+    minX: Math.min(...corners.map((p) => p.x)),
+    minY: Math.min(...corners.map((p) => p.y)),
+    maxX: Math.max(...corners.map((p) => p.x)),
+    maxY: Math.max(...corners.map((p) => p.y)),
+  }
+}
+
+/** Everything the shape draws, as a box in plan coordinates (the rotated shape's axis-aligned bounds). */
+export function shapeExtent(shape: FlatShape): Box {
+  const hw = shape.width / 2
+  const hh = shape.height / 2
+  let local: Box | null = { minX: -hw, minY: -hh, maxX: hw, maxY: hh }
+  for (const part of shape.parts) local = unionBox(local, pathBox(part.path))
+  if (shape.label) local = unionBox(local, turnedBox(labelBlock(shape.label), shape.label.turn ?? 0))
+  let b = growBox(local as Box, shape.strokeWidth / 2)
+  if (shape.inside) {
+    const reach = shape.inside.radius + shape.inside.parts[0].strokeWidth / 2
+    const { x, y } = shape.inside
+    b = unionBox(b, { minX: x - reach, minY: y - reach, maxX: x + reach, maxY: y + reach }) as Box
+  }
+  const corners: Pt[] = [
+    { x: b.minX, y: b.minY },
+    { x: b.maxX, y: b.minY },
+    { x: b.maxX, y: b.maxY },
+    { x: b.minX, y: b.maxY },
+  ].map((p) => rotatePoint(p, shape.rotation))
+  return {
+    minX: shape.cx + Math.min(...corners.map((p) => p.x)),
+    minY: shape.cy + Math.min(...corners.map((p) => p.y)),
+    maxX: shape.cx + Math.max(...corners.map((p) => p.x)),
+    maxY: shape.cy + Math.max(...corners.map((p) => p.y)),
+  }
+}
+
+/** Tells whether a plan point lies inside the node's drawn outline. */
+function insideOf(node: NodeItem): (p: Pt) => boolean {
+  const outline = drawnOutline(node)
+  // A symbol that stands upright is drawn upright however its shape is turned, and is cut there.
+  if (standsUpright(node.kind)) return (p) => pointInOutline(outline, { x: p.x - node.position.x, z: p.y - node.position.z })
+  return (p) => pointInOutline(outline, unrotateLocal(node, p.x - node.position.x, p.y - node.position.z))
+}
+
+/** Cuts a path so that it runs from the source's outline to the target's. Null when nothing is left. */
+function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[] | null {
+  const fromSource = leaveShape(points, insideOf(source))
+  if (!fromSource) return null
+  const toTarget = leaveShape(fromSource.slice().reverse(), insideOf(target))
+  return toTarget ? toTarget.reverse() : null
+}
+
+function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color): FlatConnector | null {
+  const drawn = planPolyline(route.samples)
+  if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
+  const visible = betweenOutlines(drawn, source, target)
+  if (!visible || visible.length < 2 || polylineLength(visible) < MIN_VISIBLE_LENGTH) return null
+  const points = simplifyPolyline(visible, 0.02)
+
+  const text = cleanLabel(edge.label)
+  const color = resolveEdgeColor(edge, inkBackground)
+  let label: FlatLabel | null = null
+  if (text) {
+    const at = { x: route.labelAt.x, y: route.labelAt.z }
+    // The router's label spot can fall on a stretch that is hidden inside a shape; then use the visible middle.
+    const anchor = distanceToPolyline(at, points) <= 2 ? at : pointAlong(points, polylineLength(points) / 2).point
+    const fontSize = EDGE_LABEL.fontSize
+    const lineHeight = fontSize * LINE_HEIGHT
+    const lines = wrapText(text, EDGE_LABEL.maxWidth, fontSize, false)
+    label = {
+      text,
+      lines,
+      x: anchor.x,
+      y: anchor.y,
+      align: 'middle',
+      valign: 'middle',
+      maxWidth: EDGE_LABEL.maxWidth,
+      fontSize,
+      lineHeight,
+      bold: false,
+      italic: false,
+      // A label is written in its connector's colour, as on the stage (scene/edges/look.ts): a see-through
+      // connector's is that colour mixed toward the page.
+      color: edge.style.opacity >= 1 ? color : mix(inkBackground, color, Math.max(0, edge.style.opacity)),
+      width: blockWidth(lines, fontSize, false, false),
+      height: lines.length * lineHeight,
+      plate: { color: inkBackground, opacity: EDGE_LABEL.plateOpacity, padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.radius },
+    }
+  }
+
+  // The sign stands where the stage shows it: on the line as the router drew it, measured from the shape's middle.
+  const sign = loopSign(edge, route.samples, source.position, inkBackground)
+  return {
+    id: edge.id,
+    name: `${displayName(source.label, KINDS[source.kind].name)} to ${displayName(target.label, KINDS[target.kind].name)}`,
+    sourceId: source.id,
+    targetId: target.id,
+    crossLayer: source.layerId !== target.layerId,
+    points,
+    color,
+    width: edge.style.width,
+    dash: edge.style.dash,
+    opacity: edge.style.opacity,
+    startHead: edge.style.arrowStart,
+    endHead: edge.style.arrowEnd,
+    ...barFacings(edge.style, source, target, points),
+    label,
+    ...(sign && { sign }),
+  }
+}
+
+/** Everything the connector draws, as a box in plan coordinates: its line, its heads, its sign and its label. */
+export function connectorBox(connector: FlatConnector): Box {
+  let box: Box | null = null
+  for (const p of connector.points) box = unionBox(box, { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y })
+  const reach = Math.max(
+    connector.width / 2,
+    headSize(connector.startHead, connector.width).halfWidth,
+    headSize(connector.endHead, connector.width).halfWidth,
+  )
+  box = growBox(box as Box, reach)
+  if (connector.sign) box = unionBox(box, signBox(connector.sign))
+  return (connector.label ? unionBox(box, labelBlock(connector.label)) : box) as Box
+}
+
+function pickLayers(doc: ArchDocument, layerIds: readonly ID[] | undefined): Layer[] {
+  if (!layerIds) return doc.layers.filter((l) => l.visible)
+  const wanted = new Set(layerIds)
+  return doc.layers.filter((l) => wanted.has(l.id))
+}
+
+/** The shapes "show only" leaves on the stage, or null when everything is shown. */
+export function shownSet(shownNodeIds: unknown): ReadonlySet<ID> | null {
+  if (!Array.isArray(shownNodeIds) || shownNodeIds.length === 0) return null
+  return new Set(shownNodeIds.filter((id): id is ID => typeof id === 'string'))
+}
+
+function toBounds(box: Box | null, padding: number): FlatBounds {
+  const b = growBox(box ?? EMPTY_BOX, padding)
+  return { x: b.minX, y: b.minY, width: Math.max(1, b.maxX - b.minX), height: Math.max(1, b.maxY - b.minY) }
+}
+
+/**
+ * Builds the flat diagram for the chosen layers of the diagram that is open: the document's top-level content,
+ * which is a sub-diagram's while one is open (the flat diagram then carries that sub-diagram's name).
+ * Shapes and connectors come out in drawing order; a connector is included when both its ends are drawn (on
+ * included layers and, with "show only" on, among the shapes that are shown) and some of it is visible from above.
+ * On a drawing with a layer hidden, one with exactly one end on a visible layer is included too, as the stretch
+ * that fades from the shape that is drawn (./halfShown.ts): it lies with that shape's layer, and the bounds take
+ * its stretch in, so that a page shows the fade whole. A page of layers asked for by `layerIds` has none.
+ */
+export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): FlatDiagram {
+  const background = resolvePageBackground(doc, options.background)
+  const inkBackground = background ?? '#ffffff'
+  const padding = typeof options.padding === 'number' && Number.isFinite(options.padding) ? Math.max(0, options.padding) : DEFAULT_PADDING
+
+  const layers: FlatLayer[] = pickLayers(doc, options.layerIds).map((layer) => ({
+    id: layer.id,
+    name: typeof layer.name === 'string' ? xmlSafe(layer.name) : '',
+    color: isHexColor(layer.color) ? toHex(parseHex(layer.color)) : FALLBACK_LAYER_COLOR,
+    index: doc.layers.indexOf(layer),
+    shapes: [],
+    connectors: [],
+  }))
+  const byId = new Map(layers.map((l) => [l.id, l]))
+  const diagrams = subDiagramsOf(doc)
+  const shown = shownSet(options.shownNodeIds)
+  let box: Box | null = null
+
+  const nodes = new Map<ID, NodeItem>()
+  for (const raw of Object.values(doc.nodes)) {
+    const layer = byId.get(raw.layerId)
+    if (!layer || (shown && !shown.has(raw.id))) continue
+    const node = soundNode(raw)
+    nodes.set(node.id, node)
+    const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell)
+    layer.shapes.push(shape)
+    box = unionBox(box, shapeExtent(shape))
+  }
+  // Zones are backgrounds: they go under everything else on their layer (the sort is stable).
+  for (const layer of layers) layer.shapes.sort((a, b) => Number(b.kind === 'zone') - Number(a.kind === 'zone'))
+
+  const routes = getRoutes(doc)
+  // The connectors of which one end is on the page, each with that end: the layer of the other is hidden on the
+  // drawing. Layers that were asked for stand alone: a line that fades toward a layer nobody hid leads a reader nowhere.
+  const halfShown = options.layerIds ? [] : halfShownEdges(doc, (layer) => byId.has(layer.id))
+  const halves = new Map(halfShown.map((half) => [half.edge.id, half.shown]))
+  /** The shape at the end that is not on the page stands in from the document, only to end the path where it met its outline: nothing of it is drawn. */
+  const standIn = (id: ID): NodeItem | undefined => (!shown || shown.has(id) ? soundNode(doc.nodes[id]) : undefined)
+  for (const edge of Object.values(doc.edges)) {
+    // Only shapes that are drawn are in `nodes`, so this also drops connectors between layers that are not
+    // included and, with "show only" on, connectors to shapes that are not shown.
+    const shownEnd = halves.get(edge.id)
+    const source = nodes.get(edge.source?.nodeId) ?? (shownEnd === 'target' ? standIn(edge.source.nodeId) : undefined)
+    const target = nodes.get(edge.target?.nodeId) ?? (shownEnd === 'source' ? standIn(edge.target.nodeId) : undefined)
+    const route = routes.get(edge.id)
+    if (!source || !target || !route) continue
+    const connector = buildConnector(soundEdge(edge), source, target, route, inkBackground)
+    if (!connector) continue
+    if (shownEnd) {
+      // It lies with the layer of the shape that is drawn. The page grows for it, where the stage's fit does not:
+      // a page that is printed or sent shows the fade whole, not a stub that runs into its edge.
+      const fading = fadingFrom(connector, shownEnd, route)
+      if (fading) {
+        byId.get((shownEnd === 'source' ? source : target).layerId)?.connectors.push(fading)
+        box = unionBox(box, connectorBox(fading))
+      }
+      continue
+    }
+    const a = byId.get(source.layerId) as FlatLayer
+    const b = byId.get(target.layerId) as FlatLayer
+    ;(a.index >= b.index ? a : b).connectors.push(connector)
+    box = unionBox(box, connectorBox(connector))
+  }
+
+  return {
+    name: xmlSafe(shownDiagramName(doc)),
+    background,
+    inkBackground,
+    ink: inkFor(inkBackground),
+    bounds: toBounds(box, padding),
+    layers,
+  }
+}
+
+/**
+ * The same diagram showing one layer only, in the same frame (so that pages of single layers register with
+ * the page that shows them all). Connectors to other layers are left out.
+ */
+export function isolateLayer(flat: FlatDiagram, layerId: ID): FlatDiagram {
+  const layers = flat.layers
+    .filter((l) => l.id === layerId)
+    .map((l) => ({ ...l, connectors: l.connectors.filter((c) => !c.crossLayer) }))
+  return { ...flat, layers }
+}

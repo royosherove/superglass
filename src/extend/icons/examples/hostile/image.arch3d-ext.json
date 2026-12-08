@@ -1,0 +1,14 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "icons",
+  "contract": 1,
+  "name": "Image",
+  "about": "A set that must be refused.",
+  "content": {
+    "pictures": {
+      "inbox": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"1\" y=\"1\" width=\"98\" height=\"98\" fill=\"#0b3d91\" data-role=\"body\"/><image href=\"https://example.com/x.png\" x=\"0\" y=\"0\" width=\"100\" height=\"100\"/></svg>"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 90" data-height="22">
+  <rect x="49" y="17" width="10" height="16" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="40" y="3" width="28" height="15" rx="6" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <rect x="3" y="71" width="102" height="17" rx="6" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M12 73A42 42 0 0 1 96 73Z" fill="#b9a4ff" stroke="#6b5f94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M23.85 59.58A33 33 0 0 1 38.51 43.86" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <rect x="7" y="66" width="94" height="9" rx="4.5" fill="#dfe5ee" stroke="#81858a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M12 81.5A1 1 0 1 1 14 81.5A1 1 0 1 1 12 81.5ZM94 81.5A1 1 0 1 1 96 81.5A1 1 0 1 1 94 81.5Z" fill="none" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "name": "Watchdog",
+  "hint": "Notices work that is stalled or going the wrong way, and resumes it or tells a person",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "radar",
+  "style": { "fill": "#ffb627" },
+  "sim": { "delay": 0.2 },
+  "words": "supervisor stuck heartbeat",
+  "run": { "takes": 30, "tokens": 2000, "cost": 0.03, "flaws": 0 },
+  "order": 110
+}

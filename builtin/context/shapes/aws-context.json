@@ -1,0 +1,9 @@
+{
+  "name": "AWS context",
+  "hint": "Live facts about your AWS accounts and resources",
+  "group": "Context",
+  "kind": "cloud",
+  "style": { "fill": "#ff9a3d" },
+  "words": "amazon account",
+  "order": 1120
+}

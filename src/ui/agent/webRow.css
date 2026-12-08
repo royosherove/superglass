@@ -1,0 +1,20 @@
+/*
+ * What the agent may read of the web: a row of its own under the folder's, as wide as the header. Its word lines
+ * up with the words above it, the select takes the rest, and the sentence on a folder, when it is due, stands
+ * under both.
+ */
+.agent__web {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agent__web .k-select {
+  min-width: 0;
+}
+
+.agent__web-cost {
+  grid-column: 1 / -1;
+}

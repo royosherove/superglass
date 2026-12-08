@@ -1,0 +1,11 @@
+{
+  "name": "Skill registry",
+  "hint": "The shared, versioned library of skills, with review and evals",
+  "group": "Extensions",
+  "kind": "cylinder",
+  "glyph": "library",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 110, "depth": 110, "height": 60 },
+  "words": "catalog marketplace",
+  "order": 1300
+}

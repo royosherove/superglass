@@ -1,0 +1,845 @@
+import { describe, expect, it } from 'vitest'
+import { CLASSIC_THEME, packArtwork, registerShapeTheme } from '../../art'
+import ROBOT from '../../art/testing/robot.svg?raw'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
+import {
+  everydayWords,
+  gridColumn,
+  gridRowStep,
+  groupsOf,
+  hasArtwork,
+  libraryEntries,
+  RECENT_SECTION,
+  recentEntries,
+  searchLibrary,
+  sectionAt,
+  sectionIndex,
+  sectionInView,
+  sections,
+  sectionStart,
+  stepIndex,
+} from './library'
+import type { LibraryEntry } from './library'
+
+/**
+ * How the search behaves is tested on a small catalogue of its own, so that adding concepts to the real
+ * one never breaks a test here. What must hold for ANY catalogue is checked on the real one further down.
+ */
+const FIXTURE: ConceptSpec[] = [
+  { id: 'step', name: 'Step', group: 'Flow', kind: 'roundedBox', label: 'Step', hint: 'A step in a flow', style: { fill: '#ffffff' } },
+  { id: 'human-step', name: 'Human step', group: 'Flow', kind: 'roundedBox', label: 'Person does', hint: 'Work done by a person' },
+  { id: 'system-step', name: 'System step', group: 'Flow', kind: 'roundedBox', label: 'System', hint: 'An artefact or system of record' },
+  { id: 'automation', name: 'Automation', group: 'Flow', kind: 'roundedBox', label: 'Pipeline', hint: 'An automated stage such as CI or a deploy pipeline' },
+  { id: 'agent', name: 'AI agent', group: 'Flow', kind: 'cloud', label: 'Agent', hint: 'An AI agent doing the work' },
+  { id: 'person', name: 'Person', group: 'Flow', kind: 'person', label: 'person', hint: 'A person involved in a step' },
+  { id: 'user', name: 'User', group: 'Architecture', kind: 'actor', label: 'User', hint: 'Someone using the system' },
+  { id: 'gateway', name: 'API gateway', group: 'Architecture', kind: 'hexagon', label: 'API gateway', hint: 'The front door for requests' },
+  { id: 'service', name: 'Service', group: 'Architecture', kind: 'roundedBox', label: 'Service', hint: 'A deployable service' },
+  { id: 'function', name: 'Function', group: 'Architecture', kind: 'roundedBox', label: 'Function', hint: 'A small serverless function' },
+  { id: 'database', name: 'Database', group: 'Architecture', kind: 'cylinder', label: 'Database', hint: 'A database', style: { fill: '#3d6dff' } },
+  { id: 'cache', name: 'Cache', group: 'Architecture', kind: 'cylinder', label: 'Cache', hint: 'An in-memory cache' },
+  { id: 'queue', name: 'Queue', group: 'Architecture', kind: 'pipe', label: 'Queue', hint: 'A queue, topic or event stream' },
+  { id: 'storage', name: 'Storage', group: 'Architecture', kind: 'box', label: 'Storage', hint: 'Object or file storage' },
+  { id: 'model', name: 'AI model', group: 'Architecture', kind: 'cloud', label: 'Model', hint: 'A hosted AI model' },
+  { id: 'external', name: 'External system', group: 'Architecture', kind: 'cloud', label: 'External system', hint: 'Something outside your control' },
+  { id: 'boundary', name: 'Boundary', group: 'Architecture', kind: 'zone', label: 'Boundary', hint: 'A network, account, team or bounded context' },
+]
+
+const fixture = libraryEntries(FIXTURE)
+
+function names(query: string): string[] {
+  return searchLibrary(fixture, query).entries.map((e) => e.name)
+}
+
+function bestName(query: string): string | undefined {
+  const result = searchLibrary(fixture, query)
+  return result.entries[result.best]?.name
+}
+
+describe('libraryEntries', () => {
+  it('lists every concept once, each group together and in catalogue order', () => {
+    expect(fixture.map((e) => e.id)).toEqual(FIXTURE.map((c) => c.id))
+  })
+
+  it('puts the groups in library order whatever order the catalogue has them in', () => {
+    const shuffled = [...FIXTURE].reverse()
+    const groups = libraryEntries(shuffled).map((e) => e.group)
+    expect([...new Set(groups)]).toEqual(['Flow', 'Architecture'])
+    const order = CONCEPT_GROUPS as readonly string[]
+    expect(groups).toEqual([...groups].sort((a, b) => order.indexOf(a) - order.indexOf(b)))
+  })
+
+  it('resolves the colour a dropped shape will have', () => {
+    const byId = Object.fromEntries(fixture.map((e) => [e.id, e]))
+    expect(byId.database.fill).toBe('#3d6dff')
+    // no fill of its own: falls back to the shape kind's default
+    expect(byId.person.fill).toBe(KINDS.person.style.fill)
+    expect(byId.boundary.fill).toBe(KINDS.zone.style.fill)
+  })
+
+  it('still shows concepts from a group it does not know, after the known ones', () => {
+    const extra = { ...FIXTURE[0], id: 'x', name: 'Extra', group: 'Other' } as unknown as ConceptSpec
+    const list = libraryEntries([extra, ...FIXTURE])
+    expect(list).toHaveLength(FIXTURE.length + 1)
+    expect(list[list.length - 1].id).toBe('x')
+    expect(groupsOf(list)).toEqual(['Flow', 'Architecture', 'Other'])
+  })
+})
+
+describe('groups', () => {
+  it('lists the groups that have entries, in order', () => {
+    expect(groupsOf(fixture)).toEqual(['Flow', 'Architecture'])
+    expect(groupsOf(searchLibrary(fixture, 'kafka').entries)).toEqual(['Architecture'])
+    expect(groupsOf([])).toEqual([])
+  })
+
+})
+
+describe('searchLibrary', () => {
+  it('returns everything for an empty query and highlights the first row', () => {
+    expect(searchLibrary(fixture, '').entries).toHaveLength(fixture.length)
+    expect(searchLibrary(fixture, '   ').entries).toHaveLength(fixture.length)
+    expect(searchLibrary(fixture, '').best).toBe(0)
+  })
+
+  it('reports no best row for an empty library', () => {
+    expect(searchLibrary([], '')).toEqual({ entries: [], best: -1 })
+  })
+
+  it('finds a concept by the start of its name, whatever the case', () => {
+    expect(names('data')).toEqual(['Database'])
+    expect(names('DATA')).toEqual(['Database'])
+    expect(names('que')).toEqual(['Queue'])
+  })
+
+  it('finds a concept by a later word of its name', () => {
+    expect(names('gateway')).toEqual(['API gateway'])
+    expect(names('model')).toEqual(['AI model'])
+  })
+
+  it('finds a concept by the words people use for it', () => {
+    expect(names('db')).toEqual(['Database'])
+    expect(names('kafka')).toEqual(['Queue'])
+    expect(names('lambda')).toEqual(['Function'])
+    expect(names('redis')).toEqual(['Cache'])
+    expect(names('s3')).toEqual(['Storage'])
+    expect(names('vpc')).toEqual(['Boundary'])
+  })
+
+  it('finds a concept by its shape and by its starting label', () => {
+    expect(names('cloud')).toEqual(['AI agent', 'AI model', 'External system'])
+    expect(names('cylinder')).toEqual(['Database', 'Cache'])
+    expect(names('pipeline')).toEqual(['Automation'])
+  })
+
+  it('finds a concept by a word of its hint', () => {
+    expect(names('outside')).toEqual(['External system'])
+  })
+
+  it('finds a whole section by its name', () => {
+    expect(names('flow')).toEqual(['Step', 'Human step', 'System step', 'Automation', 'AI agent', 'Person'])
+    expect(names('architecture').length).toBe(11)
+    // every word still has to fit: the section narrows what the other word finds
+    expect(names('architecture cloud')).toEqual(['AI model', 'External system'])
+  })
+
+  it('ranks a section match behind a match on the concept itself', () => {
+    const list = libraryEntries([
+      { ...FIXTURE[0], id: 'a', name: 'Alpha', group: 'Tests' as never, label: 'Alpha', hint: 'First' },
+      { ...FIXTURE[0], id: 'b', name: 'Beta', group: 'Tests' as never, label: 'Beta', hint: 'Runs the tests' },
+      { ...FIXTURE[0], id: 'c', name: 'Tests of everything', group: 'Tests' as never, label: 'Gamma', hint: 'Third' },
+    ])
+    const result = searchLibrary(list, 'tests')
+    expect(result.entries.map((e) => e.id)).toEqual(['a', 'b', 'c'])
+    expect(result.entries[result.best].id).toBe('c')
+  })
+
+  it('matches the start of words only, so short queries stay meaningful', () => {
+    // "at" is inside "Database" and "Automation", "tabase" inside "Database": mid-word hits would be noise
+    expect(names('at')).toEqual([])
+    expect(names('tabase')).toEqual([])
+  })
+
+  it('needs every word of the query to fit', () => {
+    expect(names('ai model')).toEqual(['AI model'])
+    expect(names('ai zebra')).toEqual([])
+  })
+
+  it('says so when nothing fits', () => {
+    expect(searchLibrary(fixture, 'zzz')).toEqual({ entries: [], best: -1 })
+  })
+
+  it('keeps catalogue order, so rows only disappear while typing', () => {
+    const order = fixture.map((e) => e.name)
+    for (const query of ['s', 'st', 'a', 'ai', 'p', 'c']) {
+      const found = names(query)
+      expect(found, query).toEqual(order.filter((n) => found.includes(n)))
+    }
+  })
+
+  it('never brings a row back as the query grows', () => {
+    for (const typed of ['step', 'system', 'database', 'queue', 'ai model', 'external system', 'api gateway', 'store']) {
+      for (let length = 2; length <= typed.length; length++) {
+        const shorter = names(typed.slice(0, length - 1))
+        const longer = names(typed.slice(0, length))
+        expect(longer.every((n) => shorter.includes(n)), `"${typed.slice(0, length)}"`).toBe(true)
+      }
+    }
+  })
+
+  it('highlights the closest match rather than merely the first row', () => {
+    // "Human step" (Flow) comes earlier in the list, but "Service" starts with the query
+    expect(names('ser')).toContain('Function')
+    expect(bestName('ser')).toBe('Service')
+    expect(bestName('store')).toBe('Database')
+    expect(bestName('user')).toBe('User')
+    expect(bestName('s')).toBe('Step')
+  })
+
+  it('puts a name typed out in full ahead of longer names that start with it', () => {
+    const list = libraryEntries([
+      { ...FIXTURE[0], id: 'step-function', name: 'Step function' },
+      { ...FIXTURE[0], id: 'step', name: 'Step' },
+    ])
+    const result = searchLibrary(list, 'step')
+    expect(result.entries.map((e) => e.id)).toEqual(['step-function', 'step'])
+    expect(result.entries[result.best].id).toBe('step')
+  })
+
+  describe('when a shape and a region are named for what was typed', () => {
+    const region = { ...FIXTURE[0], id: 'agent-runtime', name: 'Agent runtime', label: 'Agent runtime', kind: 'zone' } as ConceptSpec
+    const shape = { ...FIXTURE[0], id: 'agent-loop', name: 'Agent loop', label: 'Agent loop' } as ConceptSpec
+    const later = { ...FIXTURE[0], id: 'worker', name: 'Worker agent', label: 'Worker' } as ConceptSpec
+    const bestOf = (list: ConceptSpec[], query: string) => {
+      const result = searchLibrary(libraryEntries(list, ['Flow']), query)
+      return result.entries[result.best]?.id
+    }
+
+    it('highlights the shape, though the region stands first: Enter should not drop a boundary', () => {
+      expect(bestOf([region, shape], 'agent')).toBe('agent-loop')
+      expect(bestOf([region, shape], 'ag')).toBe('agent-loop')
+      // The list itself keeps its order: only the highlight moves.
+      expect(searchLibrary(libraryEntries([region, shape], ['Flow']), 'agent').entries.map((e) => e.id)).toEqual([
+        'agent-runtime',
+        'agent-loop',
+      ])
+    })
+
+    it('still highlights the region when nothing else is named for it as well', () => {
+      expect(bestOf([region, shape], 'runtime')).toBe('agent-runtime')
+      expect(bestOf([region, shape], 'agent runtime')).toBe('agent-runtime')
+      // A name that only has the word further on fits less well than a region that starts with it.
+      expect(bestOf([region, later], 'agent')).toBe('agent-runtime')
+      expect(bestOf([region], 'agent')).toBe('agent-runtime')
+    })
+
+    it('leaves a region found by another of its words where it stands', () => {
+      // Both are found by the shape's name ("zone", "rounded box"), by an everyday word or by the hint: list order.
+      const sandbox = { ...FIXTURE[0], id: 'sandbox', name: 'Sandbox', label: 'Sandbox', kind: 'zone', hint: 'Where code runs' } as ConceptSpec
+      const computer = { ...FIXTURE[0], id: 'computer', name: 'Cloud computer', label: 'Computer', hint: 'Where code runs too' } as ConceptSpec
+      expect(bestOf([sandbox, computer], 'vm')).toBe('sandbox')
+      expect(bestOf([sandbox, computer], 'runs')).toBe('sandbox')
+      expect(bestOf([sandbox, computer], 'flow')).toBe('sandbox')
+    })
+  })
+})
+
+describe('sections', () => {
+  it('groups rows and numbers them in flat order', () => {
+    const result = sections(fixture)
+    expect(result.map((s) => s.group)).toEqual(['Flow', 'Architecture'])
+    expect(result.flatMap((s) => s.rows.map((r) => r.index))).toEqual(fixture.map((_, i) => i))
+    expect(result[1].rows[0].index).toBe(result[0].rows.length)
+  })
+
+  it('drops groups that have no matches', () => {
+    expect(sections(searchLibrary(fixture, 'kafka').entries).map((s) => s.group)).toEqual(['Architecture'])
+    expect(sections([])).toEqual([])
+  })
+})
+
+describe('recently used', () => {
+  it('lists the entries behind the remembered ids, latest first, skipping what is gone', () => {
+    expect(recentEntries(fixture, ['queue', 'gone', 'step']).map((e) => e.id)).toEqual(['queue', 'step'])
+    expect(recentEntries(fixture, [])).toEqual([])
+  })
+
+  it('puts them in a section of their own at the top and numbers every row in list order', () => {
+    const recent = recentEntries(fixture, ['queue', 'step'])
+    const result = sections(fixture, recent)
+    expect(result.map((s) => s.group)).toEqual([RECENT_SECTION, 'Flow', 'Architecture'])
+    expect(result[0].rows.map((r) => r.entry.id)).toEqual(['queue', 'step'])
+    expect(result.flatMap((s) => s.rows.map((r) => r.index))).toEqual([...Array(fixture.length + 2).keys()])
+    // the catalogue follows in full: a recent entry is in the list twice
+    expect(result.slice(1).flatMap((s) => s.rows.map((r) => r.entry.id))).toEqual(fixture.map((e) => e.id))
+  })
+
+  it('has no such section when nothing was picked yet', () => {
+    expect(sections(fixture, []).map((s) => s.group)).toEqual(['Flow', 'Architecture'])
+  })
+
+  it('keeps a recent entry out of the group that follows it', () => {
+    // "step" is the last recent entry and the first of Flow: two sections, not one run
+    const result = sections(fixture, recentEntries(fixture, ['step']))
+    expect(result.map((s) => [s.group, s.rows.length])).toEqual([
+      [RECENT_SECTION, 1],
+      ['Flow', 6],
+      ['Architecture', 11],
+    ])
+  })
+})
+
+describe('finding sections', () => {
+  const list = sections(fixture, recentEntries(fixture, ['queue', 'step']))
+
+  it('says which section a row is in', () => {
+    expect(sectionAt(list, 0)).toBe(RECENT_SECTION)
+    expect(sectionAt(list, 1)).toBe(RECENT_SECTION)
+    expect(sectionAt(list, 2)).toBe('Flow')
+    expect(sectionAt(list, 7)).toBe('Flow')
+    expect(sectionAt(list, 8)).toBe('Architecture')
+    expect(sectionAt(list, 18)).toBe('Architecture')
+    expect(sectionAt(list, 19)).toBeNull()
+    expect(sectionAt(list, -1)).toBeNull()
+    expect(sectionAt([], 0)).toBeNull()
+  })
+
+  it('says where a section starts', () => {
+    expect(sectionStart(list, RECENT_SECTION)).toBe(0)
+    expect(sectionStart(list, 'Flow')).toBe(2)
+    expect(sectionStart(list, 'Architecture')).toBe(8)
+    expect(sectionStart(list, 'Nope')).toBe(-1)
+  })
+
+  it('agrees with itself: a section starts in that section', () => {
+    for (const section of list) expect(sectionAt(list, sectionStart(list, section.group))).toBe(section.group)
+  })
+})
+
+describe('sectionIndex', () => {
+  const groups = groupsOf(fixture)
+
+  it('lists every section in list order with its number of rows', () => {
+    const recent = recentEntries(fixture, ['queue'])
+    expect(sectionIndex(groups, sections(fixture, recent), true)).toEqual([
+      { group: RECENT_SECTION, count: 1 },
+      { group: 'Flow', count: 6 },
+      { group: 'Architecture', count: 11 },
+    ])
+  })
+
+  it('leaves the recent section out when nothing was picked yet', () => {
+    expect(sectionIndex(groups, sections(fixture), false).map((e) => e.group)).toEqual(['Flow', 'Architecture'])
+  })
+
+  it('keeps a section a search left empty, with nothing to count', () => {
+    const shown = sections(searchLibrary(fixture, 'kafka').entries)
+    expect(sectionIndex(groups, shown, true)).toEqual([
+      { group: RECENT_SECTION, count: 0 },
+      { group: 'Flow', count: 0 },
+      { group: 'Architecture', count: 1 },
+    ])
+  })
+})
+
+describe('sectionInView', () => {
+  it('is the first section at the top of the list', () => {
+    expect(sectionInView([0, 300, 900])).toBe(0)
+  })
+
+  it('is the last section whose top edge has reached the top', () => {
+    expect(sectionInView([-120, 180, 780])).toBe(0)
+    expect(sectionInView([-300, 0, 600])).toBe(1)
+    expect(sectionInView([-300.4, 0.6, 600])).toBe(1)
+    expect(sectionInView([-900, -600, -10])).toBe(2)
+  })
+
+  it('is the last section at the end of the list, even when it never reached the top', () => {
+    expect(sectionInView([-900, -600, 140], true)).toBe(2)
+  })
+
+  it('has nothing to say about an empty list', () => {
+    expect(sectionInView([])).toBe(-1)
+    expect(sectionInView([], true)).toBe(-1)
+  })
+})
+
+describe('stepIndex', () => {
+  it('moves and wraps', () => {
+    expect(stepIndex(5, 0, 1)).toBe(1)
+    expect(stepIndex(5, 4, 1)).toBe(0)
+    expect(stepIndex(5, 0, -1)).toBe(4)
+    expect(stepIndex(5, 2, -1)).toBe(1)
+  })
+
+  it('enters an unhighlighted list at the nearer end', () => {
+    expect(stepIndex(5, -1, 1)).toBe(0)
+    expect(stepIndex(5, -1, -1)).toBe(4)
+  })
+
+  it('has nowhere to go in an empty list', () => {
+    expect(stepIndex(0, 0, 1)).toBe(-1)
+  })
+})
+
+describe('in a shape theme', () => {
+  // A theme that has drawn two of the concepts; the rest keep their basic shapes.
+  registerShapeTheme({ id: 'library-toys', name: 'Toys', description: '' }, { database: ROBOT, agent: ROBOT })
+  const themed = libraryEntries(FIXTURE, CONCEPT_GROUPS, 'library-toys')
+  const byId = Object.fromEntries(themed.map((e) => [e.id, e]))
+
+  it('shows a concept the way the theme draws it: its artwork, in the artwork\'s own colour', () => {
+    expect(byId.database).toMatchObject({ kind: 'art', art: 'library-toys/database' })
+    expect(byId.database.fill).toBe(packArtwork('library-toys/database')?.bodyFill)
+    expect(byId.agent.art).toBe('library-toys/agent')
+  })
+
+  it('keeps the basic shape of a concept the theme has not drawn', () => {
+    const plain = Object.fromEntries(fixture.map((e) => [e.id, e]))
+    for (const entry of themed) {
+      // "External system" is the one of these that has a glyph: the next test.
+      if (entry.id === 'database' || entry.id === 'agent' || entry.id === 'external') continue
+      expect(entry, entry.id).toEqual(plain[entry.id])
+      expect('art' in entry, entry.id).toBe(false)
+    }
+  })
+
+  it('draws a concept that has a glyph with the picture of the Icon tiles, under the theme\'s own id (the specification, 7.2)', () => {
+    expect(byId.external).toMatchObject({ kind: 'art', art: 'library-toys/external' })
+    expect(packArtwork('library-toys/external')).toEqual(packArtwork('tiles/external'))
+    expect(byId.external.fill).toBe(packArtwork('tiles/external')?.bodyFill)
+  })
+
+  it('is the classic basic shapes unless a theme is asked for', () => {
+    expect(libraryEntries(FIXTURE)).toEqual(libraryEntries(FIXTURE, CONCEPT_GROUPS, CLASSIC_THEME))
+    expect(fixture.every((e) => e.art === undefined)).toBe(true)
+    // a theme nobody registered draws nothing of its own either
+    expect(libraryEntries(FIXTURE, CONCEPT_GROUPS, 'no-such-theme')).toEqual(fixture)
+  })
+
+  it('knows whether there are pictures to lay out as a grid', () => {
+    expect(hasArtwork(themed)).toBe(true)
+    expect(hasArtwork(fixture)).toBe(false)
+    expect(hasArtwork([])).toBe(false)
+  })
+
+  it('changes the pictures and nothing else: the same concepts, names, order and search results', () => {
+    const text = (list: typeof themed) => list.map(({ id, name, hint, group, aliases }) => ({ id, name, hint, group, aliases }))
+    expect(text(themed)).toEqual(text(fixture))
+    for (const query of ['cylinder', 'db', 'cloud', 'agent', 'flow', 'architecture cloud']) {
+      const found = searchLibrary(themed, query)
+      const plain = searchLibrary(fixture, query)
+      expect(found.entries.map((e) => e.id), query).toEqual(plain.entries.map((e) => e.id))
+      expect(found.best, query).toBe(plain.best)
+    }
+  })
+})
+
+describe('walking the grid', () => {
+  // Recent picks (2 tiles), then Flow (6 tiles) and Architecture (11 tiles), four to a row:
+  //
+  //    0  1                 Recently used
+  //    2  3  4  5           Flow
+  //    6  7
+  //    8  9 10 11           Architecture
+  //   12 13 14 15
+  //   16 17 18
+  const list = sections(fixture, recentEntries(fixture, ['queue', 'step']))
+  const COLS = 4
+  const up = (from: number, column?: number) => gridRowStep(list, COLS, from, -1, { column })
+  const down = (from: number, column?: number) => gridRowStep(list, COLS, from, 1, { column })
+
+  it('is laid out as the picture above says', () => {
+    expect(list.map((s) => s.rows.map((r) => r.index))).toEqual([
+      [0, 1],
+      [2, 3, 4, 5, 6, 7],
+      [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+    ])
+  })
+
+  it('says which column a tile is in', () => {
+    expect([0, 1, 2, 5, 6, 7, 8, 11, 16, 18].map((i) => gridColumn(list, COLS, i))).toEqual([0, 1, 0, 3, 0, 1, 0, 3, 0, 2])
+    expect(gridColumn(list, COLS, -1)).toBe(-1)
+    expect(gridColumn(list, COLS, 99)).toBe(-1)
+  })
+
+  it('moves straight down and up within a section', () => {
+    expect(down(8)).toBe(12)
+    expect(down(13)).toBe(17)
+    expect(up(17)).toBe(13)
+    expect(up(15)).toBe(11)
+  })
+
+  it('crosses into the next section when its own has no more rows', () => {
+    expect(down(0)).toBe(2)
+    expect(down(6)).toBe(8)
+    expect(up(9)).toBe(7)
+    expect(up(3)).toBe(1)
+  })
+
+  it('takes the last tile of a row that is too short to have the column', () => {
+    expect(down(5)).toBe(7)
+    expect(up(4)).toBe(1)
+    expect(down(15)).toBe(18)
+  })
+
+  it('keeps to the column it started in through a short row, when told which that was', () => {
+    // down the fourth column: 5, then the short row (7), then back in the fourth column (11), not the second (9)
+    expect(down(7)).toBe(9)
+    expect(down(7, 3)).toBe(11)
+    expect(up(7, 3)).toBe(5)
+    // from the top: recent row is short too
+    expect(up(5, 3)).toBe(1)
+    expect(up(1, 3)).toBe(18)
+  })
+
+  it('wraps from the last row to the first and back, in the same column', () => {
+    expect(down(17)).toBe(1)
+    expect(down(16)).toBe(0)
+    expect(up(0)).toBe(16)
+    expect(up(1)).toBe(17)
+  })
+
+  it('moves a page of rows and stops at the ends when asked not to wrap', () => {
+    expect(gridRowStep(list, COLS, 2, 3, { wrap: false })).toBe(12)
+    expect(gridRowStep(list, COLS, 12, 3, { wrap: false })).toBe(16)
+    expect(gridRowStep(list, COLS, 9, -3, { wrap: false })).toBe(1)
+    expect(gridRowStep(list, COLS, 3, -3, { wrap: false })).toBe(1)
+    expect(gridRowStep(list, COLS, 0, -3, { wrap: false })).toBe(0)
+  })
+
+  it('enters an unhighlighted grid at the nearer end', () => {
+    expect(down(-1)).toBe(0)
+    expect(up(-1)).toBe(18)
+  })
+
+  it('has nowhere to go in an empty grid', () => {
+    expect(gridRowStep([], COLS, 0, 1)).toBe(-1)
+    expect(gridRowStep([], COLS, -1, -1)).toBe(-1)
+  })
+
+  it('always lands on a tile, and comes back up the way it went down', () => {
+    for (const columns of [1, 2, 3, 4, 5, 7]) {
+      for (let i = 0; i <= 18; i++) {
+        const column = gridColumn(list, columns, i)
+        const below = gridRowStep(list, columns, i, 1, { column })
+        expect(below, `${columns} columns, down from ${i}`).toBeGreaterThanOrEqual(0)
+        expect(below).toBeLessThanOrEqual(18)
+        expect(gridRowStep(list, columns, below, -1, { column }), `${columns} columns, back up to ${i}`).toBe(i)
+      }
+    }
+  })
+
+  it('is a plain list when there is one column', () => {
+    for (let i = 0; i <= 18; i++) expect(gridRowStep(list, 1, i, 1)).toBe(stepIndex(19, i, 1))
+    for (let i = 0; i <= 18; i++) expect(gridRowStep(list, 1, i, -1)).toBe(stepIndex(19, i, -1))
+  })
+})
+
+describe('the real catalogue', () => {
+  const entries = libraryEntries()
+
+  it('is listed in full, once each', () => {
+    expect(entries.map((e) => e.id).toSorted()).toEqual(CONCEPTS.map((c) => c.id).toSorted())
+    expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length)
+  })
+
+  it('finds a shape by the everyday words its own file gives', () => {
+    const queue = conceptById('queue')!
+    const usual = everydayWords('queue')
+    expect(usual).not.toBe('')
+    queue.words = 'conveyor'
+    try {
+      expect(everydayWords('queue')).toBe('conveyor')
+      expect(searchLibrary(libraryEntries(), 'conveyor').entries.map((e) => e.id)).toEqual(['queue'])
+    } finally {
+      queue.words = usual
+    }
+    expect(everydayWords('queue')).toBe(usual)
+  })
+
+  it("knows no everyday word of a shape but the ones the shape's own file gives", () => {
+    expect(CONCEPTS.filter((concept) => concept.words !== undefined).length).toBeGreaterThan(100)
+    for (const concept of CONCEPTS) expect(everydayWords(concept.id), concept.id).toBe(concept.words ?? '')
+  })
+
+  it('keeps every group together, the known groups first and in library order', () => {
+    const groups = groupsOf(entries)
+    // each group appears as one run
+    expect(sections(entries).map((s) => s.group)).toEqual(groups)
+    const order = CONCEPT_GROUPS as readonly string[]
+    const known = groups.filter((g) => order.includes(g))
+    expect(known).toEqual(order.filter((g) => groups.includes(g)))
+    expect(groups.slice(0, known.length)).toEqual(known)
+    for (const group of groups) {
+      const listed = entries.filter((e) => e.group === group).map((e) => e.id)
+      expect(listed).toEqual(CONCEPTS.filter((c) => c.group === group).map((c) => c.id))
+    }
+  })
+
+  it('has every section of the catalogue, and none that could be taken for the recent picks', () => {
+    expect(groupsOf(entries)).toEqual([...CONCEPT_GROUPS])
+    expect(groupsOf(entries)).not.toContain(RECENT_SECTION)
+  })
+
+  it('finds every concept of a section by the name of that section', () => {
+    for (const group of groupsOf(entries)) {
+      const found = searchLibrary(entries, group).entries.map((e) => e.id)
+      for (const e of entries.filter((x) => x.group === group)) expect(found, `${group}: ${e.name}`).toContain(e.id)
+    }
+  })
+
+  it('gives every entry a colour, a name and a hint to show', () => {
+    for (const e of entries) {
+      expect(e.fill, e.id).toMatch(/^#[0-9a-f]{6}$/i)
+      expect(e.name.trim(), e.id).not.toBe('')
+      expect(e.hint.trim(), e.id).not.toBe('')
+    }
+  })
+
+  it('finds every concept by its own name, and Enter would pick it', () => {
+    for (const e of entries) {
+      const result = searchLibrary(entries, e.name)
+      expect(result.entries[result.best]?.id, e.name).toBe(e.id)
+    }
+  })
+
+  it('finds every concept by the first word of its name', () => {
+    for (const e of entries) {
+      const first = e.name.toLowerCase().split(/[^a-z0-9]+/).find(Boolean)
+      expect(searchLibrary(entries, first ?? '').entries.map((x) => x.id), e.name).toContain(e.id)
+    }
+  })
+
+  it('finds every concept by every word of its name and of its hint', () => {
+    const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+    for (const e of entries) {
+      for (const word of new Set([...wordsOf(e.name), ...wordsOf(e.hint)])) {
+        expect(searchLibrary(entries, word).entries.map((x) => x.id), `${e.name}: "${word}"`).toContain(e.id)
+      }
+    }
+  })
+
+  it('finds a concept by its whole hint, typed out', () => {
+    for (const e of entries) {
+      expect(searchLibrary(entries, e.hint).entries.map((x) => x.id), e.name).toContain(e.id)
+    }
+  })
+
+  it('says what a concept is for in few enough words for the two lines under the tiles', () => {
+    // The line under a flyout's tiles and the library's own are the only place the keyboard can read what
+    // a highlighted tile is for. They hold the name and, running on from it, the hint: two lines of about
+    // 60 letters. Measured in the app (walk every tile with the arrow keys in a theme with pictures: the
+    // line must never end in an ellipsis), the longest pair of the catalogue fits. A longer one may not:
+    // measure it there before raising this.
+    const ROOM = 117
+    const longest = entries.reduce((a, b) => (a.name.length + a.hint.length >= b.name.length + b.hint.length ? a : b))
+    expect(longest.name.length + 1 + longest.hint.length, `${longest.name}: ${longest.hint}`).toBeLessThanOrEqual(ROOM)
+  })
+
+  it('shows every concept the same in every search: a longer query only ever drops rows', () => {
+    for (const typed of ['inbox', 'budget', 'merge queue', 'kill switch', 'shared filesystem', 'durable workflow']) {
+      for (let length = 2; length <= typed.length; length++) {
+        const shorter = searchLibrary(entries, typed.slice(0, length - 1)).entries.map((x) => x.id)
+        const longer = searchLibrary(entries, typed.slice(0, length)).entries.map((x) => x.id)
+        expect(longer.every((id) => shorter.includes(id)), `"${typed.slice(0, length)}"`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('the parts of an AI factory (the core, section 6)', () => {
+  const entries = libraryEntries()
+  const found = (query: string) => searchLibrary(entries, query).entries.map((e) => e.id)
+  const best = (query: string) => {
+    const result = searchLibrary(entries, query)
+    return result.entries[result.best]?.id
+  }
+
+  /** The fifty-one concepts the AI factory added, family by family. */
+  const NEW: Record<string, string[]> = {
+    People: ['domain-owner', 'factory-engineer'],
+    Agents: ['agent-runtime', 'swarm', 'reviewer-agent', 'triage-agent', 'ci-fixer-agent', 'verifier-agent', 'watchdog'],
+    'Agent processes': ['agent-session', 'post-message', 'ask-person'],
+    Channels: ['conversation', 'inbox', 'review-app', 'app', 'app-container', 'agent-console'],
+    Triggers: ['event-stream', 'listener', 'monitor'],
+    Workflows: ['durable-workflow', 'code-step', 'agent-step', 'wait', 'batch', 'join'],
+    Decisions: ['filter', 'risk-router'],
+    Context: ['memory-index', 'context-graph', 'shared-filesystem', 'folder'],
+    Extensions: ['tool-gateway', 'skill-registry'],
+    'Work and code': ['task-board', 'merge-queue'],
+    Tests: ['holdout-scenarios', 'service-twin'],
+    Environments: ['computer', 'checkpoint', 'warm-pool', 'local-computer'],
+    'Access and safety': ['access-policy', 'secret', 'credential-vault', 'egress-gateway', 'audit-log', 'budget', 'kill-switch'],
+    Architecture: ['tenant'],
+  }
+
+  it('are all in the library, each in the family the design gives it', () => {
+    expect(Object.values(NEW).flat()).toHaveLength(51)
+    for (const [group, ids] of Object.entries(NEW)) {
+      for (const id of ids) expect(entries.find((e) => e.id === id)?.group, id).toBe(group)
+    }
+  })
+
+  it('are found by their names: Enter picks the one that was typed', () => {
+    expect(best('inbox')).toBe('inbox')
+    expect(best('budget')).toBe('budget')
+    expect(best('merge')).toBe('merge-queue')
+    for (const id of Object.values(NEW).flat()) {
+      const entry = entries.find((e) => e.id === id)
+      expect(best(entry?.name ?? ''), id).toBe(id)
+    }
+  })
+
+  it('are found by what they are for', () => {
+    // Words of the hints, none of them in the name.
+    expect(found('approvals')).toContain('inbox')
+    expect(found('spend')).toContain('budget')
+    expect(found('land')).toContain('merge-queue')
+    expect(found('crashes')).toContain('durable-workflow')
+    expect(found('passwords')).toContain('secret')
+    expect(found('duplicates')).toContain('triage-agent')
+    expect(found('stalled')).toContain('watchdog')
+    expect(found('websocket')).toContain('event-stream')
+  })
+
+  it('are found by the words people use for them', () => {
+    expect(best('snapshot')).toBe('checkpoint')
+    expect(best('permissions')).toBe('access-policy')
+    expect(best('kanban')).toBe('task-board')
+    expect(best('laptop')).toBe('local-computer')
+    expect(best('temporal')).toBe('durable-workflow')
+    expect(best('firewall')).toBe('egress-gateway')
+    expect(best('mock')).toBe('service-twin')
+    expect(best('transcript')).toBe('agent-session')
+    expect(found('vm')).toContain('computer')
+    expect(found('sleep')).toContain('wait')
+  })
+
+  it('leave the everyday words of the older concepts leading where they led', () => {
+    // A name typed in full still picks its concept, with the new ones listed around it.
+    expect(best('pull request')).toBe('pull-request')
+    expect(best('database')).toBe('database')
+    expect(best('queue')).toBe('queue')
+    expect(best('sandbox')).toBe('sandbox')
+    // Words the older concepts are known by are not taken over by a new concept that stands earlier in the list.
+    const led: Record<string, string> = {
+      dashboard: 'monitoring',
+      store: 'database',
+      history: 'long-term-memory',
+      hitl: 'human-in-the-loop',
+      actor: 'user',
+      activity: 'step',
+      condition: 'decision',
+      group: 'boundary',
+      timer: 'schedule',
+      ui: 'client',
+      proxy: 'llm-gateway',
+      backlog: 'work-queue',
+      vm: 'sandbox',
+      tickets: 'work-queue',
+      fan: 'spawn-sub-agents',
+      bundle: 'plugin',
+      quota: 'llm-gateway',
+      workspace: 'sandbox',
+    }
+    for (const [word, id] of Object.entries(led)) expect(best(word), word).toBe(id)
+    // The new ones are still found by the same words, further down the list.
+    expect(found('timer')).toContain('wait')
+    expect(found('vm')).toContain('computer')
+    expect(found('backlog')).toContain('task-board')
+    expect(found('proxy')).toContain('tool-gateway')
+  })
+
+  it('leave them leading while such a word is still being typed, letter by letter', () => {
+    const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+    const added = new Set(Object.values(NEW).flat())
+    const conceptOf = (id: string) => {
+      const concept = CONCEPTS.find((c) => c.id === id)
+      if (!concept) throw new Error(`no concept ${id}`)
+      return concept
+    }
+    // The library as it would be had the new concepts no everyday words: found by name, label, shape and hint.
+    const without = entries.map((e) =>
+      added.has(e.id) ? { ...e, aliases: [conceptOf(e.id).label, KINDS[conceptOf(e.id).kind].name].join(' ') } : e,
+    )
+    // What an older concept is known by: its name, its starting label and its everyday words.
+    const known = new Set<string>()
+    for (const e of entries) {
+      if (added.has(e.id)) continue
+      for (const word of wordsOf([e.name, conceptOf(e.id).label, everydayWords(e.id)].join(' '))) known.add(word)
+    }
+    expect(known.size).toBeGreaterThan(300)
+    const typed = new Set<string>()
+    for (const word of known) for (let length = 1; length <= word.length; length++) typed.add(word.slice(0, length))
+    const lead = (list: readonly LibraryEntry[], query: string) => {
+      const result = searchLibrary(list, query)
+      return result.entries[result.best]?.id
+    }
+    const moved = [...typed].filter((query) => lead(entries, query) !== lead(without, query))
+    expect(moved.map((query) => `"${query}": ${lead(without, query)} -> ${lead(entries, query)}`)).toEqual([])
+  })
+
+  it('give way to a shape of the same name: "agent" and Enter is not a zone 460 wide', () => {
+    // Agent runtime, a zone, is the first concept whose name starts with the word; Agent loop is the next.
+    expect(found('agent').indexOf('agent-runtime')).toBeLessThan(found('agent').indexOf('agent-loop'))
+    for (const typed of ['ag', 'age', 'agen', 'agent']) expect(best(typed), typed).toBe('agent-loop')
+    expect(best('agent runtime')).toBe('agent-runtime')
+    expect(best('runtime')).toBe('agent-runtime')
+    // The six zones are still what their own names find.
+    for (const id of ['agent-runtime', 'app-container', 'durable-workflow', 'shared-filesystem', 'warm-pool', 'tenant']) {
+      expect(best(entries.find((e) => e.id === id)?.name ?? ''), id).toBe(id)
+    }
+    expect(best('durable')).toBe('durable-workflow')
+    expect(best('warm')).toBe('warm-pool')
+    expect(best('tenant')).toBe('tenant')
+  })
+
+  it('show as their basic shapes in the classic theme, and in a theme that is not there', () => {
+    for (const theme of [CLASSIC_THEME, 'no-such-theme']) {
+      const themed = libraryEntries(CONCEPTS, CONCEPT_GROUPS, theme)
+      for (const id of Object.values(NEW).flat()) {
+        const concept = CONCEPTS.find((c) => c.id === id)
+        const entry = themed.find((e) => e.id === id)
+        expect(entry?.kind, `${theme}: ${id}`).toBe(concept?.kind)
+        expect(entry?.art, `${theme}: ${id}`).toBeUndefined()
+        expect(entry?.fill, `${theme}: ${id}`).toMatch(/^#[0-9a-f]{6}$/i)
+      }
+    }
+  })
+
+  it('are never bare shapes in a theme with pictures: where it has drawn none, the picture of the Icon tiles stands in, and a zone stays a region (the specification, 7.2)', () => {
+    // library-toys has drawn a database and an agent, and none of these.
+    const themed = libraryEntries(CONCEPTS, CONCEPT_GROUPS, 'library-toys')
+    for (const id of Object.values(NEW).flat()) {
+      const concept = CONCEPTS.find((c) => c.id === id)
+      const entry = themed.find((e) => e.id === id)
+      if (concept?.kind === 'zone') {
+        expect(concept.glyph, id).toBeUndefined()
+        expect(entry?.kind, id).toBe('zone')
+        expect(entry?.art, id).toBeUndefined()
+        continue
+      }
+      expect(concept?.glyph, id).toBeTruthy()
+      expect(entry?.kind, id).toBe('art')
+      // The shape names its picture in its own theme, whoever drew it.
+      expect(entry?.art, id).toBe(`library-toys/${id}`)
+      expect(packArtwork(entry?.art), id).toEqual(packArtwork(`tiles/${id}`))
+      expect(entry?.fill, id).toMatch(/^#[0-9a-f]{6}$/i)
+    }
+  })
+
+  it('never offer a picture the theme does not have, whatever the theme', () => {
+    for (const theme of ['pictograms', 'tiles', 'silhouettes', 'factory-floor', 'library-toys']) {
+      for (const entry of libraryEntries(CONCEPTS, CONCEPT_GROUPS, theme)) {
+        if (entry.art !== undefined) {
+          expect(packArtwork(entry.art), entry.art).toBeTruthy()
+          expect(entry.kind, entry.art).toBe('art')
+        } else {
+          expect(entry.kind, `${theme}: ${entry.id}`).not.toBe('art')
+        }
+      }
+    }
+  })
+})

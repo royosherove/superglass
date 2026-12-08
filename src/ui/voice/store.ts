@@ -1,0 +1,493 @@
+import { createStore } from 'zustand/vanilla'
+import type { StoreApi } from 'zustand/vanilla'
+import { fold, typedWords } from '../../commands/fuzzy'
+import type { HearingAbout } from '../../voice/about'
+import { HOLD_MS } from '../../voice/pause'
+import type { HearingFault, NoPause, Recogniser, StretchNews } from '../../voice/recogniser'
+import { spokenWord } from '../../voice/spoken'
+import type { SpokenWord } from '../../voice/spoken'
+import { withSuggestion } from '../agent/suggestions'
+import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, heardSays, madeNotShown, NOT_SENT_AFTER, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, SAY_SEND_IT, SCRATCHED } from './words'
+
+/**
+ * Talking to the agent (a person talks, and the agent answers in text): what is heard is judged here,
+ * on a recogniser that is handed in, so every rule runs on a scripted one with a clock moved by hand.
+ *
+ * A stretch that is one of the app's six words, whole, is the app's (src/voice/spoken.ts). Everything else is
+ * laid after what the message box holds and HELD for a breath (`HOLD_MS`), then sent by the Composer's own
+ * `send`: the same turn as a typed one, refused where Enter is. The hold stands still from the moment a person
+ * begins to speak until those words are judged and while the agent works; after a turn that failed, was stopped
+ * or ended with a question nothing goes by itself. WHILE THE PAGE IS HIDDEN THE MICROPHONE PAUSES:
+ * every track is closed, nothing is handed over, written or sent, and what the box held stays;
+ * shown again it listens without a press where the browser allowed the microphone before, else the sign says so.
+ */
+
+/** The agent's last turn in the chat on the stage, as far as talking needs it. */
+export interface TurnSeen {
+  key: string
+  working: boolean
+  /** How it ended; null while it works. */
+  ended: 'done' | 'failed' | 'stopped' | null
+  /** What the agent said, or a failed turn's own sentence. */
+  text: string
+  /** A diagram this turn made in the workspace: the chat's line of it, and its id where the server named it; or null. */
+  made: { line: string; diagram?: string } | null
+}
+
+/** The chat as talking reaches it: the box's draft, the chat of the drawing on the stage, its last turn. */
+export interface ChatDoor {
+  /** What the chat on the stage is about, or null where there is no box to talk into. */
+  diagram(): string | null
+  /** Why there is no message box here; null where there is one. Asked again after `ready()`. */
+  noBox(): string | null
+  /** Has the chat look for its server (its tab does so only when it is shown), and resolves once it knows. */
+  ready(): Promise<void>
+  /** Brings the drawing's chat back, as the tab does when it is shown. */
+  open(diagram: string): Promise<void>
+  /** Brings a diagram of the workspace onto the stage. Resolves to its name, or to null where it did not come. */
+  show(diagram: string): Promise<string | null>
+  draft(): string
+  setDraft(text: string): void
+  lastTurn(): TurnSeen | undefined
+  /** Tells when the chat, or the drawing on the stage, changes. */
+  subscribe(listener: () => void): () => void
+}
+
+/** The Composer's own way to send, handed over by the Composer while it is on the page. */
+export interface ComposerHands {
+  send(): void
+  canSend: boolean
+  /** Why Enter would send nothing now, in the Composer's own sentence; null when it has none. */
+  whyNot: string | null
+}
+
+/** One of the app's commands, as a spoken word runs it. */
+interface CommandHand {
+  title: string
+  /** False when the command is greyed. */
+  run(): boolean
+  /** Its own reason for being greyed, if it gives one. */
+  whyNot(): string | undefined
+}
+
+interface VoiceDeps {
+  recogniser: Recogniser
+  /** What the server says of hearing, for the sentence of where the sound goes; null when it says nothing. */
+  about(): Promise<HearingAbout | null>
+  /** Whether the browser says the microphone was allowed before: then no sentence stands before its question. */
+  allowedBefore(): Promise<boolean>
+  chat: ChatDoor
+  command(id: 'agent.stop' | 'edit.undo' | 'edit.redo'): CommandHand
+  dialogOpen(): boolean
+  /** The row "Send": true where a heard message goes after a breath, false where only "send it" sends. */
+  sendsByItself(): boolean
+  pageHidden(): boolean
+  /** Tells when the page is hidden or shown again, for as long as the page lives. */
+  onPageShown(listener: () => void): void
+  now(): number
+  /** How long a line of the agent's stays in the sign, in milliseconds. */
+  life(line: string): number
+  setTimeout(fn: () => void, ms: number): unknown
+  clearTimeout(handle: unknown): void
+  toast(message: string): void
+}
+
+export interface VoiceState {
+  /**
+   * off; `checking` whether anything can hear (no track, no leave asked); `asking`: the sentence before the
+   * browser's question stands; `opening`: the browser was asked for a track; `on`: a track is open; `paused`:
+   * the page was hidden and every track closed, until the page is shown and the microphone may go on.
+   */
+  mic: 'off' | 'checking' | 'asking' | 'opening' | 'on' | 'paused'
+  /** Why the microphone is off, until the next press. */
+  fault: HearingFault | null
+  /** True when the sign says the fault: it ended a listening that was on, or nothing could hear at the press. */
+  faultInSign: boolean
+  about: HearingAbout | null
+  /** How loud the microphone is, 0 to 1 in steps of a twentieth. */
+  level: number
+  stretch: 'quiet' | 'speaking' | 'writing'
+  /** Since when the person has been speaking, by the store's clock. */
+  speakingSince: number | null
+  /** Words that may still change. */
+  soFar: string
+  /** The words last heard; struck when they were not taken. */
+  heard: { words: string; struck: boolean } | null
+  /** What became of them, or why words wait. */
+  says: string | null
+  /** A stretch was cut and no pause has come since: said on a line of its own, whatever became of the words. */
+  noPause: NoPause | null
+  /** A heard message is held and will go by itself. */
+  holding: boolean
+  /** The words last heard have gone to the agent: until other words are heard. */
+  sent: boolean
+  /** An agent works in the chat on the stage: the sign offers to stop it. */
+  agentWorking: boolean
+  /** The last spoken turn, for the sign where the chat is off the page: "Working", then the agent's one line. */
+  spokenTurn: { working: boolean; line: string } | null
+}
+
+interface Voice {
+  store: StoreApi<VoiceState>
+  /** The press: turns the microphone on (asking first whether anything can hear), or off. */
+  toggle(): Promise<void>
+  /** "Go on" under the sentence before the browser's question. */
+  goOn(): Promise<void>
+  /** Turns the microphone off and takes a fault's sign away. */
+  off(): void
+  /** The Composer on the page hands over its `send`; null as it leaves. */
+  composer(hands: ComposerHands | null): void
+  /** The row "Send" was turned: what waits goes after a breath, or waits for "send it". */
+  sendWayChanged(): void
+  /** The way from a fault's sentence to what puts it right was taken: the sentence leaves the sign and the box. */
+  faultRead(): void
+}
+
+const QUIET = { level: 0, stretch: 'quiet', speakingSince: null, soFar: '', heard: null, says: null, noPause: null, holding: false, sent: false } as const
+
+/** The app's own word that heard words are, where they are one. */
+export const ownWord = (heard: string): SpokenWord | null => spokenWord(typedWords(fold(heard)))
+
+export function createVoice(deps: VoiceDeps): Voice {
+  const { recogniser, chat } = deps
+  const store = createStore<VoiceState>()(() => ({ mic: 'off', fault: null, faultInSign: false, about: null, agentWorking: false, spokenTurn: null, ...QUIET }))
+  const set = (part: Partial<VoiceState>): void => store.setState(part)
+  const listening = (): boolean => store.getState().mic === 'on'
+
+  let hands: ComposerHands | null = null
+  /** Stretches that began and are neither settled nor dropped: the hold stands still while there is one. */
+  let open = 0
+  /** Of those, the ones begun on a drawing that has left the stage: their words are dropped. */
+  let stale = 0
+  /** The stretches laid into the box since the last message went, oldest first: what "scratch that" takes out. */
+  let laid: string[] = []
+  /** Nothing goes by itself until the person says "send it" or "scratch that". */
+  let locked = false
+  let holdTimer: unknown = null
+  let lineTimer: unknown = null
+  /** The drawing listening was last on, and the last turn seen there. */
+  let on: string | null = null
+  let seen: TurnSeen | undefined
+  /** The next turn that begins was spoken; then its key. */
+  let spoken: true | string | null = null
+  let unfollow: (() => void) | null = null
+  /** The listening that is ending is ended by the page being hidden: it pauses, and goes on when the page is shown. */
+  let pausing = false
+  /** A track was opened in this visit of the page: the sentence before the browser's question was read once. */
+  let openedHere = false
+  let leaveTimer: unknown = null
+
+  const stopLeaving = (): void => {
+    if (leaveTimer !== null) deps.clearTimeout(leaveTimer)
+    leaveTimer = null
+  }
+
+  /**
+   * The sign of a pause that the browser did not end (the page is back and the browser would ask again) leaves by
+   * itself after the time a message of its sentence stays, and the microphone is off. THE SIGN OF A FAULT STAYS
+   * until it is closed, by its button, by Esc or by the next press on the microphone
+   * (with the side panel hidden nothing else says why the microphone did not come on).
+   */
+  const leaveLater = (): void => {
+    stopLeaving()
+    leaveTimer = deps.setTimeout(() => {
+      leaveTimer = null
+      if (store.getState().mic === 'paused') set({ mic: 'off' })
+    }, deps.life(PAUSED))
+  }
+
+  const stopHold = (): void => {
+    if (holdTimer !== null) deps.clearTimeout(holdTimer)
+    holdTimer = null
+    if (store.getState().holding) set({ holding: false })
+  }
+
+  /** Sends what the box holds through the Composer's own `send`, or says in the Composer's words why not. */
+  const send = (): void => {
+    stopHold()
+    if (hands?.canSend) {
+      // Said before the send: the chat tells of the new turn while it is being sent.
+      spoken = true
+      hands.send()
+      laid = []
+      locked = false
+      set({ says: null, sent: true })
+    } else set({ says: hands?.whyNot ?? NOTHING_TO_SEND })
+  }
+
+  /** Says why heard words wait, or that they no longer do; what one of the app's own words just did, or why a stretch was dropped, is not written over. */
+  const waits = (why: string | null): void => {
+    const { says } = store.getState()
+    if (says !== why && (says === null || says === AGENT_WORKING || says === SAY_SEND_IT)) set({ says: why })
+  }
+
+  /** Starts the hold anew, whole, where heard words wait and nothing stands in its way. */
+  const hold = (): void => {
+    stopHold()
+    if (!listening() || laid.length === 0 || open > 0 || locked) return
+    if (chat.lastTurn()?.working) return waits(AGENT_WORKING)
+    if (!deps.sendsByItself()) return waits(SAY_SEND_IT)
+    waits(null)
+    set({ holding: true })
+    holdTimer = deps.setTimeout(() => {
+      holdTimer = null
+      if (!deps.dialogOpen()) return send()
+      locked = true
+      set({ holding: false, says: DIALOG_OPEN })
+    }, HOLD_MS)
+  }
+
+  /** Takes out of the box what was heard since the last message went, as far as it still stands at the box's end. */
+  const scratch = (): boolean => {
+    let draft = chat.draft()
+    let took = false
+    for (let last = laid.pop(); last !== undefined; last = laid.pop()) {
+      const rest = draft.trimEnd()
+      if (!rest.endsWith(last)) break
+      draft = rest.slice(0, rest.length - last.length).trimEnd()
+      took = true
+    }
+    laid = []
+    locked = false
+    if (took) chat.setDraft(draft)
+    return took
+  }
+
+  const turnOff = (): void => {
+    stopHold()
+    recogniser.cancel()
+  }
+
+  /** One of the app's own words: does it, and has the sign say what became of it. */
+  const act = (word: SpokenWord, heard: string): void => {
+    const says = (became: string): void => set({ heard: { words: heard, struck: false }, says: heardSays(word.phrase, became), sent: false })
+    const run = (id: 'agent.stop' | 'edit.undo' | 'edit.redo'): void => {
+      const command = deps.command(id)
+      says(command.run() ? command.title : (command.whyNot() ?? CANNOT[word.act] ?? command.title))
+    }
+    if (word.act === 'stop-listening') return turnOff()
+    if (word.act === 'stop-agent') return run('agent.stop')
+    if (word.act === 'undo') return run('edit.undo')
+    if (word.act === 'redo') return run('edit.redo')
+    if (word.act === 'scratch') return says(scratch() ? SCRATCHED : NOTHING_TO_SCRATCH)
+    set({ heard: { words: heard, struck: false } })
+    send()
+  }
+
+  /** The words of one stretch: the app's own word, or the next part of the message. */
+  const judge = (words: string): void => {
+    const heard = words.trim()
+    if (heard === '') return
+    const word = ownWord(heard)
+    if (deps.dialogOpen() && !word?.underDialog) return set({ heard: { words: heard, struck: true }, says: DIALOG_OPEN, sent: false })
+    if (word) return act(word, heard)
+    laid.push(heard)
+    chat.setDraft(withSuggestion(chat.draft(), heard))
+    set({ heard: { words: heard, struck: false }, says: null, sent: false })
+  }
+
+  /** A stretch is over, written down or dropped. True when it was begun on a drawing that has left the stage. */
+  const closed = (): boolean => {
+    open = Math.max(0, open - 1)
+    if (open === 0) set({ stretch: 'quiet', speakingSince: null, soFar: '' })
+    if (stale === 0) return false
+    stale -= 1
+    return true
+  }
+
+  const stretchNews = (news: StretchNews): void => {
+    if (news === 'began') {
+      open += 1
+      stopHold()
+      if (lineTimer !== null) deps.clearTimeout(lineTimer)
+      lineTimer = null
+      // A line of the agent's that stayed (a question) leaves as the person answers it.
+      const turn = store.getState().spokenTurn
+      set({ stretch: 'speaking', speakingSince: deps.now(), ...(turn && !turn.working ? { spokenTurn: null } : {}) })
+    } else if (news === 'writing') set({ stretch: 'writing' })
+    else if (news === 'cut' || news === 'too-loud') set({ noPause: news })
+    else if (news === 'paused') set({ noPause: null })
+    else {
+      const sentence = closed() ? null : DROPPED[news]
+      if (sentence) set({ says: sentence })
+      hold()
+    }
+  }
+
+  /**
+   * A diagram that a spoken turn made comes onto the stage (new diagrams are made by voice alone, with no
+   * touch of the keyboard or the mouse): listening survives the change as it does any other, and the sign says where
+   * the person is now. Where the server named no diagram, or it does not come, the sign says where it is.
+   */
+  const follow = async (made: NonNullable<TurnSeen['made']>): Promise<void> => {
+    const name = made.diagram === undefined ? null : await chat.show(made.diagram).catch(() => null)
+    if (listening()) set({ says: name === null ? madeNotShown(made.line) : nowOn(name) })
+  }
+
+  /** The agent's turn in the chat on the stage changed: the sign's line for a spoken one, and what waits for it. */
+  const turnChanged = (): void => {
+    const turn = chat.lastTurn()
+    const before = seen
+    seen = turn
+    set({ agentWorking: turn?.working === true })
+    if (turn === undefined) return
+    if (spoken === true && turn.working && turn.key !== before?.key) spoken = turn.key
+    const justEnded = !turn.working && before?.key === turn.key && before.working
+    if (turn.key === spoken) {
+      const line = turn.working ? '' : turn.ended === 'stopped' ? AGENT_STOPPED : oneLine(turn.text)
+      if (turn.working || justEnded) set({ spokenTurn: { working: turn.working, line } })
+      if (justEnded && turn.made !== null) void follow(turn.made)
+      // A failure stays as a question does, until the person speaks again or stops listening: a message's time
+      // is too short to read it from the back of a room.
+      if (justEnded && turn.ended !== 'failed' && !line.endsWith('?')) {
+        lineTimer = deps.setTimeout(() => {
+          lineTimer = null
+          set({ spokenTurn: null })
+        }, deps.life(line))
+      }
+    }
+    if (turn.working) return hold()
+    if (!justEnded || laid.length === 0) return
+    // Words heard while it worked were said before its answer was read: they go by themselves only after an answer that asks nothing.
+    const why = turn.ended === 'done' ? (oneLine(turn.text).endsWith('?') ? NOT_SENT_AFTER.asked : null) : NOT_SENT_AFTER[turn.ended === 'stopped' ? 'stopped' : 'failed']
+    if (why === null) return hold()
+    locked = true
+    set({ says: why })
+  }
+
+  /** Another drawing came onto the stage: listening survives, what was said for the first stays unsent in its box. */
+  const drawingChanged = (now: string | null): void => {
+    on = now
+    stopHold()
+    laid = []
+    locked = false
+    stale = open
+    seen = undefined
+    spoken = null
+    set({ heard: null, says: open > 0 ? DRAWING_CHANGED : null, sent: false, spokenTurn: null })
+    const why = chat.noBox()
+    if (now === null || why !== null) {
+      turnOff()
+      if (why !== null) deps.toast(why)
+    } else void chat.open(now).catch(() => {})
+  }
+
+  const chatChanged = (): void => {
+    if (!listening()) return
+    if (chat.diagram() !== on) drawingChanged(chat.diagram())
+    else turnChanged()
+  }
+
+  const ended = (): void => {
+    unfollow?.()
+    unfollow = null
+    stopHold()
+    if (lineTimer !== null) deps.clearTimeout(lineTimer)
+    lineTimer = null
+    open = stale = 0
+    laid = []
+    locked = false
+    spoken = null
+    const was = store.getState()
+    const inSign = was.mic === 'on' ? was.fault : null
+    set({ mic: pausing ? 'paused' : 'off', faultInSign: inSign !== null, agentWorking: false, spokenTurn: null, ...QUIET })
+    pausing = false
+  }
+
+  const listen = async (): Promise<void> => {
+    stopLeaving()
+    set({ mic: 'opening' })
+    on = chat.diagram()
+    if (on !== null) await chat.open(on).catch(() => {})
+    if (store.getState().mic !== 'opening') return
+    seen = chat.lastTurn()
+    unfollow = chat.subscribe(chatChanged)
+    recogniser.start({
+      onSoFar: (words) => set({ soFar: words }),
+      onSettled(words) {
+        const dropped = closed()
+        if (dropped) set({ says: DRAWING_CHANGED })
+        else judge(words)
+        hold()
+      },
+      onLevel(level) {
+        const step = Math.round(level * 20) / 20
+        const now = store.getState()
+        if (now.mic === 'opening') {
+          openedHere = true
+          set({ mic: 'on', level: step, agentWorking: seen?.working === true })
+        }
+        else if (now.level !== step) set({ level: step })
+      },
+      onStretch: stretchNews,
+      onFault(fault) {
+        // A fault that ends a listening that was on is said by the sign; one before a track opened by a message.
+        if (!listening()) deps.toast(FAULT[fault])
+        set({ fault })
+      },
+      onEnd: ended,
+    })
+  }
+
+  const off = (): void => {
+    stopLeaving()
+    set({ fault: null, faultInSign: false })
+    const { mic } = store.getState()
+    if (mic === 'opening' || mic === 'on') turnOff()
+    else set({ mic: 'off' })
+  }
+
+  deps.onPageShown(() => {
+    const { mic } = store.getState()
+    if (deps.pageHidden()) {
+      if (mic !== 'opening' && mic !== 'on') return
+      pausing = true
+      return turnOff()
+    }
+    if (mic !== 'paused') return
+    void deps.allowedBefore().then((allowed) => {
+      if (store.getState().mic !== 'paused') return
+      if (allowed) void listen()
+      else leaveLater()
+    })
+  })
+
+  return {
+    store,
+    off,
+    composer(now) {
+      hands = now
+    },
+    sendWayChanged() {
+      if (listening()) hold()
+    },
+    faultRead() {
+      if (store.getState().mic !== 'off') return
+      stopLeaving()
+      set({ fault: null, faultInSign: false })
+    },
+    async toggle() {
+      const was = store.getState()
+      if (was.mic !== 'off' && was.mic !== 'paused') return off()
+      stopLeaving()
+      set({ mic: 'checking', fault: null, faultInSign: false })
+      await chat.ready()
+      if (chat.noBox() !== null) return set({ mic: 'off' })
+      const [about, can] = await Promise.all([deps.about(), recogniser.available()])
+      if (store.getState().mic !== 'checking') return
+      const fault = can !== true ? can : about === null ? 'nothing-answers' : null
+      if (fault !== null) {
+        // The sign says it on the stage, with the way to "How the app hears": a message could hold no button.
+        return set({ mic: 'off', fault, faultInSign: true })
+      }
+      set({ about })
+      const allowed = await deps.allowedBefore()
+      if (store.getState().mic !== 'checking') return
+      if (allowed || openedHere) return listen()
+      set({ mic: 'asking' })
+    },
+    async goOn() {
+      if (store.getState().mic === 'asking') await listen()
+    },
+  }
+}

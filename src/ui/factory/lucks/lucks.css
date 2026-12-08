@@ -1,0 +1,155 @@
+/*
+ * The count over forty lucks (the owner's feature "lucks"): the block after the verdict on Simulate's card, and
+ * the line under each expectation in the Simulate tab. Both are this folder's own elements: no rule here names
+ * an element of another folder.
+ */
+
+/*
+ * After the verdict's block: the verdict's bar at its side, in the plain tone, so that its words are as wide as
+ * the verdict's; in the verdict's size; two lines tall from the moment a count is asked, so that a sentence of
+ * one line or of two lands with no jump.
+ */
+.lucks-line {
+  min-height: 2lh;
+  padding-inline-start: var(--sp-2);
+  border-inline-start: 3px solid var(--line-strong);
+}
+
+.lucks-line > p {
+  margin: 0;
+}
+
+/* The fill line, the reason no count is made, and a last sentence that stands until the next one is in. */
+.lucks-fill,
+.lucks-why,
+.lucks-line[data-lucks='filling'] > .lucks-say {
+  color: var(--text-muted);
+}
+
+/* Where an expectation is met on some lucks and not on all: small, under the sentence. */
+.lucks-mixed {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+/*
+ * The tooltip of the sentence: what the count is, then the lucks of each group after the first, every one a
+ * line of its own with a little air above it, so that a line that wraps is not read as the next one.
+ */
+.lucks-tip-line {
+  display: block;
+}
+
+.lucks-tip-line + .lucks-tip-line {
+  margin-top: var(--sp-1);
+}
+
+/*
+ * Under an expectation: a block inside the row's own words, so that it stands under the sentence and clear of
+ * the tick, whatever the row is laid out with.
+ */
+.lucks-met {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.lucks-met[data-lucks='filling'] {
+  color: var(--text-faint);
+}
+
+/* Where backgrounds and colours are dropped, the block keeps its bar. */
+@media (forced-colors: active) {
+  .lucks-line {
+    border-inline-start-color: CanvasText;
+  }
+}
+
+/* ---------------------------------------------- which luck is on the stage */
+
+/*
+ * The count's sentence and the luck on the stage after it are one run of text: the sentence's paragraph flows,
+ * and the trigger stands at the end of its last line, so that it costs no line of its own.
+ */
+.lucks-line > .lucks-say {
+  display: inline;
+}
+
+.lucks-chooser--text {
+  display: inline;
+  margin-inline-start: var(--sp-1);
+  white-space: nowrap;
+}
+
+/* A piece of the sentence that can be pressed: the kit's menu trigger without its frame, with the menu's caret. */
+.k-menubtn.lucks-choose {
+  display: inline;
+  height: auto;
+  padding: 0 2px;
+  color: var(--text-muted);
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.k-menubtn.lucks-choose::after {
+  content: ' \25BE';
+}
+
+.k-menubtn.lucks-choose:enabled:hover {
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* The what-if beside "No what-if": a sentence of its own under the count's, in the count's ink. */
+.lucks-pair {
+  margin-top: 2px;
+}
+
+.lucks-pair--filling {
+  color: var(--text-muted);
+}
+
+/* How the luck on the stage stands among the forty: under "A model, not a forecast.", in that line's quiet ink. */
+.lucks-standing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-2);
+  align-items: baseline;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lucks-standing > p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.lucks-sample {
+  color: var(--text-faint);
+}
+
+/* "Choose a luck": the kit's small menu trigger, framed so that it reads as a button. */
+.k-menubtn.lucks-choose-button {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.k-menubtn.lucks-choose-button::after {
+  content: ' \25BE';
+  white-space: pre;
+}
+
+/*
+ * The spread of a row over the forty: a line of its own under the row's detail, under the number and not under
+ * the name (76 px and the gap: the column Simulate's card keeps for a row's name).
+ */
+.lucks-spread {
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding-inline-start: calc(76px + var(--sp-2));
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}

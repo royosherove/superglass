@@ -1,0 +1,369 @@
+/*
+ * The tutorials: the card at the top of the stage, the ring round what a task points at, and the list.
+ * Made as the welcome card is, from the kit's pieces and the tokens.
+ */
+
+.tutorial-card {
+  position: absolute;
+  /* Until the stage has been measured: the top centre. Card.tsx then writes where it stands, in pixels. */
+  top: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 2 * var(--sp-3)));
+  min-width: 240px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.tutorial-card[data-placed] {
+  transform: none;
+}
+
+/*
+ * The tutorial's own card is the one floating thing with a line of its own, so that it is plain which card to
+ * follow: the theme's --tutorial-line, painted over the edge every floating thing has. It is a shadow, which
+ * takes no room, so the card's box is the one the stage measures. The offer of a first run wears the card's
+ * class and not this line. It is the card that leads: where the stage has no other place for it, it stands ON a
+ * view's card and a bar of the stage, never under one (an open menu and a dialog stay over it).
+ */
+.tutorial-card[data-tutorial-card] {
+  z-index: var(--z-on-canvas);
+  box-shadow: var(--tutorial-line), var(--shadow-pop);
+}
+
+/*
+ * A CARD THAT IS DRAWN ANEW IS DRAWN ONCE, WHERE IT WILL STAND. The tutorial's own card comes onto the page before
+ * what it is placed by has come (its ring, the stage's size: ./usePlace.ts), and has no place until then. It is
+ * laid out, so that its height can be measured, and it is not drawn: nothing of it is seen, it takes no press
+ * and no key, and nothing of it is said to a screen reader. Its row is kept meanwhile (.tutorial-row below). A key
+ * that moves the keyboard into the card gives it its place first (src/tutorials/cardOnPage.ts).
+ */
+.tutorial-card[data-tutorial-card]:not([data-placed]) {
+  visibility: hidden;
+}
+
+/*
+ * ONE HEIGHT WITHIN A TUTORIAL (./Room.tsx). The words in hand and, unseen, the words of every task of the
+ * tutorial stand in ONE cell of the card, which is as tall as the longest of them at whatever width the card has:
+ * the foot, with its buttons, stays where it is from task to task. The card is a grid of one column for it; with
+ * a film in it ./clip.css makes it one of two, and the cell is the same.
+ */
+.tutorial-card[data-tutorial-card]:not(:has(> .tutorial-clip)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tutorial-card__words,
+.tutorial-card__room {
+  grid-area: 3 / 1;
+}
+
+.tutorial-card__room {
+  visibility: hidden;
+}
+
+/*
+ * The card goes to stand beside what is ringed with a glide: its left and its top eased, and nothing else of it
+ * (its line is still). The mark is laid once the card has been placed for the first time (./usePlace.ts), so it
+ * never glides in from where it is laid out before the stage is measured.
+ */
+.tutorial-card[data-glides] {
+  transition:
+    left 250ms var(--ease),
+    top 250ms var(--ease);
+}
+
+/*
+ * UNDER A POINTER THAT RESTS ON IT the card stands in the window (./inWindow.ts lays the mark and the stage's
+ * corner): at the place it has on the stage, and not cut where the stage now ends above its foot. The button
+ * under the pointer stays there when a list opens under the drawing.
+ */
+.tutorial-card[data-in-window] {
+  position: fixed;
+  translate: var(--tutorial-stage-left) var(--tutorial-stage-top);
+}
+
+/*
+ * The card's row, kept while the card stands beside a ring (./usePlace.ts): an empty box that paints nothing and
+ * takes no press. The stage frames the drawing clear of it, as it does of the card.
+ */
+.tutorial-row {
+  position: absolute;
+  pointer-events: none;
+}
+
+/*
+ * With less motion asked for the card is in its place at once, and nothing of the tutorials is eased at all: not
+ * the card, nothing in it, and not the ring. The app's sheet gives every transition a hundredth of a millisecond
+ * then (src/styles/base.css), and a transition that short still begins where the thing stood. The card's height
+ * would be measured at the width it has and not at the one it is asked at (./cardPage.ts), the card and the ring
+ * would be seen where they stood for two frames after they are laid somewhere else, and a card that is drawn
+ * would come part by part, a frame each.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-card[data-glides] {
+    transition: none;
+  }
+
+  .tutorial-card,
+  .tutorial-card *,
+  .tutorial-ring {
+    transition: none;
+  }
+}
+
+/* Forced colours drop every shadow, and this line with them: an outline stands in for it, beside the card's border. */
+@media (forced-colors: active) {
+  .tutorial-card[data-tutorial-card] {
+    outline: 2px solid CanvasText;
+  }
+}
+
+.tutorial-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.tutorial-card__title {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tutorial-card__count {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-card__progress {
+  margin: var(--sp-1) 0 var(--sp-2);
+}
+
+.tutorial-card__then {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  margin: 0 0 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.tutorial-card__tick {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--ok, var(--accent));
+  transform: translateY(2px);
+}
+
+.tutorial-card__say {
+  margin: 0;
+  /* Words wrap between words: a key is never cut inside its caps. */
+  overflow-wrap: break-word;
+}
+
+.tutorial-card__say .k-kbd,
+.tutorial-card__then .k-kbd,
+.tutorial-card__keys .k-kbd {
+  margin: 0 2px;
+  white-space: nowrap;
+}
+
+/* A key cap and the full stop or comma after it: no line ends between the two. */
+.tutorial-cap-with-mark {
+  white-space: nowrap;
+}
+
+.tutorial-card__note {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/*
+ * How the keyboard reaches the buttons of a card whose tutorial has ended: the one sentence that says how to go
+ * on, so it is read as a task's sentence is, in the card's own size and colour, and never as a small grey note.
+ */
+.tutorial-card__keys {
+  margin: var(--sp-1) 0 0;
+  overflow-wrap: break-word;
+}
+
+.tutorial-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+.tutorial-card__closed {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* The offer of a first run: the card's own box, with a line or two of text under its title. */
+.tutorial-offer__text {
+  margin: var(--sp-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: break-word;
+}
+
+/* The keyboard is brought into the card by a key: where it is must show however the person pointed last. */
+.tutorial-card .k-btn:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Said to a screen reader only. */
+.tutorial-card__polite {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * The ring stands in the window, over the app and under a menu or a dialog, and takes no press. It is two lines
+ * side by side, the accent and a line of the panel's colour just inside it, so that one of them reads on any
+ * ground, and it is heavier than the focus ring and than a lit button, which are the accent too.
+ *
+ * It pulses for as long as it shows: a halo grows out of it and fades. The halo is a shadow, which takes no room,
+ * so the ring's own box never moves or changes size (the tutorials' walk waits for that box to stand still).
+ */
+.tutorial-ring {
+  /* The line beside the accent. */
+  --tutorial-ring-line: inset 0 0 0 2px var(--bg-panel);
+  /* How far out of the ring's box the halo reaches at its peak. The accent's line lies over the first of it. */
+  --tutorial-ring-halo: 17px;
+  position: fixed;
+  z-index: calc(var(--z-popover) - 1);
+  display: none;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  outline: 3px solid var(--accent);
+  box-shadow: var(--tutorial-ring-line);
+  pointer-events: none;
+}
+
+/* Round a part of the window the halo reaches further than round a button: it is looked for across more room. */
+.tutorial-ring[data-large] {
+  --tutorial-ring-halo: 29px;
+}
+
+/*
+ * Round a row of an open menu the ring stands over that menu: under it, the menu would hide the ring. Its halo
+ * reaches half as far there: the rows over and under the ringed one are read beside it.
+ */
+.tutorial-ring[data-over-menu] {
+  --tutorial-ring-halo: 8px;
+  z-index: calc(var(--z-popover) + 1);
+}
+
+.tutorial-ring[data-shown] {
+  display: block;
+  animation: tutorial-ring-pulse 1400ms var(--ease) infinite;
+}
+
+@keyframes tutorial-ring-pulse {
+  from {
+    box-shadow: var(--tutorial-ring-line), 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  40% {
+    box-shadow: var(--tutorial-ring-line), 0 0 0 var(--tutorial-ring-halo) color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  to {
+    box-shadow: var(--tutorial-ring-line), 0 0 0 var(--tutorial-ring-halo) transparent;
+  }
+}
+
+/*
+ * Reduced motion: no animation at all (base.css shortens every animation and does not stop one that repeats, so
+ * this one would flicker). The ring is then plainly there without moving: its two lines and a still halo.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-ring[data-shown] {
+    animation: none;
+    box-shadow: var(--tutorial-ring-line), 0 0 0 var(--tutorial-ring-halo) color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+}
+
+/* The list: a row a tutorial, each a link. */
+.tutorial-list {
+  display: flex;
+  flex-direction: column;
+  /* Half a step: with the rows' own padding, eleven of them stand whole in a window 720 px high and the list does not roll. */
+  gap: calc(var(--sp-1) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tutorial-list__row {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  align-items: baseline;
+  column-gap: var(--sp-2);
+  /* Close enough for eleven rows to be in sight at once in a window 720 px high (./TutorialsList.tsx gives each row's second line the width to stand on one line). */
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tutorial-list__row:hover {
+  background: var(--bg-hover);
+}
+
+.tutorial-list__row:focus {
+  border-color: var(--line-strong);
+  outline: none;
+  background: var(--bg-hover);
+  box-shadow: var(--focus-ring);
+}
+
+.tutorial-list__tick {
+  width: 14px;
+  height: 14px;
+  color: var(--ok, var(--accent));
+  transform: translateY(2px);
+}
+
+.tutorial-list__title {
+  font-family: var(--font-label);
+  font-weight: 600;
+}
+
+.tutorial-list__left {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.tutorial-list__about {
+  grid-column: 2 / 4;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

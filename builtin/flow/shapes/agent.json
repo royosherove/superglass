@@ -1,0 +1,11 @@
+{
+  "name": "AI agent",
+  "label": "Agent",
+  "hint": "An AI agent doing the work",
+  "group": "Flow",
+  "kind": "cloud",
+  "style": { "fill": "#2fc55e" },
+  "words": "llm bot assistant copilot",
+  "run": { "as": "Agents" },
+  "order": 2000
+}

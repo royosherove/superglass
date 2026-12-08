@@ -1,0 +1,76 @@
+import { Vector3 } from 'three'
+import type { Camera, OrthographicCamera } from 'three'
+import { getRoutes } from '../../../geometry/routing'
+import { nodeBaseY } from '../../../model/geometry'
+import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../../model/types'
+import { getDoc } from '../../../store/docStore'
+import { bridge } from '../../bridge'
+import { hasFloor, hiddenByFloor, shownThrough } from './solid'
+
+/**
+ * What a floor hides from a camera, for whoever draws or picks something that the depth buffer does not hold
+ * back: a plate that is drawn over everything (a connector's tags, a shape's line, a callout), a marquee, which
+ * works from the document. Each asks about one point of the stage; with no solid sheet the answer is "no" at
+ * once, so nothing changes for a drawing that has none.
+ */
+
+const eye = new Vector3()
+const forward = new Vector3()
+/** How far back along its view the eye of a camera with no perspective is taken to be. */
+const BACK = 1e5
+
+/** Where this camera sees a point of the stage from (the answer is in `eye`, which the next call uses again). */
+function eyeOf(camera: Camera, x: number, y: number, z: number): Vector3 {
+  if ((camera as OrthographicCamera).isOrthographicCamera === true) {
+    // Every line of sight runs the way the camera looks: the eye of this point is straight back along it.
+    camera.getWorldDirection(forward)
+    eye.set(x - forward.x * BACK, y - forward.y * BACK, z - forward.z * BACK)
+  } else {
+    camera.getWorldPosition(eye)
+  }
+  return eye
+}
+
+/** True when a point of the stage (world coordinates) cannot be seen by this camera because a sheet that is a floor lies in front of it. */
+export function pointUnderFloor(camera: Camera | null | undefined, x: number, y: number, z: number, doc: ArchDocument = getDoc()): boolean {
+  if (!camera || !hasFloor(doc)) return false
+  return hiddenByFloor(doc, eyeOf(camera, x, y, z), { x, y, z })
+}
+
+/**
+ * How much of a point of the stage this camera sees through the sheets in front of it, 1 … 0: 1 with no solid
+ * sheet between the two, 0 behind a floor (where `pointUnderFloor` says yes), under one sheet at 75% a quarter.
+ */
+export function pointThroughSheets(camera: Camera | null | undefined, x: number, y: number, z: number, doc: ArchDocument = getDoc()): number {
+  if (!camera || !doc.settings.showLayerPlanes || !doc.layers.some((layer) => (layer.solid ?? 0) > 0)) return 1
+  return shownThrough(doc, eyeOf(camera, x, y, z), { x, y, z })
+}
+
+/** The same for the camera the stage is drawn with. */
+export function hiddenOnStage(point: Vec3, doc: ArchDocument = getDoc()): boolean {
+  return pointUnderFloor(bridge.root?.camera, point.x, point.y, point.z, doc)
+}
+
+/** True when a shape cannot be seen on the stage because a floor lies between it and the camera: asked of the middle of its foot, a hair up. */
+export function nodeUnderFloor(doc: ArchDocument, node: NodeItem): boolean {
+  return pointUnderFloor(bridge.root?.camera, node.position.x, nodeBaseY(doc, node) + 1, node.position.z, doc)
+}
+
+/**
+ * How much of a shape shows on the stage through the sheets between it and the camera, 1 … 0, asked of the same
+ * point as `nodeUnderFloor`: 1 with no solid sheet over it, 0 under a floor. For what is drawn over everything
+ * and belongs to the shape (its readable name), so that it can show as much as the shape does.
+ */
+export function nodeThroughSheets(doc: ArchDocument, node: NodeItem): number {
+  return pointThroughSheets(bridge.root?.camera, node.position.x, nodeBaseY(doc, node) + 1, node.position.z, doc)
+}
+
+/**
+ * True when a connector cannot be seen on the stage because a floor lies between the place of its label and the
+ * camera: the marquee's rule for a connector, for the keyboard's reach and for the selection a floor comes to hide.
+ */
+export function edgeUnderFloor(doc: ArchDocument, edge: Pick<EdgeItem, 'id'>): boolean {
+  if (!hasFloor(doc)) return false
+  const at = getRoutes(doc).get(edge.id)?.labelAt
+  return !!at && hiddenOnStage(at, doc)
+}

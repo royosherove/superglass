@@ -1,0 +1,12 @@
+{
+  "name": "Evals",
+  "hint": "Scored test sets for the quality of AI output",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#d9c7ff" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.5 },
+  "words": "evaluation benchmark",
+  "run": { "takes": 300 },
+  "order": 1710
+}

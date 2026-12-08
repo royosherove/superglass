@@ -1,0 +1,152 @@
+import type { Slides } from '../../commands/slides'
+
+/**
+ * The words of the modes a person can put the window in (the factory on the whole screen, presenting, and
+ * building without distractions, which hides most of the windows): ONE table
+ * of what each is called, and each sentence that says how to leave it. The commands
+ * (src/commands/defs/modes.ts), the top bar's buttons (./ModeButtons.tsx), the line while presenting
+ * (./ModeNote.tsx) and the two corners while building without distractions (./ModeStatus.tsx, ./ModeStage.tsx)
+ * read their words here and write none of their own.
+ */
+
+/** A mode: the command that turns it on and, run again, off; and its name, which is also the word on its button. */
+export interface ModeWords {
+  command: string
+  title: string
+}
+
+/** The modes, in the order of their buttons in the top bar. */
+export const MODES = {
+  fullScreen: { command: 'view.fullScreen', title: 'Full screen' },
+  // The command is the AI factory's own (src/commands/defs/factory.ts): its title there is this word.
+  present: { command: 'factory.present', title: 'Present' },
+  buildOnly: { command: 'view.buildOnly', title: 'Distraction-free build' },
+} as const satisfies Record<string, ModeWords>
+
+/** The name, for a screen reader, of the bar at the bottom right of the stage that holds the two a room is shown with. */
+export const STAGE_MODES = 'Full screen and presenting'
+
+/* ------------------------------------------------------------------ full screen */
+
+/** What the palette finds "Full screen" by, beside its title: the words a person types, and those on its lit button. */
+export const FULL_SCREEN_KEYWORDS = 'fullscreen whole screen maximise maximize f11 big projector leave exit'
+export const FULL_SCREEN_HINT = 'The app on the whole screen, with everything where it is'
+/** On its button and in its tooltip while the page has the whole screen: what a press does then. */
+export const LEAVE_FULL_SCREEN = 'Leave full screen'
+/** Why it is greyed while presenting, which has the whole screen itself. */
+export const FULL_SCREEN_WHILE_PRESENTING = 'Presenting has the whole screen: Esc ends it'
+/** Said when the browser refuses: it gives the whole screen only in answer to a click or a key. */
+export const FULL_SCREEN_REFUSED = 'The browser did not give the whole screen: press the button or the key.'
+
+/**
+ * Said as full screen starts: how to leave it. `key` is the command's key as the keyboard prints it. Where the
+ * browser keeps Escape for the page (`escapeKept`), a press of Esc is the app's key and holding it leaves; where
+ * it does not, Esc leaves at once, as in every app.
+ */
+export function fullScreenStarted(key: string, escapeKept: boolean): string {
+  return escapeKept ? `Full screen. ${key} leaves it. Hold Esc to leave too.` : `Full screen. ${key} or Esc leaves it.`
+}
+
+/* ------------------------------------------------------------------- presenting */
+
+/** The tooltip of "Present" in AI factory: what a press will present, by the name the strip shows for the scenario in hand. */
+export function presentTip(scenario: string): string {
+  return `Present “${scenario}”`
+}
+
+/** The tooltip of "Present" in Basic, which has no scenario: the drawing is what is presented. */
+export const PRESENT_DRAWING_TIP = 'Present this drawing'
+
+/** What a slide is called: a step of the run in AI factory, a saved view of the drawing in Basic. */
+type SlideWord = Slides['word']
+
+/**
+ * What is said for three seconds when presenting starts: the right button and the keys, for the slides of the
+ * interface that is presented. The chrome tells this message by its first word (`saysPresentingKeys` in
+ * src/ui/chrome/toastList.ts): it must go on beginning "Presenting. ". P plays a run by itself; a row of saved
+ * views has nothing to play.
+ */
+export function presentingKeys(slide: SlideWord): string {
+  const plays = slide === 'step' ? ' P plays by itself,' : ''
+  return `Presenting. Right click or → for the next ${slide}, ← to go back,${plays} Esc ends.`
+}
+
+/** What the line while presenting says of the slides: read from the slides' one rule (src/commands/slides.ts). */
+type SlidesSaid = Pick<Slides, 'word' | 'count' | 'at' | 'name' | 'fact' | 'inside' | 'empty'>
+
+/** Said in the line where the diagram on the stage has no saved view: how a slide is made, with the button's own words. */
+function noViewYet(saveView: string): string {
+  return ` No saved view yet: place the view and press “${saveView}”. Each one is a slide.`
+}
+
+/** Said in the line where the run on the stage has no step: why "Next" does nothing there, and what makes a step. */
+const NO_STEP_YET = ' No step to tell yet: add shapes and connect them. Each step the work takes is a slide.'
+
+/**
+ * The line that stands while presenting: what is presented (`what`: the scenario, or the drawing), how far it
+ * is and where. No count is said before the first slide nor where nothing is counted; the last slide says that
+ * it is the last, since "next" goes nowhere there, and which key goes back to the start, where there is more
+ * than that one slide (presenting from a story that was told to its end begins on the last step, and a person
+ * before a room is told the way on); and where there is no slide at all it says how one is made.
+ * `saveView` is the title of the command that saves a view; `firstKey` the key of the command that goes to the
+ * first slide, as the keyboard prints it, or '' where it has none.
+ */
+export function presentingLine(what: string, slides: SlidesSaid, saveView: string, firstKey: string): string {
+  const { word, count, at, name, fact, inside, empty } = slides
+  const counted = at >= 1 && count >= at
+  const last = counted && at === count
+  const place = counted ? `, ${word} ${at} of ${count}${last ? ', the last' : ''}${name ? `: “${name}”` : ''}` : ''
+  const where = inside ? `, inside “${inside}”` : ''
+  const toTheStart = last && count > 1 && firstKey !== '' ? ` ${firstKey} goes back to the start.` : ''
+  const howOneIsMade = word === 'view' ? noViewYet(saveView) : NO_STEP_YET
+  // The slide's one fact is a sentence of its own after the place: "… phase 2 of 3: “Pilot”. Done 42 a day."
+  const told = fact ? ` ${fact}${/[.…!?]$/.test(fact) ? '' : '.'}` : ''
+  return `Presenting “${what}”${place}${where}.${told}${toTheStart}${empty ? howOneIsMade : ''}`
+}
+
+/** The name, for a screen reader, of the line while presenting: what its sentence and its controls are about. */
+export const PRESENTING_CONTROLS = 'Presenting'
+
+/** The line's buttons that turn the slides. Their key caps are the keys of the commands they run (src/commands/present.ts). */
+export const SLIDE_BACK = 'Back'
+export const SLIDE_NEXT = 'Next'
+/** The line's checkbox in AI factory: the look of the step in hand, live (`factory.present.spotlight`). */
+export const SPOTLIGHT = 'Spotlight'
+/** The line's last button. Its key cap is the key of the command it runs. */
+export const END_PRESENTING = 'End presenting'
+/** Why "Open the right-click menu" is greyed while presenting: the right button turns the slides there. */
+export const MENU_WHILE_PRESENTING = 'Presenting makes a right click the next slide: Esc ends it'
+
+/* ------------------------------------------------------- distraction-free build */
+
+/** On its button in the top bar, where "build" would be a word too many beside "Full screen" and "Present". */
+export const BUILD_ONLY_WORD = 'Distraction-free'
+/**
+ * What the palette finds it by, beside its title: the words a person types for a window with less in it. "focus"
+ * stands first (the mode is for focusing on building): the word that begins the list counts for most.
+ */
+export const BUILD_ONLY_KEYWORDS = 'focus zen mode hide windows panels bars brainstorm think calm quiet clean only stage shapes bring back leave exit'
+/** Under its title in the list of commands: what is left on the screen, in what a row there has room for. */
+export const BUILD_ONLY_HINT = 'Only the stage, the shapes on the left and the status bar stay'
+/** The one button that stands in the status bar for as long as the mode lasts: what a press does. */
+export const BRING_WINDOWS_BACK = 'Bring the windows back'
+/** Why it is greyed while presenting, which shows the stage alone. */
+export const BUILD_ONLY_WHILE_PRESENTING = 'Presenting shows the stage alone: Esc ends it'
+/**
+ * Said when another hand than the mode's own way out has ended it (a view a person opened, Basic, a name asked
+ * for in the top bar): the windows came back unasked, and nothing else on the screen says that the mode is over.
+ */
+export const BUILD_ONLY_ENDED = `${MODES.buildOnly.title} has ended: the windows are back.`
+/**
+ * The name, for a screen reader, of the bar on the stage that holds what the mode keeps of the top bar: by what
+ * it holds, as the view bar's two are named, and not by a bar that is away.
+ */
+export const KEPT_FROM_TOP_BAR = 'View and saving'
+
+/**
+ * Why a command cannot run whose control stands in a part of the window the mode has taken away. `key` is the
+ * mode's key as the keyboard prints it; a sentence for a row of the list of commands, so it ends without a stop.
+ */
+export function leaveBuildOnlyFirst(key: string): string {
+  return `${key} leaves the distraction-free build first`
+}

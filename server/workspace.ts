@@ -1,0 +1,588 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync, watch } from 'node:fs'
+import type { FSWatcher } from 'node:fs'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
+import type { CheckAsked, CheckReport, OpResult } from '../src/api'
+import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
+import { flattenToRoot } from '../src/model/diagrams'
+import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
+import type { ArchDocument, RunSummary } from '../src/model/types'
+import { parseDocument, serializeDocument } from '../src/model/validate'
+import { NAME } from '../src/name.mjs'
+import { depth, forget, recall, remember } from './history'
+
+/**
+ * The workspace: a folder of files, one diagram each: its id, then the ending of a drawing's file.
+ *
+ * - The file is the truth. Diagrams are validated with `parseDocument` when read and written with
+ *   `serializeDocument`, atomically (a temporary file, then a rename), so a reader never sees half a file.
+ * - Every diagram has a revision: a counter kept in memory that goes up by one with every change, whoever
+ *   made it. A file changed behind the workspace's back (an editor, git, another program) is noticed by its
+ *   modification time and size, and counts as a change too.
+ * - Changes are announced to listeners (`onChange`), which is what the event stream of the server sends on.
+ * - Work on one diagram is done one step at a time, so two requests cannot interleave a read-modify-write.
+ * - Every change made through the workspace can be taken back: what the file held before is kept in a hidden
+ *   `.history` folder (see history.ts), and `undo` restores it, one step per call.
+ * - A file is found under every ending that is read (src/model/fileEnds.ts) and is written back under the
+ *   ending that it has; a new one gets the ending that is written. An id whose file lies under more than one
+ *   ending is listed once and served under none of them: the earlier states are kept by id, so `undo` would
+ *   lay the state of one file into the other.
+ */
+
+export type WorkspaceErrorCode = 'not-found' | 'conflict' | 'exists' | 'invalid' | 'unreadable'
+
+/** A refusal with a message for whoever asked. `status` is the HTTP status it maps to. */
+export class WorkspaceError extends Error {
+  readonly code: WorkspaceErrorCode
+  readonly status: number
+  /** For `conflict`: the revision the diagram is at. */
+  readonly revision?: number
+  /** For a refused op: its index in the batch. */
+  readonly opIndex?: number
+
+  constructor(code: WorkspaceErrorCode, message: string, details: { revision?: number; opIndex?: number } = {}) {
+    super(message)
+    this.name = 'WorkspaceError'
+    this.code = code
+    this.status = { 'not-found': 404, conflict: 409, exists: 409, invalid: 400, unreadable: 422 }[code]
+    this.revision = details.revision
+    this.opIndex = details.opIndex
+  }
+}
+
+export interface DiagramInfo {
+  /** The diagram's name in the workspace: its file name without the ending. */
+  id: string
+  name: string
+  /** File name inside the workspace folder. */
+  file: string
+  revision: number
+  /** When the file last changed, ISO 8601. */
+  modified: string
+  layers: number
+  shapes: number
+  connectors: number
+  subDiagrams: number
+  /** Present instead of the counts when the file cannot be read as a diagram. */
+  error?: string
+}
+
+export interface StoredDiagram {
+  id: string
+  document: ArchDocument
+  revision: number
+  modified: string
+  /** Repairs the validator made when the file was read or the document was received. */
+  warnings: string[]
+}
+
+export interface ChangeEvent {
+  id: string
+  kind: 'created' | 'updated' | 'deleted'
+  /** The revision after the change (the last one, for `deleted`). */
+  revision: number
+  /** Who made the change: the client label the request carried, or `file` for a change made on disk. */
+  by: string
+  modified: string
+}
+
+export interface WriteOptions {
+  /** Refuse unless the diagram is at this revision. */
+  ifRevision?: number
+  /** Who is making the change (reported in the change event). */
+  by?: string
+  /** Work out what the change would do and report it, without changing anything. */
+  dryRun?: boolean
+  /**
+   * Operations: the interface the person the change is for works in, so that `connect` draws a connector as
+   * that interface would (ai-factory-spec.md, 12.1). Absent: AI factory, the app's default.
+   */
+  interface?: 'factory' | 'basic'
+}
+
+export interface NewDiagram {
+  /** The id to give it. Default: made from the name, with a number added when taken. */
+  id?: string
+  name?: string
+  /** A full document to start from. */
+  document?: unknown
+  /** Operations to apply to the new (or given) document. */
+  ops?: readonly unknown[]
+}
+
+interface Entry {
+  doc: ArchDocument
+  revision: number
+  /** The file as it was last read or written; a difference means someone else changed it. */
+  mtimeMs: number
+  size: number
+  warnings: string[]
+}
+
+/** A workspace id made from a diagram name: lower case, dashes for everything else. */
+export function slugify(name: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  return slug || 'diagram'
+}
+
+/** True for a name that is safe to use as a file name inside the workspace folder. */
+function isSafeName(id: string): boolean {
+  // oxlint-disable-next-line no-control-regex -- control characters are exactly what a file name must not hold
+  return id.length > 0 && id.length <= LONGEST_FOUND_ID && !id.startsWith('.') && !/[\\/\u0000-\u001f]/.test(id) && path.basename(id) === id
+}
+
+function isMissing(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ENOENT'
+}
+
+/** The id of the diagram that a file of the folder holds, by the file's name: none for a name that begins with a dot, or that has no ending of a drawing's file. */
+function idOfFile(name: string): string | undefined {
+  return name.startsWith('.') ? undefined : fileNameParts('drawing', name)?.stem
+}
+
+/**
+ * The diagrams among the names of a folder's files: each id with the names of its files as they lie, in the
+ * order in which the endings are read. An id with more than one file is served under none of them.
+ */
+export function diagramsAmong(names: readonly string[]): Map<string, string[]> {
+  const lying = new Set(names)
+  const ids = new Set(names.flatMap((name) => idOfFile(name) ?? []))
+  return new Map([...ids].map((id) => [id, fileNamesRead('drawing', id).filter((name) => lying.has(name))]))
+}
+
+/**
+ * The names of an id's files that lie in a folder, in the order in which the endings are read. The disk is asked
+ * at each call, and a name that it cannot hold, as one too long for it, is not there.
+ */
+const lyingIn = (dir: string, id: string): string[] => fileNamesRead('drawing', id).filter((name) => existsSync(path.join(dir, name)))
+
+/** The file of a diagram in a folder as it lies: the first of its files that are there, else the name that a new file is written with. */
+export function diagramFile(dir: string, id: string): string {
+  return path.join(dir, lyingIn(dir, id)[0] ?? fileNameWritten('drawing', id))
+}
+
+/** A diagram's file named for a message: its id on one line and in letters alone, since a file's name may hold a mark, then the ending that the file has. */
+const fileSaid = (id: string, name: string): string => `${showLines(id) === id ? id : show(id)}${name.slice(id.length)}`
+
+/** What is said of an id whose file lies under more than one ending: its files, and the way on. */
+const liesTwice = (id: string, names: readonly string[]): string =>
+  `${showId(id)} has ${names.length} files in the workspace, ${names.map((name) => fileSaid(id, name)).join(' and ')}: rename all but one, and each is then a diagram of its own.`
+
+/**
+ * Refuses an id that lies in a folder under more than one ending, as the workspace refuses it: for the command
+ * line where it changes a file that is given by its path, since the earlier states of both files are kept under
+ * that one id.
+ * @throws WorkspaceError `unreadable`
+ */
+export function refuseLyingTwice(dir: string, id: string): void {
+  const lying = lyingIn(dir, id)
+  if (lying.length > 1) throw new WorkspaceError('unreadable', liesTwice(id, lying))
+}
+
+export class Workspace {
+  readonly dir: string
+  private readonly entries = new Map<string, Entry>()
+  private readonly queues = new Map<string, Promise<unknown>>()
+  private readonly listeners = new Set<(event: ChangeEvent) => void>()
+  private watcher: FSWatcher | null = null
+  private readonly pending = new Map<string, ReturnType<typeof setTimeout>>()
+
+  constructor(dir: string) {
+    this.dir = path.resolve(dir)
+  }
+
+  /* ---------------------------------------------------------------- events */
+
+  /** Calls `listener` after every change. Returns a function that stops it. */
+  onChange(listener: (event: ChangeEvent) => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  private emit(event: ChangeEvent): void {
+    for (const listener of [...this.listeners]) listener(event)
+  }
+
+  /**
+   * Starts noticing files that change on disk as it happens, so listeners hear about edits made by other
+   * programs. Without it such changes are still noticed, but only when the diagram is next asked for.
+   */
+  async watch(): Promise<void> {
+    if (this.watcher) return
+    await mkdir(this.dir, { recursive: true })
+    this.watcher = watch(this.dir, { persistent: false }, (_event, file) => {
+      const id = typeof file === 'string' ? idOfFile(file) : undefined
+      if (id === undefined) return
+      // Editors write in several steps; wait for the file to settle.
+      clearTimeout(this.pending.get(id))
+      this.pending.set(
+        id,
+        setTimeout(() => {
+          this.pending.delete(id)
+          this.refresh(id).catch(() => undefined)
+        }, 120),
+      )
+    })
+    // A watcher that fails (the folder was removed) must not take the server down.
+    this.watcher.on('error', () => this.close())
+  }
+
+  close(): void {
+    this.watcher?.close()
+    this.watcher = null
+    for (const timer of this.pending.values()) clearTimeout(timer)
+    this.pending.clear()
+  }
+
+  /* ----------------------------------------------------------------- files */
+
+  /**
+   * The file of this id as it lies: the one file among `lying`, the names of its files that are there (the disk
+   * is asked where none are given); where none lies, the name that a new file is written with.
+   * @throws WorkspaceError `unreadable` where more than one lies: what was held of the id is of one of them, and is dropped
+   */
+  private fileOf(id: string, lying: readonly string[] = lyingIn(this.dir, id)): string {
+    if (lying.length > 1) {
+      this.entries.delete(id)
+      throw new WorkspaceError('unreadable', liesTwice(id, lying))
+    }
+    return path.join(this.dir, lying[0] ?? fileNameWritten('drawing', id))
+  }
+
+  /** Runs `task` after everything already queued for this diagram. */
+  private queue<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(key) ?? Promise.resolve()
+    const next = previous.then(task, task)
+    const settled = next.catch(() => undefined)
+    this.queues.set(key, settled)
+    void settled.then(() => {
+      if (this.queues.get(key) === settled) this.queues.delete(key)
+    })
+    return next
+  }
+
+  private static stamp(entry: Entry): string {
+    return new Date(entry.mtimeMs).toISOString()
+  }
+
+  /**
+   * The diagram as it is on disk right now, reading the file only when it changed since last time. `lying` are
+   * the names of its files that are there, where the caller has just read the folder.
+   * Call inside the diagram's queue.
+   */
+  private async load(id: string, lying?: readonly string[]): Promise<Entry> {
+    if (!isSafeName(id)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
+    const file = this.fileOf(id, lying)
+    const known = this.entries.get(id)
+    let info: { mtimeMs: number; size: number }
+    try {
+      info = await stat(file)
+    } catch (error) {
+      if (!isMissing(error)) throw error
+      if (known) {
+        this.entries.delete(id)
+        this.emit({ id, kind: 'deleted', revision: known.revision, by: 'file', modified: new Date().toISOString() })
+      }
+      throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
+    }
+    if (known && known.mtimeMs === info.mtimeMs && known.size === info.size) return known
+
+    let parsed
+    try {
+      parsed = parseDocument(await readFile(file, 'utf8'))
+    } catch (error) {
+      if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
+      // The reason quotes a few letters of the file, and the file's name may hold a mark: both are said on one line, in letters alone.
+      const reason = showLines((error instanceof Error ? error.message : String(error)).split('\n')[0])
+      throw new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${reason}`)
+    }
+    const entry: Entry = {
+      doc: parsed.doc,
+      revision: known ? known.revision + 1 : 1,
+      mtimeMs: info.mtimeMs,
+      size: info.size,
+      warnings: parsed.warnings,
+    }
+    this.entries.set(id, entry)
+    if (known) this.emit({ id, kind: 'updated', revision: entry.revision, by: 'file', modified: Workspace.stamp(entry) })
+    return entry
+  }
+
+  /**
+   * Writes the document and returns what the file now holds. Call inside the diagram's queue.
+   * `replacing` is the document the file held until now: it is kept, so the change can be undone.
+   */
+  private async store(id: string, doc: ArchDocument, revision: number, warnings: string[], replacing?: ArchDocument): Promise<Entry> {
+    await mkdir(this.dir, { recursive: true })
+    // Asked before anything is kept: an id that lies twice is refused with its earlier states as they were.
+    const file = this.fileOf(id)
+    if (replacing) await remember(this.dir, id, serializeDocument(flattenToRoot(replacing)))
+    const text = serializeDocument(flattenToRoot(doc))
+    const temporary = path.join(this.dir, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
+    try {
+      await writeFile(temporary, text, 'utf8')
+      await rename(temporary, file)
+    } catch (error) {
+      await rm(temporary, { force: true }).catch(() => undefined)
+      throw error
+    }
+    const info = await stat(file)
+    // What is kept is what a fresh read of the file would give: memory and disk never disagree.
+    const reread = parseDocument(text)
+    const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings] }
+    this.entries.set(id, entry)
+    return entry
+  }
+
+  private static stored(id: string, entry: Entry): StoredDiagram {
+    return { id, document: entry.doc, revision: entry.revision, modified: Workspace.stamp(entry), warnings: entry.warnings }
+  }
+
+  /** Looks at the file again and announces a change made on disk. Used by the watcher. */
+  private refresh(id: string): Promise<void> {
+    return this.queue(id, async () => {
+      const known = this.entries.has(id)
+      try {
+        const entry = await this.load(id)
+        if (!known) this.emit({ id, kind: 'created', revision: entry.revision, by: 'file', modified: Workspace.stamp(entry) })
+      } catch (error) {
+        if (!(error instanceof WorkspaceError)) throw error
+      }
+    })
+  }
+
+  /* ------------------------------------------------------------------- api */
+
+  /** Every diagram in the folder, by id. A file that cannot be read, and an id that lies twice, is listed with its `error`. */
+  async list(): Promise<DiagramInfo[]> {
+    let names: string[]
+    try {
+      names = await readdir(this.dir)
+    } catch (error) {
+      if (isMissing(error)) return []
+      throw error
+    }
+    const out: DiagramInfo[] = []
+    for (const [id, files] of [...diagramsAmong(names)].sort(([a], [b]) => a.localeCompare(b))) {
+      const [file] = files
+      try {
+        const entry = await this.queue(id, () => this.load(id, files))
+        const counts = summarize(entry.doc)
+        out.push({
+          id,
+          name: entry.doc.name,
+          file,
+          revision: entry.revision,
+          modified: Workspace.stamp(entry),
+          layers: counts.layers,
+          shapes: counts.totalShapes,
+          connectors: counts.totalConnectors,
+          subDiagrams: counts.subDiagrams,
+        })
+      } catch (error) {
+        if (!(error instanceof WorkspaceError)) throw error
+        if (error.code === 'not-found') continue
+        out.push({ id, name: id, file, revision: 0, modified: new Date(0).toISOString(), layers: 0, shapes: 0, connectors: 0, subDiagrams: 0, error: error.message })
+      }
+    }
+    return out
+  }
+
+  /** @throws WorkspaceError `not-found` or `unreadable` */
+  get(id: string): Promise<StoredDiagram> {
+    return this.queue(id, async () => Workspace.stored(id, await this.load(id)))
+  }
+
+  /** Whether a file of this id lies in the folder, under any ending that is read. */
+  private exists(id: string): boolean {
+    return lyingIn(this.dir, id).length > 0
+  }
+
+  /** The document a create or replace request describes, with what the validator and the ops had to say. */
+  private static build(input: NewDiagram): { doc: ArchDocument; warnings: string[]; results?: OpResult[] } {
+    const name = typeof input.name === 'string' && input.name.trim() ? input.name.replace(/\s+/g, ' ').trim().slice(0, 200) : undefined
+    try {
+      if (input.document === undefined) {
+        // A blank diagram is made the way one built from ops is, so its first layer has the id ops promise (l1).
+        if (input.ops === undefined) return { doc: createFromOps(name, []).doc, warnings: [] }
+        const made = createFromOps(name, input.ops)
+        return { doc: made.doc, warnings: made.warnings, results: made.results }
+      }
+      const parsed = parseDocument(input.document)
+      if (name) parsed.doc.name = name
+      if (input.ops === undefined) return { doc: parsed.doc, warnings: parsed.warnings }
+      const applied = applyOps(parsed.doc, input.ops)
+      return { doc: applied.doc, warnings: [...parsed.warnings, ...applied.warnings], results: applied.results }
+    } catch (error) {
+      throw Workspace.refused(error)
+    }
+  }
+
+  /** A document or a batch of ops that was refused, as a `WorkspaceError`. Anything else is passed through. */
+  private static refused(error: unknown): unknown {
+    if (!(error instanceof Error)) return error
+    if (error.name === 'OpError') return new WorkspaceError('invalid', error.message, { opIndex: (error as Error & { index?: number }).index })
+    if (error.name === 'DocumentError') return new WorkspaceError('invalid', error.message)
+    return error
+  }
+
+  /**
+   * Adds a diagram: blank, from a full document, from ops, or from a document plus ops.
+   * @throws WorkspaceError `invalid` (bad id, document or ops) or `exists` (the id is taken)
+   */
+  async create(input: NewDiagram = {}, by = 'api'): Promise<StoredDiagram & { results?: OpResult[] }> {
+    if (input.id !== undefined && (typeof input.id !== 'string' || !isPlainId(input.id))) {
+      throw new WorkspaceError('invalid', `"id" must be 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", starting with a letter or digit; got ${showId(input.id)}.`)
+    }
+    const built = Workspace.build(input)
+    // One at a time, so two creations cannot settle on the same id.
+    return this.queue('\u0000create', async () => {
+      let id = input.id
+      if (id !== undefined) {
+        if (this.exists(id)) throw new WorkspaceError('exists', `A diagram called "${id}" already exists in the workspace. Pick another id, or replace it with PUT.`)
+      } else {
+        const base = slugify(built.doc.name)
+        id = base
+        for (let n = 2; this.exists(id); n++) id = `${base}-${n}`
+      }
+      const taken = id
+      const entry = await this.queue(taken, () => this.store(taken, built.doc, 1, built.warnings))
+      this.emit({ id: taken, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
+      return { ...Workspace.stored(taken, entry), results: built.results }
+    })
+  }
+
+  private static check(id: string, entry: Entry, options: WriteOptions): void {
+    if (options.ifRevision === undefined || options.ifRevision === entry.revision) return
+    throw new WorkspaceError(
+      'conflict',
+      `${showId(id)} has changed since revision ${options.ifRevision}: it is at revision ${entry.revision} now. Read it again and reapply your change.`,
+      { revision: entry.revision },
+    )
+  }
+
+  /**
+   * Replaces a diagram with the given document. Without `ifRevision`, a diagram that does not exist yet is
+   * created under that id. Sending a document identical to what is stored changes nothing; the answer's
+   * warnings are still those of the document that was sent, for an answer speaks of its own save.
+   * @throws WorkspaceError `invalid`, `conflict` (carries the current revision) or `not-found`
+   */
+  async replace(id: string, document: unknown, options: WriteOptions = {}): Promise<StoredDiagram & { created: boolean; changed: boolean }> {
+    const built = Workspace.build({ document })
+    return this.queue(id, async () => {
+      let current: Entry | null = null
+      try {
+        current = await this.load(id)
+      } catch (error) {
+        if (!(error instanceof WorkspaceError) || error.code !== 'not-found' || options.ifRevision !== undefined) throw error
+        if (!isPlainId(id)) throw new WorkspaceError('invalid', `${showId(id)} cannot be used as a new diagram id: use lower-case letters, digits, "-" and "_".`)
+      }
+      if (current) {
+        Workspace.check(id, current, options)
+        if (serializeDocument(flattenToRoot(built.doc)) === serializeDocument(current.doc)) {
+          return { ...Workspace.stored(id, current), warnings: built.warnings, created: false, changed: false }
+        }
+      }
+      const entry = await this.store(id, built.doc, current ? current.revision + 1 : 1, built.warnings, current?.doc)
+      this.emit({ id, kind: current ? 'updated' : 'created', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+      return { ...Workspace.stored(id, entry), created: !current, changed: true }
+    })
+  }
+
+  /**
+   * Applies a batch of operations (all or nothing).
+   * @throws WorkspaceError `invalid` (carries `opIndex`), `conflict` or `not-found`
+   */
+  applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+    return this.queue(id, async () => {
+      const current = await this.load(id)
+      Workspace.check(id, current, options)
+      let applied
+      try {
+        applied = applyOps(current.doc, ops, options.interface === undefined ? {} : { interface: options.interface })
+      } catch (error) {
+        throw Workspace.refused(error)
+      }
+      if (applied.results.length === 0) return { ...Workspace.stored(id, current), warnings: applied.warnings, results: [] }
+      // Operations that changed nothing (a layout that left a tidy diagram alone) are not a new revision, and
+      // not a step to undo.
+      if (serializeDocument(flattenToRoot(applied.doc)) === serializeDocument(flattenToRoot(current.doc))) {
+        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: applied.results }
+      }
+      // A dry run answers with the document as it would be, and leaves the file and the revision alone.
+      if (options.dryRun) return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, dryRun: true }
+      const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, current.doc)
+      this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+      return { ...Workspace.stored(id, entry), results: applied.results }
+    })
+  }
+
+  /**
+   * Takes back the last change made through the workspace: the diagram becomes what it was before it. Calling
+   * it again goes one more step back. Undoing is itself not kept, so there is no redo. The runs kept in the
+   * diagram stay as they are now (see `keepRun`): an earlier state that was saved before a run was kept would
+   * otherwise take that run away with it.
+   * @throws WorkspaceError `not-found`, `conflict`, or `invalid` when there is nothing to undo
+   */
+  undo(id: string, options: WriteOptions = {}): Promise<StoredDiagram & { remaining: number }> {
+    return this.queue(id, async () => {
+      const current = await this.load(id)
+      Workspace.check(id, current, options)
+      const text = await recall(this.dir, id)
+      if (text === null) {
+        throw new WorkspaceError('invalid', `There is nothing to undo for ${showId(id)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`)
+      }
+      const entry = await this.store(id, withKeptRunsOf(parseDocument(text).doc, current.doc), current.revision + 1, [])
+      this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+      return { ...Workspace.stored(id, entry), remaining: await depth(this.dir, id) }
+    })
+  }
+
+  /**
+   * Keeps the summary of a run in the diagram, to compare later runs with (one of the same name is replaced;
+   * past twenty the oldest goes). A kept run is a record of what was seen, not design: it is a new revision
+   * like any change, and it is not a step that `undo` takes back.
+   * @throws WorkspaceError `not-found` or `conflict`
+   */
+  keepRun(id: string, summary: RunSummary, options: WriteOptions = {}): Promise<StoredDiagram> {
+    return this.queue(id, async () => {
+      const current = await this.load(id)
+      Workspace.check(id, current, options)
+      const entry = await this.store(id, withKeptRun(current.doc, summary), current.revision + 1, [])
+      this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+      return Workspace.stored(id, entry)
+    })
+  }
+
+  /**
+   * What the check finds in a diagram and which of its diagrams it looked at (see src/api/check.ts).
+   * @throws WorkspaceError `not-found` or `unreadable`; AskedError for a "diagram" that names none
+   */
+  check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckReport> {
+    return this.queue(id, async () => {
+      const entry = await this.load(id)
+      return { id, revision: entry.revision, ...checkReport(entry.doc, asked) }
+    })
+  }
+
+  /** @throws WorkspaceError `not-found` or `conflict` */
+  remove(id: string, options: WriteOptions = {}): Promise<{ id: string; revision: number }> {
+    return this.queue(id, async () => {
+      const current = await this.load(id)
+      Workspace.check(id, current, options)
+      await rm(this.fileOf(id), { force: true })
+      await forget(this.dir, id)
+      this.entries.delete(id)
+      this.emit({ id, kind: 'deleted', revision: current.revision, by: options.by ?? 'api', modified: new Date().toISOString() })
+      return { id, revision: current.revision }
+    })
+  }
+}

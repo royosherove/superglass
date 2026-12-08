@@ -1,0 +1,4969 @@
+import {
+  BACKGROUNDS,
+  createDocument,
+  createEdge,
+  createLayer,
+  createNode,
+  LINE_COLORS,
+  PALETTE,
+} from '../model/defaults'
+import { arriveUpright, becomeConcept, changeKind } from '../model/become'
+import { brokenAddress, notRead } from '../art/imageText'
+import { hasOfficialArt, isShapeTheme, shapeThemes } from '../art/registry'
+import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
+import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
+import type { SentBeside } from './sentParts'
+import type { ShapeParts } from '../solid/parts'
+import { keptFile } from './files'
+import type { SentFile } from './files'
+import { callAloneWords } from '../factory/advice/callAlone'
+import { markNotMeantToRun } from '../model/notMeantToRun'
+import { markPatch } from '../model/shapeColours'
+import { cutWarnings } from '../factory/story/captionFit'
+import { checkScenario, MEASURES, readFactory } from '../factory/engine'
+import type { FactoryGraph } from '../factory/engine'
+import { PLAYS } from '../factory/bottleneck'
+import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft, whileLeftSays } from '../factory/build'
+import type { LoopStep } from '../factory/build'
+import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
+import { nameNow } from '../factory/words/callWaits'
+import { getRoutes } from '../geometry/routing'
+import { glyphIds, hasGlyph } from '../glyphs'
+import { keepFont, keepIconMode, present, readFont, readIconMode, sayFontWraps } from '../look/fields'
+import type { WrittenFont, WrittenIconMode } from '../look/fields'
+import { MARK_FORMS } from '../model/choices'
+import { nameIn } from '../model/decisions'
+import type { Considered, DecisionState } from '../model/decisions'
+import { followDecisions } from '../model/decisionsFollow'
+import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
+import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
+import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
+import { footprintBounds, pointInFootprint } from '../model/geometry'
+import { PatternWork } from '../model/labelPattern'
+import { layerHeights } from '../model/layerRoom'
+import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
+import type { LoopLogic } from '../model/loopLogic'
+import { applyLayerMerge, planLayerMerge } from '../model/layers'
+import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
+import { keepSheet } from '../model/layerSheet'
+import { applyWrap, planWrap, wrapShape } from '../model/wrap'
+import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
+import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
+import { insideShape } from '../model/insideEnds'
+import { reversedInPlace } from '../model/reverse'
+import { markStartView, startViewOf } from '../model/startView'
+import { readingOrder } from '../commands/navigate'
+import { changeMark } from '../workMark/marked'
+import type { MarkChange } from '../workMark/marked'
+import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, LIMITS } from '../model/validate'
+import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
+import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
+import type { Rect2 } from '../model/geometry'
+import type {
+  AnchorSide,
+  ArchDocument,
+  ArrowHead,
+  CameraPose,
+  DashStyle,
+  DiagramContent,
+  Doer,
+  EdgeFactory,
+  EdgeFlow,
+  EdgeItem,
+  EdgeRef,
+  EdgeRouting,
+  EdgeStyle,
+  Explanation,
+  FactoryDoc,
+  ID,
+  LabelMode,
+  Layer,
+  LinkRole,
+  MarkForm,
+  MeasureId,
+  NodeFactory,
+  NodeItem,
+  NodeRef,
+  NodeRole,
+  NodeRouting,
+  NodeSim,
+  NodeStyle,
+  Projection,
+  SavedView,
+  Scenario,
+  ScenarioChange,
+  ScenarioCheck,
+  ScenarioClock,
+  ScenarioStart,
+  ScenarioStep,
+  Seconds,
+  ShapeKind,
+  Size3,
+  StationRole,
+  StepHop,
+  SubDiagram,
+  Vec2,
+  WhatIf,
+  WorkKindId,
+} from '../model/types'
+import { arrangingCures, checkContent, columnsWidth, loopsLeft, summarizeFindings } from './check'
+import { findConcept } from './conceptNamed'
+import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
+import type { DecisionDoor } from './decisions'
+import { explanationField, heldByHandAlone } from './explanationField'
+import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
+import { oneLine, quoted, saidApart, sayShape } from './labelSaid'
+import type { Fail, Roads } from './fields'
+import { readConnectorFilter, readShapeFilter } from './filterRead'
+import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
+import { farEndSaid, isLoop } from './loopSaid'
+import { chooseSides } from './reroute'
+import { layOneAtATime, readOneAtATime, withNamesToSay } from './steps'
+import type { StepRef } from './steps'
+import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
+import type { MovieDoor } from './movies'
+import type { MovieMode, MovieShape } from '../model/movie'
+import { keptExtensionRefused } from './view'
+import type { LayoutDirection } from './layout'
+
+/**
+ * The operation vocabulary: everything an agent needs to build and edit a diagram, as plain JSON, without
+ * touching the document structure.
+ *
+ *   applyOps(doc, [
+ *     { op: 'addLayer', name: 'Services' },
+ *     { op: 'addShape', concept: 'gateway', label: 'API gateway', layer: 'Services' },
+ *     { op: 'addShape', concept: 'database', label: 'Orders' },
+ *     { op: 'connect', from: 'API gateway', to: 'Orders', label: 'reads' },
+ *     { op: 'layout' },
+ *   ])
+ *
+ * - Shapes are referred to by id or by label, layers by id or by name, connectors by id, by label or as
+ *   `{ from, to }`. A reference must match exactly one thing; otherwise the op is refused with a message that
+ *   says what is there.
+ * - A batch is all or nothing: the first op that cannot be applied throws an `OpError` naming its index, and
+ *   the document passed in is never changed (`applyOps` is pure and returns a new document).
+ * - New ids are short and predictable (`n4`, `e2`, `l3`, `g1`, `v1`); an op may also bring its own `id`.
+ * - Every op may carry `"diagram": "<sub-diagram id or name>"` to work inside the diagram a shape explodes into
+ *   (ARCHITECTURE §4.10). Without it the op works on the root diagram.
+ * - Shapes, connectors and layers are made by the model factories, so their defaults match the app's.
+ * - What a shape or a connector does in a run (the AI factory interface) is its `factory`: any fields of
+ *   `NodeFactory` or `EdgeFactory` (src/model/types.ts); null for a field puts it back to its default. Scenarios,
+ *   kinds of work and office hours are operations too: setScenario, removeScenario, adoptWhatIf, setWorkKind,
+ *   removeWorkKind, setFactory. What is removed from the drawing goes out of the scenarios in the same batch.
+ * - A connector is drawn for the interface the person works in (`applyOps(doc, ops, { interface })`; absent:
+ *   AI factory): there `connect` gives it the look, and the data flow, of what the rules read it as, and a
+ *   connector turned round (`reverse`) takes with it the looks of what the turn makes other kinds, and says what
+ *   the turn did to a run; in Basic both do what they always did (docs/design/ai-factory-spec.md, 12.1 and 2.10).
+ *
+ * docs/api.md is the reference, with an example of every op.
+ */
+
+/* ------------------------------------------------------------------- types */
+
+// The filter "which shapes" and the two references it is written with are the model's (src/model/shapeFilter.ts):
+// published here, beside the operations that take them.
+export type { ConnectorFilter, LayerRef, ShapeFilter, ShapeRef }
+
+/** The id or the label of a connector, or the two shapes it joins. */
+export type ConnectorRef = string | { from: ShapeRef; to: ShapeRef }
+
+interface Targeted {
+  /** The sub-diagram to work in (its id or name). Default: the root diagram. */
+  diagram?: string
+}
+
+export interface ShapeStyleInput {
+  fill?: ColorInput
+  stroke?: ColorInput | 'auto'
+  strokeWidth?: number
+  textColor?: ColorInput | 'auto'
+  /**
+   * The colour of the mark drawn on the shape (the sign of an icon tile, a picture's own drawing): a colour, "auto"
+   * for the ink that reads on its fill, or null to give a picture back the colours it was drawn in. Left out,
+   * with a warning, on a shape that has no mark (src/model/shapeColours.ts has the one rule).
+   */
+  markColor?: ColorInput | 'auto' | null
+  fontSize?: number
+  bold?: boolean
+  italic?: boolean
+  /** "mono" sets the words of a text shape or a note in the monospace font; "none" gives them the usual font back. */
+  font?: WrittenFont
+  /**
+   * How the shape's icon is drawn, as "Icons in one colour" writes it: "mono" for one colour (the sign in one ink
+   * on the shape's own fill), "none" for the icon as it was made. Left out, with a warning, on a shape that is not
+   * drawn as an icon.
+   */
+  iconMode?: WrittenIconMode
+  opacity?: number
+}
+
+export interface ConnectorStyleInput {
+  color?: ColorInput | 'auto'
+  width?: number
+  dash?: DashStyle
+  arrowStart?: ArrowHead
+  arrowEnd?: ArrowHead
+  opacity?: number
+}
+
+/**
+ * What a shape does in a run: any fields of `NodeFactory` (role, by, workers, takes, varies, hours, holds,
+ * patience, gathers, joins, outcomes, sends, laps, makes, every, cost, costPerHour, tokens, fails, resumes,
+ * flaws, catches, budget, facts). Times are in seconds, money in dollars, shares from 0 to 1. null for a field
+ * puts it back to the default of the shape's concept; `outcomes` and `facts`, when given, replace the whole map.
+ * A fact named `intended.<code>` with the value "yes" marks a finding of that code as intended.
+ */
+export type ShapeFactoryInput = { [K in keyof NodeFactory]?: NodeFactory[K] | null }
+
+/**
+ * The mark of what leaves a shape (`NodeItem.mark`): the work, or in Basic the data, that leaves it is drawn
+ * this way through every later shape, unless it left a marked shape before (the first mark stays). `color` is
+ * its colour, and is needed where the shape has no mark yet; `glyph` an icon on its tile in place of its
+ * kind's (null: its kind's again); `form` the tile's form, dot, diamond or triangle (null: the usual tile again).
+ */
+export interface MarkInput {
+  color?: ColorInput
+  glyph?: string | null
+  form?: MarkForm | null
+}
+
+/** What a connector is in a run: any fields of `EdgeFactory` (role, carries, on, share, times, parks, only); null for a field puts it back to its default. */
+export type ConnectorFactoryInput = { [K in keyof EdgeFactory]?: EdgeFactory[K] | null }
+
+export interface AddLayerOp extends Targeted {
+  op: 'addLayer'
+  name?: string
+  /** Above (default) or below `relativeTo`; without `relativeTo`, on top of the stack or underneath it. */
+  where?: 'above' | 'below'
+  relativeTo?: LayerRef
+  color?: ColorInput
+  visible?: boolean
+  locked?: boolean
+  id?: ID
+}
+
+export interface UpdateLayerOp extends Targeted {
+  op: 'updateLayer'
+  layer: LayerRef
+  name?: string
+  color?: ColorInput
+  visible?: boolean
+  locked?: boolean
+  /** New place in the stack, counted from the bottom (0). */
+  index?: number
+  /** Make this the ground layer: it sits at height 0 while no layer under it needs more space for a tall shape. */
+  ground?: true
+  /** How solid the layer's sheet is in the 3D view: 0 see-through (as every layer starts), 1 a floor that hides what lies under it. */
+  solid?: number
+  /**
+   * The layer's sheet is outline only in the 3D view: no surface, its outer edge a striped line, its name tag as
+   * it is. True takes the place of a number; false, or a number in `solid`, brings the sheet back.
+   */
+  outlineOnly?: boolean
+}
+
+export interface RemoveLayerOp extends Targeted {
+  op: 'removeLayer'
+  layer: LayerRef
+}
+
+/**
+ * Merges layers into one, as an image editor does: every shape of the others moves to the layer that stays,
+ * where it stood, and the others go. The layer that stays is `into` when it is one of them, else the topmost
+ * of them; it keeps its own name, colour, lock and visibility.
+ */
+export interface MergeLayersOp extends Targeted {
+  op: 'mergeLayers'
+  /** Two or more layers of the diagram, by id or name. */
+  layers: LayerRef[]
+  /** The one of them that stays. Default: the topmost. */
+  into?: LayerRef
+}
+
+export interface AddShapeOp extends Targeted {
+  op: 'addShape'
+  /** A shape kind (see the catalogue). Default: the concept's kind, else `roundedBox`. */
+  kind?: ShapeKind
+  /** A concept id or name from the catalogue: brings its shape, colour, size, label and flow behaviour. */
+  concept?: string
+  label?: string
+  /** Default: the ground layer. */
+  layer?: LayerRef
+  /** Centre of the shape on its layer, or `"auto"` (default): the next free spot. */
+  position?: 'auto' | Vec2
+  /** A zone (its id or label) to put the shape inside: it goes on the zone's layer, in the zone, which grows to hold it. */
+  in?: ShapeRef
+  size?: Partial<Size3>
+  style?: ShapeStyleInput
+  /** Elevation of the shape's base above its layer. */
+  lift?: number
+  /** Degrees, clockwise seen from above. */
+  rotation?: number
+  /** Data-flow behaviour. */
+  flow?: Partial<NodeSim>
+  /** What it does in a run (the AI factory interface). */
+  factory?: ShapeFactoryInput
+  /** How what leaves it is drawn from there on, through every later shape. */
+  mark?: MarkInput
+  locked?: boolean
+  /** For kind `image`: the picture as a base64 `data:image/…` URL. */
+  image?: string
+  /**
+   * For kind `image`, in place of `image`: a stored file the shape shows. An id of the document's files, or the
+   * card an upload answered ({ hash, bytes, type, name }), which makes its entry or finds the one with the same hash.
+   */
+  file?: SentFile
+  /**
+   * A picture of your own, as SVG text in the artwork format (docs/api.md: a viewBox, plain shapes, no scripts
+   * or images). The shape becomes artwork: its footprint follows the picture and its name goes underneath.
+   */
+  artSvg?: string
+  /**
+   * A shape of your own that STANDS in 3D, written as parts: { "arch3d": "shape/1", "parts": [ … ] } (docs/api.md,
+   * "A shape of parts"). In place of a concept and of a kind. The shape becomes kind "art"; its size is the base
+   * its figure stands on, which the answer says; "size" beside it makes the figure smaller or larger.
+   */
+  parts?: ShapeParts
+  id?: ID
+}
+
+export interface UpdateShapeOp extends Targeted {
+  op: 'updateShape'
+  /** One shape, or `shapes`: a list of them, or `"all"` for every shape of the diagram (to restyle them together). */
+  shape?: ShapeRef
+  shapes?: ShapeRef[] | 'all'
+  label?: string
+  /**
+   * A new picture for ONE shape that is artwork (kind "art"), as SVG text, judged as `addShape` judges it. The
+   * shape keeps its id, its connectors and its places in the scenarios; its size follows the picture where it
+   * still had the size its old picture gave it.
+   */
+  artSvg?: string
+  /**
+   * New parts for ONE shape that is a picture or a figure of its own (kind "art"), judged as `addShape` judges
+   * them. The shape keeps its id, its connectors and its places in the scenarios; the new figure is fitted into
+   * the size the shape has.
+   */
+  parts?: ShapeParts
+  /** A new kind. Whatever was still as the old kind made it (size, opacity, outline…) becomes as the new kind makes it. */
+  kind?: ShapeKind
+  /**
+   * Turns the shape into this concept, drawn the way the document's shape theme draws it: whatever was still as
+   * the old sort made it (the shape or picture, a dimension, a colour, the default label) becomes as the new
+   * concept makes it, and whatever was changed since is kept. null only clears the tag.
+   */
+  concept?: string | null
+  position?: Partial<Vec2>
+  size?: Partial<Size3>
+  style?: ShapeStyleInput
+  lift?: number
+  rotation?: number
+  flow?: Partial<NodeSim>
+  /** What it does in a run: the fields given are merged into what is stored; null for a field (or for all of `factory`) goes back to the defaults. */
+  factory?: ShapeFactoryInput | null
+  /** How what leaves it is drawn from there on: the parts given are set and the rest of its mark stays; null takes the mark away. */
+  mark?: MarkInput | null
+  locked?: boolean
+  /** Move it to this layer. */
+  layer?: LayerRef
+  /** Move it into this zone (its id or label); null moves it out of the zone it is in, to the next free spot. */
+  in?: ShapeRef | null
+}
+
+export interface RemoveShapeOp extends Targeted {
+  op: 'removeShape'
+  shape?: ShapeRef
+  shapes?: ShapeRef[]
+}
+
+export interface MoveToLayerOp extends Targeted {
+  op: 'moveToLayer'
+  shape?: ShapeRef
+  shapes?: ShapeRef[]
+  layer: LayerRef
+}
+
+export interface ConnectOp extends Targeted {
+  op: 'connect'
+  from: ShapeRef
+  /** The shape that `from` names makes a loop: a connector from the shape to itself. A zone named twice is refused. */
+  to: ShapeRef
+  label?: string
+  routing?: EdgeRouting
+  fromSide?: AnchorSide
+  toSide?: AnchorSide
+  /** Where along `fromSide` the connector attaches, -1 … 1 (0 the middle). Only with a side of n, s, e or w. */
+  fromOffset?: number
+  toOffset?: number
+  /** Where the label stands along the line: 0 at its start … 1 at its end. Only with a label; left out, where the router puts it. */
+  labelAlong?: number
+  style?: ConnectorStyleInput
+  flow?: Partial<EdgeFlow>
+  /**
+   * What it is in a run. In AI factory the connector gets the look of what it is read as, with or without a
+   * `role` (a call is thinner, uses is dashed with a dot, a relation dotted with no arrowhead), and its data
+   * flow is off for a use and a relation; `style` and `flow` still win, field by field. In Basic only a `role`
+   * given here brings a look, and the data flow is left alone.
+   */
+  factory?: ConnectorFactoryInput
+  waypoints?: Vec2[]
+  /**
+   * The shape inside `from` that the connector comes out of, and the shape inside `to` that it goes in at: the id
+   * or the label of a shape of the diagram that `from` or `to` opens (`EdgeEnd.inside`). Without them a run goes
+   * in where the app chooses and leaves when the inside is done.
+   */
+  fromInside?: ShapeRef
+  toInside?: ShapeRef
+  /**
+   * The logic a loop says, only where `from` and `to` are one shape: "while" (again and again while something
+   * holds) or "recursive" (the shape calls itself); null says nothing. In AI factory "while" also lays what
+   * makes a run go round the loop, as in updateConnector.
+   */
+  logic?: LoopLogic | null
+  id?: ID
+}
+
+export interface UpdateConnectorOp extends Targeted {
+  op: 'updateConnector'
+  connector: ConnectorRef
+  /** Re-attach the start of the connector to this shape (its id or label). */
+  from?: ShapeRef
+  /** Re-attach the end of the connector to this shape. */
+  to?: ShapeRef
+  label?: string
+  routing?: EdgeRouting
+  fromSide?: AnchorSide
+  toSide?: AnchorSide
+  /** Where along its side an end attaches, -1 … 1 (0 the middle); null lets the router place it again. */
+  fromOffset?: number | null
+  toOffset?: number | null
+  /** Where the label stands along the line: 0 at its start … 1 at its end; null gives its place back to the router. Left out, it stays where it is. */
+  labelAlong?: number | null
+  style?: ConnectorStyleInput
+  flow?: Partial<EdgeFlow>
+  /** What it is in a run: merged into what is stored; null for a field (or for all of `factory`) goes back to the defaults. The look is not changed. */
+  factory?: ConnectorFactoryInput | null
+  /** Bend points; null or an empty list removes them. */
+  waypoints?: Vec2[] | null
+  /**
+   * The shape inside its start's shape that it comes out of, and inside its end's shape that it goes in at, as in
+   * connect; null takes what an end says off. An end that is given another shape (`from`, `to`) says what the
+   * operation gives and else nothing.
+   */
+  fromInside?: ShapeRef | null
+  toInside?: ShapeRef | null
+  /**
+   * The logic a loop says, only on a connector whose two ends are one shape when the operation is done: "while"
+   * or "recursive"; null takes it off. In AI factory "while" lays what the app's own choice lays: the loop
+   * becomes a hand-off for the first way its shape ends that says no (a shape with none is given "failed" at
+   * 10%), and the shape gives up after 3 laps where it had no number; a loop that was made a call, a use or a
+   * hand-off of its own by hand keeps that and gets the word, and the laps where the shape had none. Any other
+   * value, on a loop that said "while", takes off only a hand-off that is to the letter what "while" lays (the
+   * role and the outcome "while" asks for, nothing more: one that a person made so goes too), and leaves the
+   * shape as it is. In Basic the word alone is laid.
+   */
+  logic?: LoopLogic | null
+  /** Swap the two ends, whole: a way in becomes a way out. */
+  reverse?: true
+}
+
+export interface RemoveConnectorOp extends Targeted {
+  op: 'removeConnector'
+  connector: ConnectorRef
+}
+
+/** Document settings. They belong to the whole document, so this op takes no `diagram`. */
+export interface SetSettingsOp {
+  op: 'setSettings'
+  /** A colour, or the id of a background preset such as `"paper"`. */
+  background?: ColorInput
+  layerSpacing?: number
+  showLayerPlanes?: boolean
+  showGrid?: boolean
+  showShadows?: boolean
+  gridSize?: number
+  snapToGrid?: boolean
+  labelMode?: LabelMode
+  /**
+   * The shape theme: which set of pictures concept shapes are drawn with (`tiles`, `notation`, `schematic`,
+   * `slate`, `pictograms`, `silhouettes`, `factory-floor`, or `classic` for the plain basic shapes). Switching restyles every concept shape of the
+   * document, as the app's own theme switch does; positions, labels and connectors stay.
+   */
+  shapeTheme?: string
+  /**
+   * How far the rest steps back while a step of a scenario is lit: a share of its opacity from 0.1 (nearly gone) to
+   * 0.9 (almost as drawn), or `"auto"` (the default): reckoned from the background so that names can still be read.
+   */
+  dimLevel?: number | 'auto'
+  sim?: { speed?: number; maxPackets?: number; seed?: number; showCounters?: boolean }
+}
+
+/**
+ * Changes every shape, or every connector, that matches a rule, in one step: "make every database teal",
+ * "turn the agents on the Workers layer into ephemeral agents", "dash every connector into a queue".
+ * Give `shapes` or `connectors` (one of the two) and `set`: for shapes what `updateShape` takes for several
+ * shapes (kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer), for connectors what
+ * `updateConnector` takes (label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory).
+ * The result says how many matched (`matched`) and which (`ids`); nothing matching is not an error.
+ */
+export interface UpdateWhereOp extends Targeted {
+  op: 'updateWhere'
+  shapes?: ShapeFilter
+  connectors?: ConnectorFilter
+  set: Record<string, unknown>
+  /** true: in every diagram of the document (the root and all sub-diagrams) instead of one. */
+  everywhere?: boolean
+}
+
+/** Renames the document, or the sub-diagram named by `diagram`. */
+export interface RenameOp extends Targeted {
+  op: 'rename'
+  name: string
+}
+
+/** Gives a shape an empty diagram of its own. When it already has one, returns that diagram's id. */
+export interface CreateSubDiagramOp extends Targeted {
+  op: 'createSubDiagram'
+  shape: ShapeRef
+  name?: string
+}
+
+/** Points shapes at an existing sub-diagram (several shapes may share one), or at none with `to: null`. */
+export interface LinkSubDiagramOp extends Targeted {
+  op: 'linkSubDiagram'
+  shape?: ShapeRef
+  shapes?: ShapeRef[]
+  to: string | null
+}
+
+/**
+ * Wraps shapes of a diagram in one new shape, which stands where they stood: they and the connectors between
+ * them become the diagram inside it under the ids they have, each shape on a copy of its own layer, the
+ * connectors to other shapes end at it, and the scenarios follow (model/wrap.ts; what the app's "Wrap the
+ * selection in a new shape" does).
+ */
+export interface WrapShapesOp extends Targeted {
+  op: 'wrapShapes'
+  /** Two or more shapes of the diagram, by id or label. */
+  shapes: ShapeRef[]
+  /** What the new shape is: a concept of the catalogue, or a basic kind. Default: a rounded box. */
+  concept?: string
+  kind?: ShapeKind
+  /** Its text. Default: the kind's own. */
+  label?: string
+  /** The one of the layers the shapes stand on that it stands on. Default: the one that holds most of them. */
+  layer?: LayerRef
+  id?: ID
+}
+
+/**
+ * Unwraps a shape: the diagram inside it comes back onto the diagram the shape stands on, every connector that
+ * ended at the shape ends at the shape inside it said, the scenarios follow, and the shape goes with its diagram
+ * (model/unwrap.ts; what the app's "Unwrap this shape" does). The reverse of wrapShapes.
+ */
+export interface UnwrapShapeOp extends Targeted {
+  op: 'unwrapShape'
+  /** A shape with a diagram inside that no other shape opens. */
+  shape: ShapeRef
+}
+
+/** Saves a camera position: a ready-made `look` at the whole diagram, or an explicit pose. */
+export interface SaveViewOp extends Targeted {
+  op: 'saveView'
+  name?: string
+  look?: ViewLook
+  position?: [number, number, number]
+  target?: [number, number, number]
+  projection?: Projection
+  zoom?: number
+  /**
+   * true: the drawing opens with this view from now on (its start view: the mark comes off every other view of
+   * the diagram). false: it no longer does. With `start` and nothing of the camera, a view that is there keeps
+   * its camera. With `diagram` it is that diagram's own start view: a person who goes inside is shown it from there.
+   */
+  start?: boolean
+}
+
+export interface RemoveViewOp extends Targeted {
+  op: 'removeView'
+  view: string
+}
+
+/** Tidies a layer, or every layer (default), into a layered flow on the grid. See api/layout.ts. */
+export interface LayoutOp extends Targeted {
+  op: 'layout'
+  layer?: LayerRef | 'all'
+  direction?: LayoutDirection
+  spacing?: { rank?: number; node?: number }
+  /**
+   * Arrange even a diagram the check finds nothing wrong with. Without it such a diagram is left as it is, so
+   * that an arrangement someone made by hand is not thrown away by a layout that has nothing to fix.
+   */
+  force?: boolean
+}
+
+/** A shape of the document in a scenario: its id or label (in the diagram the operation works in), or the stored form. */
+export type ScenarioShapeRef = ShapeRef | NodeRef
+
+/**
+ * One connector travelled in a step: `"Ticket -> Coding agent"`, a connector id or label, `{ from, to }`,
+ * `{ connector }`, or the stored form `{ edge }`. `diagram` names the sub-diagram the connector is in when it
+ * is not the one the operation works in; `back` travels it against its arrow; `label` names the work on this hop.
+ *
+ * Where a hop is looked for: in the diagram it names itself, else in the one its step names, else in the
+ * operation's; and when it is in none of these, in the one diagram of the document where it is (the answer then
+ * says which: `Step 9 is inside "Inside CI pipeline" (g1).`). So a story goes inside a shape step by step.
+ */
+export type HopInput =
+  | string
+  | { from: ShapeRef; to: ShapeRef; back?: boolean; label?: string; diagram?: string }
+  | { connector: ConnectorRef; back?: boolean; label?: string; diagram?: string }
+  | { edge: ID; back?: boolean; label?: string; diagram?: string }
+
+/** One step of a told scenario. A text alone is a hop with no caption: `"Ticket -> Coding agent"`. */
+export type StepInput =
+  | string
+  | {
+      /** One connector travelled; or `hops`: several at once, for a split or a join. Neither: a caption with nothing moving. */
+      hop?: HopInput
+      hops?: HopInput[]
+      /** The caption. */
+      say?: string
+      /** A short name for lists. */
+      title?: string
+      /** What the caption points at when nothing moves. */
+      at?: ScenarioShapeRef
+      /** For the presenter. Never on the stage. */
+      notes?: string
+      /** Shapes that come onto the stage with this step (ids, or what is written on them). */
+      shows?: ScenarioShapeRef[]
+      /** The camera of the step, as a file keeps it: "whole", or a pose. Taken back as it was written. */
+      shot?: ScenarioStep['shot']
+      /** The sub-diagram this step is in (its id or name; "root" for the main one): where its hops, `at` and `shows` are looked for first. */
+      diagram?: string
+      /** Keep this id for the step (unique within the scenario). Default: st1, st2… */
+      id?: ID
+    }
+
+/**
+ * Work a scenario sends on purpose: a shape alone (one piece of work at the start), or with when, how many, as
+ * what kind, and what the piece of work is called ("Acme, March close").
+ */
+export type StartInput = ShapeRef | { at: ScenarioShapeRef; when?: Seconds; count?: number; kind?: WorkKindId; label?: string; diagram?: string }
+
+/** A what-if or a fault: one of `shape`, `connector` and `concept` (or the stored `target`), and the run properties that are different. */
+export interface ChangeInput {
+  shape?: ShapeRef
+  connector?: ConnectorRef
+  /** Every shape of this concept. */
+  concept?: string
+  target?: NodeRef | EdgeRef | { concept: string }
+  set: Partial<NodeFactory> | Partial<EdgeFactory>
+  from?: Seconds
+  until?: Seconds
+  say?: string
+  diagram?: string
+}
+
+/**
+ * A ready-made change, by its name (docs/design/ai-factory-spec.md, 10.6): one for the whole factory ("Twice the
+ * work", "A second reviewer", "No human review", "A slower model", "Free their place while waiting for people"), or
+ * "Skip it" with `at`: the shape to skip. It is written out into the changes it makes where it is put, from the
+ * numbers in force there (rule 7): the changes before it in its what-if, else the scenario's own, else what is
+ * drawn. So it is the what-if the card's "+" makes for that scenario.
+ */
+export interface PresetInput {
+  preset: string
+  at?: ShapeRef
+  diagram?: string
+}
+
+/** A named set of changes to try on a scenario. `id` keeps the what-if it had; a name that stays keeps its id too. */
+export interface WhatIfInput {
+  /** 1 to 60 characters, unique within the scenario. Default: the name of its first ready-made change. */
+  name?: string
+  /** One sentence, when the name is not enough. */
+  about?: string
+  changes: Array<ChangeInput | PresetInput>
+  id?: ID
+}
+
+/** Something that should be true at the end of a run. */
+export interface CheckInput {
+  measure: MeasureId
+  at?: ScenarioShapeRef
+  is: 'under' | 'over'
+  value: number
+  say?: string
+  diagram?: string
+}
+
+/**
+ * Makes a scenario when none has that id or name, else replaces the fields given (a list given replaces the
+ * whole list). Naming a built-in scenario copies it into the document first. With "diagram", shapes and
+ * connectors are looked up in that sub-diagram first; a step, a hop, a start or a change may name its own, and
+ * one that is in none of these is found in the one diagram of the document where it is.
+ */
+export interface SetScenarioOp extends Targeted {
+  op: 'setScenario'
+  /** The id or the name of the scenario. */
+  scenario: string
+  name?: string
+  about?: string
+  load?: 'one' | 'stream'
+  starts?: StartInput[]
+  steps?: StepInput[]
+  changes?: ChangeInput[]
+  expects?: CheckInput[]
+  /** The changes to try on it, each under a name. Given, it replaces the list; a what-if whose name stays keeps its id. */
+  whatIfs?: WhatIfInput[]
+  /**
+   * One what-if added, or the one of that name (or `id`) changed, the scenario's others left alone
+   * (ai-factory-toc.md, T8.2). `play`: the id of the thing to try it was made by; without a name it then goes by
+   * that thing's name. One that is added is marked as made by an agent (`WhatIf.by`); one that is changed keeps
+   * who made it. A scenario that is full (24 what-ifs) takes no more, and nothing of it is dropped. Not with
+   * "whatIfs" in one operation.
+   *
+   * It is also taken as the text of a run gives it for a thing to try: ONE change with "play" (and a name, when it
+   * needs one) beside it, `{ "preset": "Works all hours", "at": "Reviewers", "play": "allHours" }`.
+   */
+  addWhatIf?: (WhatIfInput | ChangeInput | PresetInput) & { play?: string; name?: string; about?: string; id?: ID }
+  /**
+   * ONE step added, the others left alone (src/api/steps.ts). `after`: the step it follows, by its number (1 the
+   * first of the stored steps, as the scenario's text numbers them) or its id; 0: first; absent: after the last.
+   * It gets the next free id, or the `id` given (refused when taken). Not with "steps" in one operation.
+   */
+  addStep?: StepInput | (Exclude<StepInput, string> & { after?: StepRef })
+  /**
+   * ONE step changed: ONLY the fields given are replaced (a field given as null is taken off); its id, notes,
+   * camera, shown shapes and whatever else is not named stay, and so does every other step. `after` moves it
+   * (as in "addStep"). Not with "steps" in one operation.
+   */
+  setStep?: Exclude<StepInput, string> & { step: StepRef; after?: StepRef }
+  /**
+   * Steps taken away, each by its number or its id (50 at most): all found, or none removed. In one operation
+   * every number means the story as it was before the operation, and the order is: remove, change, add. Not
+   * with "steps".
+   */
+  removeSteps?: StepRef[]
+  /** One what-if taken away by its name or id, or a list of them: all found, or none removed. The others and every kept run stay. Not with "whatIfs". */
+  removeWhatIf?: string | string[]
+  clock?: Partial<ScenarioClock>
+  /** Its place among the document's scenarios, 0 first. */
+  index?: number
+}
+
+export interface RemoveScenarioOp {
+  op: 'removeScenario'
+  scenario: string
+}
+
+/**
+ * Makes or changes a movie: a film of a story or of a run with its camera (src/api/movies.ts). With "make":
+ * "auto" and "story" or "run" the movie is made as the app's one press makes it, anew where it is there. With
+ * neither, the movie that `movie` names is renamed, or its opening, ending, picture, captions or view mode set,
+ * or ONE of its camera marks added ("addMark"), changed ("setMark") or some removed ("removeMarks").
+ * `say`: what was made or changed, with the film's length and its camera marks.
+ */
+export interface SetMovieOp {
+  op: 'setMovie'
+  /** The name of the movie to make, or the name or the id of the movie to change. */
+  movie: string
+  /** The story the movie follows step by step: a scenario with steps, by its name or id. With "make". */
+  story?: string
+  /** The scenario the movie films as a run, by its name or id. With "make". */
+  run?: string
+  make?: 'auto'
+  /** A new name for the movie. */
+  name?: string
+  mode?: MovieMode
+  shape?: MovieShape
+  /** Seconds the film stands before the first step, and after the last rest: 0 to 30 each. */
+  opening?: number
+  ending?: number
+  /** false: the film shows no captions; true: it shows them again. */
+  captions?: boolean
+  /** One camera mark more: where the camera is at a moment of the film, and how it comes there. */
+  addMark?: MarkInput
+  /** A camera mark changed: `mark` is its number in the film's order (1 the first) or its id; what is left out stays. */
+  setMark?: Partial<MarkInput> & { mark: number | ID }
+  /** Camera marks removed, each by its number in the film's order or its id. */
+  removeMarks?: Array<number | ID>
+}
+
+/** A camera mark as an operation says it (src/api/movies.ts). */
+export interface MarkInput {
+  /** Its moment: the film's first or last frame, a step of the story (its number from 1, or its id; `part` 0 as the step begins, 1 as its rest ends), or a second of the film. */
+  at: 'start' | 'end' | { step: number | ID; part?: number } | { time: number }
+  /** What the camera shows: the whole diagram, the step as the story frames it, a camera, shapes by their names (framed for the film's picture), or a saved view by its name. */
+  view: 'whole' | 'step' | CameraPose | { frame: ShapeRef[]; viewpoint?: ViewLook } | { saved: string }
+  /** "cut": the view before stays until this moment, then this one at once. "glide" (the usual way) takes a cut back. */
+  way?: 'cut' | 'glide'
+  /** How long the way in takes, 0.2 to 60 seconds; left out: as long as the picture's change asks for. */
+  seconds?: number
+  /** What the camera does until the next way in begins: turn slowly, follow the work, or stand (the usual). */
+  then?: 'orbit' | 'follow' | 'stand'
+  orbit?: { about?: ShapeRef; degreesPerSecond?: number }
+}
+
+/** Removes a movie, named by its name or id. */
+export interface RemoveMovieOp {
+  op: 'removeMovie'
+  movie: string
+}
+
+/**
+ * "Write the what-if into the drawing": writes every change of a what-if into the shapes and connectors it
+ * names and removes the what-if, as the app's own action does (`adoptChanges` in src/model/factory.ts is the
+ * one implementation), and says what was written in the app's own sentence. A what-if that is empty, or names
+ * nothing that is in the diagram, writes nothing and stays.
+ */
+export interface AdoptWhatIfOp {
+  op: 'adoptWhatIf'
+  /** The id or the name of the scenario. */
+  scenario: string
+  /** The id or the name of one of its what-ifs. */
+  whatIf: string
+}
+
+/** Adds one of the document's own kinds of work, or changes the one with that id. */
+export interface SetWorkKindOp {
+  op: 'setWorkKind'
+  id: WorkKindId
+  /** Singular and lower case: "tax form". */
+  name?: string
+  color?: ColorInput
+  /** A glyph id, such as "file-text". */
+  glyph?: string
+}
+
+export interface RemoveWorkKindOp {
+  op: 'removeWorkKind'
+  id: WorkKindId
+}
+
+/** What holds for the whole document as a factory: its office hours, and the mark of a drawing that is not meant to run. One of the two at least. */
+export interface SetFactoryOp {
+  op: 'setFactory'
+  /** When shapes whose hours are "office" work. */
+  office?: { from?: number; to?: number; weekends?: boolean }
+  /** True marks the drawing as not meant to run as a factory (the findings about running it rest, no load is worked out); false takes the mark off. */
+  picture?: boolean
+}
+
+/**
+ * Records a decision on the drawing (model/decisions.ts), or with `decision` changes the one of that tag ("D2") or
+ * id: a part that is left out of a change stays, and "" takes a part off. `shapes` and `connectors`, of `diagram`
+ * or of the main one, say what it is about; with neither a new decision is about the whole drawing. Every part
+ * is words: one that is longer than a record keeps, or holds a mark that nobody sees, is refused.
+ */
+export interface SetDecisionOp extends Targeted {
+  op: 'setDecision'
+  decision?: string
+  /** What was decided, in a sentence. */
+  title?: string
+  state?: DecisionState
+  /** With the state "replaced": the tag or the id of the decision that took this one's place. */
+  replacedBy?: string
+  why?: string
+  /** What else was considered, eight at the most: an option in words, or with why not. */
+  considered?: Array<string | Considered>
+  follows?: string
+  /** Who decided. */
+  by?: string
+  /** The day it was decided, as 2026-11-27. It is never read from a clock. */
+  on?: string
+  shapes?: ShapeRef[]
+  connectors?: ConnectorRef[]
+}
+
+/** Takes a decision off the drawing, by its tag ("D2") or its id. Its number is not given again. */
+export interface RemoveDecisionOp {
+  op: 'removeDecision'
+  decision: string
+}
+
+export type Op =
+  | AddLayerOp
+  | UpdateLayerOp
+  | RemoveLayerOp
+  | MergeLayersOp
+  | AddShapeOp
+  | UpdateShapeOp
+  | UpdateWhereOp
+  | RemoveShapeOp
+  | MoveToLayerOp
+  | ConnectOp
+  | UpdateConnectorOp
+  | RemoveConnectorOp
+  | SetSettingsOp
+  | RenameOp
+  | CreateSubDiagramOp
+  | LinkSubDiagramOp
+  | WrapShapesOp
+  | UnwrapShapeOp
+  | SaveViewOp
+  | RemoveViewOp
+  | LayoutOp
+  | SetScenarioOp
+  | RemoveScenarioOp
+  | SetMovieOp
+  | RemoveMovieOp
+  | AdoptWhatIfOp
+  | SetWorkKindOp
+  | RemoveWorkKindOp
+  | SetFactoryOp
+  | SetDecisionOp
+  | RemoveDecisionOp
+
+export type OpName = Op['op']
+
+export type ViewLook = 'iso' | 'top' | 'front' | 'side'
+
+/** What one op did. `id` is the thing it made or changed; `ids` when there can be several. */
+export interface OpResult {
+  op: OpName
+  id?: ID
+  ids?: ID[]
+  /** addShape: where the shape was put. */
+  position?: Vec2
+  /** addShape and updateShape of a shape of parts: the size the shape keeps, which is the base its figure stands on. */
+  size?: Size3
+  /** createSubDiagram: false when the shape already had a diagram. setScenario, setWorkKind, setDecision: false when it was there and was changed. */
+  created?: boolean
+  /** removeShape / removeLayer: connectors that went with the shapes. */
+  removedConnectors?: ID[]
+  /** removeLayer: shapes that were on it. */
+  removedShapes?: ID[]
+  /** layout: the layers that were arranged. */
+  layers?: ID[]
+  /** layout: true when the arrangement was left as it was because the check found nothing to fix. */
+  kept?: boolean
+  /** layout: how many things the check still finds in the diagram afterwards. */
+  findings?: number
+  /** layout: connectors that were given sides to keep them clear of shapes and of each other. */
+  rerouted?: ID[]
+  /** updateWhere: how many shapes or connectors the rule matched (they are listed in `ids`). */
+  matched?: number
+  /** mergeLayers: the layers that went (`id` is the one that stays, `ids` the shapes that moved to it). */
+  removedLayers?: ID[]
+  /**
+   * connect, updateConnector: where the connector's label stands along its line (0 its start … 1 its end), as it
+   * is stored, where the operation put it there or turned it round with the connector (`reverse`). Absent
+   * otherwise, and where the place is the router's.
+   */
+  labelAlong?: number
+  /**
+   * What the operation did, in one sentence, where the ids alone do not say it. mergeLayers: which layer stays
+   * and how many shapes moved. adoptWhatIf: what was written, as the app's toast says it (`id` is the scenario,
+   * `ids` what was written; none when the what-if names nothing that is there: it then stays). wrapShapes and
+   * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. connect and updateConnector:
+   * only where the operation made the connector a loop (both its ends on one shape) or said or took off the
+   * logic of one (`logic`), where an end says a shape
+   * inside (`fromInside`, `toInside`) or no longer does, and, for a connector turned round in AI factory
+   * (`reverse`), where the turn changed something of a run. removeShape, removeLayer
+   * and linkSubDiagram: only where connectors no longer say where they go in or come out. setScenario: only with
+   * "addStep", "setStep", "removeSteps" or "removeWhatIf": what was done, in the story's numbers after the
+   * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: only for a shape of
+   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts).
+   */
+  say?: string
+}
+
+/** How a batch is applied. */
+export interface ApplyOptions {
+  /**
+   * The interface the person who asked works in: `connect` draws a connector as that interface would, and
+   * `reverse` turns one as that interface does (12.1, 2.10). Absent: 'factory', the app's default.
+   */
+  interface?: 'factory' | 'basic'
+}
+
+export interface ApplyResult {
+  /** The new document, with the root diagram open. The document passed in is untouched. */
+  doc: ArchDocument
+  /** One entry per op, in order. */
+  results: OpResult[]
+  /** Things that were applied but deserve a second look. */
+  warnings: string[]
+}
+
+/* --------------------------------------------------------------- constants */
+
+export const OP_NAMES: readonly OpName[] = [
+  'addLayer',
+  'updateLayer',
+  'removeLayer',
+  'mergeLayers',
+  'addShape',
+  'updateShape',
+  'updateWhere',
+  'removeShape',
+  'moveToLayer',
+  'connect',
+  'updateConnector',
+  'removeConnector',
+  'setSettings',
+  'rename',
+  'createSubDiagram',
+  'linkSubDiagram',
+  'wrapShapes',
+  'unwrapShape',
+  'saveView',
+  'removeView',
+  'layout',
+  'setScenario',
+  'removeScenario',
+  'setMovie',
+  'removeMovie',
+  'adoptWhatIf',
+  'setWorkKind',
+  'removeWorkKind',
+  'setFactory',
+  'setDecision',
+  'removeDecision',
+]
+
+export { SHAPE_KINDS }
+export const SIDES: readonly AnchorSide[] = ['auto', 'n', 's', 'e', 'w', 'up', 'down']
+export const ROUTINGS: readonly EdgeRouting[] = ['orthogonal', 'straight', 'curved']
+export const DASHES: readonly DashStyle[] = ['solid', 'dashed', 'dotted']
+export const ARROW_HEADS: readonly ArrowHead[] = ['none', 'arrow', 'dot', 'bar']
+export const NODE_ROLES: readonly NodeRole[] = ['auto', 'source', 'process', 'sink']
+export const NODE_ROUTINGS: readonly NodeRouting[] = ['random', 'all', 'roundRobin']
+export const LABEL_MODES: readonly LabelMode[] = ['flat', 'billboard']
+export const PROJECTIONS: readonly Projection[] = ['perspective', 'orthographic']
+export const VIEW_LOOKS: readonly ViewLook[] = ['iso', 'top', 'front', 'side']
+export const STATION_ROLES: readonly StationRole[] = ['source', 'work', 'wait', 'none']
+export const DOERS: readonly Doer[] = ['agent', 'code', 'person', 'system']
+export const LINK_ROLES: readonly LinkRole[] = ['flow', 'call', 'uses', 'link']
+export const MEASURE_IDS = Object.keys(MEASURES) as MeasureId[]
+
+/** The same limits the document validator applies (model/validate.ts), so an op cannot make a file it would repair. */
+const WORLD = 1_000_000
+const EXTENT = 100_000
+const CAMERA = 10_000_000
+const NAME_MAX = 200
+const LABEL_MAX = 10_000
+const MAX_LAYERS = 200
+const MAX_WAYPOINTS = 200
+/** Most ops one batch may hold. */
+export const MAX_OPS = 10_000
+
+/**
+ * The limits of the AI factory parts are the document validator's own (`FACTORY_LIMITS` in model/validate.ts,
+ * docs/design/ai-factory-core.md 2.5): what an operation accepts is what a file keeps.
+ */
+const YEAR = FACTORY_LIMITS.seconds
+const MAX_WORKERS = FACTORY_LIMITS.workers
+const MAX_WORK = FACTORY_LIMITS.work
+const MAX_TIMES = FACTORY_LIMITS.times
+const MAX_MONEY = FACTORY_LIMITS.money
+const MAX_TOKENS = FACTORY_LIMITS.tokens
+const MAX_OUTCOMES = FACTORY_LIMITS.outcomes
+const MAX_FACTS = FACTORY_LIMITS.facts
+const FACT_MAX = FACTORY_LIMITS.factValue
+export const MAX_SCENARIOS = FACTORY_LIMITS.scenarios
+export const MAX_STEPS = FACTORY_LIMITS.steps
+export const MAX_CHANGES = FACTORY_LIMITS.changes
+const MAX_STARTS = FACTORY_LIMITS.starts
+const MAX_EXPECTS = FACTORY_LIMITS.expects
+const MAX_HOPS = FACTORY_LIMITS.hops
+export const MAX_KINDS = FACTORY_LIMITS.kinds
+const SAY_MAX = FACTORY_LIMITS.text
+const FACT_NAME_MAX = FACTORY_LIMITS.factName
+const MAX_WHAT_IFS = FACTORY_LIMITS.whatIfs
+const MAX_WHAT_IF_CHANGES = FACTORY_LIMITS.whatIfChanges
+const WHAT_IF_NAME_MAX = FACTORY_LIMITS.whatIfName
+/** What a piece of work is called (a start's `label`), the shapes one step brings onto the stage: the specification's 3.3. */
+const START_LABEL_MAX = FACTORY_LIMITS.startLabel
+const MAX_SHOWS = FACTORY_LIMITS.shows
+/**
+ * Hops and starts in the whole document, over all its scenarios: a file that holds more is refused as too large
+ * when it is read (`checkFactoryTotals` in model/validate.ts), so an operation that would take a document past
+ * either is refused, with the count.
+ */
+const MAX_HOPS_IN_ALL = FACTORY_LIMITS.hopsInAll
+const MAX_STARTS_IN_ALL = FACTORY_LIMITS.startsInAll
+/** The most a hand-off's `share` may be: a weight among the hand-offs for one outcome. Only a call's is a share of visits, 0 to 1. */
+const MAX_WEIGHT = FACTORY_LIMITS.weight
+/** A fact whose name begins so marks a finding as intended: `intended.<code>`, and its value is "yes" (3.1, 3.4). */
+const INTENDED = 'intended.'
+/** The ready-made changes for the whole factory of the specification's 10.6, by the names they go by: what a refusal offers. */
+const PRESET_NAMES: readonly string[] = FACTORY_PRESETS.filter((preset) => !preset.more).map((preset) => preset.name)
+const KIND_ID = /^[a-z][a-z0-9-]{0,39}$/
+
+const IMAGE_URL = /^data:image\/[a-z0-9][a-z0-9.+-]{0,40}(?:;[a-z0-9.+=_-]{1,60}){0,4};base64,[A-Za-z0-9+/]+={0,2}$/i
+
+/* ----------------------------------------------------------------- context */
+
+/** The diagram one op works on: the root or a sub-diagram. */
+interface Scope {
+  content: DiagramContent
+  diagramId: ID | null
+  /** How messages name it: `the diagram`, `sub-diagram "Inside API" (g1)`. */
+  where: string
+}
+
+/** Hands out ids that nothing in the document uses yet. */
+class Ids {
+  private readonly taken = new Set<string>()
+  private readonly next: Record<string, number> = {}
+
+  constructor(doc: ArchDocument) {
+    const note = (content: DiagramContent): void => {
+      for (const layer of content.layers) this.taken.add(layer.id)
+      for (const id of Object.keys(content.nodes)) this.taken.add(id)
+      for (const id of Object.keys(content.edges)) this.taken.add(id)
+      for (const view of content.views) this.taken.add(view.id)
+    }
+    note(doc)
+    for (const sub of Object.values(doc.diagrams ?? {})) {
+      this.taken.add(sub.id)
+      note(sub)
+    }
+    for (const movie of doc.factory?.movies ?? []) this.taken.add(movie.id)
+    for (const id of Object.keys(doc.explanations ?? {})) this.taken.add(id)
+    const scenarios = doc.factory?.scenarios
+    if (Array.isArray(scenarios)) {
+      for (const scenario of scenarios) {
+        if (typeof scenario?.id === 'string') this.taken.add(scenario.id)
+        if (Array.isArray(scenario?.whatIfs)) for (const whatIf of scenario.whatIfs) if (typeof whatIf?.id === 'string') this.taken.add(whatIf.id)
+      }
+    }
+    // Start after the highest number in use, so the id of something that was removed is not handed out again
+    // while its neighbours are still around.
+    for (const id of this.taken) {
+      const match = /^([a-z])(\d{1,9})$/.exec(id)
+      if (match) this.next[match[1]] = Math.max(this.next[match[1]] ?? 1, Number(match[2]) + 1)
+    }
+  }
+
+  has(id: string): boolean {
+    return this.taken.has(id)
+  }
+
+  claim(id: string): void {
+    this.taken.add(id)
+  }
+
+  make(prefix: 'n' | 'e' | 'l' | 'g' | 'v' | 's' | 'w' | 'm' | 'x'): ID {
+    let n = this.next[prefix] ?? 1
+    while (this.taken.has(`${prefix}${n}`)) n++
+    this.next[prefix] = n + 1
+    const id = `${prefix}${n}`
+    this.taken.add(id)
+    return id
+  }
+}
+
+interface Context {
+  /** The working copy: root diagram open, free to change. */
+  doc: ArchDocument
+  ids: Ids
+  /** Shapes this batch put in the next free spot: a diagram that holds any of them is a first draft, not an arrangement someone made. */
+  placedForYou: Set<ID>
+  /** Scenarios this batch made or changed: checked against the drawing as the batch leaves it. */
+  scenariosSet: Set<ID>
+  /** What each shape or connector showed when this batch first took its explanation off: words for it later in the batch replace that. */
+  unexplained: Map<ID, Explanation>
+  /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
+  written: { explanations: number }
+  /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
+  interface: 'factory' | 'basic'
+  warnings: string[]
+  index: number
+  fail: Fail
+  /**
+   * Refuses because a reference fits several things in the diagram it was looked for in. The same as `fail`,
+   * but for a reference of a scenario, which is looked for in more than one diagram: several in one of them is
+   * the end of the search, since looking in another would not say which was meant.
+   */
+  several: Fail
+  /**
+   * How a refusal says that a shape like the one named is in another diagram. Absent: `add "diagram" to the op`,
+   * which is right for an operation that works in one diagram. A reference of a scenario names its own diagram.
+   */
+  elsewhere?: (scope: Scope) => string
+  warn: (message: string) => void
+}
+
+function nameShape(node: NodeItem): string {
+  return node.label.trim() ? `${quoted(node.label)} (${node.id})` : `${node.id} (a ${node.kind} with no label)`
+}
+
+function nameLayer(layer: Layer): string {
+  return `${show(layer.name)} (${layer.id})`
+}
+
+/** Words that the drawing holds where a sentence says them with no marks of its own: their one line, with every mark that `show` writes out written out. */
+const plainly = (text: string): string => showLines(oneLine(text))
+
+/** The same words for a sentence that sets them between curly marks: a curly mark among them is said as the single one, so that they cannot close the quotation. */
+const insideCurly = (text: string): string => insideCurlyMarks(plainly(text))
+
+/** The same words between their curly marks. */
+const curly = (text: string): string => `“${insideCurly(text)}”`
+
+/** Names in a sentence, `limit` at the most and the rest counted. `of` is how many there are, where only the first names were made. */
+function listed(names: readonly string[], limit = 12, of = names.length): string {
+  const shown = names.slice(0, limit).join(', ')
+  return of > limit ? `${shown} and ${of - limit} more` : shown
+}
+
+function rootScope(doc: ArchDocument): Scope {
+  return { content: doc, diagramId: null, where: 'the diagram' }
+}
+
+function subScope(sub: SubDiagram): Scope {
+  return { content: sub, diagramId: sub.id, where: `sub-diagram ${show(sub.name)} (${sub.id})` }
+}
+
+function allScopes(doc: ArchDocument): Scope[] {
+  return [rootScope(doc), ...Object.values(doc.diagrams ?? {}).map(subScope)]
+}
+
+function findSubDiagram(c: Context, reference: string, field: string): SubDiagram {
+  const subs = Object.values(c.doc.diagrams ?? {})
+  const byId = subs.find((s) => s.id === reference)
+  if (byId) return byId
+  const named = subs.filter((s) => normal(s.name) === normal(reference))
+  if (named.length === 1) return named[0]
+  if (named.length > 1) {
+    return c.fail(`"${field}" ${show(reference)} matches ${named.length} sub-diagrams (${named.map((s) => s.id).join(', ')}). Use the id.`)
+  }
+  if (subs.length === 0) {
+    return c.fail(`"${field}" ${show(reference)}: this document has no sub-diagrams yet. Make one with { "op": "createSubDiagram", "shape": … }.`)
+  }
+  return c.fail(
+    `"${field}" ${show(reference)} is not a sub-diagram of this document.` +
+      `${didYouMean(reference, subs.flatMap((s) => [s.id, s.name]))} Sub-diagrams: ${listed(subs.map((s) => `${show(s.name)} (${s.id})`))}.`,
+  )
+}
+
+function scopeOf(c: Context, f: Fields): Scope {
+  const reference = f.text('diagram')
+  if (reference === undefined || reference === 'root') return rootScope(c.doc)
+  return subScope(findSubDiagram(c, reference, 'diagram'))
+}
+
+function resolveShape(c: Context, scope: Scope, reference: unknown, field: string): NodeItem {
+  if (typeof reference !== 'string' || reference.trim() === '') {
+    return c.fail(`"${field}" must be the id or the label of a shape, not ${show(reference)}.`)
+  }
+  const found = matchShapes(scope.content, reference)
+  if (found.length === 1) return found[0]
+  if (found.length > 1) {
+    return c.several(
+      `"${field}" ${show(reference)} is ambiguous: ${found.length} shapes in ${scope.where} have that label ` +
+        `(${listed(found.map((n) => `${n.id} on layer "${layerName(scope.content, n.layerId)}"`))}). Use the id.`,
+    )
+  }
+  const nodes = Object.values(scope.content.nodes)
+  let message = `"${field}" ${show(reference)} is not the id or the label of a shape in ${scope.where}.`
+  // A label that was lengthened or shortened since ("Orchestrator" is now "Orchestrator (always on)") is the usual
+  // cause: shapes whose label holds what was written, or is held by it, come before anything spelt alike. A text
+  // longer than a label may be is no label that was lengthened: it is not measured against the labels it holds.
+  const wanted = normal(reference)
+  const partial = (wanted.length >= 3 && reference.length <= LIMITS.label ? nodes.filter((n) => normal(n.label) !== '' && (normal(n.label).includes(wanted) || wanted.includes(normal(n.label)))) : []).sort(
+    (a, b) => distance(reference, a.label) - distance(reference, b.label),
+  )
+  if (partial.length > 0) message += ` Did you mean ${listed(partial.map(nameShape), 3).replace(/, (?=[^,]*$)/, ' or ')}?`
+  else message += didYouMean(reference, nodes.flatMap((n) => (n.label.trim() ? [oneLine(n.label), n.id] : [n.id])))
+  const elsewhere = allScopes(c.doc).find((other) => other.diagramId !== scope.diagramId && matchShapes(other.content, reference).length === 1)
+  if (elsewhere && c.elsewhere) {
+    message += c.elsewhere(elsewhere)
+  } else if (elsewhere) {
+    message += elsewhere.diagramId
+      ? ` A shape like that exists in ${elsewhere.where}: add "diagram": "${elsewhere.diagramId}" to the op.`
+      : ' A shape like that exists in the root diagram: remove "diagram" from the op.'
+  } else if (nodes.length === 0) {
+    message += ` There are no shapes in ${scope.where} yet.`
+  } else {
+    message += ` Shapes there: ${listed(nodes.map(nameShape))}.`
+  }
+  return c.fail(message)
+}
+
+function layerName(content: DiagramContent, layerId: ID): string {
+  return content.layers.find((l) => l.id === layerId)?.name ?? layerId
+}
+
+function resolveLayer(c: Context, scope: Scope, reference: unknown, field: string): Layer {
+  if (typeof reference !== 'string' || reference.trim() === '') {
+    return c.fail(`"${field}" must be the id or the name of a layer, not ${show(reference)}.`)
+  }
+  const layers = scope.content.layers
+  const byId = layers.find((l) => l.id === reference)
+  if (byId) return byId
+  const exact = layers.filter((l) => l.name === reference)
+  const found = exact.length > 0 ? exact : layers.filter((l) => normal(l.name) === normal(reference))
+  if (found.length === 1) return found[0]
+  if (found.length > 1) {
+    return c.fail(`"${field}" ${show(reference)} is ambiguous: ${found.length} layers have that name (${found.map((l) => l.id).join(', ')}). Use the id.`)
+  }
+  return c.fail(
+    `"${field}" ${show(reference)} is not the id or the name of a layer in ${scope.where}.` +
+      `${didYouMean(reference, layers.flatMap((l) => [l.name, l.id]))} Layers there, top first: ${listed([...layers].reverse().map(nameLayer))}. ` +
+      'Add one with { "op": "addLayer", "name": … }.',
+  )
+}
+
+/** The shapes named by `shape` or `shapes` (one of the two), without repeats. */
+function shapesOf(c: Context, f: Fields, scope: Scope): NodeItem[] {
+  const one = f.peek('shape')
+  const many = f.peek('shapes')
+  if ((one === undefined) === (many === undefined)) {
+    return c.fail('give either "shape" (one id or label) or "shapes" (a list of them).')
+  }
+  if (one !== undefined) return [resolveShape(c, scope, one, 'shape')]
+  if (!Array.isArray(many) || many.length === 0) return c.fail(`"shapes" must be a list of shape ids or labels, not ${show(many)}.`)
+  const out: NodeItem[] = []
+  many.forEach((reference, i) => {
+    const node = resolveShape(c, scope, reference, `shapes[${i}]`)
+    if (!out.includes(node)) out.push(node)
+  })
+  return out
+}
+
+function nameConnector(content: DiagramContent, edge: EdgeItem): string {
+  const from = content.nodes[edge.source.nodeId]
+  const to = content.nodes[edge.target.nodeId]
+  const ends = `${from ? nameShape(from) : edge.source.nodeId} → ${to ? nameShape(to) : edge.target.nodeId}`
+  return edge.label.trim() ? `${edge.id} ${quoted(edge.label)} (${ends})` : `${edge.id} (${ends})`
+}
+
+function resolveConnector(c: Context, scope: Scope, reference: unknown, field: string): EdgeItem {
+  const edges = Object.values(scope.content.edges)
+  if (isRecord(reference)) {
+    const ends = new Fields(reference, c.fail, `${field}.`)
+    const from = resolveShape(c, scope, ends.peek('from'), `${field}.from`)
+    const to = resolveShape(c, scope, ends.peek('to'), `${field}.to`)
+    ends.finish()
+    const found = edges.filter((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
+    if (found.length === 1) return found[0]
+    if (found.length > 1) {
+      return c.several(`${found.length} connectors go from ${nameShape(from)} to ${nameShape(to)} (${found.map((e) => e.id).join(', ')}). Use the connector id.`)
+    }
+    const back = edges.filter((e) => e.source.nodeId === to.id && e.target.nodeId === from.id)
+    const leaving = edges.filter((e) => e.source.nodeId === from.id)
+    return c.fail(
+      `no connector goes from ${nameShape(from)} to ${nameShape(to)}.` +
+        (back.length > 0 ? ` There is one the other way round (${back[0].id}): swap "from" and "to", or use its id.` : '') +
+        (leaving.length > 0
+          ? ` Connectors that leave ${nameShape(from)}: ${listed(leaving.map((e) => nameConnector(scope.content, e)), 8)}.`
+          : ` No connector leaves ${nameShape(from)}.`),
+    )
+  }
+  if (typeof reference !== 'string' || reference.trim() === '') {
+    return c.fail(`"${field}" must be a connector id, a connector label or { "from": …, "to": … }, not ${show(reference)}.`)
+  }
+  if (Object.hasOwn(scope.content.edges, reference)) return scope.content.edges[reference]
+  const exact = edges.filter((e) => e.label === reference)
+  const found = exact.length > 0 ? exact : edges.filter((e) => e.label.trim() !== '' && normal(e.label) === normal(reference))
+  if (found.length === 1) return found[0]
+  if (found.length > 1) {
+    return c.several(`"${field}" ${show(reference)} is ambiguous: ${found.length} connectors have that label (${found.map((e) => e.id).join(', ')}). Use the id.`)
+  }
+  return c.fail(
+    `"${field}" ${show(reference)} is not the id or the label of a connector in ${scope.where}.` +
+      (edges.length === 0
+        ? ' There are no connectors there yet.'
+        : ` Connectors there: ${listed(edges.map((e) => nameConnector(scope.content, e)), 8)}. You can also write { "from": …, "to": … }.`),
+  )
+}
+
+/**
+ * Said after every refusal of an id in use. A batch keeps every id it has met until it has ended, so the id of
+ * a thing that an earlier operation removed is refused in the same words as one that is still there: the
+ * sentence is true of both, and a caller whose batch removed the thing reads here what to send instead.
+ */
+const REMOVED_ID_STAYS =
+  'If an earlier operation of this batch removed it, it stays in use until the batch has ended: to change a shape\'s picture and keep the shape, use updateShape with "artSvg"; to put another thing under the id, send a second batch.'
+
+/** The id an op brought along, checked, or a fresh one. */
+function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l'): ID {
+  const written = f.text('id')
+  if (written === undefined) return c.ids.make(prefix)
+  if (!isUsableId(written)) {
+    return c.fail(`"id" ${show(written)} cannot be used: an id starts with a letter and holds only letters, digits, "_", "-", "." and ":" (64 at most).`)
+  }
+  if (c.ids.has(written)) return c.fail(`"id" ${show(written)} is already in use in this document. Leave "id" out to get a fresh one. ${REMOVED_ID_STAYS}`)
+  c.ids.claim(written)
+  return written
+}
+
+/**
+ * A diagram as the model may read it in the middle of a batch. The model remembers what it has read of a diagram
+ * by its lists of shapes and connectors (`readingOf` in src/model/factory.ts), which the app replaces with every
+ * edit, while a batch changes them in place. So what is read mid-batch is read of a copy of the two lists (the
+ * shapes and connectors in them are the same objects), and the working copy's own lists are read for the first
+ * time when the batch is over and nothing changes any more: nothing remembered goes stale, in this batch or for
+ * whoever reads the document it returns.
+ */
+function asItStands<T extends DiagramContent>(content: T): T {
+  return { ...content, nodes: { ...content.nodes }, edges: { ...content.edges } }
+}
+
+/** The whole document, every diagram of it, as the model may read it in the middle of a batch (`asItStands`). */
+function factoryAsItStands(doc: ArchDocument): FactoryGraph {
+  const copy = asItStands(doc)
+  if (doc.diagrams) copy.diagrams = Object.fromEntries(Object.entries(doc.diagrams).map(([id, sub]) => [id, asItStands(sub)]))
+  return readFactory(copy)
+}
+
+/* ------------------------------------------------------------ field groups */
+
+function readShapeStyle(f: Fields | undefined): Partial<NodeStyle> | undefined {
+  if (!f) return undefined
+  const style: Partial<NodeStyle> = {}
+  const fill = f.color('fill', { names: PALETTE })
+  if (fill !== undefined) style.fill = fill
+  const stroke = f.color('stroke', { names: LINE_COLORS, auto: true })
+  if (stroke !== undefined) style.stroke = stroke
+  const strokeWidth = f.number('strokeWidth', 0, 100)
+  if (strokeWidth !== undefined) style.strokeWidth = strokeWidth
+  const textColor = f.color('textColor', { names: LINE_COLORS, auto: true })
+  if (textColor !== undefined) style.textColor = textColor
+  // null gives a picture back the colours it was drawn in: the field is taken away.
+  if (f.isNull('markColor')) style.markColor = undefined
+  else {
+    const markColor = f.color('markColor', { names: LINE_COLORS, auto: true })
+    if (markColor !== undefined) style.markColor = markColor
+  }
+  const fontSize = f.number('fontSize', 1, 1000)
+  if (fontSize !== undefined) style.fontSize = fontSize
+  const bold = f.boolean('bold')
+  if (bold !== undefined) style.bold = bold
+  const italic = f.boolean('italic')
+  if (italic !== undefined) style.italic = italic
+  readFont(f, style)
+  readIconMode(f, style)
+  const opacity = f.number('opacity', 0, 1)
+  if (opacity !== undefined) style.opacity = opacity
+  f.finish()
+  return style
+}
+
+function readSize(f: Fields | undefined): Partial<Size3> | undefined {
+  if (!f) return undefined
+  const size: Partial<Size3> = {}
+  const width = f.number('width', 1, EXTENT)
+  if (width !== undefined) size.width = width
+  const depth = f.number('depth', 1, EXTENT)
+  if (depth !== undefined) size.depth = depth
+  const height = f.number('height', 0, EXTENT)
+  if (height !== undefined) size.height = height
+  f.finish()
+  return size
+}
+
+function readShapeFlow(f: Fields | undefined): Partial<NodeSim> | undefined {
+  if (!f) return undefined
+  const sim: Partial<NodeSim> = {}
+  const role = f.oneOf('role', NODE_ROLES)
+  if (role !== undefined) sim.role = role
+  const rate = f.number('rate', 0, 1000)
+  if (rate !== undefined) sim.rate = rate
+  const delay = f.number('delay', 0, 3600)
+  if (delay !== undefined) sim.delay = delay
+  const routing = f.oneOf('routing', NODE_ROUTINGS)
+  if (routing !== undefined) sim.routing = routing
+  f.finish()
+  return sim
+}
+
+function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefined {
+  if (!f) return undefined
+  const style: Partial<EdgeStyle> = {}
+  const color = f.color('color', { names: LINE_COLORS, auto: true })
+  if (color !== undefined) style.color = color
+  const width = f.number('width', 0.1, 100)
+  if (width !== undefined) style.width = width
+  const dash = f.oneOf('dash', DASHES)
+  if (dash !== undefined) style.dash = dash
+  const arrowStart = f.oneOf('arrowStart', ARROW_HEADS)
+  if (arrowStart !== undefined) style.arrowStart = arrowStart
+  const arrowEnd = f.oneOf('arrowEnd', ARROW_HEADS)
+  if (arrowEnd !== undefined) style.arrowEnd = arrowEnd
+  const opacity = f.number('opacity', 0, 1)
+  if (opacity !== undefined) style.opacity = opacity
+  f.finish()
+  return style
+}
+
+function readConnectorFlow(f: Fields | undefined): Partial<EdgeFlow> | undefined {
+  if (!f) return undefined
+  const flow: Partial<EdgeFlow> = {}
+  const enabled = f.boolean('enabled')
+  if (enabled !== undefined) flow.enabled = enabled
+  const speed = f.number('speed', 1, EXTENT)
+  if (speed !== undefined) flow.speed = speed
+  const weight = f.number('weight', 0, WORLD)
+  if (weight !== undefined) flow.weight = weight
+  const color = f.color('color', { names: LINE_COLORS, auto: true })
+  if (color !== undefined) flow.color = color
+  const size = f.number('size', 0.1, 1000)
+  if (size !== undefined) flow.size = size
+  f.finish()
+  return flow
+}
+
+/* ------------------------------------------------------- run properties */
+
+/** A patch of run properties: a field that is in it as undefined goes back to its default. */
+type FactoryPatch = Record<string, unknown>
+
+/**
+ * Reads the fields of a `factory` object one by one. A field written as null is put in the patch as undefined
+ * ("back to the default") where that is allowed, and refused where it is not (a scenario's change says what is
+ * different, so there is nothing to go back to).
+ */
+function factoryFields(c: Context, f: Fields, nulls: boolean, readers: Record<string, () => unknown>): FactoryPatch {
+  const patch: FactoryPatch = {}
+  for (const [key, read] of Object.entries(readers)) {
+    if (f.isNull(key)) {
+      if (!nulls) c.fail(`"${f.path(key)}" is null: a change says what is different, so give the value it has in the scenario.`)
+      patch[key] = undefined
+      continue
+    }
+    const value = read()
+    if (value !== undefined) patch[key] = value
+  }
+  f.finish()
+  return patch
+}
+
+/** A kind of work the document knows (its own or a built-in one), or '' for none. */
+function readKind(c: Context, f: Fields, key: string): WorkKindId | undefined {
+  const written = f.text(key, { max: 60 })
+  if (written === undefined || written === '') return written
+  const kinds = kindsOf(c.doc)
+  const found = kinds.find((kind) => kind.id === written) ?? kinds.find((kind) => normal(kind.name) === normal(written))
+  if (found) return found.id
+  return c.fail(
+    `"${f.path(key)}" ${show(written)} is not a kind of work.${didYouMean(written, kinds.map((kind) => kind.id))} ` +
+      `Kinds: ${listed(kinds.map((kind) => kind.id), 30)}. Add one of your own with { "op": "setWorkKind", "id": … }.`,
+  )
+}
+
+function readOutcomeName(c: Context, f: Fields, key: string): string | undefined {
+  const written = f.text(key, { max: 60 })
+  if (written === undefined || written === '') return written
+  if (!isOutcomeName(written)) c.fail(`"${f.path(key)}" ${show(written)} cannot be an outcome's name: 1 to 24 letters, digits or spaces, starting with a letter ("failed", "timedOut").`)
+  return written
+}
+
+function readOutcomes(c: Context, f: Fields): Record<string, number> | undefined {
+  const map = f.object('outcomes')
+  if (!map) return undefined
+  const raw = map.source()
+  const names = Object.keys(raw)
+  if (names.length > MAX_OUTCOMES) c.fail(`"${f.path('outcomes')}" holds ${names.length} outcomes; a shape takes ${MAX_OUTCOMES} at most.`)
+  const out: Record<string, number> = {}
+  for (const name of names) {
+    if (!isOutcomeName(name)) {
+      c.fail(`"${f.path('outcomes')}": ${show(name)} cannot be an outcome's name: 1 to 24 letters, digits or spaces, starting with a letter ("passed", "timedOut").`)
+    }
+    const share = raw[name]
+    if (typeof share !== 'number' || !Number.isFinite(share) || share < 0 || share > 1) {
+      c.fail(`"${map.path(name)}" must be the share of visits that end that way, between 0 and 1 (0.92 for 92 in 100), not ${show(share)}.`)
+    }
+    out[name] = share as number
+  }
+  const sum = Object.values(out).reduce((total, share) => total + share, 0)
+  if (names.length > 0 && Math.abs(sum - 1) > 0.001) {
+    c.warn(`"${f.path('outcomes')}": the shares add up to ${Math.round(sum * 1000) / 1000}, not 1; they are taken in proportion.`)
+  }
+  return out
+}
+
+/** The facts of a shape as an op wrote them. `on` gives the shapes they are written on; left out for a shape that is new and for a scenario's change, where none is held yet. */
+function readFacts(c: Context, f: Fields, on?: () => readonly NodeItem[]): Record<string, string> | undefined {
+  const map = f.object('facts')
+  if (!map) return undefined
+  const raw = map.source()
+  const keys = Object.keys(raw)
+  if (keys.length > MAX_FACTS) c.fail(`"${f.path('facts')}" holds ${keys.length} facts; a shape takes ${MAX_FACTS} at most.`)
+  const out: Record<string, string> = {}
+  for (const key of keys) {
+    if (!isFactName(key)) c.fail(`"${f.path('facts')}": ${show(key)} cannot be the name of a fact: one line of 1 to ${FACT_NAME_MAX} characters, like "model" or "owner"${key in Object.prototype || key === 'prototype' ? ' (and not a name every object has)' : ''}.`)
+    const value = raw[key]
+    const text = typeof value === 'number' || typeof value === 'boolean' ? String(value) : value
+    if (typeof text !== 'string') return c.fail(`"${map.path(key)}" must be text, not ${show(value)}.`)
+    if (text.length > FACT_MAX) c.fail(`"${map.path(key)}" is too long (${text.length} characters; the limit is ${FACT_MAX}).`)
+    // A finding is marked as intended by one fact for its code, and the mark is the word "yes" (3.1): anything
+    // else under such a name would be a mark that marks nothing.
+    if (key.startsWith(INTENDED)) {
+      if (key.length === INTENDED.length) c.fail(`"${f.path('facts')}": ${show(key)} names no finding: write the code of the finding after the dot, like "intended.badEndsHere": "yes".`)
+      if (text !== 'yes') c.fail(`"${map.path(key)}" must be "yes": a fact named "intended.<code>" marks the finding of that code as intended, and "yes" is the mark. To take the mark away, give "facts" without it.`)
+    }
+    // The road by which the words of a card went into a fact, which no card shows. Said
+    // where the fact is new on a shape or says other words: facts are written whole, so whoever adds one gives
+    // the others back as they are held, the app's own "notes" among them, and those are nobody's new words.
+    const kept = cleanText(text, 'label')
+    const heldAsWritten = (): boolean => on?.().every((node) => node.factory?.facts?.[key] === kept) ?? false
+    if (meantForACard(key) && !heldAsWritten()) c.warn(`"${map.path(key)}" is kept as a fact. ${EXPLANATION_IS_A_FIELD}`)
+    out[key] = kept
+  }
+  return out
+}
+
+/**
+ * When a shape works. 'closed' was written 'never' for a few hours of 23 November 2026: an operation that still
+ * says so is read as 'closed', as a file is (docs/design/ai-factory-spec.md, 3.1 and 3.4).
+ */
+function readHours(f: Fields): NodeFactory['hours'] | undefined {
+  if (f.peek('hours') === 'never') return 'closed'
+  return f.oneOf('hours', ['always', 'office', 'closed'] as const)
+}
+
+/** The run properties of a shape as an op wrote them (`factory`), checked field by field. `on`: the shapes they are written on (`readFacts`). */
+function readNodeFactory(c: Context, f: Fields | undefined, nulls = true, on?: () => readonly NodeItem[]): FactoryPatch | undefined {
+  if (!f) return undefined
+  return factoryFields(c, f, nulls, {
+    role: () => f.oneOf('role', STATION_ROLES),
+    by: () => f.oneOf('by', DOERS),
+    workers: () => f.integer('workers', 0, MAX_WORKERS),
+    takes: () => f.number('takes', 0, YEAR),
+    varies: () => f.number('varies', 0, 1),
+    hours: () => readHours(f),
+    holds: () => f.integer('holds', 0, MAX_WORK),
+    patience: () => f.number('patience', 0, YEAR),
+    gathers: () => f.integer('gathers', 0, MAX_WORK),
+    joins: () => f.boolean('joins'),
+    outcomes: () => readOutcomes(c, f),
+    sends: () => f.oneOf('sends', ['one', 'all'] as const),
+    laps: () => f.integer('laps', 0, MAX_TIMES),
+    makes: () => readKind(c, f, 'makes'),
+    every: () => f.number('every', 0, YEAR),
+    cost: () => f.number('cost', 0, MAX_MONEY),
+    costPerHour: () => f.number('costPerHour', 0, MAX_MONEY),
+    tokens: () => f.number('tokens', 0, MAX_TOKENS),
+    fails: () => f.number('fails', 0, 1),
+    resumes: () => f.boolean('resumes'),
+    flaws: () => f.number('flaws', 0, 1),
+    catches: () => f.number('catches', 0, 1),
+    budget: () => f.number('budget', 0, MAX_MONEY),
+    facts: () => readFacts(c, f, on),
+  })
+}
+
+/** The words on screen for the four things a connector can be are accepted for its role as well as the code names. */
+const LINK_ROLE_WORDS: Record<string, LinkRole> = { 'hand-off': 'flow', handoff: 'flow', relation: 'link' }
+
+/** What a `share` is, for a refusal: it is two things, by what the connector is in a run. */
+const SHARE_MEANS =
+  'On a call it is the share of visits that make the call, 0 to 1 (0.25: one visit in four). On a hand-off it is its weight among the hand-offs that take the same outcome, ' +
+  `0 to ${MAX_WEIGHT} (1 and 3: a quarter of the work goes one way, three quarters the other).`
+
+/**
+ * A connector's `share` as an op wrote it. Beside the role "call" it is the share of visits that make the call,
+ * 0 to 1; otherwise it is a weight among hand-offs, 0 to 100, as a file keeps it (and the
+ * validator's rule: one set of properties is read together). `shareFits` then holds it against the connector.
+ */
+function readShare(c: Context, f: Fields, call: boolean): number | undefined {
+  const most = call ? 1 : MAX_WEIGHT
+  const written = f.peek('share')
+  if (typeof written === 'number' && Number.isFinite(written) && (written < 0 || written > most)) {
+    return c.fail(`"${f.path('share')}" must be between 0 and ${most}${call ? ' on a call' : ''}, not ${written}. ${SHARE_MEANS}`)
+  }
+  return f.number('share', 0, most)
+}
+
+/**
+ * A share above 1 is a weight, and only a hand-off has one. On a connector that is a call, because that role is
+ * stored on it or because the rules read it as one, such a share is refused: the file would keep it as written
+ * and a run would not know what to make of it.
+ */
+function shareFits(c: Context, content: DiagramContent, edge: EdgeItem, share: unknown, role: unknown, field: string): void {
+  if (typeof share !== 'number' || share <= 1) return
+  const stored = role ?? edge.factory?.role
+  if ((stored ?? defaultLinkRole(asItStands(content), edge)) !== 'call') return
+  c.fail(`"${field}" must be between 0 and 1 on ${nameConnector(content, edge)}, which is ${stored === undefined ? 'read as a call' : 'a call'}, not ${share}. ${SHARE_MEANS}`)
+}
+
+/** What a connector is in a run as an op wrote it (`factory`), checked field by field. */
+function readEdgeFactory(c: Context, f: Fields | undefined, nulls = true): FactoryPatch | undefined {
+  if (!f) return undefined
+  const role = (): LinkRole | undefined => {
+    const written = f.peek('role')
+    return typeof written === 'string' && Object.hasOwn(LINK_ROLE_WORDS, written.trim().toLowerCase()) ? LINK_ROLE_WORDS[written.trim().toLowerCase()] : f.oneOf('role', LINK_ROLES)
+  }
+  return factoryFields(c, f, nulls, {
+    role,
+    carries: () => readKind(c, f, 'carries'),
+    on: () => readOutcomeName(c, f, 'on'),
+    share: () => readShare(c, f, role() === 'call'),
+    times: () => f.integer('times', 0, MAX_TIMES),
+    parks: () => f.boolean('parks'),
+    only: () => readKind(c, f, 'only'),
+  })
+}
+
+/**
+ * Run properties are stored only where they were set: a patch is merged field by field (`outcomes` and `facts`
+ * replace the whole map), a field that is in the patch as undefined is removed, so it reads as its default
+ * again, and a bag that ends up empty is not kept at all. The same rule the app's own store has.
+ */
+function mergeFactory(item: { factory?: object }, patch: FactoryPatch): void {
+  const next: Record<string, unknown> = { ...item.factory }
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete next[key]
+    else next[key] = value
+  }
+  if (Object.keys(next).length > 0) item.factory = next
+  else delete item.factory
+}
+
+function readPoint(c: Context, value: unknown, name: string): Vec2 {
+  if (!isRecord(value)) return c.fail(`"${name}" must be { "x": number, "z": number }, not ${show(value)}.`)
+  const f = new Fields(value, c.fail, `${name}.`)
+  const x = f.number('x', -WORLD, WORLD)
+  const z = f.number('z', -WORLD, WORLD)
+  f.finish()
+  if (x === undefined || z === undefined) return c.fail(`"${name}" needs both "x" and "z" (z runs down the page in the 2D view).`)
+  return { x, z }
+}
+
+function readWaypoints(c: Context, f: Fields): Vec2[] | undefined {
+  const value = f.peek('waypoints')
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) return c.fail(`"waypoints" must be a list of { "x", "z" } points, not ${show(value)}.`)
+  if (value.length > MAX_WAYPOINTS) return c.fail(`"waypoints" holds ${value.length} points; a connector takes ${MAX_WAYPOINTS} at most.`)
+  return value.map((point, i) => readPoint(c, point, `waypoints[${i}]`))
+}
+
+function readTriple(c: Context, f: Fields, key: string): [number, number, number] | undefined {
+  const value = f.peek(key)
+  if (value === undefined) return undefined
+  const form = `"${f.path(key)}" must be [x, y, z] (three numbers; y is up)`
+  if (!Array.isArray(value)) return c.fail(`${form}, not ${show(value)}.`)
+  if (value.length !== 3) return c.fail(`${form}: the list has ${value.length} ${value.length === 1 ? 'entry' : 'entries'}; three are needed.`)
+  const usable = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= CAMERA
+  if (!value.every(usable)) return c.fail(`${form}, each from ${-CAMERA} to ${CAMERA}: one of them is ${show(value.find((n) => !usable(n)))}.`)
+  return [value[0], value[1], value[2]]
+}
+
+/** AWS's own rule for its icons ("DON'T: flip or rotate icons"): what an operation that asks to turn one is told. */
+const NOT_TURNED = "AWS's icons are not turned."
+
+/**
+ * Holds a changed shape to that rule, once it is as the operation leaves it. A `rotation` other than 0 on a shape
+ * drawn with AWS's own icon is refused (0 straightens one that was turned in an older file). A shape that was
+ * turned and BECOMES such an icon stands upright afterwards, as it does after a change of shape theme, and the
+ * answer says so.
+ */
+function keepUpright(c: Context, node: NodeItem, rotation: number | undefined, wasOfficial: boolean): void {
+  if (!hasOfficialArt(node)) return
+  if (rotation !== undefined && rotation !== 0) {
+    c.fail(`${NOT_TURNED} ${nameShape(node)} is drawn with AWS's own icon: leave "rotation" out, or give 0 to straighten one that was turned.`)
+  }
+  if (rotation !== undefined) return
+  const turned = arriveUpright(node, wasOfficial)
+  if (turned !== undefined) standsUpright(c, node, turned)
+}
+
+/**
+ * An answer stays short: each of the two sentences about AWS's icons is said of the first three shapes of a batch,
+ * and after them ONE line counts the rest, however many operations they come from, so that a rule over a large
+ * drawing or a batch that adds a hundred shapes does not answer a hundred lines. A batch has one list of
+ * warnings: what was said in it so far is kept by that list (`line` is where its one line stands, `head` what
+ * the operation that said it put in front). The sentence of a shape's own picture that went (`ownPictureWent`)
+ * is kept short the same way.
+ */
+const SAID_OF_ICONS = new WeakMap<string[], Record<'upright' | 'fill' | 'mark' | 'picture', { shapes: number; line: number; head: string }>>()
+
+function sayOfIcon(c: Context, which: 'upright' | 'fill' | 'mark' | 'picture', sentence: string, rest: (more: number) => string): void {
+  const said = SAID_OF_ICONS.get(c.warnings) ?? { upright: { shapes: 0, line: -1, head: '' }, fill: { shapes: 0, line: -1, head: '' }, mark: { shapes: 0, line: -1, head: '' }, picture: { shapes: 0, line: -1, head: '' } }
+  SAID_OF_ICONS.set(c.warnings, said)
+  const tally = said[which]
+  tally.shapes += 1
+  if (tally.shapes <= 3) {
+    c.warn(sentence)
+    return
+  }
+  const line = rest(tally.shapes - 3)
+  if (tally.line < 0) {
+    tally.line = c.warnings.length
+    c.warn(line)
+    tally.head = c.warnings[tally.line].slice(0, -line.length)
+  } else c.warnings[tally.line] = tally.head + line
+}
+
+/** Says that a shape that was turned stands upright now that it is one of AWS's icons (`turned`: by how much it was). */
+function standsUpright(c: Context, node: NodeItem, turned: number): void {
+  sayOfIcon(c, 'upright', `${nameShape(node)} was turned by ${turned} degrees and stands upright now: ${NOT_TURNED}`, (more) => `and ${more} more ${more === 1 ? 'shape that was turned stands' : 'shapes that were turned stand'} upright now.`)
+}
+
+/**
+ * AWS's other rule for its icons ("Use icons at their predefined size, color and format"): a fill that an operation
+ * gives to a shape drawn with one is kept, since the shape theme Classic shows it, and paints nothing meanwhile.
+ * The answer says what did not take effect, as `sayOfIcon` keeps it short.
+ */
+function keepColours(c: Context, node: NodeItem, style: Partial<NodeStyle> | undefined): void {
+  // A shape with a mark colour or an icon mode is painted in its fill (src/model/shapeColours.ts, `drawnFill`): nothing to say.
+  if (style?.fill === undefined || !hasOfficialArt(node) || node.style.markColor !== undefined || node.style.iconMode !== undefined) return
+  sayOfIcon(
+    c,
+    'fill',
+    `${nameShape(node)} is drawn with AWS's own icon, which keeps AWS's colours: the fill is kept and paints nothing (it shows in the shape theme "classic").`,
+    (more) => `and on ${more} more ${more === 1 ? 'shape' : 'shapes'} that ${more === 1 ? 'is' : 'are'} drawn with AWS's icons the fill is kept and paints nothing.`,
+  )
+}
+
+/** Says where a shape's words in the monospace font are wider than the shape, with the width that holds them. */
+function sayColumns(c: Context, node: NodeItem): void {
+  const width = columnsWidth(node)
+  if (width !== null) sayFontWraps(c, node, nameShape(node), width)
+}
+
+/**
+ * A written style as it is laid on a shape: a mark's colour goes through the ONE rule of a shape's colours
+ * (`markPatch` of src/model/shapeColours.ts, which the toolbar's "Mark colour" asks too): the first mark colour of
+ * a maker's picture is written with the background the picture is drawn in, unless the operation gives a fill of
+ * its own; a shape with no mark keeps none, and the answer says so, as `sayOfIcon` keeps it short.
+ */
+function withMarkColour(c: Context, node: NodeItem, style: Partial<NodeStyle>): Partial<NodeStyle> {
+  if (style.markColor === undefined) return style
+  const patch = markPatch(node, style.markColor)
+  if (patch !== null) return { ...patch, ...style }
+  sayOfIcon(
+    c,
+    'mark',
+    `${nameShape(node)} has no mark drawn on it (a mark is the sign of an icon tile, or a picture's own drawing): "style.markColor" was left out.`,
+    (more) => `and on ${more} more ${more === 1 ? 'shape' : 'shapes'} with no mark "style.markColor" was left out.`,
+  )
+  const { markColor: _leftOut, ...rest } = style
+  return rest
+}
+
+/* ------------------------------------------------------------- auto places */
+
+function ceilTo(value: number, grid: number): number {
+  // "+ 0" turns a negative zero into a plain one.
+  return Math.ceil(value / grid - 1e-9) * grid + 0
+}
+
+/** The next free spot on a layer for a new shape: rows of five from the top-left of what is already there. */
+function freeSpot(content: DiagramContent, node: NodeItem, grid: number): Vec2 {
+  const taken = Object.values(content.nodes)
+    .filter((n) => n.layerId === node.layerId)
+    .map(footprintBounds)
+  const own = footprintBounds({ ...node, position: { x: 0, z: 0 } })
+  const width = own.maxX - own.minX
+  const depth = own.maxZ - own.minZ
+  const origin =
+    taken.length === 0
+      ? { x: 0, z: 0 }
+      : {
+          x: ceilTo(Math.min(...taken.map((r) => r.minX)) + width / 2, grid),
+          z: ceilTo(Math.min(...taken.map((r) => r.minZ)) + depth / 2, grid),
+        }
+  const stepX = ceilTo(Math.max(width, 160) + 60, grid)
+  const stepZ = ceilTo(Math.max(depth, 80) + 60, grid)
+  const margin = 20
+  const clear = (p: Vec2): boolean => {
+    const r: Rect2 = { minX: p.x - width / 2, maxX: p.x + width / 2, minZ: p.z - depth / 2, maxZ: p.z + depth / 2 }
+    return !taken.some((t) => r.minX < t.maxX + margin && r.maxX + margin > t.minX && r.minZ < t.maxZ + margin && r.maxZ + margin > t.minZ)
+  }
+  for (let row = 0; ; row++) {
+    for (let column = 0; column < 5; column++) {
+      const p = { x: origin.x + column * stepX, z: origin.z + row * stepZ }
+      if (clear(p)) return p
+    }
+  }
+}
+
+/* ------------------------------------------------------------------- zones */
+
+function resolveZone(c: Context, scope: Scope, reference: unknown, field: string): NodeItem {
+  const zone = resolveShape(c, scope, reference, field)
+  if (zone.kind !== 'zone') {
+    const zones = Object.values(scope.content.nodes).filter((n) => n.kind === 'zone')
+    c.fail(
+      `"${field}" ${show(reference)} is a ${zone.kind}, not a zone. A zone is a shape of kind "zone" (or the concepts "boundary" and "sandbox").` +
+        (zones.length > 0 ? ` Zones in ${scope.where}: ${listed(zones.map(nameShape))}.` : ` There are no zones in ${scope.where} yet: add one with { "op": "addShape", "kind": "zone", "label": … }.`),
+    )
+  }
+  return zone
+}
+
+/** The zone a shape is inside (the smallest one around its centre), if any. */
+function zoneOf(content: DiagramContent, node: NodeItem): NodeItem | undefined {
+  return Object.values(content.nodes)
+    .filter((zone) => zone.kind === 'zone' && zone !== node && zone.layerId === node.layerId && pointInFootprint(zone, node.position))
+    .sort((a, b) => a.size.width * a.size.depth - b.size.width * b.size.depth)[0]
+}
+
+/**
+ * Puts a shape inside a zone: on the zone's layer, at the place given or else in the next free spot inside it
+ * (rows from the top-left, under the title), and widens the zone when the shape does not fit. Being inside is
+ * geometry, the rule the app uses when a zone is dragged and the layout uses to keep a zone's shapes together.
+ */
+function placeInZone(content: DiagramContent, zone: NodeItem, node: NodeItem, at: Vec2 | null, grid: number): void {
+  node.layerId = zone.layerId
+  const frame = footprintBounds(zone)
+  const own = footprintBounds({ ...node, position: { x: 0, z: 0 } })
+  const width = own.maxX - own.minX
+  const depth = own.maxZ - own.minZ
+  if (at) node.position = at
+  else {
+    const taken = Object.values(content.nodes)
+      .filter((n) => n !== node && n !== zone && n.layerId === zone.layerId && !(n.kind === 'zone' && pointInFootprint(n, zone.position)))
+      .map(footprintBounds)
+    const margin = 20
+    const clear = (p: Vec2): boolean => {
+      const r: Rect2 = { minX: p.x - width / 2, maxX: p.x + width / 2, minZ: p.z - depth / 2, maxZ: p.z + depth / 2 }
+      return !taken.some((t) => r.minX < t.maxX + margin && r.maxX + margin > t.minX && r.minZ < t.maxZ + margin && r.maxZ + margin > t.minZ)
+    }
+    const stepX = ceilTo(width + ZONE_PADDING, grid)
+    const stepZ = ceilTo(depth + ZONE_PADDING, grid)
+    const origin = { x: ceilTo(frame.minX + ZONE_PADDING + width / 2, grid), z: ceilTo(frame.minZ + ZONE_PADDING + ZONE_TITLE + depth / 2, grid) }
+    const columns = Math.max(1, Math.floor((frame.maxX - frame.minX - ZONE_PADDING) / stepX))
+    search: for (let row = 0; ; row++) {
+      for (let column = 0; column < columns; column++) {
+        const p = { x: origin.x + column * stepX, z: origin.z + row * stepZ }
+        if (!clear(p)) continue
+        node.position = p
+        break search
+      }
+    }
+  }
+  // Room for the shape, with the zone's margin around it. A turned zone is left alone: its outline is not a rectangle on the grid.
+  if (zone.rotation !== 0) return
+  const need: Rect2 = {
+    minX: Math.min(frame.minX, Math.floor((node.position.x - width / 2 - ZONE_PADDING) / grid) * grid),
+    maxX: Math.max(frame.maxX, ceilTo(node.position.x + width / 2 + ZONE_PADDING, grid)),
+    minZ: Math.min(frame.minZ, Math.floor((node.position.z - depth / 2 - ZONE_PADDING - ZONE_TITLE) / grid) * grid),
+    maxZ: Math.max(frame.maxZ, ceilTo(node.position.z + depth / 2 + ZONE_PADDING, grid)),
+  }
+  if (need.minX === frame.minX && need.maxX === frame.maxX && need.minZ === frame.minZ && need.maxZ === frame.maxZ) return
+  zone.position = { x: (need.minX + need.maxX) / 2 + 0, z: (need.minZ + need.maxZ) / 2 + 0 }
+  zone.size = { ...zone.size, width: need.maxX - need.minX, depth: need.maxZ - need.minZ }
+}
+
+/* --------------------------------------------------------------------- ops */
+
+type Handler = (c: Context, f: Fields, scope: Scope) => OpResult
+
+/**
+ * The words by which an operation is asked for a shape's or a connector's explanation where it takes none (a
+ * rule's "set", the run properties, another word for it): the refusal names the field and the operations that
+ * take it, since its list of fields alone sent the words into a fact,
+ * which no card shows, and nobody could tell what had been edited.
+ */
+const EXPLANATION_IS_A_FIELD = 'On a shape or a connector, the words its card shows are its "explanation": a field of updateShape (one shape, or several that then share it), updateConnector, addShape and connect, at the top of the operation; null takes it off. Facts and notes show on no card.'
+/**
+ * The words by which words about a shape are asked for, none of them a field of any operation but the first,
+ * which is one where it is taken. Not "text", "caption", "title" or "about": those mean other things.
+ */
+const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'description', 'desc', 'comment', 'comments', 'tooltip', 'note', 'notes', 'summary', 'details', 'info', 'annotation', 'remark', 'remarks', 'documentation']
+const ROADS: Roads = Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD]))
+/** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
+const SCENARIO_ROADS: Roads = {
+  ...ROADS,
+  notes: 'In a scenario, "notes" belong to a step, for whoever presents: give them in "steps", like "steps": [{ "say": "…", "notes": "…" }], or for one step in "setStep", like "setStep": { "step": "st4", "notes": "…" }. What the scenario is about is its "about".',
+}
+/** True for a fact's name that is one of those words: such a fact is kept, and whoever wrote it most likely meant the card. */
+const meantForACard = (fact: string): boolean => WORDS_FOR_AN_EXPLANATION.some((word) => word.toLowerCase() === fact.trim().toLowerCase())
+
+/** A shape or a connector that an operation explains: its id, the explanation it shows now, and its name for a sentence, made where it is said. */
+interface Explained {
+  id: ID
+  shows: Explanation | undefined
+  name: () => string
+}
+
+function explainedNow(c: Context, scope: Scope, nodes: readonly ID[], edges: readonly ID[]): Explained[] {
+  const { content } = scope
+  return [
+    ...nodes.map((id) => ({ id, shows: explanationOf(c.doc, content.nodes[id].explainedBy), name: () => nameShape(content.nodes[id]) })),
+    ...edges.map((id) => ({ id, shows: explanationOf(c.doc, content.edges[id].explainedBy), name: () => nameConnector(content, content.edges[id]) })),
+  ]
+}
+
+/** A question about an explanation, asked once for each one however many shapes and connectors show it: "shapes": "all" may name thousands that share one. */
+function oncePerExplanation(ask: (shown: Explanation) => boolean): (shown: Explanation) => boolean {
+  const answers = new Map<ID, boolean>()
+  return (shown) => {
+    const known = answers.get(shown.id)
+    if (known !== undefined) return known
+    const answer = ask(shown)
+    answers.set(shown.id, answer)
+    return answer
+  }
+}
+
+/** Said where a batch would leave or write more explanations than a drawing holds. */
+const SHARE_ONE_EXPLANATION = 'Name the shapes that say the same in one updateShape ("shapes": [ … ]): they then share one explanation.'
+
+/** As many shapes and connectors as a sentence about their explanations names; the rest is counted. */
+const EXPLAINED_BY_NAME = 3
+
+/** "2 shapes", "1 connector", "2 shapes and 1 connector". */
+function shapesAndConnectors(shapes: number, connectors: number): string {
+  const said = [...(shapes > 0 ? [shapes === 1 ? '1 shape' : `${shapes} shapes`] : []), ...(connectors > 0 ? [connectors === 1 ? '1 connector' : `${connectors} connectors`] : [])]
+  return said.join(' and ')
+}
+
+/**
+ * Reads the field "explanation" and returns what it does to shapes and connectors of the operation's diagram,
+ * or null when it was not written: ONE explanation, shown by all of them, or with null none. What the reader
+ * left out or read another way is a warning of the operation.
+ *
+ * An explanation that holds a link or a picture is a person's own, and no operation can write those back. So
+ * words are refused where they would replace one, also where this batch took it off first; null takes one off
+ * and the answer says what went with it. Words in the place of other plain words are a warning with the count,
+ * also where a null of this batch took those off first: the chat's line would say "Explained 2 shapes" of a
+ * first explanation and of a replaced one alike.
+ */
+function readExplained(c: Context, f: Fields, scope: Scope): ((nodes: readonly ID[], edges: readonly ID[]) => void) | null {
+  const field = `"${f.path('explanation')}"`
+  // Counted before the words are read: reading them is the work, and a batch is held to what a drawing holds.
+  if (f.peek('explanation') !== undefined) {
+    c.written.explanations += 1
+    if (c.written.explanations > LIMITS.explanations) c.fail(`${field}: this batch has written ${counted(LIMITS.explanations)} explanations already, as many as a drawing holds: it writes no more. ${SHARE_ONE_EXPLANATION}`)
+  }
+  const asked = explanationField(f, c.fail)
+  if (asked === undefined) return null
+  for (const note of asked?.notes ?? []) c.warn(`${field}: ${note}`)
+  return (nodes, edges) => {
+    const items = explainedNow(c, scope, nodes, edges)
+    /** The items that showed, before this operation, an explanation of which `test` is true: what one shows now, or what this batch took off it. */
+    const showed = (test: (shown: Explanation) => boolean): Explained[] =>
+      items.filter((item) => {
+        const before = item.shows ?? (asked === null ? undefined : c.unexplained.get(item.id))
+        return before !== undefined && test(before)
+      })
+    const byHand = showed(oncePerExplanation((shown) => heldByHandAlone(shown.blocks)))
+    const named = (): string => listed(byHand.slice(0, EXPLAINED_BY_NAME).map((item) => item.name()), EXPLAINED_BY_NAME, byHand.length)
+    if (asked === null) {
+      if (byHand.length > 0) c.warn(`${field}: took off an explanation that held a link or a picture, which an operation cannot write back: ${named()}.`)
+      for (const item of items) if (item.shows !== undefined && !c.unexplained.has(item.id)) c.unexplained.set(item.id, item.shows)
+      explainItems(c.doc, scope.content, nodes, edges, null)
+      return
+    }
+    if (byHand.length > 0) {
+      c.fail(`${field} would replace an explanation that holds a link or a picture, which an operation cannot write: ${named()}. Leave ${byHand.length === 1 ? 'it' : 'them'} out of this operation: a person changes such an explanation by hand, with "${EXPLAIN_TITLES.edit}".`)
+    }
+    const written = { id: c.ids.make('x'), blocks: asked.blocks }
+    const replaced = new Set(showed(oncePerExplanation((shown) => !sameWords(shown, written))).map((item) => item.id))
+    explainItems(c.doc, scope.content, nodes, edges, written)
+    if (replaced.size === 0) return
+    const what = shapesAndConnectors(nodes.filter((id) => replaced.has(id)).length, edges.filter((id) => replaced.has(id)).length)
+    c.warn(`${field}: replaced the explanation of ${what}: ${replaced.size === 1 ? 'it no longer shows the words it' : 'they no longer show the words they'} showed before.`)
+  }
+}
+
+function uniqueLayerName(c: Context, scope: Scope, name: string, except?: Layer): void {
+  const clash = scope.content.layers.find((l) => l !== except && normal(l.name) === normal(name))
+  if (clash) c.fail(`a layer named ${show(clash.name)} already exists (${clash.id}). Layer names are unique, so that ops can refer to a layer by name.`)
+}
+
+const addLayer: Handler = (c, f, scope) => {
+  const layers = scope.content.layers
+  const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })
+  const where = f.oneOf('where', ['above', 'below'] as const) ?? 'above'
+  const relativeTo = f.peek('relativeTo')
+  const color = f.color('color', { names: PALETTE })
+  const visible = f.boolean('visible')
+  const locked = f.boolean('locked')
+  if (layers.length >= MAX_LAYERS) c.fail(`a diagram holds ${MAX_LAYERS} layers at most.`)
+  let name = written?.replace(/\s+/g, ' ').trim()
+  if (name === undefined) {
+    for (let n = layers.length + 1; ; n++) {
+      name = `Layer ${n}`
+      if (!layers.some((l) => normal(l.name) === normal(name as string))) break
+    }
+  } else {
+    uniqueLayerName(c, scope, name)
+  }
+  const anchor = relativeTo === undefined ? (where === 'above' ? layers.length - 1 : 0) : layers.indexOf(resolveLayer(c, scope, relativeTo, 'relativeTo'))
+  const id = idFor(c, f, 'l')
+  f.finish()
+  const layer = createLayer(name, layers.length, id)
+  if (color !== undefined) layer.color = color
+  if (visible !== undefined) layer.visible = visible
+  if (locked !== undefined) layer.locked = locked
+  layers.splice(where === 'above' ? anchor + 1 : anchor, 0, layer)
+  return { op: 'addLayer', id }
+}
+
+const updateLayer: Handler = (c, f, scope) => {
+  const layers = scope.content.layers
+  const layer = resolveLayer(c, scope, f.peek('layer'), 'layer')
+  const name = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
+  const color = f.color('color', { names: PALETTE })
+  const visible = f.boolean('visible')
+  const locked = f.boolean('locked')
+  const index = f.integer('index', 0, layers.length - 1)
+  const ground = f.boolean('ground')
+  const solid = f.number('solid', 0, 1)
+  const outlineOnly = f.boolean('outlineOnly')
+  f.finish()
+  if (ground === false) c.fail('"ground" can only be true: to move the ground, make another layer the ground layer.')
+  if (outlineOnly && solid) c.fail('"outlineOnly" and "solid" cannot both be set: a sheet that is outline only has no surface, so it keeps no number. Send one of the two.')
+  if (name !== undefined) {
+    uniqueLayerName(c, scope, name, layer)
+    layer.name = name
+  }
+  if (color !== undefined) layer.color = color
+  if (visible !== undefined) layer.visible = visible
+  if (locked !== undefined) layer.locked = locked
+  // A see-through sheet keeps no number (`Layer.solid`), so a layer made see-through again is as it was. A number
+  // (a 0 too: the see-through sheet) takes the place of "outline only", and "outline only" the place of a number:
+  // a layer keeps one of the two at the most (`keepSheet`). Told only that it is not outline only, it keeps its number.
+  if (solid !== undefined || outlineOnly !== undefined) keepSheet(layer, outlineOnly ? { outlineOnly } : { solid: solid ?? layer.solid })
+  if (index !== undefined) {
+    layers.splice(layers.indexOf(layer), 1)
+    layers.splice(index, 0, layer)
+  }
+  if (ground) scope.content.groundLayerId = layer.id
+  return { op: 'updateLayer', id: layer.id }
+}
+
+/** The document's own AI factory part, whole, made the first time something is put in it. */
+function ownFactory(c: Context): FactoryDoc {
+  if (!c.doc.factory) c.doc.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
+  const own = c.doc.factory
+  if (!Array.isArray(own.scenarios)) own.scenarios = []
+  if (!Array.isArray(own.kinds)) own.kinds = []
+  if (!Array.isArray(own.kept)) own.kept = []
+  if (!isRecord(own.office)) own.office = { ...DEFAULT_FACTORY_DOC.office }
+  for (const scenario of own.scenarios) {
+    if (!Array.isArray(scenario.starts)) scenario.starts = []
+    if (!Array.isArray(scenario.steps)) scenario.steps = []
+    if (!Array.isArray(scenario.changes)) scenario.changes = []
+    if (!Array.isArray(scenario.expects)) scenario.expects = []
+  }
+  return own
+}
+
+/**
+ * Scenarios point at the drawing, so what an operation removes from it goes out of them in the same batch, as
+ * in the app: hops, starts, changes and expectations that named it go; a step that loses its last hop keeps its
+ * caption. A document that has no scenarios is left as it is.
+ */
+function forgetInScenarios(c: Context, diagram: ID | null, nodes: Iterable<ID>, edges: Iterable<ID>): void {
+  const scenarios = c.doc.factory?.scenarios
+  if (!Array.isArray(scenarios) || scenarios.length === 0) return
+  c.doc.factory = withoutRefs(ownFactory(c), { nodes: new Set(nodes), edges: new Set(edges), diagram })
+}
+
+function dropShapes(c: Context, scope: Scope, ids: ReadonlySet<ID>): ID[] {
+  const { content } = scope
+  const removedConnectors: ID[] = []
+  for (const id of ids) delete content.nodes[id]
+  for (const edge of Object.values(content.edges)) {
+    if (!ids.has(edge.source.nodeId) && !ids.has(edge.target.nodeId)) continue
+    delete content.edges[edge.id]
+    removedConnectors.push(edge.id)
+  }
+  forgetInScenarios(c, scope.diagramId, ids, removedConnectors)
+  return removedConnectors
+}
+
+const removeLayer: Handler = (c, f, scope) => {
+  const layers = scope.content.layers
+  const layer = resolveLayer(c, scope, f.peek('layer'), 'layer')
+  f.finish()
+  if (layers.length <= 1) c.fail(`${nameLayer(layer)} is the only layer of ${scope.where}, and a diagram needs one. Remove its shapes instead.`)
+  const removedShapes = Object.values(scope.content.nodes)
+    .filter((n) => n.layerId === layer.id)
+    .map((n) => n.id)
+  const removedConnectors = dropShapes(c, scope, new Set(removedShapes))
+  const index = layers.indexOf(layer)
+  layers.splice(index, 1)
+  if (scope.content.groundLayerId === layer.id) scope.content.groundLayerId = layers[Math.min(index, layers.length - 1)].id
+  return { op: 'removeLayer', id: layer.id, removedShapes, removedConnectors, ...letGoOfWays(c.doc) }
+}
+
+const MERGE_LAYERS_EXAMPLE = '{ "op": "mergeLayers", "layers": ["Services", "Data"], "into": "Services" }'
+
+/**
+ * Merges layers as the layers pane does: `planLayerMerge` and `applyLayerMerge` of the model are the one
+ * implementation, the store's `mergeLayers` and this operation its two callers. Which layers are meant, and
+ * that they are layers of this diagram, is settled here, so that a refusal says what is there.
+ */
+const mergeLayers: Handler = (c, f, scope) => {
+  const written = f.peek('layers')
+  if (!Array.isArray(written)) return c.fail(`"layers" is required: the layers to merge, two or more of them by id or name, like ${MERGE_LAYERS_EXAMPLE}.`)
+  const picked: Layer[] = []
+  written.forEach((reference, i) => {
+    const layer = resolveLayer(c, scope, reference, `layers[${i}]`)
+    if (!picked.includes(layer)) picked.push(layer)
+  })
+  const intoReference = f.peek('into')
+  const into = intoReference === undefined ? undefined : resolveLayer(c, scope, intoReference, 'into')
+  f.finish()
+  const there = `Layers of ${scope.where}, top first: ${listed([...scope.content.layers].reverse().map(nameLayer))}.`
+  if (picked.length < 2) {
+    return c.fail(`"layers" names ${picked.length === 1 ? `one layer, ${nameLayer(picked[0])}` : 'no layer'}: merging takes two or more different layers, like ${MERGE_LAYERS_EXAMPLE}. ${there}`)
+  }
+  if (into && !picked.includes(into)) {
+    c.fail(`"into" ${show(intoReference)} is ${nameLayer(into)}, which is not one of the layers to merge (${listed(picked.map(nameLayer))}): the layer that stays is one of them. Add it to "layers", or leave "into" out and the topmost of them stays.`)
+  }
+  const merge = planLayerMerge(scope.content.layers, picked.map((layer) => layer.id), into?.id)
+  if (!merge) return c.fail(`these layers cannot be merged: fewer than two of them are layers of ${scope.where}. ${there}`)
+  const gone = new Set(merge.gone)
+  const moved = Object.values(scope.content.nodes)
+    .filter((node) => gone.has(node.layerId))
+    .map((node) => node.id)
+  applyLayerMerge(scope.content, merge)
+  const kept = scope.content.layers.find((layer) => layer.id === merge.keep)
+  return {
+    op: 'mergeLayers',
+    id: merge.keep,
+    ids: moved,
+    removedLayers: merge.gone,
+    say: `Merged ${merge.gone.length + 1} layers into ${kept ? nameLayer(kept) : merge.keep}: ${moved.length} ${moved.length === 1 ? 'shape' : 'shapes'} moved.`,
+  }
+}
+
+const addShape: Handler = (c, f, scope) => {
+  const kind = f.oneOf('kind', SHAPE_KINDS)
+  const conceptName = f.text('concept')
+  const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
+  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const layerReference = f.peek('layer')
+  const layer =
+    layerReference === undefined
+      ? (scope.content.layers.find((l) => l.id === scope.content.groundLayerId) ?? scope.content.layers[0])
+      : resolveLayer(c, scope, layerReference, 'layer')
+  const placing = f.peek('position')
+  const position = placing === undefined || placing === 'auto' ? null : readPoint(c, placing, 'position')
+  const zoneReference = f.peek('in')
+  const zone = zoneReference === undefined ? undefined : resolveZone(c, scope, zoneReference, 'in')
+  if (zone && layerReference !== undefined && layer.id !== zone.layerId) {
+    c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out, or name that layer.`)
+  }
+  const size = readSize(f.object('size'))
+  const style = readShapeStyle(f.object('style'))
+  const lift = f.number('lift', -EXTENT, EXTENT)
+  const rotation = f.number('rotation', -WORLD, WORLD)
+  const sim = readShapeFlow(f.object('flow'))
+  const factory = readNodeFactory(c, f.object('factory'))
+  const mark = readMark(c, f.object('mark'))
+  const locked = f.boolean('locked')
+  const explain = readExplained(c, f, scope)
+  const image = f.text('image', { max: Number.MAX_SAFE_INTEGER })
+  if (image !== undefined && !IMAGE_URL.test(image)) c.fail('"image" must be a picture as a base64 data URL ("data:image/png;base64,…").')
+  const overFull = image === undefined ? null : brokenAddress(image)
+  if (overFull) c.fail(notRead('"image"', overFull))
+  const file = keptFile(c, f.peek('file'), kind, image)
+  const sentSvg = readSentArtwork(f)
+  const parts = keptParts(c, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image })
+  if (sentSvg !== undefined && kind !== undefined && kind !== 'art') c.fail(notAlsoKind(kind))
+  const artSvg = sentSvg === undefined ? undefined : keptArtwork(c, sentSvg)
+  if (artSvg === undefined && parts === undefined && kind === 'art') {
+    c.fail('a shape of kind "art" needs its picture: give "artSvg" (SVG text), or use a concept, which the shape theme draws.')
+  }
+  const id = idFor(c, f, 'n')
+  f.finish()
+
+  // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
+  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), layerId: layer.id, label, size, style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg, parts })
+  // The mark's colour is laid on the shape as it was made: whether it has a mark is the shape's to say.
+  if (style?.markColor !== undefined) layStyle(node.style, withMarkColour(c, node, { markColor: style.markColor, ...(style.fill === undefined ? {} : { fill: style.fill }) }))
+  // A new shape that is one of AWS's icons is never turned (0 is taken).
+  if (rotation !== undefined && rotation !== 0 && hasOfficialArt(node)) {
+    c.fail(`${NOT_TURNED} A shape of the concept "${node.concept}" is drawn with AWS's own icon in the shape theme "${shapeThemeOf(c.doc)}": leave "rotation" out, or give 0.`)
+  }
+  keepColours(c, node, style)
+  keepFont(c, node, style)
+  keepIconMode(c, node, style)
+  sayColumns(c, node)
+  if (file !== undefined) node.file = file
+  if (locked) node.locked = true
+  if (factory) mergeFactory(node, factory)
+  if (mark) layMark(c, node, mark)
+  const grid = Math.max(1, c.doc.settings.gridSize)
+  if (zone) placeInZone(scope.content, zone, node, position, grid)
+  else node.position = position ?? freeSpot(scope.content, node, grid)
+  if (position === null) c.placedForYou.add(id)
+  const twin = Object.values(scope.content.nodes).find((n) => n.label.trim() !== '' && normal(n.label) === normal(node.label))
+  if (twin) c.warn(`a shape labelled ${quoted(node.label)} already exists (${twin.id}), so the label no longer says which one: refer to these two by id (${twin.id}, ${id}).`)
+  scope.content.nodes[id] = node
+  explain?.([id], [])
+  const built = builtParts(node)
+  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }) }
+}
+
+/** Refuses a glyph this build cannot draw, with the nearest one that it can. */
+function knownGlyph(c: Context, path: string, glyph: string | undefined): void {
+  if (glyph !== undefined && !hasGlyph(glyph)) c.fail(`"${path}" ${show(glyph)} is not a glyph.${didYouMean(glyph, glyphIds())} Glyphs are icon names such as "file-text", "git-pull-request", "sparkles", "wrench".`)
+}
+
+/** Reads what an op says of a shape's mark: the parts to set; null for its glyph or its form takes that part off again. */
+function readMark(c: Context, f: Fields | undefined): MarkChange | undefined {
+  if (!f) return undefined
+  const change: MarkChange = {}
+  // Said, and not passed over: a patch that takes nothing off must not be answered as done.
+  if (f.isNull('color')) c.fail(`"${f.path('color')}" is null: a mark always has a colour. To take the mark away, give null for "mark".`)
+  const color = f.color('color', { names: PALETTE })
+  if (color !== undefined) change.color = color
+  if (f.isNull('glyph')) change.glyph = null
+  else {
+    const glyph = f.text('glyph', { max: 80, empty: false })
+    knownGlyph(c, f.path('glyph'), glyph)
+    if (glyph !== undefined) change.glyph = glyph
+  }
+  if (f.isNull('form')) change.form = null
+  else {
+    const form = f.oneOf('form', MARK_FORMS)
+    if (form !== undefined) change.form = form
+  }
+  f.finish()
+  return change
+}
+
+/** Lays a written style on the style that stands: a value is set, a field written as `undefined` is taken away. */
+function layStyle<S extends object>(style: S, written: Partial<S>): void {
+  Object.assign(style, written)
+  for (const key of Object.keys(written) as Array<keyof S>) if (written[key] === undefined) delete style[key]
+}
+
+/** A written style without its mark colour: what a new shape is made with, before the mark's colour is laid on it. */
+function withoutMarkColour(style: Partial<NodeStyle> | undefined): Partial<NodeStyle> | undefined {
+  if (style === undefined) return undefined
+  const { markColor: _laidAfter, ...rest } = style
+  return rest
+}
+
+/** Lays what an op says of a mark on a shape. One that has no mark needs the colour: a mark is never without one. */
+function layMark(c: Context, node: NodeItem, change: MarkChange): void {
+  if (!changeMark(node, change)) c.fail(`"mark" says no "color", and ${nameShape(node)} has no mark yet: a mark always has a colour. Give one, as in "mark": { "color": "#cc79a7" }.`)
+}
+
+/**
+ * The fields of an update in which null is a deed: it takes that thing off the shape or the connector, and what
+ * was there is gone. In every other field null says "left alone", which is what an agent's tools send for what
+ * they do not change. "explanation" is not listed: what its null does is said of it alone, wherever it is
+ * written. For whoever says in a line what an update did (server/agent/activity.ts).
+ */
+export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
+  updateShape: ['concept', 'factory', 'mark', 'in'],
+  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'waypoints'],
+}
+
+/** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
+const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer'
+
+/** Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the shapes it is for. */
+function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[]): ((node: NodeItem) => void) | null {
+  const kind = f.oneOf('kind', SHAPE_KINDS)
+  const clearConcept = f.isNull('concept')
+  const conceptName = f.text('concept')
+  const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
+  const size = readSize(f.object('size'))
+  const style = readShapeStyle(f.object('style'))
+  const lift = f.number('lift', -EXTENT, EXTENT)
+  const rotation = f.number('rotation', -WORLD, WORLD)
+  const sim = readShapeFlow(f.object('flow'))
+  const clearFactory = f.isNull('factory')
+  const factory = readNodeFactory(c, f.object('factory'), true, on)
+  const clearMark = f.isNull('mark')
+  const mark = readMark(c, f.object('mark'))
+  const locked = f.boolean('locked')
+  const layerReference = f.peek('layer')
+  const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
+  if (kind === 'art') c.fail('a shape becomes artwork through its concept (the shape theme draws it), not through "kind": give "concept" instead.')
+  // What of this change can make a zone of a shape, for the words of a refusal: the kind where it says so, else the concept.
+  const zoneBy = kind === 'zone' ? `"${f.path('kind')}" "zone"` : `"${f.path('concept')}" ${show(conceptName)}`
+  const given = [kind, concept, size, style, lift, rotation, sim, factory, mark, locked, layer].some((value) => value !== undefined) || clearConcept || clearFactory || clearMark
+  if (!given) return null
+  return (node) => {
+    const wasOfficial = hasOfficialArt(node)
+    const hadOwnPicture = node.artSvg !== undefined
+    const hadIconMode = node.style.iconMode
+    const wasZone = node.kind === 'zone'
+    if (concept) becomeConcept(shapeThemeOf(c.doc), node, concept)
+    else if (clearConcept) delete node.concept
+    if (concept && hadOwnPicture) ownPictureWent(c, node)
+    if (kind !== undefined && kind !== node.kind) changeKind(shapeThemeOf(c.doc), node, kind)
+    if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, zoneBy)
+    if (size) Object.assign(node.size, size)
+    if (style) layStyle(node.style, withMarkColour(c, node, style))
+    if (lift !== undefined) node.lift = lift
+    keepUpright(c, node, rotation, wasOfficial)
+    keepColours(c, node, style)
+    keepFont(c, node, style)
+    keepIconMode(c, node, style, hadIconMode)
+    if (rotation !== undefined) node.rotation = rotation
+    if (sim) node.sim = { ...node.sim, ...sim }
+    if (clearFactory) delete node.factory
+    else if (factory) mergeFactory(node, factory)
+    if (clearMark) delete node.mark
+    else if (mark) layMark(c, node, mark)
+    if (locked === true) node.locked = true
+    else if (locked === false) delete node.locked
+    if (layer) node.layerId = layer.id
+  }
+}
+
+/** A picture and another kind in one operation contradict each other. */
+const notAlsoKind = (kind: unknown): string => `"artSvg" makes the shape artwork (kind "art"), so it cannot also be a ${kind}: leave "kind" out.`
+
+/** So do a new picture and a concept: the concept's drawing would take the picture's place, and the answer would say nothing of it. */
+const NOT_ALSO_CONCEPT =
+  '"artSvg" gives the shape a picture of its own, and "concept" has it drawn as the concept: one operation takes one of the two. Send two operations, "concept" first where the picture is to stay.'
+
+/** Says that a shape's own picture went when the shape took a concept, which is drawn in its place: kept short as `sayOfIcon` keeps a sentence. */
+function ownPictureWent(c: Context, node: NodeItem): void {
+  sayOfIcon(
+    c,
+    'picture',
+    `${show(node.id)} is drawn as its concept now: its own picture went with this operation.`,
+    (more) => `and ${more} more ${more === 1 ? 'shape lost its' : 'shapes lost their'} own picture the same way.`,
+  )
+}
+
+/** A sent picture as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
+function keptArtwork(c: Context, sent: string): string {
+  const judged = judgeSentArtwork(sent)
+  if ('refusal' in judged) return c.fail(judged.refusal)
+  for (const line of judged.warnings) c.warn(line)
+  return judged.artSvg
+}
+
+/** Sent parts as the document keeps them: judged in one place (`sentParts.ts`), refused in the operation's own answer. Undefined where none came. */
+function keptParts(c: Context, sent: unknown, beside: SentBeside, shapes?: readonly NodeItem[]): ShapeParts | undefined {
+  if (sent === undefined) return undefined
+  const judged = sentParts(sent, beside, shapes)
+  return judged.ok ? judged.parts : c.fail(judged.refusal)
+}
+
+/**
+ * The picture `updateShape` was sent, as the document keeps it, once the operation may take one: it names ONE
+ * shape, that shape is artwork, and neither another kind nor a concept is asked for in the same operation
+ * (`"concept": null` names none: the shape lets its concept go and keeps the picture).
+ */
+function newPictureFor(c: Context, f: Fields, nodes: readonly NodeItem[], sent: string): string {
+  if (nodes.length !== 1) c.fail(`"artSvg" belongs to one shape, and this operation names ${nodes.length}: change it one shape at a time.`)
+  const [node] = nodes
+  if (node.kind !== 'art') {
+    c.fail(`"artSvg" changes the picture of a shape that is artwork, and ${show(node.id)} is ${/^[aeiou]/.test(node.kind) ? 'an' : 'a'} ${node.kind}. For a new picture shape: addShape with "artSvg".`)
+  }
+  if (f.peek('kind') !== undefined) c.fail(notAlsoKind(f.peek('kind')))
+  if (typeof f.peek('concept') === 'string') c.fail(NOT_ALSO_CONCEPT)
+  return keptArtwork(c, sent)
+}
+
+/**
+ * Gives a shape that is artwork a new picture of its own. It stays the shape it was (its concept too, and so
+ * its part in a run); where it still has the size and the body colour its old drawing gave it, it takes the
+ * new picture's, and what was set by hand stays. The picture is its body now: the parts it was built from go,
+ * and it no longer names the stored 3D model it stood by, as a picture goes where parts come (`takeParts`),
+ * since either would be drawn in the picture's place. The answer says so: the parts went; the model's file is
+ * still an entry of the drawing's table of files, which nothing shows now.
+ */
+function repaint(c: Context, node: NodeItem, artSvg: string): void {
+  const asMade = (own: string | undefined): NodeItem => createNode({ layerId: node.layerId, concept: node.concept, art: node.art, theme: shapeThemeOf(c.doc), artSvg: own })
+  const before = asMade(node.artSvg)
+  const after = asMade(artSvg)
+  if (node.size.width === before.size.width && node.size.depth === before.size.depth && node.size.height === before.size.height) node.size = after.size
+  if (node.style.fill === before.style.fill) node.style.fill = after.style.fill
+  const gaveWay = [
+    ...(node.parts === undefined ? [] : ['its parts went with this operation']),
+    ...(node.file === undefined ? [] : ['it no longer shows its 3D model, whose file stays in the drawing\'s files, unused']),
+  ]
+  if (gaveWay.length > 0) c.warn(`${show(node.id)} is drawn by its new picture now, and a shape has one body: ${gaveWay.join(' and ')}.`)
+  node.artSvg = artSvg
+  delete node.art
+  delete node.parts
+  delete node.file
+}
+
+const updateShape: Handler = (c, f, scope) => {
+  const every = f.peek('shapes') === 'all'
+  const nodes = every ? Object.values(scope.content.nodes) : shapesOf(c, f, scope)
+  if (every && f.peek('shape') !== undefined) c.fail('give either "shape" or "shapes", not both.')
+  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const sentSvg = readSentArtwork(f)
+  const sentFigure = readSentParts(f)
+  const sized = f.peek('size') !== undefined
+  const position = f.object('position')
+  const x = position?.number('x', -WORLD, WORLD)
+  const z = position?.number('z', -WORLD, WORLD)
+  position?.finish()
+  const change = readShapeChange(c, f, scope, () => nodes)
+  const explain = readExplained(c, f, scope)
+  const layerReference = f.peek('layer')
+  const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
+  const leaveZone = f.isNull('in')
+  const zoneReference = f.peek('in')
+  const zone = zoneReference === undefined ? undefined : resolveZone(c, scope, zoneReference, 'in')
+  f.finish()
+  if (nodes.length > 1 && (label !== undefined || x !== undefined || z !== undefined)) {
+    c.fail(`"label" and "position" belong to one shape, and this operation names ${nodes.length}: change those one shape at a time.`)
+  }
+  if (zone && layer && layer.id !== zone.layerId) {
+    c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out.`)
+  }
+  if (zone && nodes.includes(zone)) c.fail(`"in" ${show(zoneReference)} is the shape itself: a zone cannot be put inside itself.`)
+  const artSvg = sentSvg === undefined ? undefined : newPictureFor(c, f, nodes, sentSvg)
+  const parts = keptParts(c, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, nodes)
+
+  const grid = Math.max(1, c.doc.settings.gridSize)
+  for (const node of nodes) {
+    if (label !== undefined) node.label = label
+    // Before the rest of the change: a "size" written in the same operation wins over the picture's.
+    if (artSvg !== undefined) repaint(c, node, artSvg)
+    if (parts !== undefined) takeParts(node, parts)
+    change?.(node)
+    if (label !== undefined || change) sayColumns(c, node)
+    // A figure stands on its base: reckoned again where its parts or its size came.
+    if (parts !== undefined || sized) standOnBase(node)
+    if (x !== undefined) node.position.x = x
+    if (z !== undefined) node.position.z = z
+    if (zone) placeInZone(scope.content, zone, node, x !== undefined && z !== undefined ? { x, z } : null, grid)
+    else if (leaveZone && zoneOf(scope.content, node)) {
+      // Off to one side first, so that the search for a free spot does not count the shape's own place as taken.
+      node.position = { x: WORLD, z: WORLD }
+      node.position = freeSpot(scope.content, node, grid)
+    }
+  }
+  explain?.(nodes.map((node) => node.id), [])
+  const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
+  return nodes.length === 1 && !every ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }) } : { op: 'updateShape', ids: nodes.map((n) => n.id) }
+}
+
+/* ------------------------------------------------------- changes by rule */
+
+/** For a rule that works in ONE diagram: a layer, a zone or a shape it names that is not there is a mistake, refused as any reference to one is. */
+function strictIn(c: Context, scope: Scope, path: string): StrictLookups {
+  return {
+    layer: (reference, field) => resolveLayer(c, scope, reference, `${path}${field}`),
+    zone: (reference, field) => resolveZone(c, scope, reference, `${path}${field}`),
+    shape: (reference, field) => resolveShape(c, scope, reference, `${path}${field}`),
+  }
+}
+
+const UPDATE_WHERE_EXAMPLE = '{ "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }'
+
+const updateWhere: Handler = (c, f, scope) => {
+  const shapes = f.object('shapes')
+  const connectors = f.object('connectors')
+  const set = f.object('set')
+  const everywhere = f.boolean('everywhere') === true
+  f.finish()
+  if ((shapes === undefined) === (connectors === undefined)) {
+    c.fail(`give either "shapes" (a rule for shapes) or "connectors" (a rule for connectors), like ${UPDATE_WHERE_EXAMPLE}. An empty rule, {}, matches all of them.`)
+  }
+  if (!set) return c.fail(`"set" is required: what to change on everything that matches, like ${UPDATE_WHERE_EXAMPLE}.`)
+  if (everywhere && scope.diagramId !== null) c.fail('"everywhere" already means every diagram of the document: leave "diagram" out.')
+  const scopes = everywhere ? allScopes(c.doc) : [scope]
+  const ids: ID[] = []
+
+  if (shapes) {
+    const rule = readShapeFilter(shapes, c.fail, 'shapes.')
+    // One count for the rule's patterns, whatever the diagrams asked: past its budget the operation is refused whole.
+    const patterns = new PatternWork(c.fail, 'shapes.')
+    if (everywhere && set.wrote('layer')) c.fail('"set.layer" names a layer of one diagram, so it cannot be used with "everywhere": name the diagram with "diagram" instead.')
+    for (const each of scopes) {
+      // The change is read once per diagram: a layer name in "set" is looked up where the shapes are.
+      const fields = new Fields(set.source(), c.fail, 'set.', ROADS)
+      let matches: NodeItem[] | undefined
+      const matched = (): NodeItem[] => (matches ??= Object.values(each.content.nodes).filter(shapeTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'shapes.'), patterns)))
+      const change = readShapeChange(c, fields, each, matched)
+      fields.finish()
+      if (!change) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}.`)
+      for (const node of matched()) {
+        change(node)
+        sayColumns(c, node)
+        ids.push(node.id)
+      }
+    }
+  } else if (connectors) {
+    const rule = readConnectorFilter(connectors, c.fail, 'connectors.')
+    const patterns = new PatternWork(c.fail, 'connectors.')
+    // Where one connector goes in or comes out is said of that connector, never by a rule.
+    const way = ['fromInside', 'toInside'].find((field) => Object.hasOwn(set.source(), field))
+    if (way) c.fail(`"set.${way}" says the shape inside that one connector ${way === 'toInside' ? 'goes in at' : 'comes out of'}, so a rule cannot set it: use { "op": "updateConnector", "connector": …, "${way}": … } for each connector.`)
+    const change = readConnectorChange(c, set)
+    set.finish()
+    if (!change) return c.fail(`"set" changes nothing. For connectors it takes: ${CONNECTOR_CHANGE_FIELDS}.`)
+    for (const each of scopes) {
+      const matches = Object.values(each.content.edges).filter(connectorTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'connectors.'), patterns))
+      for (const edge of matches) {
+        change(edge, each.content)
+        ids.push(edge.id)
+      }
+    }
+  }
+  if (ids.length === 0) {
+    c.warn(`the rule matched nothing${everywhere ? ' in any diagram of the document' : ` in ${scope.where}`}, so nothing was changed. Read the outline for the concepts, kinds, layers and labels that are there.`)
+  }
+  return { op: 'updateWhere', ids, matched: ids.length }
+}
+
+const removeShape: Handler = (c, f, scope) => {
+  const nodes = shapesOf(c, f, scope)
+  f.finish()
+  const ids = nodes.map((n) => n.id)
+  const removedConnectors = dropShapes(c, scope, new Set(ids))
+  return { op: 'removeShape', ids, removedConnectors, ...letGoOfWays(c.doc) }
+}
+
+const moveToLayer: Handler = (c, f, scope) => {
+  const nodes = shapesOf(c, f, scope)
+  const layer = resolveLayer(c, scope, f.peek('layer'), 'layer')
+  f.finish()
+  for (const node of nodes) node.layerId = layer.id
+  return { op: 'moveToLayer', ids: nodes.map((n) => n.id), id: layer.id }
+}
+
+function isCompass(side: AnchorSide | undefined): boolean {
+  return side === 'n' || side === 's' || side === 'e' || side === 'w'
+}
+
+function offsetNeedsSide(offset: string, side: string, current: AnchorSide): string {
+  return `"${offset}" says where along a side the connector attaches, so it needs "${side}" to be n, s, e or w (it is "${current}"). Give "${side}" as well, or leave "${offset}" out.`
+}
+
+/** Why a place along the line is refused for a connector with no label: the app moves no text that is not there. */
+function alongNeedsLabel(which: string): string {
+  return `"labelAlong" says where a connector's label stands along its line, and ${which} has no label. Give "label" as well, or leave "labelAlong" out.`
+}
+
+/** A place along the line as it is stored: five decimals, as the app writes the place of a label a person dragged. */
+function tidyAlong(along: number): number {
+  return Math.round(along * 1e5) / 1e5
+}
+
+/** The label's place for the answer of an operation that wrote it: put it there, or turned it round with the connector. */
+function alongWritten(edge: EdgeItem, wrote: boolean): { labelAlong?: number } {
+  return wrote && edge.labelAlong !== undefined ? { labelAlong: edge.labelAlong } : {}
+}
+
+/** The fields that change any number of connectors at once (updateConnector, updateWhere). */
+const CONNECTOR_CHANGE_FIELDS = 'label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory'
+
+/** Reads those fields and returns what they do to one connector of a diagram, or null when none of them was given. */
+function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: DiagramContent) => void) | null {
+  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const routing = f.oneOf('routing', ROUTINGS)
+  const sourceSide = f.oneOf('fromSide', SIDES)
+  const targetSide = f.oneOf('toSide', SIDES)
+  const clearSourceOffset = f.isNull('fromOffset')
+  const sourceOffset = f.number('fromOffset', -1, 1)
+  const clearTargetOffset = f.isNull('toOffset')
+  const targetOffset = f.number('toOffset', -1, 1)
+  const style = readConnectorStyle(f.object('style'))
+  const flow = readConnectorFlow(f.object('flow'))
+  const clearFactory = f.isNull('factory')
+  const factoryFields = f.object('factory')
+  const factory = readEdgeFactory(c, factoryFields)
+  const given = [label, routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, factory].some((value) => value !== undefined) || clearSourceOffset || clearTargetOffset || clearFactory
+  if (!given) return null
+  return (edge, content) => {
+    if (label !== undefined) edge.label = label
+    // An emptied text forgets where a person put it along the line, as in the app (`setEdgeLabel`): one set later stands where the router puts it.
+    // Spaces alone are no text either: the app cleans a text before it asks, and the stage draws none of them.
+    if (label?.trim() === '') delete edge.labelAlong
+    if (routing !== undefined) edge.routing = routing
+    if (sourceSide !== undefined) edge.source.side = sourceSide
+    if (targetSide !== undefined) edge.target.side = targetSide
+    if (sourceOffset !== undefined) {
+      if (!isCompass(edge.source.side)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', edge.source.side))
+      edge.source.offset = sourceOffset
+    }
+    if (targetOffset !== undefined) {
+      if (!isCompass(edge.target.side)) c.fail(offsetNeedsSide('toOffset', 'toSide', edge.target.side))
+      edge.target.offset = targetOffset
+    }
+    // An offset is a place along a compass side: it goes when asked to, and with the side it belonged to.
+    if (clearSourceOffset || !isCompass(edge.source.side)) delete edge.source.offset
+    if (clearTargetOffset || !isCompass(edge.target.side)) delete edge.target.offset
+    if (style) Object.assign(edge.style, style)
+    if (flow) edge.flow = { ...edge.flow, ...flow }
+    if (clearFactory) delete edge.factory
+    else if (factory) mergeFactory(edge, factory)
+    // A share or a role that was written is held against what the connector now is.
+    if (factory && factoryFields && ('share' in factory || 'role' in factory)) shareFits(c, content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
+  }
+}
+
+/* ----------------------------------------- the shape inside that an end says */
+
+/** What no connector goes in at or comes out of: these hold or say something, and do no work. */
+const NO_WAY: Partial<Record<ShapeKind, string>> = { zone: 'a zone', text: 'a text', note: 'a note', image: 'a picture' }
+
+/**
+ * The shape that "fromInside" or "toInside" names: a shape of the diagram that `outer` opens, by its id or its
+ * label, looked up as every shape is. Refused, saying what is there: where `outer` has no diagram inside, where
+ * that diagram has no such shape, where several of its shapes share the label, and where the shape is a zone, a
+ * text, a note or a picture.
+ */
+function wayShape(c: Context, outer: NodeItem, reference: unknown, field: 'fromInside' | 'toInside'): NodeItem {
+  const inner = outer.explodesTo ? c.doc.diagrams?.[outer.explodesTo] : undefined
+  if (!inner) return c.fail(`${sayShape(outer)} has no diagram inside, so "${field}" names nothing. Open one with createSubDiagram, or leave "${field}" out.`)
+  if (typeof reference !== 'string' || reference.trim() === '') return c.fail(`"${field}" must be the id or the label of a shape inside ${sayShape(outer)}, not ${show(reference)}.`)
+  const found = matchShapes(inner, reference)
+  // A label that several shapes inside share is refused as a shared label is everywhere.
+  if (found.length > 1) return resolveShape(c, subScope(inner), reference, field)
+  const does = field === 'toInside' ? 'go in at' : 'come out of'
+  if (found.length === 0) {
+    // Each as the line of a shape inside names it: two that read alike as said are told apart by their ids.
+    const inside = Object.values(inner.nodes)
+    const there = inside.filter((node) => NO_WAY[node.kind] === undefined).map(saidApart(inside))
+    return c.fail(`No shape ${show(reference)} inside ${sayShape(outer)}. ${there.length > 0 ? `Inside it: ${listed(there, 3)}.` : `Its diagram inside, ${show(inner.name)} (${inner.id}), has no shape a connector can ${does} yet.`}`)
+  }
+  const what = NO_WAY[found[0].kind]
+  if (what) return c.fail(`${sayShape(found[0])} is ${what}: a connector cannot ${does} it.`)
+  return found[0]
+}
+
+/** What "fromInside" and "toInside" wrote in connect or updateConnector, and what the two ends said before. */
+interface Ways {
+  /** For each end: the shape inside it is to say, null to take what it says off, undefined where its field was not written. */
+  source: NodeItem | null | undefined
+  target: NodeItem | null | undefined
+  was: { source: ID | undefined; target: ID | undefined }
+}
+
+/**
+ * Reads the two fields. `at` are the shapes the two ends are at once the operation is done (for an end that is
+ * given another shape, that shape): the shape named is looked for in the diagram THAT shape opens.
+ */
+function readWays(c: Context, f: Fields, at: { source: NodeItem; target: NodeItem }, edge?: EdgeItem): Ways {
+  const read = (field: 'fromInside' | 'toInside', outer: NodeItem): NodeItem | null | undefined => {
+    if (!f.wrote(field)) return undefined
+    return f.isNull(field) ? null : wayShape(c, outer, f.peek(field), field)
+  }
+  return { source: read('fromInside', at.source), target: read('toInside', at.target), was: { source: edge?.source.inside, target: edge?.target.inside } }
+}
+
+/**
+ * What an end says of the shape inside, for the sentence of the operation that set it. One rule, the engine's
+ * (I9, I17): a way counts in a run only when the shape inside takes part in it. A shape that takes no part is
+ * written all the same (the document may hold it: a wrap writes such ends and Unwrap reads them), and the
+ * sentence says what a run will do. Nothing is said of a run for a person who works in Basic, nor of a document
+ * with no AI factory part.
+ */
+function wayWords(c: Context, scope: Scope, edge: EdgeItem, end: 'source' | 'target', now: string): string {
+  const at = edge[end]
+  const outer = scope.content.nodes[at.nodeId]
+  const inner = outer?.explodesTo ? c.doc.diagrams?.[outer.explodesTo] : undefined
+  const shape = at.inside !== undefined && inner && Object.hasOwn(inner.nodes, at.inside) ? inner.nodes[at.inside] : undefined
+  // An end that says nothing: the app chooses where a connector goes in only where there is an inside to go into.
+  if (!shape || !inner) return end === 'source' ? 'no longer says where it comes out' : inner ? `${now}goes in where the app chooses` : 'no longer says where it goes in'
+  const says = end === 'target' ? `${now}goes in at ${sayShape(shape)}` : `${now}comes out of ${sayShape(shape)}`
+  if (c.interface !== 'factory' || c.doc.factory === undefined || resolveNodeFactory(asItStands(inner), shape).role !== 'none') return says
+  // No run takes a relation, nor a connector at a shape that takes no part itself: of those nothing is said of a
+  // run, as the engine says nothing of them (it reads such a connector as a relation, whatever its ends say).
+  const read = asItStands(scope.content)
+  const role = resolveEdgeFactory(read, edge).role
+  if (role === 'link' || [edge.source.nodeId, edge.target.nodeId].some((id) => resolveNodeFactory(read, scope.content.nodes[id]).role === 'none')) return says
+  const uses = role === 'uses'
+  // A call out of a shape with a diagram inside is then that shape's own, which it never makes (the engine's I2).
+  const leaves = uses ? `${sayShape(outer)} holds it for its whole visit` : role === 'call' ? `${sayShape(outer)} makes no call of its own, so the call is not made` : `work leaves ${sayShape(outer)} when the inside is done`
+  const instead = end === 'target' ? (uses ? `a run uses ${sayShape(outer)} itself` : 'a run goes in where the app chooses') : leaves
+  return `${says}, which takes no part in a run: ${instead}`
+}
+
+/** The two shapes of a connector as a sentence says them: `"Tests" to "Merge"`, and of a loop `"Tests" to itself`. */
+function endsSaid(scope: Scope, edge: EdgeItem): string {
+  return `${sayShape(scope.content.nodes[edge.source.nodeId])} to ${farEndSaid(edge, sayShape(scope.content.nodes[edge.target.nodeId]))}`
+}
+
+/** A loop as a sentence calls it, with the logic it says: `a loop`, `a loop that says "while"`. */
+function loopCalled(edge: EdgeItem): string {
+  const logic = loopLogicOf(edge)
+  return logic === undefined ? 'a loop' : `a loop that says "${logic}"`
+}
+
+/** How the sentence about a connector that was made begins: the two shapes it joins and its id. A loop is called one. */
+function connectedHead(scope: Scope, edge: EdgeItem): string {
+  return `Connected ${endsSaid(scope, edge)} (${edge.id})${isLoop(edge) ? `: ${loopCalled(edge)}` : ''}`
+}
+
+/**
+ * How the sentence about a connector that was changed begins: its id and the two shapes it joins now.
+ * `called`: what the sentence calls it, where this operation made it a loop or changed what the loop says.
+ */
+function updatedHead(scope: Scope, edge: EdgeItem, called?: string): string {
+  return `Updated ${edge.id} (${endsSaid(scope, edge)})${called === undefined ? '' : `: ${called}`}`
+}
+
+/**
+ * Writes what the two fields said onto the ends, and answers the operation's sentence where an end says a shape
+ * inside or no longer says the one it said: nothing where no end says or said anything, so that every answer in
+ * a drawing with no way said is what it was. `reversed`: the operation swapped the ends after the fields were
+ * read, so "toInside" is of the end the connector now starts from (`reverse` swaps the ends whole: a way in
+ * becomes a way out). `made`: the connector is new. `called`: what the sentence calls a connector that stood,
+ * where the operation made it a loop or changed what the loop says (`updatedHead`).
+ */
+function writeWays(c: Context, scope: Scope, edge: EdgeItem, ways: Ways, reversed: boolean, made = false, called?: string): { say?: string } {
+  const other = { source: 'target', target: 'source' } as const
+  for (const end of ['source', 'target'] as const) {
+    const way = ways[end]
+    if (way === undefined) continue
+    const at = edge[reversed ? other[end] : end]
+    // The place on the shape inside is a person's, for the shape the end said: with another shape or none, the app chooses it again.
+    if (way === null || at.inside !== way.id) delete at.insideAt
+    if (way === null) delete at.inside
+    else at.inside = way.id
+  }
+  // What is told of an end as it is now: the shape the operation wrote on it, what it no longer says (the
+  // operation took it off, or gave the end another shape), and what it says in its new place after a swap (a way
+  // in is then a way out). An end that said nothing and says nothing is as it was: nothing is told of it.
+  const told = (['source', 'target'] as const).filter((end) => {
+    if (made) return edge[end].inside !== undefined
+    const had = reversed ? other[end] : end
+    return Boolean(ways[had]) || edge[end].inside !== ways.was[had] || (reversed && edge[end].inside !== undefined)
+  })
+  if (told.length === 0) return {}
+  // After a swap the end the connector starts from is the end "toInside" was of. Where "toInside": null took its
+  // way off in the same operation and the connector never said where it comes out, what it no longer says is
+  // where it goes in.
+  const tookWayIn = reversed && ways.target === null && ways.was.target !== undefined && ways.was.source === undefined && edge.source.inside === undefined
+  const parts = told.map((end) => (tookWayIn && end === 'source' ? 'no longer says where it goes in' : wayWords(c, scope, edge, end, made ? '' : 'now ')))
+  const head = made ? connectedHead(scope, edge) : updatedHead(scope, edge, called)
+  const both = parts.length === 2 && !parts[0].includes(':') && (made || parts[0].startsWith('now ')) ? `${parts[0]} and ${parts[1].replace(/^now /, '')}` : parts.join('; it ')
+  return { say: `${head}; it ${both}.` }
+}
+
+/**
+ * Lets go, in place, of every end of every diagram that says a shape inside which is not a shape of the diagram
+ * its shape opens (the store's rule in the app, by the model's `insideShape`): after shapes were removed, a
+ * shape lost its diagram or was pointed at another, or a diagram left the document. Answers one sentence for
+ * the operation that caused it, as the app's toast counts it, and nothing when no end had to let go.
+ */
+function letGoOfWays(doc: ArchDocument): { say?: string } {
+  const connectors = new Set<string>()
+  let goesIn = false
+  let comesOut = false
+  for (const each of allScopes(doc)) {
+    for (const edge of Object.values(each.content.edges)) {
+      for (const end of ['source', 'target'] as const) {
+        const at = edge[end]
+        if (at.inside === undefined || insideShape(doc, each.content, at)) continue
+        delete at.inside
+        delete at.insideAt
+        connectors.add(`${each.diagramId ?? ''}/${edge.id}`)
+        if (end === 'target') goesIn = true
+        else comesOut = true
+      }
+    }
+  }
+  if (connectors.size === 0) return {}
+  if (connectors.size > 1) return { say: `${connectors.size} connectors no longer say where they go in or come out.` }
+  return { say: `1 connector no longer says ${goesIn && comesOut ? 'where it goes in or comes out' : goesIn ? 'where it goes in' : 'where it comes out'}.` }
+}
+
+/**
+ * What an operation that would leave a loop on a zone is told: one that joins a zone to itself, and one that
+ * makes a zone of a shape that wears a loop. A loop that a person or a file laid on a zone stands as it is.
+ */
+const NO_LOOP_ON_A_ZONE = 'An operation makes no loop on a zone.'
+
+/**
+ * Refuses a change that has just made a zone of a shape that wears a loop; `by` is the field and the value that
+ * made it one. A shape that was a zone before the change is not asked.
+ */
+function noZoneRoundALoop(c: Context, scope: Scope, node: NodeItem, by: string): void {
+  const loop = Object.values(scope.content.edges).find((edge) => isLoop(edge) && edge.source.nodeId === node.id)
+  if (loop) c.fail(`${by} would leave a loop on a zone: ${nameShape(node)} is connected to itself (${loop.id}). ${NO_LOOP_ON_A_ZONE} Remove the loop first (removeConnector), or leave the shape as it is.`)
+}
+
+/** What the answer adds about a new loop that nothing says a role of: the rules read it as a relation, and how it becomes more. */
+const NOTHING_TRAVELS_YET = 'Nothing travels round it in a run yet: it is a relation unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).'
+
+/**
+ * The sentence about a loop that this operation made, or whose logic it said or took off: `said`, and for a
+ * person who works in AI factory that no work goes round it, where neither the operation nor the connector says
+ * what it is in a run and the rules read it as a relation.
+ */
+function loopSays(c: Context, scope: Scope, edge: EdgeItem, said: string): string {
+  const idle = c.interface === 'factory' && edge.factory?.role === undefined && resolveEdgeFactory(asItStands(scope.content), edge).role === 'link'
+  return idle ? `${said} ${NOTHING_TRAVELS_YET}` : said
+}
+
+/** What an operation says of a loop's logic: a word of the model's one table, null to take it off, nothing where the field is not written. */
+function readLogic(f: Fields): LoopLogic | null | undefined {
+  return f.isNull('logic') ? null : f.oneOf('logic', LOOP_LOGIC_KINDS)
+}
+
+/** Why `logic` is refused on a connector between two shapes: `joins` says which two and how they came to be two, `cure` what would work. */
+function logicNeedsALoop(joins: string, cure: string): string {
+  return `"logic" cannot be said here: ${joins}. A connector says its logic only on a loop, a connector from a shape to itself. ${cure}`
+}
+
+/** The two shapes a connector joins, as a refusal names them. */
+function bothShapes(scope: Scope, edge: EdgeItem): string {
+  return `${nameShape(scope.content.nodes[edge.source.nodeId])} and ${nameShape(scope.content.nodes[edge.target.nodeId])}`
+}
+
+/**
+ * Lays one change that the app's own choice of a loop's logic lays, on the working copy, as the app's store
+ * lays it: such a change holds a text, a look, a data flow and what the connector or its shape is in a run.
+ */
+function layStep(content: DiagramContent, step: LoopStep): void {
+  if ('node' in step) {
+    mergeFactory(content.nodes[step.node], step.patch.factory)
+    return
+  }
+  const edge = content.edges[step.edge]
+  const { label, style, flow, factory } = step.patch
+  if (label !== undefined) {
+    edge.label = label
+    // An emptied text forgets where a person put it along the line, as in the app.
+    if (label === '') delete edge.labelAlong
+  }
+  if (style) Object.assign(edge.style, style)
+  if (flow) edge.flow = { ...edge.flow, ...flow } as EdgeItem['flow']
+  if (factory) mergeFactory(edge, factory)
+}
+
+/**
+ * Lays what a loop says of its logic from now on: `logic` is a word of the table, or null for nothing; `said`
+ * is the word it said before. For a person who works in AI factory it lays what the app's own choice "Loop"
+ * lays, by the functions that choice calls: "while" makes the loop go round in a run, and any other value
+ * takes off a loop that said "while" the hand-off that is to the letter what "while" lays; one that holds more
+ * stays. Answers what was laid, what was taken off and what stays, as the choice's own message says it, with
+ * the shape named as a warning names one (a label is read as a label); '' where there is nothing to say.
+ */
+function layLogic(c: Context, scope: Scope, edge: EdgeItem, logic: LoopLogic | null, said: LoopLogic | undefined): string {
+  if (logic === null) delete edge.logic
+  else edge.logic = logic
+  if (c.interface !== 'factory') return ''
+  const named = (shape: ID): string => nameShape(scope.content.nodes[shape])
+  if (logic === 'while') {
+    const plan = whileLays(asItStands(scope.content), edge.id)
+    // Said again where nothing more is to lay: nothing is said a second time.
+    if (!plan || (plan.steps.length === 0 && said === 'while')) return ''
+    for (const step of plan.steps) layStep(scope.content, step)
+    return whileLaidSays(plan.laid, named(plan.laid.shape))
+  }
+  const back = said === 'while' ? whileLeft(asItStands(scope.content), edge.id) : null
+  if (!back) return ''
+  for (const step of back.steps) layStep(scope.content, step)
+  return whileLeftSays(back.left, named(back.left.shape))
+}
+
+const connect: Handler = (c, f, scope) => {
+  const from = resolveShape(c, scope, f.peek('from'), 'from')
+  const to = resolveShape(c, scope, f.peek('to'), 'to')
+  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  // Where the label stands along the line (`EdgeItem.labelAlong`): the place is the label's, so it needs one.
+  const along = f.number('labelAlong', 0, 1)
+  if (along !== undefined && (label ?? '').trim() === '') c.fail(alongNeedsLabel('this connector'))
+  const routing = f.oneOf('routing', ROUTINGS)
+  const sourceSide = f.oneOf('fromSide', SIDES)
+  const targetSide = f.oneOf('toSide', SIDES)
+  const sourceOffset = f.number('fromOffset', -1, 1)
+  const targetOffset = f.number('toOffset', -1, 1)
+  if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
+  if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
+  const written = readConnectorStyle(f.object('style'))
+  const flow = readConnectorFlow(f.object('flow'))
+  const factoryFields = f.object('factory')
+  const factory = readEdgeFactory(c, factoryFields)
+  // For a person who works in Basic a connector is drawn as it always was: one made with a role gets that
+  // role's look, once, and what the op says about the look itself wins (ai-factory-spec.md, 2.10).
+  const role = factory?.role as LinkRole | undefined
+  const style = c.interface === 'factory' || role === undefined ? written : { ...edgeLookForRole(role), ...written }
+  const waypoints = readWaypoints(c, f)
+  const explain = readExplained(c, f, scope)
+  const logic = readLogic(f)
+  if (from.id === to.id && from.kind === 'zone') c.fail(`"from" and "to" are the same zone (${nameShape(from)}). ${NO_LOOP_ON_A_ZONE}`)
+  if (logic && from.id !== to.id) c.fail(logicNeedsALoop(`"from" and "to" are two shapes (${nameShape(from)} and ${nameShape(to)})`, 'Name one shape as both, or leave "logic" out.'))
+  const id = idFor(c, f, 'e')
+  const ways = readWays(c, f, { source: from, target: to })
+  f.finish()
+  const twin = Object.values(scope.content.edges).find((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
+  if (twin) {
+    c.warn(
+      isLoop(twin)
+        ? `${nameShape(from)} was already connected to itself (${twin.id}); added another loop (${id}).`
+        : `${nameShape(from)} and ${nameShape(to)} were already connected (${twin.id}); added a second connector (${id}).`,
+    )
+  }
+  const edge = createEdge({ source: from.id, target: to.id, id, label, labelAlong: along === undefined ? undefined : tidyAlong(along), routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, waypoints })
+  if (factory) mergeFactory(edge, factory)
+  // The diagram as it was read before this connector: what the others were then (see below).
+  const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
+  scope.content.edges[id] = edge
+  explain?.([], [id])
+  if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
+  if (c.interface === 'factory') {
+    // In AI factory a connector that is made gets, once, the look of what the rules read it as and no data flow
+    // in Basic along a use or a relation (`connectDefaults`, asked of the diagram with the connector in it: 3.2).
+    // A role is stored only when the op gave one, and what the op says of the look and the flow itself wins,
+    // field by field.
+    const made = connectDefaults(asItStands(scope.content), edge)
+    edge.style = { ...made.style, ...written }
+    if (made.flow) edge.flow = { ...made.flow, ...flow }
+    // One more connector may change what the others are in a run: "agent, reviewer, merge" drawn left to right
+    // makes the call into the reviewer a hand-off once the reviewer hands on. A connector that still has
+    // exactly the look and the data flow it was made with takes those of what it is read as now; one the op or
+    // a person styled keeps them (`relookDefaults` is the one that knows).
+    if (before) for (const [other, look] of Object.entries(relookDefaults(before, asItStands(scope.content)))) Object.assign(scope.content.edges[other], look)
+  }
+  // What the loop says is laid last, as a person chooses it on a loop that stands.
+  const round = logic ? layLogic(c, scope, edge, logic, undefined) : ''
+  const told = writeWays(c, scope, edge, ways, false, true)
+  // A loop always says that it is one: an agent that named one shape twice by mistake reads what it drew.
+  const head = told.say ?? `${connectedHead(scope, edge)}.`
+  // What the choice laid says what the loop is in a run: the clause about a relation is for a loop of which nothing else is said.
+  const say = !isLoop(edge) ? told.say : round === '' ? loopSays(c, scope, edge, head) : `${head} ${round}`
+  return { op: 'connect', id, ...alongWritten(edge, along !== undefined), ...(say === undefined ? {} : { say }) }
+}
+
+const updateConnector: Handler = (c, f, scope) => {
+  const edge = resolveConnector(c, scope, f.peek('connector'), 'connector')
+  const fromReference = f.peek('from')
+  const toReference = f.peek('to')
+  const from = fromReference === undefined ? undefined : resolveShape(c, scope, fromReference, 'from')
+  const to = toReference === undefined ? undefined : resolveShape(c, scope, toReference, 'to')
+  const sideGiven = { from: f.wrote('fromSide'), to: f.wrote('toSide') }
+  const change = readConnectorChange(c, f)
+  // Where the label stands along the line: a number puts it there, null gives its place back to the router.
+  const clearAlong = f.isNull('labelAlong')
+  const along = f.number('labelAlong', 0, 1)
+  const clearWaypoints = f.isNull('waypoints')
+  const waypoints = readWaypoints(c, f)
+  const reverse = f.boolean('reverse')
+  const explain = readExplained(c, f, scope)
+  const logic = readLogic(f)
+  const ways = readWays(c, f, { source: from ?? scope.content.nodes[edge.source.nodeId], target: to ?? scope.content.nodes[edge.target.nodeId] }, edge)
+  f.finish()
+  // What the connector is and says before an end moves: only a loop says a logic.
+  const wasLoop = isLoop(edge)
+  const said = loopLogicOf(edge)
+
+  // Re-attaching an end: it lets go of the side and the place it had on the old shape (unless the op names a
+  // side for it), and of bend points drawn for the old route.
+  const reattached = (from !== undefined && from.id !== edge.source.nodeId) || (to !== undefined && to.id !== edge.target.nodeId)
+  if (from && from.id !== edge.source.nodeId) edge.source = { nodeId: from.id, side: sideGiven.from ? edge.source.side : 'auto' }
+  if (to && to.id !== edge.target.nodeId) edge.target = { nodeId: to.id, side: sideGiven.to ? edge.target.side : 'auto' }
+  // Only an end that moves can make a loop, and a zone takes none: a loop that stands is named, turned, said of
+  // and removed as any connector.
+  const looped = reattached && isLoop(edge)
+  if (looped && scope.content.nodes[edge.source.nodeId].kind === 'zone') {
+    c.fail(`that would attach both ends of ${edge.id} to the same zone (${nameShape(scope.content.nodes[edge.source.nodeId])}). ${NO_LOOP_ON_A_ZONE}`)
+  }
+  if (!isLoop(edge)) {
+    if (logic) {
+      c.fail(
+        wasLoop
+          ? logicNeedsALoop(`this operation moves an end of ${edge.id} to another shape, so it joins two shapes (${bothShapes(scope, edge)})`, 'Leave "logic" out: a loop\'s logic goes when the loop does.')
+          : logicNeedsALoop(`${edge.id} joins two shapes (${bothShapes(scope, edge)})`, 'Bring both its ends to one shape ("from", "to"), or leave "logic" out.'),
+      )
+    }
+    // The word goes with the loop, at once, as when a person drags an end to another shape: said, unless the operation took it off itself.
+    if (said !== undefined && logic === undefined) c.warn(`${edge.id} no longer says "${said}": it joins two shapes now (${bothShapes(scope, edge)}), and only a loop says its logic.`)
+    if (said !== undefined || logic === null) delete edge.logic
+  }
+  if (reattached && waypoints === undefined) delete edge.waypoints
+  change?.(edge, scope.content)
+  // What the loop says is laid after the operation's other fields, as a person chooses it on a loop that stands.
+  const round = isLoop(edge) && logic !== undefined ? layLogic(c, scope, edge, logic, said) : ''
+  // What the sentence calls the connector: where this operation made it a loop, or changed what the loop says.
+  const called = !isLoop(edge) ? undefined : logic === null && said !== undefined ? `a loop that no longer says "${said}"` : looped || logic ? loopCalled(edge) : undefined
+  if (along !== undefined) {
+    // The place is the label's: with no text on the connector (after this operation's own) there is nothing to put there.
+    if (edge.label.trim() === '') c.fail(alongNeedsLabel(edge.id))
+    edge.labelAlong = tidyAlong(along)
+  } else if (clearAlong) delete edge.labelAlong
+  if (clearWaypoints || waypoints?.length === 0) delete edge.waypoints
+  else if (waypoints) edge.waypoints = waypoints
+  explain?.([], [edge.id])
+  const ofARun = reverse ? turnRound(c, scope, edge) : ''
+  const told = writeWays(c, scope, edge, ways, reverse === true, false, called).say ?? (called !== undefined || ofARun !== '' ? `${updatedHead(scope, edge, called)}.` : undefined)
+  const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
+  const say = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
+  return { op: 'updateConnector', id: edge.id, ...alongWritten(edge, along !== undefined || reverse === true), ...(say === undefined ? {} : { say }) }
+}
+
+/**
+ * The scope's diagram as a document the router may draw in the middle of a batch: on objects of its own, for
+ * the router remembers what it has drawn by the shapes and connectors themselves, which a batch changes in place.
+ */
+function drawnAsItStands(c: Context, scope: Scope): ArchDocument {
+  return structuredClone({ ...c.doc, ...contentOf(scope.content), diagrams: undefined, openDiagramId: null, trail: [] })
+}
+
+/**
+ * Turns a connector round, the last act of its operation, as the app's "Reverse connector direction" does: the
+ * turn is the model's (`reversedInPlace`, which keeps the line where it is drawn). For a person who works in AI
+ * factory the looks of the connectors that are another kind since the turn are laid with it, by the plan the
+ * app's act lays (`planTurn`, asked before the turn is laid), and what the turn did to a run is answered: the
+ * app's second message. In Basic a turn is the turn alone, and nothing is said of a run.
+ */
+function turnRound(c: Context, scope: Scope, edge: EdgeItem): string {
+  const turns = reversedInPlace(drawnAsItStands(c, scope), [edge.id], getRoutes)
+  const plan = c.interface === 'factory' ? planTurn(c.doc, scope.content, scope.diagramId, turns, factoryAsItStands) : undefined
+  for (const [id, turn] of turns) Object.assign(scope.content.edges[id], turn)
+  for (const [id, look] of Object.entries(plan?.looks ?? {})) Object.assign(scope.content.edges[id], look)
+  return plan ? turnedSays(plan, (id, inside) => sayShape(shapeOfTurn(c.doc, scope.content, id, inside))) : ''
+}
+
+const removeConnector: Handler = (c, f, scope) => {
+  const edge = resolveConnector(c, scope, f.peek('connector'), 'connector')
+  f.finish()
+  delete scope.content.edges[edge.id]
+  forgetInScenarios(c, scope.diagramId, [], [edge.id])
+  return { op: 'removeConnector', id: edge.id }
+}
+
+/** The level of the step back as a caller writes it: a share within the model's bounds, or the word for "reckon it". */
+function dimLevelAsked(c: Context, f: Fields): number | typeof DIM_AUTO | undefined {
+  const asked = f.peek('dimLevel')
+  if (asked === undefined || asked === DIM_AUTO) return asked
+  if (typeof asked === 'number' && asked >= DIM_LEVEL.least && asked <= DIM_LEVEL.most) return asked
+  return c.fail(
+    `"dimLevel" must be "${DIM_AUTO}" (reckoned from the background) or a number from ${DIM_LEVEL.least} (the rest nearly gone) to ${DIM_LEVEL.most} (the rest almost as drawn), not ${show(asked)}.`,
+  )
+}
+
+const setSettings: Handler = (c, f, scope) => {
+  if (scope.diagramId !== null) c.fail('settings belong to the whole document, not to one sub-diagram: remove "diagram".')
+  const settings = c.doc.settings
+  const background = f.color('background', { names: BACKGROUNDS })
+  const layerSpacing = f.number('layerSpacing', 0, 2000)
+  const showLayerPlanes = f.boolean('showLayerPlanes')
+  const showGrid = f.boolean('showGrid')
+  const showShadows = f.boolean('showShadows')
+  const gridSize = f.number('gridSize', 1, 200)
+  const snapToGrid = f.boolean('snapToGrid')
+  const labelMode = f.oneOf('labelMode', LABEL_MODES)
+  const shapeTheme = f.text('shapeTheme')
+  if (shapeTheme !== undefined && !isShapeTheme(shapeTheme)) {
+    // A set the shelf keeps as offered, or switched off, is no shape theme yet: it is told which, and the way to it.
+    const waits = keptExtensionRefused(shapeTheme, 'icons', 'shape theme')
+    if (waits !== null) c.fail(waits)
+    const themes = shapeThemes()
+    c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${didYouMean(shapeTheme, themes.map((t) => t.id))} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
+  }
+  const dimLevel = dimLevelAsked(c, f)
+  const sim = f.object('sim')
+  const speed = sim?.number('speed', 0.01, 100)
+  const maxPackets = sim?.integer('maxPackets', 0, 100_000)
+  const seed = sim?.integer('seed', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
+  const showCounters = sim?.boolean('showCounters')
+  sim?.finish()
+  f.finish()
+
+  if (background !== undefined) settings.background = background
+  if (layerSpacing !== undefined) settings.layerSpacing = layerSpacing
+  if (showLayerPlanes !== undefined) settings.showLayerPlanes = showLayerPlanes
+  if (showGrid !== undefined) settings.showGrid = showGrid
+  if (showShadows !== undefined) settings.showShadows = showShadows
+  if (gridSize !== undefined) settings.gridSize = gridSize
+  if (snapToGrid !== undefined) settings.snapToGrid = snapToGrid
+  if (labelMode !== undefined) settings.labelMode = labelMode
+  if (shapeTheme !== undefined) {
+    // The app's own theme switch: every concept shape of the document, in every diagram, is restyled.
+    const themed = applyShapeTheme(c.doc, shapeTheme)
+    // A turned shape that the theme makes one of AWS's icons stands upright afterwards (`restyleNode`), and the
+    // answer says so as a change of concept does: a sentence a shape for the first three of the batch, then one
+    // line that counts the rest (`standsUpright`), so that a theme set on a large drawing stays a short answer.
+    const upright: Array<{ node: NodeItem; turned: number }> = []
+    const straightened = (before: Record<ID, NodeItem>, after: Record<ID, NodeItem>): void => {
+      for (const node of Object.values(after)) {
+        const was = before[node.id]
+        if (was && was.rotation !== 0 && node.rotation === 0 && !hasOfficialArt(was) && hasOfficialArt(node)) upright.push({ node, turned: was.rotation })
+      }
+    }
+    straightened(c.doc.nodes, themed.nodes)
+    for (const [id, inner] of Object.entries(themed.diagrams ?? {})) straightened(c.doc.diagrams?.[id]?.nodes ?? {}, inner.nodes)
+    for (const { node, turned } of upright) standsUpright(c, node, turned)
+    settings.shapeTheme = themed.settings.shapeTheme
+    c.doc.nodes = themed.nodes
+    if (themed.diagrams) c.doc.diagrams = themed.diagrams
+  }
+  if (speed !== undefined) settings.sim.speed = speed
+  if (maxPackets !== undefined) settings.sim.maxPackets = maxPackets
+  if (seed !== undefined) settings.sim.seed = seed
+  if (showCounters !== undefined) settings.sim.showCounters = showCounters
+  if (dimLevel === DIM_AUTO) delete settings.dimLevel
+  else if (dimLevel !== undefined) settings.dimLevel = dimLevel
+  return { op: 'setSettings' }
+}
+
+const rename: Handler = (c, f, scope) => {
+  const name = f.requiredText('name', 'the new name', { max: NAME_MAX, kept: 'name' }).replace(/\s+/g, ' ').trim()
+  f.finish()
+  if (scope.diagramId === null) c.doc.name = name
+  else (scope.content as SubDiagram).name = name
+  return scope.diagramId === null ? { op: 'rename' } : { op: 'rename', id: scope.diagramId }
+}
+
+const createSubDiagram: Handler = (c, f, scope) => {
+  const node = resolveShape(c, scope, f.peek('shape'), 'shape')
+  const name = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })
+  f.finish()
+  const existing = node.explodesTo ? c.doc.diagrams?.[node.explodesTo] : undefined
+  if (existing) {
+    if (name !== undefined) c.warn(`${nameShape(node)} already explodes into ${show(existing.name)} (${existing.id}); the name was left as it is. Use { "op": "rename", "diagram": "${existing.id}", … } to change it.`)
+    return { op: 'createSubDiagram', id: existing.id, created: false }
+  }
+  const sub = newSubDiagram(name ?? subDiagramNameFor(node), c.ids.make('g'))
+  // The factory gives the first layer a random id; ops promise predictable ones.
+  const layerId = c.ids.make('l')
+  sub.layers[0].id = layerId
+  sub.groundLayerId = layerId
+  c.doc.diagrams = { ...c.doc.diagrams, [sub.id]: sub }
+  node.explodesTo = sub.id
+  return { op: 'createSubDiagram', id: sub.id, created: true }
+}
+
+const linkSubDiagram: Handler = (c, f, scope) => {
+  const nodes = shapesOf(c, f, scope)
+  if (!f.wrote('to')) c.fail('"to" is required: the id or name of a sub-diagram, or null to unlink.')
+  const target = f.isNull('to') ? null : findSubDiagram(c, f.requiredText('to', 'the id or name of a sub-diagram, or null to unlink'), 'to')
+  f.finish()
+  if (target && target.id === scope.diagramId) c.warn(`shapes inside ${show(target.name)} (${target.id}) now point at that same diagram; a diagram cannot be opened inside itself, so the link does nothing there.`)
+  for (const node of nodes) {
+    if (target) node.explodesTo = target.id
+    else delete node.explodesTo
+  }
+  return { op: 'linkSubDiagram', ids: nodes.map((n) => n.id), ...(target ? { id: target.id } : {}), ...letGoOfWays(c.doc) }
+}
+
+const WRAP_EXAMPLE = '{ "op": "wrapShapes", "shapes": ["Lint", "Unit tests"], "concept": "ci-pipeline", "label": "CI pipeline" }'
+
+/**
+ * Wraps shapes as the app's dialog does: `planWrap` and `applyWrap` of the model are the one implementation,
+ * the store's `wrapNodes` and this operation its two callers. Which shapes and which layer are meant is
+ * settled here, so that a refusal says what is there. `id` is the new shape, `ids` the shapes inside it.
+ */
+const wrapShapes: Handler = (c, f, scope) => {
+  const written = f.peek('shapes')
+  if (!Array.isArray(written)) return c.fail(`"shapes" is required: the shapes to wrap, two or more of them by id or label, like ${WRAP_EXAMPLE}.`)
+  const picked: NodeItem[] = []
+  written.forEach((reference, i) => {
+    const node = resolveShape(c, scope, reference, `shapes[${i}]`)
+    if (!picked.includes(node)) picked.push(node)
+  })
+  const kind = f.oneOf('kind', SHAPE_KINDS)
+  const conceptName = f.text('concept')
+  const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
+  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
+  const layerReference = f.peek('layer')
+  const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
+  const id = idFor(c, f, 'n')
+  f.finish()
+  if (picked.length < 2) {
+    return c.fail(`"shapes" names ${picked.length === 1 ? `one shape, ${nameShape(picked[0])}` : 'no shape'}: wrapping takes two or more different shapes of ${scope.where}, like ${WRAP_EXAMPLE}.`)
+  }
+  if (concept && kind) c.fail('"concept" and "kind" both say what the new shape is: give one of them.')
+  const theirs = scope.content.layers.filter((one) => picked.some((node) => node.layerId === one.id))
+  if (layer && !theirs.includes(layer)) {
+    c.fail(`"layer" ${show(layerReference)} is ${nameLayer(layer)}, which none of these shapes stands on: the new shape stands on one of their layers (${listed(theirs.map(nameLayer))}). Name one of those, or leave "layer" out and it stands on the one that holds most of them.`)
+  }
+  const held = Object.keys(c.doc.diagrams ?? {}).length
+  if (held >= LIMITS.diagrams) c.fail(`the document holds ${held} diagrams inside shapes, as many as a file may (${LIMITS.diagrams}): a wrap makes one more.`)
+  const shape = wrapShape(c.doc, { concept: concept?.id, kind, label: label ?? '' }, id)
+  const plan = planWrap(scope.content, picked.map((node) => node.id), shape, { layerId: layer?.id, grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined })
+  if (!plan) return c.fail(`these shapes cannot be wrapped: fewer than two of them are shapes of ${scope.where}.`)
+  const made = { diagram: c.ids.make('g'), layers: plan.layers.map(() => c.ids.make('l')) }
+  applyWrap(c.doc, scope.content, scope.diagramId, plan, made)
+  const inner = c.doc.diagrams?.[made.diagram]
+  const ends = plan.crossing.length
+  return {
+    op: 'wrapShapes',
+    id,
+    ids: plan.inside,
+    say:
+      `Wrapped ${plan.inside.length} shapes in ${nameShape(scope.content.nodes[id])}: they are its diagram inside, ${show(inner?.name ?? '')} (${made.diagram}).${ends === 0 ? '' : ends === 1 ? ' 1 connector now ends at it, and still leads to the shape it led to.' : ` ${ends} connectors now end at it, and each still leads to the shape it led to.`}`,
+  }
+}
+
+const UNWRAP_EXAMPLE = '{ "op": "unwrapShape", "shape": "CI pipeline" }'
+
+/**
+ * Where a connector of the shape that says no shape inside ends and starts after an Unwrap, as the app's command
+ * finds them: the shape the engine lets work in at, and the last shape inside, as a drawing is read (the top
+ * layer first, row by row), that takes part in a run and that no hand-off leaves. Either is left out where there
+ * is none: the plan then takes the first and the last shape of the diagram inside.
+ *
+ * `exitFor` is the way out of one connector: a hand-off of the shape that says no shape inside and waits for an
+ * outcome (the way back for failed work) left the shape for that outcome, so it starts where work ends that way
+ * inside, and a run goes on as it went. The rule is the model's, once: `wayOutFor`
+ * of src/model/unwrap.ts, which the app's command calls too. It is handed the two diagrams as they stand and the
+ * shapes inside in the order they are read here (the model does not read that order itself);
+ * src/api/insideEnds.test.ts holds the operation to the command itself.
+ */
+function unwrapWays(c: Context, scope: Scope, shape: NodeItem, inner: SubDiagram): { entry?: ID; exit?: ID; exitFor: (edge: EdgeItem) => ID | undefined } {
+  const ways: { entry?: ID; exit?: ID } = {}
+  try {
+    const graph = factoryAsItStands(c.doc)
+    const station = [...graph.stations.values()].find((one) => one.nodeId === shape.id && one.diagram === scope.diagramId)
+    const entry = station?.inner ? graph.stations.get(station.inner.entries[0])?.nodeId : undefined
+    if (entry !== undefined && Object.hasOwn(inner.nodes, entry)) ways.entry = entry
+  } catch {
+    // A drawing the engine cannot read: the first shape of the diagram inside.
+  }
+  const read = asItStands(inner)
+  const handOffs = Object.values(inner.edges)
+    .map((edge) => ({ from: edge.source.nodeId, link: resolveEdgeFactory(read, edge) }))
+    .filter((one) => one.link.role === 'flow')
+  const nodes = Object.values(inner.nodes)
+  const asRead: NodeItem[] = []
+  for (const layer of [...inner.layers].reverse()) asRead.push(...readingOrder(nodes.filter((node) => node.layerId === layer.id)))
+  for (const node of nodes) if (!asRead.includes(node)) asRead.push(node)
+  const taking = asRead.filter((node) => resolveNodeFactory(read, node).role !== 'none')
+  const ends = taking.filter((node) => !handOffs.some((one) => one.from === node.id))
+  if (ends.length > 0) ways.exit = ends[ends.length - 1].id
+  const exitFor = wayOutFor(asItStands(scope.content), read, asRead)
+  return { ...ways, exitFor }
+}
+
+/**
+ * How many steps of each scenario's story cannot happen on the drawing as it stands in the middle of a batch, by
+ * the scenario's id (the engine's `stepCannotHappen`, as the toast of the app's Unwrap counts them). Empty where
+ * the engine cannot read the drawing: nothing is said of its stories then.
+ */
+function stepsThatCannot(doc: ArchDocument): Map<ID, number> {
+  const out = new Map<ID, number>()
+  try {
+    const graph = factoryAsItStands(doc)
+    for (const scenario of doc.factory?.scenarios ?? []) {
+      if (!scenario?.steps?.length) continue
+      out.set(scenario.id, checkScenario(graph, scenario).filter((problem) => problem.code === 'stepCannotHappen').length)
+    }
+  } catch {
+    out.clear()
+  }
+  return out
+}
+
+/** What an Unwrap says of the saved views of the diagram inside, which go with it: the start view is named where one was marked. */
+function viewsWentWith(views: readonly SavedView[]): string {
+  const start = startViewOf(views) !== undefined
+  if (views.length === 1) return `The saved view of the diagram inside${start ? ', its start view,' : ''} went with it.`
+  return `The ${views.length} saved views of the diagram inside went with it${start ? ', its start view among them' : ''}.`
+}
+
+/**
+ * Unwraps a shape as the app's command does: `planUnwrap` and `applyUnwrap` of the model are the one
+ * implementation, the command and this operation its two callers, and the way in and the way out for a
+ * connector that says no shape inside are handed in from the engine's reading as the command hands them, with
+ * the way out of its own for one that waits for an outcome (`unwrapWays`).
+ * `ids` are the shapes that came out; the sentence is the toast's, with the diagram by its name: an agent is
+ * told what a person is told, also that a story has steps that cannot happen since the Unwrap.
+ */
+const unwrapShape: Handler = (c, f, scope) => {
+  const shape = resolveShape(c, scope, f.peek('shape'), 'shape')
+  f.finish()
+  const inner = shape.explodesTo ? c.doc.diagrams?.[shape.explodesTo] : undefined
+  if (!inner) return c.fail(`${nameShape(shape)} has no diagram inside, so there is nothing to unwrap. An unwrap takes a shape that has one, like ${UNWRAP_EXAMPLE}.`)
+  const held = Object.keys(inner.nodes).length
+  if (held === 0) {
+    return c.fail(`the diagram inside ${nameShape(shape)}, ${show(inner.name)} (${inner.id}), is empty, so there is nothing to unwrap. { "op": "linkSubDiagram", "shape": "${shape.id}", "to": null } takes it off the shape.`)
+  }
+  // Several shapes open the diagram; the shape, or a layer that would take shapes, is locked; it opens the diagram it stands in.
+  const refusal = unwrapRefusal(c.doc, scope.content, shape.id)
+  if (refusal) return c.fail(refusal)
+  if (Object.keys(scope.content.nodes).length - 1 + held > LIMITS.nodes || Object.keys(scope.content.edges).length + Object.keys(inner.edges).length > LIMITS.edges) {
+    return c.fail('That would make more shapes than a diagram holds.')
+  }
+  const plan = planUnwrap(c.doc, scope.content, shape.id, {
+    ...unwrapWays(c, scope, shape, inner),
+    grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined,
+    id: (prefix) => c.ids.make(prefix),
+  })
+  if (!plan) return c.fail(`${nameShape(shape)} cannot be unwrapped as things are.`)
+  const name = shape.label.trim() ? `${curly(shape.label)} (${shape.id})` : shape.id
+  const on = scope.diagramId === null ? c.doc.name : (scope.content as SubDiagram).name
+  const stood = scope.content.layers.find((one) => one.id === shape.layerId)
+  const layer = stood ? nameLayer(stood) : shape.layerId
+  // The stories as they play before the Unwrap. Nothing is said of a story for a person who works in Basic (the
+  // app's toast says none there), nor of a document with no AI factory part.
+  const cannot = c.interface === 'factory' && c.doc.factory !== undefined ? stepsThatCannot(c.doc) : null
+  const views = inner.views
+  applyUnwrap(c.doc, scope.content, scope.diagramId, plan)
+  const came = plan.shapes.map((one) => one.id)
+  const said = (id: ID): string => (scope.content.nodes[id] ? sayShape(scope.content.nodes[id]) : id)
+  const are = came.length === 1 ? 'is' : 'are'
+  const lines = [`Unwrapped ${name}: ${came.length} ${came.length === 1 ? 'shape' : 'shapes'} ${plan.moved ? `${are} on ${curly(on)}, beside where it stood` : `${are} back on ${curly(on)}`}.`]
+  const unsaid = plan.unsaid.arriving + plan.unsaid.leaving
+  if (unsaid > 0) {
+    const one = unsaid === 1
+    // Each shape at which those that left start now, as the toast lists them: the way out and, for a connector
+    // that waited for an outcome, the shape that ends that way.
+    const starts = [...new Set(plan.ends.filter((end) => !end.said && end.end === 'source').map((end) => end.to))].map(said)
+    const startsAt = starts.length > 1 ? `${starts.slice(0, -1).join(', ')} and ${starts[starts.length - 1]}` : (starts[0] ?? said(plan.exit))
+    const ends = [plan.unsaid.arriving > 0 ? `${one ? 'ends' : 'end'} at ${said(plan.entry)}` : '', plan.unsaid.leaving > 0 ? `${one ? 'starts' : 'start'} at ${startsAt}` : ''].filter(Boolean)
+    lines.push(`${unsaid} ${one ? 'connector' : 'connectors'} that said no shape inside now ${ends.join(' and ')}.`)
+  }
+  if (plan.crowded > 0) lines.push(`A diagram holds no more layers, so ${plan.crowded} ${plan.crowded === 1 ? 'shape stands' : 'shapes stand'} on ${layer}.`)
+  if (views.length > 0) lines.push(viewsWentWith(views))
+  // The stories that have more steps that cannot happen now than they had: a story that went through the shape
+  // in one step has none for what came out. Last, as in the toast.
+  const stories = cannot ? [...stepsThatCannot(c.doc)].filter(([id, steps]) => steps > (cannot.get(id) ?? 0)).length : 0
+  if (stories > 0) lines.push(`${stories} ${stories === 1 ? 'story has' : 'stories have'} steps that cannot happen now.`)
+  return { op: 'unwrapShape', ids: came, say: lines.join(' ') }
+}
+
+/** A camera that takes in the whole diagram from one of the standard directions. */
+function lookAt(c: Context, scope: Scope, look: ViewLook): CameraPose {
+  const { content } = scope
+  const rects = Object.values(content.nodes).map(footprintBounds)
+  const flat: Rect2 =
+    rects.length > 0
+      ? {
+          minX: Math.min(...rects.map((r) => r.minX)),
+          maxX: Math.max(...rects.map((r) => r.maxX)),
+          minZ: Math.min(...rects.map((r) => r.minZ)),
+          maxZ: Math.max(...rects.map((r) => r.maxZ)),
+        }
+      : { minX: -320, maxX: 320, minZ: -200, maxZ: 200 }
+  // The layers as the batch has left them: over a tall shape they stand further apart than the spacing.
+  const heights = [...layerHeights(content, c.doc.settings.layerSpacing).values()]
+  const bottom = Math.min(...heights)
+  const top = Math.max(...heights) + 60
+  const target: [number, number, number] = [
+    Math.round((flat.minX + flat.maxX) / 2),
+    Math.round((bottom + top) / 2),
+    Math.round((flat.minZ + flat.maxZ) / 2),
+  ]
+  const radius = Math.max(200, Math.hypot(flat.maxX - flat.minX, top - bottom, flat.maxZ - flat.minZ) / 2)
+  // The stage's lens is 35° tall: a sphere of this radius fits at radius / sin(17.5°), plus a margin.
+  const distance = radius * 3.6
+  const [azimuth, elevation] = { iso: [35, 35], top: [0, 89.5], front: [0, 6], side: [90, 6] }[look]
+  const az = (azimuth * Math.PI) / 180
+  const el = (elevation * Math.PI) / 180
+  const reach = Math.cos(el) * distance
+  return {
+    position: [
+      Math.round(target[0] + Math.sin(az) * reach),
+      Math.round(target[1] + Math.sin(el) * distance),
+      Math.round(target[2] + Math.cos(az) * reach),
+    ],
+    target,
+    projection: 'perspective',
+    zoom: 1,
+  }
+}
+
+/**
+ * Moves the start view's mark among the views of one diagram as a saveView asks with "start", by the model's one
+ * rule (model/startView.ts), and answers the sentence for it: none where "start": false names a view that is not
+ * the start view. Of a diagram inside a shape the sentence says whose start view it is.
+ */
+function markAsAsked(scope: Scope, view: SavedView, start: boolean): { say?: string } {
+  const views = scope.content.views
+  const named = `${show(view.name)} (${view.id})`
+  const inside = scope.diagramId !== null
+  if (start) {
+    markStartView(views, view.id)
+    return { say: inside ? `${named} is the start view of ${scope.where}: going inside shows it from there.` : `${named} is the start view.` }
+  }
+  if (startViewOf(views)?.id !== view.id) return {}
+  markStartView(views, null)
+  return { say: `${named} is no longer the start view${inside ? ` of ${scope.where}` : ''}.` }
+}
+
+const saveView: Handler = (c, f, scope) => {
+  const views = scope.content.views
+  const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
+  const look = f.oneOf('look', VIEW_LOOKS)
+  const position = readTriple(c, f, 'position')
+  const target = readTriple(c, f, 'target')
+  const projection = f.oneOf('projection', PROJECTIONS)
+  const zoom = f.number('zoom', 0.0001, WORLD)
+  const start = f.boolean('start')
+  f.finish()
+
+  let pose: CameraPose
+  if (position || target) {
+    if (look) c.fail('give either "look" or "position" and "target", not both.')
+    if (!position || !target) return c.fail('"position" and "target" go together: where the camera is and what it looks at, each as [x, y, z].')
+    if (position.every((n, i) => n === target[i])) c.fail('"position" and "target" are the same point: the camera needs something to look at.')
+    pose = { position, target, projection: projection ?? 'perspective', zoom: zoom ?? 1 }
+  } else {
+    pose = lookAt(c, scope, look ?? 'iso')
+    if (projection !== undefined) pose.projection = projection
+    if (zoom !== undefined) pose.zoom = zoom
+  }
+  const name = written ?? (look ? `${look[0].toUpperCase()}${look.slice(1)}` : `View ${views.length + 1}`)
+  let view = views.find((v) => normal(v.name) === normal(name))
+  // "start" with nothing of the camera is about the mark alone: a view that is there keeps the camera it has.
+  const markAlone = start !== undefined && [look, position, target, projection, zoom].every((field) => field === undefined)
+  if (!view) {
+    if (views.length >= 200) c.fail('a diagram keeps 200 saved views at most.')
+    view = { id: c.ids.make('v'), name, pose }
+    views.push(view)
+  } else if (!markAlone) view.pose = pose
+  return { op: 'saveView', id: view.id, ...(start === undefined ? {} : markAsAsked(scope, view, start)) }
+}
+
+const removeView: Handler = (c, f, scope) => {
+  const reference = f.requiredText('view', 'the id or name of a saved view')
+  f.finish()
+  const views = scope.content.views
+  const view = views.find((v) => v.id === reference) ?? views.find((v) => normal(v.name) === normal(reference))
+  if (!view) {
+    return c.fail(
+      `"view" ${show(reference)} is not a saved view of ${scope.where}.` +
+        (views.length > 0 ? ` Saved views: ${listed(views.map((v) => `${show(v.name)} (${v.id})`))}.` : ' There are no saved views.'),
+    )
+  }
+  views.splice(views.indexOf(view), 1)
+  return { op: 'removeView', id: view.id }
+}
+
+/** Where connectors of the drawing loop over themselves `layout` says, in the check's one clause, that arranging does not straighten them. */
+function warnOfLoops(c: Context, arranged: ID | null): void {
+  const clause = loopsLeft(c.doc, arranged)
+  if (clause) c.warn(clause)
+}
+
+/** How many findings of a layout are spelt out in the warnings; the rest are counted. */
+const FINDINGS_SHOWN = 8
+
+const layout: Handler = (c, f, scope) => {
+  const reference = f.peek('layer')
+  const direction = f.oneOf('direction', ['right', 'down'] as const)
+  const spacing = f.object('spacing')
+  const rankGap = spacing?.number('rank', 0, 10_000)
+  const nodeGap = spacing?.number('node', 0, 10_000)
+  spacing?.finish()
+  const force = f.boolean('force')
+  f.finish()
+  const layers = reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')]
+  const options = { layerIds: layers.map((l) => l.id), grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
+
+  // A diagram the check finds nothing wrong with is tidy already, most likely because someone arranged it by
+  // hand: it is left as it is unless the op insists. Not so a first draft: shapes this very batch dropped in the
+  // next free spot were never arranged by anyone, however clean the router makes their connectors look.
+  const draft = Object.keys(scope.content.nodes).some((id) => c.placedForYou.has(id))
+  // A connector that loops over itself is not counted: arranging does not cure it, and a clause says so.
+  const before = checkContent(c.doc, scope.content, scope.diagramId)
+  if (!force && !draft && Object.keys(scope.content.nodes).length > 0 && before.filter(arrangingCures).length === 0) {
+    const trial = layoutDiagram(structuredClone(scope.content), options)
+    if (trial.moved.length > 0) {
+      c.warn(
+        `left the arrangement as it is: the check finds nothing to fix in it (no overlaps, no connector through a shape or along another), ` +
+          `and arranging it would have moved ${trial.moved.length} ${trial.moved.length === 1 ? 'shape' : 'shapes'}. Add "force": true to arrange it anyway.`,
+      )
+      warnOfLoops(c, scope.diagramId)
+      return { op: 'layout', ids: [], layers: layers.map((l) => l.id), kept: true, findings: 0 }
+    }
+  }
+
+  const outcome = layoutDiagram(scope.content, options)
+  // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
+  // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
+  // line with an unrelated connector are given the sides that keep them clear.
+  const moved = new Set(outcome.moved)
+  for (const edge of Object.values(scope.content.edges)) {
+    if (!moved.has(edge.source.nodeId) && !moved.has(edge.target.nodeId)) continue
+    if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
+    if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
+  }
+  const rerouted = chooseSides(c.doc, scope.content, moved)
+  if (outcome.locked.length > 0) {
+    c.warn(`left ${outcome.locked.length} locked ${outcome.locked.length === 1 ? 'shape' : 'shapes'} where ${outcome.locked.length === 1 ? 'it is' : 'they are'} (${listed(outcome.locked)}).`)
+  }
+  // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
+  const after = checkContent(c.doc, scope.content, scope.diagramId)
+  const findings = after.filter(arrangingCures)
+  warnOfLoops(c, scope.diagramId)
+  if (findings.length > 0) {
+    c.warn(`the arrangement leaves ${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to fix by hand (${summarizeFindings(findings)}):`)
+    for (const finding of findings.slice(0, FINDINGS_SHOWN)) c.warn(finding.message)
+    if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
+  }
+  return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted }
+}
+
+/* --------------------------------------------- scenarios, kinds, office hours */
+
+/** Scenarios, kinds of work and office hours belong to the whole document. */
+function wholeDocument(c: Context, scope: Scope, what: string): void {
+  if (scope.diagramId !== null) c.fail(`${what} belong to the whole document, not to one sub-diagram: remove "diagram".`)
+}
+
+function nameScenario(scenario: Scenario): string {
+  return `${quoted(scenario.name)} (${scenario.id})`
+}
+
+/** The document's own scenario, or the built-in one, that an id or a name means; undefined when there is none. */
+function findScenario(c: Context, reference: string): { scenario: Scenario; builtIn: boolean } | undefined {
+  const own = c.doc.factory?.scenarios
+  const mine = Array.isArray(own) ? own : []
+  const byId = mine.find((scenario) => scenario.id === reference)
+  if (byId) return { scenario: byId, builtIn: false }
+  const exact = mine.filter((scenario) => scenario.name === reference)
+  const named = exact.length > 0 ? exact : mine.filter((scenario) => normal(scenario.name) === normal(reference))
+  if (named.length === 1) return { scenario: named[0], builtIn: false }
+  if (named.length > 1) {
+    return c.fail(`"scenario" ${show(reference)} is ambiguous: ${named.length} scenarios have that name (${named.map((scenario) => scenario.id).join(', ')}). Use the id.`)
+  }
+  // "builtin:one" was a built-in scenario for a while: its id is read as "builtin:day" (ai-factory-spec.md, 3.2).
+  const id = scenarioIdFromOutside(reference)
+  const builtIn = BUILT_IN_SCENARIOS.find((scenario) => scenario.id === id) ?? BUILT_IN_SCENARIOS.find((scenario) => normal(scenario.name) === normal(reference))
+  return builtIn ? { scenario: builtIn, builtIn: true } : undefined
+}
+
+/* ---- where a reference of a scenario is looked for */
+
+/**
+ * A scenario is of the whole document, so what it names may be in any diagram: the main one, or the diagram
+ * inside a shape. A reference is looked for in the diagrams it could mean, the most particular first (the one
+ * it names itself, the one its step names, the operation's), and, when it is in none of them, in the one other
+ * diagram of the document where it is. Then that diagram is written down with it and the answer says so. It is
+ * refused only when it is in several diagrams or in none, and the sentence shows how it must be written: never
+ * `add "diagram" to the op`, which would send every other step of a story to be looked for inside.
+ */
+type Places = readonly Scope[]
+
+/** The diagrams given, without repeats and without the ones that were not named. */
+function placesOf(...scopes: ReadonlyArray<Scope | undefined>): Scope[] {
+  const out: Scope[] = []
+  for (const scope of scopes) if (scope && !out.some((one) => one.diagramId === scope.diagramId)) out.push(scope)
+  return out
+}
+
+/** The diagram a step, a hop, a start, a change or an expectation names for itself, if it names one: a sub-diagram by id or name, "root" for the main one. */
+function ownScope(c: Context, f: Fields): Scope | undefined {
+  const reference = f.text('diagram')
+  if (reference === undefined) return undefined
+  return reference === 'root' ? rootScope(c.doc) : subScope(findSubDiagram(c, reference, f.path('diagram')))
+}
+
+/** A diagram as a sentence about a scenario names it: `inside "Inside CI pipeline" (g1)`, `in the main diagram`. */
+function insideWords(scope: Scope): string {
+  return scope.diagramId === null ? 'in the main diagram' : `inside ${show((scope.content as SubDiagram).name)} (${scope.diagramId})`
+}
+
+/** A reference as it is written in JSON, with the spaces the sentences of this file write: `{ "from": "Build", "to": "Lint", "diagram": "g1" }`. */
+function shown(fields: Record<string, unknown>): string {
+  return `{ ${Object.entries(fields)
+    .map(([key, value]) => `${JSON.stringify(key)}: ${isRecord(value) ? shown(value) : typeof value === 'string' ? show(value) : JSON.stringify(value)}`)
+    .join(', ')} }`
+}
+
+/** What a look-up was refused with, when it was only asked. */
+class NotThere extends Error {
+  readonly several: boolean
+
+  constructor(message: string, several: boolean) {
+    super(message)
+    this.several = several
+  }
+}
+
+/** Looks something up without refusing the batch: the thing, or the sentence it would have been refused with. */
+function asked<T>(c: Context, read: (quiet: Context) => T, elsewhere: Context['elsewhere']): { found: T } | { refused: string; several: boolean } {
+  const quiet: Context = {
+    ...c,
+    fail: (message) => {
+      throw new NotThere(message, false)
+    },
+    several: (message) => {
+      throw new NotThere(message, true)
+    },
+    elsewhere,
+  }
+  try {
+    return { found: read(quiet) }
+  } catch (error) {
+    if (error instanceof NotThere) return { refused: error.message, several: error.several }
+    throw error
+  }
+}
+
+interface LookUp<T> {
+  /** Reads it in one diagram, refusing through the context it is handed. */
+  read: (c: Context, scope: Scope) => T
+  /** The reference as it must be written to mean that diagram: `{ "from": "Build", "to": "Lint", "diagram": "g1" }`. */
+  written: (scope: Scope) => string
+  /** Told when it was found in a diagram nobody named: that diagram is written down with it, and the answer says so. */
+  found?: (scope: Scope) => void
+  /** How such a reference is written, for a refusal that could not say it of a diagram. */
+  form?: string
+  /** A hop written by its two shapes: so that a refusal can say where each of them is, and what is there. */
+  ends?: { from: unknown; to: unknown }
+}
+
+/** The shape a diagram is inside: the first that opens it, in the order of the document. */
+function doorOf(c: Context, scope: Scope): NodeItem | undefined {
+  if (scope.diagramId === null) return undefined
+  for (const each of allScopes(c.doc)) for (const node of Object.values(each.content.nodes)) if (node.explodesTo === scope.diagramId) return node
+  return undefined
+}
+
+/**
+ * Why a hop between a shape of one diagram and a shape of another cannot be written, and what to write instead:
+ * a story goes into a shape's diagram with the step that arrives at the shape, goes on inside from the shape the
+ * work comes in at, and comes out with a step that leaves the shape.
+ */
+function acrossDiagrams(c: Context, field: string, ends: { from: string; to: string }, from: Scope, to: Scope): string {
+  const whereIs = (scope: Scope): string => {
+    const door = doorOf(c, scope)
+    return `${insideWords(scope)}${door ? `, the diagram inside ${nameShape(door)}` : ''}`
+  }
+  const inner = to.diagramId !== null ? to : from
+  const door = doorOf(c, inner)
+  const first = Object.values(inner.content.edges)[0]
+  const example = first
+    ? ` (a step like ${shown({ hop: { from: inner.content.nodes[first.source.nodeId]?.label || first.source.nodeId, to: inner.content.nodes[first.target.nodeId]?.label || first.target.nodeId, diagram: inner.diagramId ?? 'root' } })})`
+    : ''
+  return (
+    `"${field}": ${show(ends.from)} is ${whereIs(from)} and ${show(ends.to)} is ${whereIs(to)}. A connector joins two shapes of one diagram, so no step goes from one to the other. ` +
+    `A story goes inside with the step that arrives at ${door ? nameShape(door) : 'the shape the diagram is inside'}: the work then comes in at the first shape inside by itself. ` +
+    `The steps after it are hops between the shapes inside${example}, and the story comes out with a step that leaves ${door ? nameShape(door) : 'that shape'}.`
+  )
+}
+
+function lookUp<T>(c: Context, where: Places, field: string, look: LookUp<T>): { scope: Scope; value: T } {
+  const hint: Context['elsewhere'] = (other) => ` A shape like that exists in ${other.where}: to mean that one, write ${look.written(other)}.`
+  let first: string | undefined
+  // Every diagram it was looked for in, in that order, with what each refused it with.
+  const refusals: Array<{ scope: Scope; refused: string }> = []
+  for (const scope of where) {
+    const tried = asked(c, (quiet) => look.read(quiet, scope), hint)
+    if ('found' in tried) return { scope, value: tried.found }
+    if (tried.several) return c.fail(tried.refused)
+    first ??= tried.refused
+    refusals.push({ scope, refused: tried.refused })
+  }
+  const hits: Array<{ scope: Scope; value: T }> = []
+  for (const scope of allScopes(c.doc)) {
+    if (where.some((one) => one.diagramId === scope.diagramId)) continue
+    const tried = asked(c, (quiet) => look.read(quiet, scope), hint)
+    if ('found' in tried) hits.push({ scope, value: tried.found })
+    else refusals.push({ scope, refused: tried.refused })
+  }
+  if (hits.length === 1) {
+    look.found?.(hits[0].scope)
+    return hits[0]
+  }
+  if (hits.length > 1) {
+    return c.fail(
+      `"${field}" is in ${hits.length} diagrams of this document (${listed(hits.map((hit) => (hit.scope.diagramId === null ? 'the main diagram' : hit.scope.where)), 6)}), and nothing says which is meant. ` +
+        `Write it with its diagram: ${hits.slice(0, 3).map((hit) => look.written(hit.scope)).join(', or ')}.`,
+    )
+  }
+  // A hop written by its two shapes that is in no diagram. The first diagram tried knows one end of it at
+  // the most, and its hint ("to mean that one, write …") would show a way of writing that is refused in turn.
+  // So the sentence is made from where both ends are: the diagram that has both says what is there; two
+  // diagrams say that no connector joins them; one end that is nowhere is said where the other one is.
+  const { ends } = look
+  if (ends && typeof ends.from === 'string' && typeof ends.to === 'string') {
+    const names = { from: ends.from, to: ends.to }
+    const has = (scope: Scope, reference: string): boolean => matchShapes(scope.content, reference).length > 0
+    const both = refusals.find(({ scope }) => has(scope, names.from) && has(scope, names.to))
+    const from = refusals.find(({ scope }) => has(scope, names.from))
+    const to = refusals.find(({ scope }) => has(scope, names.to))
+    const there = both ?? (from && to ? undefined : (from ?? to))
+    if (!both && from && to) return c.fail(acrossDiagrams(c, field, names, from.scope, to.scope))
+    if (there && there !== refusals[0]) {
+      const said = both ? 'both shapes are' : `${show(there === from ? names.from : names.to)} is`
+      return c.fail(`"${field}": ${said} ${insideWords(there.scope)}, and there ${there.refused}${look.form ? ` ${look.form}` : ''}`)
+    }
+  }
+  const refused = first ?? `"${field}" is not in any diagram of this document.`
+  return c.fail(look.form && !refused.includes('to mean that one, write') ? `${refused} ${look.form}` : refused)
+}
+
+/**
+ * What a `setScenario` found in a diagram nobody named, said once the scenario is read:
+ * `Step 9 is inside "Inside CI pipeline" (g1).`, `Steps 9, 10 and 11 are inside "Inside CI pipeline" (g1).`
+ */
+class Inside {
+  private readonly steps = new Map<ID | null, { scope: Scope; numbers: number[] }>()
+  private readonly rest: string[] = []
+
+  /** A hop of step `number` (1 for the first). */
+  step(number: number, scope: Scope): void {
+    const entry = this.steps.get(scope.diagramId) ?? { scope, numbers: [] }
+    if (!entry.numbers.includes(number)) entry.numbers.push(number)
+    this.steps.set(scope.diagramId, entry)
+  }
+
+  /** Anything else: a start's shape, what a change is about, what a caption points at. */
+  other(field: string, reference: unknown, scope: Scope): void {
+    const line = `"${field}" ${show(reference)} is ${insideWords(scope)}.`
+    if (!this.rest.includes(line)) this.rest.push(line)
+  }
+
+  say(): string[] {
+    const lines: string[] = []
+    for (const { scope, numbers } of this.steps.values()) {
+      const list = numbers.length <= 12 ? numbers.join(', ').replace(/, (?=[^,]*$)/, ' and ') : `${numbers.slice(0, 12).join(', ')} and ${numbers.length - 12} more`
+      lines.push(numbers.length === 1 ? `Step ${list} is ${insideWords(scope)}.` : `Steps ${list} are ${insideWords(scope)}.`)
+    }
+    return [...lines, ...this.rest]
+  }
+}
+
+function nodeRef(scope: Scope, node: NodeItem): NodeRef {
+  return scope.diagramId === null ? { node: node.id } : { node: node.id, diagram: scope.diagramId }
+}
+
+function edgeRef(scope: Scope, edge: EdgeItem): EdgeRef {
+  return scope.diagramId === null ? { edge: edge.id } : { edge: edge.id, diagram: scope.diagramId }
+}
+
+/** A shape of a scenario: its id or label, or the stored form `{ node, diagram }`, looked for in `where` and then wherever it is. */
+function readNodeRef(c: Context, value: unknown, field: string, where: Places, inside: Inside): NodeRef {
+  let own: Scope | undefined
+  let reference = value
+  let at = field
+  if (isRecord(value)) {
+    const f = new Fields(value, c.fail, `${field}.`)
+    own = ownScope(c, f)
+    reference = f.peek('node')
+    at = `${field}.node`
+    f.finish()
+  }
+  const { scope, value: node } = lookUp(c, placesOf(own, ...where), at, {
+    read: (quiet, place) => resolveShape(quiet, place, reference, at),
+    written: (place) => shown({ node: reference, diagram: place.diagramId ?? 'root' }),
+    found: (place) => inside.other(at, reference, place),
+  })
+  return nodeRef(scope, node)
+}
+
+const ARROW = /^(.+?)\s*(?:->|=>|→)\s*(.+)$/
+
+const HOP_FORM = 'A hop is written "From -> To" (the two shapes by label or id), a connector\'s id or label, or { "from": …, "to": …, "diagram": … } for one inside a shape\'s own diagram.'
+
+/**
+ * One hop of a step: `"A -> B"`, a connector id or label, `{ from, to }`, `{ connector }` or the stored `{ edge }`.
+ * `bare`: the step was written as the hop's text alone, so a refusal shows the whole step as it must be written
+ * (`{ "hop": { "from": …, "to": …, "diagram": … } }`): the hop's own fields are not fields of a step.
+ */
+function readHop(c: Context, value: unknown, field: string, where: Places, found: (scope: Scope) => void, bare = false): StepHop {
+  let own: Scope | undefined
+  let read: (quiet: Context, place: Scope) => EdgeItem
+  let naming: Record<string, unknown>
+  let back: boolean | undefined
+  let label: string | undefined
+  let ends: LookUp<EdgeItem>['ends']
+  if (typeof value === 'string') {
+    const arrow = ARROW.exec(value.trim())
+    naming = arrow ? { from: arrow[1].trim(), to: arrow[2].trim() } : { connector: value }
+    if (arrow) ends = { from: arrow[1].trim(), to: arrow[2].trim() }
+    read = (quiet, place) => {
+      // A connector's own id or label first: a label may well hold an arrow.
+      const named = Object.hasOwn(place.content.edges, value) || Object.values(place.content.edges).some((e) => e.label.trim() !== '' && normal(e.label) === normal(value))
+      return arrow && !named ? resolveConnector(quiet, place, { from: arrow[1].trim(), to: arrow[2].trim() }, field) : resolveConnector(quiet, place, value, field)
+    }
+  } else if (isRecord(value)) {
+    const f = new Fields(value, c.fail, `${field}.`)
+    own = ownScope(c, f)
+    const forms = ['edge', 'connector', 'from'].filter((key) => f.wrote(key))
+    if (forms.length !== 1 || f.wrote('from') !== f.wrote('to')) {
+      c.fail(`"${field}" names its connector one way: "connector" (an id, a label or { "from", "to" }), or "from" and "to" (the shapes it joins), or "edge" (its id), not ${show(value)}.`)
+    }
+    if (f.wrote('edge')) {
+      const edge = f.peek('edge')
+      naming = { edge }
+      read = (quiet, place) => resolveConnector(quiet, place, edge, `${field}.edge`)
+    } else if (f.wrote('connector')) {
+      const connector = f.peek('connector')
+      naming = { connector }
+      read = (quiet, place) => resolveConnector(quiet, place, connector, `${field}.connector`)
+      if (isRecord(connector)) ends = { from: connector.from, to: connector.to }
+    } else {
+      const written = { from: f.peek('from'), to: f.peek('to') }
+      naming = written
+      ends = written
+      read = (quiet, place) => resolveConnector(quiet, place, written, field)
+    }
+    back = f.boolean('back')
+    label = f.text('label', { max: NAME_MAX, kept: 'line' })
+    f.finish()
+  } else {
+    return c.fail(`"${field}" must be a hop: "Ticket -> Coding agent", a connector id or label, or { "from": …, "to": … }, not ${show(value)}.`)
+  }
+  const { scope, value: edge } = lookUp(c, placesOf(own, ...where), field, {
+    read,
+    written: (place) => (bare ? shown({ hop: { ...naming, diagram: place.diagramId ?? 'root' } }) : shown({ ...naming, diagram: place.diagramId ?? 'root' })),
+    found,
+    form: HOP_FORM,
+    ends,
+  })
+  const hop: StepHop = edgeRef(scope, edge)
+  if (back) hop.back = true
+  if (label !== undefined && label.trim() !== '') hop.label = label
+  return hop
+}
+
+/** The camera of a step as a file keeps it: "whole", or a pose. Nothing writes one yet; a scenario that has one is taken back as it is. */
+function readShot(c: Context, f: Fields, field: string, key = 'shot'): ScenarioStep['shot'] | undefined {
+  const written = f.peek(key)
+  if (written === undefined || written === 'whole') return written
+  const form = `"${field}.${key}" must be "whole" or a camera: { "position": [x, y, z], "target": [x, y, z] } (two different points; y is up), with "projection" and "zoom" if they differ`
+  if (!isRecord(written)) return c.fail(`${form}, not ${show(written)}.`)
+  const pose = f.object(key)
+  if (!pose) return undefined
+  const position = readTriple(c, pose, 'position')
+  const target = readTriple(c, pose, 'target')
+  const projection = pose.oneOf('projection', PROJECTIONS)
+  const zoom = pose.number('zoom', 0.0001, WORLD)
+  pose.finish()
+  if (!position || !target || position.every((n, i) => n === target[i])) return c.fail(`${form}.`)
+  return { position, target, projection: projection ?? 'perspective', zoom: zoom ?? 1 }
+}
+
+/** `alone`: the list is ONE step of "addStep" or "setStep" (./steps.ts): how a refusal names its field, and its number in the story. */
+function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alone?: { field: string; number: number }): ScenarioStep[] {
+  if (!Array.isArray(value)) return c.fail(`"steps" must be a list of steps, like [{ "hop": "Ticket -> Coding agent", "say": "The ticket is picked up." }], not ${show(value)}.`)
+  if (value.length > MAX_STEPS) c.fail(`"steps" holds ${value.length} steps; a scenario takes ${MAX_STEPS} at most. Tell a longer story as several scenarios.`)
+  const taken = new Set<ID>()
+  const read = value.map((raw, index): { step: Omit<ScenarioStep, 'id'>; id?: ID } => {
+    const field = alone?.field ?? `steps[${index}]`
+    const told = (place: Scope): void => inside.step(alone?.number ?? index + 1, place)
+    if (typeof raw === 'string') return { step: { hops: [readHop(c, raw, field, [scope], told, true)], say: '' } }
+    if (!isRecord(raw)) return c.fail(`"${field}" must be a step: a hop as text ("Ticket -> Coding agent"), or { "hop": …, "say": … }, not ${show(raw)}.`)
+    const f = new Fields(raw, c.fail, `${field}.`)
+    // The diagram the step is in: where its hops, what its caption points at and what it shows are looked for first.
+    const where = placesOf(ownScope(c, f), scope)
+    const one = f.peek('hop')
+    const many = f.peek('hops')
+    if (one !== undefined && many !== undefined) c.fail(`"${field}" has both "hop" and "hops": give one connector as "hop", or several travelled at once (a split, a join) as "hops".`)
+    if (many !== undefined && !Array.isArray(many)) c.fail(`"${field}.hops" must be a list of hops, not ${show(many)}.`)
+    const written: unknown[] = one !== undefined ? [one] : ((many as unknown[] | undefined) ?? [])
+    if (written.length > MAX_HOPS) c.fail(`"${field}.hops" holds ${written.length} hops; a step takes ${MAX_HOPS} at most.`)
+    const hops = written.map((hop, i) => readHop(c, hop, one !== undefined ? `${field}.hop` : `${field}.hops[${i}]`, where, told))
+    const say = f.text('say', { max: SAY_MAX, kept: 'label' }) ?? ''
+    const title = f.text('title', { max: NAME_MAX, kept: 'line' })
+    const at = f.peek('at')
+    const notes = f.text('notes', { max: SAY_MAX, kept: 'label' })
+    const showing = f.peek('shows')
+    const shot = readShot(c, f, field)
+    const id = f.text('id')
+    f.finish()
+    if (hops.length === 0 && say.trim() === '') c.fail(`"${field}" has neither a hop nor anything to say: give "hop" (a connector the work travels), or "say" for a caption with nothing moving.`)
+    if (id !== undefined) {
+      if (!isUsableId(id)) c.fail(`"${field}.id" ${show(id)} cannot be used: an id starts with a letter and holds only letters, digits, "_", "-", "." and ":" (64 at most).`)
+      if (taken.has(id)) c.fail(`"${field}.id" ${show(id)} is the id of an earlier step of this scenario: step ids are unique within a scenario. Leave "id" out to get a fresh one.`)
+      taken.add(id)
+    }
+    const step: Omit<ScenarioStep, 'id'> = { hops, say }
+    if (title !== undefined && title.trim() !== '') step.title = title
+    if (at !== undefined) step.at = readNodeRef(c, at, `${field}.at`, where, inside)
+    if (notes !== undefined && notes.trim() !== '') step.notes = notes
+    if (showing !== undefined) {
+      if (!Array.isArray(showing)) return c.fail(`"${field}.shows" must be a list of the shapes that come onto the stage with this step (ids, or what is written on them), not ${show(showing)}.`)
+      if (showing.length > MAX_SHOWS) c.fail(`"${field}.shows" holds ${showing.length} shapes; a step brings ${MAX_SHOWS} onto the stage at most.`)
+      const shows: NodeRef[] = []
+      showing.forEach((reference, i) => {
+        const ref = readNodeRef(c, reference, `${field}.shows[${i}]`, where, inside)
+        if (!shows.some((one) => one.node === ref.node && one.diagram === ref.diagram)) shows.push(ref)
+      })
+      if (shows.length > 0) step.shows = shows
+    }
+    if (shot !== undefined) step.shot = shot
+    return { step, id }
+  })
+  let next = 1
+  return read.map(({ step, id }) => {
+    let own = id
+    while (own === undefined) {
+      const candidate = `st${next++}`
+      if (!taken.has(candidate)) own = candidate
+    }
+    taken.add(own)
+    return { id: own, ...step }
+  })
+}
+
+function readStarts(c: Context, value: unknown, scope: Scope, inside: Inside): ScenarioStart[] {
+  if (!Array.isArray(value)) return c.fail(`"starts" must be a list of the work to send, like [{ "at": "Ticket", "when": 0 }], not ${show(value)}.`)
+  if (value.length > MAX_STARTS) c.fail(`"starts" holds ${value.length} entries; a scenario takes ${MAX_STARTS} at most. Use "count" to send several pieces of work together, or "load": "stream".`)
+  return value.map((raw, index): ScenarioStart => {
+    const field = `starts[${index}]`
+    if (typeof raw === 'string') return { at: readNodeRef(c, raw, field, [scope], inside), when: 0 }
+    if (!isRecord(raw)) return c.fail(`"${field}" must be a shape (its id or label) or { "at": …, "when": …, "count": …, "kind": …, "label": … }, not ${show(raw)}.`)
+    const f = new Fields(raw, c.fail, `${field}.`)
+    const where = placesOf(ownScope(c, f), scope)
+    if (!f.wrote('at')) c.fail(`"${field}.at" is required: the shape the work enters at (its id or label).`)
+    const at = readNodeRef(c, f.peek('at'), `${field}.at`, where, inside)
+    const when = f.number('when', 0, YEAR) ?? 0
+    const count = f.integer('count', 1, MAX_WORK)
+    const kind = readKind(c, f, 'kind')
+    // What the piece of work is called, on one line: the name tag, the lists and the traces say it.
+    const label = f.text('label', { max: START_LABEL_MAX, kept: 'line' })?.replace(/\s+/g, ' ').trim()
+    f.finish()
+    const start: ScenarioStart = { at, when }
+    if (count !== undefined && count !== 1) start.count = count
+    if (kind !== undefined && kind !== '') start.kind = kind
+    if (label !== undefined && label !== '') start.label = label
+    return start
+  })
+}
+
+const CHANGE_EXAMPLE = '{ "shape": "Reviewer", "set": { "workers": 6 }, "say": "Six reviewers" }'
+
+/** One change: what it is about (a shape, a connector, every shape of a concept) and the run properties that are different. */
+function readChange(c: Context, raw: unknown, field: string, scope: Scope, inside: Inside): ScenarioChange {
+  if (!isRecord(raw)) return c.fail(`"${field}" must be a change like ${CHANGE_EXAMPLE}, not ${show(raw)}.`)
+  const f = new Fields(raw, c.fail, `${field}.`)
+  const own = ownScope(c, f)
+  const forms = ['shape', 'connector', 'concept', 'target'].filter((key) => f.wrote(key))
+  if (forms.length !== 1) c.fail(`"${field}" says what it changes one way: "shape" (an id or label), "connector" (an id, a label or { "from", "to" }) or "concept" (every shape of that concept), like ${CHANGE_EXAMPLE}.`)
+  const shapeAt = (reference: unknown, at: string, where: Places, key: string): NodeRef => {
+    const { scope: place, value: node } = lookUp(c, where, at, {
+      read: (quiet, each) => resolveShape(quiet, each, reference, at),
+      written: (each) => shown({ [key]: reference, diagram: each.diagramId ?? 'root' }).replace(/ }$/, ', "set": … }'),
+      found: (each) => inside.other(at, reference, each),
+    })
+    return nodeRef(place, node)
+  }
+  const connectorAt = (reference: unknown, at: string, where: Places, key: string): EdgeRef => {
+    const { scope: place, value: edge } = lookUp(c, where, at, {
+      read: (quiet, each) => resolveConnector(quiet, each, reference, at),
+      written: (each) => shown({ [key]: reference, diagram: each.diagramId ?? 'root' }).replace(/ }$/, ', "set": … }'),
+      found: (each) => inside.other(at, isRecord(reference) ? `${String(reference.from)} -> ${String(reference.to)}` : reference, each),
+    })
+    return edgeRef(place, edge)
+  }
+  let target: ScenarioChange['target']
+  if (f.wrote('target')) {
+    const written = f.object('target')
+    if (!written) return c.fail(`"${field}.target" must be { "node": … }, { "edge": … } or { "concept": … }.`)
+    const where = placesOf(ownScope(c, written), own, scope)
+    const kinds = ['node', 'edge', 'concept'].filter((key) => written.wrote(key))
+    if (kinds.length !== 1) c.fail(`"${field}.target" must be { "node": … }, { "edge": … } or { "concept": … }: exactly one of the three.`)
+    if (written.wrote('node')) target = shapeAt(written.peek('node'), `${field}.target.node`, where, 'shape')
+    else if (written.wrote('edge')) target = connectorAt(written.peek('edge'), `${field}.target.edge`, where, 'connector')
+    else target = { concept: findConcept(c.fail, written.requiredText('concept', 'a concept id from the catalogue')).id }
+    written.finish()
+  } else if (f.wrote('shape')) target = shapeAt(f.peek('shape'), `${field}.shape`, placesOf(own, scope), 'shape')
+  else if (f.wrote('connector')) target = connectorAt(f.peek('connector'), `${field}.connector`, placesOf(own, scope), 'connector')
+  else target = { concept: findConcept(c.fail, f.requiredText('concept', 'a concept id from the catalogue')).id }
+  const fields = f.object('set')
+  if (!fields) return c.fail(`"${field}.set" is required: the run properties that are different, like { "workers": 6 }.`)
+  const set = 'edge' in target ? readEdgeFactory(c, fields, false) : readNodeFactory(c, fields, false)
+  if (!set || Object.keys(set).length === 0) c.fail(`"${field}.set" changes nothing: give at least one run property, like { "workers": 6 }.`)
+  if ('edge' in target) {
+    // A share above 1 is a weight: held against what the connector is in the scenario (the role the change sets, else what it is on the drawing).
+    const content = target.diagram === undefined ? c.doc : c.doc.diagrams?.[target.diagram]
+    if (content && Object.hasOwn(content.edges, target.edge)) shareFits(c, content, content.edges[target.edge], set?.share, set?.role, fields.path('share'))
+  }
+  const from = f.number('from', 0, YEAR)
+  const until = f.number('until', 0, YEAR)
+  const say = f.text('say', { max: SAY_MAX, kept: 'label' })
+  f.finish()
+  if (from !== undefined && until !== undefined && until <= from) c.fail(`"${field}": "until" (${until}) must be later than "from" (${from}); both are seconds after the start of the run.`)
+  const change: ScenarioChange = { target, set: set as ScenarioChange['set'] }
+  if (from !== undefined) change.from = from
+  if (until !== undefined) change.until = until
+  if (say !== undefined && say.trim() !== '') change.say = say
+  return change
+}
+
+function readChanges(c: Context, value: unknown, scope: Scope, inside: Inside): ScenarioChange[] {
+  if (!Array.isArray(value)) return c.fail(`"changes" must be a list of what is different in this scenario, like [${CHANGE_EXAMPLE}], not ${show(value)}.`)
+  if (value.length > MAX_CHANGES) c.fail(`"changes" holds ${value.length} changes; a scenario takes ${MAX_CHANGES} at most.`)
+  return value.map((raw, index) => readChange(c, raw, `changes[${index}]`, scope, inside))
+}
+
+function readExpects(c: Context, value: unknown, scope: Scope, inside: Inside): ScenarioCheck[] {
+  const example = '{ "measure": "leadTime", "is": "under", "value": 3600, "say": "Done within the hour" }'
+  if (!Array.isArray(value)) return c.fail(`"expects" must be a list of what should be true at the end of a run, like [${example}], not ${show(value)}.`)
+  if (value.length > MAX_EXPECTS) c.fail(`"expects" holds ${value.length} checks; a scenario takes ${MAX_EXPECTS} at most.`)
+  return value.map((raw, index): ScenarioCheck => {
+    const field = `expects[${index}]`
+    if (!isRecord(raw)) return c.fail(`"${field}" must be a check like ${example}, not ${show(raw)}.`)
+    const f = new Fields(raw, c.fail, `${field}.`)
+    const where = placesOf(ownScope(c, f), scope)
+    const measure = f.oneOf('measure', MEASURE_IDS)
+    const is = f.oneOf('is', ['under', 'over'] as const)
+    const amount = f.number('value', 0, 1e12)
+    const at = f.peek('at')
+    const say = f.text('say', { max: SAY_MAX, kept: 'label' })
+    f.finish()
+    if (measure === undefined || is === undefined || amount === undefined) {
+      return c.fail(`"${field}" needs "measure", "is" ("under" or "over") and "value", like ${example}. Times are in seconds, money in dollars, a share is 0 to 1.`)
+    }
+    const check: ScenarioCheck = { measure, is, value: amount }
+    if (at !== undefined) check.at = readNodeRef(c, at, `${field}.at`, where, inside)
+    if (say !== undefined && say.trim() !== '') check.say = say
+    return check
+  })
+}
+
+/* ---- how much the scenarios of a document hold in all */
+
+/** A count as a sentence writes it: 200,000. */
+function counted(amount: number): string {
+  return amount.toLocaleString('en-US')
+}
+
+/** The hops of every step and the starts of every scenario, as the validator counts them before it reads a file (`checkFactoryTotals`). */
+function scenarioTotals(scenarios: readonly Scenario[]): { hops: number; starts: number } {
+  let hops = 0
+  let starts = 0
+  for (const scenario of scenarios) {
+    if (Array.isArray(scenario?.starts)) starts += scenario.starts.length
+    if (Array.isArray(scenario?.steps)) for (const step of scenario.steps) if (Array.isArray(step?.hops)) hops += step.hops.length
+  }
+  return { hops, starts }
+}
+
+/* ---- what-ifs */
+
+const WHAT_IF_EXAMPLE = '{ "name": "A second reviewer", "changes": [{ "shape": "Reviewer", "set": { "workers": 2 } }] }'
+
+/** What is in force where a ready-made change is put: the scenario as the operation leaves it, and the what-if as far as it is written. */
+interface InForceThere {
+  scenario: Scenario
+  whatIf: WhatIf | null
+}
+
+const IN_FORCE = 'A ready-made change is worked out from the numbers in force where it is put: the changes before it in its what-if, else the scenario\'s own "changes", else what is drawn.'
+
+/**
+ * The changes a ready-made change makes where it is put, from the number in force there (10.6, rule 7: the
+ * what-if's, else the scenario's own change, else what is drawn), as the card's "+" makes them in that scenario:
+ * "Twice the work" halves the gap a source has there and leaves alone one the scenario has stopped; "A second
+ * reviewer" is one more than the scenario has. `expand` of Simulate's pure half is the one that knows them.
+ * With `at`: a row for that shape, else the part of a row for the whole factory that is at it, else "Skip it"
+ * where the card offers it.
+ */
+function readyMade(preset: string, graph: FactoryGraph, at: NodeRef | undefined, there: InForceThere): ScenarioChange[] {
+  if (!at) return expand(preset, graph, [], there)
+  const here = (changes: readonly ScenarioChange[]): ScenarioChange[] => changes.filter(({ target }) => 'node' in target && target.node === at.node && target.diagram === at.diagram)
+  const forIt = here(expand(preset, graph, [at], there))
+  if (forIt.length > 0) return forIt
+  const whole = FACTORY_PRESETS.find((row) => row.id === preset) ?? FACTORY_PRESETS.find((row) => normal(row.name) === normal(preset))
+  const part = whole ? here(expand(whole.id, graph, [], there)) : []
+  if (part.length > 0 || normal(preset) !== 'skip it') return part
+  // "Skip it" at a shape no row is for (one worked by an agent): the same set whatever is in force (rule 9),
+  // so it is taken as the drawing gives it, unless every number of it is in force there already.
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+  return here(expandPreset(preset, graph, at.node)).filter((change) => Object.entries(change.set).some(([field, value]) => !same(inForce(graph, there.scenario, there.whatIf, at, field)?.value, value)))
+}
+
+/**
+ * A ready-made change, written out into the changes it makes where it is put (10.6), with the name it goes by.
+ * One that fits nothing on the drawing is refused with the reason its own row gives ("This diagram has no
+ * reviewer."), and with the ones that would have been taken. One that fits the drawing and changes nothing
+ * where it is put is taken, with `unfit` for the answer to say: nothing is written
+ * for it, since by the numbers in force there is nothing to change; only "Twice the work" where the scenario
+ * lists its work is written all the same, as it will hold once the scenario is a stream.
+ */
+function readPreset(
+  c: Context,
+  raw: Record<string, unknown>,
+  field: string,
+  scope: Scope,
+  graph: FactoryGraph,
+  inside: Inside,
+  there: InForceThere,
+): { changes: ScenarioChange[]; name: string; unfit?: string } {
+  const f = new Fields(raw, c.fail, `${field}.`)
+  const preset = f.requiredText('preset', 'the name of a ready-made change, like "A second reviewer"', { max: 80 }).replace(/\s+/g, ' ').trim()
+  const where = placesOf(ownScope(c, f), scope)
+  const reference = f.peek('at')
+  const at = reference === undefined ? undefined : readNodeRef(c, reference, `${field}.at`, where, inside)
+  f.finish()
+  // The row it is, for the name it goes by: one for the shape named, else one for the whole factory.
+  const row = offerOf(preset, graph, at ? [at] : [])
+  const name = row?.preset.name ?? preset
+  const changes = readyMade(preset, graph, at, there)
+  if (changes.length > 0) return { changes: structuredClone(changes), name }
+  const named = (offer: { preset: { id: string; name: string } }): boolean => offer.preset.id === preset || normal(offer.preset.name) === normal(preset)
+  if (expandPreset(preset, graph, at?.node).length > 0) {
+    // As drawn it would change something: it is the numbers in force where it is put that leave it nothing.
+    const why = (at ? offersFor(graph, [at], there).find(named)?.unfit : offerOf(preset, graph, [], there)?.unfit) ?? 'It would change nothing here.'
+    // No source sends in a scenario that only lists its work, so a change of what the sources send changes
+    // nothing there (10.6). It is written as it holds once the scenario is a stream.
+    const asStream = !at && there.scenario.load !== 'stream' ? readyMade(preset, graph, undefined, { ...there, scenario: { ...there.scenario, load: 'stream' } }) : []
+    if (asStream.length > 0) return { changes: structuredClone(asStream), name, unfit: `${why} In an operation that is "starts" with a larger "count", or "load": "stream".` }
+    return { changes: [], name, unfit: `${why} Nothing is written for it. ${IN_FORCE}` }
+  }
+
+  const said = `"${field}.preset" ${show(preset)}`
+  const others =
+    `Ready-made changes for the whole factory: ${PRESET_NAMES.map((name) => `"${name}"`).join(', ')}; for one shape, "Skip it" with "at": the shape to skip. ` +
+    `Or write the change out, like ${CHANGE_EXAMPLE}.`
+  if (!at) {
+    if (row?.unfit) return c.fail(`${said} changes nothing on this drawing: ${row.unfit} ${others}`)
+    if (row) return c.fail(`${said} gave no changes on this drawing. ${others}`)
+    if (normal(preset) === 'skip it') return c.fail(`${said} needs "at": the shape to skip, like { "preset": "Skip it", "at": "Reviewer" }. ${others}`)
+    return c.fail(`${said} is not a ready-made change. ${others}`)
+  }
+  // For one shape: the rows that are for it, so that the refusal says what would have been taken there.
+  const content = at.diagram === undefined ? c.doc : c.doc.diagrams?.[at.diagram]
+  const shape = content && Object.hasOwn(content.nodes, at.node) ? nameShape(content.nodes[at.node]) : show(reference)
+  const rows = offersFor(graph, [at])
+  const fitting = [...new Set(rows.filter((offer) => !offer.unfit).map((offer) => `"${offer.preset.name}"`))]
+  const forIt = fitting.length > 0 ? ` Ready-made changes for ${shape}: ${listed(fitting, 10)}.` : ` There is no ready-made change for ${shape}.`
+  const here = rows.find(named)
+  if (here?.unfit) return c.fail(`${said} changes nothing at ${shape}: ${here.unfit}${forIt} ${others}`)
+  if (row && !here) return c.fail(`${said} changes nothing at ${shape}: it is a change for the whole factory, and no part of it is at this shape.${forIt} ${others}`)
+  return c.fail(`${said} is not a ready-made change for ${shape}.${forIt} ${others}`)
+}
+
+/**
+ * The what-ifs of a scenario as an op wrote them: the whole list. One whose name stays keeps the id it had (so
+ * what a tab has on its stage is still there), one that brings an `id` keeps that, a new one gets a fresh id.
+ */
+function readWhatIfs(c: Context, value: unknown, scope: Scope, had: readonly WhatIf[], inside: Inside, asLeft: Scenario, moot: Array<{ field: string; name: string; unfit: string }>): WhatIf[] {
+  if (!Array.isArray(value)) return c.fail(`"whatIfs" must be a list of named sets of changes to try, like [${WHAT_IF_EXAMPLE}], not ${show(value)}.`)
+  if (value.length > MAX_WHAT_IFS) c.fail(`"whatIfs" holds ${value.length} what-ifs; a scenario takes ${MAX_WHAT_IFS} at most.`)
+  const there: WhatIfThere = { scope, inside, asLeft, moot }
+  const names: string[] = []
+  const ids = new Set<ID>()
+  const read = value.map((raw, index): { whatIf: WhatIf; id?: ID } => {
+    const field = `whatIfs[${index}]`
+    const one = readWhatIf(c, raw, field, there, {
+      named: (name) => {
+        const twin = names.findIndex((other) => normal(other) === normal(name))
+        if (twin >= 0) c.fail(`"${field}.name" ${show(name)} is also the name of whatIfs[${twin}]: the what-ifs of a scenario have different names, so that one can be named by its name.`)
+        names.push(name)
+      },
+    })
+    if (one.id !== undefined) {
+      if (ids.has(one.id)) c.fail(`"${field}.id" ${show(one.id)} is the id of an earlier what-if of this scenario. Leave "id" out to keep the id of the what-if of that name, or to get a fresh one.`)
+      ids.add(one.id)
+    }
+    const whatIf = createWhatIf({ name: one.name, changes: one.changes })
+    if (one.about !== undefined) whatIf.about = one.about
+    return { whatIf, id: one.id }
+  })
+  return read.map(({ whatIf, id }) => {
+    // The id it brought, else the id of the what-if that had this name, else a new one.
+    const before = id !== undefined ? had.find((one) => one.id === id) : had.find((one) => normal(one.name) === normal(whatIf.name) && !ids.has(one.id))
+    let own = id ?? before?.id
+    if (own === undefined) {
+      do own = c.ids.make('w')
+      while (ids.has(own))
+    }
+    ids.add(own)
+    c.ids.claim(own)
+    // The what-if it was keeps the thing to try that made it and who made it (`WhatIf.play` stays when a number
+    // of it is changed afterwards): a list given anew "with the ones it has" loses neither.
+    const kept: WhatIf = { ...whatIf, id: own }
+    if (before?.play !== undefined) kept.play = before.play
+    if (before?.by !== undefined) kept.by = before.by
+    return kept
+  })
+}
+
+/** Where a what-if is read: the diagram the operation is in, what it found in diagrams nobody named, the scenario as the operation leaves it, and what to say afterwards. */
+interface WhatIfThere {
+  scope: Scope
+  inside: Inside
+  asLeft: Scenario
+  moot: Array<{ field: string; name: string; unfit: string }>
+  /** The factory as the batch has drawn it so far, read once, and only when a ready-made change asks. */
+  graph?: FactoryGraph
+}
+
+/**
+ * One what-if as an operation wrote it, at `field` ("whatIfs[2]", "addWhatIf"): its name (a ready-made change
+ * brings one: 10.6, rule 5), why, the id it asks to keep, and its changes written out. `named`: called with the
+ * name as soon as it is read, for what the list checks of it. `play`: it may say the thing to try that made it,
+ * and goes by that thing's name when it has none of its own.
+ */
+function readWhatIf(
+  c: Context,
+  raw: unknown,
+  field: string,
+  there: WhatIfThere,
+  opts: { named?: (name: string) => void; play?: boolean } = {},
+): { name: string; about?: string; play?: string; id?: ID; changes: ScenarioChange[] } {
+  if (!isRecord(raw)) return c.fail(`"${field}" must be a what-if like ${WHAT_IF_EXAMPLE}, not ${show(raw)}.`)
+  const f = new Fields(raw, c.fail, `${field}.`)
+  const written = f.peek('changes')
+  if (!Array.isArray(written)) {
+    return c.fail(`"${field}.changes" is required: the list of changes to try (it may be empty), each a change like ${CHANGE_EXAMPLE} or a ready-made one like { "preset": "A second reviewer" }.`)
+  }
+  const changes: ScenarioChange[] = []
+  let brought: string | undefined
+  written.forEach((entry, i) => {
+    const at = `${field}.changes[${i}]`
+    if (isRecord(entry) && Object.hasOwn(entry, 'preset')) {
+      there.graph ??= factoryAsItStands(c.doc)
+      // From the numbers in force there (10.6, rule 7): the what-if's as far as it is written, else the scenario's own, else what is drawn.
+      const made = readPreset(c, entry, at, there.scope, there.graph, there.inside, { scenario: there.asLeft, whatIf: changes.length > 0 ? { id: '', name: '', changes } : null })
+      changes.push(...made.changes)
+      if (i === 0) brought = made.name
+      // It fits the drawing and changes nothing where it is put: said once the scenario has its name.
+      if (made.unfit !== undefined) there.moot.push({ field: at, name: made.name, unfit: made.unfit })
+    } else {
+      const change = readChange(c, entry, at, there.scope, there.inside)
+      // A what-if holds for the whole run (3.1): a moment written in it would be kept and never read.
+      if (change.from !== undefined || change.until !== undefined) c.warn(`"${at}": "from" and "until" are not read in a what-if, which holds for the whole run. For a change at a moment, use the scenario's own "changes".`)
+      changes.push(change)
+    }
+  })
+  if (changes.length > MAX_WHAT_IF_CHANGES) c.fail(`"${field}.changes" comes to ${changes.length} changes; a what-if takes ${MAX_WHAT_IF_CHANGES} at most.`)
+  // The thing to try that made it: an id as a file keeps one, also one this build's playbook does not have.
+  const play = opts.play ? f.text('play', { max: 80 }) : undefined
+  if (play !== undefined && !isUsableId(play)) c.fail(`"${field}.play" ${show(play)} cannot be used: it is the id of the thing to try that made the what-if, as the text of a run gives it (like "oneMore"). Leave it out for a what-if of your own.`)
+  const known = play === undefined ? undefined : PLAYS.find((one) => one.id === play)
+  // A ready-made what-if brings its name (10.6, rule 5); one made by a thing to try goes by that thing's name.
+  const name = (f.text('name', { max: WHAT_IF_NAME_MAX, kept: 'name' }) ?? known?.name ?? brought ?? '').replace(/\s+/g, ' ').trim()
+  if (name === '' || name.length > WHAT_IF_NAME_MAX) c.fail(`"${field}.name" is required: what the what-if is called, 1 to ${WHAT_IF_NAME_MAX} characters, like "A second reviewer".`)
+  opts.named?.(name)
+  const about = f.text('about', { max: SAY_MAX, kept: 'label' })
+  const id = f.text('id')
+  f.finish()
+  if (id !== undefined && !isUsableId(id)) c.fail(`"${field}.id" ${show(id)} cannot be used: an id starts with a letter and holds only letters, digits, "_", "-", "." and ":" (64 at most).`)
+  // A playbook that is there and does not have it: the what-if is kept as written, and the answer says where it will stand.
+  if (play !== undefined && !known && PLAYS.length > 0) {
+    c.warn(`"${field}.play" ${show(play)} is not a thing to try of this build's playbook${didYouMean(play, PLAYS.map((one) => one.id))}: the what-if is kept, and the tab Bottleneck lists it under "Other what-ifs".`)
+  }
+  const one: { name: string; about?: string; play?: string; id?: ID; changes: ScenarioChange[] } = { name, changes }
+  if (about !== undefined && about.trim() !== '') one.about = about
+  if (play !== undefined) one.play = play
+  if (id !== undefined) one.id = id
+  return one
+}
+
+/** What a what-if says of itself, beside its changes: the fields that stay the what-if's when it is written as one change. */
+const WHAT_IF_OWN = ['name', 'about', 'play', 'id'] as const
+
+const ADD_WHAT_IF_EXAMPLE = '{ "name": "A second reviewer", "play": "oneMore", "changes": [{ "shape": "Reviewer", "set": { "workers": 2 } }] }'
+
+/**
+ * "addWhatIf" as it was written (ai-factory-toc.md, T8.2): a what-if whole, or ONE change with what the what-if
+ * says of itself beside it, which is how the text of a run gives a thing to try
+ * (`{ "preset": "Works all hours", "at": "Reviewers", "play": "allHours" }`).
+ */
+function readAddWhatIf(c: Context, raw: unknown, there: WhatIfThere): { name: string; about?: string; play?: string; id?: ID; changes: ScenarioChange[] } {
+  if (!isRecord(raw)) return c.fail(`"addWhatIf" must be one what-if like ${ADD_WHAT_IF_EXAMPLE}, or one change with "play" beside it as the text of a run gives it, not ${show(raw)}.`)
+  let whole: Record<string, unknown> = raw
+  if (!Object.hasOwn(raw, 'changes') && ['preset', 'shape', 'connector', 'concept', 'target', 'set'].some((key) => Object.hasOwn(raw, key))) {
+    // One change: what is the what-if's own stays beside it, the rest is the change.
+    const change: Record<string, unknown> = {}
+    whole = {}
+    for (const [key, value] of Object.entries(raw)) {
+      if ((WHAT_IF_OWN as readonly string[]).includes(key)) whole[key] = value
+      else change[key] = value
+    }
+    whole.changes = [change]
+  }
+  return readWhatIf(c, whole, 'addWhatIf', there, { play: true })
+}
+
+/**
+ * Puts one what-if into a scenario and leaves its others alone (ai-factory-toc.md, T8.2). The one of that id,
+ * else the one of that name, is changed: its changes, and its why and the thing to try that made it where the
+ * operation says them; it keeps its id, its place in the list and who made it. Any other is added last, marked
+ * as made by an agent: an operation is what a program sends, and a person makes theirs in the app. A scenario
+ * that is full takes no more, in the words its whole list is refused in, and nothing of it is dropped.
+ */
+function addWhatIf(c: Context, scenario: Scenario, one: { name: string; about?: string; play?: string; id?: ID; changes: ScenarioChange[] }): void {
+  const list = Array.isArray(scenario.whatIfs) ? scenario.whatIfs : []
+  const was = one.id !== undefined ? list.find((each) => each.id === one.id) : list.find((each) => normal(each.name) === normal(one.name))
+  const twin = list.find((each) => each !== was && normal(each.name) === normal(one.name))
+  if (twin) {
+    c.fail(
+      `"addWhatIf.name" ${show(one.name)} is also the name of another what-if of ${nameScenario(scenario)} (${twin.id}): the what-ifs of a scenario have different names, so that one can be named by its name. ` +
+        'Leave "id" out to change the one of that name.',
+    )
+  }
+  if (was) {
+    // By its id it may be renamed; by its name it keeps the name as it is written in the scenario.
+    if (one.id !== undefined) was.name = one.name
+    was.changes = one.changes
+    if (one.about !== undefined) was.about = one.about
+    if (one.play !== undefined) was.play = one.play
+    return
+  }
+  if (list.length >= MAX_WHAT_IFS) {
+    c.fail(
+      `"addWhatIf" would bring ${nameScenario(scenario)} to ${list.length + 1} what-ifs; a scenario takes ${MAX_WHAT_IFS} at most. Nothing was added and nothing was dropped: say that it is full. ` +
+        `To change one it has, send "addWhatIf" with its name: ${listed(list.map((each) => quoted(each.name)), MAX_WHAT_IFS)}.`,
+    )
+  }
+  const id = one.id ?? c.ids.make('w')
+  c.ids.claim(id)
+  const whatIf: WhatIf = { ...createWhatIf({ name: one.name, changes: one.changes }), id }
+  if (one.about !== undefined) whatIf.about = one.about
+  if (one.play !== undefined) whatIf.play = one.play
+  whatIf.by = 'agent'
+  scenario.whatIfs = [...list, whatIf]
+}
+
+const setScenario: Handler = (c, f, scope) => {
+  const reference = f.requiredText('scenario', 'the id or the name of the scenario to make or to change', { max: NAME_MAX, kept: 'name' })
+  const name = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
+  const about = f.text('about', { max: SAY_MAX, kept: 'label' })
+  const load = f.oneOf('load', ['one', 'stream'] as const)
+
+  let found = findScenario(c, reference)
+  // Once a built-in scenario has been copied into the document (below), its id means the copy, as its name
+  // does: setting "builtin:day" a second time changes that one scenario, and does not ask for another of the
+  // same name.
+  if (found?.builtIn) {
+    const copy = findScenario(c, found.scenario.name)
+    if (copy && !copy.builtIn) found = copy
+  }
+  const inside = new Inside()
+  const starts = f.wrote('starts') ? readStarts(c, f.peek('starts') ?? [], scope, inside) : undefined
+  const steps = f.wrote('steps') ? readSteps(c, f.peek('steps') ?? [], scope, inside) : undefined
+  // One step added, changed or removed and one what-if taken away, as they were written (./steps.ts): carried out below, beside "addWhatIf".
+  const oneAtATime = readOneAtATime(f, c.fail)
+  const changes = f.wrote('changes') ? readChanges(c, f.peek('changes') ?? [], scope, inside) : undefined
+  const expects = f.wrote('expects') ? readExpects(c, f.peek('expects') ?? [], scope, inside) : undefined
+  const had = found && Array.isArray(found.scenario.whatIfs) ? found.scenario.whatIfs : []
+  // The scenario as this operation leaves it, as far as a ready-made change reads it: how its work arrives and
+  // its own changes, which are the numbers in force for its what-ifs (10.6, rule 7).
+  const kept = found && !found.builtIn && Array.isArray(found.scenario.changes) ? found.scenario.changes : []
+  const asLeft: Scenario = {
+    id: found?.scenario.id ?? '',
+    name: name ?? found?.scenario.name ?? reference,
+    about: '',
+    load: load ?? found?.scenario.load ?? 'one',
+    starts: [],
+    steps: [],
+    changes: changes ?? kept,
+    expects: [],
+    clock: { day: 0, hour: 9, lasts: 0, seed: 1 },
+  }
+  const moot: Array<{ field: string; name: string; unfit: string }> = []
+  const whatIfs = f.wrote('whatIfs') ? readWhatIfs(c, f.peek('whatIfs') ?? [], scope, had, inside, asLeft, moot) : undefined
+  // One what-if more, the scenario's others left alone (ai-factory-toc.md, T8.2); null is "not said".
+  const written = f.peek('addWhatIf')
+  const adding = written === undefined ? undefined : readAddWhatIf(c, written, { scope, inside, asLeft, moot })
+  if (adding && whatIfs) c.fail('"addWhatIf" adds one what-if and leaves the others as they are, and "whatIfs" gives the whole list anew: send one of the two.')
+  // ("addStep", "setStep", "removeSteps" and "removeWhatIf" are refused beside their whole lists in the same words, where they are carried out.)
+  const clock = f.object('clock')
+  const day = clock?.integer('day', 0, 6)
+  const hour = clock?.number('hour', 0, 24)
+  const lasts = clock?.number('lasts', 0, YEAR)
+  const seed = clock?.integer('seed', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
+  clock?.finish()
+  const index = f.integer('index', 0, MAX_SCENARIOS - 1)
+  f.finish()
+
+  const own = ownFactory(c).scenarios
+  let scenario: Scenario
+  const created = !found || found.builtIn
+  if (found && !found.builtIn) scenario = found.scenario
+  else {
+    if (own.length >= MAX_SCENARIOS) c.fail(`a document holds ${MAX_SCENARIOS} scenarios at most.`)
+    // A built-in scenario is not in the document: changing one makes a copy there, as in the app.
+    const from = found?.scenario
+    scenario = {
+      id: c.ids.make('s'),
+      name: from?.name ?? reference.replace(/\s+/g, ' ').trim(),
+      about: from?.about ?? '',
+      load: from?.load ?? 'one',
+      starts: [],
+      steps: [],
+      changes: [],
+      expects: [],
+      clock: from ? { ...from.clock } : { day: 0, hour: 9, lasts: 0, seed: 1 },
+    }
+    own.push(scenario)
+  }
+  // A step's words as they stood, by its id: a step this operation writes is warned of where its caption or title will be cut.
+  const wordsOf = (step: ScenarioStep): string => `${step.title ?? ''}\n${step.say}`
+  const wordsWere = new Map(scenario.steps.map((step) => [step.id, wordsOf(step)]))
+  if (name !== undefined) scenario.name = name
+  const clash = own.find((other) => other !== scenario && normal(other.name) === normal(scenario.name))
+  if (clash) c.fail(`a scenario named ${show(clash.name)} already exists (${clash.id}). Scenario names are unique, so that a scenario can be named by its name.`)
+  if (about !== undefined) scenario.about = about
+  if (load !== undefined) scenario.load = load
+  if (starts) scenario.starts = starts
+  if (steps) scenario.steps = steps
+  if (changes) scenario.changes = changes
+  if (expects) scenario.expects = expects
+  // A scenario that has no what-ifs has no list of them (`Scenario.whatIfs` is optional: 3.1).
+  if (whatIfs && whatIfs.length > 0) scenario.whatIfs = whatIfs
+  else if (whatIfs) delete scenario.whatIfs
+  const told =
+    oneAtATime &&
+    layOneAtATime(scenario, oneAtATime, { doc: c.doc, fail: c.fail, copied: found?.builtIn === true, whole: { steps: steps !== undefined, whatIfs: whatIfs !== undefined }, readStep: (raw, field, number) => readSteps(c, [raw], scope, inside, { field, number })[0] })
+  if (adding) addWhatIf(c, scenario, adding)
+  if (clock) {
+    const now = isRecord(scenario.clock) ? scenario.clock : { day: 0, hour: 9, lasts: 0, seed: 1 }
+    scenario.clock = { day: day ?? now.day, hour: hour ?? now.hour, lasts: lasts ?? now.lasts, seed: seed ?? now.seed }
+  }
+  if (index !== undefined) {
+    own.splice(own.indexOf(scenario), 1)
+    own.splice(Math.min(index, own.length), 0, scenario)
+  }
+  // A document past these two totals is refused when its file is read: an operation must not write one.
+  if (steps || starts || told) {
+    const all = scenarioTotals(own)
+    const mine = scenarioTotals([scenario])
+    if ((steps || told) && all.hops > MAX_HOPS_IN_ALL) {
+      c.fail(
+        `"${steps ? 'steps' : oneAtATime?.addStep !== undefined ? 'addStep' : 'setStep'}" would bring the scenarios of this document to ${counted(all.hops)} hops in all (${counted(mine.hops)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_HOPS_IN_ALL)} at most, ` +
+          'or its file could not be opened again. Tell the story in fewer hops, or remove a scenario first ({ "op": "removeScenario", "scenario": … }).',
+      )
+    }
+    if (starts && all.starts > MAX_STARTS_IN_ALL) {
+      c.fail(
+        `"starts" would bring the scenarios of this document to ${counted(all.starts)} starts in all (${counted(mine.starts)} of them in ${nameScenario(scenario)}); a document holds ${counted(MAX_STARTS_IN_ALL)} at most, ` +
+          'or its file could not be opened again. Send several pieces of work together with "count", or use "load": "stream"; or remove a scenario first.',
+      )
+    }
+  }
+  // The caption's rule is the stage's (src/factory/story/captionFit.ts): of the story as it stands now, for each step this operation wrote.
+  // The warning is the stage's own sentence, which quotes the last words that a picture shows as they are drawn: their marks are written out here.
+  for (const line of cutWarnings(scenario.steps, (step) => steps !== undefined || wordsWere.get(step.id) !== wordsOf(step))) c.warn(showLines(line))
+  c.scenariosSet.add(scenario.id)
+  // A ready-made change that fits the drawing and changes nothing in this scenario ("Twice the work" where the
+  // scenario only lists its work, or has stopped every source: 10.6): the answer says so in its row's own words.
+  for (const { field, name, unfit } of moot) c.warn(`"${field}": "${name}" changes nothing in ${nameScenario(scenario)}: ${unfit}`)
+  // What was found in a diagram nobody named was written down with its diagram: the answer says which.
+  for (const line of inside.say()) c.warn(line)
+  // Camera marks of a movie whose step this operation took away are kept and not played: the answer ends with that (./movies.ts).
+  const say = [told, steps || told ? marksOnGoneSteps(c.doc, scenario.id) : ''].filter((sentence) => sentence).join(' ')
+  return { op: 'setScenario', id: scenario.id, created, ...(say ? { say } : {}) }
+}
+
+const removeScenario: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'scenarios')
+  const reference = f.requiredText('scenario', 'the id or the name of the scenario to remove', { max: NAME_MAX })
+  f.finish()
+  const found = findScenario(c, reference)
+  const own = Array.isArray(c.doc.factory?.scenarios) ? c.doc.factory.scenarios : []
+  if (!found) {
+    return c.fail(
+      `"scenario" ${show(reference)} is not the id or the name of a scenario of this document.${didYouMean(reference, own.flatMap((scenario) => [scenario.name, scenario.id]))} ` +
+        (own.length > 0 ? `Scenarios: ${listed(own.map(nameScenario))}.` : 'It has no scenarios of its own: make one with { "op": "setScenario", "scenario": … }.'),
+    )
+  }
+  if (found.builtIn) return c.fail(`${nameScenario(found.scenario)} is a built-in scenario: every document has it and it is not part of the document, so there is nothing to remove.`)
+  own.splice(own.indexOf(found.scenario), 1)
+  c.scenariosSet.delete(found.scenario.id)
+  const say = moviesOfGoneScenario(c.doc, found.scenario.id)
+  return { op: 'removeScenario', id: found.scenario.id, ...(say ? { say } : {}) }
+}
+
+/** The shapes and connectors of the document that a list of changes names, by id: what writing a what-if into the drawing writes to. */
+function namedBy(c: Context, changes: readonly ScenarioChange[]): ID[] {
+  const ids: ID[] = []
+  const note = (id: ID): void => {
+    if (!ids.includes(id)) ids.push(id)
+  }
+  const contentOf = (diagram: ID | undefined): DiagramContent | undefined => (diagram === undefined ? c.doc : c.doc.diagrams?.[diagram])
+  for (const change of changes) {
+    const target = change?.target
+    if (!target || typeof target !== 'object') continue
+    if ('node' in target) {
+      if (Object.hasOwn(contentOf(target.diagram)?.nodes ?? {}, target.node)) note(target.node)
+    } else if ('edge' in target) {
+      if (Object.hasOwn(contentOf(target.diagram)?.edges ?? {}, target.edge)) note(target.edge)
+    } else {
+      for (const each of allScopes(c.doc)) for (const node of Object.values(each.content.nodes)) if (node.concept === target.concept) note(node.id)
+    }
+  }
+  return ids
+}
+
+const adoptWhatIf: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'scenarios and their what-ifs')
+  const reference = f.requiredText('scenario', 'the id or the name of the scenario the what-if is in', { max: NAME_MAX })
+  const named = f.requiredText('whatIf', 'the id or the name of the what-if to write into the drawing', { max: NAME_MAX })
+  f.finish()
+  const found = findScenario(c, reference)
+  const own = Array.isArray(c.doc.factory?.scenarios) ? c.doc.factory.scenarios : []
+  if (!found) {
+    return c.fail(
+      `"scenario" ${show(reference)} is not the id or the name of a scenario of this document.${didYouMean(reference, own.flatMap((scenario) => [scenario.name, scenario.id]))} ` +
+        (own.length > 0 ? `Scenarios: ${listed(own.map(nameScenario))}.` : 'It has no scenarios of its own: make one with { "op": "setScenario", "scenario": … }.'),
+    )
+  }
+  const { scenario } = found
+  const whatIfs = Array.isArray(scenario.whatIfs) ? scenario.whatIfs : []
+  const byId = whatIfs.find((one) => one.id === named)
+  const exact = whatIfs.filter((one) => one.name === named)
+  const typed = exact.length > 0 ? exact : whatIfs.filter((one) => normal(one.name) === normal(named))
+  // A what-if the app has renamed is still found by the name a script learned for it.
+  const byName = typed.length > 0 ? typed : whatIfs.filter((one) => normal(one.name) === normal(nameNow(named)))
+  if (!byId && byName.length > 1) c.fail(`"whatIf" ${show(named)} is ambiguous: ${byName.length} what-ifs of ${nameScenario(scenario)} have that name (${byName.map((one) => one.id).join(', ')}). Use the id.`)
+  const whatIf = byId ?? byName[0]
+  if (!whatIf) {
+    return c.fail(
+      `"whatIf" ${show(named)} is not the id or the name of a what-if of ${nameScenario(scenario)}.${didYouMean(named, whatIfs.flatMap((one) => [one.name, one.id]))} ` +
+        (whatIfs.length > 0
+          ? `Its what-ifs: ${listed(whatIfs.map((one) => `${quoted(one.name)} (${one.id})`))}.`
+          : `It has no what-ifs: add one with { "op": "setScenario", "scenario": ${showWhole(scenario.name)}, "addWhatIf": ${WHAT_IF_EXAMPLE} }.`),
+    )
+  }
+  const changes = Array.isArray(whatIf.changes) ? whatIf.changes : []
+  // What was written is said by the function that says it in the app's toast (10.6, rule 8; 15.3: a sentence
+  // is said by one function), of the drawing as it is before the changes are written into it. It is handed the
+  // shapes' names as an answer may say them.
+  const { nodes, edges, say } = adoptPatches({ ...whatIf, changes }, withNamesToSay(factoryAsItStands(c.doc)))
+  // Nothing in it, or nothing it names is in the diagram any more: nothing is written and it stays, as in the app.
+  if (nodes.length + edges.length === 0) return { op: 'adoptWhatIf', id: scenario.id, ids: [], say }
+  const ids = namedBy(c, changes)
+  // The one implementation of writing a what-if into the drawing (src/model/factory.ts), then the what-if goes, as in the app.
+  adoptChanges(c.doc, changes)
+  const left = whatIfs.filter((one) => one !== whatIf)
+  if (left.length > 0) scenario.whatIfs = left
+  else delete scenario.whatIfs
+  return { op: 'adoptWhatIf', id: scenario.id, ids, say }
+}
+
+const setWorkKind: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'kinds of work')
+  const id = f.requiredText('id', 'the id of the kind of work, such as "tax-form"', { max: 60 })
+  const name = f.text('name', { max: 60, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
+  const color = f.color('color', { names: PALETTE })
+  const glyph = f.text('glyph', { max: 80, empty: false })
+  f.finish()
+  if (!KIND_ID.test(id) || id in Object.prototype) c.fail(`"id" ${show(id)} cannot be the id of a kind of work: lower-case letters, digits and dashes, starting with a letter (40 at most), like "tax-form".`)
+  knownGlyph(c, f.path('glyph'), glyph)
+  const { kinds } = ownFactory(c)
+  const at = kinds.findIndex((kind) => kind.id === id)
+  // A kind of the document's with a built-in id replaces the built-in one: it starts from that one's name and look.
+  const base = at >= 0 ? kinds[at] : (WORK_KINDS.find((kind) => kind.id === id) ?? { id, name: id.replace(/-/g, ' '), color: '#8a94a6', glyph: 'square-check' })
+  const kind = { id, name: name ?? base.name, color: color ?? base.color, glyph: glyph ?? base.glyph }
+  if (at >= 0) kinds[at] = kind
+  else {
+    if (kinds.length >= MAX_KINDS) c.fail(`a document holds ${MAX_KINDS} kinds of work of its own at most.`)
+    kinds.push(kind)
+  }
+  return { op: 'setWorkKind', id, created: at < 0 }
+}
+
+const removeWorkKind: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'kinds of work')
+  const id = f.requiredText('id', 'the id of the kind of work to remove', { max: 60 })
+  f.finish()
+  const kinds = Array.isArray(c.doc.factory?.kinds) ? c.doc.factory.kinds : []
+  const at = kinds.findIndex((kind) => kind.id === id)
+  const builtIn = WORK_KINDS.some((kind) => kind.id === id)
+  if (at < 0) {
+    return c.fail(
+      builtIn
+        ? `"id" ${show(id)} is a built-in kind of work: every document has it, so there is nothing to remove.`
+        : `"id" ${show(id)} is not one of this document's own kinds of work.${didYouMean(id, kinds.map((kind) => kind.id))} ${kinds.length > 0 ? `Its own kinds: ${listed(kinds.map((kind) => kind.id))}.` : 'It has none of its own.'}`,
+    )
+  }
+  kinds.splice(at, 1)
+  // With a built-in kind of the same id behind it, what named the kind still names one: nothing else changes.
+  const ids: ID[] = []
+  if (!builtIn) {
+    // Nothing goes on naming a kind that is gone: what a connector carries and the only kind it takes (3.3:
+    // "only" is a known kind, else ''), what a shape makes, a start's kind, and the same three in the changes
+    // of every scenario and of each of its what-ifs.
+    for (const each of allScopes(c.doc)) {
+      for (const edge of Object.values(each.content.edges)) {
+        if (edge.factory?.carries !== id && edge.factory?.only !== id) continue
+        mergeFactory(edge, { ...(edge.factory.carries === id ? { carries: undefined } : {}), ...(edge.factory.only === id ? { only: undefined } : {}) })
+        ids.push(edge.id)
+      }
+      for (const node of Object.values(each.content.nodes)) {
+        if (node.factory?.makes !== id) continue
+        mergeFactory(node, { makes: undefined })
+        ids.push(node.id)
+      }
+    }
+    const without = (changes: ScenarioChange[]): ScenarioChange[] =>
+      changes.filter((change) => {
+        const set = change.set as Record<string, unknown>
+        for (const field of ['carries', 'only', 'makes']) if (set[field] === id) delete set[field]
+        return Object.keys(set).length > 0
+      })
+    for (const scenario of ownFactory(c).scenarios) {
+      for (const start of scenario.starts) if (start.kind === id) delete start.kind
+      scenario.changes = without(scenario.changes)
+      // A what-if left with no change stays in the list (10.6, rule 3).
+      if (Array.isArray(scenario.whatIfs)) for (const whatIf of scenario.whatIfs) if (Array.isArray(whatIf.changes)) whatIf.changes = without(whatIf.changes)
+    }
+  }
+  return { op: 'removeWorkKind', id, ids }
+}
+
+const setFactory: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'office hours and the mark of a drawing that is not meant to run')
+  const office = f.object('office')
+  const from = office?.number('from', 0, 24)
+  const to = office?.number('to', 0, 24)
+  const weekends = office?.boolean('weekends')
+  office?.finish()
+  const picture = f.boolean('picture')
+  f.finish()
+  const hours = office !== undefined && (from !== undefined || to !== undefined || weekends !== undefined)
+  if (!hours && picture === undefined) {
+    return c.fail(
+      '"office" or "picture" is required: "office" is when shapes whose hours are "office" work, like { "office": { "from": 9, "to": 17, "weekends": false } } (hours of the day, 0 to 24); "picture": true marks a drawing that is not meant to run as a factory, false takes the mark off.',
+    )
+  }
+  const own = ownFactory(c)
+  if (hours) {
+    const next = { from: from ?? own.office.from, to: to ?? own.office.to, weekends: weekends ?? own.office.weekends }
+    if (!(next.from < next.to)) c.fail(`"office" must open before it closes: "from" ${next.from} is not earlier than "to" ${next.to}. Hours are of one day, 0 to 24.`)
+    own.office = next
+  }
+  if (picture === undefined) return { op: 'setFactory' }
+  markNotMeantToRun(own, picture)
+  // What was done to the mark is said, with the hours where both were given: the answer's line is this sentence.
+  const marked = picture ? 'marked the drawing as not meant to run as a factory: the findings about running it rest and no load is worked out' : 'took the mark off: the drawing runs as a factory again'
+  return { op: 'setFactory', say: hours ? `set the office hours, and ${marked}` : marked }
+}
+
+/** What the operations on movies are handed (./movies.ts): the document, and what this file alone finds or makes. */
+function movieDoor(c: Context, scope: Scope): MovieDoor {
+  return {
+    doc: c.doc,
+    factory: () => ownFactory(c),
+    fail: c.fail,
+    newId: () => c.ids.make('m'),
+    scenario: (reference) => findScenario(c, reference)?.scenario,
+    pose: (f, field, key) => readShot(c, f, field, key),
+    shape: (reference, field) => resolveShape(c, scope, reference, field).id,
+  }
+}
+
+const setMovie: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'movies')
+  return { op: 'setMovie', ...setMovieBy(f, movieDoor(c, scope)) }
+}
+
+const removeMovie: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'movies')
+  return { op: 'removeMovie', ...removeMovieBy(f, movieDoor(c, scope)) }
+}
+
+/** What the operations on decisions are handed (./decisions.ts): the document, and the shape or the connector of the operation's diagram that a reference means. */
+function decisionDoor(c: Context, scope: Scope): DecisionDoor {
+  const inside = scope.diagramId === null ? {} : { diagram: scope.diagramId }
+  return {
+    doc: c.doc,
+    fail: c.fail,
+    about: (kind, reference, field) => {
+      const item = kind === 'shape' ? { ...inside, node: resolveShape(c, scope, reference, field).id } : { ...inside, edge: resolveConnector(c, scope, reference, field).id }
+      return { ...item, name: nameIn(scope.content, item) ?? '' }
+    },
+  }
+}
+
+const setDecision: Handler = (c, f, scope) => ({ op: 'setDecision', ...setDecisionBy(f, decisionDoor(c, scope)) })
+
+const removeDecision: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'decisions')
+  return { op: 'removeDecision', ...removeDecisionNamed(f, decisionDoor(c, scope)) }
+}
+
+const HANDLERS: Record<OpName, Handler> = {
+  addLayer,
+  updateLayer,
+  removeLayer,
+  mergeLayers,
+  addShape,
+  updateShape,
+  updateWhere,
+  removeShape,
+  moveToLayer,
+  connect,
+  updateConnector,
+  removeConnector,
+  setSettings,
+  rename,
+  createSubDiagram,
+  linkSubDiagram,
+  wrapShapes,
+  unwrapShape,
+  saveView,
+  removeView,
+  layout,
+  setScenario,
+  removeScenario,
+  setMovie,
+  removeMovie,
+  adoptWhatIf,
+  setWorkKind,
+  removeWorkKind,
+  setFactory,
+  setDecision,
+  removeDecision,
+}
+
+/* ------------------------------------------------------------------- apply */
+
+/** Removes sub-diagrams no shape points at any more (repeating: removing one can orphan what it pointed at). */
+function pruneSubDiagrams(doc: ArchDocument): SubDiagram[] {
+  const removed: SubDiagram[] = []
+  for (;;) {
+    const subs = Object.values(doc.diagrams ?? {})
+    const used = new Set<ID>()
+    for (const scope of [doc as DiagramContent, ...subs]) {
+      for (const node of Object.values(scope.nodes)) if (node.explodesTo) used.add(node.explodesTo)
+    }
+    const orphans = subs.filter((s) => !used.has(s.id))
+    if (orphans.length === 0) break
+    for (const orphan of orphans) {
+      delete (doc.diagrams as Record<ID, SubDiagram>)[orphan.id]
+      removed.push(orphan)
+    }
+  }
+  if (doc.diagrams && Object.keys(doc.diagrams).length === 0) delete doc.diagrams
+  return removed
+}
+
+/**
+ * What cannot happen in the scenarios a batch made or changed, on the drawing as the batch leaves it, in words:
+ * "Step 5 starts at Pull request, but the work is at CI then". Such a scenario is accepted (the drawing may be
+ * what changes next); the sentences come back among the warnings.
+ */
+function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): string[] {
+  const scenarios = (doc.factory?.scenarios ?? []).filter((scenario) => ids.has(scenario.id))
+  if (scenarios.length === 0) return []
+  const graph = readFactory(doc)
+  // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words.
+  const said = (scenario: Scenario, problem: ReturnType<typeof checkScenario>[number]): string => {
+    const step = problem.code === 'stepCannotHappen' && 'scenario' in problem.at ? problem.at.step : undefined
+    return (step === undefined ? null : callAloneWords(graph, scenario, scenario.steps.findIndex((one) => one.id === step))) ?? problem.say
+  }
+  return scenarios.flatMap((scenario) => checkScenario(graph, scenario).map((problem) => `Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`))
+}
+
+/**
+ * The scenarios a batch did not set and left with more steps that cannot happen than they had, each by its name
+ * with its count now. Removing or pointing elsewhere what a step takes answers "done" with no word of the story,
+ * and an agent that reads nothing back learns of it here alone. What a scenario the batch set cannot do is said
+ * by `scenarioWarnings`, step by step.
+ */
+function scenariosLeftBroken(given: ArchDocument, left: ArchDocument, set: ReadonlySet<ID>): string[] {
+  const now = stepsThatCannot(left)
+  if (![...now.values()].some((steps) => steps > 0)) return []
+  const had = stepsThatCannot(flattenToRoot(given))
+  return (left.factory?.scenarios ?? []).flatMap((scenario) => {
+    const steps = now.get(scenario?.id) ?? 0
+    return set.has(scenario?.id) || steps <= (had.get(scenario?.id) ?? 0) ? [] : [`Scenario ${quoted(scenario.name)}: ${steps} of its steps cannot happen now.`]
+  })
+}
+
+/** Every diagram of a document in its root-open form, the root first. */
+function everyStack(doc: ArchDocument): Stack[] {
+  return [doc, ...Object.values(doc.diagrams ?? {})]
+}
+
+/** How many things stand on each layer of every diagram: read before an operation is applied. */
+function thingsStanding(doc: ArchDocument): Map<Stack, Record<ID, number>> {
+  return new Map(everyStack(doc).map((diagram) => [diagram, thingsOnLayers(diagram.nodes)]))
+}
+
+/** The operations that take shapes out of one diagram into another and keep their ids (src/api/saidByEveryOperation.test.ts walks every operation's examples for them). */
+export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapShape'] satisfies OpName[]
+
+/**
+ * Where every shape and connector stands before an operation is applied, as a document that `followDecisions`
+ * reads beside the one that the operation leaves: the maps of each diagram are copied, their items are not.
+ */
+function whereThingsStand(doc: ArchDocument): ArchDocument {
+  const maps = <Diagram extends Pick<DiagramContent, 'nodes' | 'edges'>>(diagram: Diagram): Diagram => ({ ...diagram, nodes: { ...diagram.nodes }, edges: { ...diagram.edges } })
+  return { ...maps(doc), diagrams: Object.fromEntries(Object.entries(doc.diagrams ?? {}).map(([id, sub]) => [id, maps(sub)])) }
+}
+
+/**
+ * The layers an operation took the last thing off go right after it, as they do for a person (the owner's
+ * eighty-fourth message; model/layersLeft.ts says which), and the operation's own answer says so.
+ */
+function withoutLayersLeft(c: Context, stood: ReadonlyMap<Stack, Record<ID, number>>, result: OpResult): OpResult {
+  const said: string[] = []
+  for (const diagram of everyStack(c.doc)) {
+    const before = stood.get(diagram)
+    if (!before) continue
+    const left = layersLeftEmpty(before, diagram)
+    const gone = left.gone.map((layer) => layer.id)
+    dropEmptyLayers(diagram, gone)
+    // The sentence is the model's, which the app says too: here it is handed each layer's name as an answer may say it.
+    const toSay = (layer: Layer): Layer => ({ ...layer, name: insideCurly(layer.name) })
+    const sentence = leftEmptySentence({ ...left, gone: left.gone.map(toSay), locked: left.locked.map(toSay) })
+    if (sentence) said.push(sentence)
+  }
+  return said.length === 0 ? result : { ...result, say: [result.say, ...said].filter(Boolean).join(' ') }
+}
+
+/**
+ * Applies a batch of operations to a document and returns the new document. Pure: the document passed in is not
+ * changed, and nothing is applied when any op fails.
+ *
+ * A document with a sub-diagram open on the stage is first brought back to its root-open form
+ * (`flattenToRoot`), which is also the form of the result.
+ *
+ * `opts.interface` is the interface of the person the batch draws for ('factory' when absent): in AI factory
+ * `connect` gives a connector the look and the data flow of what it is read as; in Basic it does what it did
+ * before there was an AI factory (docs/design/ai-factory-spec.md, 12.1).
+ *
+ * @throws OpError naming the op (`ops[3] (connect): …`) when one cannot be applied
+ */
+export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptions = {}): ApplyResult {
+  if (!Array.isArray(ops)) throw new OpError(0, 'batch', `expected a list of operations like [{ "op": "addShape", … }], not ${show(ops)}.`)
+  if (ops.length > MAX_OPS) throw new OpError(0, 'batch', `${ops.length} operations is more than one batch may hold (${MAX_OPS}). Send them in several batches.`)
+  // Anything but 'basic' is AI factory, the app's default: an interface nobody knows draws as the app does.
+  const drawsFor = opts?.interface === 'basic' ? 'basic' : 'factory'
+
+  const start = flattenToRoot(doc)
+  const work = structuredClone(start)
+  const ids = new Ids(work)
+  const warnings: string[] = []
+  const results: OpResult[] = []
+  const placedForYou = new Set<ID>()
+  const scenariosSet = new Set<ID>()
+  const unexplained = new Map<ID, Explanation>()
+  const written = { explanations: 0 }
+
+  ops.forEach((raw, index) => {
+    const name = isRecord(raw) && typeof raw.op === 'string' ? raw.op : ''
+    const fail: Fail = (message) => {
+      throw new OpError(index, name || 'unknown', message)
+    }
+    if (!isRecord(raw)) fail(`an operation is an object like { "op": "addShape", … }, not ${show(raw)}.`)
+    if (!Object.hasOwn(HANDLERS, name)) {
+      // A text of more than a message says back is no slip of a name: it is not measured against the operations' names.
+      fail(`${name ? `there is no operation called ${show(name)}.${name.length > LONGEST_SHOWN ? '' : didYouMean(name, OP_NAMES)}` : 'the "op" field is missing.'} Operations: ${OP_NAMES.join(', ')}.`)
+    }
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, unexplained, written, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : ROADS)
+    f.peek('op')
+    const stood = thingsStanding(work)
+    const before = work.decisions && MOVES_BETWEEN_DIAGRAMS.includes(name) ? whereThingsStand(work) : undefined
+    results.push(withoutLayersLeft(c, stood, HANDLERS[name as OpName](c, f, scopeOf(c, f))))
+    // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
+    // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
+    if (before) work.decisions = followDecisions(before, work).decisions
+  })
+
+  for (const orphan of pruneSubDiagrams(work)) {
+    warnings.push(`Removed the sub-diagram ${show(orphan.name)} (${orphan.id}): no shape explodes into it any more.`)
+    // What a scenario said about that diagram goes with it.
+    if (work.factory && Array.isArray(work.factory.scenarios) && work.factory.scenarios.length > 0) {
+      work.factory = withoutRefs(work.factory, { nodes: new Set(Object.keys(orphan.nodes)), edges: new Set(Object.keys(orphan.edges)), diagram: orphan.id })
+    }
+  }
+  // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
+  letGoOfWays(work)
+  warnings.push(...scenarioWarnings(work, scenariosSet))
+  warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
+  // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
+  const left = withoutUnshown(work)
+  // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.
+  const explanations = Object.keys(left.explanations ?? {}).length
+  if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {
+    throw new OpError(0, 'batch', `this batch would leave the drawing with ${counted(explanations)} explanations, and a drawing holds ${counted(LIMITS.explanations)} at the most: the rest would be left out when its file is next read. ${SHARE_ONE_EXPLANATION}`)
+  }
+  // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
+  return { doc: followDecisions(start, left), results, warnings }
+}
+
+/**
+ * A new document built from a batch of operations.
+ *
+ * A new document starts with one empty layer, "Layer 1". When the ops add layers of their own and leave that
+ * first one empty and unrenamed, it is removed, so the diagram has exactly the layers that were asked for.
+ */
+export function createFromOps(name: string | undefined, ops: readonly unknown[], opts: ApplyOptions = {}): ApplyResult {
+  const blank = createDocument(name?.replace(/\s+/g, ' ').trim() || undefined)
+  const first = blank.layers[0]
+  first.id = 'l1'
+  blank.groundLayerId = first.id
+  const applied = applyOps(blank, ops, opts)
+  const { doc } = applied
+  const starter = doc.layers.find((l) => l.id === first.id)
+  const untouched = starter && starter.name === first.name && !Object.values(doc.nodes).some((n) => n.layerId === starter.id)
+  if (starter && untouched && doc.layers.length > 1) {
+    doc.layers.splice(doc.layers.indexOf(starter), 1)
+    if (doc.groundLayerId === starter.id) doc.groundLayerId = doc.layers[0].id
+  }
+  return applied
+}

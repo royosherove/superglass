@@ -1,0 +1,339 @@
+/*
+ * App shell layout. Regions:  top bar / tool rail / stage / side panels / status bar, and in the AI factory
+ * interface a strip under the top bar and a dock under the stage.
+ */
+
+.app {
+  /*
+   * The side column has one width whatever its tab shows (Design, Agent), so choosing a tab never moves the stage:
+   * the standard width, or the one the person gave it by dragging its edge (--side-w, set by App.tsx). A panel
+   * made wider leaves the stage --stage-keeps: the least on which the flow bar, centred, stays clear of the view
+   * controls at the right (its own 198px and their 278px on either side). Where the window has no room for
+   * that, the panel has its standard width.
+   */
+  --stage-keeps: 760px;
+  --side-col: min(var(--side-w, var(--panel-w)), max(var(--panel-w), 100vw - var(--rail-w) - var(--stage-keeps)));
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--side-col);
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--statusbar-h);
+  grid-template-areas:
+    'top top top'
+    'rail stage side'
+    'status status status';
+  height: 100%;
+  background: var(--bg-app);
+}
+
+/*
+ * The AI factory interface: one more row under the top bar (the strip: view tabs, scenario, the run) and one
+ * under the stage (the dock, as tall as its content: nothing when it is closed). Basic has neither.
+ */
+.app--factory {
+  --strip-h: 36px;
+  grid-template-rows: var(--topbar-h) var(--strip-h) minmax(0, 1fr) auto var(--statusbar-h);
+  grid-template-areas:
+    'top top top'
+    'strip strip strip'
+    'rail stage side'
+    'rail dock side'
+    'status status status';
+}
+
+.app__strip {
+  grid-area: strip;
+  min-width: 0;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.app__dock {
+  grid-area: dock;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-panel);
+}
+
+.app__top {
+  grid-area: top;
+  min-width: 0;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.app__rail {
+  grid-area: rail;
+  min-height: 0;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--line);
+}
+
+.app__stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The WebGL canvas fills the stage. */
+.app__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Text for assistive technology only (the stage's keyboard hint). */
+.app__hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* HTML that floats over the canvas (selection toolbar, view bar, flow bar, marquee, label editor). */
+.app__overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+}
+
+.app__overlay > * {
+  pointer-events: auto;
+}
+
+/*
+ * The eyes at the layers' name tags stand in the stage's LAST overlay, so that Tab comes to them after the bars
+ * and cards (scene/stage/sheets/eyeHost.ts), and UNDER every other one: a bar, a card or the legend that lies
+ * over an eye covers it and takes the click.
+ */
+.app__overlay[data-layer-eyes] {
+  z-index: var(--z-on-canvas);
+}
+
+.app__side {
+  grid-area: side;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--line);
+}
+
+/*
+ * The side panel's left edge, which is dragged to make the panel wider or narrower (SideEdge in App.tsx). It lies
+ * over the column's hairline and the first pixels of its padding, inside the column, so it takes nothing from
+ * the stage; a line in the accent colour shows while the pointer is on it, while it is dragged and when it has
+ * the keyboard.
+ */
+.app__side-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.app__side-edge::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.app__side-edge:hover::after,
+.app__side-edge:active::after,
+.app__side-edge:focus-visible::after {
+  opacity: 1;
+}
+
+/* The line is its focus mark too: the app's ring round a strip six pixels wide would be two more lines beside it. */
+.app__side-edge:focus-visible {
+  box-shadow: none;
+}
+
+/*
+ * In a window that has no room for a wider panel (the rail, what the stage keeps and the standard panel come to
+ * 1108px) there is nothing to drag: the edge is not offered.
+ */
+@media (max-width: 1108px) {
+  .app__side-edge {
+    display: none;
+  }
+}
+
+.app__status {
+  grid-area: status;
+  min-width: 0;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * Narrow windows (half a laptop screen, a tablet held upright, a page zoomed to 200%): the side panel takes no
+ * column from the stage, so the bars floating on the stage keep their room. App.tsx closes the panel, the chat
+ * with an agent included, when the window becomes this narrow; opened again, it floats over the right of the
+ * stage until it is closed, at the standard width (there is no room to drag it wider).
+ */
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr) 0;
+  }
+
+  /* Still placed in the (now empty) side column: it spans the stage's height and grows leftwards from the edge. */
+  .app__side {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(var(--panel-w), 100vw - var(--rail-w));
+    z-index: calc(var(--z-overlay) + 5);
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+/* Side panel hidden */
+.app--no-side {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) 0;
+}
+
+.app--no-side .app__side {
+  display: none;
+}
+
+/*
+ * The simple UI's tool line (src/ui/lean/ToolLine.tsx) stands above the foot line in the status bar's cell, and
+ * the cell is taller by it for as long as it stands. Written on the root, as the strip of open diagrams writes
+ * the top's height (src/ui/docTabs/docTabs.css), so that every part that keeps clear of the cell reads it: the
+ * grid's last row, the floating panels of the rail's sheet (AWS's door on the line's first button, where the
+ * simple UI has no rail; the rail's own where a place has its classic bars), the dock's greatest height. The
+ * class is laid only while the line has its place (src/App.tsx): never in the classic UI, and not while the
+ * interface is hidden.
+ */
+:root:has(.app--tool-line) {
+  --statusbar-h: calc(var(--footline-h) + var(--toolline-h));
+}
+
+/*
+ * The cell's two rows while the tool line has its place: the line's, and under it the foot line's. The class
+ * stands from the instant the simple UI is chosen; until the lines' folder has come the status bar is alone in
+ * the cell and stands in the second row, so the drawing has its height at once and does not move when they come.
+ */
+.app--tool-line .app__status {
+  display: grid;
+  grid-template: var(--toolline-h) minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.app--tool-line .app__status > :only-child {
+  grid-row: 2;
+}
+
+/*
+ * The simple UI does without the rail at the window's left (src/ui/chrome/leanStands.ts): its cell is not
+ * mounted and its column has no width. Written on the root, as the tool line's height is, so that every part
+ * that reads the rail's width inside a sum reads none: the grid's first column, the side panel's greatest width,
+ * the rail's floating panels. A length, not a bare 0: a sum takes no number without a unit.
+ */
+:root:has(.app--no-rail) {
+  --rail-w: 0px;
+}
+
+/*
+ * Distraction-free build (src/ui/modes/parts.ts): the top bar and the strip are gone and the stage has their
+ * rows; the rail, the dock's row and the status bar are where they were. The class is laid only while the
+ * interface is shown (src/App.tsx): hidden in the mode, the stage is alone by the rules below.
+ */
+.app--factory.app--build-only {
+  grid-template-rows: 0 0 minmax(0, 1fr) auto var(--statusbar-h);
+}
+
+.app--build-only .app__top {
+  display: none;
+}
+
+/* Stage only: no chrome at all (presenting, or a clean capture). */
+.app--stage-only {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  grid-template-rows: 0 minmax(0, 1fr) 0;
+}
+
+.app--factory.app--stage-only {
+  grid-template-rows: 0 0 minmax(0, 1fr) 0 0;
+}
+
+.app--stage-only .app__top,
+.app--stage-only .app__strip,
+.app--stage-only .app__dock,
+.app--stage-only .app__rail,
+.app--stage-only .app__side,
+.app--stage-only .app__status {
+  display: none;
+}
+
+.boundary-error {
+  display: grid;
+  place-content: center;
+  gap: var(--sp-2);
+  height: 100%;
+  padding: var(--sp-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.boundary-error strong {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.boundary-error button {
+  justify-self: center;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  cursor: pointer;
+}
+
+/*
+ * Covers the stage, and everything floating on it, while the graphics are gone (SceneCanvas.tsx): there is
+ * nothing to see, so nothing may be pressed or dragged there either.
+ */
+.app__stage-notice {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-overlay) + 1);
+  display: grid;
+  place-content: center;
+  padding: var(--sp-4);
+  background: var(--bg-app);
+}
+
+.app__stage-notice > * {
+  background: var(--bg-panel);
+}
+
+/* The curtain over the stage while a shape explodes into its diagram or a diagram collapses back. */
+.app__veil {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 190ms var(--ease);
+}
+
+.app__veil--down {
+  opacity: 1;
+}

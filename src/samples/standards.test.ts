@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest'
+import { CLASSIC_THEME, shapeThemes } from '../art/registry'
+import type { ArchDocument, NodeItem } from '../model/types'
+import { loadSample, SAMPLES } from './index'
+import { DRAWING_STANDARDS, drawingProblems, FACTORY_STANDARDS, factoryProblems } from './standards'
+import type { Standard } from './standards'
+import { registerTestThemes } from './testThemes'
+
+/**
+ * The standards made callable on any document are proven to BITE: every listed example meets them in every
+ * shape theme, and for each relation one small spoiled copy of an example answers that relation's sentence.
+ * Registered before anything is loaded, as in samples.test.ts: the lists of cases are worked out as the file is read.
+ */
+registerTestThemes()
+const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const EXAMPLES = SAMPLES.filter((sample) => !sample.testing).map((sample) => sample.id)
+
+const load = (id: string, theme: string = CLASSIC_THEME): ArchDocument => loadSample(id, theme) as ArchDocument
+
+describe.each(THEMES)('every listed example, in the %s theme', (theme) => {
+  it.each(EXAMPLES)('%s is drawn to the standard', (id) => {
+    expect(drawingProblems(load(id, theme))).toEqual([])
+  })
+
+  // A drawing with no scenario of its own is no factory: how it runs is asked of the ones that have one, as factory.test.ts does.
+  it.each(EXAMPLES.filter((id) => (load(id).factory?.scenarios ?? []).length > 0))('%s runs to the standard', (id) => {
+    expect(factoryProblems(load(id, theme))).toEqual([])
+  })
+})
+
+/* ------------------------------------------------------------------ each relation, on a spoiled copy */
+
+/** The example the copies are spoiled from: a line with ways back, a person with a name under them, a load. */
+const BASE = 'ticket-to-pull-request'
+
+const shape = (doc: ArchDocument, key: string): NodeItem => doc.nodes[`n_${key}`]
+const onto = (moved: NodeItem, other: NodeItem): void => {
+  moved.position = { ...other.position }
+}
+/** The office of a shape never opens: whatever comes to it waits for good. */
+const closed = (node: NodeItem): void => {
+  node.factory = { ...node.factory, hours: 'closed' }
+}
+
+/** For each standard by its name, what spoils a copy of the example so that the standard no longer holds. */
+const SPOILED: Readonly<Record<string, (doc: ArchDocument) => void>> = {
+  'its diagrams inside can be opened': (doc) => {
+    shape(doc, 'agent').explodesTo = 'g_nowhere'
+  },
+  'its ids are readable': (doc) => {
+    doc.nodes.ci_again = { ...shape(doc, 'ci'), id: 'ci_again', position: { x: 2000, z: 2000 } }
+  },
+  'every id is used once': (doc) => {
+    doc.views[0].id = doc.layers[0].id
+  },
+  'its shapes and bends are on the grid': (doc) => {
+    shape(doc, 'ci').position.x += 5
+  },
+  'it is centred within a tenth of its size': (doc) => {
+    for (const node of Object.values(doc.nodes)) node.position.x += 2000
+  },
+  'no shapes overlap on a layer': (doc) => onto(shape(doc, 'ci'), shape(doc, 'pull_request')),
+  'no shapes overlap across layers': (doc) => onto(shape(doc, 'reviewer'), shape(doc, 'ci')),
+  'every shape is named': (doc) => {
+    shape(doc, 'ci').label = ''
+  },
+  'every connector says both its sides': (doc) => {
+    doc.edges.e_new_ticket_to_agent.source.side = 'auto'
+  },
+  'every bend is written': (doc) => {
+    doc.edges.e_ci_to_agent.waypoints = []
+  },
+  'connectors are clear of shapes': (doc) => {
+    const [a, b] = [shape(doc, 'pull_request').position, shape(doc, 'ci').position]
+    shape(doc, 'checkpoint').position = { ...a, x: (a.x + b.x) / 2 }
+  },
+  'connectors are clear of names': (doc) => {
+    // Into the south side of a person, where their name hangs.
+    doc.edges.e_reviewer_agent_to_reviewer.target.side = 's'
+    doc.edges.e_reviewer_agent_to_reviewer.waypoints = []
+  },
+  'it opens from a saved copy with no repair': (doc) => {
+    shape(doc, 'ci').size.width = -10
+  },
+  'every shape is a concept of the catalogue': (doc) => {
+    delete shape(doc, 'ci').concept
+  },
+  'there is nothing to fix': (doc) => {
+    // What the agent gives up on has no way on.
+    delete doc.edges.e_agent_to_reviewer
+  },
+  'each scenario can happen': (doc) => {
+    // A step that cannot happen: the story opens on the last connector of the line.
+    if (doc.factory) doc.factory.scenarios[0].steps[0].hops[0].edge = 'e_reviewer_to_main'
+  },
+  'there is nothing to fix with each scenario in hand': (doc) => {
+    if (doc.factory) doc.factory.scenarios[0].steps[0].hops[0].edge = 'e_reviewer_to_main'
+  },
+  'each lead finishes': (doc) => closed(shape(doc, 'reviewer')),
+  'each lead travels every told hop in order': (doc) => {
+    // The story tells the way back of a red run after the merge: the lead never travels it.
+    const steps = doc.factory?.scenarios[0].steps
+    steps?.push({ id: 's_ticket_extra', hops: [{ edge: 'e_ci_to_agent' }], say: 'It goes back.' })
+  },
+  'each load ends with nothing gone wrong': (doc) => closed(shape(doc, 'new_ticket')),
+  'the built-in scenario plays': (doc) => closed(shape(doc, 'reviewer')),
+}
+
+/**
+ * The one relation no document can spoil today: the router draws through every bend point it is given, however
+ * the bend lies (tried: a curved and a straight connector, a held south side, a far bend, a bend inside the
+ * shape it leaves). The check it asks is proven on a route of the test's own in quality.test.ts ("missedBends").
+ */
+const NO_DOCUMENT_SPOILS = ['the router goes through every bend']
+
+const ALL: readonly Standard[] = [...DRAWING_STANDARDS, ...FACTORY_STANDARDS]
+
+describe('each standard', () => {
+  it('has one spoiled copy, and the table names no standard that is gone', () => {
+    expect([...Object.keys(SPOILED), ...NO_DOCUMENT_SPOILS].sort()).toEqual(ALL.map((standard) => standard.name).sort())
+  })
+
+  it.each(Object.keys(SPOILED))('"%s" holds of the example and says so of its spoiled copy', (name) => {
+    const standard = ALL.find((one) => one.name === name) as Standard
+    const doc = load(BASE)
+    expect(standard.problems(doc)).toEqual([])
+    SPOILED[name](doc)
+    expect(standard.problems(doc).length).toBeGreaterThan(0)
+  })
+})

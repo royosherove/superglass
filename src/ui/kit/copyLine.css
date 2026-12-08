@@ -1,0 +1,24 @@
+/* CopyLine: a line to copy and its button. The line wraps and is never cut: a room reads all of it. */
+.k-copyline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  max-width: 100%;
+  padding: 1px 1px 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.k-copyline__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 0;
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}

@@ -1,0 +1,99 @@
+import { lastOf } from '../drop/words.ts'
+import { fileEndsRead, fileEndWritten } from '../model/fileEnds.ts'
+
+/** The ending that a newly saved diagram's file gets. Compound, so the file still opens as JSON everywhere. */
+export const FILE_EXTENSION = fileEndWritten('drawing')
+
+/**
+ * What a browser or a file manager writes before the last ending of a second copy of a file: " (1)", " copy",
+ * " copy 2", " - Copy", " 2", "-1". Each mark is read ONE way (the number of " copy 2" is the mark " 2" behind
+ * the mark " copy"), so a name that repeats a mark many times is read in one pass, also where it ends as no
+ * diagram's name does.
+ */
+const COPY_MARK = String.raw`(?: \(\d+\)| copy| - copy| \d+|-\d+)`
+
+/** A text as a pattern reads it to the letter. */
+const literally = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+
+/** The end of a name under one ending of a saved diagram: the two halves of the ending, with the marks of a copy between them where it is a second copy. */
+function endOfName(ending: string): RegExp {
+  const last = ending.lastIndexOf('.')
+  return new RegExp(`${literally(ending.slice(0, last))}${COPY_MARK}*${literally(ending.slice(last))}$`, 'i')
+}
+
+/** Every ending under which a saved diagram is read, today's first, each with the end of a name that has it. */
+const DIAGRAM_NAMES = fileEndsRead('drawing').map((ending) => ({ ending, end: endOfName(ending) }))
+
+/**
+ * The ending of a saved diagram's name as the declaration spells it, whatever the name's capitals and also
+ * where the name is a second copy's; nothing for any other name.
+ */
+export function diagramEnding(name: string): string | undefined {
+  const last = lastOf(name)
+  return DIAGRAM_NAMES.find(({ end }) => end.test(last))?.ending
+}
+
+/**
+ * Whether a file's name is a saved diagram's, whatever its capitals, or the name that a second copy of one is
+ * given: it is a diagram by its own word, and a broken one is the opener's to say. The drop asks it, and the
+ * opener's advice for a file that is none.
+ */
+export const namedAsDiagram = (name: string): boolean => diagramEnding(name) !== undefined
+
+/** Longest name before the extension, in characters: comfortably inside every file system's limit. */
+const MAX_BASE_LENGTH = 80
+
+/**
+ * Characters that cannot be part of a file name on Windows, macOS or Linux; control characters; and the
+ * invisible direction overrides that can make a name read as something it is not.
+ */
+// oxlint-disable-next-line no-control-regex -- control characters are part of what a file name must not contain
+const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g
+
+/** Names Windows keeps for devices, with or without an extension. */
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
+
+/**
+ * A name made safe for any file system, without an extension; `fallback` when nothing of it is left.
+ * `extension` is what is taken off the end first: the extension the name will be given, in the forms it may
+ * already end with.
+ */
+function baseName(name: string, fallback: string, extension: RegExp): string {
+  let base = name
+    .normalize('NFC')
+    // Something named after the file it was opened from must not grow a second extension.
+    .replace(extension, '')
+    .replace(FORBIDDEN, ' ')
+    .replace(/\s+/g, ' ')
+  // By code point, so a character outside the basic plane is never cut in half.
+  base = Array.from(base).slice(0, MAX_BASE_LENGTH).join('')
+  // Windows drops trailing dots and spaces; a leading dot hides the file on macOS and Linux.
+  base = base.replace(/^[. ]+|[. ]+$/g, '')
+  if (base === '') base = fallback
+  if (RESERVED.test(base)) base = `${base} ${fallback.split(' ').pop()}`
+  return base
+}
+
+/** What a diagram's name may end with already: either ending of a saved diagram, else `.json`, each in any capitals. */
+const ENDING_IN_NAME = new RegExp(`(?:${[...fileEndsRead('drawing'), '.json'].map(literally).join('|')})$`, 'i')
+
+/**
+ * The file name a diagram is saved under: its own name made safe for any file system, plus the extension.
+ * "Payments: v2/draft" becomes "Payments v2 draft.arch3d.json". The extension is the one of the file that the
+ * diagram is known to live in, so that one file is kept for a diagram whatever ending that file has, and the
+ * ending of a newly saved diagram where it lives in no file or in one whose name is no saved diagram's.
+ *
+ * @param livesIn the name of the file that the diagram is known to live in
+ */
+export function fileNameFor(diagramName: string, livesIn: string | null = null): string {
+  const ending = (livesIn === null ? undefined : diagramEnding(livesIn)) ?? FILE_EXTENSION
+  return baseName(diagramName, 'Untitled diagram', ENDING_IN_NAME) + ending
+}
+
+/** The extension of a run saved to a file of its own. Compound, like a diagram's, so it still opens as JSON. */
+export const RUN_FILE_EXTENSION = '.arch3d-run.json'
+
+/** The file name a run is saved under: the name of the scenario it ran, made safe, plus the extension. */
+export function runFileNameFor(scenarioName: string): string {
+  return baseName(scenarioName, 'Untitled run', /(\.arch3d-run)?\.json$/i) + RUN_FILE_EXTENSION
+}

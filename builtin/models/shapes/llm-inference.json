@@ -1,0 +1,11 @@
+{
+  "name": "LLM inference",
+  "hint": "Hosted model calls, such as AWS Bedrock or OpenRouter",
+  "group": "Models",
+  "kind": "roundedBox",
+  "style": { "fill": "#a66bff" },
+  "size": { "height": 40 },
+  "sim": { "delay": 0.6 },
+  "words": "completion chat tokens",
+  "order": 950
+}

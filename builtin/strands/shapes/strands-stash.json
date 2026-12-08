@@ -1,0 +1,9 @@
+{
+  "name": "Strands Stash",
+  "hint": "Memory, knowledge bases and tools mounted as files that an agent reads when it needs them",
+  "group": "Context",
+  "kind": "note",
+  "style": { "fill": "#b9f0e4", "bold": true },
+  "size": { "width": 130, "depth": 130 },
+  "order": 1140
+}

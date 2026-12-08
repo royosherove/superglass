@@ -1,0 +1,36 @@
+/*
+ * The Build view's card on the stage: the invitation of an empty diagram (docs/design/ai-factory-spec.md, 8.7).
+ * Tokens only. The card's surface, its padding and its place are the shell's (`.factory-card`), which draws
+ * no frame while the card renders nothing. Build has no other card: the lens and its legend are the shell's.
+ */
+
+/* As wide as the shell lets a card be (360 px with its frame), so that the two buttons stand in one row. */
+.build-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 332px;
+  max-width: 100%;
+  padding: var(--sp-1) 0;
+}
+
+.build-start__title {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.build-start__hint {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.build-start__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0;
+}

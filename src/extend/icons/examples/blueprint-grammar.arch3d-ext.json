@@ -1,0 +1,27 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-blueprint-grammar",
+  "kind": "icons",
+  "contract": 1,
+  "name": "Blueprint grammar",
+  "about": "White lines on blue, every concept from a grammar.",
+  "content": {
+    "grammar": {
+      "paper": "#0b3d91",
+      "ink": "#ffffff",
+      "pen": 2,
+      "dash": true,
+      "corner": 4,
+      "frames": {
+        "Agents": "hexagon",
+        "People": "person",
+        "Context": "cylinder",
+        "Access and safety": "shield",
+        "Work and code": "tab",
+        "else": "square"
+      },
+      "sign": "glyph"
+    }
+  }
+}

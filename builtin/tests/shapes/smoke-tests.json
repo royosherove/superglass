@@ -1,0 +1,10 @@
+{
+  "name": "Smoke tests",
+  "hint": "A quick check that a deployment is alive",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#d7f7c2" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.2 },
+  "order": 1650
+}

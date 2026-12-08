@@ -1,0 +1,9 @@
+{
+  "name": "Developer",
+  "hint": "Someone who writes and reviews code",
+  "group": "People",
+  "kind": "person",
+  "style": { "fill": "#3d6dff", "fontSize": 13, "bold": false },
+  "words": "engineer programmer coder dev",
+  "order": 250
+}

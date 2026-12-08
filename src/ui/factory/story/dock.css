@@ -1,0 +1,696 @@
+/*
+ * The Story view's dock (the storyboard) and its card on the stage (docs/design/ai-factory-story.md, 3.6 and
+ * 3.7). Tokens only. The colours that are data come in as custom properties set by the components: `--band` (a
+ * layer's), `--kind` and `--kind-ink` (a kind of work's tile and what is drawn on it), `--tone` (an outcome's).
+ */
+
+/* ------------------------------------------------------------- the storyboard */
+
+/*
+ * As tall as the dock leaves it. A container, so that a card can go by the dock's height as it is on screen
+ * (also in the middle of a drag of its edge): number and title only in a low dock, the caption in a tall one.
+ */
+.story-dock {
+  container: story-dock / size;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The row that scrolls sideways: the band and the cards under it travel together. */
+.story-dock__scroll {
+  display: flex;
+  flex: 1 1 0;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 5px 6px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+
+.story-dock__list {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  min-height: 0;
+}
+
+/* The cards of a run that is being worked out again stay, stepped back, until the new ones are there. */
+.story-dock[data-status='working'] .story-dock__list {
+  opacity: 0.55;
+}
+
+/* A chapter: the steps that arrive on one layer, or inside one shape, under their piece of the band. */
+.story-chapter {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.story-chapter__cards {
+  display: flex;
+  flex: 1 1 0;
+  gap: 6px;
+  min-height: 0;
+}
+
+/* The band: the chapter's name, then its colour for as far as the chapter goes. */
+.story-band {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 18px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/*
+ * The name stays at the left edge of the dock for as long as any of its chapter is in view. It then lies over
+ * its own bar: it has the dock's ground under it, and to its left as far as the gap between two pieces goes.
+ */
+.story-band__label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding-right: 2px;
+  background: var(--bg-panel);
+  box-shadow: -6px 0 0 var(--bg-panel);
+}
+
+/*
+ * The layer's colour, beside its name: there on every chapter, also over one card, where the name leaves the
+ * bar a few pixels or none. The name keeps the text's colour: a layer may be any colour, and its name must read
+ * in both themes.
+ */
+.story-band__swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--band, var(--line-strong));
+}
+
+.story-band__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-band__bar {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--band, var(--line-strong));
+  opacity: 0.7;
+}
+
+.story-band--inside {
+  --band: var(--accent);
+  color: var(--accent);
+}
+
+/* A card: one step. Everything on it is one line of words or less, so that 400 of them read as a strip. */
+.story-card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 132px;
+  max-height: 172px;
+  padding: 4px var(--sp-2) 4px 10px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  cursor: pointer;
+  user-select: none;
+  /* A story of hundreds of steps lays out and paints the cards in view, and no others. */
+  content-visibility: auto;
+  contain-intrinsic-size: 132px 80px;
+}
+
+.story-card:hover {
+  border-color: var(--line-control);
+  background: var(--bg-hover);
+}
+
+
+/* The tone of the outcome the step leaves on, down its left edge. */
+.story-card[data-tone]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--tone);
+}
+
+/* The step on the stage: a heavy border, and the accent under it. */
+.story-card.is-lit {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+  background: var(--bg-active);
+}
+
+/*
+ * The keyboard is in the list, and the card on the stage is the one it acts on: the ring goes round that card.
+ * On any focus, not only one the browser takes for the keyboard's: a press never brings the focus here.
+ */
+.story-dock__list:focus {
+  outline: none;
+}
+
+.story-dock__list:focus .story-card.is-lit {
+  box-shadow:
+    inset 0 0 0 1px var(--text),
+    var(--focus-ring);
+}
+
+.story-card.is-lit::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+}
+
+/* A step that cannot happen. */
+.story-card.is-impossible {
+  border-style: dashed;
+  border-color: var(--line-control);
+}
+
+.story-card.is-impossible.is-lit {
+  border-color: var(--text);
+}
+
+.story-card__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+}
+
+.story-card__flag {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  color: var(--danger);
+}
+
+/* A stop that tells several steps together: how many more than its first, beside the number. */
+.story-card__more {
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.story-card__title,
+.story-card__say {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+}
+
+.story-card__title {
+  font-weight: 600;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.story-card__say {
+  color: var(--text-muted);
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.story-card__chips {
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.story-chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.story-chip--lap {
+  flex: none;
+}
+
+.story-chip__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone, var(--text-faint));
+}
+
+.story-chip__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-card__when {
+  flex: none;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  margin-top: auto;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.story-card:hover .story-card__when,
+.story-card.is-lit .story-card__when {
+  color: var(--text-muted);
+}
+
+/* A low dock: number and title only. From the standard height: the chips and when. A tall one: the caption too. */
+.story-card__say,
+.story-card__chips,
+.story-card__when {
+  display: none;
+}
+
+@container story-dock (min-height: 130px) {
+  .story-card__chips,
+  .story-card__when {
+    display: flex;
+  }
+}
+
+@container story-dock (min-height: 199px) {
+  .story-card__say {
+    display: -webkit-box;
+  }
+}
+
+/* Before the first step: the story's name, narrow. */
+.story-card--title {
+  width: 88px;
+  padding-left: var(--sp-2);
+  contain-intrinsic-size: 88px 80px;
+}
+
+.story-card--title .story-card__title {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+@container story-dock (min-height: 130px) {
+  .story-card--title .story-card__title {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+}
+
+/* After the last step: the dashed cell that adds one, or keeps the path the lead finds as a story. */
+button.story-add {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: 132px;
+  min-height: 0;
+  max-height: 172px;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px dashed var(--line-control);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+button.story-add:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+button.story-add:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+button.story-add:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.story-add__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/*
+ * One sentence about the story as a whole (3.9), in a cell at the head of the row, before the title: as tall as
+ * the band and the cards together, so that the cards lose nothing to it, and gone with them as the row moves on.
+ */
+.story-dock__note {
+  display: flex;
+  flex: none;
+  /* Drawn before the list of steps; in the document it comes after it, so the keyboard enters the dock at the list. */
+  order: -1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: 212px;
+  min-height: 0;
+  /* The band, the gap under it and the tallest card. */
+  max-height: 193px;
+  padding: var(--sp-1) var(--sp-2);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.story-dock__note > p {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+.story-dock__note > .k-btn {
+  flex: none;
+}
+
+/* One sentence where there are no cards to show. */
+.story-dock__line {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--sp-4);
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.story-dock__line > p {
+  min-width: 0;
+  max-width: 68ch;
+  margin: 0;
+}
+
+.story-dock__line strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.story-dock__line .k-progress {
+  flex: 0 1 160px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The row slides to keep the step on the stage in view; with less motion asked for it cuts. */
+  .story-dock__scroll {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (forced-colors: active) {
+  .story-card.is-lit {
+    border-color: Highlight;
+    box-shadow: inset 0 0 0 1px Highlight;
+  }
+}
+
+/* -------------------------------------------------------- the card on the stage */
+
+/*
+ * "One piece of work" (for a tour: "A tour"). As wide as the specification draws it whatever it says, so that it does not
+ * change size from step to step: 320 px with the frame the shell draws round it, less where the stage is narrower.
+ */
+.story-work {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 294px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.story-work__head {
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* The fold mark keeps its place at the top right whether the card is open or folded. */
+.story-work > .story-work__fold {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+}
+
+.story-work__first {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: 20px;
+}
+
+.story-work[data-folded] .story-work__first,
+.story-work__head {
+  padding-right: 22px;
+}
+
+/* The face of the lead: its kind's tile, as the stage draws it. */
+.story-work__tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--kind, var(--text-faint));
+  color: var(--kind-ink, var(--bg-panel));
+}
+
+.story-work__tile > svg {
+  width: 12px;
+  height: 12px;
+}
+
+.story-work__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name is the way to naming the lead: a button that reads as the name. */
+button.story-work__name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: text;
+}
+
+button.story-work__name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--line-control);
+  text-underline-offset: 3px;
+}
+
+button.story-work__name:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.story-work__count {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.story-work__line {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-work__line .k-kbd {
+  margin: 0 2px;
+  vertical-align: baseline;
+}
+
+/* What the lead has been, and what it is (lit). What it will become is not told ahead of the story. */
+.story-work__lineage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.story-work__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  white-space: nowrap;
+}
+
+/* Between two kinds: a small mark that says "became". */
+.story-work__kind + .story-work__kind::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  margin-right: 2px;
+  border-top: 1.5px solid var(--text-faint);
+  border-right: 1.5px solid var(--text-faint);
+  transform: rotate(45deg);
+}
+
+.story-work__kind[data-when='now'] > span {
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The clock, the time in and the bill: three facts in a row, in figures that do not shiver as they count. */
+.story-work__clock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-3);
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.story-work__keep {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* The question of a press that must choose, under the button that was pressed: what to choose in the card's
+   full ink, then one button a way, each as wide as the card. */
+.story-work__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-top: var(--sp-1);
+}
+
+.story-work__asks {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .story-work__kind[data-when='now'] > span {
+    outline: 1px solid Highlight;
+  }
+}
+
+/* ----------------------------------------------- the buttons of the playback bar */
+
+/* Record, while a click on a shape adds a step: lit as any button that is on, and red, as recording is everywhere. */
+button.story-extras__record.is-active,
+button.story-extras__record.is-active:enabled:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

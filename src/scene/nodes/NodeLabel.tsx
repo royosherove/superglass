@@ -1,0 +1,581 @@
+import { Billboard, Text } from '@react-three/drei'
+import { useFrame, useThree } from '@react-three/fiber'
+import { memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
+import { Shape, ShapeGeometry, Vector3 } from 'three'
+import type { Camera, Group, Material, MeshBasicMaterial, Object3D } from 'three'
+import type { LabelPlacement } from '../../model/defaults'
+import type { Color, ID, NodeStyle, ShapeKind, Size3 } from '../../model/types'
+import { useUI } from '../../store/uiStore'
+import { stageFrame } from '../factory/frame'
+import { labelFont } from '../fonts'
+import { registerSmallName } from '../names'
+import type { SmallName } from '../names'
+import { seenAcross } from '../names/nameRules'
+import { noRaycast } from './constants'
+import {
+  CAPTION_GAP,
+  captionWidth,
+  CORNER_INSET,
+  cornerLabelWidth,
+  faceLabelBox,
+  FLOAT_GAP,
+  floatingLabelWidth,
+  LABEL_LIFT,
+  tagBlock,
+} from './labelLayout'
+import type { FaceSpot } from './labelLayout'
+import { displayText, needsSystemFont } from './labelText'
+import { isTurned, labelHeading, textFacing, useLowView } from './labelView'
+import { setNameStep } from './nameStep'
+import { paintOpacity, PresenceContext, usePresencePaint } from './presence'
+import { litNameClear } from './ring'
+import { SystemText } from './systemText'
+import { drawsFrames, fitScale, fontVariant, layoutText, lineHeightOf, MIN_FIT } from './textFit'
+import { WordsToCome } from './WordsToCome'
+
+export interface NodeLabelProps {
+  kind: ShapeKind
+  label: string
+  size: Size3
+  style: NodeStyle
+  /** Where the name goes: on the face, under the shape or in its corner (`nodeLabelPlacement(node)`). */
+  placement: LabelPlacement
+  /** Colour of the text where it lies: ink for the shape's face, or for the sheet under a caption or a title. */
+  color: Color
+  /** Colour of the text when it stands on a tag in the shape's colour. */
+  tagColor: Color
+  /** Colours of the shape, for the tag a floating label sits on. */
+  fill: Color
+  stroke: Color
+  /** How tall the shape stands (`nodeStandingHeight`): a floating label hovers above all of it. */
+  standing: number
+  /** The shape's turn about the vertical (three.js `rotation.y`): a name that lies flat lies turned with it. */
+  turn: number
+  /** The 3D view, where names turn toward the reader. In the flat view they lie exactly as they are drawn. */
+  in3d: boolean
+  /** The diagram's names face the camera instead of lying flat (3D view only). */
+  billboard: boolean
+  /** 1, or less when the shape is dimmed. The layer's presence is applied on top of it, frame by frame. */
+  opacity: number
+  /**
+   * For a shape made of artwork that carries its name on its face: where the name lies and the room it has.
+   */
+  face?: FaceSpot | null
+  /**
+   * The shape whose name this is: with it the name hands itself over to the readable names (`src/scene/names`),
+   * and steps back while its readable name shows.
+   */
+  nodeId?: ID
+  /**
+   * Filled in with the function the shape tells how far it is lit while someone presents (`stationLook(id).lit`),
+   * frame by frame: a name that lies under its shape then begins outside the ring round the shape. Left out where
+   * nothing lights a shape (Basic).
+   */
+  lit?: RefObject<NameLit | null>
+}
+
+/** How far its shape is lit while someone presents, 0 to 1, as a name is told. */
+export type NameLit = (lit: number) => void
+
+/** Lying flat, readable from above: the text's "up" is north (−Z) and it faces the sky. */
+const FLAT: [number, number, number] = [-Math.PI / 2, 0, 0]
+
+type BlockBounds = [number, number, number, number]
+
+/** What the text renderer reports once it has laid a text out. */
+interface LaidOutText {
+  textRenderInfo?: { blockBounds: BlockBounds } | null
+}
+
+interface LabelTextProps {
+  text: string
+  style: NodeStyle
+  fontSize: number
+  color: Color
+  opacity: number
+  maxWidth: number
+  anchorX: 'left' | 'center'
+  anchorY: 'top' | 'middle' | 'bottom'
+  /** Whether pointing at the text counts as pointing at the shape. Text lying on a body leaves that to the body. */
+  pickable: boolean
+  onSync?: (text: LaidOutText) => void
+}
+
+/** What the text renderer's object exposes that a label sets directly. */
+interface TextObject extends LaidOutText {
+  fillOpacity: number
+  material: Material | Material[]
+}
+
+/** Text in the label font. Suspends while its font loads. */
+function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync }: LabelTextProps) {
+  const object = useRef<TextObject>(null)
+  const frames = drawsFrames(text, style.font)
+  usePresencePaint((presence) => {
+    const shown = opacity * presence
+    const mesh = object.current
+    if (!mesh) return
+    mesh.fillOpacity = shown
+    // Glyphs are always blended, but they write depth where they are drawn: a faint label must not, or it
+    // would cut its letters out of whatever is drawn behind it afterwards. Nor must a frame of box characters:
+    // the soft edge of one character would cut the end of the next out of the picture where the two meet.
+    const writes = shown >= 1 && !frames
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (material.depthWrite !== writes) material.depthWrite = writes
+    }
+  })
+  return (
+    <Text
+      ref={object}
+      font={labelFont(style.bold, style.italic, style.font)}
+      fontSize={fontSize}
+      lineHeight={lineHeightOf(text, style.font)}
+      color={color}
+      maxWidth={maxWidth}
+      // Words in the monospace font are set from the left, so that their columns line up; the block keeps its anchor.
+      textAlign={style.font === 'mono' ? 'left' : anchorX}
+      anchorX={anchorX}
+      anchorY={anchorY}
+      overflowWrap="break-word"
+      // Text lies a hair above a surface; this keeps it in front of that surface at any viewing distance.
+      depthOffset={-1}
+      onSync={onSync}
+      {...(pickable ? null : { raycast: noRaycast })}
+    >
+      {text}
+    </Text>
+  )
+}
+
+/**
+ * One laid-out text, standing in its own XY plane at the origin of whatever it is put in.
+ *
+ * Text the label font covers is vector text. Anything else is painted with the system's fonts (systemText.tsx):
+ * the text renderer would fetch fonts for it from a public CDN, and Superglass never asks the network for a font.
+ */
+function LabelText(props: LabelTextProps) {
+  const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync } = props
+  if (needsSystemFont(text, style.font)) {
+    return (
+      <SystemText
+        text={text}
+        fontSize={fontSize}
+        bold={style.bold}
+        italic={style.italic}
+        color={color}
+        opacity={opacity}
+        maxWidth={maxWidth}
+        anchorX={anchorX}
+        anchorY={anchorY}
+        pickable={pickable}
+        onSync={onSync}
+      />
+    )
+  }
+  return (
+    // The text renderer suspends while its font loads; the rest of the shape must not wait for it. A picture of
+    // the stage must: what stands here meanwhile says that words are still to come.
+    <Suspense fallback={<WordsToCome />}>
+      <TextBody {...props} />
+    </Suspense>
+  )
+}
+
+interface FlatTextProps extends LabelTextProps {
+  position: [number, number, number]
+  /** The shape's turn about the vertical in the 3D view; null in the flat view, where text never turns. */
+  turn: number | null
+}
+
+/**
+ * Text lying flat, its top toward the shape's north. Seen from the shape's far side that is upside down, so
+ * in the 3D view the block turns half round about its own middle whenever the camera is over there: it stays
+ * where it lies and always reads the right way up (see labelView.ts).
+ */
+function FlatText({ position, turn, onSync, ...text }: FlatTextProps) {
+  const turner = useRef<Group>(null)
+  const bounds = useRef<BlockBounds | null>(null)
+  const turned = useRef(false)
+  useFrame(() => {
+    const group = turner.current
+    if (!group) return
+    turned.current = turn !== null && isTurned(textFacing(turn, labelHeading()), turned.current)
+    const block = bounds.current
+    const angle = turned.current ? Math.PI : 0
+    // Half a turn about the middle of the block is half a turn about its anchor, moved by twice the middle.
+    const x = turned.current && block ? block[0] + block[2] : 0
+    const y = turned.current && block ? block[1] + block[3] : 0
+    if (group.rotation.z !== angle) group.rotation.z = angle
+    if (group.position.x !== x || group.position.y !== y) group.position.set(x, y, 0)
+  })
+  return (
+    <group position={position} rotation={FLAT}>
+      <group ref={turner}>
+        <LabelText
+          {...text}
+          onSync={(laidOut) => {
+            bounds.current = laidOut.textRenderInfo?.blockBounds ?? null
+            onSync?.(laidOut)
+          }}
+        />
+      </group>
+    </group>
+  )
+}
+
+/**
+ * A shape's name as the drawing has it, handed over to the readable names: under the least size of read words
+ * the name is drawn once more at that size (`ShapeNames.tsx`), and while that one shows this one steps back.
+ * The names' layout writes its strength in the drawing; here it learns the strength its painters give it.
+ */
+function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; drawnAt: number; lies: boolean; opacity: number; children: ReactNode }) {
+  const group = useRef<Group>(null)
+  const presence = useContext(PresenceContext)
+  const name = useRef<SmallName | null>(null)
+  useLayoutEffect(() => {
+    const object = group.current
+    if (!object) return
+    const entry: SmallName = { object, drawnAt, lies, strength: opacity * presence.value * presence.emphasis }
+    name.current = entry
+    const takeBack = registerSmallName(nodeId, entry)
+    return () => {
+      name.current = null
+      // Whole and in the drawing again, whatever the readable name had made of it.
+      object.visible = true
+      takeBack()
+    }
+  }, [nodeId, drawnAt, lies, opacity, presence])
+  usePresencePaint((shown) => {
+    if (name.current) name.current.strength = opacity * shown
+  })
+  return <group ref={group}>{children}</group>
+}
+
+/**
+ * A shape's name while the readable names are on in this browser (`useUI.names`, the command "Readable names"):
+ * handed over. Switched off, the name is in the scene by itself, with nothing of the names around it, as it was
+ * before there were readable names; the switch is followed while the page is open.
+ */
+function WhileNamesAreOn({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; drawnAt: number; lies: boolean; opacity: number; children: ReactElement }) {
+  const on = useUI((s) => s.names)
+  if (!on) return children
+  return (
+    <HandedOver nodeId={nodeId} drawnAt={drawnAt} lies={lies} opacity={opacity}>
+      {children}
+    </HandedOver>
+  )
+}
+
+/**
+ * Hands a shape's name over where it is one: free text and notes are their own words, not names, and with the
+ * readable names switched off in this browser nothing is handed over and the scene is what it was.
+ * `drawnAt`: the size the name is drawn at in the drawing's units. `lies`: it lies flat; false: it faces the camera.
+ */
+function handedOver(props: NodeLabelProps, drawnAt: number, lies: boolean, body: ReactElement): ReactElement {
+  const { nodeId, kind, opacity } = props
+  if (!nodeId || kind === 'text' || kind === 'note') return body
+  return (
+    <WhileNamesAreOn nodeId={nodeId} drawnAt={drawnAt} lies={lies} opacity={opacity}>
+      {body}
+    </WhileNamesAreOn>
+  )
+}
+
+/** The shape's turn as flat text needs it: only the 3D view turns text toward the reader. */
+function turnOf({ in3d, turn }: NodeLabelProps): number | null {
+  return in3d ? turn : null
+}
+
+/** Lying on the top face (or, for free text, on the sheet), centred, shrunk if it would not fit. */
+function FaceLabel(props: NodeLabelProps) {
+  const { kind, label, size, style, color, opacity, face } = props
+  const variant = fontVariant(style.bold, style.italic)
+  const { maxWidth, maxHeight } = face ?? faceLabelBox(kind, size, style.fontSize)
+  const estimate = useMemo(
+    () => fitScale(label, style.fontSize, maxWidth, maxHeight, variant, style.font),
+    [label, style.fontSize, maxWidth, maxHeight, variant, style.font],
+  )
+  // The estimate does not know about kerning or the system's fonts. Should the real layout still come out too
+  // tall, the font is stepped down once more for this exact label (and never back up, so it cannot flicker).
+  const key = `${style.fontSize}|${maxWidth}|${maxHeight}|${variant}|${label}`
+  const [measured, setMeasured] = useState<{ key: string; scale: number } | null>(null)
+  const scale = Math.min(estimate, measured?.key === key ? measured.scale : 1)
+  const onSync = (text: LaidOutText) => {
+    const bounds = text.textRenderInfo?.blockBounds
+    if (!bounds || !Number.isFinite(maxHeight) || scale <= MIN_FIT + 1e-3) return
+    const height = bounds[3] - bounds[1]
+    if (height > maxHeight + 0.5) setMeasured({ key, scale: Math.max(MIN_FIT, scale * Math.min(0.96, maxHeight / height)) })
+  }
+  return handedOver(
+    props,
+    style.fontSize * scale,
+    true,
+    <FlatText
+      text={label}
+      style={style}
+      fontSize={style.fontSize * scale}
+      color={color}
+      opacity={opacity}
+      maxWidth={maxWidth}
+      anchorX="center"
+      anchorY="middle"
+      position={face ? [face.x, face.y + LABEL_LIFT, face.z] : [0, (kind === 'text' ? 0 : size.height) + LABEL_LIFT, 0]}
+      turn={turnOf(props)}
+      pickable={false}
+      onSync={onSync}
+    />,
+  )
+}
+
+function plateGeometry(width: number, height: number, radius: number): ShapeGeometry {
+  const hw = width / 2
+  const hh = height / 2
+  const r = Math.min(radius, hw, hh)
+  const shape = new Shape()
+  shape.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0, false)
+  shape.absarc(hw - r, hh - r, r, 0, Math.PI / 2, false)
+  shape.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI, false)
+  shape.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5, false)
+  return new ShapeGeometry(shape, 5)
+}
+
+/**
+ * Floating above the shape, always facing the camera. Away from its face the text could land on anything,
+ * so it sits on a small tag in the shape's own colours, which keeps it readable and says whose label it is.
+ * A name that otherwise lies under its shape floats the same way: standing where it lies it would be hidden
+ * behind the shape from half the viewpoints.
+ */
+function FloatingLabel(props: NodeLabelProps) {
+  const { label, size, style, placement, tagColor, fill, stroke, standing, opacity, face } = props
+  const variant = fontVariant(style.bold, style.italic)
+  // A caption is not confined to its shape's width lying down, and is not standing up.
+  const maxWidth = placement === 'below' ? captionWidth(size) : floatingLabelWidth(size, style.fontSize)
+  const estimate = useMemo(() => layoutText(label, style.fontSize, maxWidth, variant, style.font), [label, style.fontSize, maxWidth, variant, style.font])
+  // The tag is as large as the text on it. For text in the label font that is known before it is drawn, so
+  // the tag is right from its first frame. Text painted with the system's fonts is as wide as those fonts make
+  // it, which only the painting knows (predicted from a table, a row of arrows came out a third wider than its
+  // tag): such a text says how large it came out, and the tag takes that in the same commit, before a frame.
+  const painted = needsSystemFont(label, style.font)
+  const key = `${style.fontSize}|${maxWidth}|${variant}|${label}`
+  const [measured, setMeasured] = useState<{ key: string; width: number; height: number } | null>(null)
+  const onSync = useCallback(
+    (text: LaidOutText) => {
+      const bounds = text.textRenderInfo?.blockBounds
+      if (!bounds) return
+      const width = bounds[2] - bounds[0]
+      const height = bounds[3] - bounds[1]
+      // The same answer again changes nothing, so it causes no render.
+      setMeasured((was) => (was && was.key === key && was.width === width && was.height === height ? was : { key, width, height }))
+    },
+    [key],
+  )
+  const block = tagBlock(estimate, maxWidth, painted && measured?.key === key ? measured : null)
+  const padX = style.fontSize * 0.5
+  const padY = style.fontSize * 0.16
+  const border = style.strokeWidth > 0 ? Math.max(1, Math.min(style.strokeWidth, 2)) * 0.6 : 0
+  const width = block.width + padX * 2
+  const height = block.height + padY * 2
+  const radius = style.fontSize * 0.42
+  const plate = useMemo(() => plateGeometry(width, height, radius), [width, height, radius])
+  const edge = useMemo(
+    () => (border > 0 ? plateGeometry(width + border * 2, height + border * 2, radius + border) : null),
+    [width, height, radius, border],
+  )
+  useEffect(() => () => plate.dispose(), [plate])
+  useEffect(() => () => edge?.dispose(), [edge])
+  const plateMaterial = useRef<MeshBasicMaterial>(null)
+  const edgeMaterial = useRef<MeshBasicMaterial>(null)
+  usePresencePaint((presence) => {
+    paintOpacity(plateMaterial.current, opacity * presence)
+    paintOpacity(edgeMaterial.current, opacity * presence)
+  })
+  return handedOver(
+    props,
+    style.fontSize,
+    false,
+    <Billboard position={[face?.x ?? 0, standing + FLOAT_GAP, face?.z ?? 0]}>
+      {edge && (
+        <mesh geometry={edge} position={[0, block.height / 2, -0.6]}>
+          <meshBasicMaterial ref={edgeMaterial} color={stroke} />
+        </mesh>
+      )}
+      <mesh geometry={plate} position={[0, block.height / 2, -0.3]}>
+        <meshBasicMaterial ref={plateMaterial} color={fill} />
+      </mesh>
+      <LabelText
+        text={label}
+        style={style}
+        fontSize={style.fontSize}
+        color={tagColor}
+        opacity={opacity}
+        maxWidth={maxWidth}
+        anchorX="center"
+        anchorY="bottom"
+        pickable
+        onSync={painted ? onSync : undefined}
+      />
+    </Billboard>,
+  )
+}
+
+const seenPoint = new Vector3()
+
+/**
+ * How many pixels of the stage one unit of the drawing takes going south from a shape's south edge (`z` in the
+ * shape's own frame), measured square to that edge as the screen shows it: what the distance of a ring from the
+ * edge is measured along. The zoom in the flat view; less where the 3D view sees the sheet at a slant.
+ */
+function pixelsSouth(shape: Object3D, z: number, camera: Camera): number {
+  const seen = (x: number, south: number): { x: number; y: number } => {
+    shape.localToWorld(seenPoint.set(x, 0, z + south)).project(camera)
+    return { x: (seenPoint.x * stageFrame.width) / 2, y: (seenPoint.y * stageFrame.height) / 2 }
+  }
+  const edge = seen(0, 0)
+  const along = seen(1, 0)
+  const down = seen(0, 1)
+  return seenAcross({ x: along.x - edge.x, y: along.y - edge.y }, { x: down.x - edge.x, y: down.y - edge.y })
+}
+
+/**
+ * A name under its shape steps south, out of the way of the ring the shape wears while it is lit in front of a
+ * room ("Spotlight", docs/design/ai-factory-spec.md 2.8): the name of what a slide is about is the one name the
+ * room must read, so it begins at the ring's outer edge and a little air (`litNameClear`), by as much as the
+ * shape is lit: it goes as the ring comes. The ring keeps its width in pixels of the stage and the name lies in
+ * the drawing's units, so the shape tells its name in every frame and the name asks the camera of that frame.
+ * A shape that is not lit has its name where it always lies. How far the name lies from there is said in every
+ * frame (`setNameStep`): the line of the shape's numbers hangs under the name where it is.
+ */
+function ClearOfLitRing({ litRef, nodeId, south, children }: { litRef: RefObject<NameLit | null>; nodeId?: ID; south: number; children: ReactNode }) {
+  const group = useRef<Group>(null)
+  const get = useThree((s) => s.get)
+  useLayoutEffect(() => {
+    litRef.current = (share) => {
+      const object = group.current
+      const shape = object?.parent
+      if (!object || !shape) return
+      let out = 0
+      if (share > 0) {
+        // Where the shape stands in this very frame, whoever moved it since the last picture.
+        shape.updateWorldMatrix(true, false)
+        const pixels = pixelsSouth(shape, south, get().camera)
+        if (pixels > 0) out = share * Math.max(0, litNameClear(stageFrame.width) / pixels - CAPTION_GAP)
+      }
+      if (object.position.z !== out) object.position.z = out
+      if (nodeId) setNameStep(nodeId, out)
+    }
+    return () => {
+      litRef.current = null
+      if (nodeId) setNameStep(nodeId, 0)
+    }
+  }, [litRef, nodeId, south, get])
+  return <group ref={group}>{children}</group>
+}
+
+/** Lying on the sheet just south of the footprint, like the caption under an icon. */
+function Caption(props: NodeLabelProps) {
+  const { label, size, style, color, opacity, lit, nodeId } = props
+  const text = (
+    <FlatText
+      text={label}
+      style={style}
+      fontSize={style.fontSize}
+      color={color}
+      opacity={opacity}
+      maxWidth={captionWidth(size)}
+      anchorX="center"
+      anchorY="top"
+      position={[0, LABEL_LIFT, size.depth / 2 + CAPTION_GAP]}
+      turn={turnOf(props)}
+      pickable
+    />
+  )
+  return handedOver(
+    props,
+    style.fontSize,
+    true,
+    lit ? (
+      <ClearOfLitRing litRef={lit} nodeId={nodeId} south={size.depth / 2}>
+        {text}
+      </ClearOfLitRing>
+    ) : (
+      text
+    ),
+  )
+}
+
+/** A zone's title, inside its north-west corner. */
+function CornerTitle(props: NodeLabelProps) {
+  const { label, size, style, color, opacity } = props
+  return handedOver(
+    props,
+    style.fontSize,
+    true,
+    <FlatText
+      text={label}
+      style={style}
+      fontSize={style.fontSize}
+      color={color}
+      opacity={opacity}
+      maxWidth={cornerLabelWidth(size, style.fontSize)}
+      anchorX="left"
+      anchorY="top"
+      position={[-size.width / 2 + CORNER_INSET, size.height + LABEL_LIFT, -size.depth / 2 + CORNER_INSET]}
+      turn={turnOf(props)}
+      pickable
+    />,
+  )
+}
+
+/**
+ * Text that belongs to the sheet rather than to a body (free text, a zone's title), standing up where it lies
+ * and facing the camera. It has no shape of its own to hide behind and no colour for a tag, so it simply
+ * stands on its spot.
+ */
+function StandingText(props: NodeLabelProps) {
+  const { kind, label, size, style, placement, color, opacity } = props
+  const title = placement === 'corner'
+  return handedOver(
+    props,
+    style.fontSize,
+    false,
+    <Billboard
+      position={title ? [-size.width / 2 + CORNER_INSET, size.height + LABEL_LIFT, -size.depth / 2 + CORNER_INSET] : [0, LABEL_LIFT, 0]}
+    >
+      <LabelText
+        text={label}
+        style={style}
+        fontSize={style.fontSize}
+        color={color}
+        opacity={opacity}
+        maxWidth={title ? cornerLabelWidth(size, style.fontSize) : faceLabelBox(kind, size, style.fontSize).maxWidth}
+        anchorX={title ? 'left' : 'center'}
+        anchorY="bottom"
+        pickable
+      />
+    </Billboard>,
+  )
+}
+
+/**
+ * A shape's name, placed the way the shape asks for: on its face, under it or in its corner.
+ *
+ * In the 3D view names follow the reader. One that lies flat turns half round when the camera is on its far
+ * side; and when the camera is near level or below the sheets, where nothing flat can be read, every name
+ * stands up and faces the camera. With the diagram's labels set to face the camera, names on faces, free text
+ * and titles stand up at any angle; a name under its shape stays under it while it can be read there, since
+ * floating over its shape it would cover the picture it names.
+ */
+export const NodeLabel = memo(function NodeLabel(props: NodeLabelProps) {
+  const { kind, placement, in3d, billboard } = props
+  const low = useLowView() && in3d
+  const label = displayText(props.label, props.style.font)
+  if (label === '') return null
+  const shown = { ...props, label }
+  const upright = low || (in3d && billboard)
+  // Free text is its label, and a zone's title belongs to its corner: neither has a body to float above.
+  if (kind === 'text') return upright ? <StandingText {...shown} /> : <FaceLabel {...shown} />
+  if (placement === 'corner') return upright ? <StandingText {...shown} /> : <CornerTitle {...shown} />
+  if (placement === 'below') return low ? <FloatingLabel {...shown} /> : <Caption {...shown} />
+  return upright ? <FloatingLabel {...shown} /> : <FaceLabel {...shown} />
+})

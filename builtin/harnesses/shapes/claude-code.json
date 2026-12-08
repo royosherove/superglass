@@ -1,0 +1,10 @@
+{
+  "name": "Claude Code",
+  "hint": "Claude as a coding agent in the terminal, IDE, desktop or web",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#d97757" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "words": "anthropic",
+  "order": 800
+}

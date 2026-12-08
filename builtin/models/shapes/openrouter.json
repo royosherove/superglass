@@ -1,0 +1,10 @@
+{
+  "name": "OpenRouter",
+  "hint": "LLM inference through OpenRouter",
+  "group": "Models",
+  "kind": "roundedBox",
+  "style": { "fill": "#5b6cf0" },
+  "size": { "height": 40 },
+  "sim": { "delay": 0.6 },
+  "order": 970
+}

@@ -1,0 +1,316 @@
+import { describe, expect, it } from 'vitest'
+import { PACK_LIMITS } from '../extend/packs/manifest'
+import { isShapeId, readShape } from './shape'
+import type { ShapeLists } from './shape'
+
+const LISTS: ShapeLists<'box' | 'roundedBox', 'Agents' | 'Tools'> = { kinds: ['box', 'roundedBox'], groups: ['Agents', 'Tools'], hasGlyph: (name) => name === 'bot' }
+const ROUTER = { name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'roundedBox' }
+const LOOKS_LIKE = 'It looks like { "name": "Router", "hint": "Sends each request to the agent that can answer it", "group": "Agents", "kind": "box" }.'
+
+/** A file's text: what a test hands as an object is written as JSON. */
+const textOf = (file: unknown): string => (typeof file === 'string' ? file : JSON.stringify(file))
+
+function taken(file: unknown, id = 'router', lists = LISTS) {
+  const read = readShape(id, textOf(file), lists)
+  if (!read.ok) throw new Error(`The file was refused: ${read.faults.join(' ')}`)
+  return read
+}
+
+function faultsOf(file: unknown, id = 'router', lists = LISTS): string[] {
+  const read = readShape(id, textOf(file), lists)
+  return read.ok ? [] : read.faults
+}
+
+describe("reading a shape's file", () => {
+  it("reads a shape whole, under the id its file's name gives", () => {
+    const look = { label: 'Route', style: { fill: '#8e47ff', opacity: 0.5, strokeWidth: 2, fontSize: 13, bold: false }, size: { width: 150, depth: 84, height: 30 }, glyph: 'bot' }
+    const more = { words: 'dispatcher switchboard', sim: { role: 'source', delay: 0.4 }, run: { by: 'code', takes: 0.1, workers: 2, joins: true, as: 'Tools' } }
+    expect(taken({ ...ROUTER, ...look, ...more, order: 730 })).toEqual({
+      ok: true,
+      shape: { id: 'router', name: 'Router', hint: ROUTER.hint, group: 'Agents', kind: 'roundedBox', ...look, ...more },
+      order: 730,
+      left: [],
+    })
+  })
+
+  it('gives a shape with no more than its file says: its name stands under a new shape, and it has no place of its own', () => {
+    expect(taken(ROUTER)).toEqual({ ok: true, shape: { id: 'router', ...ROUTER, label: 'Router' }, order: undefined, left: [] })
+  })
+
+  it('reads a file saved with a byte order mark as the same file', () => {
+    expect(taken(`\ufeff${JSON.stringify(ROUTER)}`).shape.name).toBe('Router')
+  })
+
+  it('keeps each word as one line, cut to its bound', () => {
+    const { shape } = taken({ ...ROUTER, name: `Router\nof\trequests ${'x'.repeat(60)}`, hint: 'y'.repeat(200) })
+    expect(shape.name).toBe(`Router of requests ${'x'.repeat(21)}`)
+    expect(shape.name).toHaveLength(PACK_LIMITS.name)
+    expect(shape.hint).toHaveLength(120)
+  })
+})
+
+describe("a shape's file with a fault gives no shape and says why", () => {
+  it.each([
+    ['a file that is not JSON', '{ "name": ', `The file is not JSON, so no shape was read. ${LOOKS_LIKE}`],
+    ['a file that is a list', [ROUTER], `A shape's file must be one JSON object; it is a list. ${LOOKS_LIKE}`],
+    ['a family the Library does not have', { ...ROUTER, group: 'Robots' }, '"group" must be one of the families of the Library (Agents, Tools); it is "Robots".'],
+    ['an outline nobody draws', { ...ROUTER, kind: 'blob' }, '"kind" must be one of the outlines (box, roundedBox); it is "blob".'],
+    ['no name', { ...ROUTER, name: undefined }, '"name" must say what the shape is called; it is not there.'],
+    ['a name of spaces alone', { ...ROUTER, name: '  ' }, '"name" must say what the shape is called; it is empty.'],
+    ['a hint that is no text', { ...ROUTER, hint: 5 }, '"hint" must be a text; it is 5.'],
+    ['a label that is no text', { ...ROUTER, label: ['Route'] }, '"label" must be a text; it is a list.'],
+    ['a colour that is none', { ...ROUTER, style: { fill: 'red' } }, '"style.fill" must be a colour like "#8e47ff"; it is "red".'],
+    ['an opacity above 1', { ...ROUTER, style: { opacity: 2 } }, '"style.opacity" must be a number from 0 to 1; it is 2.'],
+    ['a line wider than any shape has', { ...ROUTER, style: { strokeWidth: 101 } }, '"style.strokeWidth" must be a number from 0 to 100; it is 101.'],
+    ['letters of no size', { ...ROUTER, style: { fontSize: 0 } }, '"style.fontSize" must be a number from 1 to 1000; it is 0.'],
+    ['a bold that is a word', { ...ROUTER, style: { bold: 'yes' } }, '"style.bold" must be true or false; it is "yes".'],
+    ['a style that is no object', { ...ROUTER, style: '#8e47ff' }, '"style" must be an object like { "fill": "#8e47ff" }; it is "#8e47ff".'],
+    ['a side of no length', { ...ROUTER, size: { width: 0 } }, '"size.width" must be a number greater than 0; it is 0.'],
+    ['a side past every number', `{ "name": "Router", "hint": "h", "group": "Agents", "kind": "box", "size": { "depth": 1e999 } }`, '"size.depth" must be a number greater than 0; it is Infinity.'],
+    ['a size that is no object', { ...ROUTER, size: 150 }, '"size" must be an object like { "width": 150, "depth": 84 }; it is 150.'],
+    ['a glyph that is no name', { ...ROUTER, glyph: 7 }, '"glyph" must be the name of a glyph; it is 7.'],
+    ['a place that is no number', { ...ROUTER, order: 'first' }, '"order" must be a number, 0 or more; it is "first".'],
+  ])('%s', (_what, file, sentence) => {
+    expect(faultsOf(file)).toEqual([sentence])
+  })
+
+  it('says every fault of a file, not the first alone', () => {
+    expect(faultsOf({ hint: 'h', group: 'Robots', kind: 'box' })).toEqual([
+      '"name" must say what the shape is called; it is not there.',
+      '"group" must be one of the families of the Library (Agents, Tools); it is "Robots".',
+    ])
+  })
+
+  it.each([
+    ['a name of 81 characters', 'a'.repeat(81), `This one is "${'a'.repeat(40)}…", of 81 characters.`],
+    ['a name with a capital letter and a space', 'Kiro IDE', 'This one is "Kiro IDE".'],
+    ['a name that is a path', '../kiro-ide', 'This one is "../kiro-ide".'],
+  ])("refuses a file whose name is no id: %s", (_what, id, ending) => {
+    expect(faultsOf(ROUTER, id)).toEqual([`The name of a shape's file is the shape's id: lower-case letters, digits and hyphens, 80 at the most. ${ending}`])
+  })
+})
+
+describe("what a shape's file says that the app does not know is left, said, and the shape taken", () => {
+  it('a property the app does not know', () => {
+    const read = taken({ ...ROUTER, icon: 'router.svg', style: { fill: '#8e47ff', stroke: '#000000' }, size: { width: 150, radius: 4 } })
+    expect(read.left).toEqual(['Ignored the unknown property "icon".', 'Ignored the unknown property "style.stroke".', 'Ignored the unknown property "size.radius".'])
+    expect(read.shape).toEqual({ id: 'router', ...ROUTER, label: 'Router', style: { fill: '#8e47ff' }, size: { width: 150 } })
+  })
+
+  it('a property named __proto__, which reaches no object of the app', () => {
+    const read = taken('{ "name": "Router", "hint": "h", "group": "Agents", "kind": "box", "__proto__": { "polluted": true, "glyph": "bot" } }')
+    expect(read.left).toEqual(['Ignored the unknown property "__proto__".'])
+    expect(read.shape).toEqual({ id: 'router', name: 'Router', label: 'Router', hint: 'h', group: 'Agents', kind: 'box' })
+    expect(Object.getPrototypeOf(read.shape)).toBe(Object.prototype)
+    expect(({} as { polluted?: boolean }).polluted).toBeUndefined()
+  })
+
+  it('a glyph nobody has: the shape stands without a sign', () => {
+    const read = taken({ ...ROUTER, glyph: 'rocket' })
+    expect(read.left).toEqual(['Superglass has no glyph named "rocket": the shape was taken without a sign.'])
+    expect(read.shape.glyph).toBeUndefined()
+  })
+})
+
+describe("what a shape's file says of how the shape runs", () => {
+  const CAN_SAY = 'It can say: role, by, workers, takes, varies, hours, holds, patience, gathers, joins, outcomes, sends, laps, makes, every, cost, costPerHour, tokens, fails, resumes, flaws, catches, budget, call, as.'
+  const KINDS_OF_WORK = 'request, event, signal, task, spec, change, pull-request, release, incident, result, lesson, approval, question, message, model-call, tool-call, context, memory, trace, file'
+  const A_NAME = 'a name is 1 to 24 letters, digits or spaces, the first a letter, and no word every object has, such as "constructor"'
+
+  it.each([
+    ['a run that is no object', 'fast', '"run" must be an object like { "takes": 0.1 }; it is "fast".'],
+    ['a field no run has', { speed: 3 }, `"run.speed" is nothing a shape's file can say of its run. ${CAN_SAY}`],
+    ['a field no file can say yet', { facts: { repository: 'superglass' } }, `"run.facts" is nothing a shape's file can say of its run. ${CAN_SAY}`],
+    ['a time below 0', { takes: -1 }, '"run.takes" must be a number from 0 to 31622400; it is -1.'],
+    ['a share above 1', { flaws: 1.5 }, '"run.flaws" must be a number from 0 to 1; it is 1.5.'],
+    ['a number that is a text', { cost: '0.9' }, '"run.cost" must be a number from 0 to 1000000000; it is "0.9".'],
+    ['a count that is not whole', { workers: 1.5 }, '"run.workers" must be a whole number from 0 to 100000; it is 1.5.'],
+    ['a word that is not of its list', { by: 'robot' }, '"run.by" must be one of agent, code, person, system; it is "robot".'],
+    ['a yes or no that is a word', { joins: 'yes' }, '"run.joins" must be true or false; it is "yes".'],
+    ['a family the Library does not have', { as: 'Robots' }, '"run.as" must be one of the families of the Library (Agents, Tools); it is "Robots".'],
+    ['work of a kind the app does not come with', { makes: 'parcel' }, `"run.makes" must be one of ${KINDS_OF_WORK}; it is "parcel".`],
+    ['a call that carries no kind of work', { call: 7 }, `"run.call" must be one of ${KINDS_OF_WORK}; it is 7.`],
+    ['outcomes that are no object', { outcomes: 'passed' }, '"run.outcomes" must be an object like { "passed": 0.8, "failed": 0.2 }; it is "passed".'],
+    ['more outcomes than a shape has', { outcomes: Object.fromEntries([...'abcdefghi'].map((name) => [name, 0.1])) }, '"run.outcomes" names 9 outcomes; a shape has 8 at the most.'],
+    ['an outcome whose name starts with a digit', { outcomes: { passed: 0.5, '9 lives': 0.5 } }, `"run.outcomes" names "9 lives", which cannot name an outcome: ${A_NAME}.`],
+    ['an outcome named by a word every object has', { outcomes: { constructor: 1 } }, `"run.outcomes" names "constructor", which cannot name an outcome: ${A_NAME}.`],
+    ['an outcome with a share above 1', { outcomes: { passed: 1.5 } }, '"run.outcomes.passed" must be a number from 0 to 1; it is 1.5.'],
+  ])('refuses %s', (_what, run, sentence) => {
+    expect(faultsOf({ ...ROUTER, run })).toEqual([sentence])
+  })
+
+  it('refuses a number past every number', () => {
+    expect(faultsOf('{ "name": "Router", "hint": "h", "group": "Agents", "kind": "box", "run": { "takes": 1e999 } }')).toEqual(['"run.takes" must be a number from 0 to 31622400; it is Infinity.'])
+  })
+
+  it('refuses a field named __proto__, which reaches no object of the app', () => {
+    const faults = faultsOf('{ "name": "Router", "hint": "h", "group": "Agents", "kind": "box", "run": { "__proto__": { "takes": 5 } } }')
+    expect(faults).toEqual([`"run.__proto__" is nothing a shape's file can say of its run. ${CAN_SAY}`])
+    expect(({} as { takes?: number }).takes).toBeUndefined()
+  })
+
+  it('takes each bound itself, and a run that says nothing', () => {
+    expect(taken({ ...ROUTER, run: { takes: 0, varies: 1, laps: 1000, resumes: false, hours: 'office' } }).shape.run).toEqual({ takes: 0, varies: 1, laps: 1000, resumes: false, hours: 'office' })
+    expect(taken({ ...ROUTER, run: {} }).shape.run).toEqual({})
+  })
+
+  it('takes the work a shape makes, the work a call into it carries, and how its work ends', () => {
+    const run = { makes: 'task', call: 'trace', outcomes: { passed: 0.8, 'sent back': 0.2 } }
+    expect(taken({ ...ROUTER, run }).shape.run).toEqual(run)
+  })
+
+  it('takes a shape whose work ends one way: its outcomes are an empty object', () => {
+    expect(taken({ ...ROUTER, run: { outcomes: {} } }).shape.run).toEqual({ outcomes: {} })
+  })
+})
+
+describe("the everyday words a shape's file says it is also found by", () => {
+  it('are one line: a line break between two words is a space', () => {
+    expect(taken({ ...ROUTER, words: ' dispatcher\nswitchboard\toperator ' })).toMatchObject({ shape: { words: 'dispatcher switchboard operator' }, left: [] })
+  })
+
+  it('are kept up to their bound, at the end of a word, and what was left is said', () => {
+    const read = taken({ ...ROUTER, words: Array(12).fill('dispatcher').join(' ') })
+    expect(read.shape.words).toBe(Array(11).fill('dispatcher').join(' '))
+    expect(read.shape.words).toHaveLength(120)
+    expect(read.left).toEqual(['"words" is one line of 120 characters at the most: the words past them were left.'])
+  })
+
+  it('are a text, or the file gives no shape', () => {
+    expect(faultsOf({ ...ROUTER, words: ['dispatcher'] })).toEqual(['"words" must be a text; it is a list.'])
+  })
+
+  it('are not there for a shape whose file says none', () => {
+    expect(taken(ROUTER).shape).not.toHaveProperty('words')
+  })
+})
+
+describe("a shape's id", () => {
+  it('is lower-case letters, digits and hyphens, as long as the name of a file of a pack may be', () => {
+    expect(['kiro-ide', 's3', '2fa-key', 'a'.repeat(PACK_LIMITS.fileName)].filter((id) => !isShapeId(id))).toEqual([])
+    expect(['', 'Kiro', 'kiro_ide', 'kiro.ide', '-kiro', 'kiro ide', 'a'.repeat(PACK_LIMITS.fileName + 1)].filter(isShapeId)).toEqual([])
+  })
+})
+
+describe("what a shape's file says of the shape's data flow", () => {
+  const CAN_SAY = 'It can say: role, rate, delay, routing.'
+
+  it.each([
+    ['a flow that is no object', 'fast', '"sim" must be an object like { "delay": 0.4 }; it is "fast".'],
+    ['a setting no flow has', { speed: 3 }, `"sim.speed" is nothing a shape's file can say of its data flow. ${CAN_SAY}`],
+    ['a delay past its bound', { delay: 3601 }, '"sim.delay" must be a number from 0 to 3600; it is 3601.'],
+    ['a rate below 0', { rate: -1 }, '"sim.rate" must be a number from 0 to 1000; it is -1.'],
+    ['a number that is a text', { rate: '2' }, '"sim.rate" must be a number from 0 to 1000; it is "2".'],
+    ['a role that is not of its list', { role: 'start' }, '"sim.role" must be one of auto, source, process, sink; it is "start".'],
+    ['a routing that is not of its list', { routing: 'first' }, '"sim.routing" must be one of random, all, roundRobin; it is "first".'],
+  ])('refuses %s', (_what, sim, sentence) => {
+    expect(faultsOf({ ...ROUTER, sim })).toEqual([sentence])
+  })
+
+  it('refuses a setting named __proto__, which reaches no object of the app', () => {
+    const faults = faultsOf('{ "name": "Router", "hint": "h", "group": "Agents", "kind": "box", "sim": { "__proto__": { "delay": 5 } } }')
+    expect(faults).toEqual([`"sim.__proto__" is nothing a shape's file can say of its data flow. ${CAN_SAY}`])
+    expect(({} as { delay?: number }).delay).toBeUndefined()
+  })
+
+  it('takes each bound itself, and a flow that says nothing', () => {
+    expect(taken({ ...ROUTER, sim: { role: 'sink', rate: 1000, delay: 0, routing: 'all' } }).shape.sim).toEqual({ role: 'sink', rate: 1000, delay: 0, routing: 'all' })
+    expect(taken({ ...ROUTER, sim: {} }).shape.sim).toEqual({})
+  })
+
+  it('is not there for a shape whose file says none', () => {
+    expect(taken(ROUTER).shape).not.toHaveProperty('sim')
+  })
+})
+
+describe('a shape whose file says it is like a shape that comes with the app', () => {
+  const QUEUE = { kind: 'box', group: 'Tools', size: { width: 190, depth: 64 }, sim: { delay: 0.2 } } as const
+  const SHIPPED: typeof LISTS = { ...LISTS, shipped: (id) => (id === 'queue' ? QUEUE : id === 'fast-queue' ? { ...QUEUE, like: 'queue' } : undefined) }
+  const SAYS = { name: 'Router', hint: ROUTER.hint }
+
+  it('takes that shape\'s outline, family, size and data flow where its own file leaves them out, and runs as it', () => {
+    expect(taken({ ...SAYS, like: 'queue' }, 'router', SHIPPED).shape).toEqual({ id: 'router', ...SAYS, label: 'Router', ...QUEUE, like: 'queue' })
+  })
+
+  it('keeps what its own file says', () => {
+    const own = { ...ROUTER, size: { height: 40 }, sim: { role: 'source' } }
+    expect(taken({ ...own, like: 'queue' }, 'router', SHIPPED).shape).toEqual({ id: 'router', ...own, label: 'Router', like: 'queue' })
+  })
+
+  it('runs as what the shape it names runs as, where that one is itself like another', () => {
+    expect(taken({ ...SAYS, like: 'fast-queue' }, 'router', SHIPPED).shape.like).toBe('queue')
+  })
+
+  it.each([
+    ['an id no such shape has', 'router-9', '"router-9"'],
+    ['what is no text', 7, '7'],
+  ])('refuses %s, in one sentence', (_what, like, said) => {
+    expect(faultsOf({ ...SAYS, like }, 'router', SHIPPED)).toEqual([`"like" must be the id of a shape that comes with Superglass; it is ${said}.`])
+  })
+
+  it('refuses it where its reader was handed no shape that comes with the app', () => {
+    expect(faultsOf({ ...ROUTER, like: 'queue' })).toEqual(['"like" must be the id of a shape that comes with Superglass; it is "queue".'])
+  })
+
+  it('says nothing of a likeness for a shape whose file names none', () => {
+    expect(taken(ROUTER, 'router', SHIPPED).shape).not.toHaveProperty('like')
+  })
+})
+
+describe("a shape whose file says it is one of AWS's", () => {
+  const SHELVED: typeof LISTS = { ...LISTS, awsCategories: ['Storage', 'Compute'] }
+  const CATEGORIES = "AWS's categories (Storage, Compute)"
+
+  it('is shelved where its file says, under the short word it gives, where its reader was handed the categories', () => {
+    expect(taken({ ...ROUTER, aws: { category: 'Storage', short: ' S3\n' } }, 'router', SHELVED).shape.aws).toEqual({ category: 'Storage', short: 'S3' })
+    expect(taken({ ...ROUTER, aws: { category: 'Compute' } }, 'router', SHELVED).shape.aws).toEqual({ category: 'Compute' })
+  })
+
+  it.each([
+    ['a shelf that is no object', 's3', '"aws" must be an object like { "category": "Storage", "short": "S3" }; it is "s3".'],
+    ['a category AWS does not have', { category: 'Robots' }, `"aws.category" must be one of ${CATEGORIES}; it is "Robots".`],
+    ['no category', { short: 'S3' }, `"aws.category" must be one of ${CATEGORIES}; it is not there.`],
+    ['a short word that is no text', { category: 'Storage', short: 3 }, '"aws.short" must be a text; it is 3.'],
+  ])('refuses %s', (_what, aws, sentence) => {
+    expect(faultsOf({ ...ROUTER, aws }, 'router', SHELVED)).toEqual([sentence])
+  })
+
+  it('leaves what else the file says of the shelf, and says so', () => {
+    const read = taken({ ...ROUTER, aws: { category: 'Storage', like: 'queue' } }, 'router', SHELVED)
+    expect(read.left).toEqual(['Ignored the unknown property "aws.like".'])
+    expect(read.shape.aws).toEqual({ category: 'Storage' })
+  })
+
+  it('is a property nobody knows where its reader was handed no categories: a pack a person copied cannot say it', () => {
+    const read = taken({ ...ROUTER, aws: { category: 'Storage' } })
+    expect(read.left).toEqual(['Ignored the unknown property "aws".'])
+    expect(read.shape).not.toHaveProperty('aws')
+  })
+})
+
+describe('a file that says too much, or what nobody sees', () => {
+  const many = (count: number, letter: string): Record<string, number> => Object.fromEntries(Array.from({ length: count }, (_, index) => [`${letter}${index}`, 1]))
+
+  it('gets thirteen sentences at the most for the properties that no shape has, however many it holds', () => {
+    expect(taken({ ...ROUTER, ...many(1_000, 'p') }).left).toHaveLength(13)
+  })
+
+  it('is read no further once what it says of a run, or of a data flow, held thirteen faults', () => {
+    expect(faultsOf({ ...ROUTER, run: many(1_000, 'f') })).toHaveLength(13)
+    expect(faultsOf({ ...ROUTER, sim: many(1_000, 'f') })).toHaveLength(13)
+  })
+
+  it('loses the letters nobody sees in its name, label, hint and words: a line separator, a soft hyphen, a zero-width space', () => {
+    const unseen = '\u0085\u00ad\u200b\u200c\u2028\u2029\u2060\ufeff'
+    const read = taken({ ...ROUTER, name: `Rou${unseen}ter`, label: `Rou${unseen}te`, hint: `Sends${unseen} each request`, words: `dis${unseen}patcher` })
+    expect(read.shape).toMatchObject({ name: 'Router', label: 'Route', hint: 'Sends each request', words: 'dispatcher' })
+  })
+
+  it('keeps the joiner that makes one sign of several', () => {
+    expect(taken({ ...ROUTER, name: 'Team \u{1f469}\u200d\u{1f4bb}' }).shape.name).toBe('Team \u{1f469}\u200d\u{1f4bb}')
+  })
+
+  it('is left, with the reason, where its name holds nothing that is seen', () => {
+    expect(faultsOf({ ...ROUTER, name: '\u200b\u2060' })[0]).toMatch(/^"name" must say .*; it is empty\.$/)
+  })
+})

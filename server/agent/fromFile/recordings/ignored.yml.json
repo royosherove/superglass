@@ -1,0 +1,16 @@
+{
+  "comment": "A script for the stand-in agent of Superglass's tests, written by hand for the made-up file ignored.yml (src/fromFile/draft/fixtures): no model said it. It IGNORES the guide and the tail: no layer, no fact on any shape, the bound of 15 minutes written as the time a job takes, and no note, no file and no mark at its end.",
+  "tail": false,
+  "says": "This is a GitHub Actions workflow.",
+  "leftOut": "nothing",
+  "couldNotTell": "nothing",
+  "ops": [
+    {"op": "addShape", "concept": "code-push", "label": "Push to main"},
+    {"op": "addShape", "concept": "unit-tests", "label": "test", "factory": {"takes": 900}},
+    {"op": "addShape", "concept": "build", "label": "build"},
+    {"op": "addShape", "concept": "deploy", "label": "deploy"},
+    {"op": "connect", "from": "Push to main", "to": "test"},
+    {"op": "connect", "from": "test", "to": "build"},
+    {"op": "connect", "from": "build", "to": "deploy"}
+  ]
+}

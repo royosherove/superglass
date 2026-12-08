@@ -1,0 +1,64 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`A line to finish: the sentences > are the ones of 7.4 H, as a snapshot 1`] = `
+[
+  {
+    "fixes": [
+      "Give up after 3 laps at Coding agent",
+      "After 2",
+      "After 5",
+      "That is intended",
+    ],
+    "say": "Work can go round Coding agent, Pull request, CI pipeline and Reviewer for ever.",
+    "title": "Goes round for ever",
+    "toasts": [
+      "Coding agent gives up after 3 laps.",
+      "Coding agent gives up after 2 laps.",
+      "Coding agent gives up after 5 laps.",
+      "Marked as intended: nothing limits the laps at Coding agent.",
+    ],
+  },
+  {
+    "fixes": [
+      "Send failed work back to Coding agent",
+      "Send it to a person: Reviewer",
+      "Add a CI fixer, 3 laps",
+      "Let it end there",
+    ],
+    "say": "CI pipeline can end as failed, and failed work has no way on: it would end there, failed.",
+    "title": "No way on",
+    "toasts": [
+      "Failed work at CI pipeline goes back to Coding agent, which gives up after 3 laps.",
+      "Failed work at CI pipeline goes to Reviewer now.",
+      "Added CI fixer: after 3 laps the work goes to Reviewer.",
+      "Marked as intended: failed work ends at CI pipeline.",
+    ],
+  },
+  {
+    "fixes": [
+      "Hand work to Staging from Main branch",
+      "Leave them out of runs",
+      "That is intended",
+    ],
+    "say": "No work can get to Staging and Production.",
+    "title": "No way in",
+    "toasts": [
+      "Main branch hands work on to Staging now.",
+      "Staging and Production take no part in a run now.",
+      "Marked as intended: no work gets to Staging.",
+    ],
+  },
+  {
+    "fixes": [
+      "Send it to a person: Reviewer",
+      "Let it end there",
+    ],
+    "say": "Coding agent can give up, and what it gave up on has no way on.",
+    "title": "No way on",
+    "toasts": [
+      "Work that gave up at Coding agent goes to Reviewer now.",
+      "Marked as intended: work that gave up ends at Coding agent.",
+    ],
+  },
+]
+`;

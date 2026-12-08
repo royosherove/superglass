@@ -1,0 +1,34 @@
+/* The sign of a bound shape: a small grey cloud on a plate of its own, so that it reads over any diagram. */
+.k-iconbtn.aws-bound-sign {
+  /* Placed from its shape's corner and moved beside it (`signShift`), where it alone takes the pointer. */
+  position: relative;
+  pointer-events: auto;
+  border-radius: 50%;
+  background: var(--bg-raised);
+  color: var(--text-muted);
+  box-shadow: var(--shadow-pop);
+}
+
+/* A selected shape's handles and its drag go first. */
+.k-iconbtn.aws-bound-sign--in-hand {
+  pointer-events: none;
+}
+
+/* The cloud fills its plate and is drawn heavier than an icon of the kit: at the sign's least side it is still a cloud. */
+.k-iconbtn.aws-bound-sign svg {
+  width: 80%;
+  height: 80%;
+  stroke-width: 2.5;
+}
+
+.aws-bound-sign__says {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 320px;
+  text-align: left;
+}
+
+.aws-bound-sign__way {
+  color: var(--text-muted);
+}

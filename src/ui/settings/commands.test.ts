@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerEveryCommand } from '../../commands/defs/everyCommand'
+import { FIND_A_COMMAND } from '../../commands/defs/help'
+import { resetApp } from '../../commands/defs/testkit'
+import { listed } from '../../commands/palette/testkit'
+import { allCommands, canonicalChord, commandsForChord, getCommand, installHotkeys, isEnabled, runCommand } from '../../commands/registry'
+import { loadSample } from '../../samples'
+import { useUI } from '../../store/uiStore'
+import type { AppMode, DialogId } from '../../store/uiStore'
+import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
+import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_SETTINGS } from './commands'
+import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
+import { askedPart, forgetAskedPart } from './openAt'
+import { SETTINGS_TITLE } from './words'
+
+/*
+ * The command "Settings…" on the real registry: its key, what finds it in the list of commands in both
+ * interfaces, when its key opens the dialog and that the chord is the app's wherever it is pressed.
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+beforeAll(async () => {
+  await registerEveryCommand()
+}, 240_000)
+
+beforeEach(() => resetApp(loadSample('ticket-to-pull-request')!))
+
+const found = (typed: string): string[] => listed(allCommands().filter((command) => command.id !== FIND_A_COMMAND), typed).map((row) => row.command.id)
+
+describe('the command', () => {
+  it('is File’s, titled as a row that opens a dialog, alone on the chord the owner named', () => {
+    const command = getCommand(OPEN_SETTINGS)!
+    expect(command.title).toBe(SETTINGS_TITLE)
+    expect(command.title).toBe('Settings…')
+    expect(command.group).toBe('File')
+    expect(commandsForChord(canonicalChord('Mod+,')).map((one) => one.id)).toEqual([OPEN_SETTINGS])
+  })
+
+  it('opens the dialog, and closes it when run again', () => {
+    runCommand(OPEN_SETTINGS)
+    expect(useUI.getState().dialog).toBe('settings')
+    runCommand(OPEN_SETTINGS)
+    expect(useUI.getState().dialog).toBeNull()
+  })
+
+  it.each<[DialogId | null, boolean]>([
+    [null, true],
+    ['settings', true],
+    ['palette', true],
+    ['shortcuts', true],
+    ['export', false],
+    ['explain', false],
+  ])('with the dialog %s open, can run: %s', (dialog, can) => {
+    useUI.getState().openDialog(dialog)
+    expect(isEnabled(getCommand(OPEN_SETTINGS)!)).toBe(can)
+  })
+})
+
+describe.each<AppMode>(['factory', 'basic'])('typed into the list of commands of %s', (appMode) => {
+  beforeEach(() => useUI.getState().setAppMode(appMode))
+
+  it.each(['settings', 'preferences', 'options', 'mouse', 'gestures', 'track pad', 'trackpad'])('“%s” leads with it', (typed) => {
+    expect(found(typed)[0]).toBe(OPEN_SETTINGS)
+  })
+
+  it('“pointer” lists it, after the Select tool, which that word always found', () => {
+    const rows = found('pointer')
+    expect(rows).toContain(OPEN_SETTINGS)
+    expect(rows.indexOf('tool.select')).toBeLessThan(rows.indexOf(OPEN_SETTINGS))
+  })
+
+  it.each(['pan', 'rotate', 'turn', 'drag', 'reset'])('“%s”, another command’s word, does not find it', (typed) => {
+    expect(found(typed)).not.toContain(OPEN_SETTINGS)
+  })
+})
+
+describe('the command that opens Settings at “Card of a shape”', () => {
+  beforeEach(() => forgetAskedPart())
+
+  it('is File’s, titled by the part’s heading as a row that opens a dialog', () => {
+    const command = getCommand(OPEN_CARD_STAY)!
+    expect(command.title).toBe(`${CARD_STAY_TITLE}…`)
+    expect(command.title).toBe('Card of a shape…')
+    expect(command.group).toBe('File')
+  })
+
+  it('opens Settings at that part', () => {
+    runCommand(OPEN_CARD_STAY)
+
+    expect(useUI.getState().dialog).toBe('settings')
+    expect(askedPart()).toBe(CARD_STAY_PART.id)
+  })
+
+  it('cannot run under another dialog', () => {
+    useUI.getState().openDialog('export')
+
+    expect(isEnabled(getCommand(OPEN_CARD_STAY)!)).toBe(false)
+  })
+
+  describe.each<AppMode>(['factory', 'basic'])('typed into the list of commands of %s', (appMode) => {
+    beforeEach(() => useUI.getState().setAppMode(appMode))
+
+    it.each(['card', 'hover', 'minimap', 'small map', 'tooltip', 'stays'])('“%s” lists it', (typed) => {
+      expect(found(typed)).toContain(OPEN_CARD_STAY)
+    })
+  })
+})
+
+describe('the command that opens Settings at “Connections”', () => {
+  beforeEach(() => forgetAskedPart())
+
+  it('is File’s, titled by the part’s heading as a row that opens a dialog', () => {
+    const command = getCommand(OPEN_CONNECTIONS)!
+    expect(command.title).toBe(`${CONNECTIONS_TITLE}…`)
+    expect(command.title).toBe('Connections…')
+    expect(command.group).toBe('File')
+  })
+
+  it('opens Settings at that part', () => {
+    runCommand(OPEN_CONNECTIONS)
+
+    expect(useUI.getState().dialog).toBe('settings')
+    expect(askedPart()).toBe(CONNECTIONS_PART_ID)
+  })
+
+  it('cannot run under another dialog', () => {
+    useUI.getState().openDialog('export')
+
+    expect(isEnabled(getCommand(OPEN_CONNECTIONS)!)).toBe(false)
+  })
+
+  describe.each<AppMode>(['factory', 'basic'])('typed into the list of commands of %s', (appMode) => {
+    beforeEach(() => useUI.getState().setAppMode(appMode))
+
+    it.each(['connections', 'connection'])('“%s”, the part’s name, leads with it', (typed) => {
+      expect(found(typed)[0]).toBe(OPEN_CONNECTIONS)
+    })
+
+    it.each(['conn', 'conne', 'connec', 'connect'])('“%s”, on its way to the connector’s tool, leads with that tool', (typed) => {
+      expect(found(typed)[0]).toBe('tool.connect')
+    })
+
+    it('“what answers”, the words of its second line, leads with the shape that led them, the command under it', () => {
+      expect(found('what answers')).toEqual(['insert.concept.aws-bedrock-guardrails', OPEN_CONNECTIONS])
+    })
+  })
+})
+
+describe('the chord', () => {
+  /** Presses Ctrl+, (Cmd on a Mac is the same chord to the registry) on an element and says whether the browser was kept from it. */
+  function press(on: HTMLElement): boolean {
+    const uninstall = installHotkeys(window)
+    const event = new KeyboardEvent('keydown', { key: ',', code: 'Comma', ctrlKey: true, bubbles: true, cancelable: true })
+    on.dispatchEvent(event)
+    uninstall()
+    return event.defaultPrevented
+  }
+
+  it('opens Settings from the page and is kept from the browser', () => {
+    expect(press(document.body)).toBe(true)
+    expect(useUI.getState().dialog).toBe('settings')
+  })
+
+  it('is the app’s while a name is typed in a field', () => {
+    const field = document.body.appendChild(document.createElement('input'))
+    expect(press(field)).toBe(true)
+    expect(useUI.getState().dialog).toBe('settings')
+    field.remove()
+  })
+
+  it('opens Settings in place of the shortcuts sheet, whose button leads here', () => {
+    useUI.getState().openDialog('shortcuts')
+    expect(press(document.body)).toBe(true)
+    expect(useUI.getState().dialog).toBe('settings')
+  })
+
+  it('under another dialog does nothing, and is still kept from the browser', () => {
+    useUI.getState().openDialog('export')
+    expect(press(document.body)).toBe(true)
+    expect(useUI.getState().dialog).toBe('export')
+  })
+
+  it('while presenting opens nothing, and is still kept from the browser', () => {
+    useUI.setState({ presenting: true })
+    expect(press(document.body)).toBe(true)
+    expect(useUI.getState().dialog).toBeNull()
+    useUI.setState({ presenting: false })
+  })
+})

@@ -1,0 +1,29 @@
+/*
+ * What RunChip.tsx adds to the run chip for the chapter "What work waits for" (ai-factory-toc.md, T2.6): the
+ * line after the headline and its button. The chip's own rules are the strip's (factory.css).
+ */
+
+/*
+ * "It waited 2.6 days of its 2.7, longest for Reviewer.": after the headline, in muted ink. Where the strip has
+ * no room it is the first to shorten: the headline stays whole for as long as it can, and the button always.
+ *
+ * It takes all of what is missing, down to nothing, before the headline gives a pixel: a headline that is
+ * narrower by a fraction of a pixel already shows three dots in place of its sum of money. So its share of
+ * the shrinking is not merely larger (at a hundred to one the headline lost its sum at 640 px, beside a line
+ * that still had most of its width) but so large that the others' share is under the 64th of a pixel a
+ * browser lays out in.
+ */
+.factory-chip__waits {
+  flex: 0 100000000 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Play all the work from the start": the kit's small button in the strip's row, whole at every width. */
+button.factory-chip__stream {
+  flex: none;
+  font-variant-numeric: inherit;
+}

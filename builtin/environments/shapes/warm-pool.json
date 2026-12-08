@@ -1,0 +1,10 @@
+{
+  "name": "Warm pool",
+  "hint": "Computers started ahead of demand",
+  "group": "Environments",
+  "kind": "zone",
+  "style": { "fill": "#ff9a3d" },
+  "words": "prewarmed standby",
+  "run": { "role": "none" },
+  "order": 1810
+}

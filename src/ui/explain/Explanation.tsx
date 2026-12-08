@@ -1,0 +1,142 @@
+import { useMemo } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { neighbours, wordsOfRuns } from '../../model/explanation'
+import { linkOf, linkWords, readExplanation } from '../../model/explanationRead'
+import { measureOf } from '../../model/pictureMeasure'
+import type { ExplanationBlock, ExplanationRun } from '../../model/types'
+import { Tooltip } from '../kit'
+import { largeOf, showLarge } from './shownLarge'
+import { PICTURE_MISSING, SHOW_LARGER, showLarger } from './words'
+import './explain.css'
+
+/**
+ * THE ONE RENDERER of an explanation: in the side panel's section, in the dialog's look, in the card. Blocks
+ * become React elements and every word a text node; no markup is ever made from data. What it can put on the
+ * page is twelve elements, each with a fixed list of attributes (the table of Explanation.test.tsx). What comes
+ * from the data into an attribute is a link's `href`, which has passed `linkOf` at this very moment, a
+ * picture's `src`, which has passed `pictureOf` as the blocks were read, what the picture shows (`alt`), and the
+ * picture's own measure: two whole numbers read off its first bytes (`roomOf`).
+ *
+ * The blocks are read again as they are drawn (`readExplanation`): they may come from a store that something
+ * else wrote, and whatever they are, this never throws. The answer is held for as long as the blocks are the
+ * same: the card is placed again after every frame, and a megabyte of picture is not scanned sixty times a second.
+ */
+export interface ExplanationProps {
+  blocks: readonly ExplanationBlock[]
+  /**
+   * True where a link and a picture can be pressed: a link is an `a` that says where it goes, a picture a button
+   * that shows it large. False (the card): a link is its words, a picture the picture alone.
+   */
+  live: boolean
+}
+
+export function Explanation({ blocks, live }: ExplanationProps) {
+  const read = useMemo(() => readExplanation(blocks).blocks, [blocks])
+  // A press on one picture hands the viewer all of them, so that the arrows go on to the next.
+  const pictures = useMemo(() => largeOf(read), [read])
+  return (
+    <div className="explain">
+      {read.map((block, i) => (
+        <Block key={i} block={block} live={live} showLarge={(src) => showLarge(pictures, pictures.findIndex((one) => one.src === src))} />
+      ))}
+    </div>
+  )
+}
+
+interface BlockProps {
+  block: ExplanationBlock
+  live: boolean
+  /** Shows the explanation's picture of this `src` large. */
+  showLarge: (src: string) => void
+}
+
+function Block({ block, live, showLarge }: BlockProps) {
+  if (block.block === 'picture') return <Picture src={block.src} alt={block.alt} live={live} showLarge={showLarge} />
+  if (block.block === 'list') {
+    const List = block.ordered ? 'ol' : 'ul'
+    return (
+      <List dir="auto">
+        {block.items.map((runs, i) => (
+          <li key={i}>
+            <Runs runs={runs} live={live} />
+          </li>
+        ))}
+      </List>
+    )
+  }
+  return (
+    <p className={block.block === 'heading' ? 'explain__heading' : undefined} dir="auto">
+      <Runs runs={block.runs} live={live} />
+    </p>
+  )
+}
+
+/**
+ * The picture's own measure as its rule of the sheet reads it (./explain.css): the picture takes its room BEFORE
+ * its bytes are drawn, so that what holds it is laid once, at the size it will have. A card that grew when its
+ * picture arrived grew over the pointer that rested on its shape, and was taken for a card the pointer had gone
+ * onto and left. The measure is read off the picture's first bytes, a handful of them at every drawing. Nothing
+ * where a picture says none: it takes its room as it is drawn.
+ */
+function roomOf(src: string): CSSProperties | undefined {
+  const measure = measureOf(src)
+  return measure ? ({ '--explain-picture-w': measure.width, '--explain-picture-h': measure.height } as CSSProperties) : undefined
+}
+
+/**
+ * A picture: as wide as the words at the most and twelve times their size high (./explain.css). Where it can be
+ * pressed it is a button that shows it large over the stage (./Viewer.tsx): a room cannot read a screenshot at
+ * a card's size. The `img` carries `src`, `alt`, `decoding` and its own measure (`roomOf`), and nothing else. A
+ * picture that is not there (its drawing came without it) is a plate that says so, with what the picture showed.
+ */
+function Picture({ src, alt, live, showLarge }: { src: string | undefined; alt: string; live: boolean; showLarge: (src: string) => void }) {
+  if (src === undefined) {
+    return (
+      <p className="explain__missing" dir="auto">
+        {alt !== '' && <strong>{alt}</strong>}
+        <span>{PICTURE_MISSING}</span>
+      </p>
+    )
+  }
+  const picture = <img src={src} alt={alt} decoding="async" style={roomOf(src)} />
+  if (!live) return picture
+  return (
+    <Tooltip content={SHOW_LARGER} shortcut="Space">
+      <button type="button" className="explain__picture" aria-label={showLarger(alt)} onClick={() => showLarge(src)}>
+        {picture}
+      </button>
+    </Tooltip>
+  )
+}
+
+/** A line of runs: the words of one address are ONE link, however each of them is marked. */
+function Runs({ runs, live }: { runs: readonly ExplanationRun[]; live: boolean }) {
+  return neighbours(runs, 'link').map((linked, i) => <Linked key={i} runs={linked} live={live} />)
+}
+
+function Linked({ runs, live }: { runs: readonly ExplanationRun[]; live: boolean }) {
+  const link = runs[0].link === undefined ? null : linkOf(runs[0].link)
+  const marked = runs.map((run, i) => <Marked key={i} run={run} />)
+  if (!link) return marked
+  // No rule of the sheet marks it: what is drawn as a link in front of a room gets pressed, and here nothing can be.
+  if (!live) return <span className="explain__link">{marked}</span>
+  // Where a link can be pressed it says, once, where it goes: after its words, or in their place where they read as an address.
+  const said = wordsOfRuns(runs)
+  const shown = linkWords(said, link)
+  return (
+    <>
+      <a href={link.href} target="_blank" rel="noopener noreferrer">
+        {shown.words === said ? marked : shown.words}
+      </a>
+      {shown.host && <span className="explain__host"> ({shown.host})</span>}
+    </>
+  )
+}
+
+function Marked({ run }: { run: ExplanationRun }) {
+  let words: ReactNode = run.text
+  if (run.code) words = <code>{words}</code>
+  if (run.strong) words = <strong>{words}</strong>
+  if (run.em) words = <em>{words}</em>
+  return words
+}

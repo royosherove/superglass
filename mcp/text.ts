@@ -1,0 +1,174 @@
+import type { AppliedOps } from '../cli/client'
+import type { AwsSet } from '../cli/commands/catalogue'
+import { isNone } from '../cli/commands/view'
+import { counts, plural, resultLine } from '../cli/format'
+import type { DiagramInfo } from '../server'
+import { conceptAbout, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
+import type { Catalogue, ConceptInfo } from '../src/api'
+import type { DiagramChecked } from '../src/api/check'
+import { idToCopy, show, showId } from '../src/api/fields'
+
+/**
+ * What the tools answer, as text for a language model: short, exact, and with the ids it will need next.
+ * Pure functions, so the wording can be tested without a server.
+ */
+
+export function diagramListText(diagrams: readonly DiagramInfo[], workspace: string, url: string): string {
+  const where = `Workspace: ${workspace}\nApp: ${url}`
+  if (diagrams.length === 0) return `There are no diagrams yet. Make one with create_diagram.\n${where}`
+  const lines = diagrams.map((d) =>
+    d.error
+      ? `- ${idToCopy(d.id)}: cannot be read (${d.error})`
+      : `- ${idToCopy(d.id)}: ${show(d.name)}, ${plural(d.layers, 'layer')}, ${plural(d.shapes, 'shape')}, ${plural(d.connectors, 'connector')}${d.subDiagrams > 0 ? `, ${plural(d.subDiagrams, 'sub-diagram')}` : ''}, revision ${d.revision}`,
+  )
+  return `${plural(diagrams.length, 'diagram')}:\n${lines.join('\n')}\n${where}`
+}
+
+/** Which diagram a picture is of, as the sentence under it begins: the document by its id, or a diagram inside one of its shapes. */
+export function pictureOfText(id: string, shown: Pick<DiagramChecked, 'diagram' | 'name' | 'inside'> | undefined): string {
+  return shown?.diagram ? `${show(shown.name)}, the diagram inside ${shown.inside ? show(shown.inside) : 'a shape'} (${shown.diagram}) of ${showId(id)},` : showId(id)
+}
+
+/** What a picture of a run was asked to show: whose work, at which step or moment, and what else of the run. */
+interface WorkAsked {
+  scenario?: string
+  time?: number
+  beat?: number
+  part?: string
+  whatIf?: string
+  lens?: string
+  work?: string | number
+}
+
+/** How the sentence under a picture goes on where the picture shows work on the stage. */
+export function workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }: WorkAsked): string {
+  const more = [part ? `its ${part}` : '', whatIf !== undefined && !isNone(whatIf) ? `the what-if ${show(whatIf)}` : '', lens ? `lens ${lens}` : '', work !== undefined ? `following ${typeof work === 'number' ? `piece of work ${work}` : work === 'first' ? 'lead' : work}` : ''].filter(Boolean)
+  return `, with the work of ${scenario ? show(scenario) : 'the first scenario'} ${time !== undefined ? `${time} s in` : `at step ${beat ?? 1}`}${more.length > 0 ? ` (${more.join(', ')})` : ''}`
+}
+
+/** What the list of resources says of a diagram's outline. */
+export function outlineDescription(diagram: Pick<DiagramInfo, 'name' | 'layers' | 'shapes' | 'connectors'>): string {
+  return `The outline of ${show(diagram.name)}: ${plural(diagram.layers, 'layer')}, ${plural(diagram.shapes, 'shape')}, ${plural(diagram.connectors, 'connector')}.`
+}
+
+/**
+ * What a batch of operations did: one line per operation with the id it made, then where the diagram stands.
+ * `labels[i]` names what operation i was about ("Orders"), for the tools that know.
+ * A dry run says so first and last: its lines are what the operations would do, and nothing was changed.
+ */
+export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'summary' | 'dryRun'>, labels: ReadonlyArray<string | undefined> = []): string {
+  const lines = applied.results.map((result, index) => `${index + 1}. ${resultLine(result)}${labels[index] ? ` (${show(labels[index])})` : ''}`)
+  const out = applied.dryRun
+    ? ['Dry run: nothing was changed. This is what would happen:', ...lines, `${showId(applied.id)} is still at revision ${applied.revision}. Afterwards it would have: ${counts(applied.summary)}.`]
+    : [...lines, `${showId(applied.id)} is now at revision ${applied.revision}: ${counts(applied.summary)}.`]
+  if (applied.warnings.length > 0) out.push('', 'Warnings:', ...applied.warnings.map((warning) => `- ${warning}`))
+  return out.join('\n')
+}
+
+function conceptLine(concept: ConceptInfo): string {
+  // One of AWS's ends "(AWS, {category})", and says its name where nobody has written what it is for yet.
+  return `- ${concept.id} (${concept.picture ? 'picture' : concept.kind}, ${concept.size.width}x${concept.size.depth}, ${concept.fill}): ${conceptAbout(concept)}`
+}
+
+/**
+ * The one line an overview says of AWS's set, which is not listed unasked: an agent reads the overview before
+ * every drawing, and the set is larger than the whole catalogue. The count is read from the list.
+ */
+export function awsSetLine(set: Pick<AwsSet, 'concepts' | 'categories'>): string {
+  return `AWS: ${set.concepts} concepts in ${set.categories} categories, drawn with AWS's own icons (ids begin aws-; AWS Bedrock is bedrock). Ask with group "AWS" for the ids by category, with a category such as "Artificial Intelligence" for what each is, or with "search".`
+}
+
+/** The one line an overview says of AWS CloudFormation's resource types, which no answer lists unasked. */
+export function cfnTypesLine(count: number): string {
+  return `AWS CloudFormation: ${count.toLocaleString('en-US')} resource types are concepts too, each by AWS's own name of it ("AWS::S3::Bucket"). Ask with "search" and a service as AWS writes it, such as "AWS::S3", for its types.`
+}
+
+/** The shape themes, and which one the sizes listed are for. */
+export function themeText(catalogue: Pick<Catalogue, 'theme' | 'themes'>, of?: string): string {
+  return [
+    `Shape theme: ${catalogue.theme}${of ? ` (the theme of ${showId(of)})` : ' (the one new diagrams start with)'}. Concepts are drawn, and sized above, as this theme draws them: "picture" means an artwork shape with its name underneath.`,
+    `Themes (change with the operation { "op": "setSettings", "shapeTheme": … }; it restyles every concept shape, nothing else): ${catalogue.themes.map((theme) => `${theme.id} (${theme.name})`).join(', ')}.`,
+  ].join('\n')
+}
+
+export interface CatalogueView {
+  kinds: Catalogue['kinds']
+  /** Concepts of the catalogue, and of AWS's set where that was asked for or searched (those say their `category`). */
+  concepts: ConceptInfo[]
+  groups: string[]
+  /** AWS's categories the AWS concepts shown are shelved in, in AWS's order. */
+  categories?: string[]
+  /** Set where the answer speaks of AWS's set as a whole: named in one line, or (`listed`) its ids by category. */
+  awsSet?: AwsSet
+  /** Set where nothing was asked for: how many resource types of AWS CloudFormation are concepts, said in one line. */
+  resourceTypes?: number
+  /** Set where a search named more resource types than the answer lists: how many more. */
+  moreTypes?: number
+  /** Set where a search named more of AWS's resource icons than the answer lists: how many more. */
+  moreResources?: number
+  /** One line per concept with its shape and what it is; otherwise sections list ids only. */
+  details: boolean
+  /** The words searched for, when the concepts are search results (ranked, not sectioned). */
+  search?: string
+}
+
+/** The catalogue for a model: kinds with their sizes, concepts by section; AWS's set in one line unless it is asked for. */
+export function catalogueText(view: CatalogueView): string {
+  const blocks: string[] = []
+  if (view.kinds.length > 0) {
+    blocks.push(
+      [
+        'Shape kinds (the "kind" of a shape; width x depth x height):',
+        ...view.kinds.map((kind) => `- ${kind.kind} ${kind.size.width}x${kind.size.depth}x${kind.size.height}: ${kind.hint}`),
+      ].join('\n'),
+    )
+  }
+  const named = view.awsSet && !view.awsSet.listed ? awsSetLine(view.awsSet) : undefined
+  if (view.concepts.length > 0) {
+    const own = view.concepts.filter((concept) => !isAwsConcept(concept))
+    const ofAws = view.concepts.filter(isAwsConcept)
+    const categories = view.categories ?? []
+    if (view.search) {
+      blocks.push([`${searchedSays(view.search, view.concepts)} (the "concept" of a shape):`, ...view.concepts.map(conceptLine)].join('\n'))
+    } else if (view.awsSet?.listed) {
+      // The whole of AWS's set: its ids, one line a category. A category says what each one is.
+      blocks.push(
+        [
+          `AWS: ${view.awsSet.concepts} concepts in ${view.awsSet.categories} categories (the "concept" of a shape), each drawn with AWS's own icon.`,
+          'Ask again with a category as "group", or with "search", to see what each one is.',
+          ...categories.map((category) => `- ${category}: ${ofAws.filter((concept) => concept.category === category).map((concept) => concept.id).join(', ')}`),
+        ].join('\n'),
+      )
+    } else if (view.details) {
+      const sections = [
+        ...view.groups.map((group) => [`${group}:`, ...own.filter((concept) => concept.group === group).map(conceptLine)].join('\n')),
+        ...categories.map((category) => [`${category}:`, ...ofAws.filter((concept) => concept.category === category).map(conceptLine)].join('\n')),
+      ]
+      blocks.push(sections.join('\n\n'))
+    } else {
+      blocks.push(
+        [
+          'Concepts by section (the "concept" of a shape: a ready-made shape with a colour, a size and a label).',
+          'Ask again with "group" or "search" to see what each one is.',
+          ...view.groups.map((group) => `- ${group}: ${own.filter((concept) => concept.group === group).map((concept) => concept.id).join(', ')}`),
+        ].join('\n'),
+      )
+    }
+  }
+  if (blocks.length === 0) return 'Nothing in the catalogue matches any of those words. Try other words, a "group", or call get_catalogue with no arguments for the overview.'
+  if (named) blocks.push(named)
+  if (view.resourceTypes !== undefined) blocks.push(cfnTypesLine(view.resourceTypes))
+  if (view.moreTypes !== undefined) blocks.push(moreCfnTypes(view.moreTypes))
+  if (view.moreResources !== undefined) blocks.push(moreAwsResources(view.moreResources))
+  return blocks.join('\n\n')
+}
+
+export function colourText(catalogue: Catalogue): string {
+  const names = (list: Catalogue['colors']): string => list.map((colour) => colour.id).join(', ')
+  return [
+    'Colours (or any #rrggbb):',
+    `- fills: ${names(catalogue.colors)}`,
+    `- lines, outlines and text: ${names(catalogue.lineColors)}, auto`,
+    `- backgrounds: ${names(catalogue.backgrounds)}`,
+  ].join('\n')
+}

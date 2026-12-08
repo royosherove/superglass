@@ -1,0 +1,186 @@
+/*
+ * The view "Phases": its card on a drawing with no phases, the chip that stays while the phases' window is put
+ * away, and its dock. Every size is a token or a multiple of one, so the interface's text size carries into the
+ * view. The window itself is the phases' (src/ui/phases/phases.css).
+ */
+.phv-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 100%;
+}
+
+.phv-card__head {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.phv-card__line,
+.phv-card__note {
+  margin: 0;
+}
+
+.phv-card__note {
+  color: var(--text-muted);
+}
+
+.phv-card__row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+/* THE CHIP that stays while the phases' window is put away (./Chip.tsx): "Show phases" and the phases' compact
+   picker, on one row. */
+.phv-chip {
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* While the window is in sight the view's card draws nothing a person sees (./Card.tsx): it has no box, so the
+   stage's room reads no card there and a fit has the card's column. The stand of its declaration is out of the
+   flow and stays. */
+.factory-card.factory-card[data-view='phases']:not(:has(.phv-card)) {
+  display: contents;
+}
+
+/* What the stage's room measures the phases' bar by (./BarInRoom.tsx): out of the page's flow, it draws nothing
+   and takes no press. */
+.phv-bar-said {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/*
+ * THE DRAWING IS WHOLE AND THE CARD GIVES WAY. The stage's fit gives a card along its
+ * side no more than 45 % of the stage's width (`MOST_GIVEN` of src/scene/stage/freePart.ts, said here a second
+ * time: a stylesheet cannot read it), so the card is never wider than that: the drawing is framed beside the
+ * card and nothing of it under the card. On a stage of 828 px or more that is the card's usual 360 px.
+ */
+.factory-card.factory-card[data-view='phases'] {
+  max-width: min(calc(var(--sp-3) * 30), calc(45% - var(--sp-3)));
+}
+
+/*
+ * THE DOCK: the roadmap's table (its classes are src/ui/roadmap/roadmap.css's), laid out for a strip under the
+ * stage: ONE LINE A ROW, the head row in sight while the rows scroll, the column "Phase" in sight while a narrow
+ * window scrolls the table sideways.
+ */
+.phv-dock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  padding: var(--sp-1) var(--sp-3) var(--sp-2);
+  font-size: var(--text-md);
+}
+
+.phv-dock--before {
+  padding: var(--sp-3);
+  color: var(--text-muted);
+}
+
+.phv-dock--before > p {
+  margin: 0;
+}
+
+/* The dock's x (./Dock.tsx), at its head's right as on every dock: it takes no row of the dock and stays in sight
+   while the table scrolls under it; the head line keeps clear of it. */
+.phv-dock__tools {
+  position: sticky;
+  top: var(--sp-1);
+  z-index: 4;
+  order: -1;
+  align-self: flex-end;
+  height: 0;
+  margin-bottom: calc(-1 * var(--sp-1));
+}
+
+.phv-dock .roadmap__head {
+  padding-right: var(--sp-6);
+}
+
+.phv-dock .roadmap__head {
+  margin-bottom: 0;
+}
+
+/* The scenario's chooser keeps to its corner: the head line beside it says the scenario's name whole. */
+.phv-dock .roadmap__scenario .k-select {
+  max-width: calc(var(--text-md) * 16);
+}
+
+/* A window too narrow for the table scrolls it sideways under the dock's own bar: the table keeps its words. */
+.phv-dock .roadmap__table {
+  min-width: max-content;
+}
+
+.phv-dock .roadmap__frame {
+  border: 0;
+}
+
+.phv-dock .roadmap__table th,
+.phv-dock .roadmap__table td {
+  padding: var(--sp-1) var(--sp-2);
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+/* A sticky cell loses a collapsed border: the head's line is drawn inside it. */
+.phv-dock .roadmap__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 0;
+  background: var(--bg-panel);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
+}
+
+.phv-dock .roadmap__table thead th:first-child,
+.phv-dock .roadmap__phase {
+  position: sticky;
+  left: 0;
+  background: var(--bg-panel);
+}
+
+.phv-dock .roadmap__table thead th:first-child {
+  z-index: 3;
+}
+
+/* A long name keeps to its column, cut, its whole in the tooltip: the numbers beside it stay in sight. */
+.phv-dock .roadmap__phase {
+  max-width: calc(var(--text-md) * 14);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The sticky cell of the row in hand wears the row's tint over the panel's ground, and the bar at its head. */
+.phv-dock .roadmap__row.is-in-hand .roadmap__phase {
+  background: linear-gradient(var(--bg-active), var(--bg-active)), var(--bg-panel);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* The line under the row in hand: one line, its whole in the tooltip. */
+.phv-dock .roadmap__under td {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phv-dock .roadmap__under span {
+  display: inline;
+}
+
+.phv-dock .roadmap__lists {
+  margin-top: var(--sp-1);
+}
+
+.phv-dock .roadmap__lists-head,
+.phv-dock .roadmap__list h4 {
+  font-size: var(--text-md);
+}

@@ -1,0 +1,3 @@
+# Git changes no byte of any file on any system: tests compare bytes and hashes, and one fixture holds a carriage return on purpose.
+* -text
+*.webm binary

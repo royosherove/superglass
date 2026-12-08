@@ -1,0 +1,254 @@
+import { applyShapeTheme } from '../model/themes'
+import type { ArchDocument } from '../model/types'
+import { PANEL_UNDER_DRAWING } from '../factory/words/shellNames'
+import { NAME } from '../name.mjs'
+import { artTest } from './artTest'
+import { agentcoreOnAws } from './aws/agentcoreOnAws'
+import { eventPipeline } from './eventPipeline'
+import { agentPlatform } from './factory/agentPlatform'
+import { alarmAtNight } from './factory/alarmAtNight'
+import { emailsFiltered } from './factory/emailsFiltered'
+import { builtTheFastLane, builtTheOldWay } from './factory/howArch3dIsBuilt'
+import { lineToFinish } from './factory/lineToFinish'
+import { reviewBottleneck } from './factory/reviewBottleneck'
+import { ticketToPullRequest } from './factory/ticketToPullRequest'
+import { ticketInThreePhases } from './factory/ticketInThreePhases'
+import { factoryPack } from './factoryPack'
+import { layeredSystem } from './layeredSystem'
+import { aiSoftwareFactory } from './softwareFactory'
+import { kitchen, tiny } from './testing'
+import { whiteboardWorkflow } from './whiteboard'
+import { workflowFlat, workflowInLayers } from './workflow'
+
+/**
+ * Built-in example diagrams: what a first-time visitor sees, and what the examples browser offers.
+ * Each one is built fresh on every load, so editing an example never changes the next copy of it.
+ *
+ * An example opens in the shape theme new diagrams start in (the first theme that has artwork, else the classic
+ * basic shapes); switching the theme afterwards re-skins it like any other diagram (see builder.ts). The one
+ * exception is the whiteboard drawing, which opens in the classic shapes and is not made of concepts at all,
+ * so it stays the drawing it is in every theme (see whiteboard.ts).
+ *
+ * The first five are the AI factory examples (docs/design/ai-factory-spec.md, 7.4, A to E; src/samples/factory):
+ * each is a factory with scenarios of its own, to tell, simulate and observe. The browser lists them first,
+ * under a heading of their own, and factory/factory.test.ts proves what each one claims. The first of them is
+ * the reference, "Agent platform 2027": the first card of the browser, and what a browser that has never run
+ * the app opens; it says how it opens (`opens`), and browser/open.ts shows it so. "AI software factory", the
+ * example that was there first, has scenarios of its own as well (7.4, F) and keeps its place among the other
+ * examples.
+ *
+ * The last example is made with gaps on purpose, to be finished ("A line to finish"): the browser lists it last,
+ * under "To finish".
+ *
+ * To add one: write a function that returns the document (builder.ts keeps that short) and list it below.
+ * samples.test.ts then holds it to the same standard as the others, in the classic shapes and in artwork
+ * themes: on the grid, nothing overlapping, connectors clear of shapes and of the captions under them, labels
+ * that fit, a data flow with a start and an end. The diagrams its shapes explode into (insideAgent.ts and
+ * friends) are held to that standard too.
+ */
+
+export interface SampleInfo {
+  id: string
+  name: string
+  /** One sentence for the examples browser (two for an example to finish: what it is, and what to do with it). */
+  description: string
+  /**
+   * True for the AI factory examples the browser lists first, under their own heading: the five of 7.4, A to E,
+   * each a factory with scenarios of its own. (An example under the other headings may have scenarios too.)
+   */
+  factory?: boolean
+  /** True for diagrams that exist for tests and screenshots rather than for people; they come last in the list. */
+  testing?: boolean
+  /**
+   * True for a diagram the examples browser leaves out: it is opened by its id (`?sample=<id>`). Every diagram
+   * for testing is: the browser is for examples a person would open.
+   */
+  unlisted?: boolean
+  /**
+   * How the example opens: the view mode, and the saved view whose pose the camera takes (by its name). The
+   * app's own start is the flat view, so an example that is meant to be seen in 3D says so; absent, it opens
+   * in the view mode the stage is in (docs/design/ai-factory-spec.md, 2.11).
+   */
+  opens?: { mode: '2d' | '3d'; view?: string }
+  /** True for an example made with gaps, to finish: the browser lists these last, under "To finish". */
+  toFinish?: boolean
+}
+
+interface Sample extends SampleInfo {
+  /** Builds the document in a shape theme; left out, the theme new diagrams start in. */
+  build: (theme?: string) => ArchDocument
+}
+
+/** For the diagrams that are put together by hand rather than with the builder: they have no concept shapes to re-skin. */
+const inTheme = (build: () => ArchDocument) => (theme?: string) => (theme === undefined ? build() : applyShapeTheme(build(), theme))
+
+const REGISTRY: Sample[] = [
+  {
+    id: 'agent-platform-2027',
+    name: 'Agent platform 2027',
+    // No number of scenarios: the document has the specification's and those the first build added, and a card
+    // that counts them is wrong the day one is added (browser/thumbnail.test.ts holds a card that counts to its document).
+    description: 'A whole agent platform in eight layers, from people and signals down to computers and systems of record, with scenarios that show its ideas.',
+    factory: true,
+    // Eight layers one above the other say little in the flat view: it opens in 3D, on its saved view of the whole.
+    opens: { mode: '3d', view: 'Overview' },
+    build: agentPlatform,
+  },
+  {
+    id: 'ticket-to-pull-request',
+    name: 'Ticket to merged pull request',
+    description: 'One ticket becomes a merged pull request: a coding agent on a cloud computer, CI, a reviewer agent and one person at the gate, told step by step.',
+    factory: true,
+    build: ticketToPullRequest,
+  },
+  {
+    id: 'review-bottleneck',
+    name: 'Review becomes the bottleneck',
+    description: 'Six coding agents and two reviewers for a week: the line forms at review, with what-ifs to try, from more reviewers to reviewer agents for the routine changes.',
+    factory: true,
+    build: reviewBottleneck,
+  },
+  {
+    id: 'emails-filtered',
+    name: 'Every email, filtered, answered',
+    description: 'A mailbox as a stream of events: a listener and a filter, an agent that drafts each reply, a person who approves it, and the same day in batches as a what-if.',
+    factory: true,
+    build: emailsFiltered,
+  },
+  {
+    id: 'alarm-at-night',
+    name: 'An alarm at 2 a.m.',
+    description: 'A production alarm at two in the morning: the agent investigates alone, and one approval waits for the on-call engineer.',
+    factory: true,
+    build: alarmAtNight,
+  },
+  {
+    id: 'agentcore-on-aws',
+    name: 'AgentCore agent with a gateway (AWS)',
+    description: 'A client calls an agent on AgentCore, which calls an API and a tool behind a gateway: every shape says what it stands for in an AWS account, so a recorded request plays on it.',
+    factory: true,
+    build: agentcoreOnAws,
+  },
+  {
+    id: 'ticket-in-three-phases',
+    name: 'Ticket to pull request in three phases',
+    description: 'One line in three phases, Today, Pilot and Scale: a reviewer agent comes in between Build and Review, a pipeline takes over the manual deploy, and Review has six at once.',
+    factory: true,
+    build: ticketInThreePhases,
+  },
+  {
+    id: 'built-the-old-way',
+    name: `How ${NAME.display} was built: the old way`,
+    description: `The old way of building ${NAME.display} with one AI lead: on its last night a piece took 78 minutes to build and 5.9 hours more to reach main, both at the median.`,
+    factory: true,
+    build: builtTheOldWay,
+  },
+  {
+    id: 'built-the-fast-lane',
+    name: `How ${NAME.display} is built: the fast lane`,
+    description: `The fast lane that builds ${NAME.display} since 5 December 2026: a finished commit is on main 17 minutes later at the median, and the whole browser suite runs after the landing.`,
+    factory: true,
+    build: builtTheFastLane,
+  },
+  {
+    id: 'workflow-3d',
+    name: 'Delivery workflow in layers',
+    // Three lines on its card, like its neighbours: a fourth makes the whole first row of the browser taller.
+    description: 'From a production issue to a deployed feature, every step a picture, with people, the workflow and AI agents on three layers.',
+    build: workflowInLayers,
+  },
+  {
+    id: 'dev-workflow',
+    name: 'Delivery workflow',
+    description: 'The same delivery workflow flat on a single layer, the way it reads on a slide.',
+    build: workflowFlat,
+  },
+  {
+    id: 'factory-pack',
+    name: 'Shape pack',
+    description: 'Every shape of the software factory pack on one sheet, section by section, for looking at an icon set and comparing sets.',
+    build: factoryPack,
+  },
+  {
+    id: 'ai-software-factory',
+    name: 'AI software factory',
+    description:
+      'Four layers of an AI software factory: people and channels, agents, models and context, and the delivery line down to production.',
+    build: aiSoftwareFactory,
+  },
+  {
+    id: 'whiteboard-workflow',
+    name: 'Delivery workflow, as drawn on the whiteboard',
+    description:
+      'The delivery workflow the way it was first drawn: plain boxes in the colours and lettering of the whiteboard, on three layers.',
+    build: whiteboardWorkflow,
+  },
+  {
+    id: 'layered-system',
+    name: 'Layered system',
+    description: 'An online shop on three layers (experience, services and data), set up so you can play its traffic.',
+    build: layeredSystem,
+  },
+  {
+    id: 'event-pipeline',
+    name: 'Event pipeline',
+    description: 'Producers publish to a stream that fans every event out to three consumers and their stores.',
+    build: eventPipeline,
+  },
+  {
+    id: 'line-to-finish',
+    name: 'A line to finish',
+    // Two sentences, where every other card has one: they are the specification's (7.4, H), word for word.
+    description: `A ticket line with three things left to fix. Open the ${PANEL_UNDER_DRAWING} (Y) and fix them.`,
+    toFinish: true,
+    build: lineToFinish,
+  },
+  {
+    id: 'tiny',
+    name: 'Tiny example',
+    description: 'Three shapes and two connectors.',
+    testing: true,
+    unlisted: true,
+    build: inTheme(tiny),
+  },
+  {
+    id: 'kitchen',
+    name: 'Every shape',
+    description: 'All shape kinds and connector styles on two layers.',
+    testing: true,
+    unlisted: true,
+    build: inTheme(kitchen),
+  },
+  {
+    id: 'art-test',
+    name: 'Artwork test',
+    description: 'Shapes made of their own artwork at several sizes and angles, on two layers, with a diagram inside one of them.',
+    testing: true,
+    unlisted: true,
+    build: artTest,
+  },
+]
+
+/** The example a first-time visitor starts with: the reference, a whole agent platform, its first scenario in hand. */
+export const FIRST_RUN_SAMPLE = 'agent-platform-2027'
+
+/** Every sample: the examples in the order the browser shows them, then the diagrams for testing, which it leaves out. */
+export const SAMPLES: SampleInfo[] = REGISTRY.map(({ id, name, description, factory, testing, unlisted, opens, toFinish }) => ({
+  id,
+  name,
+  description,
+  ...(factory ? { factory } : {}),
+  ...(testing ? { testing } : {}),
+  ...(unlisted ? { unlisted } : {}),
+  ...(opens ? { opens: { ...opens } } : {}),
+  ...(toFinish ? { toFinish } : {}),
+}))
+
+/**
+ * Builds a fresh copy of a sample document, or null for an unknown id.
+ * `theme` draws it in that shape theme instead of the one it opens in: the theme new diagrams start in, or for
+ * the whiteboard drawing the classic shapes (a theme this build does not have gives the classic basic shapes).
+ */
+export function loadSample(id: string, theme?: string): ArchDocument | null {
+  return REGISTRY.find((sample) => sample.id === id)?.build(theme) ?? null
+}

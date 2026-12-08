@@ -1,0 +1,11 @@
+{
+  "name": "Dreaming",
+  "hint": "Off-hours replay of past work to consolidate memory and find better ways",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#8f7df2" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 1 },
+  "run": { "takes": 300, "tokens": 40000, "cost": 0.6 },
+  "order": 170
+}

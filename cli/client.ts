@@ -1,0 +1,495 @@
+import { request as httpRequest } from 'node:http'
+import type { IncomingHttpHeaders } from 'node:http'
+import { request as httpsRequest } from 'node:https'
+import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunReport, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
+import { show } from '../src/api/fields'
+import type { LivePassed } from '../src/api/liveMessage'
+import type { ViewReport } from '../src/api/view'
+import { variableValue } from '../src/api/variables.mjs'
+import { isHealthName, sentHeader } from '../src/api/wire.mjs'
+import type { ArchDocument } from '../src/model/types'
+import { NAME } from '../src/name.mjs'
+import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
+import { commandName } from './host/installed'
+
+/**
+ * The local Superglass server, as functions: one per endpoint of docs/api.md. Used by the CLI when a server is
+ * running and by the MCP server always (it talks to the running server or to the one it starts itself).
+ *
+ * Built on node:http rather than fetch, because fetch gives up after five minutes without an answer and a
+ * video export may take longer than that.
+ */
+
+export const DEFAULT_SERVER_PORT = 4317
+
+/** The address the server listens on unless told otherwise (`ARCH3D_PORT` moves the port). */
+export function defaultServerUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const port = Number(variableValue(env, 'PORT'))
+  return `http://127.0.0.1:${Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_SERVER_PORT}`
+}
+
+/**
+ * The longest address of a server, in UTF-16 units, as it is written (without the blanks around it) and as it is
+ * read: short enough to be said whole wherever a server is named.
+ */
+export const LONGEST_ADDRESS = 200
+
+/** `127.0.0.1:4317`, `localhost:4317/` and full addresses, all as `http://host:port` with no trailing slash. */
+export function normalizeServerUrl(written: string): string {
+  // The blanks around an address are not of it: they are neither counted nor said.
+  const text = written.trim()
+  const tooLong = (): Error => new Error(`${show(text)} is not a server address: one has ${LONGEST_ADDRESS} characters at the most.`)
+  if (text.length > LONGEST_ADDRESS) throw tooLong()
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `http://${text}`
+  let url: URL
+  try {
+    url = new URL(withScheme)
+  } catch {
+    throw new Error(`${show(written)} is not a server address. Use something like http://127.0.0.1:4317.`)
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`${show(written)} is not a server address: only http and https are supported.`)
+  }
+  const read = `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`
+  // An address is longer as it is read where it was written in other letters: a host in its ASCII form, a path in percent signs.
+  if (read.length > LONGEST_ADDRESS) throw tooLong()
+  return read
+}
+
+/** What `GET /api/health` answers. */
+export interface Health {
+  ok: true
+  /** The technical word, today's or an earlier one. */
+  name: string
+  api: number
+  /** The workspace folder, as a path on the server's machine. */
+  workspace: string
+  diagrams: number
+  /** Whether the built web app was found (the app itself and picture exports need it). */
+  app: boolean
+  /** Present when a program started the server for its own use (`mcp`); absent for one a person started. */
+  startedBy?: string
+  /** The server's process, to stop it with. */
+  pid?: number
+  /** When the server's own code was built, and the web app that draws the pictures (ISO 8601; null: not built). */
+  built?: string | null
+  appBuilt?: string | null
+  /**
+   * Only where the server stands behind an address with a sign-in: the address
+   * people sign in at, what has come through that second door since the server started, and the cause of the
+   * latest refusal there (a word, never a value).
+   */
+  front?: { url: string; seen: 'nothing' | 'health-only' | 'signed-in'; refused?: string }
+}
+
+/** The server answered, and the answer was a refusal. `status` is the HTTP status. */
+export class ServerError extends Error {
+  readonly status: number
+  readonly revision?: number
+  readonly opIndex?: number
+  /** For a step that is not there: how many steps the stage has (the run's, or those of the piece of work that is followed). */
+  readonly steps?: number
+  /** With `steps`, when they are the hops of a piece of work that is followed: its name. */
+  readonly following?: string
+
+  constructor(status: number, message: string, details: { revision?: number; opIndex?: number; steps?: number; following?: string } = {}) {
+    super(message)
+    this.name = 'ServerError'
+    this.status = status
+    this.revision = details.revision
+    this.opIndex = details.opIndex
+    this.steps = details.steps
+    this.following = details.following
+  }
+}
+
+/** Nothing answered at the address, or what answered is not Superglass. */
+export class ServerUnreachable extends Error {
+  readonly url: string
+
+  constructor(url: string, reason: string) {
+    super(`No ${NAME.display} server is answering at ${url} (${reason}). Start one with "${commandName()} serve --background".`)
+    this.name = 'ServerUnreachable'
+    this.url = url
+  }
+}
+
+export interface CreatedDiagram {
+  id: string
+  name: string
+  revision: number
+  modified: string
+  warnings: string[]
+  /** Present when ops were given: one entry per op. */
+  results?: OpResult[]
+  summary: DocumentSummary
+  /** Address of the app showing the diagram. */
+  url: string
+}
+
+export interface FetchedDiagram {
+  id: string
+  name: string
+  revision: number
+  modified: string
+  warnings: string[]
+  document: ArchDocument
+}
+
+export interface AppliedOps {
+  id: string
+  revision: number
+  modified: string
+  results: OpResult[]
+  warnings: string[]
+  summary: DocumentSummary
+  /** True when the operations were only tried: nothing was saved and the revision is the one before them. */
+  dryRun?: true
+}
+
+export interface CheckedDiagram extends CheckReport {
+  id: string
+  revision: number
+  /** The check as text: a line that counts the findings, one line each, then the diagrams that were looked at. */
+  text: string
+}
+
+export interface UndoneDiagram {
+  id: string
+  revision: number
+  summary: DocumentSummary
+  /** How many more steps back are kept. */
+  remaining: number
+}
+
+/** What `GET /api/diagrams/:id/ui` answers: what a person has in front of them in the app. */
+export interface DiagramView {
+  id: string
+  revision: number
+  /** How many tabs of the app have the diagram open right now. */
+  tabs: number
+  /** What the tab that reported last shows; null when no tab has the diagram open. */
+  view: ViewState | null
+  /** When that was reported, ISO 8601. */
+  at: string | null
+  /** The same in a few plain lines, with labels next to the ids. */
+  text: string
+}
+
+/** What `POST /api/diagrams/:id/ui` answers. */
+export interface SentActions {
+  id: string
+  revision: number
+  /** The actions as they were sent on: shapes and layers by id. */
+  actions: UiAction[]
+  /** How many tabs of the app they were sent to. 0: nobody has the diagram open, so nobody saw them. */
+  tabs: number
+  /** After a `follow`: the piece of work the tab follows, by its name as the run on its stage says it; null when none is followed. */
+  following?: string | null
+  /** With `following`, when that is not the piece of work that was asked for: why, in a sentence. */
+  note?: string
+  /** When the request named a diagram: the one the actions were about (a sub-diagram id, or "root"). */
+  diagram?: string
+  /** When the request named a diagram: true when the tab was showing another one and was taken to it first. */
+  moved?: boolean
+}
+
+/** What `GET /api/diagrams/:id/factory` answers: how the diagram will run, as data and as `text`. */
+export type DiagramFactory = FactoryReport & { id: string; revision: number }
+
+/** The same where a part was asked ("only", "scenario"): the text, and as data the parts the text holds. */
+export type DiagramFactoryPart = FactoryPart & { id: string; revision: number }
+
+/** What `GET /api/diagrams/:id/scenarios` answers. */
+export interface DiagramScenarios {
+  id: string
+  revision: number
+  scenarios: ScenarioInfo[]
+  text: string
+}
+
+/** What `POST /api/diagrams/:id/runs` answers: what the run came to, as data and as `text`. */
+export type DiagramRun = RunReport & { id: string; revision: number }
+
+export interface DiagramOutline {
+  id: string
+  revision: number
+  outline: string
+  summary: DocumentSummary
+}
+
+interface Answer {
+  status: number
+  headers: IncomingHttpHeaders
+  body: Buffer
+}
+
+interface CallOptions {
+  body?: unknown
+  /** A body that is sent as it is, bytes and not JSON: a file for the workspace's store. */
+  bytes?: Uint8Array
+  headers?: Record<string, string>
+  /** Milliseconds to wait for the answer; 0 waits for as long as it takes. */
+  timeout?: number
+  /** Whoever asked may call the request off: when this fires the connection is closed, so the server sees that nobody waits for the answer. */
+  signal?: AbortSignal
+}
+
+export class ArchClient {
+  /** `http://127.0.0.1:4317` */
+  readonly url: string
+  private readonly label: string
+
+  /** `label` is who the changes are reported as in the server's event stream (`X-Arch3D-Client`). */
+  constructor(url: string, label = 'cli') {
+    this.url = normalizeServerUrl(url)
+    this.label = label
+  }
+
+  private send(method: string, pathname: string, options: CallOptions = {}): Promise<Answer> {
+    const target = new URL(this.url + pathname)
+    const payload = options.bytes ?? (options.body === undefined ? undefined : Buffer.from(JSON.stringify(options.body), 'utf8'))
+    const headers: Record<string, string | number> = { Accept: 'application/json', 'X-Arch3D-Client': this.label, ...options.headers }
+    if (payload) {
+      headers['Content-Type'] = options.bytes ? 'application/octet-stream' : 'application/json'
+      headers['Content-Length'] = payload.length
+    }
+    return new Promise<Answer>((resolve, reject) => {
+      const start = target.protocol === 'https:' ? httpsRequest : httpRequest
+      const req = start(target, { method, headers, signal: options.signal }, (res) => {
+        const chunks: Buffer[] = []
+        res.on('data', (chunk: Buffer) => chunks.push(chunk))
+        res.on('error', (error) => reject(new ServerUnreachable(this.url, error.message)))
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }))
+      })
+      if (options.timeout) {
+        req.setTimeout(options.timeout, () => req.destroy(new Error(`no answer within ${options.timeout} ms`)))
+      }
+      req.on('error', (error: NodeJS.ErrnoException) => {
+        // Called off by whoever asked (`signal`): a server is there, so nobody is told that none answers.
+        if (options.signal?.aborted) {
+          reject(error)
+          return
+        }
+        const reason = error.code === 'ECONNREFUSED' ? 'nothing is listening there' : error.message || String(error.code ?? 'the connection failed')
+        reject(new ServerUnreachable(this.url, reason))
+      })
+      req.end(payload)
+    })
+  }
+
+  private static refusal(answer: Answer): ServerError {
+    let message = `The server answered ${answer.status}.`
+    const details: { revision?: number; opIndex?: number; steps?: number; following?: string } = {}
+    try {
+      const body = JSON.parse(answer.body.toString('utf8')) as { error?: unknown; revision?: unknown; opIndex?: unknown; steps?: unknown; following?: unknown }
+      if (typeof body.error === 'string') message = body.error
+      if (typeof body.revision === 'number') details.revision = body.revision
+      if (typeof body.opIndex === 'number') details.opIndex = body.opIndex
+      if (typeof body.steps === 'number') details.steps = body.steps
+      if (typeof body.following === 'string') details.following = body.following
+    } catch {
+      // Not JSON: something other than Superglass answered. The status says the little there is to say.
+    }
+    return new ServerError(answer.status, message, details)
+  }
+
+  private async json<T>(method: string, pathname: string, options: CallOptions = {}): Promise<T> {
+    const answer = await this.send(method, pathname, options)
+    if (answer.status < 200 || answer.status >= 300) throw ArchClient.refusal(answer)
+    try {
+      return JSON.parse(answer.body.toString('utf8')) as T
+    } catch {
+      throw new ServerUnreachable(this.url, `what answered there is not ${NAME.withArticle} server`)
+    }
+  }
+
+  /** Sends bytes as they are, as the body of a POST, and answers the JSON that came back. A refusal is thrown, as every other. */
+  sendBytes<T>(pathname: string, bytes: Uint8Array): Promise<T> {
+    return this.json<T>('POST', pathname, { bytes })
+  }
+
+  /**
+   * One request to a route that has no function of its own here, under this client's label: the status, and
+   * the answer as JSON (null where what answered is not JSON). A refusal is answered, not thrown: whoever asks
+   * says it in words of their own.
+   */
+  async request(method: string, pathname: string, body?: unknown): Promise<{ status: number; body: unknown }> {
+    const answer = await this.send(method, pathname, { body })
+    try {
+      return { status: answer.status, body: JSON.parse(answer.body.toString('utf8')) as unknown }
+    } catch {
+      // Not JSON: something other than Superglass answered. The status says the little there is to say.
+      return { status: answer.status, body: null }
+    }
+  }
+
+  private static ifMatch(revision: number | undefined): Record<string, string> {
+    return revision === undefined ? {} : { 'If-Match': `"${revision}"` }
+  }
+
+  private static at(id: string): string {
+    return `/api/diagrams/${encodeURIComponent(id)}`
+  }
+
+  /**
+   * Whether an answer is a sign-in in a browser: what an app behind an address with a sign-in
+   * gives a program in the place of an answer: 401, or a redirect to another site.
+   */
+  private asksToSignIn(answer: Answer): boolean {
+    if (answer.status === 401) return true
+    const to = answer.headers.location
+    return answer.status >= 300 && answer.status < 400 && to !== undefined && new URL(to, this.url).host !== new URL(this.url).host
+  }
+
+  /**
+   * What answers the health question at the address within `timeout` ms: a Superglass server (its health), a
+   * sign-in in a browser, or null: nothing that is known.
+   */
+  async ask(timeout = 1500): Promise<Health | 'sign-in' | null> {
+    try {
+      const answer = await this.send('GET', '/api/health', { timeout })
+      if (this.asksToSignIn(answer)) return 'sign-in'
+      if (answer.status !== 200) return null
+      const body = JSON.parse(answer.body.toString('utf8')) as Partial<Health>
+      return isHealthName(body.name) && typeof body.workspace === 'string' ? (body as Health) : null
+    } catch {
+      return null
+    }
+  }
+
+  /** The server's health, or null when no Superglass server answers at the address within `timeout` ms. */
+  async health(timeout = 1500): Promise<Health | null> {
+    const said = await this.ask(timeout)
+    return said === 'sign-in' ? null : said
+  }
+
+  /**
+   * Said where a program was pointed at an address that asks for a sign-in: it cannot sign in by a browser,
+   * and reaches such an app through its port forward, on this computer's own address.
+   */
+  signInSaid(): string {
+    return `${this.url} asks for a sign-in in a browser, which a program cannot give. Programs reach this app through the port forward: ARCH3D_SERVER=http://127.0.0.1:4417`
+  }
+
+  async list(): Promise<DiagramInfo[]> {
+    return (await this.json<{ diagrams: DiagramInfo[] }>('GET', '/api/diagrams')).diagrams
+  }
+
+  create(input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[] }): Promise<CreatedDiagram> {
+    return this.json<CreatedDiagram>('POST', '/api/diagrams', { body: input })
+  }
+
+  get(id: string): Promise<FetchedDiagram> {
+    return this.json<FetchedDiagram>('GET', ArchClient.at(id))
+  }
+
+  outline(id: string): Promise<DiagramOutline> {
+    return this.json<DiagramOutline>('GET', `${ArchClient.at(id)}/outline?format=json`)
+  }
+
+  applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false): Promise<AppliedOps> {
+    return this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body: dryRun ? { ops, dryRun: true } : { ops }, headers: ArchClient.ifMatch(ifRevision) })
+  }
+
+  /** What the check finds, in every diagram or in the one asked for: overlaps, connectors through shapes, along each other or round on themselves, hidden labels, empty zones. */
+  check(id: string, asked: CheckAsked = {}): Promise<CheckedDiagram> {
+    return this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${asked.diagram === undefined ? '' : `?diagram=${encodeURIComponent(asked.diagram)}`}`)
+  }
+
+  /** What a person is looking at in the app: selection, what is shown, the open inner diagram, the view. */
+  view(id: string): Promise<DiagramView> {
+    return this.json<DiagramView>('GET', `${ArchClient.at(id)}/ui`)
+  }
+
+  /**
+   * Changes what the tabs that have the diagram open show (never the diagram itself): select, show only,
+   * focus layers, switch view, frame, open or close an inner diagram, say something.
+   * `diagram` names the inner diagram the shapes belong to; default: the one the tab has open. `report`: asks what
+   * the tab did with them and what the person now sees (docs/api.md, "The view"); the answer comes when a tab has said so.
+   */
+  sendUi(id: string, actions: readonly unknown[], diagram?: string, report = false): Promise<SentActions & ViewReport> {
+    return this.json<SentActions & ViewReport>('POST', `${ArchClient.at(id)}/ui`, { body: { actions, ...(diagram === undefined ? {} : { diagram }), ...(report ? { report: true } : {}) } })
+  }
+
+  /**
+   * Passes live events on to the tabs that have the diagram open (docs/live-feed.md): the shapes they name light
+   * up or packets travel, for a moment. The diagram is not changed, nothing is saved and there is nothing to undo.
+   */
+  sendLive(id: string, events: readonly unknown[]): Promise<LivePassed> {
+    return this.json<LivePassed>('POST', `${ArchClient.at(id)}/live`, { body: events })
+  }
+
+  /** How the diagram will run: every shape that takes part with its numbers, every connector's role, the kinds, and what is left to fix with its fixes by name. */
+  factory(id: string): Promise<DiagramFactory>
+  /** With `asked`: the findings or the scenarios alone ("only"), one scenario told whole ("scenario"). */
+  factory(id: string, asked: FactoryAsked): Promise<DiagramFactoryPart>
+  factory(id: string, asked: FactoryAsked = {}): Promise<DiagramFactoryPart> {
+    const query = new URLSearchParams(Object.entries(asked).filter((word): word is [string, string] => word[1] !== undefined))
+    return this.json<DiagramFactoryPart>('GET', `${ArchClient.at(id)}/factory${query.size > 0 ? `?${query}` : ''}`)
+  }
+
+  /** The scenarios of a diagram, its own first, then the built-in ones. */
+  scenarios(id: string): Promise<DiagramScenarios> {
+    return this.json<DiagramScenarios>('GET', `${ArchClient.at(id)}/scenarios`)
+  }
+
+  /**
+   * Works a scenario out on the server (no browser needed) and answers with what it came to. The request goes
+   * as it was written: the server reads it and says, in a sentence, what it cannot take. `signal`: whoever asked
+   * may give up; the request is then closed and ends as called off (an `AbortError`), and the server calls off
+   * a count over many lucks ("lucks") that nobody waits for.
+   */
+  run(id: string, request: RunRequest | Record<string, unknown> = {}, signal?: AbortSignal): Promise<DiagramRun> {
+    return this.json<DiagramRun>('POST', `${ArchClient.at(id)}/runs`, { body: request, signal })
+  }
+
+  /** The catalogue with the concepts sized as a shape theme draws them: a theme by id, or the theme of a diagram. */
+  catalogue(of: { theme?: string; diagram?: string } = {}): Promise<Catalogue> {
+    const query = of.diagram !== undefined ? `?diagram=${encodeURIComponent(of.diagram)}` : of.theme !== undefined ? `?theme=${encodeURIComponent(of.theme)}` : ''
+    return this.json<Catalogue>('GET', `/api/catalogue${query}`)
+  }
+
+  /** Takes back the last change; again for the one before. */
+  undo(id: string): Promise<UndoneDiagram> {
+    return this.json<UndoneDiagram>('POST', `${ArchClient.at(id)}/undo`)
+  }
+
+  replace(id: string, document: unknown, ifRevision?: number): Promise<{ id: string; revision: number; created: boolean; changed: boolean; warnings: string[] }> {
+    return this.json('PUT', ArchClient.at(id), { body: { document }, headers: ArchClient.ifMatch(ifRevision) })
+  }
+
+  remove(id: string, ifRevision?: number): Promise<{ id: string; revision: number; deleted: true }> {
+    return this.json('DELETE', ArchClient.at(id), { headers: ArchClient.ifMatch(ifRevision) })
+  }
+
+  /** Renders the diagram to a file. Waits for as long as the server takes (it has its own time limit). */
+  async export(id: string, format: string, options: ExportRequestOptions = {}): Promise<ExportedFile> {
+    const answer = await this.send('POST', `${ArchClient.at(id)}/export`, { body: { format, options }, headers: { Accept: '*/*' } })
+    if (answer.status < 200 || answer.status >= 300) throw ArchClient.refusal(answer)
+    const disposition = String(answer.headers['content-disposition'] ?? '')
+    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+    const plain = /filename="([^"]*)"/i.exec(disposition)?.[1]
+    let filename = plain ?? `diagram.${format}`
+    if (encoded) {
+      try {
+        filename = decodeURIComponent(encoded)
+      } catch {
+        // A broken escape: the plain name will do.
+      }
+    }
+    const said = sentHeader(answer.headers, 'said')
+    return {
+      bytes: new Uint8Array(answer.body),
+      mime: String(answer.headers['content-type'] ?? 'application/octet-stream').split(';')[0].trim(),
+      filename,
+      renderer: sentHeader(answer.headers, 'renderer') === 'browser' ? 'browser' : 'node',
+      ...(typeof said === 'string' ? { said: decodeURIComponent(said) } : {}),
+    }
+  }
+
+  /** Address of the app showing a diagram: `http://127.0.0.1:4317/?doc=checkout`. */
+  urlOf(id: string, mode?: '2d' | '3d'): string {
+    return `${this.url}/?doc=${encodeURIComponent(id)}${mode ? `&mode=${mode}` : ''}`
+  }
+}

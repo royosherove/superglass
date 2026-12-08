@@ -1,0 +1,940 @@
+import { conceptById, KINDS } from './defaults'
+import { adoptChanges, everyContent, withoutRefs } from './factory'
+import { newId } from './ids'
+import { insideCurlyMarks } from './line'
+import { nameKey } from './shapeFilter'
+import type { ArchDocument, DiagramFrame, EdgeItem, ID, NodeItem, Phase, ScenarioChange, SubDiagram } from './types'
+import { cleanText, LIMITS } from './validate'
+
+/**
+ * Phases: a drawing's plan in order ("Today", "Pilot", "Scale"; `ArchDocument.phases`, the first being today's).
+ * A shape and a connector, in any diagram, say with which phase they come in (`phase`; absent: they are there
+ * from the first) and from which they are gone (`until`; absent: they stay). A document with no phases is
+ * exactly what it was.
+ *
+ * ONE rule says what is there as of a phase, in three readings of it: `thereAsOf` for one item's own two fields,
+ * `thereIn` for a diagram (it holds the clauses that need the document) and `docAsOf` for the whole document.
+ * Nothing else answers that question. The engine knows no phase: a run as of a phase is the engine on `docAsOf`.
+ *
+ * A phase is the plan; the marks built, planned and someone else's say what is true in the world today. Nothing
+ * here sets one from the other.
+ */
+
+const NO_PHASES: readonly Phase[] = Object.freeze([])
+
+/** The document's phases in order (never undefined). None: the drawing has no phases and everything is as it was. */
+export function phasesOf(doc: Pick<ArchDocument, 'phases'>): readonly Phase[] {
+  return Array.isArray(doc.phases) ? doc.phases : NO_PHASES
+}
+
+/** Every phase's place in the order, by its id: the first is 0. */
+export function ranksOf(phases: readonly Phase[]): ReadonlyMap<ID, number> {
+  return new Map(phases.map((phase, rank) => [phase.id, rank]))
+}
+
+/** The two fields a shape and a connector say their phases with. */
+export type Phased = Pick<NodeItem, 'phase' | 'until'>
+
+/** The rank an item comes in at (no `phase`, or one that names nothing: the first) and the rank it is gone from (no `until`: never). */
+function comesAt(item: Phased, ranks: ReadonlyMap<ID, number>): number {
+  return (item.phase === undefined ? undefined : ranks.get(item.phase)) ?? 0
+}
+
+function goesAt(item: Phased, ranks: ReadonlyMap<ID, number>): number {
+  return (item.until === undefined ? undefined : ranks.get(item.until)) ?? Infinity
+}
+
+/**
+ * THE RULE, for what an item's own two fields say: it is there as of the phase of rank `at` when it has come in
+ * by then and is not gone yet. `thereIn` adds what the document says (a connector's ends, a diagram inside).
+ */
+export function thereAsOf(item: Phased, at: number, ranks: ReadonlyMap<ID, number>): boolean {
+  return comesAt(item, ranks) <= at && at < goesAt(item, ranks)
+}
+
+type Content = Pick<ArchDocument, 'nodes' | 'edges'>
+
+/** Every diagram of the document by its id (null: the main one), whichever is open: `everyContent`'s walk, each with its id. */
+function diagramsById(doc: ArchDocument): Map<ID | null, Content> {
+  const [open, ...others] = everyContent(doc)
+  const byId = new Map<ID | null, Content>([[doc.openDiagramId ?? null, open]])
+  for (const content of others as Array<DiagramFrame | SubDiagram>) byId.set('diagramId' in content ? content.diagramId : content.id, content)
+  return byId
+}
+
+/** What of one diagram is there as of a phase. */
+export interface ThereIn {
+  shapes: ID[]
+  /** The connectors that are there: by their own fields, and both their ends are there. */
+  connectors: ID[]
+  /** The connectors that are NOT there though both their ends are: what a stage shows as gone between two shapes that stay. */
+  gone: ID[]
+}
+
+function nothingThere(): ThereIn {
+  return { shapes: [], connectors: [], gone: [] }
+}
+
+/** One diagram that is there, read by the rule: a connector is there only when it is and both its ends are. */
+function readContent(content: Content, at: number, ranks: ReadonlyMap<ID, number>): ThereIn {
+  const read = nothingThere()
+  for (const node of Object.values(content.nodes)) if (thereAsOf(node, at, ranks)) read.shapes.push(node.id)
+  const there = new Set(read.shapes)
+  for (const edge of Object.values(content.edges)) {
+    if (!there.has(edge.source.nodeId) || !there.has(edge.target.nodeId)) continue
+    if (thereAsOf(edge, at, ranks)) read.connectors.push(edge.id)
+    else read.gone.push(edge.id)
+  }
+  return read
+}
+
+/**
+ * Every diagram of the document as of the phase of rank `at`. The main diagram is always there; a diagram inside
+ * is there when any shape that leads to it is there (a shape leads to it only when its own diagram is there),
+ * and of a diagram that is not there nothing is.
+ */
+function readAsOf(doc: ArchDocument, at: number): Map<ID | null, ThereIn> {
+  const ranks = ranksOf(phasesOf(doc))
+  const diagrams = diagramsById(doc)
+  const read = new Map<ID | null, ThereIn>()
+  const unread: Array<ID | null> = [null]
+  for (let id = unread.pop(); id !== undefined; id = unread.pop()) {
+    const content = diagrams.get(id)
+    if (!content || read.has(id)) continue
+    const there = readContent(content, at, ranks)
+    read.set(id, there)
+    for (const shape of there.shapes) {
+      const inside = content.nodes[shape].explodesTo
+      if (inside !== undefined) unread.push(inside)
+    }
+  }
+  for (const id of diagrams.keys()) if (!read.has(id)) read.set(id, nothingThere())
+  return read
+}
+
+/**
+ * THE ONE READING FOR A DIAGRAM (`diagramId` null: the main one): its shapes and connectors that are there as of
+ * the phase, whichever diagram is open. A word that is no phase's id answers the whole diagram, as `docAsOf`
+ * answers the document itself: a door reads its word with `phaseNamed` first.
+ */
+export function thereIn(doc: ArchDocument, phaseId: ID, diagramId: ID | null): ThereIn {
+  const at = ranksOf(phasesOf(doc)).get(phaseId)
+  if (at !== undefined) return readAsOf(doc, at).get(diagramId) ?? nothingThere()
+  const content = diagramsById(doc).get(diagramId)
+  return content ? { shapes: Object.keys(content.nodes), connectors: Object.keys(content.edges), gone: [] } : nothingThere()
+}
+
+/** `items` without those that are not among `ids`; each a copy of its own when a change may be written into it. */
+function kept<Item extends { id: ID }>(items: Record<ID, Item>, ids: readonly ID[], copied: boolean): Record<ID, Item> {
+  const out: Record<ID, Item> = {}
+  for (const id of ids) out[id] = copied ? { ...items[id] } : items[id]
+  return out
+}
+
+/**
+ * The document AS OF a phase: a new document that is the drawing of that phase. In the main diagram and in every
+ * diagram inside, the shapes and connectors that are not there are left out; what the scenarios say of them is
+ * cleaned as a deletion cleans it; then the changes of every phase up to and including this one are laid in
+ * order (a later phase's change of the same property wins; a change of something that is not there is passed
+ * over). It keeps `phases` and every item's two fields, so it can be asked again.
+ *
+ * A document with no phases, a null and an id that is no phase's: the document itself, the same object.
+ */
+export function docAsOf(doc: ArchDocument, phaseId: ID | null): ArchDocument {
+  const phases = phasesOf(doc)
+  const at = phaseId === null ? undefined : ranksOf(phases).get(phaseId)
+  if (at === undefined) return doc
+  const read = readAsOf(doc, at)
+  const changes = phases.slice(0, at + 1).flatMap((phase) => phase.changes ?? [])
+  let factory = doc.factory
+  const asOf = <Diagram extends Content>(content: Diagram, diagram: ID | null): Diagram => {
+    const there = read.get(diagram) ?? nothingThere()
+    const still = { nodes: new Set(there.shapes), edges: new Set(there.connectors) }
+    const gone = {
+      nodes: new Set(Object.keys(content.nodes).filter((id) => !still.nodes.has(id))),
+      edges: new Set(Object.keys(content.edges).filter((id) => !still.edges.has(id))),
+    }
+    if (factory && gone.nodes.size + gone.edges.size > 0) factory = withoutRefs(factory, { ...gone, diagram })
+    const copied = changes.length > 0
+    return { ...content, nodes: kept(content.nodes, there.shapes, copied), edges: kept(content.edges, there.connectors, copied) }
+  }
+  const out: ArchDocument = asOf(doc, doc.openDiagramId ?? null)
+  if (Array.isArray(doc.trail)) out.trail = doc.trail.map((frame) => asOf(frame, frame.diagramId))
+  if (doc.diagrams) {
+    // The entries of the open diagram and of those under it are out of date and stay as they are (`everyContent`).
+    const live = new Set<ID | null>([doc.openDiagramId ?? null, ...(out.trail ?? []).map((frame) => frame.diagramId)])
+    out.diagrams = Object.fromEntries(Object.entries(doc.diagrams).map(([id, diagram]) => [id, live.has(id) ? diagram : asOf(diagram, id)]))
+  }
+  if (factory !== doc.factory) out.factory = factory
+  adoptChanges(out, changes)
+  return out
+}
+
+/**
+ * True when the drawing AS THE FILE HAS IT is the factory of no phase: something is gone from a phase (the old
+ * way and the new way are both drawn) or a phase changes a number (no phase's changed numbers are in it). The
+ * one reader of that: whoever shows or runs the whole drawing asks it and then says so in words.
+ */
+export function isNoMoment(doc: ArchDocument): boolean {
+  const phases = phasesOf(doc)
+  if (phases.length === 0) return false
+  if (phases.some((phase) => (phase.changes?.length ?? 0) > 0)) return true
+  const ranks = ranksOf(phases)
+  const goes = (item: Phased): boolean => Number.isFinite(goesAt(item, ranks))
+  return everyContent(doc).some((content) => Object.values(content.nodes).some(goes) || Object.values(content.edges).some(goes))
+}
+
+/* ------------------------------------------------------------------- news */
+
+/** A shape or a connector as a person reads it in a list. */
+export interface PhaseNewsItem {
+  id: ID
+  /** The diagram it is in: null for the main one. */
+  diagram: ID | null
+  /** A shape's text, else its kind's name; a connector as "{from} to {to}". */
+  name: string
+}
+
+export interface PhaseNewsList {
+  shapes: PhaseNewsItem[]
+  connectors: PhaseNewsItem[]
+}
+
+/** What a phase brings: "added, changed, taken away". */
+export interface PhaseNews {
+  comes: PhaseNewsList
+  leaves: PhaseNewsList
+  /** The phase's own changes, each with the name of what it changes. */
+  changes: Array<{ change: ScenarioChange; name: string }>
+}
+
+function shapeName(node: NodeItem): string {
+  return node.label.replace(/\s+/g, ' ').trim() || KINDS[node.kind].label
+}
+
+function connectorName(edge: EdgeItem, content: Content): string {
+  const end = (id: ID): string => (Object.hasOwn(content.nodes, id) ? shapeName(content.nodes[id]) : id)
+  return `${end(edge.source.nodeId)} to ${end(edge.target.nodeId)}`
+}
+
+/** What a change changes, by name: a shape, a connector, or every shape of a concept. What is not in the drawing goes by its id. */
+function targetName(diagrams: ReadonlyMap<ID | null, Content>, target: ScenarioChange['target']): string {
+  if ('concept' in target) return conceptById(target.concept)?.label ?? target.concept
+  const content = diagrams.get(target.diagram ?? null)
+  if ('node' in target) return content && Object.hasOwn(content.nodes, target.node) ? shapeName(content.nodes[target.node]) : target.node
+  return content && Object.hasOwn(content.edges, target.edge) ? connectorName(content.edges[target.edge], content) : target.edge
+}
+
+/** The shapes and connectors of `now` that are not in `before` (none: all of `now`), as a person reads them. */
+function newIn(content: Content, diagram: ID | null, now: ThereIn, before: ThereIn | undefined): PhaseNewsList {
+  const was = { shapes: new Set(before?.shapes), connectors: new Set(before?.connectors) }
+  return {
+    shapes: now.shapes.filter((id) => !was.shapes.has(id)).map((id) => ({ id, diagram, name: shapeName(content.nodes[id]) })),
+    connectors: now.connectors.filter((id) => !was.connectors.has(id)).map((id) => ({ id, diagram, name: connectorName(content.edges[id], content) })),
+  }
+}
+
+/**
+ * THE ONE READING of what a phase brings, by the rule and not by a comparison of two documents: `comes` is what
+ * is there as of this phase and was not as of the one before (of the first phase: what is there from the first),
+ * `leaves` what was there as of the one before and is not as of this one (the first phase has none), in every
+ * diagram. So a connector whose end comes or goes is listed with it, and so is what is inside a shape that comes.
+ * An id that is no phase's: nothing.
+ */
+export function newsOf(doc: ArchDocument, phaseId: ID): PhaseNews {
+  const news: PhaseNews = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
+  const phases = phasesOf(doc)
+  const at = ranksOf(phases).get(phaseId)
+  if (at === undefined) return news
+  const diagrams = diagramsById(doc)
+  const now = readAsOf(doc, at)
+  const before = at > 0 ? readAsOf(doc, at - 1) : undefined
+  for (const [diagram, content] of diagrams) {
+    const there = now.get(diagram) ?? nothingThere()
+    const was = before?.get(diagram)
+    const comes = newIn(content, diagram, there, was)
+    news.comes.shapes.push(...comes.shapes)
+    news.comes.connectors.push(...comes.connectors)
+    if (!was) continue
+    const leaves = newIn(content, diagram, was, there)
+    news.leaves.shapes.push(...leaves.shapes)
+    news.leaves.connectors.push(...leaves.connectors)
+  }
+  news.changes = (phases[at].changes ?? []).map((change) => ({ change, name: targetName(diagrams, change.target) }))
+  return news
+}
+
+/* ------------------------------------------------------------------ words */
+
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+
+/**
+ * The phase a word names: an id first, then a name, letter case aside; then a name as the outline says it, where
+ * every run of blanks is one plain blank (`nameKey`), so that a name read there finds its phase. Every door reads
+ * the word it is given with this.
+ */
+export function phaseNamed(doc: Pick<ArchDocument, 'phases'>, word: string): Phase | undefined {
+  const phases = phasesOf(doc)
+  const said = nameKey(word)
+  return phases.find((phase) => phase.id === word) ?? phases.find((phase) => sameName(phase.name, word)) ?? phases.find((phase) => nameKey(phase.name) === said)
+}
+
+/** THE ONE SENTENCE for a word that names no phase: it says the phases that are there, each name between curly marks that it cannot close. */
+export function noSuchPhase(doc: Pick<ArchDocument, 'phases'>, word: string): string {
+  const names = phasesOf(doc).map((phase) => `“${insideCurlyMarks(phase.name)}”`)
+  return `No phase “${word}”. ${names.length === 0 ? 'This drawing has no phases.' : `The phases are ${names.join(', ')}.`}`
+}
+
+/** "3 shapes", "1 connector", "3 shapes and 1 connector". */
+function thingsSaid(shapes: number, connectors: number): string {
+  const said = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
+  const parts = [shapes > 0 ? said(shapes, 'shape') : '', connectors > 0 ? said(connectors, 'connector') : ''].filter(Boolean)
+  return parts.join(' and ')
+}
+
+/* ------------------------------------------------ when things are removed and made */
+
+/**
+ * The document without the changes of its phases that name a shape or a connector it no longer has: what an
+ * edit removes from the drawing goes out of the phases in the same edit, and comes back with the same Undo. (A
+ * file would lose such a change as a repair when it is opened.) The same document when there is none.
+ */
+export function withoutStrayChanges(doc: ArchDocument): ArchDocument {
+  const phases = phasesOf(doc)
+  if (!phases.some((phase) => phase.changes)) return doc
+  const diagrams = diagramsById(doc)
+  const isThere = ({ target }: ScenarioChange): boolean => {
+    if ('concept' in target) return true
+    const content = diagrams.get(target.diagram ?? null)
+    return !!content && ('node' in target ? Object.hasOwn(content.nodes, target.node) : Object.hasOwn(content.edges, target.edge))
+  }
+  const cleaned = phases.map((phase) => (!phase.changes || phase.changes.every(isThere) ? phase : phaseWith(phase.id, phase.name, phase.about, phase.changes.filter(isThere))))
+  return cleaned.every((phase, at) => phase === phases[at]) ? doc : { ...doc, phases: cleaned }
+}
+
+/**
+ * The phase a new shape or connector comes in with: what its maker asks (null: from the first), else the phase
+ * a person has in hand. Never the first phase and never an id this drawing has no phase for: both are "absent".
+ */
+export function phaseOfNew(doc: Pick<ArchDocument, 'phases'>, asked: ID | null | undefined, inHand: ID | null): ID | undefined {
+  const id = asked !== undefined ? asked : inHand
+  return id !== null && (ranksOf(phasesOf(doc)).get(id) ?? 0) > 0 ? id : undefined
+}
+
+/**
+ * The earliest phase any of these shapes of the open diagram comes in with: what a shape made to hold them comes
+ * in with, so that none of them leaves a phase it was in. Undefined when one of them is there from the first.
+ */
+export function earliestOf(doc: ArchDocument, ids: readonly ID[]): ID | undefined {
+  const phases = phasesOf(doc)
+  const ranks = ranksOf(phases)
+  const held = ids.filter((id) => Object.hasOwn(doc.nodes, id)).map((id) => comesAt(doc.nodes[id], ranks))
+  const earliest = held.length > 0 ? Math.min(...held) : 0
+  return earliest > 0 ? phases[earliest].id : undefined
+}
+
+/**
+ * What comes out of the shape that held it says from then on what the two said together, so that it is there in
+ * the phases it was there in and in no other: it comes in with the LATER of its own phase and the holder's and
+ * is gone from the EARLIER of the two `until`s. One that was there in no phase keeps no `until`: nothing is
+ * hidden for ever.
+ */
+export function boundByHolder(doc: Pick<ArchDocument, 'phases'>, holder: Phased, came: ReadonlyArray<Phased | undefined>): void {
+  const phases = phasesOf(doc)
+  const ranks = ranksOf(phases)
+  for (const item of phases.length > 0 ? came : []) {
+    if (!item) continue
+    const comes = Math.max(comesAt(item, ranks), comesAt(holder, ranks))
+    const goes = Math.min(goesAt(item, ranks), goesAt(holder, ranks))
+    setMarks(item, comes > 0 ? phases[comes].id : undefined, goes > comes && goes < phases.length ? phases[goes].id : undefined)
+  }
+}
+
+/** What Delete does with a later phase in hand: `stay` is kept, gone from that phase on; `go` is deleted. */
+export interface SortedForDelete {
+  stay: { nodes: ID[]; edges: ID[] }
+  go: { nodes: ID[]; edges: ID[] }
+}
+
+/**
+ * What is drawn of the open diagram as of each phase before this one, first to last: what a change made with
+ * this phase in hand may not take from the phases before. Nothing for the first phase and for a word that is no
+ * phase's id.
+ */
+export function drawnBefore(doc: ArchDocument, phaseId: ID): ThereIn[] {
+  const phases = phasesOf(doc)
+  return phases.slice(0, ranksOf(phases).get(phaseId) ?? 0).map((phase) => thereIn(doc, phase.id, doc.openDiagramId ?? null))
+}
+
+/**
+ * DELETE WHILE A LATER PHASE IS IN HAND. Each phase is the whole drawing at its time, so a thing of the open
+ * diagram that was there as of a phase before the one in hand is not deleted: it stays (`stay`: its deed makes
+ * it gone from the phase in hand), and only what was in no earlier phase goes (`go`). "There" is THE RULE's
+ * (`thereIn`): a connector whose end comes in with the phase in hand was in no phase before it, whatever it says
+ * itself, and neither was anything of a diagram that was not there. A thing that is gone already as of the
+ * phase in hand is in neither list: nothing of it is left to take away. With the first phase in hand, and with
+ * a word that is no phase's id, everything goes.
+ */
+export function sortedForDelete(doc: ArchDocument, items: { nodes: readonly ID[]; edges: readonly ID[] }, phaseId: ID): SortedForDelete {
+  const ranks = ranksOf(phasesOf(doc))
+  const at = ranks.get(phaseId) ?? 0
+  const before = drawnBefore(doc, phaseId)
+  const sorted: SortedForDelete = { stay: { nodes: [], edges: [] }, go: { nodes: [], edges: [] } }
+  const sort = (kind: 'nodes' | 'edges', thereOf: (there: ThereIn) => readonly ID[]): void => {
+    for (const id of items[kind]) {
+      if (!before.some((there) => thereOf(there).includes(id))) sorted.go[kind].push(id)
+      else if (goesAt(doc[kind][id], ranks) > at) sorted.stay[kind].push(id)
+    }
+  }
+  sort('nodes', (there) => there.shapes)
+  sort('edges', (there) => there.connectors)
+  return sorted
+}
+
+/**
+ * Whether any of these things of the open diagram is drawn as of more than one phase: where every phase is
+ * drawn, a deletion takes such a thing out of several pictures at once, and Delete says so.
+ */
+export function inSeveralPhases(doc: ArchDocument, items: { nodes: readonly ID[]; edges: readonly ID[] }): boolean {
+  const drawn = phasesOf(doc).map((phase) => thereIn(doc, phase.id, doc.openDiagramId ?? null))
+  const several = (kind: 'shapes' | 'connectors', id: ID): boolean => drawn.filter((there) => there[kind].includes(id)).length > 1
+  return items.nodes.some((id) => several('shapes', id)) || items.edges.some((id) => several('connectors', id))
+}
+
+/* ---------------------------------------------------------------- reading a file */
+
+/** What the validator's reader gives of one object: a field's value, marked as read; a repair, said; the end of the reading. */
+export interface FieldReader {
+  peek(key: string): unknown
+  warn(message: string): void
+  finish(): void
+}
+
+type Raw = Record<string, unknown>
+
+/** A phase as a file has it, its changes still as written: they name shapes, which are read after the phases. */
+export interface WrittenPhase {
+  phase: Phase
+  changes: unknown
+}
+
+/** A phase with its fields in the one order a file has them; an empty `about` and an empty list of changes are not kept. */
+function phaseWith(id: ID, name: string, about: string | undefined, changes: readonly ScenarioChange[] | undefined): Phase {
+  const phase: Phase = { id, name }
+  if (about) phase.about = about
+  if (changes && changes.length > 0) phase.changes = [...changes]
+  return phase
+}
+
+/** A name as a file keeps it: one line, no space at either end. */
+function nameRead(written: string): string {
+  return cleanText(written, 'name').trim()
+}
+
+function aboutRead(written: string): string {
+  return cleanText(written, 'label').trim()
+}
+
+/** `name`, or `name` with the first number from 2 that makes it a name no phase of `taken` has. */
+function nameAmong(name: string, taken: readonly string[]): string {
+  let free = name
+  for (let n = 2; taken.some((other) => sameName(other, free)); n++) free = `${name} ${n}`
+  return free
+}
+
+/**
+ * Reads the document's phases as the validator found them (their ids settled), each through the validator's own
+ * reader. A file is never refused for its phases: a name is cleaned and cut, one that is missing is made up, a
+ * second name alike gets a number. The changes stay as written until `cleanPhases`.
+ */
+export function readPhases(found: ReadonlyArray<{ id: ID; raw: Raw }>, readerOf: (id: ID, raw: Raw) => FieldReader): WrittenPhase[] {
+  const names: string[] = []
+  return found.map(({ id, raw }, index) => {
+    const r = readerOf(id, raw)
+    r.peek('id')
+    const written = r.peek('name')
+    const own = typeof written === 'string' ? nameRead(written).slice(0, LIMITS.phaseName).trim() : ''
+    const name = nameAmong(own || `Phase ${index + 1}`, names)
+    // What was written is not said again: it may be anything. The name it got is one clean line.
+    if (name !== written) r.warn(`"name" was not a name of 1 to ${LIMITS.phaseName} characters that no earlier phase has; named it "${name}".`)
+    names.push(name)
+    const said = r.peek('about')
+    const about = typeof said === 'string' ? aboutRead(said).slice(0, LIMITS.phaseAbout) : undefined
+    if (said !== undefined && about !== said) r.warn(typeof said === 'string' ? `"about" was cleaned and kept to ${LIMITS.phaseAbout} characters.` : '"about" was no text; ignored.')
+    const changes = r.peek('changes')
+    r.finish()
+    return { phase: phaseWith(id, name, about, undefined), changes }
+  })
+}
+
+/**
+ * Reads the two fields of a shape or a connector as written: an id, or nothing. Whether the id names a phase is
+ * `cleanPhases`' to say, when the phases and every diagram are read.
+ */
+export function readItemPhases(r: Pick<FieldReader, 'peek' | 'warn'>, item: Phased): void {
+  for (const key of ['phase', 'until'] as const) {
+    const written = r.peek(key)
+    if (typeof written === 'string') item[key] = written
+    else if (written !== undefined) r.warn(`"${key}" was not the id of a phase; ignored.`)
+  }
+}
+
+/**
+ * The two fields as a copied shape or connector says them on the clipboard. What is no id is passed over with no
+ * word, as the clipboard's reader passes over all it cannot read; a phase the drawing it lands in has not goes
+ * when the copy is placed (`copyMarks`).
+ */
+export function readCopiedMarks(copied: Readonly<Raw>, item: Phased): void {
+  readItemPhases({ peek: (key) => copied[key], warn: () => undefined }, item)
+}
+
+/** True for a change that says when it holds: a phase's change holds for the whole run. */
+function holdsForAWhile(change: ScenarioChange): boolean {
+  return change.from !== undefined || change.until !== undefined
+}
+
+/** The changes of one phase as a file has them, each read by the scenario's own reader; none says when it holds. */
+function changesRead(id: ID, written: unknown, say: (repair: string) => void, readChange: (where: string, raw: Raw) => ScenarioChange | string): ScenarioChange[] {
+  const where = `Phase "${id}"`
+  if (written === undefined) return []
+  if (!Array.isArray(written)) {
+    say(`${where}: "changes" was not a list of changes; ignored.`)
+    return []
+  }
+  if (written.length > LIMITS.phaseChanges) say(`${where}: had ${written.length} changes; kept the first ${LIMITS.phaseChanges}.`)
+  const changes: ScenarioChange[] = []
+  written.slice(0, LIMITS.phaseChanges).forEach((entry: unknown, index) => {
+    const isObject = typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+    const built = isObject ? readChange(`${where}, change ${index + 1}`, entry as Raw) : 'it was not an object'
+    if (typeof built === 'string') {
+      say(`${where}: change ${index + 1} was removed: ${built}.`)
+      return
+    }
+    if (holdsForAWhile(built)) say(`${where}: change ${index + 1} holds for the whole run, as every change of a phase does; dropped its "from" and "until".`)
+    const { from: _from, until: _until, ...whole } = built
+    changes.push(whole)
+  })
+  return changes
+}
+
+/** The repair of one item's two fields against the phases that are there, or nothing when both stand. */
+function marksRepaired(item: Phased, ranks: ReadonlyMap<ID, number>): { phase?: ID; until?: ID; why: string } | null {
+  const came = item.phase === undefined ? undefined : ranks.get(item.phase)
+  if (item.phase !== undefined && came === undefined) return { until: item.until, why: 'it comes in with a phase that does not exist; removed "phase"' }
+  if (came === 0) return { until: item.until, why: 'it comes in with the first phase, which is said by no "phase" at all; removed it' }
+  const goes = item.until === undefined ? undefined : ranks.get(item.until)
+  if (item.until !== undefined && goes === undefined) return { phase: item.phase, why: 'it is gone from a phase that does not exist; removed "until"' }
+  if (goes !== undefined && goes <= (came ?? 0)) return { phase: item.phase, why: 'it would be gone before it comes in; removed "until"' }
+  return null
+}
+
+function setMarks(item: Phased, phase: ID | undefined, until: ID | undefined): void {
+  if (phase === undefined) delete item.phase
+  else item.phase = phase
+  if (until === undefined) delete item.until
+  else item.until = until
+}
+
+/** Repairs an item's two fields against the phases that are there, saying why for each repair. */
+function settleMarks(item: Phased, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
+  // One repair may uncover the next (a `phase` that goes leaves an `until` to be held against the first phase).
+  for (let repair = marksRepaired(item, ranks); repair; repair = marksRepaired(item, ranks)) {
+    say(repair.why)
+    setMarks(item, repair.phase, repair.until)
+  }
+}
+
+/**
+ * What a copy says of phases where it is laid. A copy is a way of adding a thing, so with a phase of this drawing
+ * in hand it comes in with that phase, as a thing drawn then does; with none in hand it keeps what its original
+ * says. Its two fields are then repaired as a file's are: the first phase is said by no field, a "gone from"
+ * that is no longer after the phase it comes in with goes, and so does a phase this drawing has not (a thing
+ * pasted from another drawing may name one).
+ */
+export function copyMarks(doc: Pick<ArchDocument, 'phases'>, item: Phased, inHand: ID | null): void {
+  const ranks = ranksOf(phasesOf(doc))
+  if (inHand !== null && ranks.has(inHand)) item.phase = inHand
+  settleMarks(item, ranks, () => undefined)
+}
+
+/**
+ * Of these connectors of the open diagram, those that a copy made now takes along: with a phase of this drawing
+ * in hand the ones drawn as of it, so that a person who sees no line between two shapes gets none between their
+ * copies; with none in hand every one of them.
+ */
+export function drawnInHand(doc: ArchDocument, connectors: readonly EdgeItem[], inHand: ID | null): EdgeItem[] {
+  if (inHand === null || !ranksOf(phasesOf(doc)).has(inHand)) return [...connectors]
+  const drawn = new Set(thereIn(doc, inHand, doc.openDiagramId ?? null).connectors)
+  return connectors.filter((connector) => drawn.has(connector.id))
+}
+
+/**
+ * Settles what a file says of phases once every diagram is read, and writes the phases into the document. Each
+ * repair is said: a phase's changes are read by the scenario's own reader and none keeps a "from" or an
+ * "until"; on a shape and a connector of any diagram a `phase` or `until` that names no phase goes, a `phase`
+ * that names the first goes, an `until` that is not after its `phase` goes.
+ */
+export function cleanPhases(doc: ArchDocument, written: readonly WrittenPhase[], say: (repair: string) => void, readChange: (where: string, raw: Raw) => ScenarioChange | string): void {
+  const phases = written.map(({ phase, changes }) => phaseWith(phase.id, phase.name, phase.about, changesRead(phase.id, changes, say, readChange)))
+  if (phases.length > 0) doc.phases = phases
+  const ranks = ranksOf(phases)
+  for (const [diagram, content] of diagramsById(doc)) {
+    const within = diagram === null ? '' : ` in diagram "${diagram}"`
+    const each: Array<[noun: string, items: Phased & { id: ID }]> = [
+      ...Object.values(content.nodes).map((node): [string, NodeItem] => ['Shape', node]),
+      ...Object.values(content.edges).map((edge): [string, EdgeItem] => ['Connector', edge]),
+    ]
+    for (const [noun, item] of each) settleMarks(item, ranks, (why) => say(`${noun} "${item.id}"${within}: ${why}.`))
+  }
+}
+
+/* ------------------------------------------------------------ changing the list */
+
+/** A plan that is refused, in words a person can act on. */
+export interface Refused {
+  ok: false
+  why: string
+}
+
+function refused(why: string): Refused {
+  return { ok: false, why }
+}
+
+/** Where a shape or a connector is. */
+interface Place {
+  /** The diagram it is in: null for the main one. */
+  diagram: ID | null
+  kind: 'shape' | 'connector'
+  id: ID
+}
+
+/** A shape or a connector that a plan looks at. */
+interface Found extends Place {
+  item: Phased
+}
+
+/** The two fields of one shape or connector as a plan will have them (absent: no field). */
+export interface MarkWrite extends Place {
+  phase?: ID
+  until?: ID
+}
+
+/** What a plan lays: the list as it will be (empty: the drawing has no phases any more) and every mark that changes. */
+export interface PhasePlan {
+  phases: Phase[]
+  marks: MarkWrite[]
+}
+
+/** A phase to make or to change. */
+export interface PhaseInput {
+  /** The phase to change, by its id. Without it `name` finds the phase to change, or names a new one. */
+  id?: ID
+  name?: string
+  /** One sentence on what the phase is. Empty: none. */
+  about?: string
+  /** Where it goes in the order (0: first). Absent: a new phase goes last, a phase that is there stays where it is. */
+  index?: number
+  /** What is different in the numbers from this phase on, each for the whole run. Empty: none. */
+  changes?: ScenarioChange[]
+}
+
+/** THE SENTENCE for a phase's change that says when it holds. */
+const WHOLE_RUN_ONLY = 'A phase\'s change holds for the whole run: take out "from" and "until".'
+
+/** The list with one input laid: the phase it names changed in the fields it gives, or a new phase made. */
+function withInput(doc: Pick<ArchDocument, 'phases'>, phases: readonly Phase[], input: PhaseInput): { phases: Phase[]; id: ID } | string {
+  if (input.id !== undefined && !phases.some((phase) => phase.id === input.id)) return noSuchPhase(doc, input.id)
+  const name = input.name === undefined ? undefined : nameRead(input.name)
+  const at = phases.findIndex((phase) => (input.id !== undefined ? phase.id === input.id : name !== undefined && sameName(phase.name, name)))
+  const was = at < 0 ? undefined : phases[at]
+  if (name === '' || (!was && name === undefined)) return 'A phase needs a name.'
+  if (name !== undefined && name.length > LIMITS.phaseName) return `A phase's name has at most ${LIMITS.phaseName} characters.`
+  if (name !== undefined && phases.some((phase) => phase !== was && sameName(phase.name, name))) return `There is a phase “${name}” already: no two phases have the same name.`
+  if (!was && phases.length >= LIMITS.phases) return `A drawing has at most ${LIMITS.phases} phases.`
+  const about = input.about === undefined ? was?.about : aboutRead(input.about)
+  if (about !== undefined && about.length > LIMITS.phaseAbout) return `What a phase is about has at most ${LIMITS.phaseAbout} characters.`
+  const changes = input.changes ?? was?.changes
+  if (changes && changes.length > LIMITS.phaseChanges) return `A phase has at most ${LIMITS.phaseChanges} changes.`
+  if (input.changes?.some(holdsForAWhile)) return WHOLE_RUN_ONLY
+  // A name that only found the phase does not rename it: "pilot" finds "Pilot" and leaves its letters as they are.
+  const called = was && input.id === undefined ? was.name : (name ?? was?.name ?? '')
+  const phase = phaseWith(was?.id ?? newId('p'), called, about, changes)
+  const rest = phases.filter((other) => other !== was)
+  const index = input.index === undefined || !Number.isFinite(input.index) ? (was ? at : rest.length) : Math.max(0, Math.min(rest.length, Math.round(input.index)))
+  return { phases: [...rest.slice(0, index), phase, ...rest.slice(index)], id: phase.id }
+}
+
+/** Every shape and connector of every diagram, each with where it is: what a plan walks to see which marks change. */
+function everyItem(doc: ArchDocument): Found[] {
+  const all: Found[] = []
+  for (const [diagram, content] of diagramsById(doc)) {
+    for (const node of Object.values(content.nodes)) all.push({ diagram, kind: 'shape', id: node.id, item: node })
+    for (const edge of Object.values(content.edges)) all.push({ diagram, kind: 'connector', id: edge.id, item: edge })
+  }
+  return all
+}
+
+/** The write that gives an item these two marks, or nothing when it has them. */
+function writeOf(at: Found, phase: ID | undefined, until: ID | undefined): MarkWrite[] {
+  if (at.item.phase === phase && at.item.until === until) return []
+  const write: MarkWrite = { diagram: at.diagram, kind: at.kind, id: at.id }
+  if (phase !== undefined) write.phase = phase
+  if (until !== undefined) write.until = until
+  return [write]
+}
+
+export type PhasesPlanned = ({ ok: true; ids: ID[] } & PhasePlan) | Refused
+
+/**
+ * MAKE, CHANGE AND MOVE, as one plan for any number of inputs (rule 7): each input changes the phase it names by
+ * id or by name, in the fields it gives, or makes a new phase (last unless `index` says where). Refused in words
+ * when a name is taken or a limit is passed, and when a thing would then be gone before it comes in. A phase
+ * that becomes the first is no longer written on what comes in with it. Nothing is ever deleted.
+ */
+export function planSetPhases(doc: ArchDocument, inputs: readonly PhaseInput[]): PhasesPlanned {
+  let phases: readonly Phase[] = phasesOf(doc)
+  const ids: ID[] = []
+  for (const input of inputs) {
+    const laid = withInput(doc, phases, input)
+    if (typeof laid === 'string') return refused(laid)
+    phases = laid.phases
+    ids.push(laid.id)
+  }
+  const ranks = ranksOf(phases)
+  const nameOf = (id: ID | undefined): string => phases.find((phase) => phase.id === id)?.name ?? phases[0].name
+  const marks: MarkWrite[] = []
+  const stuck = { shapes: 0, connectors: 0, comes: '', goes: '', first: false }
+  for (const at of everyItem(doc)) {
+    const { item } = at
+    if (goesAt(item, ranks) > comesAt(item, ranks)) {
+      marks.push(...writeOf(at, comesAt(item, ranks) > 0 ? item.phase : undefined, item.until))
+      continue
+    }
+    // Counted with the first thing that is stuck: the things that come in and go with the same two phases.
+    if (stuck.shapes + stuck.connectors === 0) Object.assign(stuck, { comes: nameOf(item.phase), goes: nameOf(item.until), first: comesAt(item, ranks) === 0 && ranks.get(item.until ?? '') === 0 })
+    if (nameOf(item.phase) !== stuck.comes || nameOf(item.until) !== stuck.goes) continue
+    if (at.kind === 'shape') stuck.shapes++
+    else stuck.connectors++
+  }
+  const count = stuck.shapes + stuck.connectors
+  if (count === 0) return { ok: true, phases: [...phases], marks, ids }
+  const things = thingsSaid(stuck.shapes, stuck.connectors)
+  if (stuck.first) return refused(`${things} ${count === 1 ? 'is' : 'are'} gone from ${stuck.goes}: ${stuck.goes} cannot be the first phase.`)
+  return refused(`${things} ${count === 1 ? 'comes' : 'come'} in with ${stuck.comes} and ${count === 1 ? 'is' : 'are'} gone from ${stuck.goes}: ${stuck.goes} cannot go before ${stuck.comes}.`)
+}
+
+/** What removing a phase does to the things that named it, in counts of shapes and connectors together, and what it deletes. */
+export interface PhaseRemoval {
+  /** What came in with the removed phase and now comes in with the phase after it. */
+  comeLater: number
+  /** What came in with the removed phase and now comes in with the phase before it. */
+  comeSooner: number
+  /** What was gone from the removed phase and is now gone from the phase after it. */
+  leaveLater: number
+  /** What was gone from the removed phase and is now gone from the phase before it. */
+  leaveSooner: number
+  /** Where no way is given: what would be in no phase, or was gone from the removed last phase, and is not gone from any phase any more. */
+  noLongerLeave: number
+  /** The changes of the removed phase that no phase keeps (the last phase's, where no way is given; those past the limit of the phase that takes them). */
+  changesGone: number
+  /** What a way deletes, in every diagram: the shapes and connectors that are then in no phase at all. Where no way is given, nothing. */
+  deleted: PhaseNewsList
+}
+
+const NO_REMOVAL: Omit<PhaseRemoval, 'deleted'> = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0 }
+
+/** Where the changes of a removed phase go: into the phase before it, or into the phase after it. */
+export type MergeInto = 'before' | 'after'
+
+export type RemovalPlanned = ({ ok: true } & PhasePlan & PhaseRemoval) | Refused
+
+/** One shape or connector among all the diagrams, as a set holds it. */
+function placeKey({ diagram, id }: { diagram: ID | null; id: ID }): string {
+  return JSON.stringify([diagram, id])
+}
+
+/**
+ * WHAT A WAY OF REMOVING DELETES. Each phase is the whole drawing at its time, and a way loses the picture of
+ * ONE phase (rank `lost`): what is drawn as of that phase and as of no other is then in no phase at all, and
+ * goes. "Drawn" is THE RULE's (`readAsOf`): a connector whose two ends were there together in that phase alone
+ * goes, whatever it says itself. With it go a thing whose own two marks name that phase alone (they could then
+ * say no phase) and every connector at a shape that goes. What was drawn in no phase before is left as it is.
+ */
+function leftInNoPhase(doc: ArchDocument, lost: number): PhaseNewsList {
+  const ranks = ranksOf(phasesOf(doc))
+  const readings = phasesOf(doc).map((_, rank) => readAsOf(doc, rank))
+  const markedAlone = (item: Phased): boolean => comesAt(item, ranks) >= lost && goesAt(item, ranks) <= lost + 1
+  const deleted: PhaseNewsList = { shapes: [], connectors: [] }
+  for (const [diagram, content] of diagramsById(doc)) {
+    const drawnAlone = (kind: 'shapes' | 'connectors'): Set<ID> => {
+      const elsewhere = new Set(readings.flatMap((read, rank) => (rank === lost ? [] : (read.get(diagram)?.[kind] ?? []))))
+      return new Set((readings[lost].get(diagram)?.[kind] ?? []).filter((id) => !elsewhere.has(id)))
+    }
+    const [shapes, connectors] = [drawnAlone('shapes'), drawnAlone('connectors')]
+    for (const node of Object.values(content.nodes)) if (markedAlone(node)) shapes.add(node.id)
+    for (const id of shapes) deleted.shapes.push({ id, diagram, name: shapeName(content.nodes[id]) })
+    for (const edge of Object.values(content.edges)) {
+      const goes = connectors.has(edge.id) || markedAlone(edge) || shapes.has(edge.source.nodeId) || shapes.has(edge.target.nodeId)
+      if (goes) deleted.connectors.push({ id: edge.id, diagram, name: connectorName(edge, content) })
+    }
+  }
+  return deleted
+}
+
+/**
+ * REMOVE, MERGED INTO THE PHASE BEFORE OR THE PHASE AFTER (the heir). Each phase is the whole drawing at its
+ * time, so every phase that stays is drawn as it was, but for one: merged into the phase BEFORE, that phase
+ * becomes what the removed one was. One picture is lost either way: the phase before's own, or, merged into the
+ * phase AFTER, the removed phase's. What named the removed phase names the heir (it comes in with it, it is gone
+ * from it); the changes go after the phase before's own, or in front of the phase after's; and what was in the
+ * lost picture alone is deleted (`leftInNoPhase`). Refused while a shape that would be deleted is the way into
+ * the open diagram: a person is inside it.
+ */
+function mergedInto(doc: ArchDocument, phases: readonly Phase[], at: number, into: MergeInto): RemovalPlanned {
+  const before = into === 'before'
+  const [removed, heir] = [phases[at], phases[before ? at - 1 : at + 1]]
+  const changes = before ? [...(heir.changes ?? []), ...(removed.changes ?? [])] : [...(removed.changes ?? []), ...(heir.changes ?? [])]
+  const counts = { ...NO_REMOVAL, changesGone: Math.max(0, changes.length - LIMITS.phaseChanges) }
+  // Past the limit the heir's own changes are the ones kept.
+  const kept = before ? changes.slice(0, LIMITS.phaseChanges) : changes.slice(counts.changesGone)
+  const rest = phases.filter((phase) => phase !== removed).map((phase) => (phase === heir ? phaseWith(heir.id, heir.name, heir.about, kept) : phase))
+  const deleted = leftInNoPhase(doc, before ? at - 1 : at)
+  const wayIn = new Set((doc.trail ?? []).map((frame) => placeKey({ diagram: frame.diagramId, id: frame.viaNodeId })))
+  const open = deleted.shapes.find((shape) => wayIn.has(placeKey(shape)))
+  if (open) return refused(`“${open.name}” is in no other phase and would be deleted, and its diagram is open. Go back out of it first.`)
+  const goes = { shape: new Set(deleted.shapes.map(placeKey)), connector: new Set(deleted.connectors.map(placeKey)) }
+  const marks: MarkWrite[] = []
+  for (const here of everyItem(doc)) {
+    if (goes[here.kind].has(placeKey(here))) continue
+    const { phase, until } = here.item
+    if (phase === removed.id) counts[before ? 'comeSooner' : 'comeLater']++
+    if (until === removed.id) counts[before ? 'leaveSooner' : 'leaveLater']++
+    const comes = phase === removed.id ? heir.id : phase
+    // The first phase is never written.
+    marks.push(...writeOf(here, comes === rest[0].id ? undefined : comes, until === removed.id ? heir.id : until))
+  }
+  return { ok: true, phases: rest, marks, ...counts, deleted }
+}
+
+/**
+ * REMOVE (rule 7). `into` says where the phase's changes are merged, the phase before or the phase after
+ * (`mergedInto`): every phase that stays is then drawn as it was, and what is left in no phase is deleted.
+ * WHERE NO WAY IS GIVEN, and where the way names a phase that is not there, nothing is ever deleted: what came
+ * in with the phase comes in with the one after it, what was gone from it is gone from the one after it, and
+ * its changes go in front of that phase's; of the LAST phase: what came in with it comes in with the one
+ * before, what was gone from it stays, its changes go; and a thing that would then be in no phase is not gone
+ * from any phase any more. Removing the only phase takes every mark with it. The counts, and what will be
+ * deleted, are answered before anything is done.
+ */
+export function planRemovePhase(doc: ArchDocument, id: ID, into?: MergeInto): RemovalPlanned {
+  const phases = phasesOf(doc)
+  const at = phases.findIndex((phase) => phase.id === id)
+  if (at < 0) return refused(noSuchPhase(doc, id))
+  if (into !== undefined && phases[at + (into === 'before' ? -1 : 1)]) return mergedInto(doc, phases, at, into)
+  const removed = phases[at]
+  const last = at === phases.length - 1
+  const heir = last ? phases[at - 1] : phases[at + 1]
+  const rest = phases.filter((phase) => phase !== removed)
+  const counts = { ...NO_REMOVAL, changesGone: removed.changes?.length ?? 0 }
+  if (heir && !last) {
+    const all = [...(removed.changes ?? []), ...(heir.changes ?? [])]
+    counts.changesGone = Math.max(0, all.length - LIMITS.phaseChanges)
+    rest[at] = phaseWith(heir.id, heir.name, heir.about, all.slice(counts.changesGone))
+  }
+  const ranks = ranksOf(rest)
+  const marks: MarkWrite[] = []
+  for (const here of everyItem(doc)) {
+    let { phase, until } = here.item
+    if (phase === id) {
+      phase = heir?.id
+      if (heir) counts[last ? 'comeSooner' : 'comeLater']++
+    }
+    if (until === id) {
+      until = last ? undefined : heir?.id
+      if (heir) counts[last ? 'noLongerLeave' : 'leaveLater']++
+    }
+    // The first phase is never written, and a thing is gone from a phase after the one it comes in with.
+    if (phase !== undefined && (ranks.get(phase) ?? 0) === 0) phase = undefined
+    const goes = until === undefined ? undefined : ranks.get(until)
+    if (until !== undefined && (goes === undefined || goes <= comesAt({ phase }, ranks))) {
+      until = undefined
+      if (goes !== undefined) counts.noLongerLeave++
+    }
+    marks.push(...writeOf(here, phase, until))
+  }
+  return { ok: true, phases: rest, marks, ...counts, deleted: { shapes: [], connectors: [] } }
+}
+
+export type MarksPlanned = ({ ok: true; changed: number } & PhasePlan) | Refused
+
+/**
+ * Gives shapes and connectors of the OPEN diagram a phase to come in with (`phase`; null and the first phase:
+ * from the first) and one to be gone from (`until`; null: they stay); a field that is not given stays as it is.
+ * Refused, with nothing changed, when a word is no phase's id and when a thing would be gone from a phase that
+ * is not after the one it comes in with.
+ */
+export function planSetPhaseOf(doc: ArchDocument, items: { nodes: readonly ID[]; edges: readonly ID[] }, set: { phase?: ID | null; until?: ID | null }): MarksPlanned {
+  const phases = phasesOf(doc)
+  const ranks = ranksOf(phases)
+  for (const word of [set.phase, set.until]) if (typeof word === 'string' && !ranks.has(word)) return refused(noSuchPhase(doc, word))
+  const diagram = doc.openDiagramId ?? null
+  const chosen: Found[] = [
+    ...items.nodes.filter((id) => Object.hasOwn(doc.nodes, id)).map((id) => ({ diagram, kind: 'shape' as const, id, item: doc.nodes[id] })),
+    ...items.edges.filter((id) => Object.hasOwn(doc.edges, id)).map((id) => ({ diagram, kind: 'connector' as const, id, item: doc.edges[id] })),
+  ]
+  const marks: MarkWrite[] = []
+  const stuck = { shapes: 0, connectors: 0, comes: '', goes: '' }
+  for (const at of chosen) {
+    const asked = set.phase === undefined ? at.item.phase : (set.phase ?? undefined)
+    const phase = asked !== undefined && (ranks.get(asked) ?? 0) > 0 ? asked : undefined
+    const until = set.until === undefined ? at.item.until : (set.until ?? undefined)
+    if (goesAt({ until }, ranks) > comesAt({ phase }, ranks)) {
+      marks.push(...writeOf(at, phase, until))
+      continue
+    }
+    if (stuck.shapes + stuck.connectors === 0) Object.assign(stuck, { comes: phases[comesAt({ phase }, ranks)].name, goes: phases[goesAt({ until }, ranks)].name })
+    if (at.kind === 'shape') stuck.shapes++
+    else stuck.connectors++
+  }
+  const count = stuck.shapes + stuck.connectors
+  if (count === 0) return { ok: true, phases: [...phases], marks, changed: marks.length }
+  return refused(
+    `Nothing changed: ${thingsSaid(stuck.shapes, stuck.connectors)} ${count === 1 ? 'comes' : 'come'} in with ${stuck.comes} and cannot be gone from ${stuck.goes}. “Gone from” takes a later phase than “Comes in with”.`,
+  )
+}
+
+/**
+ * Lays a plan into a document that may be written in (the store's draft, an operation's): the list (none: no
+ * field) and each mark that changes, in whichever diagram it is. The one writer of `phases` and of the two
+ * fields after a file is read.
+ */
+export function layPhases(draft: ArchDocument, plan: PhasePlan): void {
+  if (JSON.stringify(phasesOf(draft)) !== JSON.stringify(plan.phases)) {
+    if (plan.phases.length > 0) draft.phases = plan.phases
+    else delete draft.phases
+  }
+  const diagrams = diagramsById(draft)
+  for (const mark of plan.marks) {
+    const content = diagrams.get(mark.diagram)
+    const items: Record<ID, Phased> | undefined = mark.kind === 'shape' ? content?.nodes : content?.edges
+    if (items && Object.hasOwn(items, mark.id)) setMarks(items[mark.id], mark.phase, mark.until)
+  }
+}
+
+/**
+ * Lays a removal: the plan's list and marks (`layPhases`), and what the plan deletes goes out of its diagram
+ * with what the scenarios said of it, as a deletion by hand takes it.
+ */
+export function layRemoval(draft: ArchDocument, plan: PhasePlan & Pick<PhaseRemoval, 'deleted'>): void {
+  layPhases(draft, plan)
+  for (const [diagram, content] of diagramsById(draft)) {
+    const here = <Item extends { diagram: ID | null; id: ID }>(items: readonly Item[]): Set<ID> => new Set(items.filter((item) => item.diagram === diagram).map((item) => item.id))
+    const gone = { nodes: here(plan.deleted.shapes), edges: here(plan.deleted.connectors) }
+    if (gone.nodes.size + gone.edges.size === 0) continue
+    for (const id of gone.nodes) delete content.nodes[id]
+    for (const id of gone.edges) delete content.edges[id]
+    if (draft.factory) draft.factory = withoutRefs(draft.factory, { ...gone, diagram })
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Wait",
+  "hint": "Parks the work until a time, a message or a person; costs nothing meanwhile",
+  "group": "Workflows",
+  "kind": "ellipse",
+  "glyph": "hourglass",
+  "style": { "fill": "#c6ccd8" },
+  "size": { "width": 120, "depth": 76 },
+  "sim": { "delay": 1 },
+  "words": "sleep delay timer pause",
+  "run": { "role": "wait", "takes": 86400, "varies": 0.5 },
+  "order": 690
+}

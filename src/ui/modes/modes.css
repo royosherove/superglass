@@ -1,0 +1,243 @@
+/*
+ * The modes of the window (./ModeButtons.tsx, ./ModeNote.tsx, ./ModeStatus.tsx, ./ModeStage.tsx): what their
+ * buttons in the top bar add to the bar's own rules, the line while presenting, and the status bar's corner and
+ * the stage's corner in the distraction-free build. The buttons are actions of the bar and carry its class for one
+ * (`chrome-top__action`, src/ui/chrome/chrome.css); what the bar's room leaves of each is at the foot of this
+ * file.
+ */
+
+/*
+ * A button that stands only while its mode is on, in the status bar's corner (./ModeStatus.tsx): lit the way
+ * the agent's button is while the chat is open.
+ */
+.modes-status > button,
+.modes-status > button:enabled:hover {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/*
+ * The line while presenting: a floating thing of the kit at the top right of the stage. It is in the page all
+ * the time presenting lasts and is seen only while it is marked shown, so that it can fade both ways; where a
+ * person asked for less motion every transition of the app is cut short (src/styles/base.css), this one too.
+ */
+.modes-note {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  /* Never wider than the stage: where it is short of room the sentence takes a second line and every control stays whole. */
+  max-width: calc(100% - 2 * var(--sp-3));
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  /* Not seen and not under the pointer, yet in the page's order of Tab: the key brings the keyboard to its controls, and it is shown from then on (./ModeNote.tsx). */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease);
+}
+
+.modes-note[data-shown] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modes-note__line {
+  min-width: 0;
+}
+
+.modes-note__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* The checkbox while its command cannot run: greyed as the kit greys a button, and still under the pointer, which says why. */
+.modes-note__controls > [aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/*
+ * The stage's corner in the distraction-free build: a floating bar of the kit at the stage's bottom left, on
+ * the row of the view bar at the right. The legend stands there outside the mode, and the mode has it away.
+ *
+ * The row it stands in is a strip along the bottom of the stage, as the view bar's is (src/ui/chrome/chrome.css):
+ * it spans the stage so that it can be a size container, and the corner then follows the width of the stage
+ * itself, whichever panels are open. Only the bar takes the pointer, never the strip; the class is doubled so
+ * that this rule wins over the overlay's, which gives its children the pointer, whatever order the sheets load in.
+ */
+.modes-stage-row.modes-stage-row {
+  container: modes-stage / inline-size;
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  left: var(--sp-3);
+  display: flex;
+  pointer-events: none;
+}
+
+.modes-stage {
+  pointer-events: auto;
+}
+
+/*
+ * The corner with a warning in it is 295 px wide and the view bar 258 px. In a row under 585 px (a window of
+ * 660 px; of 956 px with a side panel open beside the stage) the two would come within 32 px of each other,
+ * and soon the view bar would stand on the warning's last words. The warning stays, whose words never give
+ * way; the switch goes: the keys 2 and 3 and the list of commands turn the view there.
+ */
+@container modes-stage (max-width: 584px) {
+  .modes-stage:has(.chrome-keeping) .modes-stage__view {
+    display: none;
+  }
+}
+
+/*
+ * The status bar's corner in the distraction-free build: the mode's name and the button that leaves it, at the
+ * bar's right end. The button stands flush with the bottom of the window, which would cut an outer focus ring:
+ * the ring goes inside, as on the bar's other button (src/ui/chrome/chrome.css).
+ */
+.modes-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text);
+}
+
+.modes-status > button {
+  font-size: inherit;
+}
+
+.modes-status > button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/*
+ * The hint at the bar's left is what teaches the keys while building, so in a narrow bar the mode's corner
+ * makes room for it. First the active layer's name is held to 120 px, in a bar under 1700 px (the bar gives it
+ * 220 px at any other time, src/ui/chrome/chrome.css): the steps below, in a window and on the whole screen,
+ * are measured with a name of that room, so they hold whatever a person called the layer.
+ */
+@container chrome-status (max-width: 1700px) {
+  .chrome-status:has(.modes-status) .chrome-status__layer {
+    max-width: 120px;
+  }
+}
+
+/*
+ * Then the counts give way, in a bar under 1310 px: beside them the longest hint of a building hand, the
+ * connector tool's 455 px, would be cut from there. Under 1200 px the mode's name goes too: the button says
+ * the mode by what it does. Under 830 px the active layer and the layers in focus go, which the bar's own rule
+ * keeps to 720 px: the hint is whole down to a window of 715 px.
+ */
+@container chrome-status (max-width: 1310px) {
+  .chrome-status:has(.modes-status) .chrome-status__counts {
+    display: none;
+  }
+}
+
+@container chrome-status (max-width: 1200px) {
+  .modes-status__name {
+    display: none;
+  }
+}
+
+@container chrome-status (max-width: 830px) {
+  .chrome-status:has(.modes-status) :is(.chrome-status__layer, .chrome-status__focus) {
+    display: none;
+  }
+}
+
+/*
+ * On the whole screen the corner has a second button, "Leave full screen", and makes that much more room: the
+ * mode's name goes first, under 1500 px of bar, the counts under 1420 px, and under 1205 px the active layer
+ * and the layers in focus, which the bar's own rule keeps to 720 px: the two buttons and the hint are whole
+ * down to a screen of 870 px.
+ */
+@container chrome-status (max-width: 1500px) {
+  .modes-status[data-whole-screen] .modes-status__name {
+    display: none;
+  }
+}
+
+@container chrome-status (max-width: 1420px) {
+  .chrome-status:has(.modes-status[data-whole-screen]) .chrome-status__counts {
+    display: none;
+  }
+}
+
+@container chrome-status (max-width: 1205px) {
+  .chrome-status:has(.modes-status[data-whole-screen]) :is(.chrome-status__layer, .chrome-status__focus) {
+    display: none;
+  }
+}
+
+/*
+ * THE MODES' TWO BUTTONS AT THE BOTTOM RIGHT OF THE STAGE (./ModeButtons.tsx, `StageModeButtons`):
+ * a bar of their own on the row of the view's lower bar, straight beside it, in the strip along the
+ * stage's bottom that is that bar's container (src/ui/chrome/chrome.css).
+ *
+ * With them the corner's lower row is 332 px wide where it was 258 px, and 258 px is the room that everything
+ * beside the corner keeps clear: the bar of a run (`--clear-of-view`, src/ui/factory/factory.css) and Basic's
+ * flow bar (`--flowbar-clear-of-view`, src/sim/bar/flowBar.css). UNTIL THOSE KNOW THE WIDER ROW, THE TWO GIVE
+ * WAY WHERE THEY WOULD STAND ON A NEIGHBOUR, since each has another home (the View menu; "Present" the top
+ * bar) and a neighbour's last buttons have none. Measured in the running app: Basic's flow bar and Build's few
+ * buttons keep clear from a stage of 902 px (the first rule below: a strip of 878 px); the whole bar of a run, up
+ * to 801 px wide in the middle of the stage, from one of 1505 px, and the second rule below takes the two off up
+ * to a strip of 1535 px, a stage of 1559 px: they stand from a stage of 1560 px, which holds a bar of up to
+ * 856 px. The strip is 24 px narrower than the stage.
+ *
+ * THESE TWO RULES ARE THE ONE PLACE THAT SAYS WHERE THE PAIR GIVES WAY. The pair's bar says what they left of it
+ * and the top bar reads that (./stagePair.ts): where the pair is off the stage in AI factory, "Full screen"
+ * stands in the top bar (never fewer than before, never two).
+ */
+.modes-stage-buttons {
+  align-self: flex-end;
+  margin-right: 6px;
+}
+
+@container chrome-viewbar (max-width: 877px) {
+  .modes-stage-buttons {
+    display: none;
+  }
+}
+
+@container chrome-viewbar (max-width: 1535px) {
+  .app__overlay:has(.factory-playback__bar[data-run='on']) .modes-stage-buttons {
+    display: none;
+  }
+}
+
+/*
+ * WHAT THE BAR'S ROOM LEAVES OF A MODE'S BUTTON. The bar is measured (./fit.ts) and each button is marked: its
+ * picture with its word (no rule: the button as the kit draws it), its picture alone, or nothing. No step of
+ * the bar is written here: the bar folds its actions and its menus where src/ui/chrome/chrome.css folds them,
+ * in both interfaces alike. The picture alone is the bar's own folded action, which chrome.css writes inside
+ * its container steps, where no other rule can share its lines.
+ */
+button.modes-button[data-room='picture'] {
+  justify-content: center;
+  min-width: var(--control-h);
+  padding-inline: 0;
+}
+
+button.modes-button[data-room='picture'] > :not([aria-hidden='true']) {
+  display: none;
+}
+
+button.modes-button[data-room='none'] {
+  display: none;
+}
+
+/* The element around the buttons is where the fit finds the bar, and no box: the buttons are the bar's own items. */
+.modes-buttons {
+  display: contents;
+}

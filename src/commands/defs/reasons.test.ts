@@ -1,0 +1,665 @@
+// @vitest-environment jsdom
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { artworkFor } from '../../art'
+import { isFull, TABS_WITH_A_KEY } from '../../docTabs/tabs'
+import { factoryGraph, openScenario, RUN_SPEEDS, runReader, stageLeast, stageMoment, stageScope, useRun } from '../../factory'
+import { useLucks } from '../../factory/lucks/live'
+import { waitingAt } from '../../factory/waits'
+import { NO_LOAD_TO_PLAY } from '../../factory/words/loadTitles'
+import { IS_CLASSIC, IS_SIMPLE, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
+import { decisionsOf } from '../../model/decisions'
+import { explanationOf } from '../../model/explanation'
+import { factoryOf, hasLoad, isTour } from '../../model/factory'
+import { offersFor } from '../../model/goesWith'
+import { phasesOf } from '../../model/phases'
+import { isNodeEditable, layerById } from '../../model/layers'
+import { addressLinkedBy } from '../../model/linkedDiagram'
+import { asDrawn } from '../../model/shapeColours'
+import type { EdgeItem, NodeItem } from '../../model/types'
+import { inPractice } from '../../persistence/practice'
+import { useRemote } from '../../remote/status'
+import { isLayerInert, isNodeShown } from '../../store/selectors'
+import { leanInUse } from '../../store/shellChoice'
+import { useDoc } from '../../store/docStore'
+import { BACK_NOTHING } from '../../lanes/words'
+import { memoryId, placesFor } from '../../ui/lanes/memory'
+import { copyInFront } from '../../ui/linked/opened'
+import { flagsOf } from '../../store/flags'
+import { breakpointsNow } from '../../store/runDebug'
+import { useUI } from '../../store/uiStore'
+import { told } from '../../tutorials/running'
+import { NO_PHASES } from '../../ui/phases/words'
+import { runStandsAtStop } from '../../factory/breakStop'
+import { watchInSight } from '../../ui/runWatch/windowKept'
+import { NO_BOX } from '../../ui/voice/words'
+import { isUsual, larger } from '../../ui/settings/textSizeChoice'
+import { textSizeInUse } from '../../ui/settings/textSizeChoices'
+import { NO_DECISIONS } from '../../ui/decisions/words'
+import { useDocTabs } from '../../ui/docTabs/store'
+import { factoryViewParts } from '../../ui/factory/slots'
+import { tickedIds } from '../../ui/layers/ticks'
+import { useVisited } from '../../ui/visited/store'
+import { sources } from '../../ui/workMark/sources'
+import { reachableEdges, reachableNodes } from '../context'
+import { commandUnavailable } from '../meta'
+import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
+import { selectionIsTheStorys } from '../storySelection'
+import { heldConnectorLook, heldShapeStyle, holdStyle } from '../styleOps'
+import { registerViewCommands } from './factory'
+import { registerAllCommands } from './index'
+import { doc, edge, node, resetApp, select, stageSelects, ui } from './testkit'
+
+vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
+vi.mock('../../persistence', () => ({
+  startNewDocument: vi.fn(),
+  openFromFile: vi.fn(async () => {}),
+  saveToFile: vi.fn(),
+  saveAs: vi.fn(),
+  reopenPrevious: vi.fn(),
+  canReopenPrevious: vi.fn(() => false),
+  recentDiagrams: vi.fn(() => []),
+  openRecent: vi.fn(),
+  hasSetAside: vi.fn(() => false),
+  setAsideKind: vi.fn(() => null),
+  downloadSetAside: vi.fn(),
+  hasRepairs: vi.fn(() => false),
+  downloadRepairs: vi.fn(),
+}))
+vi.mock('../../scene/interaction', () => ({ cancelActiveGesture: vi.fn(() => false) }))
+vi.mock('../../ui/agent/actions', () => ({
+  toggleAgentChat: vi.fn(),
+  stopAgent: vi.fn(),
+  newAgentChat: vi.fn(),
+  agentIsWorking: vi.fn(() => false),
+}))
+
+beforeAll(() => {
+  registerAllCommands()
+  // A command of a view's own, as the views will register theirs: greyed wherever Story is not the open view.
+  registerViewCommands('story', [{ id: 'story.testOnly', title: 'A command of the Story view', run: () => {} }])
+})
+beforeEach(() => {
+  resetApp()
+  ui().showOnly(null)
+  useRun.getState().restart()
+  useRun.setState({ speed: 1 })
+})
+
+/** What a greyed row says: the reason of a command that cannot run right now, or null when it can. */
+function reason(id: string): string | null | undefined {
+  const command = getCommand(id)
+  expect(command, id).toBeDefined()
+  return isEnabled(command!) ? null : commandUnavailable(id)
+}
+
+const shapes = (): NodeItem[] => ui().selection.nodeIds.map((id) => doc().nodes[id])
+const connectors = (): EdgeItem[] => ui().selection.edgeIds.map((id) => doc().edges[id])
+/** The shapes and connectors in hand: the selected ones, and with nothing selected the one the pointer is on. */
+const inHand = (): Array<NodeItem | EdgeItem | undefined> =>
+  shapes().length + connectors().length > 0 ? [...shapes(), ...connectors()] : [doc().nodes[ui().hoveredNodeId ?? ''] ?? doc().edges[ui().hoveredEdgeId ?? '']]
+/** True for an item whose explanation holds a picture that is there. */
+const showsPicture = (item: NodeItem | EdgeItem | undefined): boolean =>
+  explanationOf(doc(), item?.explainedBy)?.blocks.some((block) => block.block === 'picture' && block.src !== undefined) === true
+const editable = (): NodeItem[] => shapes().filter((n) => isNodeEditable(doc(), n))
+/** True for a shape the app paints as a picture: a tile of a shape theme, a maker's picture, a picture of one's own. */
+const drawnAsIcon = (node: NodeItem): boolean => node.kind === 'art' && artworkFor(node) !== null
+const pinned = (e: EdgeItem) => [e.source, e.target].some((end) => end.side !== 'auto' || end.offset !== undefined)
+const layerOf = (n: NodeItem) => layerById(doc(), n.layerId)
+const inFactory = () => ui().appMode === 'factory'
+const inSimulate = () => inFactory() && ui().factoryView === 'simulate'
+/** True when a shape of the drawing takes part in a run. */
+const somethingTakesPart = () => [...factoryGraph().stations.values()].some((station) => station.role !== 'none')
+/** True when the scenario in hand is one of the two that are always there, not the diagram's own. */
+const builtInScenario = () => !factoryOf(doc()).scenarios.some((scenario) => scenario.id === openScenario().id)
+/** The layers of the diagram, the ones that are ticked in the layers pane, and where the active one stands. */
+const layersNow = () => doc().layers
+const tickedNow = () => layersNow().filter((layer) => tickedIds().includes(layer.id))
+const activeAt = () => layersNow().findIndex((layer) => layer.id === ui().activeLayerId)
+
+/**
+ * Every sentence a greyed row can show, with what must be true of the app for the sentence to be true. A reason
+ * that is not listed here fails the test: whoever writes one says here when it holds.
+ */
+const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
+  [/^There is nothing to undo yet$/, () => useDoc.getState().past.length === 0],
+  // "Play all the work from the start" is offered from the first paint, and says why it cannot run.
+  [new RegExp(`^${NO_LOAD_TO_PLAY}$`), () => !hasLoad(openScenario())],
+  [/^There is nothing to redo$/, () => useDoc.getState().future.length === 0],
+  // "Put the shapes back as before the lanes" (src/ui/lanes/commands.ts): greyed while no places are kept for the open diagram.
+  [new RegExp(`^${BACK_NOTHING}$`), () => placesFor(memoryId(doc(), stageScope())) === null],
+  [/^Select a shape or a connector first$/, () => shapes().length === 0 && connectors().length === 0],
+  // "Go back" and "Go forward" between the places visited (src/ui/visited/commands.ts): nothing is visited yet, or the present place is the last.
+  [/^Nowhere to go back to yet$/, () => useVisited.getState().visited.places.length === 0],
+  [/^Nothing to go forward to until you go back$/, () => useVisited.getState().visited.at === useVisited.getState().visited.places.length - 1],
+  // The diagrams' tabs (src/ui/docTabs/commands.ts): going to another tab or closing one takes a second diagram open, "Go to tab {n}" a tab of that number; a new tab a free place; a practice drawing has no tabs.
+  [/^Only one diagram is open$/, () => useDocTabs.getState().strip.tabs.length < 2],
+  [/^There is no tab \d$/, () => useDocTabs.getState().strip.tabs.length < TABS_WITH_A_KEY],
+  [/^\d+ tabs are open, the most there can be: close one first$/, () => isFull(useDocTabs.getState().strip)],
+  [/^A practice drawing has no tabs$/, () => inPractice()],
+  // An explanation's rows (src/ui/explain/commands.ts): taking one off, and using one shape's for the shapes like it.
+  [/^Nothing selected shows an explanation$/, () => [...shapes(), ...connectors()].every((item) => item.explainedBy === undefined)],
+  [/^Select one shape that shows an explanation$/, () => !(shapes().length === 1 && connectors().length === 0 && shapes()[0].explainedBy !== undefined)],
+  [/^No other shape (of the same (type|shape|colour)|with the same text) is left$/, () => shapes().length === 1 && shapes()[0].explainedBy !== undefined],
+  // "Show the explanation's picture large": for what is selected, and with nothing selected for what the pointer is on.
+  [/^Select or point at an item explained with a picture$/, () => !inHand().some(showsPicture)],
+  // The phases' commands on a drawing that has none (src/ui/phases/commands.ts): only "Add phases to this drawing" runs there.
+  [new RegExp(`^${NO_PHASES}$`), () => phasesOf(doc()).length === 0],
+  // "Talk to the agent" (src/ui/voice/commands.ts): greyed where the drawing on the stage is in no workspace, so has no chat to talk into.
+  [new RegExp(`^${NO_BOX.localOnly}$`), () => useRemote.getState().documentId === null && !inPractice()],
+  // "Copy the decisions as text" (src/ui/decisions/commands.ts): nothing to copy until the drawing has a decision.
+  [new RegExp(`^${NO_DECISIONS}$`), () => decisionsOf(doc()).length === 0],
+  // A mark's commands (src/ui/workMark/commands.ts): a colour for every source at once, and every mark taken away.
+  [/^No shape of this drawing is marked$/, () => !Object.values(doc().nodes).some((n) => n.mark !== undefined)],
+  [/^No shape of this diagram starts anything$/, () => sources().length === 0],
+  [/^Every source of this diagram has a mark already$/, () => sources().every((id) => doc().nodes[id]?.mark !== undefined)],
+  // …"Mark what leaves this shape…" in Basic, whose properties show a shape's data flow for shapes alone…
+  [/^Select shapes alone first: with a connector selected too, the properties do not show their data flow$/, () => !inFactory() && shapes().length > 0 && connectors().length > 0],
+  // …and "Mark what leaves this shape…" in AI factory: nothing leaves a shape that takes no part in a run.
+  [
+    /^((This shape takes no part in a run, so nothing leaves it\. Let it|These shapes take no part in a run, so nothing leaves them\. Let them) take part first|A budget watches what a run spends: no work passes through it, so nothing leaves it|No work passes through these shapes, so nothing leaves them)$/,
+    () => inFactory() && shapes().length > 0 && shapes().every((n) => (factoryGraph().stations.get(n.id)?.role ?? 'none') === 'none'),
+  ],
+  // A breakpoint's commands (src/ui/breakpoints/commands.ts): on the selected shapes alone; with none set there is none to clear or to go on to.
+  [/^Select a shape first, or right click one$/, () => shapes().length === 0],
+  // A start point's and an end point's (src/ui/startEnd/commands.ts): on every selected shape but a text and a note.
+  [/^A (text|note|text or a note) is not a place in a run: mark a shape$/, () => shapes().length > 0 && shapes().every((n) => n.kind === 'text' || n.kind === 'note')],
+  [/^A zone, a text and a note take no breakpoint$/, () => shapes().length > 0 && shapes().every((n) => n.kind === 'zone' || n.kind === 'text' || n.kind === 'note')],
+  [/^No breakpoint is set$/, () => breakpointsNow(doc()).size === 0],
+  [/^Set a breakpoint first: right click a shape$/, () => breakpointsNow(doc()).size === 0],
+  // The flags on what others changed (src/ui/flags/commands.ts): with none there is none to go to or to clear.
+  [/^Nothing is flagged$/, () => flagsOf(doc().id).length === 0],
+  // A debugger's steps for the piece of work in hand (src/ui/runDebug/step.ts): no run yet; no piece to take in hand; nothing to step
+  // out of on the main diagram; nowhere to go back to from the first stop; nothing after the last, of a piece that is done or is still open where the record stops.
+  [/^Play a run first(: press .+)?$/, () => inFactory() && useRun.getState().run === null],
+  [/^The stepping card stays away while a tutorial is in hand$/, () => told() !== null],
+  [/^No piece of work is on the stage yet$/, () => useRun.getState().run !== null && (runReader()?.cases().length ?? 0) === 0],
+  [/^The stage is on the main diagram: there is nothing to step out of$/, () => useRun.getState().run !== null && stageScope() === ''],
+  [/^This is where .+ begins$/, () => useRun.getState().run !== null && useRun.getState().beat <= 0],
+  [/^.+ is done: nothing more happens to it$/, () => (runReader()?.cases() ?? []).some((work) => work.ended !== null)],
+  [/^The run ends here: .+ is still at .+$/, () => (runReader()?.cases() ?? []).some((work) => work.ended === null)],
+  [/^This story does not tell what happens inside .+\. Step into goes in from Build or Simulate$/, () => ui().factoryView === 'story'],
+  [/^In Basic (press .+: the data flow|play the data flow: it) pauses at the next breakpoint$/, () => ui().appMode === 'basic'],
+  // The watch window's two (src/ui/runWatch/commands.ts): the first waits for a run that stands at a stop, the second for the window to be in sight.
+  [/^Pause a run at a breakpoint first$/, () => !runStandsAtStop()],
+  [/^The watch window is not in sight$/, () => !watchInSight()],
+  [/^Select a shape that is not locked first$/, () => editable().length === 0],
+  [/^Select a shape first$/, () => shapes().length === 0],
+  // The two commands of the monospace font (src/ui/look/commands.ts) wait for a text shape or a note among what is selected.
+  [/^Select a text or a note first$/, () => shapes().length > 0 && !shapes().some((node) => node.kind === 'text' || node.kind === 'note')],
+  // The four commands that draw icons in one colour and as they were made (src/ui/look/commands.ts): the two of the selection wait for a shape
+  // that is drawn as an icon among what is selected, the two of the whole drawing for one in any diagram of the drawing.
+  [/^Select a shape that is drawn as an icon first$/, () => shapes().length > 0 && !shapes().some(drawnAsIcon)],
+  [/^This drawing has no shape that is drawn as an icon$/, () => ![doc(), ...Object.values(doc().diagrams ?? {}), ...(doc().trail ?? [])].some((diagram) => Object.values(diagram.nodes).some(drawnAsIcon))],
+  [/^Select one shape or one connector first$/, () => shapes().length + connectors().length !== 1],
+  [/^Select shapes, or one connector, first$/, () => shapes().length === 0 && connectors().length === 0],
+  [/^Options open for one connector at a time$/, () => shapes().length === 0 && connectors().length > 1],
+  [/^No shape is locked$/, () => !Object.values(doc().nodes).some((n) => n.locked)],
+  [/^Nothing is selected$/, () => shapes().length === 0 && connectors().length === 0],
+  [/^The diagram has no shapes yet$/, () => Object.keys(doc().nodes).length === 0],
+  [
+    /^There is no connector here to tidy$/,
+    () => {
+      const { nodeIds, edgeIds } = ui().selection
+      const all = nodeIds.length + edgeIds.length === 0
+      return !reachableEdges().some((e) => all || edgeIds.includes(e.id) || nodeIds.includes(e.source.nodeId) || nodeIds.includes(e.target.nodeId))
+    },
+  ],
+  [/^Select two shapes or more, or nothing to arrange everything$/, () => shapes().filter((n) => n.kind !== 'zone').length < 2 && shapes().length + connectors().length > 0],
+  [
+    /^Every shape is hidden, locked or dimmed$/,
+    () => {
+      const all = Object.values(doc().nodes)
+      const open = (n: NodeItem) => !n.locked && !!layerOf(n)?.visible && !layerOf(n)?.locked && !isLayerInert(n.layerId) && isNodeShown(n.id)
+      return all.length > 0 && !all.some(open)
+    },
+  ],
+  [
+    /^The active layer is hidden, locked or dimmed$/,
+    () => {
+      const layer = layerById(doc(), ui().activeLayerId)
+      return !layer || !layer.visible || layer.locked || isLayerInert(layer.id)
+    },
+  ],
+  [/^Select two shapes or more first$/, () => shapes().length < 2],
+  // The three about the copy that the workspace keeps of a linked diagram (./diagrams.ts): they speak of the web address that the one selected Diagram shape links to, or of the kept copy that stands in front.
+  [/^Select a Diagram shape with a web address first$/, () => addressLinkedBy(shapes().length === 1 ? shapes()[0] : undefined) === undefined && copyInFront() === undefined],
+  [/^Select one shape that has a diagram inside first$/, () => !(shapes().length === 1 && Object.keys(doc().diagrams?.[shapes()[0]?.explodesTo ?? '']?.nodes ?? {}).length > 0)],
+  [/^Select three shapes or more first$/, () => shapes().length < 3],
+  [/^Select a shape that is lifted off its layer first$/, () => !shapes().some((n) => n.lift > 0)],
+  // A shape the stage left selected when a story came back out of the diagram inside it (../storySelection.ts).
+  [/^The scenario left this shape selected\. Click it first$/, () => inFactory() && shapes().length === 1 && selectionIsTheStorys()],
+  [/^Select a shape that is turned first$/, () => shapes().length === 0],
+  [/^The selected shape is not turned$/, () => shapes().length === 1 && shapes()[0].rotation === 0],
+  [/^None of the selected shapes is turned$/, () => shapes().length > 1 && shapes().every((n) => n.rotation === 0)],
+  [/^Text lies flat: it has no height to change$/, () => shapes().length > 0 && shapes().every((n) => n.kind === 'text')],
+  [/^Select a connector first$/, () => connectors().length === 0],
+  // "Loop: while … is true" and its two (./loop.ts): they lay on the selected loops, the connectors from a shape back to itself.
+  [/^Select a loop first: a connector from a shape back to itself$/, () => !connectors().some((e) => e.source.nodeId === e.target.nodeId)],
+  // "Reverse connector direction" (../reverseConnectors.ts): with no connector selected it takes those between the selected shapes.
+  [/^Select a connector, or two shapes that a connector joins$/, () => connectors().length === 0 && !Object.values(doc().edges).some((e) => [e.source.nodeId, e.target.nodeId].every((end) => shapes().some((n) => n.id === end)))],
+  [/^(This connector has|These connectors have) no bend points$/, () => connectors().length > 0 && !connectors().some((e) => e.waypoints?.length)],
+  [/^Both ends choose their own side already$/, () => connectors().length > 0 && !connectors().some(pinned)],
+  [/^No style has been copied yet\. Copy one( \(.+\))? first$/, () => heldShapeStyle() === null && heldConnectorLook() === null],
+  [/^The copied style is for shapes\. Select a shape first$/, () => heldShapeStyle() !== null && heldConnectorLook() === null && shapes().length === 0],
+  [
+    /^The copied style is for connectors\. Select a connector first$/,
+    () => heldConnectorLook() !== null && heldShapeStyle() === null && connectors().length === 0,
+  ],
+  [/^The selected shape is locked\. Unlock it( \(.+\))? first$/, () => shapes().length === 1 && shapes()[0].locked === true],
+  [/^The selected shapes are locked\. Unlock them( \(.+\))? first$/, () => shapes().length > 1 && shapes().every((n) => n.locked)],
+  [
+    /^The selected shape is on a hidden or locked layer$/,
+    () => shapes().length === 1 && !shapes()[0].locked && (!layerOf(shapes()[0])?.visible || !!layerOf(shapes()[0])?.locked),
+  ],
+  [/^The selected shapes are locked, or on a hidden or locked layer$/, () => shapes().length > 1 && editable().length === 0],
+  // "Background and text colours…" (ui/shapeColours) opens from the chip on the bar over the selection: shapes that may be changed are selected and that bar is away.
+  [/^The bar over the selection is hidden$/, () => editable().length > 0],
+  // "Colours as drawn" (ui/shapeColours) gives an icon back the colours it was drawn in: it rests where no selected shape is such an icon, and where none of them wears a colour someone chose.
+  [/^No selected shape is an icon: only an icon has colours it was drawn in$/, () => shapes().length > 0 && shapes().every((n) => asDrawn(n) === null)],
+  [/^Every selected icon is in the colours it was drawn in$/, () => shapes().some((n) => asDrawn(n) !== null) && shapes().every((n) => asDrawn(n) === null || n.style.markColor === undefined)],
+  [/^The selected shape holds no picture$/, () => editable().length === 1 && !editable()[0].imageSrc],
+  [/^Not every selected shape holds a picture$/, () => editable().length > 1 && editable().some((n) => !n.imageSrc)],
+  [/^Select one shape first$/, () => !(shapes().length === 1 && connectors().length === 0)],
+  // The shapes a person brought in as files (defs/custom.ts). No state of this test drops an SVG or keeps a shape.
+  [/^For an SVG that just lost something as it became a shape$/, () => true],
+  [/^Select one drawing, figure, picture or file of your own that is not kept yet$/, () => !(shapes().length === 1 && connectors().length === 0 && Boolean(shapes()[0].kind === 'art' ? shapes()[0].artSvg || shapes()[0].parts : shapes()[0].kind === 'image' && (shapes()[0].imageSrc || shapes()[0].file)))],
+  [/^Select one shape that is kept in my shapes$/, () => true],
+  [/^Select one shape that holds a file$/, () => true],
+  // "What is this shape?" (ui/whatIs): the one selected item has no card: no sentence of its kind, no diagram inside and no explanation.
+  [/^This shape has nothing to say$/, () => shapes().length === 1 && connectors().length === 0 && !shapes()[0].explainedBy && !shapes()[0].explodesTo],
+  [/^This connector has nothing to say$/, () => shapes().length === 0 && connectors().length === 1 && !connectors()[0].explainedBy],
+  // "Connect this shape to…" (ui/connectTo) names the command that finds the one shape by its name.
+  [/^Select one shape first: “Go to anything on this drawing…” finds it$/, () => !(shapes().length === 1 && connectors().length === 0)],
+  // "Connect this shape to…" (ui/connectTo): a connector leads from the one shape to every other the keyboard can reach.
+  [
+    /^There is no other shape to connect to$/,
+    () =>
+      shapes().length === 1 &&
+      reachableNodes().every((other) => other.id === shapes()[0].id || Object.values(doc().edges).some((e) => e.source.nodeId === shapes()[0].id && e.target.nodeId === other.id)),
+  ],
+  // "Add what goes with this shape…" (ui/suggest): the table of what goes with a shape has no row for what the one shape in hand runs as.
+  [/^Nothing usually goes with “.+”$/, () => shapes().length === 1 && connectors().length === 0 && offersFor(doc(), shapes()[0]).length === 0],
+  // "Put in…" (ui/putIn): the selected shapes stand on more than one layer, or their one layer cannot be worked on.
+  [/^These shapes stand on \d+ layers: select shapes of one layer$/, () => new Set(shapes().map((n) => n.layerId)).size > 1],
+  [/^.+ is (hidden: show|locked: unlock) it to put its shapes in a zone$/, () => shapes().length > 0 && (!layerOf(shapes()[0])?.visible || !!layerOf(shapes()[0])?.locked)],
+  [
+    /^The layer of the selected shape is hidden or locked$/,
+    () => shapes().length === 1 && connectors().length === 0 && (!layerOf(shapes()[0])?.visible || !!layerOf(shapes()[0])?.locked),
+  ],
+  [/^This is the top layer$/, () => doc().layers.at(-1)?.id === ui().activeLayerId],
+  [/^This is the bottom layer$/, () => doc().layers[0]?.id === ui().activeLayerId],
+  [/^The diagram has only one layer$/, () => doc().layers.length === 1],
+  [/^Every layer is showing$/, () => doc().layers.every((l) => l.visible)],
+  [/^The layers are as far apart as they go$/, () => doc().settings.layerSpacing >= 600],
+  [/^The layers are as close together as they go$/, () => doc().settings.layerSpacing <= 0],
+  // layer.sheetsSeeThrough: no layer's sheet is solid in any measure (`Layer.solid`).
+  [/^Every sheet is see-through already$/, () => doc().layers.every((l) => !((l.solid ?? 0) > 0))],
+  [/^No diagram inside a shape is open$/, () => (doc().trail?.length ?? 0) === 0],
+  [/^Select one shape that has no diagram inside yet$/, () => !(shapes().length === 1 && connectors().length === 0 && !shapes()[0].explodesTo)],
+  [/^Select a shape that has a diagram inside first$/, () => !shapes().some((n) => !!n.explodesTo)],
+  [/^Select the shapes to keep on the stage first$/, () => shapes().length === 0 && connectors().length === 0 && ui().shownNodeIds === null],
+  [/^Everything is showing$/, () => ui().shownNodeIds === null],
+  // "Show everything" while a phase holds the stage alone (`phaseShowsAll` of src/ui/phases/hold.ts): the phase's own two sentences.
+  [/^Everything of “.+” is showing$/, () => ui().shownBy === 'phase' && (ui().shownNodeIds?.length ?? 0) > 0],
+  [/^Nothing is there yet in “.+”$/, () => ui().shownBy === 'phase' && ui().shownNodeIds?.length === 0],
+  [/^Switch to the 3D view first$/, () => ui().viewMode !== '3d'],
+  [/^With a shape selected the arrows nudge it instead$/, () => shapes().length > 0],
+  [/^No view has been saved in this place yet$/, () => doc().views.length < 9],
+  // Each diagram has its own start view (./canvas.ts): the command that removes it says which has none.
+  [/^This drawing has no start view$/, () => (doc().trail?.length ?? 0) === 0 && !doc().views.some((view) => view.start)],
+  [/^This diagram has no start view$/, () => (doc().trail?.length ?? 0) > 0 && !doc().views.some((view) => view.start)],
+  [/^The data flow is at its fastest$/, () => !inFactory() && doc().settings.sim.speed >= 4],
+  [/^The data flow is at its slowest$/, () => !inFactory() && doc().settings.sim.speed <= 0.25],
+  // The two interfaces (ai-factory-core.md, 1.5 and 7.1): each side's commands say whose they are on the other.
+  [/^Data flow belongs to the Basic interface$/, inFactory],
+  [/^This belongs to the AI factory interface$/, () => !inFactory()],
+  [/^Go to Story first( \(.+\))?$/, () => inFactory() && ui().factoryView !== 'story'],
+  [/^This is the fastest a scenario plays$/, () => inFactory() && useRun.getState().speed === RUN_SPEEDS.at(-1)],
+  [/^This is the slowest a scenario plays$/, () => inFactory() && useRun.getState().speed === RUN_SPEEDS[0]],
+  [/^There is no run yet\. Play the scenario first( \(.+\))?$/, () => inFactory() && useRun.getState().run === null],
+  [/^The run is still being worked out$/, () => inFactory() && useRun.getState().status === 'working'],
+  [/^Show the interface first( \(.+\))?$/, () => inFactory() && !ui().showUI],
+  // A view that has put nothing in the dock has no dock (src/ui/factory/slots.ts); the sentence names the open view.
+  [
+    /^(Build|Story|Simulate|Observe) has no panel under the drawing$/,
+    () => inFactory() && factoryViewParts(ui().factoryView).Dock === undefined && commandUnavailable('factory.dock')?.toLowerCase().startsWith(ui().factoryView) === true,
+  ],
+  [/^A built-in scenario cannot be renamed\. Duplicate it first$/, () => inFactory() && builtInScenario()],
+  [/^A built-in scenario cannot be deleted$/, () => inFactory() && builtInScenario()],
+  // `scenario.fromHere` (the specification's 2.4), with something selected…
+  [/^Nothing that is selected takes part in a run$/, () => inFactory() && shapes().length + connectors().length > 0],
+  [/^No scenario can be told along this selection yet$/, () => inFactory() && shapes().length + connectors().length > 0],
+  // …and with nothing selected: the path the run took.
+  [/^This scenario is a tour: nothing travels, so there is no path to keep$/, () => inFactory() && isTour(openScenario())],
+  [/^A path inside a shape cannot be kept\. Leave this diagram first$/, () => inFactory() && useRun.getState().alone],
+  [/^Nothing travels in this scenario, so there is no path to keep$/, () => inFactory() && useRun.getState().run !== null],
+  [/^This piece of work goes nowhere, so there is no path to keep$/, () => inFactory() && useRun.getState().run !== null],
+  [/^There is no path to keep yet$/, () => inFactory() && useRun.getState().run !== null],
+  [/^This path has \d+ steps\. A story holds 400 at most$/, () => inFactory() && useRun.getState().run !== null],
+  [/^A diagram holds 100 scenarios at most\. Delete one first$/, () => inFactory() && factoryOf(doc()).scenarios.length >= 100],
+  // `run.again` (4.3), `run.compare` (5.3), a lens that reads a run (2.7).
+  [/^One piece of work goes the main way: chance plays no part$/, () => inFactory() && (useRun.getState().part === 'lead' || !hasLoad(openScenario()))],
+  // …and of a tour, in which nothing travels (2.3), while nothing was sent into it by hand.
+  [/^This scenario is a tour: chance plays no part$/, () => inFactory() && isTour(openScenario())],
+  // Which of the forty runs is on the stage (the owner's feature "lucks"): `run.luck.worst`, `.typical`, `.best` and `.own`.
+  // With no count in, in another view…
+  [/^The 40 runs are worked out in Simulate: open it first$/, () => inFactory() && !inSimulate() && (useLucks.getState().state !== 'in' || useLucks.getState().tally === null)],
+  // …and in Simulate itself: where nothing on the screen shows a count though the card and the tab could, while
+  // a count is on its way, and where one is refused (the card's own words for the two).
+  [/^Press More on the card or open the Simulate tab first$/, () => inSimulate() && ui().showUI && somethingTakesPart() && useLucks.getState().state === 'none' && useLucks.getState().why === null],
+  [/^\d+ of 40 runs worked out$/, () => inSimulate() && useLucks.getState().state === 'filling'],
+  [/^Not counted over 40 runs: .+[^.]$/, () => inSimulate() && useLucks.getState().why !== null],
+  [/^Every run comes out the same: nothing is left to chance$/, () => inFactory() && useLucks.getState().tally?.same === true],
+  [/^The scenario’s own run is shown$/, () => inFactory() && useRun.getState().run?.seed === openScenario().clock.seed],
+  [
+    /^This scenario changes nothing, so there is nothing to compare with$/,
+    () => inFactory() && openScenario().changes.length === 0 && useRun.getState().whatIf === null && useRun.getState().comparing === null,
+  ],
+  [/^This is read from a run\. Play the scenario first( \(.+\))?$/, () => inFactory() && useRun.getState().run === null],
+  // A run that was handed in is on the stage (a recorded run: the owner's feature "traces"). What changes a
+  // simulated run says the runtime's own reason for it (`HANDED_REFUSALS`: `run.again`, a what-if, `run.sendOne`,
+  // `run.keep`, `run.compare`), and the path of such a run is not kept as a scenario's steps (`scenario.fromHere`).
+  [/^A recorded run happened once: it cannot be run again$/, () => inFactory() && useRun.getState().handed],
+  [/^A what-if changes a simulated run: close the recorded run first$/, () => inFactory() && useRun.getState().handed],
+  [/^Work cannot be sent into a recorded run$/, () => inFactory() && useRun.getState().handed],
+  [/^A recorded run is kept as a file: Save this run as a file$/, () => inFactory() && useRun.getState().handed],
+  [/^A recorded run is not worked out, so there is no other run of it to compare with$/, () => inFactory() && useRun.getState().handed],
+  [/^A recorded run is not told in steps, so there is no path to keep$/, () => inFactory() && useRun.getState().handed],
+  // What work waits for (ai-factory-toc.md, T7.1): `factory.waits.next` and `.previous`, where nothing was played
+  // yet (no run on the stage, or a run in steps before its first step: the stage has no moment to ask
+  // about), and where the one reader names nothing that holds work up at the moment the stage shows.
+  [/^Play a scenario first( \(.+\))?$/, () => inFactory() && heldUpNow() === -1],
+  [/^Nothing waits at this moment$/, () => inFactory() && heldUpNow() === 0],
+  // The ticked layers of the layers pane (lead-addenda 17: layer.showOnlyTicked, .showTicked, .hideTicked,
+  // .lockTicked, .deleteTicked). The sentences are the pane's own (src/ui/layers).
+  [/^Tick one or more layers first$/, () => tickedNow().length === 0],
+  [/^This is the only layer of the diagram$/, () => layersNow().length < 2],
+  [/^The ticked layers are showing already$/, () => tickedNow().length > 0 && tickedNow().every((layer) => layer.visible)],
+  [/^The ticked layers are hidden already$/, () => tickedNow().length > 0 && tickedNow().every((layer) => !layer.visible)],
+  [/^A diagram always has at least one layer: untick one to delete the others$/, () => tickedNow().length >= layersNow().length],
+  // layer.tickAll, layer.tickNone.
+  [/^Every layer is ticked already$/, () => tickedNow().length === layersNow().length],
+  [/^No layer is ticked$/, () => tickedNow().length === 0],
+  // layer.merge, and where a ticked layer is locked; layer.mergeDown, where the active layer is.
+  [/^Tick two or more layers to merge them$/, () => tickedNow().length < 2],
+  [/^.+ is locked: unlock it to merge it$/, () => tickedNow().some((layer) => layer.locked) || !!layersNow()[activeAt()]?.locked],
+  // layer.mergeDown.
+  [/^.+ is locked: unlock it to merge into it$/, () => !!layersNow()[activeAt() - 1]?.locked],
+  [/^.+ is the bottom layer: there is no layer below to merge it into$/, () => activeAt() === 0],
+  [/^Untick the layers to merge one layer down, or merge the ticked layers$/, () => tickedNow().length > 0],
+  [/^There is no layer to merge down$/, () => activeAt() < 0],
+  [/^An export is still being made$/, () => ui().exporting],
+  [/^No agent is working on this diagram$/, () => true],
+  [/^No other diagram has been open here yet$/, () => true],
+  [/^There is no diagram that far back$/, () => true],
+  [/^This browser opened every diagram it kept$/, () => true],
+  [/^It was restored without repairs$/, () => true],
+  [/^This diagram opened without repairs$/, () => true],
+  // "Ask the agent about this tutorial": the card's button, which is there only while a task is in hand.
+  [/^Start a tutorial first$/, () => told()?.task == null],
+  // The interface text's size (ui/settings/textSizeCommands.ts): its steps end at the largest and at the usual one.
+  [/^This is the largest size\. For more, use your browser’s own zoom$/, () => larger(textSizeInUse()) === null],
+  [/^This is the usual size: there is none smaller$/, () => isUsual(textSizeInUse())],
+  [/^The interface text is at its usual size$/, () => isUsual(textSizeInUse())],
+  // The switch between the classic UI and the simple one (../shellSwitch.ts): the command that goes to the interface in use cannot run, and neither can in a tutorial.
+  [new RegExp(`^${IS_CLASSIC}$`), () => !leanInUse()],
+  [new RegExp(`^${IS_SIMPLE}$`), () => leanInUse()],
+  [new RegExp(`^${TUTORIAL_IS_CLASSIC}$`), () => inPractice()],
+]
+
+/** The selections and states a person is commonly in when a row is greyed. Each starts from the sample document. */
+const STATES: Record<string, () => void> = {
+  'nothing selected': () => {},
+  'one plain shape': () => select(['a']),
+  'one locked shape': () => {
+    useDoc.getState().updateNode('a', { locked: true })
+    select(['a'])
+  },
+  'two locked shapes': () => {
+    useDoc.getState().updateNodes(['a', 'b'], { locked: true })
+    select(['a', 'b'])
+  },
+  'one turned shape': () => {
+    useDoc.getState().updateNode('a', { rotation: 30 })
+    select(['a'])
+  },
+  'one lifted shape': () => {
+    useDoc.getState().updateNode('a', { lift: 40 })
+    select(['a'])
+  },
+  'one piece of text': () => {
+    useDoc.getState().addNode({ id: 't', layerId: 'base', kind: 'text', x: 0, z: 300 })
+    select(['t'])
+  },
+  'one shape that holds a picture': () => {
+    useDoc.getState().updateNode('a', { imageSrc: 'data:image/png;base64,AAAA' })
+    select(['a'])
+  },
+  'two shapes': () => select(['a', 'b']),
+  'three shapes': () => select(['a', 'b', 'c']),
+  'one connector': () => select([], ['ab']),
+  'one connector attached to a side': () => {
+    useDoc.getState().updateEdges(['ab'], { source: { side: 'e', offset: 0.5 } })
+    select([], ['ab'])
+  },
+  'a shape and a connector': () => select(['a'], ['bc']),
+  'one shape, a shape style copied': () => {
+    holdStyle(node('b').style, null)
+    select(['a'])
+  },
+  'one connector, a shape style copied': () => {
+    holdStyle(node('b').style, null)
+    select([], ['ab'])
+  },
+  'one shape, a connector style copied': () => {
+    holdStyle(null, { style: edge('ab').style, routing: edge('ab').routing })
+    select(['a'])
+  },
+  'nothing selected, both styles copied': () => holdStyle(node('b').style, { style: edge('ab').style, routing: edge('ab').routing }),
+  // Selections that undo or the API can leave behind: the panel itself lets go of them.
+  'one shape on a locked layer': () => {
+    useDoc.getState().updateLayer('base', { locked: true })
+    select(['a'])
+  },
+  'one shape on a hidden layer': () => {
+    useDoc.getState().updateLayer('base', { visible: false })
+    select(['a'])
+  },
+  'two shapes, one locked and one on a locked layer': () => {
+    useDoc.getState().updateNode('a', { locked: true })
+    useDoc.getState().updateLayer('mid', { locked: true })
+    select(['a', 'm'])
+  },
+  'one shape with a diagram inside': () => {
+    select(['a'])
+    expect(runCommand('diagram.create')).toBe(true)
+  },
+  'one shape that shows an explanation': () => {
+    select(['a'])
+    useDoc.getState().explain(['a'], [], { id: 'x_1', blocks: [{ block: 'text', runs: [{ text: 'Writes the change.' }] }] })
+  },
+  'the 3D view, one shape': () => {
+    ui().setViewMode('3d')
+    select(['a'])
+  },
+  'show only on': () => {
+    ui().showOnly(['a', 'b'])
+    select(['a'])
+  },
+  'the top layer active': () => ui().setActiveLayer('top'),
+  'after an edit and an undo': () => {
+    useDoc.getState().updateNode('a', { label: 'Changed' })
+    useDoc.getState().undo()
+  },
+  'an empty diagram': () => useDoc.getState().removeItems(Object.keys(doc().nodes), Object.keys(doc().edges)),
+  'every layer hidden': () => {
+    for (const layer of doc().layers) useDoc.getState().updateLayer(layer.id, { visible: false })
+  },
+  'every shape locked': () => useDoc.getState().updateNodes(Object.keys(doc().nodes), { locked: true }),
+  // The two interfaces, and what the AI factory's commands wait for.
+  'the Basic interface': () => useUI.setState({ appMode: 'basic' }),
+  'the Basic interface, one shape': () => {
+    useUI.setState({ appMode: 'basic' })
+    select(['a'])
+  },
+  'the Basic interface, the data flow at its fastest': () => {
+    useUI.setState({ appMode: 'basic' })
+    useDoc.getState().apply((draft) => void (draft.settings.sim.speed = 4), { history: false })
+  },
+  'the Story view': () => useUI.setState({ factoryView: 'story' }),
+  'a scenario of the diagram’s own in hand': () => ui().setScenario(useDoc.getState().addScenario({ name: 'Ticket to merge' })),
+  // A tour tells the drawing and nothing travels (2.3): what reads a run, or a piece of work, says so there.
+  'a tour in hand': () => {
+    ui().setScenario(useDoc.getState().addScenario({ name: 'Part by part', steps: [{ id: 't1', hops: [], say: 'Work comes in here.', at: { node: 'a' } }] }))
+  },
+  'the interface hidden': () => ui().setShowUI(false),
+  'the interface hidden, a scenario of the diagram’s own in hand': () => {
+    ui().setScenario(useDoc.getState().addScenario({ name: 'Ticket to merge' }))
+    ui().setShowUI(false)
+  },
+  'a run on the stage': () => {
+    useRun.getState().stepForward()
+    expect(useRun.getState().run).not.toBeNull()
+  },
+  'a shape the story left selected on its way out of the diagram inside it': () => {
+    select(['a'])
+    expect(runCommand('diagram.create')).toBe(true)
+    useDoc.getState().updateNode('a', { lift: 40 })
+    useRun.getState().stepForward()
+    expect(useRun.getState().beat).toBe(0)
+    stageSelects('a')
+    expect(selectionIsTheStorys()).toBe(true)
+  },
+  'the scenario playing as fast as it goes': () => useRun.getState().setSpeed(16),
+  'the scenario playing as slowly as it goes': () => useRun.getState().setSpeed(0.25),
+  // A run that was handed in (a recorded run: the owner's feature "traces"): the scenario's own record, handed
+  // back as one from outside. `load` reads a record and does not judge it; what greys the rows is `handed`. It
+  // goes with its document, so the next `resetApp()` takes it off the stage. These two states meet five of the
+  // six sentences for a handed run in TRUE_WHEN; the what-if's is a toast of the runtime (`useRun.setWhatIf`),
+  // which no row of the registry says.
+  'a recorded run on the stage': () => {
+    useRun.getState().stepForward()
+    const worked = useRun.getState().run
+    expect(worked).not.toBeNull()
+    expect(useRun.getState().load({ ...worked!, source: 'recorded' })).toBe(true)
+    expect(useRun.getState().handed).toBe(true)
+  },
+  'a recorded run on the stage, one shape': () => {
+    useRun.getState().stepForward()
+    expect(useRun.getState().load({ ...useRun.getState().run!, source: 'recorded' })).toBe(true)
+    select(['a'])
+  },
+}
+
+/**
+ * How many shapes the one reader says hold work up at the moment the signs on the stage are of. -1 where nothing
+ * was played yet: no run on the stage, or a run in steps before its first step. 0 also for a step in hand at
+ * which nothing has arrived anywhere yet (the stage has no moment there, and nothing to ask the reader about).
+ */
+function heldUpNow(): number {
+  const { run, beat, motion, followCase } = useRun.getState()
+  const reader = runReader()
+  const moment = stageMoment()
+  if (run === null || (moment === null && beat < 0)) return -1
+  if (reader === null || moment === null) return 0
+  // Asked as the command asks it, which is as the stage
+  // asks it for its signs: with its bar and at its moment.
+  const asked = { scope: stageScope(), least: stageLeast(), orVisit: motion === 'beats', ...(followCase === null ? {} : { follow: followCase }) }
+  return waitingAt(run, factoryGraph(), reader, moment, asked).stops.length
+}
+
+describe('what a greyed row says (keyboard-18)', () => {
+  it.each(Object.keys(STATES))('is true of the app with %s', (state) => {
+    STATES[state]()
+    const greyed = allCommands().filter((command) => !command.hidden && !isEnabled(command))
+    expect(greyed.length).toBeGreaterThan(10)
+    // Every sentence is looked at before anything fails, so that one run names all that are missing.
+    const unknown: string[] = []
+    const untrue: string[] = []
+    for (const command of greyed) {
+      const said = commandUnavailable(command.id)
+      if (said === undefined) continue
+      const known = TRUE_WHEN.filter(([sentence]) => sentence.test(said))
+      if (known.length !== 1) unknown.push(`${command.id} says “${said}” (${known.length} rows of TRUE_WHEN know it: one must)`)
+      else if (!known[0][1]()) untrue.push(`${command.id} says “${said}”`)
+    }
+    expect(unknown, 'sentences this test does not know: add each to TRUE_WHEN').toEqual([])
+    expect(untrue, `sentences that are not true with ${state}`).toEqual([])
+  })
+
+  it('leaves no row greyed without a word, apart from the ones whose description says why', () => {
+    const silent = new Set<string>()
+    for (const state of Object.keys(STATES)) {
+      resetApp()
+      ui().showOnly(null)
+      STATES[state]()
+      for (const command of allCommands()) {
+        if (!command.hidden && !isEnabled(command) && commandUnavailable(command.id) === undefined) silent.add(command.id)
+      }
+    }
+    // Their hint is written for the state: "Select a shape that has a diagram inside", "No other shape … is left".
+    expect([...silent].sort()).toEqual(['colour', 'shape', 'text', 'type'].map((by) => `diagram.applySimilar.${by}`))
+  })
+
+  it('names what stops Straighten, Paste style and a change of shape when a shape is selected', () => {
+    select(['a'])
+    expect(reason('arrange.resetRotation')).toBe('The selected shape is not turned')
+    expect(reason('style.paste')).toMatch(/^No style has been copied yet\. Copy one \(.+\) first$/)
+    expect(reason('style.shape.image')).toBe('The selected shape holds no picture')
+    expect(reason('style.shape.diamond')).toBeNull()
+    select(['a', 'b'])
+    expect(reason('arrange.resetRotation')).toBe('None of the selected shapes is turned')
+    expect(reason('style.shape.image')).toBe('Not every selected shape holds a picture')
+    useDoc.getState().updateNode('b', { rotation: 15 })
+    expect(reason('arrange.resetRotation')).toBeNull()
+  })
+
+  it('says a locked shape is locked, and how to unlock it', () => {
+    useDoc.getState().updateNode('a', { locked: true })
+    select(['a'])
+    expect(reason('style.shape.diamond')).toMatch(/^The selected shape is locked\. Unlock it \(.+\) first$/)
+    expect(reason('style.shape.image')).toMatch(/^The selected shape is locked/)
+    expect(reason('edit.cut')).toBe('Select a shape that is not locked first')
+    useDoc.getState().updateNode('a', { locked: false })
+    useDoc.getState().updateLayer('base', { locked: true })
+    select(['a'])
+    expect(reason('style.shape.diamond')).toBe('The selected shape is on a hidden or locked layer')
+    expect(reason('insert.connected.east')).toBe('The layer of the selected shape is hidden or locked')
+  })
+
+  it('asks for a selection only when there is none', () => {
+    for (const id of ['arrange.resetRotation', 'style.shape.diamond', 'style.shape.image', 'arrange.taller', 'insert.connected.east']) {
+      expect(reason(id), id).toMatch(/^Select (a|one) shape/)
+    }
+    expect(reason('edge.endsAuto')).toBe('Select a connector first')
+    select([], ['ab'])
+    expect(reason('edge.endsAuto')).toBe('Both ends choose their own side already')
+    // Nothing has been copied: selecting something else would not help.
+    expect(reason('style.paste')).toMatch(/^No style has been copied yet/)
+  })
+
+  it('says which kind of thing a copied style is for', () => {
+    holdStyle(node('b').style, null)
+    expect(reason('style.paste')).toBe('The copied style is for shapes. Select a shape first')
+    select([], ['ab'])
+    expect(reason('style.paste')).toBe('The copied style is for shapes. Select a shape first')
+    select(['a'])
+    expect(reason('style.paste')).toBeNull()
+    resetApp()
+    holdStyle(null, { style: edge('ab').style, routing: edge('ab').routing })
+    select(['a'])
+    expect(reason('style.paste')).toBe('The copied style is for connectors. Select a connector first')
+    holdStyle(node('b').style, null)
+    select([])
+    expect(reason('style.paste')).toBe('Select a shape or a connector first')
+  })
+
+  it('says text has no height rather than asking for a shape', () => {
+    useDoc.getState().addNode({ id: 't', layerId: 'base', kind: 'text', x: 0, z: 300 })
+    select(['t'])
+    expect(reason('arrange.taller')).toBe('Text lies flat: it has no height to change')
+    expect(reason('arrange.shorter')).toBe('Text lies flat: it has no height to change')
+    select(['t', 'a'])
+    expect(reason('arrange.taller')).toBeNull()
+  })
+})

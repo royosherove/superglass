@@ -1,0 +1,40 @@
+# The pages of `docs/`
+
+The repository's [README](../README.md) says what Superglass is and how to run it.
+
+## For people who draw
+
+| Page | What it is about |
+| --- | --- |
+| [running.md](running.md) | Running Superglass on your own computer: the road from a clone to the app, what is kept where, pictures, who can reach it. |
+| [agent.md](agent.md) | Building with an agent: the chat, what the agent may and may not do, and the agent programs it starts. |
+| [pictures-from-others.md](pictures-from-others.md) | Pictures from other people: what the frame that draws them does not hold, and what an export does with such a picture. |
+| [phases.md](phases.md) | Phases: a drawing as it is today and as it will be. |
+| [decisions.md](decisions.md) | Decisions kept on the drawing: what was decided, why, and what follows. |
+| [design-document.md](design-document.md) | The design document that is made from a drawing. |
+| [business-case.md](business-case.md) | The business case on one page. |
+| [scaffold.md](scaffold.md) | A starter repository made from a drawing. |
+| [traces.md](traces.md) | Recorded runs: a trace file becomes a run on the drawing. |
+| [live-feed.md](live-feed.md) | The live feed: real events shown on the drawing as they happen. |
+| [live-aws.md](live-aws.md) | Live events from AWS: what a shape stands for in an AWS account, and the rule that sends an event to it. |
+| [live-aws/recorded-request.md](live-aws/recorded-request.md) | The made-up recorded request that comes with live-aws.md: what each of its statements rests on. |
+| [changelog.md](changelog.md) | What each version brought, the newest first. |
+| [how-superglass-is-built.md](how-superglass-is-built.md) | How Superglass itself is built: two examples on one grid, the old way and the fast lane. |
+
+## For people whose agents and programs work it
+
+| Page | What it is about |
+| --- | --- |
+| [cli.md](cli.md) | The `superglass` command: every command of the command line. |
+| [mcp.md](mcp.md) | The MCP server: the tools an agent draws with. |
+| [api.md](api.md) | The server, its HTTP API and the operations that change a diagram: for programs. |
+| [extensions.md](extensions.md) | Adding to the app itself: views and icon sets. |
+| [skills/arch3d/SKILL.md](../skills/arch3d/SKILL.md) | The agent skill: when and how an agent uses Superglass. |
+
+## For people who change the code
+
+| Page | What it is about |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the code is laid out: the modules, what each one owns, and the contracts between them. |
+| [ui-kit.md](ui-kit.md) | The components that every panel, toolbar, menu and dialog is built from. |
+| [builtin/README.md](../builtin/README.md) | The packs that come with the app: what a shape's file and an icon set hold, and how to add either. |

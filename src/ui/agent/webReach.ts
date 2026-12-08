@@ -1,0 +1,55 @@
+import { create } from 'zustand'
+import { WEB_STANDS } from '../../api/webStands'
+import type { WebStand } from '../../api/webStands'
+import type { AgentHarness } from '../../remote/agent'
+import { savedChoice, saveText } from '../../store/browserMemory'
+import { WEB_IN_A_FOLDER, WEB_KEY, WHOLE_WEB_COST } from './webWords'
+
+/**
+ * What the agent may read of the web: the person's choice among three stands, made in the chat's header
+ * (./WebRow.tsx; docs/agent.md, "The web"). One choice for every agent and every diagram, kept in the browser
+ * as the agent, its model and its effort are. It goes with each message about a diagram to an agent that the
+ * server gives the web; the server makes of it what the agent is started with.
+ */
+
+/**
+ * The stand of a person who has made no choice: the pages they name themselves, and no more. A page is a
+ * stranger's words in the agent's ear, so the whole web is theirs to turn on.
+ */
+export const DEFAULT_WEB_STAND: WebStand = 'links'
+
+/**
+ * The sentence on what the stand in use can cost, where one is due: while a folder is set, the folder's line for
+ * a stand that gives some web; with no folder, the whole web's own line.
+ */
+export function webCost(stand: WebStand, folderSet: boolean): string | null {
+  if (stand === 'none') return null
+  if (folderSet) return WEB_IN_A_FOLDER[stand]
+  return stand === 'web' ? WHOLE_WEB_COST : null
+}
+
+/** The stand as the browser kept it; the default where it kept none, or a word that is no stand. */
+export function savedWebStand(): WebStand {
+  return savedChoice(WEB_KEY, WEB_STANDS, DEFAULT_WEB_STAND)
+}
+
+interface WebReach {
+  stand: WebStand
+  choose: (stand: WebStand) => void
+}
+
+export const useWebReach = create<WebReach>((set) => ({
+  stand: savedWebStand(),
+  choose: (stand) => {
+    saveText(WEB_KEY, stand)
+    set({ stand })
+  },
+}))
+
+/**
+ * What a turn's request says of the web: the stand in use, for a turn about a diagram to an agent that is given
+ * the web. Any other turn names none, and the server gives it none.
+ */
+export function webAsked(harness: AgentHarness | null, ofDiagram: boolean): { web?: WebStand } {
+  return ofDiagram && harness?.web === true ? { web: useWebReach.getState().stand } : {}
+}

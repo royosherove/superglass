@@ -1,0 +1,12 @@
+{
+  "name": "Event stream",
+  "hint": "A live feed from outside: a WebSocket, a Kafka topic, database changes, a mailbox",
+  "group": "Triggers",
+  "kind": "pipe",
+  "glyph": "rss",
+  "style": { "fill": "#ffc27a" },
+  "sim": { "role": "source" },
+  "words": "cdc firehose sse",
+  "run": { "makes": "event", "every": 60 },
+  "order": 640
+}

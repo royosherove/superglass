@@ -1,0 +1,12 @@
+{
+  "name": "CI fixer",
+  "hint": "Follows a pull request, fixes CI failures and answers review comments, up to a limit",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "wrench",
+  "style": { "fill": "#b8aef7" },
+  "sim": { "delay": 0.5 },
+  "words": "autofix babysit",
+  "run": { "takes": 300, "tokens": 30000, "cost": 0.45, "laps": 3 },
+  "order": 90
+}

@@ -1,0 +1,125 @@
+import type { CSSProperties } from 'react'
+import type { RoutedEdge } from '../../geometry/routeTypes'
+import { connectorIn } from '../../model/neighbours'
+import type { ID } from '../../model/types'
+import { bridge, worldToScreen } from '../../scene/bridge'
+import { textBoxesOf } from '../../scene/factory/stageText'
+import { drawnRoutes } from '../../scene/handles/carried'
+import { useDoc } from '../../store/docStore'
+import { screenBounds, selectionWorldPoints } from '../inspector/anchor'
+import type { ScreenRect } from '../inspector/anchor'
+import type { Box } from '../kit/placement'
+import { boxOf } from '../kit/useFloating'
+import type { Around } from '../lineCard/placeOrder'
+import { audienceSizes } from './sizes'
+
+/*
+ * What the card asks of the stage: where it is in the window, where a shape, a connector and a connector's text
+ * stand on the screen, how high a card may be there, and how high it is at the least.
+ */
+
+/** The stage as a box of the window; null where there is none. */
+export const stageOnScreen = (): Box | null => boxOf(bridge.root?.gl.domElement)
+
+/** A shape alone is asked about: no connector's route is needed. */
+const NO_ROUTES: ReadonlyMap<ID, RoutedEdge> = new Map()
+
+/** The edges of a part of the screen, as the box the kit places things by. */
+export const asBox = (rect: ScreenRect | null): Box | null => (rect ? { left: rect.left, top: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top } : null)
+
+/** The box of a shape on the screen, with the name that lies under it; null while the camera does not see it. */
+export function shapeOnScreen(id: ID): Box | null {
+  return asBox(screenBounds(selectionWorldPoints(useDoc.getState().doc, [id], [], NO_ROUTES), worldToScreen))
+}
+
+/**
+ * Where the scene wrote the readable names of the shapes in hand, or the lines under shapes, in the last frame
+ * (src/scene/factory/stageText.ts), as boxes of the window: for who keeps clear of what is written at a shape in
+ * hand as well as of the shape. None where there is no stage.
+ */
+export function textsOnScreen(owner: 'hand' | 'badges'): Box[] {
+  const stage = stageOnScreen()
+  return stage ? textBoxesOf(owner).map((box) => ({ left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height })) : []
+}
+
+/** Where a connector stands on the screen, as far as its moving goes: the box of the two shapes it joins. */
+export function connectorOnScreen(id: ID): Box | null {
+  const { doc } = useDoc.getState()
+  const edge = connectorIn(doc.edges, id)
+  return edge ? asBox(screenBounds(selectionWorldPoints(doc, [edge.source.nodeId, edge.target.nodeId], [], NO_ROUTES), worldToScreen)) : null
+}
+
+/**
+ * Where a connector's text stands on the screen, as a box of no size: the middle of its longest leg, or where a
+ * person moved the text along the line; the card of a wait stands there for a connector too. Null while the
+ * camera does not see it.
+ */
+export function labelOnScreen(id: ID): Box | null {
+  const at = drawnRoutes(useDoc.getState().doc).get(id)?.labelAt
+  const seen = at ? worldToScreen(at) : null
+  return seen && !seen.behind ? { left: seen.x, top: seen.y, width: 0, height: 0 } : null
+}
+
+/**
+ * What stands round a connector on the screen, for its card's place (src/ui/lineCard/placeOrder.ts): the two
+ * shapes it joins (`ends`), each with the name that lies under it. Read by who asks as the card's place is
+ * chosen, never in a frame.
+ */
+export function aroundOnScreen(ends: readonly ID[]): Around {
+  return { ends: ends.map(shapeOnScreen).filter((box) => box !== null) }
+}
+
+/** How much of the stage's height a card takes at the most: its words give way first (./whatIs.css). */
+const MOST_OF_STAGE = 0.6
+
+/** The stage's height in pixels of the window; the window's where there is no stage. */
+const stageHeight = (): number => bridge.root?.size.height ?? window.innerHeight
+
+/** How high a card may be on this stage, in pixels of the window. */
+export const mostOfStage = (): number => Math.floor(MOST_OF_STAGE * stageHeight())
+
+/**
+ * The sizes a card is given for its sheet to read: how high it may be on this stage, or the pixels a card that
+ * found no free place was `lowered` to (./WhatIsCard.tsx), and a caption's sizes while someone presents
+ * (./sizes.ts).
+ */
+export function cardSizes(presenting: boolean, lowered: number | null = null): CSSProperties {
+  return { '--whatis-most': `${Math.min(lowered ?? Infinity, mostOfStage())}px`, ...(presenting ? audienceSizes(stageHeight()) : undefined) } as CSSProperties
+}
+
+/** A length as the page says it, in pixels; 0 where the page has none to say. */
+const pixels = (length: string): number => Number.parseFloat(length) || 0
+
+/**
+ * How much of their height a card's words give, which give way first: all but two lines of them, less the line
+ * "More" takes under words that are cut, where the card shows none yet. Nothing for words of two lines at the most.
+ */
+function wordsGive(card: HTMLElement): number {
+  const words = card.querySelector<HTMLElement>(':scope > .whatis__words')
+  if (!words) return 0
+  const style = getComputedStyle(words)
+  const line = pixels(style.lineHeight)
+  const gives = words.offsetHeight - (2 * line + pixels(style.paddingTop) + pixels(style.borderTopWidth))
+  if (gives <= 0) return 0
+  return gives - (card.querySelector(':scope > .whatis__more') ? 0 : line)
+}
+
+/**
+ * How much of its height the small map of a shape's neighbours gives (src/ui/neighbours), which draws fewer rows
+ * in a card that is lowered and at last folds to one line: all but that line, taken as two lines of the card
+ * under the map's own hairline. Nothing once it is folded.
+ */
+function mapGives(card: HTMLElement): number {
+  const map = card.querySelector<HTMLElement>(':scope > .neighbours:not([data-folded])')
+  if (!map) return 0
+  const style = getComputedStyle(map)
+  return Math.max(0, map.offsetHeight - (2 * pixels(getComputedStyle(card).lineHeight) + pixels(style.paddingTop) + pixels(style.borderTopWidth)))
+}
+
+/**
+ * How high `card` is at the least ("never below the head, two lines of words and the
+ * row"): its parts as they stand on the page, less what gives way.
+ */
+export function leastOf(card: HTMLElement): number {
+  return card.offsetHeight - wordsGive(card) - mapGives(card)
+}

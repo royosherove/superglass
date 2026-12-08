@@ -1,0 +1,246 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { Vector3 } from 'three'
+import type { Camera, Group, Object3D } from 'three'
+import { stationLook } from '../../factory/stage'
+import { SIZE_PX } from '../../hereMarker/outline'
+import { countOf, hopLift, hopsOf, lieOn, routeMiddle, sameBox, standingOf } from '../../hereMarker/place'
+import type { Around, Bearer, Box, Side, Size } from '../../hereMarker/place'
+import { nodeStandingTopY } from '../../model/geometry'
+import { isLayerVisible } from '../../model/layers'
+import type { ArchDocument, ID, Vec3 } from '../../model/types'
+import { nodeWorking } from '../../sim/pulse'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { onBarPlacedAnew } from '../../ui/chrome/barPlaced'
+import { markerInUse, onMarkerChange } from '../../ui/settings/markerChoices'
+import { invalidate } from '../bridge'
+import { seenAt, shapeIsDrawn } from '../breakpoints/BreakMarks'
+import { shownNameBox } from '../breakpoints/nameOf'
+import { stageFrame } from '../factory/frame'
+import { createPlate, setPlate } from '../factory/plate'
+import type { Plate } from '../factory/plate'
+import { setTextBoxes, textBoxesOf } from '../factory/stageText'
+import { signPlace } from '../factory/waitSource'
+import { drawnRoutes } from '../handles/carried'
+import { ORDER } from '../handles/metrics'
+import { nodeRise } from '../layerMotion/motion'
+import { ownName } from '../nodes/ownName'
+import { workBand } from '../nodes/ring'
+import { prefersReducedMotion } from '../stage/sheets/pulse'
+import { useGraphicsEpoch } from '../stageSurface'
+import { bearerNow, strengthNow } from './bearing'
+import { shapeCorners } from './corners'
+import { paintMarker } from './herePaint'
+import { boxSeen, labelSeen } from './measure'
+import { neighboursSeen } from './neighbours'
+
+/**
+ * The marker on what is selected, a drop above it like the "you are here" marker of a map, so that the
+ * selected item stands out on a diagram: ONE
+ * plate, one size on the screen at any zoom, flat and in 3D, in both interfaces, over the item that bears it
+ * (./bearing.ts): what another part of the app points out, what a going has just shown, what is selected. It
+ * hops as it comes to an item and then stands, so that the stage comes to rest.
+ *
+ * It is the person's aid and not the drawing's, as the selection's outline is: in no picture or film, and
+ * nothing of it is saved. It says where it stands as the stage's texts do (`setTextBoxes('here', …)`): its
+ * standing box, the same through a hop, so that nothing is laid out again while it hops. The plates and the
+ * bar over a selection keep off it; NO NAME DOES: the marker
+ * keeps off its own shape's name and lies on the names and shapes behind. Once it stands, a marker that lies
+ * on a neighbour's words or shape is SEEN THROUGH, since it must not hide what it points
+ * beside: its rims and a band of its own colour say where it is, and what is behind it is read through its
+ * middle (./neighbours.ts, ./herePaint.ts).
+ *
+ * WHERE IT STANDS is src/hereMarker/place.ts's to say, from what this frame measures. The plate is pinned to
+ * a point of the item in the diagram, so the graphics card carries it with the camera of the very frame; how
+ * far its tip stands from where that point is seen is handed over in pixels.
+ */
+
+/** Over the selection's outline, every name's plate and the breakpoints' marks; under the selection's handles and 3D controls, which are seen whole over the marker. */
+export const HERE_ORDER = ORDER.line - 50
+
+/** What the scene shows of the item that bears the marker. */
+interface Seen {
+  /** The point of the item, in the diagram, that the plate is pinned to. */
+  anchor: Vec3
+  around: Pick<Around, 'item' | 'own' | 'ring' | 'sign'>
+}
+
+/** How far the ring of a shape at work reaches outside the shape, at the top of its beat; 0 where the shape wears none. */
+function ringReach(id: ID): number {
+  const working = nodeWorking(id)
+  if (!working) return 0
+  const look = stationLook(id)
+  return workBand(stageFrame.width, look.tint !== null, (look.lit ?? 0) > 0, working.own, 1).outer
+}
+
+/**
+ * Where the shape's readable name stands: as the stage's book has it (../breakpoints/nameOf.ts) and, where the
+ * second layout of a drawing has moved a name in hand from the place the book was told (scene/names), as its
+ * plate is drawn (../nodes/ownName.ts, which asks by something that hangs on the shape's own object, named as
+ * scene/nodes/NodeMesh.tsx names it). The marker lies on neither.
+ */
+function ownNameSeen(scene: Object3D, id: ID): Box | null {
+  const hangs = scene.getObjectByName(`node:${id}`)?.children[0]
+  return shownNameBox(scene, id) ?? (hangs ? ownName(hangs) : null)
+}
+
+function shapeSeen(doc: ArchDocument, id: ID, scene: Object3D, root: Group, camera: Camera, stage: Size): Seen | null {
+  const node = doc.nodes[id]
+  if (!node || !shapeIsDrawn(doc, node)) return null
+  const rise = nodeRise(id)
+  const item = boxSeen(shapeCorners(doc, node, rise), root, camera, stage)
+  if (!item) return null
+  const sign = signPlace(id)
+  return {
+    anchor: { x: node.position.x, y: nodeStandingTopY(doc, node) + rise, z: node.position.z },
+    around: { item, own: ownNameSeen(scene, id), ring: ringReach(id), sign: sign && { x: sign.x - sign.reach, y: sign.y - sign.reach, width: sign.reach * 2, height: sign.reach * 2 } },
+  }
+}
+
+function connectorSeen(doc: ArchDocument, id: ID, root: Group, camera: Camera, stage: Size): Seen | null {
+  const edge = doc.edges[id]
+  const route = drawnRoutes(doc).get(id)
+  const from = edge && doc.nodes[edge.source.nodeId]
+  const to = edge && doc.nodes[edge.target.nodeId]
+  if (!route || !from || !to || !isLayerVisible(doc, from.layerId) || !isLayerVisible(doc, to.layerId)) return null
+  const anchor = routeMiddle(route.samples.length >= 2 ? route.samples : route.points)
+  const item = anchor && boxSeen([anchor], root, camera, stage)
+  return item ? { anchor, around: { item, own: labelSeen(route.labelAt, edge.label, root, camera, stage), ring: 0, sign: null } } : null
+}
+
+/** What the scene shows of the item that bears the marker; null where it is not drawn or not seen. */
+function seenOf(bearer: Bearer, doc: ArchDocument, scene: Object3D, root: Group, camera: Camera, stage: Size): Seen | null {
+  return bearer.kind === 'shape' ? shapeSeen(doc, bearer.id, scene, root, camera, stage) : connectorSeen(doc, bearer.id, root, camera, stage)
+}
+
+const pinned = new Vector3()
+
+/** What the marker was placed against in a drawing: where its shape's name stood, and for how many drawings in a row that name has stood elsewhere since. */
+interface Against {
+  scene: Object3D
+  id: ID
+  own: Box | null
+  again: number
+}
+
+/** A marker and a name that go on moving each other (the marker moves the bar, the bar the names) are left as they stand after this many drawings in a row. */
+const PLACED_AGAIN_MOST = 8
+
+export function HereMarker() {
+  const group = useRef<Group>(null)
+  const plate = useRef<Plate | null>(null)
+  /** The item the marker came to last, and when: its hops are counted from then. */
+  const arrived = useRef<{ id: ID; at: number } | null>(null)
+  /** The item the marker stood at in the last drawing, how it came to bear it, and on which side it stood. */
+  const stood = useRef<{ id: ID; by: Bearer['by']; side: Side } | null>(null)
+  const against = useRef<Against | null>(null)
+
+  useEffect(() => {
+    const root = group.current
+    const made = createPlate({ order: HERE_ORDER, depthTest: false })
+    made.mesh.name = 'here-marker'
+    // The names are laid out in the drawing itself, after every frame's work (scene/names), and the marker's
+    // plate is drawn after them: where its own name then stands elsewhere than the marker was placed against,
+    // one more drawing places it again. Nothing else would: the stage may be at rest.
+    made.mesh.onBeforeRender = () => {
+      const placed = against.current
+      if (!placed) return
+      placed.again = sameBox(placed.own, ownNameSeen(placed.scene, placed.id)) ? 0 : placed.again + 1
+      if (placed.again > 0 && placed.again <= PLACED_AGAIN_MOST) invalidate()
+    }
+    root?.add(made.mesh)
+    plate.current = made
+    return () => {
+      plate.current = null
+      setTextBoxes('here', [])
+      root?.remove(made.mesh)
+      made.dispose()
+    }
+  }, [])
+
+  // What a 2D canvas holds can be emptied with the graphics context: the picture is painted again.
+  const graphics = useGraphicsEpoch()
+  useEffect(() => {
+    plate.current?.forget()
+    invalidate()
+  }, [graphics])
+
+  // Nothing else draws a frame for a choice made in Settings.
+  useEffect(() => onMarkerChange(invalidate), [])
+
+  // Nor when the bar over a selection is placed anew, in the pass after a drawing: a name steps aside for the
+  // bar, and the marker keeps off its own shape's name. A frame asked for in that pass is lost where the drawing was the last one asked for (the frame loop has
+  // counted already and stops): it is asked for once the pass has ended.
+  useEffect(
+    () =>
+      onBarPlacedAnew(() => {
+        if (stood.current) queueMicrotask(invalidate)
+      }),
+    [],
+  )
+
+  // Nor when a going's mark ends, at the next key or press, wherever it lands: the marker goes back to what is selected.
+  useEffect(() => {
+    const ask = (): void => {
+      if (stood.current?.by === 'ringed') invalidate()
+    }
+    window.addEventListener('keydown', ask, true)
+    window.addEventListener('pointerdown', ask, true)
+    return () => {
+      window.removeEventListener('keydown', ask, true)
+      window.removeEventListener('pointerdown', ask, true)
+    }
+  }, [])
+
+  // Nor, surely, when the selection changes, a hand begins or ends its work on the item, or a picture has been taken.
+  const selection = useUI((s) => s.selection)
+  const gesture = useUI((s) => s.gesture)
+  const editing = useUI((s) => s.editing)
+  const hidden = useUI((s) => s.exporting)
+  useEffect(() => {
+    invalidate()
+  }, [selection, gesture, editing, hidden])
+
+  useFrame(({ camera, size, scene }) => {
+    const root = group.current
+    const made = plate.current
+    if (!root || !made) return
+    const ui = useUI.getState()
+    const { doc } = useDoc.getState()
+    const marker = markerInUse()
+    const bearer = marker.shown === 'never' || ui.exporting || ui.diagramTransition !== null ? null : bearerNow()
+    if (!bearer) arrived.current = null
+    const seen = bearer && seenOf(bearer, doc, scene, root, camera, size)
+    const was = bearer && stood.current?.id === bearer.id ? stood.current.side : null
+    const standing = seen && standingOf({ ...seen.around, marks: textBoxesOf('breaks'), size: SIZE_PX[marker.size], stage: size, was })
+    const at = seen && seenAt(pinned.set(seen.anchor.x, seen.anchor.y, seen.anchor.z), root, camera, size.width, size.height)
+    if (!bearer || !seen || !standing || !at) {
+      made.hide()
+      stood.current = null
+      against.current = null
+      setTextBoxes('here', [])
+      return
+    }
+    const count = countOf(bearer, ui.selection.nodeIds, ui.selection.edgeIds)
+    const now = performance.now()
+    if (arrived.current?.id !== bearer.id) arrived.current = { id: bearer.id, at: now }
+    const hop = marker.pulses === 'off' ? null : hopLift(now - arrived.current.at, hopsOf(bearer.by), prefersReducedMotion())
+    // Whole while it hops, so that it is found as it lands; once it stands, what it lies on is read through it.
+    const through = hop === null && neighboursSeen(doc, drawnRoutes(doc), bearer, seen.around.own, root, camera, size).some((box) => lieOn(standing.box, box))
+    paintMarker(made, { marker, canvas: doc.settings.background, side: standing.side, count, through, resolution: Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value * 2))) })
+    // A hop lifts the picture away from the item: up where the marker stands over it, down where it stands under it.
+    const away = standing.side === 'down' ? 1 : -1
+    made.uniforms.anchor.value.copy(pinned.set(seen.anchor.x, seen.anchor.y, seen.anchor.z))
+    made.uniforms.shiftPixels.value.set(standing.tip.x - at.x, at.y - standing.tip.y + away * (hop ?? 0))
+    setPlate(made, { pinned: 1, opacity: strengthNow() })
+    made.show()
+    Object.assign(made.mesh.userData, { box: standing.box, tip: standing.tip, side: standing.side, count, through })
+    stood.current = { id: bearer.id, by: bearer.by, side: standing.side }
+    against.current = bearer.kind === 'shape' ? { scene, id: bearer.id, own: seen.around.own, again: against.current?.id === bearer.id ? against.current.again : 0 } : null
+    setTextBoxes('here', [standing.box])
+    if (hop !== null) invalidate()
+  }, -1)
+
+  return <group ref={group} />
+}

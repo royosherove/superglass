@@ -1,0 +1,461 @@
+/*
+ * The Build view's dock: "To fix" (docs/design/ai-factory-spec.md, 8.6). Tokens only; the two tone colours
+ * of the marks are the core's and arrive as custom properties from the list itself.
+ */
+
+.build-dock {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.build-dock__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  height: calc(var(--control-h) + var(--sp-1));
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.build-dock__title {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.build-dock__count,
+.build-fix__count {
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.build-dock__head .k-switch {
+  font-size: var(--text-sm);
+}
+
+.build-dock__lines {
+  padding: var(--sp-2) var(--sp-3) 2px;
+}
+
+.build-dock__line {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  /* A name with no space in it breaks where the line ends: nothing runs out of the dock. */
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------- the list */
+
+.build-fix {
+  /* Between the sentence and its first fix, and between two fixes: one number, because the row adds them up. */
+  --build-gap: 6px;
+  /* The mark and the space after it: what a name under a finding is set in by. */
+  --build-mark: 12px;
+  /* What a sentence keeps at the least, in a row narrower than its buttons. */
+  --build-say: 48px;
+  /* The list is the scroller: the lines that read the drawing and the findings scroll together under the
+     head, which stays, and the keyboard arriving scrolls nothing. */
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: var(--sp-1);
+  /* It scrolls up and down only. */
+  overflow: hidden auto;
+  outline: none;
+}
+
+/* The list keeps the focus; the ring is on what is in hand. */
+.build-fix:focus-visible {
+  box-shadow: none;
+}
+
+.build-fix__group {
+  display: flex;
+  align-items: center;
+  height: var(--control-h-sm);
+  margin-top: var(--sp-1);
+  padding: 0 var(--sp-3);
+}
+
+.build-fix__heading {
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.build-fix__fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--control-h-sm);
+  margin-left: -6px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.build-fix__fold:hover {
+  background: var(--bg-hover);
+}
+
+.build-fix__fold > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.build-fix__row {
+  display: flex;
+  align-items: center;
+  column-gap: var(--build-gap);
+  height: var(--control-h);
+  padding: 0 var(--sp-3);
+}
+
+.build-fix__row:hover,
+.build-fix__name:hover {
+  background: var(--bg-hover);
+}
+
+.build-fix__row[data-open],
+.build-fix__row[data-open]:hover {
+  background: var(--accent-soft);
+}
+
+/*
+ * The mark, the sentence and the words about where the finding is. In a row too narrow for all of it only
+ * this gives way, never a button: one that shrank by a hair would lose the end of its words. The sentence is
+ * cut first, down to a few words; then the words about where.
+ */
+.build-fix__main {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: var(--build-mark) minmax(var(--build-say), 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--sp-2);
+  min-width: 0;
+}
+
+.build-fix__mark {
+  flex: none;
+  width: var(--build-mark);
+  height: var(--build-mark);
+  fill: var(--build-mark-ink);
+  stroke: var(--build-mark-edge, var(--build-mark-ink));
+  stroke-linejoin: round;
+  stroke-width: 1;
+}
+
+.build-fix__mark[data-level='error'] {
+  --build-mark-ink: var(--build-bad);
+}
+
+.build-fix__mark[data-level='warning'] {
+  --build-mark-ink: var(--build-warn);
+}
+
+/* On paper the two tones are pale: a darker edge keeps the triangle's outline readable. */
+[data-theme='light'] .build-fix__mark[data-level='error'],
+[data-theme='light'] .build-fix__mark[data-level='warning'] {
+  --build-mark-edge: color-mix(in srgb, var(--build-mark-ink) 62%, var(--text));
+}
+
+/* An idea is a ring. */
+.build-fix__mark[data-level='hint'] {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.5;
+}
+
+.build-fix__say {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-md);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * In a narrow window (rows.ts, `NARROW_WINDOW`) a row keeps one fix, and a sentence too long for what is left
+ * of its line is read whole on two lines: a room reads it without a pointer. Past two lines it is cut, and
+ * whole in its tooltip as before.
+ */
+@media (max-width: 1280px) {
+  .build-fix__row {
+    height: auto;
+    min-height: var(--control-h);
+    padding-block: 2px;
+  }
+
+  .build-fix__say {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.build-fix__where {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The buttons keep their width. Only in a row narrower than they are do they give way, so far that the mark
+ * and a few words of the sentence stay in view; it is the fix that is cut then (it is whole in its tooltip).
+ */
+.build-fix__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--build-gap);
+  min-width: 0;
+  max-width: calc(100% - var(--build-gap) - var(--build-mark) - var(--build-say) - 2 * var(--sp-2));
+}
+
+.build-fix__cell {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+/* "More" and "Show them" are never cut. */
+.build-fix__cell[data-control='more'],
+.build-fix__cell[data-control='names'] {
+  flex: none;
+}
+
+/* A fix as a button: a small kit button, never wider than a long label needs. */
+.build-fix__btn {
+  max-width: 280px;
+}
+
+/* The first fix, the one the fix command applies, is in the accent colour. */
+.k-btn.build-fix__btn--lead,
+.k-menubtn.build-fix__btn--lead {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line-strong));
+  color: var(--accent);
+}
+
+/* In the open row it is the action in hand: filled, as a primary button is. */
+.build-fix__row[data-open] .k-btn.build-fix__btn--lead,
+.build-fix__row[data-open] .k-menubtn.build-fix__btn--lead {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.build-fix__row[data-open] .k-btn.build-fix__btn--lead:enabled:hover,
+.build-fix__row[data-open] .k-menubtn.build-fix__btn--lead:enabled:hover {
+  background: var(--accent-hover);
+}
+
+/* "Show them": quieter than a fix. */
+.build-fix__cell[data-control='names'] .k-btn {
+  color: var(--text-muted);
+}
+
+/*
+ * A fix that opens a menu (its choices, or "More") is a kit menu button drawn as a small button with a mark
+ * for the menu. A block, not a flex row, so that a long label is cut with an ellipsis.
+ */
+.k-menubtn.build-fix__btn--menu {
+  position: relative;
+  display: inline-block;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: var(--control-h-sm);
+  padding: 0 22px 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-raised);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: calc(var(--control-h-sm) - 2px);
+  text-overflow: ellipsis;
+}
+
+.k-menubtn.build-fix__btn--menu:enabled:hover {
+  background: var(--bg-hover);
+}
+
+.k-menubtn.build-fix__btn--menu.is-open,
+.k-menubtn.build-fix__btn--menu.is-open:enabled:hover {
+  background: var(--bg-active);
+}
+
+.k-menubtn.build-fix__btn--menu::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  width: 5px;
+  height: 5px;
+  margin-top: -4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+/*
+ * Every fix of the row at its full width, never seen and never pressed: what the row measures to know how many
+ * fit beside its sentence. Each has the box of the button it stands for; its words come from an attribute.
+ */
+.build-fix__ruler {
+  position: absolute;
+  display: flex;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.build-fix__ruler > span {
+  flex: none;
+  max-width: 280px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.build-fix__ruler > span::before {
+  content: attr(data-words);
+}
+
+.build-fix__ruler > [data-ruler='menu'],
+.build-fix__ruler > [data-ruler='more'] {
+  padding-right: 22px;
+}
+
+/* A name under a finding that was unfolded, set in under the sentences. */
+.build-fix__name {
+  display: flex;
+  align-items: center;
+  height: var(--control-h-sm);
+  padding: 0 var(--sp-3) 0 calc(var(--sp-3) + var(--build-mark) + var(--sp-2));
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * With nothing to fix: the kit's empty state, laid along the dock and not down it. The dock is low (200 px in a
+ * low window) and wide, so the title stands over the hint at the left and the action at the right. That way the
+ * lines that read the drawing, all of the empty state and the folded heading of the ideas under it are in sight
+ * together, with nothing to scroll for.
+ */
+.build-fix__empty {
+  padding: var(--sp-2) var(--sp-3) 0;
+}
+
+.build-fix__empty .k-empty {
+  display: grid;
+  grid-template-areas:
+    'title action'
+    'hint action';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--sp-4);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+}
+
+.build-fix__empty .k-empty__title {
+  grid-area: title;
+}
+
+.build-fix__empty .k-empty__hint {
+  grid-area: hint;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+.build-fix__empty .k-empty__action {
+  grid-area: action;
+  margin-top: 0;
+}
+
+/* What the keyboard has in hand, while the keyboard is in the list. */
+.build-fix:focus-visible .build-fix__row[data-in-hand],
+.build-fix:focus-visible .build-fix__heading[data-in-hand] .build-fix__fold,
+.build-fix:focus-visible .build-fix__empty [data-in-hand] .k-empty {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.build-fix:focus-visible .build-fix__cell[data-in-hand] {
+  box-shadow: var(--focus-ring);
+}
+
+/*
+ * The keyboard's tooltip: the kit's, placed above what the keyboard has in hand (its middle and its top are
+ * handed over). A name with no space in it breaks where the line ends.
+ */
+.k-tooltip.build-fix__tip {
+  overflow-wrap: anywhere;
+  transform: translate(-50%, -100%);
+}
+
+@media (forced-colors: active) {
+  .build-fix__mark[data-level='error'],
+  .build-fix__mark[data-level='warning'] {
+    fill: CanvasText;
+    stroke: CanvasText;
+  }
+
+  .build-fix__mark[data-level='hint'] {
+    stroke: CanvasText;
+  }
+
+  .build-fix__row[data-open] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .build-fix:focus-visible [data-in-hand] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-fix__fold {
+    transition: none;
+  }
+}

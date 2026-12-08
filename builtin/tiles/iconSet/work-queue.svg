@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 72" data-height="14">
+  <path d="M18.92 24.04A6 6 0 0 1 24.92 30.04L24.92 41.96A6 6 0 0 1 18.92 47.96L7 47.96A6 6 0 0 1 1 41.96L1 30.04A6 6 0 0 1 7 24.04L18.92 24.04Z" fill="#f77f1c" stroke="#8f4a10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M62.12 16.84A9 9 0 0 1 71.12 25.84L71.12 46.16A9 9 0 0 1 62.12 55.16L41.8 55.16A9 9 0 0 1 32.8 46.16L32.8 25.84A9 9 0 0 1 41.8 16.84L62.12 16.84Z" fill="#f77f1c" stroke="#8f4a10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="3"/>
+  <path d="M136 1A13 13 0 0 1 149 14L149 58A13 13 0 0 1 136 71L92 71A13 13 0 0 1 79 58L79 14A13 13 0 0 1 92 1L136 1Z" fill="#f77f1c" stroke="#8f4a10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="5"/>
+  <path d="M132 36L121.2 36 117.6 41.4 110.4 41.4 106.8 36 96 36M102.21 23.6L96 36V46.8A3.6 3.6 0 0 0 99.6 50.4H128.4A3.6 3.6 0 0 0 132 46.8V36L125.79 23.6A3.6 3.6 0 0 0 122.57 21.6H105.43A3.6 3.6 0 0 0 102.21 23.6Z" fill="none" stroke="#141b2d" stroke-width="4.14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

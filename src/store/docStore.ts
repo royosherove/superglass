@@ -1,0 +1,1246 @@
+import { clampOffset, isCompassSide } from '../geometry/outline'
+import { produce } from 'immer'
+import { create } from 'zustand'
+import { hasOfficialArt } from '../art/registry'
+import { arriveUpright, becomeConcept } from '../model/become'
+import { conceptById, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
+import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
+import { loopLogicOf } from '../model/loopLogic'
+import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
+import { followDecisions } from '../model/decisionsFollow'
+import { changeExplanation, explainItems, keepExplanations, withoutUnshown } from '../model/explanation'
+import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
+import { markNotMeantToRun } from '../model/notMeantToRun'
+import { newId } from '../model/ids'
+import { withoutLostInsides } from '../model/insideEnds'
+import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
+import { dropEmptyLayers, layersLeftEmpty, thingsOnLayers } from '../model/layersLeft'
+import type { Movie } from '../model/movie'
+import { copyMarks, earliestOf, layPhases, layRemoval, phaseOfNew, planRemovePhase, planSetPhaseOf, planSetPhases, withoutStrayChanges } from '../model/phases'
+import type { MarksPlanned, MergeInto, PhaseInput, PhasesPlanned, RemovalPlanned } from '../model/phases'
+import { markStartView } from '../model/startView'
+import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { applyInsert, isRefusal, landedBy, planInsert } from '../model/block'
+import type { Block, InsertAt, InsertHints } from '../model/block'
+import { applyWrap, readyWrap } from '../model/wrap'
+import type { WrapAs } from '../model/wrap'
+import type {
+  ArchDocument,
+  CameraPose,
+  DiagramFrame,
+  DocSettings,
+  EdgeItem,
+  EdgePatch,
+  Explanation,
+  FactoryDoc,
+  ID,
+  LayerPatch,
+  NodeItem,
+  NodePatch,
+  RunSummary,
+  Scenario,
+  ScenarioChange,
+  SimSettings,
+  SubDiagram,
+  WhatIf,
+  WorkKind,
+  WorkKindId,
+} from '../model/types'
+
+/**
+ * The document store: the single source of truth for the diagram, with undo/redo.
+ *
+ * Every change goes through `apply(recipe)` (an immer recipe), which records one undo step.
+ * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
+ * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
+ * "unsaved changes" mark included. Undo and redo wait while a gesture is open.
+ *
+ * A step through the history restores the diagram as it was, and the diagram that was open on the stage with
+ * it; the way the data flow is watched (speed, counters) is not part of that. `historyStep()` tells a listener
+ * that the change it is called for is such a step.
+ */
+
+/** How many undo steps are kept. */
+export const HISTORY_LIMIT = 200
+
+/** A self-contained set of nodes and the edges between them (clipboard / duplicate / templates). */
+export interface Fragment {
+  nodes: NodeItem[]
+  edges: EdgeItem[]
+  /** The explanations that arrive with these items (a paste), by id: kept in the step that inserts the items that show them. */
+  explanations?: Record<ID, Explanation>
+}
+
+export type SettingsPatch = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings> }
+
+export interface DocState {
+  doc: ArchDocument
+  past: ArchDocument[]
+  future: ArchDocument[]
+  /** Increments on every document change, handy for cheap "did anything change" subscriptions. */
+  revision: number
+  /** True when there are changes since the document was last saved to a file / loaded. */
+  dirty: boolean
+
+  /* history */
+  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean }) => void
+  begin: () => void
+  commit: () => void
+  cancel: () => void
+  inGesture: () => boolean
+  /**
+   * For whoever puts documents on the stage that are not the user's own work (a remote change gliding in shows
+   * frames in between two versions): the open gesture now counts as having begun on `doc`, so its undo step, and
+   * a cancel, go back to that document instead of to a frame that was only passing through. True when a gesture
+   * was open; false, changing nothing, when none is.
+   */
+  rebaseGesture: (doc: ArchDocument) => boolean
+  /** One step back. Does nothing while a gesture is open: the drag or slider that is held stays one step. */
+  undo: () => void
+  /** One step forward again. Does nothing while a gesture is open. */
+  redo: () => void
+
+  /* document */
+  setDocument: (doc: ArchDocument) => void
+  newDocument: (name?: string) => void
+  renameDocument: (name: string) => void
+  updateSettings: (patch: SettingsPatch) => void
+  /**
+   * Draws the whole document (every diagram in it) in another shape theme: one undo step. Concept shapes are
+   * re-skinned; nothing else changes. See model/themes.ts.
+   */
+  setShapeTheme: (themeId: string) => void
+  markSaved: () => void
+
+  /* layers */
+  addLayer: (opts?: { relativeTo?: ID; where?: 'above' | 'below'; name?: string }) => ID
+  removeLayer: (id: ID) => void
+  updateLayer: (id: ID, patch: LayerPatch) => void
+  /** Moves a layer to a new index in the bottom → top stack. */
+  moveLayer: (id: ID, toIndex: number) => void
+  /**
+   * Merges layers into one, as an image editor does: every shape of the others moves to the layer that stays,
+   * where it stood, and the others go. The layer that stays is `into` when it is one of them, else the topmost
+   * of them; it keeps its own name, colour, lock and visibility. One undo step. Returns the id of the layer
+   * that stays, or null when fewer than two of the ids are layers of the open diagram.
+   */
+  mergeLayers: (ids: readonly ID[], into?: ID) => ID | null
+  duplicateLayer: (id: ID) => ID | null
+
+  /* nodes */
+  addNode: (input: NewNodeInput) => ID
+  updateNode: (id: ID, patch: NodePatch) => void
+  updateNodes: (ids: readonly ID[], patch: NodePatch | ((node: NodeItem) => NodePatch)) => void
+  /**
+   * Turns shapes into the ready-made shape `conceptId` (a concept of the catalogue, AWS's services among them)
+   * by the rule a script's `updateShape` follows (model/become.ts): what was still as the old sort made it
+   * becomes as the new sort makes it, what a person changed since is kept, and a turned shape that becomes one
+   * of AWS's icons stands upright. One undo step; nothing for an id the catalogue does not have.
+   */
+  becomeConcept: (ids: readonly ID[], conceptId: string) => void
+  /** Removes nodes and every edge attached to them. */
+  removeNodes: (ids: readonly ID[]) => void
+  moveNodesToLayer: (ids: readonly ID[], layerId: ID) => void
+
+  /* edges */
+  /** Returns null when the edge would be invalid (missing node or a self-loop). */
+  addEdge: (input: NewEdgeInput) => ID | null
+  updateEdge: (id: ID, patch: EdgePatch) => void
+  updateEdges: (ids: readonly ID[], patch: EdgePatch) => void
+  removeEdges: (ids: readonly ID[]) => void
+
+  /* bulk */
+  removeItems: (nodeIds: readonly ID[], edgeIds: readonly ID[]) => void
+  /**
+   * Inserts copies of a fragment with fresh ids. Edges whose ends are not both in the fragment are dropped.
+   * `offset` shifts positions; `layerId` forces every node onto one layer (otherwise nodes keep their layer when
+   * it still exists, else fall back to `fallbackLayerId`). A copy is a new thing: it comes in with the phase in
+   * hand. `keepsMarks` is for what was taken out and is put back (a Cut, pasted): it stays in the phases it was in.
+   */
+  insertFragment: (
+    fragment: Fragment,
+    opts: { offset?: { x: number; z: number }; layerId?: ID; fallbackLayerId: ID; keepsMarks?: boolean },
+  ) => { nodeIds: ID[]; edgeIds: ID[] }
+
+  /* saved views */
+  saveView: (name: string, pose: CameraPose) => ID
+  removeView: (id: ID) => void
+  renameView: (id: ID, name: string) => void
+  /**
+   * Says which saved view the drawing opens with (model/startView.ts), in one undo step: a view's id marks that
+   * view; a camera is kept as the view named "Start view" and marks it; null takes the mark off. Answers the id of
+   * the marked view, or null. Each diagram has its own: inside a shape's diagram it is that diagram's views that are marked.
+   */
+  setStartView: (to: ID | CameraPose | null) => ID | null
+
+  /* AI factory: scenarios, kinds of work, office hours, kept runs (see model/factory.ts) */
+  /** Adds a scenario to the document, at `index` (default: the end), and returns its id. One undo step. */
+  addScenario: (input?: Partial<Omit<Scenario, 'id'>>, index?: number) => ID
+  /** Changes a scenario of the document: the fields given, or whatever the recipe does to it. One undo step. */
+  updateScenario: (id: ID, change: Partial<Omit<Scenario, 'id'>> | ((draft: Scenario) => void)) => void
+  removeScenario: (id: ID) => void
+  /**
+   * Replaces the document's movies (model/movie.ts). Every change of a movie is a pure function of
+   * src/factory/movie/edit.ts, laid by this one action. One undo step.
+   */
+  setMovies: (movies: Movie[]) => void
+  moveScenario: (id: ID, toIndex: number) => void
+  /** Copies a scenario of the document, or a built-in one, into the document and returns the copy's id; null when there is no such scenario. */
+  duplicateScenario: (id: ID) => ID | null
+  /*
+   * What-ifs (docs/design/ai-factory-spec.md, 3.4). Each is one undo step, and each is about a scenario of the
+   * document's own: for a built-in one nothing happens (copy it into the document first).
+   */
+  setWhatIf: (scenarioId: ID, whatIf: WhatIf) => void          // adds it, or replaces the one with that id
+  removeWhatIf: (scenarioId: ID, whatIfId: ID) => void
+  /** Writes every change of a what-if into the shapes and connectors it names and removes the what-if. One step. */
+  adoptWhatIf: (scenarioId: ID, whatIfId: ID) => void
+  /** Adds a kind of work to the document, or replaces the one with that id. */
+  setWorkKind: (kind: WorkKind) => void
+  /** Removes one of the document's own kinds. Connectors, shapes and scenario starts that named it go back to their default. */
+  removeWorkKind: (id: WorkKindId) => void
+  /** `picture`: true marks the drawing as not meant to run as a factory, false takes the mark off (one undo step, as `office`). */
+  updateFactory: (patch: Partial<Pick<FactoryDoc, 'office'>> & { picture?: boolean }) => void
+  /** Keeps the summary of a run to compare with later. Not an undo step: a record of what was seen, not design. At most 20: the oldest goes. */
+  keepRun: (summary: RunSummary) => void
+  /** Not an undo step. */
+  removeKeptRun: (id: ID) => void
+
+  /* sub-diagrams: a shape "explodes" into a diagram of its own (see model/diagrams.ts) */
+  /**
+   * Gives a shape of the open diagram an empty diagram of its own and returns that diagram's id (one undo step).
+   * When the shape already has one, returns its id and changes nothing. Null when the shape does not exist.
+   */
+  createSubDiagram: (nodeId: ID, name?: string) => ID | null
+  /**
+   * Points shapes of the open diagram at a sub-diagram, or at none with `null` (one undo step). Several shapes may
+   * share one sub-diagram. Sub-diagrams that no shape points at any more are removed.
+   */
+  linkSubDiagram: (nodeIds: readonly ID[], diagramId: ID | null) => void
+  /**
+   * Wraps shapes of the open diagram in one new shape (a concept or a basic kind, with its name), which stands
+   * where they stood, on `as.layerId` or the layer that holds most of them: they and the connectors between
+   * them become the diagram inside it, the connectors to other shapes end at it, and the scenarios follow
+   * (`planWrap` and `applyWrap` in model/wrap.ts). One undo step. Returns the new shape's id, or null, with
+   * nothing changed, when fewer than two of the ids are shapes of the open diagram, when `as.layerId` is no
+   * layer one of them stands on, and when the document holds as many diagrams as a file may.
+   */
+  wrapNodes: (ids: readonly ID[], as: WrapAs) => ID | null
+  /**
+   * Inserts a block into the open diagram where `at` says: in free room, wired, its steps in the stories, what
+   * lands coming in with the phase in hand (`planInsert` and `applyInsert` in model/block.ts). One undo step.
+   * Returns the ids of the shapes that landed, or null, with nothing changed, where the block cannot land as asked.
+   */
+  insertBlock: (block: Block, at: InsertAt, hints?: InsertHints) => ID[] | null
+  /**
+   * Phases (model/phases.ts). Each of the three actions is one undo step, however many phases or things it
+   * changes. `setPhases` makes or changes the phases its inputs name (by id, else by name) and answers their
+   * ids; `removePhase` answers what became of the things that named the phase, in counts, and what it deleted
+   * (`into`: its changes merged into the phase before or the phase after, and what is then in no phase at all
+   * deleted; no way: nothing is deleted); `setPhaseOf` gives shapes and connectors of the open diagram a phase to come in with
+   * and one to be gone from (null: none), and answers how many changed. Each answers its plan: where the plan
+   * is refused nothing is changed and the answer says why.
+   */
+  setPhases: (inputs: readonly PhaseInput[]) => PhasesPlanned
+  removePhase: (id: ID, into?: MergeInto) => RemovalPlanned
+  setPhaseOf: (items: { nodes: readonly ID[]; edges: readonly ID[] }, marks: { phase?: ID | null; until?: ID | null }) => MarksPlanned
+  /**
+   * The phase a new shape or connector comes in with: the one a person has in hand, null for none (then a new
+   * thing is there from the first). Not of the document and never undone.
+   */
+  phaseForNew: ID | null
+  setPhaseForNew: (id: ID | null) => void
+  renameSubDiagram: (diagramId: ID, name: string) => void
+  /**
+   * Opens the shape's sub-diagram on the stage: from now on `doc.layers / nodes / edges / views` are that
+   * diagram's. Navigation is not an undo step. False when the shape has no sub-diagram or it is already open.
+   * Prefer `openDiagramOf` in scene/diagramTransition.ts, which animates and keeps the editor state tidy.
+   */
+  enterDiagram: (nodeId: ID) => boolean
+  /**
+   * Closes the open sub-diagram and returns to the diagram underneath. Returns the id of the shape that was
+   * exploded to get in, or null when the root is already open. Prefer `closeDiagram` in scene/diagramTransition.ts.
+   */
+  exitDiagram: () => ID | null
+  /**
+   * Takes back a stray explode: when the shape's diagram was created by the latest undo step, nothing has been
+   * done since, the diagram is still empty and no other shape opens it, the diagram is removed, the shape no
+   * longer explodes and that undo step is dropped, so the document and its history are as they were before
+   * (unsaved changes and the steps waiting to be redone included). True when it did; false, changing nothing, in
+   * every other case. Not an undo step.
+   */
+  discardEmptySubDiagram: (nodeId: ID) => boolean
+
+  /* explanations: a person's own words on shapes and connectors (see model/explanation.ts) */
+  /**
+   * Says which explanation shapes and connectors of the open diagram show (one undo step): an `Explanation` is
+   * stored and named on them, an id names one the document has, null takes the name off. An explanation that
+   * no item shows any more leaves the document in the same step, as it does with every other edit.
+   */
+  explain: (nodeIds: readonly ID[], edgeIds: readonly ID[], what: Explanation | ID | null) => void
+  /**
+   * Changes the explanation of this id for every item that shows it, in any diagram (one undo step). With no
+   * block it leaves them all.
+   */
+  setExplanation: (explanation: Explanation) => void
+}
+
+function applyNodePatch(node: NodeItem, patch: NodePatch): void {
+  const { style, size, position, sim, factory, ...rest } = patch
+  Object.assign(node, rest)
+  if (style) Object.assign(node.style, style)
+  if (size) Object.assign(node.size, size)
+  if (position) Object.assign(node.position, position)
+  if (sim) node.sim = { ...node.sim, ...sim }
+  if (factory) setBag(node, mergeFactory(node.factory, factory))
+}
+
+function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
+  const { style, flow, source, target, factory, ...rest } = patch
+  Object.assign(edge, rest)
+  // A text that is emptied forgets where a person put it along the line: a text set later stands where the app puts it.
+  if (rest.label === '') delete edge.labelAlong
+  if (style) Object.assign(edge.style, style)
+  if (flow) edge.flow = { ...edge.flow, ...flow }
+  // An end that is given another shape lets go of the shape inside it said, unless the same patch says one.
+  for (const [end, to] of [[edge.source, source], [edge.target, target]] as const) {
+    if (!to) continue
+    const leaves = to.nodeId !== undefined && to.nodeId !== end.nodeId
+    if (leaves && !('inside' in to)) delete end.inside
+    // The place on that shape was said for that shape: with another one, the app chooses it again unless the patch says one.
+    if ((leaves || ('inside' in to && to.inside !== end.inside)) && !('insideAt' in to)) delete end.insideAt
+    Object.assign(end, to)
+  }
+  if (factory) setBag(edge, mergeFactory(edge.factory, factory))
+  tidyEnd(edge.source)
+  tidyEnd(edge.target)
+  // Only a loop says a logic: it goes when the ends become two shapes, and one that says nothing keeps no key.
+  if (loopLogicOf(edge) === undefined) delete edge.logic
+}
+
+/**
+ * Run properties are stored only where they differ from the defaults: a patch is merged field by field (a map
+ * such as `outcomes` or `facts` is replaced whole), a field given as undefined is removed, so it reads as its
+ * default again, and a bag that ends up empty is not kept at all.
+ */
+function mergeFactory<T extends object>(current: Partial<T> | undefined, patch: Partial<T>): Partial<T> | undefined {
+  const next: Record<string, unknown> = { ...current }
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete next[key]
+    else next[key] = value
+  }
+  return Object.keys(next).length > 0 ? (next as Partial<T>) : undefined
+}
+
+function setBag<T extends object>(item: { factory?: Partial<T> }, bag: Partial<T> | undefined): void {
+  if (bag) item.factory = bag
+  else delete item.factory
+}
+
+/** A position along a side only means something on a compass side: anywhere else it is dropped. */
+function tidyEnd(end: EdgeItem['source']): void {
+  if (!isCompassSide(end.side) || typeof end.offset !== 'number' || !Number.isFinite(end.offset)) delete end.offset
+  else end.offset = clampOffset(end.offset)
+  // A shape inside that was taken off leaves no key behind, and neither does the place on it.
+  if (end.inside === undefined) {
+    delete end.inside
+    delete end.insideAt
+  }
+}
+
+function uniqueLayerName(doc: ArchDocument, base: string): string {
+  const names = new Set(doc.layers.map((l) => l.name))
+  if (!names.has(base)) return base
+  for (let i = 2; ; i++) {
+    const candidate = `${base} ${i}`
+    if (!names.has(candidate)) return candidate
+  }
+}
+
+function nextLayerName(doc: ArchDocument): string {
+  for (let i = doc.layers.length + 1; ; i++) {
+    const candidate = `Layer ${i}`
+    if (!doc.layers.some((l) => l.name === candidate)) return candidate
+  }
+}
+
+/**
+ * Removes sub-diagrams that no shape anywhere in the document points at (repeating, because removing one can
+ * orphan the diagrams its own shapes pointed at). The open diagram and the ones on the trail always stay.
+ */
+function pruneOrphanDiagrams(d: ArchDocument): void {
+  if (!d.diagrams) return
+  const live = new Set<ID>(d.openDiagramId ? [d.openDiagramId] : [])
+  for (const frame of d.trail ?? []) if (frame.diagramId) live.add(frame.diagramId)
+  for (;;) {
+    const used = new Set<ID>(live)
+    const note = (nodes: Record<ID, NodeItem>) => {
+      for (const n of Object.values(nodes)) if (n.explodesTo) used.add(n.explodesTo)
+    }
+    note(d.nodes)
+    for (const frame of d.trail ?? []) note(frame.nodes)
+    // The entries of the open diagram and of the trail are out of date; their live shapes were counted above.
+    for (const sub of Object.values(d.diagrams)) if (!live.has(sub.id)) note(sub.nodes)
+    const orphans = Object.keys(d.diagrams).filter((id) => !used.has(id))
+    if (orphans.length === 0) break
+    for (const id of orphans) delete d.diagrams[id]
+  }
+  if (Object.keys(d.diagrams).length === 0) delete d.diagrams
+}
+
+/** How many runs a document keeps to compare with. */
+export const KEPT_RUNS_LIMIT = 20
+
+/** The document's own AI factory part, made (whole) the first time something is put in it. */
+function ownFactory(d: ArchDocument): FactoryDoc {
+  if (!d.factory) d.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
+  const own = d.factory
+  if (!Array.isArray(own.scenarios)) own.scenarios = []
+  if (!Array.isArray(own.kinds)) own.kinds = []
+  if (!Array.isArray(own.kept)) own.kept = []
+  if (!own.office) own.office = { ...DEFAULT_FACTORY_DOC.office }
+  return own
+}
+
+/**
+ * Scenarios point at the drawing, so what an edit removes from the drawing goes out of them in the same edit,
+ * and comes back with the same undo: the shapes and connectors that are gone from the open diagram, and
+ * everything in a diagram that no shape opens any more. A step that loses its last hop keeps its caption.
+ *
+ * A diagram is no longer opened when it left the document (a shape was turned back into a plain one:
+ * `linkSubDiagram`), and also when the last shape that opened it was deleted or cut. Then the document keeps the
+ * diagram, as it always did (the shape pasted back opens it again), but nothing in it can be reached, so what
+ * the scenarios said of it goes with the shape.
+ */
+function withoutRemoved(prev: ArchDocument, next: ArchDocument): ArchDocument {
+  const factory = next.factory
+  if (next === prev || !factory || !Array.isArray(factory.scenarios) || factory.scenarios.length === 0 || next.id !== prev.id) return next
+  let cleaned = factory
+  const everythingIn = (id: ID, diagram: SubDiagram) => ({ nodes: new Set(Object.keys(diagram.nodes)), edges: new Set(Object.keys(diagram.edges)), diagram: id })
+  const open = next.openDiagramId ?? null
+  if (open === (prev.openDiagramId ?? null) && (next.nodes !== prev.nodes || next.edges !== prev.edges)) {
+    const nodes = new Set(Object.keys(prev.nodes).filter((id) => !next.nodes[id]))
+    const edges = new Set(Object.keys(prev.edges).filter((id) => !next.edges[id]))
+    if (nodes.size > 0 || edges.size > 0) cleaned = withoutRefs(cleaned, { nodes, edges, diagram: open })
+    // A shape that opened a diagram is gone, or opens it no longer: was it the last one that did?
+    const closed = Object.values(prev.nodes).some((node) => node.explodesTo && next.nodes[node.id]?.explodesTo !== node.explodesTo)
+    if (closed) for (const [id, diagram] of unopened(next)) cleaned = withoutRefs(cleaned, everythingIn(id, diagram))
+  }
+  if (prev.diagrams && prev.diagrams !== next.diagrams) {
+    for (const [id, diagram] of Object.entries(prev.diagrams)) {
+      if (next.diagrams?.[id]) continue
+      cleaned = withoutRefs(cleaned, everythingIn(id, diagram))
+    }
+  }
+  return cleaned === factory ? next : { ...next, factory: cleaned }
+}
+
+/**
+ * The diagrams a document holds that no shape opens any more, and the ones only their shapes open, by id, as
+ * `pruneOrphanDiagrams` would find them: the open diagram and the ones underneath it are never among them.
+ */
+function unopened(d: ArchDocument): Array<[ID, SubDiagram]> {
+  if (!d.diagrams) return []
+  const probe: ArchDocument = { ...d, diagrams: { ...d.diagrams } }
+  pruneOrphanDiagrams(probe)
+  return Object.entries(d.diagrams).filter(([id]) => !probe.diagrams?.[id])
+}
+
+/** A copy of a scenario with ids of its own, for the document. */
+function copyOfScenario(source: Scenario, name: string): Scenario {
+  const copy: Scenario = JSON.parse(JSON.stringify(source))
+  copy.id = newId('s')
+  copy.name = name
+  for (const step of copy.steps) step.id = newId('st')
+  return copy
+}
+
+/** Takes a what-if out of a scenario. A scenario that has none has no list (the list is optional: absent means none). */
+function dropWhatIf(scenario: Scenario, whatIfId: ID): void {
+  if (!scenario.whatIfs?.some((one) => one.id === whatIfId)) return
+  const left = scenario.whatIfs.filter((one) => one.id !== whatIfId)
+  if (left.length > 0) scenario.whatIfs = left
+  else delete scenario.whatIfs
+}
+
+/** Every diagram's shapes and connectors, wherever the document keeps them: on the stage, in the trail, in `diagrams`. */
+function everyContent(d: ArchDocument): Array<Pick<ArchDocument, 'nodes' | 'edges'>> {
+  return [d, ...(d.trail ?? []), ...Object.values(d.diagrams ?? {})]
+}
+
+/** Snapshot taken by `begin()`; null when no gesture is in progress. */
+let gestureBase: ArchDocument | null = null
+/** Whether there were unsaved changes when the gesture began: a cancelled gesture leaves that as it was. */
+let gestureDirty = false
+
+/**
+ * The latest `createSubDiagram`: what the document was before it, whether it had unsaved changes and which steps
+ * were waiting to be redone (a new step throws those away), so a stray explode can be taken back exactly.
+ */
+let created: { diagramId: ID; nodeId: ID; base: ArchDocument; dirty: boolean; future: ArchDocument[] } | null = null
+
+let stepping: 'undo' | 'redo' | null = null
+
+/**
+ * 'undo' or 'redo' while the store is being changed by one (that is, inside a `useDoc.subscribe` listener called
+ * for that change), null at any other time. Lets a listener tell a step through the history from an edit.
+ */
+export function historyStep(): 'undo' | 'redo' | null {
+  return stepping
+}
+
+/**
+ * What is not an edit must not be put back by a step through the history: how the data flow is watched (its
+ * speed, the counters: the flow bar and the keys change them without an undo step), and the runs that were kept
+ * to compare with (records of what was seen, not design: `keepRun` and `removeKeptRun` are no undo steps).
+ */
+function keepWatching(target: ArchDocument, current: ArchDocument): ArchDocument {
+  const now = current.settings.sim
+  const then = target.settings.sim
+  let out = target
+  if (then.speed !== now.speed || then.showCounters !== now.showCounters) {
+    out = { ...out, settings: { ...out.settings, sim: { ...then, speed: now.speed, showCounters: now.showCounters } } }
+  }
+  const kept = current.factory?.kept ?? []
+  const was = out.factory?.kept ?? []
+  if (kept !== was && (kept.length !== was.length || kept.some((run, i) => run !== was[i]))) {
+    // A document with no factory part gets one only when there is a kept run to hold.
+    if (out.factory) out = { ...out, factory: { ...out.factory, kept } }
+    else if (kept.length > 0) out = { ...out, factory: { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept } }
+  }
+  return out
+}
+
+/** True when a diagram has nothing in it that anyone made: no shapes, no connectors, one layer, no saved views. */
+function isEmptyDiagram(diagram: Pick<SubDiagram, 'layers' | 'nodes' | 'edges' | 'views'>): boolean {
+  return (
+    Object.keys(diagram.nodes).length === 0 &&
+    Object.keys(diagram.edges).length === 0 &&
+    diagram.layers.length <= 1 &&
+    diagram.views.length === 0
+  )
+}
+
+/**
+ * `after` without the layers of the open diagram that the edit from `before` took the last thing off (the
+ * owner's eighty-fourth message; model/layersLeft.ts says which), or null when no layer goes. The store lays it
+ * as a step of history of its own right after the edit: one Undo brings such a layer back empty, the next its
+ * things. Undo, Redo and a document that is opened never ask: it is the loss that deletes, not emptiness.
+ */
+function withoutLayersLeftEmpty(before: ArchDocument, after: ArchDocument): ArchDocument | null {
+  if (before.nodes === after.nodes || before.id !== after.id || (before.openDiagramId ?? null) !== (after.openDiagramId ?? null)) return null
+  const { gone } = layersLeftEmpty(thingsOnLayers(before.nodes), after)
+  if (gone.length === 0) return null
+  // An empty layer takes nothing with it: no shape, no connector, nothing a scenario names.
+  return produce(after, (d) => dropEmptyLayers(d, gone.map((layer) => layer.id)))
+}
+
+export const useDoc = create<DocState>()((set, get) => ({
+  doc: createDocument(),
+  past: [],
+  future: [],
+  revision: 0,
+  dirty: false,
+
+  apply: (recipe, opts) => {
+    const prev = get().doc
+    const next = followDecisions(prev, withoutUnshown(withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, produce(prev, recipe))))))
+    if (next === prev) return
+    if (gestureBase || opts?.history === false) {
+      set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))
+    } else {
+      const left = withoutLayersLeftEmpty(prev, next)
+      set((s) => ({
+        doc: left ?? next,
+        past: [...s.past, prev, ...(left ? [next] : [])].slice(-HISTORY_LIMIT),
+        future: [],
+        revision: s.revision + 1,
+        dirty: true,
+      }))
+    }
+  },
+
+  begin: () => {
+    if (gestureBase) return
+    gestureBase = get().doc
+    gestureDirty = get().dirty
+  },
+
+  commit: () => {
+    const base = gestureBase
+    gestureBase = null
+    const doc = get().doc
+    if (!base || base === doc) return
+    const left = withoutLayersLeftEmpty(base, doc)
+    set((s) => ({
+      ...(left && { doc: left, revision: s.revision + 1 }),
+      past: [...s.past, base, ...(left ? [doc] : [])].slice(-HISTORY_LIMIT),
+      future: [],
+    }))
+  },
+
+  cancel: () => {
+    const base = gestureBase
+    gestureBase = null
+    if (!base || base === get().doc) return
+    set((s) => ({ doc: base, revision: s.revision + 1 }))
+    // Nothing changed after all, so the diagram is as saved (or as unsaved) as it was when the gesture began.
+    settleSaved(gestureDirty)
+  },
+
+  inGesture: () => gestureBase !== null,
+
+  rebaseGesture: (doc) => {
+    if (!gestureBase) return false
+    gestureBase = doc
+    return true
+  },
+
+  undo: () => {
+    // A drag or a slider is still held: the step belongs to it, and whoever holds it will close it. Stepping
+    // back now would take the drag and the step before it, and leave the rest of the drag outside any gesture.
+    if (gestureBase) return
+    const { past, doc, future } = get()
+    const prev = past[past.length - 1]
+    if (!prev) return
+    stepping = 'undo'
+    try {
+      set((s) => ({
+        doc: keepWatching(prev, doc),
+        past: past.slice(0, -1),
+        future: [doc, ...future].slice(0, HISTORY_LIMIT),
+        revision: s.revision + 1,
+        dirty: true,
+      }))
+    } finally {
+      stepping = null
+    }
+  },
+
+  redo: () => {
+    if (gestureBase) return
+    const { past, doc, future } = get()
+    const next = future[0]
+    if (!next) return
+    stepping = 'redo'
+    try {
+      set((s) => ({
+        doc: keepWatching(next, doc),
+        past: [...past, doc].slice(-HISTORY_LIMIT),
+        future: future.slice(1),
+        revision: s.revision + 1,
+        dirty: true,
+      }))
+    } finally {
+      stepping = null
+    }
+  },
+
+  setDocument: (doc) => {
+    gestureBase = null
+    created = null
+    set((s) => ({ doc, past: [], future: [], revision: s.revision + 1, dirty: false }))
+  },
+
+  newDocument: (name) => get().setDocument(createDocument(name)),
+
+  renameDocument: (name) =>
+    get().apply((d) => {
+      d.name = name.trim() || 'Untitled diagram'
+    }),
+
+  updateSettings: (patch) =>
+    get().apply((d) => {
+      const { sim, ...rest } = patch
+      Object.assign(d.settings, rest)
+      if (sim) Object.assign(d.settings.sim, sim)
+    }),
+
+  setShapeTheme: (themeId) => {
+    const current = get().doc
+    const next = applyShapeTheme(current, themeId)
+    if (next === current) return
+    get().apply((d) => {
+      d.settings.shapeTheme = next.settings.shapeTheme
+      d.nodes = next.nodes
+      if (next.diagrams) d.diagrams = next.diagrams
+      if (next.trail) d.trail = next.trail
+    })
+  },
+
+  markSaved: () => {
+    // What was saved is the document as it is now: going back to an earlier one leaves unsaved changes.
+    if (gestureBase && gestureBase !== get().doc) gestureDirty = true
+    if (created) created.dirty = true
+    set({ dirty: false })
+  },
+
+  /* ------------------------------------------------------------ layers */
+
+  addLayer: (opts) => {
+    const id = newId('l')
+    get().apply((d) => {
+      const where = opts?.where ?? 'above'
+      const refIndex = opts?.relativeTo ? layerIndex(d as ArchDocument, opts.relativeTo) : -1
+      const anchor = refIndex >= 0 ? refIndex : where === 'above' ? d.layers.length - 1 : 0
+      const index = where === 'above' ? anchor + 1 : anchor
+      const name = opts?.name ? uniqueLayerName(d as ArchDocument, opts.name) : nextLayerName(d as ArchDocument)
+      d.layers.splice(index, 0, createLayer(name, d.layers.length, id))
+    })
+    return id
+  },
+
+  removeLayer: (id) =>
+    get().apply((d) => {
+      if (d.layers.length <= 1) return
+      const index = d.layers.findIndex((l) => l.id === id)
+      if (index < 0) return
+      const removed = new Set<ID>()
+      for (const n of Object.values(d.nodes)) {
+        if (n.layerId === id) {
+          removed.add(n.id)
+          delete d.nodes[n.id]
+        }
+      }
+      for (const e of Object.values(d.edges)) {
+        if (removed.has(e.source.nodeId) || removed.has(e.target.nodeId)) delete d.edges[e.id]
+      }
+      d.layers.splice(index, 1)
+      if (d.groundLayerId === id) d.groundLayerId = d.layers[Math.min(index, d.layers.length - 1)].id
+    }),
+
+  updateLayer: (id, patch) =>
+    get().apply((d) => {
+      const layer = d.layers.find((l) => l.id === id)
+      if (layer) Object.assign(layer, patch)
+    }),
+
+  moveLayer: (id, toIndex) =>
+    get().apply((d) => {
+      const from = d.layers.findIndex((l) => l.id === id)
+      if (from < 0) return
+      const to = Math.max(0, Math.min(d.layers.length - 1, toIndex))
+      if (to === from) return
+      const [layer] = d.layers.splice(from, 1)
+      d.layers.splice(to, 0, layer)
+    }),
+
+  mergeLayers: (ids, into) => {
+    const merge = planLayerMerge(get().doc.layers, ids, into)
+    if (!merge) return null
+    get().apply((d) => applyLayerMerge(d, merge))
+    return merge.keep
+  },
+
+  duplicateLayer: (id) => {
+    const source = get().doc.layers.find((l) => l.id === id)
+    if (!source) return null
+    const newLayerId = newId('l')
+    get().apply((d) => {
+      const index = d.layers.findIndex((l) => l.id === id)
+      d.layers.splice(index + 1, 0, {
+        ...source,
+        id: newLayerId,
+        name: uniqueLayerName(d as ArchDocument, `${source.name} copy`),
+      })
+      const map = new Map<ID, ID>()
+      for (const n of Object.values(d.nodes)) {
+        if (n.layerId !== id) continue
+        const copy: NodeItem = JSON.parse(JSON.stringify(n))
+        copy.id = newId('n')
+        copy.layerId = newLayerId
+        map.set(n.id, copy.id)
+        d.nodes[copy.id] = copy
+      }
+      for (const e of Object.values(d.edges)) {
+        const a = map.get(e.source.nodeId)
+        const b = map.get(e.target.nodeId)
+        if (!a || !b) continue
+        const copy: EdgeItem = JSON.parse(JSON.stringify(e))
+        copy.id = newId('e')
+        copy.source.nodeId = a
+        copy.target.nodeId = b
+        d.edges[copy.id] = copy
+      }
+    })
+    return newLayerId
+  },
+
+  /* ------------------------------------------------------------- nodes */
+
+  addNode: (input) => {
+    // A new concept shape is drawn the way the diagram's own shape theme draws it.
+    const node = createNode({ ...input, theme: input.theme ?? shapeThemeOf(get().doc), phase: phaseOfNew(get().doc, input.phase, get().phaseForNew) })
+    get().apply((d) => {
+      d.nodes[node.id] = node
+    })
+    return node.id
+  },
+
+  updateNode: (id, patch) =>
+    get().apply((d) => {
+      const node = d.nodes[id]
+      if (node) applyNodePatch(node, patch)
+    }),
+
+  updateNodes: (ids, patch) =>
+    get().apply((d) => {
+      for (const id of ids) {
+        const node = d.nodes[id]
+        if (node) applyNodePatch(node, typeof patch === 'function' ? patch(node as NodeItem) : patch)
+      }
+    }),
+
+  becomeConcept: (ids, conceptId) => {
+    const concept = conceptById(conceptId)
+    if (!concept) return
+    get().apply((d) => {
+      const theme = shapeThemeOf(d)
+      for (const id of ids) {
+        const node = d.nodes[id]
+        if (!node) continue
+        const wasOfficial = hasOfficialArt(node)
+        becomeConcept(theme, node, concept)
+        arriveUpright(node, wasOfficial)
+      }
+    })
+  },
+
+  removeNodes: (ids) => get().removeItems(ids, []),
+
+  moveNodesToLayer: (ids, layerId) =>
+    get().apply((d) => {
+      if (!d.layers.some((l) => l.id === layerId)) return
+      for (const id of ids) {
+        const node = d.nodes[id]
+        if (node) node.layerId = layerId
+      }
+    }),
+
+  /* ------------------------------------------------------------- edges */
+
+  addEdge: (input) => {
+    const { doc } = get()
+    if (!doc.nodes[input.source] || !doc.nodes[input.target]) return null
+    const edge = createEdge({ ...input, phase: phaseOfNew(doc, input.phase, get().phaseForNew) })
+    get().apply((d) => {
+      d.edges[edge.id] = edge
+    })
+    return edge.id
+  },
+
+  updateEdge: (id, patch) => get().updateEdges([id], patch),
+
+  updateEdges: (ids, patch) =>
+    get().apply((d) => {
+      for (const id of ids) {
+        const edge = d.edges[id]
+        if (edge) applyEdgePatch(edge, patch)
+      }
+    }),
+
+  removeEdges: (ids) => get().removeItems([], ids),
+
+  /* -------------------------------------------------------------- bulk */
+
+  removeItems: (nodeIds, edgeIds) =>
+    get().apply((d) => {
+      const gone = new Set(nodeIds)
+      for (const id of nodeIds) delete d.nodes[id]
+      for (const id of edgeIds) delete d.edges[id]
+      if (gone.size === 0) return
+      for (const e of Object.values(d.edges)) {
+        if (gone.has(e.source.nodeId) || gone.has(e.target.nodeId)) delete d.edges[e.id]
+      }
+    }),
+
+  insertFragment: (fragment, opts) => {
+    const nodeIds: ID[] = []
+    const edgeIds: ID[] = []
+    const inHand = opts.keepsMarks ? null : get().phaseForNew
+    get().apply((d) => {
+      // With the items that show them: an explanation that nothing shows does not outlive a step.
+      if (fragment.explanations) keepExplanations(d as ArchDocument, Object.values(fragment.explanations))
+      const map = new Map<ID, ID>()
+      for (const source of fragment.nodes) {
+        const copy: NodeItem = JSON.parse(JSON.stringify(source))
+        copyMarks(d, copy, inHand)
+        copy.id = newId('n')
+        if (opts.layerId) copy.layerId = opts.layerId
+        else if (!d.layers.some((l) => l.id === copy.layerId)) copy.layerId = opts.fallbackLayerId
+        copy.position.x += opts.offset?.x ?? 0
+        copy.position.z += opts.offset?.z ?? 0
+        map.set(source.id, copy.id)
+        d.nodes[copy.id] = copy
+        nodeIds.push(copy.id)
+      }
+      for (const source of fragment.edges) {
+        const a = map.get(source.source.nodeId)
+        const b = map.get(source.target.nodeId)
+        if (!a || !b) continue
+        const copy: EdgeItem = JSON.parse(JSON.stringify(source))
+        copyMarks(d, copy, inHand)
+        copy.id = newId('e')
+        copy.source.nodeId = a
+        copy.target.nodeId = b
+        if (copy.waypoints && opts.offset) {
+          copy.waypoints = copy.waypoints.map((p) => ({ x: p.x + opts.offset!.x, z: p.z + opts.offset!.z }))
+        }
+        d.edges[copy.id] = copy
+        edgeIds.push(copy.id)
+      }
+    })
+    return { nodeIds, edgeIds }
+  },
+
+  /* ------------------------------------------------------- saved views */
+
+  saveView: (name, pose) => {
+    const id = newId('v')
+    get().apply((d) => {
+      d.views.push({ id, name: name.trim() || `View ${d.views.length + 1}`, pose })
+    })
+    return id
+  },
+
+  removeView: (id) =>
+    get().apply((d) => {
+      d.views = d.views.filter((v) => v.id !== id)
+    }),
+
+  renameView: (id, name) =>
+    get().apply((d) => {
+      const view = d.views.find((v) => v.id === id)
+      if (view && name.trim()) view.name = name.trim()
+    }),
+
+  setStartView: (to) => {
+    let marked: ID | null = null
+    get().apply((d) => {
+      marked = markStartView(d.views, to)
+    })
+    return marked
+  },
+
+  /* -------------------------------------------------------- AI factory */
+
+  addScenario: (input, index) => {
+    const scenario = createScenario(input)
+    get().apply((d) => {
+      const { scenarios } = ownFactory(d)
+      const at = index === undefined || !Number.isFinite(index) ? scenarios.length : Math.max(0, Math.min(scenarios.length, Math.round(index)))
+      scenarios.splice(at, 0, scenario)
+    })
+    return scenario.id
+  },
+
+  updateScenario: (id, change) =>
+    get().apply((d) => {
+      const scenario = d.factory?.scenarios?.find((s) => s.id === id)
+      if (!scenario) return
+      if (typeof change === 'function') change(scenario)
+      else Object.assign(scenario, change)
+      // An id is for good: nothing a change does may give a scenario another one.
+      scenario.id = id
+    }),
+
+  removeScenario: (id) =>
+    get().apply((d) => {
+      const scenarios = d.factory?.scenarios
+      const at = scenarios?.findIndex((s) => s.id === id) ?? -1
+      if (scenarios && at >= 0) scenarios.splice(at, 1)
+    }),
+
+  setMovies: (movies) =>
+    get().apply((d) => {
+      // A document with no movie says nothing of movies, and one that never used the AI factory part gets none for it.
+      if (movies.length > 0) ownFactory(d).movies = movies
+      else if (d.factory) delete d.factory.movies
+    }),
+
+  moveScenario: (id, toIndex) =>
+    get().apply((d) => {
+      const scenarios = d.factory?.scenarios
+      const from = scenarios?.findIndex((s) => s.id === id) ?? -1
+      if (!scenarios || from < 0 || !Number.isFinite(toIndex)) return
+      const to = Math.max(0, Math.min(scenarios.length - 1, Math.round(toIndex)))
+      if (to === from) return
+      const [moved] = scenarios.splice(from, 1)
+      scenarios.splice(to, 0, moved)
+    }),
+
+  duplicateScenario: (id) => {
+    const own = get().doc.factory?.scenarios ?? []
+    const at = own.findIndex((s) => s.id === id)
+    const source = at >= 0 ? own[at] : BUILT_IN_SCENARIOS.find((s) => s.id === id)
+    if (!source) return null
+    const taken = new Set(own.map((s) => s.name))
+    let name = at >= 0 ? `${source.name} copy` : source.name
+    for (let n = 2; taken.has(name); n++) name = `${source.name} copy ${n}`
+    const copy = copyOfScenario(source, name)
+    get().apply((d) => {
+      const { scenarios } = ownFactory(d)
+      scenarios.splice(at >= 0 ? at + 1 : scenarios.length, 0, copy)
+    })
+    return copy.id
+  },
+
+  setWhatIf: (scenarioId, whatIf) =>
+    get().apply((d) => {
+      const scenario = d.factory?.scenarios?.find((s) => s.id === scenarioId)
+      if (!scenario) return
+      // The document shares nothing with whoever handed the what-if in.
+      const copy: WhatIf = JSON.parse(JSON.stringify(whatIf))
+      const list = scenario.whatIfs ?? []
+      const at = list.findIndex((one) => one.id === copy.id)
+      // The same what-if again changes nothing, and is no undo step.
+      if (at >= 0 && JSON.stringify(list[at]) === JSON.stringify(copy)) return
+      if (at >= 0) list[at] = copy
+      else list.push(copy)
+      scenario.whatIfs = list
+    }),
+
+  removeWhatIf: (scenarioId, whatIfId) =>
+    get().apply((d) => {
+      const scenario = d.factory?.scenarios?.find((s) => s.id === scenarioId)
+      if (scenario) dropWhatIf(scenario, whatIfId)
+    }),
+
+  adoptWhatIf: (scenarioId, whatIfId) =>
+    get().apply((d) => {
+      const scenario = d.factory?.scenarios?.find((s) => s.id === scenarioId)
+      const whatIf = scenario?.whatIfs?.find((one) => one.id === whatIfId)
+      if (!scenario || !whatIf) return
+      adoptChanges(d, whatIf.changes)
+      dropWhatIf(scenario, whatIfId)
+    }),
+
+  setWorkKind: (kind) =>
+    get().apply((d) => {
+      const { kinds } = ownFactory(d)
+      const at = kinds.findIndex((k) => k.id === kind.id)
+      if (at >= 0) kinds[at] = { ...kind }
+      else kinds.push({ ...kind })
+    }),
+
+  removeWorkKind: (id) =>
+    get().apply((d) => {
+      const kinds = d.factory?.kinds
+      const at = kinds?.findIndex((k) => k.id === id) ?? -1
+      if (!kinds || at < 0) return
+      kinds.splice(at, 1)
+      // Nothing goes on naming a kind that is gone: what a connector carries and the only kind it takes (one
+      // that still asked for it would take no work at all), what a shape makes, a start's kind.
+      for (const content of everyContent(d)) {
+        for (const edge of Object.values(content.edges)) {
+          if (edge.factory?.carries === id) setBag(edge, mergeFactory(edge.factory, { carries: undefined }))
+          if (edge.factory?.only === id) setBag(edge, mergeFactory(edge.factory, { only: undefined }))
+        }
+        for (const node of Object.values(content.nodes)) {
+          if (node.factory?.makes === id) setBag(node, mergeFactory(node.factory, { makes: undefined }))
+        }
+      }
+      // And the same three in the changes of every scenario and of each of its what-ifs: a change no longer sets
+      // the kind, and one that set nothing else goes. A what-if left with no change stays, under its name.
+      const without = (changes: ScenarioChange[]): ScenarioChange[] =>
+        changes.filter((change) => {
+          const set = change.set as Record<string, unknown>
+          let named = false
+          for (const field of ['makes', 'carries', 'only']) {
+            if (set[field] !== id) continue
+            delete set[field]
+            named = true
+          }
+          return !named || Object.keys(set).length > 0
+        })
+      for (const scenario of d.factory?.scenarios ?? []) {
+        for (const start of scenario.starts) if (start.kind === id) delete start.kind
+        const left = without(scenario.changes)
+        if (left.length !== scenario.changes.length) scenario.changes = left
+        for (const whatIf of scenario.whatIfs ?? []) {
+          const kept = without(whatIf.changes)
+          if (kept.length !== whatIf.changes.length) whatIf.changes = kept
+        }
+      }
+    }),
+
+  updateFactory: (patch) =>
+    get().apply((d) => {
+      if (patch.office) ownFactory(d).office = { ...patch.office }
+      if (patch.picture !== undefined) markNotMeantToRun(ownFactory(d), patch.picture)
+    }),
+
+  keepRun: (summary) =>
+    get().apply(
+      (d) => {
+        const own = ownFactory(d)
+        own.kept = [...own.kept.filter((run) => run.id !== summary.id), summary].slice(-KEPT_RUNS_LIMIT)
+      },
+      { history: false },
+    ),
+
+  removeKeptRun: (id) =>
+    get().apply(
+      (d) => {
+        const kept = d.factory?.kept
+        const at = kept?.findIndex((run) => run.id === id) ?? -1
+        if (kept && at >= 0) kept.splice(at, 1)
+      },
+      { history: false },
+    ),
+
+  /* ------------------------------------------------------ sub-diagrams */
+
+  createSubDiagram: (nodeId, name) => {
+    const { doc } = get()
+    const node = doc.nodes[nodeId]
+    if (!node) return null
+    if (node.explodesTo && subDiagramsOf(doc)[node.explodesTo]) return node.explodesTo
+    const sub = newSubDiagram(name ?? subDiagramNameFor(node))
+    const { dirty, future } = get()
+    get().apply((d) => {
+      d.diagrams = { ...d.diagrams, [sub.id]: sub }
+      d.nodes[nodeId].explodesTo = sub.id
+    })
+    created = { diagramId: sub.id, nodeId, base: doc, dirty, future }
+    return sub.id
+  },
+
+  linkSubDiagram: (nodeIds, diagramId) =>
+    get().apply((d) => {
+      if (diagramId !== null && !d.diagrams?.[diagramId]) return
+      for (const id of nodeIds) {
+        const node = d.nodes[id]
+        if (!node) continue
+        if (diagramId === null) delete node.explodesTo
+        else node.explodesTo = diagramId
+      }
+      pruneOrphanDiagrams(d as ArchDocument)
+    }),
+
+  wrapNodes: (ids, as) => {
+    const wrap = readyWrap(get().doc, ids, as)
+    if (!wrap) return null
+    const comesIn = earliestOf(get().doc, wrap.plan.inside)
+    get().apply((d) => {
+      applyWrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, wrap.plan, wrap.ids)
+      // The shape that holds them comes in with the earliest of them, so that none of them leaves a phase it was in.
+      if (comesIn) d.nodes[wrap.plan.shape.id].phase = comesIn
+    })
+    return wrap.plan.shape.id
+  },
+
+  insertBlock: (block, at, hints = {}) => {
+    const doc = get().doc
+    const phase = phaseOfNew(doc, undefined, get().phaseForNew)
+    const plan = planInsert(doc, doc, block, at, phase ? { ...hints, phase } : hints)
+    if (isRefusal(plan)) return null
+    get().apply((d) => applyInsert(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan))
+    return landedBy(plan)
+  },
+
+  /* ------------------------------------------------------------ phases */
+
+  setPhases: (inputs) => {
+    const plan = planSetPhases(get().doc, inputs)
+    if (plan.ok) get().apply((d) => layPhases(d as ArchDocument, plan))
+    return plan
+  },
+
+  removePhase: (id, into) => {
+    const plan = planRemovePhase(get().doc, id, into)
+    if (plan.ok) get().apply((d) => layRemoval(d as ArchDocument, plan))
+    return plan
+  },
+
+  setPhaseOf: (items, marks) => {
+    const plan = planSetPhaseOf(get().doc, items, marks)
+    if (plan.ok) get().apply((d) => layPhases(d as ArchDocument, plan))
+    return plan
+  },
+
+  phaseForNew: null,
+  setPhaseForNew: (id) => set({ phaseForNew: id }),
+
+  renameSubDiagram: (diagramId, name) =>
+    get().apply((d) => {
+      const sub = d.diagrams?.[diagramId]
+      if (sub && name.trim()) sub.name = name.trim()
+    }),
+
+  explain: (nodeIds, edgeIds, what) => get().apply((d) => explainItems(d as ArchDocument, d as ArchDocument, nodeIds, edgeIds, what)),
+
+  setExplanation: (explanation) => get().apply((d) => changeExplanation(d as ArchDocument, explanation)),
+
+  enterDiagram: (nodeId) => {
+    if (gestureBase) get().cancel()
+    const { doc } = get()
+    if (!canEnter(doc, nodeId)) return false
+    const target = doc.nodes[nodeId].explodesTo as ID
+    const sub = subDiagramsOf(doc)[target]
+    const frame: DiagramFrame = { ...contentOf(doc), diagramId: doc.openDiagramId ?? null, viaNodeId: nodeId }
+    const next: ArchDocument = { ...doc, ...contentOf(sub), openDiagramId: target, trail: [...trailOf(doc), frame] }
+    set((s) => ({ doc: next, revision: s.revision + 1 }))
+    return true
+  },
+
+  exitDiagram: () => {
+    if (gestureBase) get().commit()
+    const { doc } = get()
+    const trail = trailOf(doc)
+    const frame = trail[trail.length - 1]
+    const openId = doc.openDiagramId
+    if (!frame || !openId) return null
+    // Store the live content back into the sub-diagram's entry, then bring the diagram underneath back up.
+    const diagrams: Record<ID, SubDiagram> = { ...subDiagramsOf(doc) }
+    if (diagrams[openId]) diagrams[openId] = { ...diagrams[openId], ...contentOf(doc) }
+    const next: ArchDocument = {
+      ...doc,
+      ...contentOf(frame),
+      diagrams,
+      openDiagramId: frame.diagramId,
+      trail: trail.slice(0, -1),
+    }
+    set((s) => ({ doc: next, revision: s.revision + 1 }))
+    return frame.viaNodeId
+  },
+
+  discardEmptySubDiagram: (nodeId) => {
+    const note = created
+    const { doc, past, future } = get()
+    if (!note || gestureBase || note.nodeId !== nodeId || future.length > 0) return false
+    // Its creation has to be the latest step, with nothing done since: then dropping the step loses nothing.
+    if (past[past.length - 1] !== note.base) return false
+    const sub = subDiagramsOf(doc)[note.diagramId]
+    if (!sub || doc.nodes[nodeId]?.explodesTo !== note.diagramId) return false
+    if ((doc.openDiagramId ?? null) !== (note.base.openDiagramId ?? null)) return false
+    if (!isEmptyDiagram(sub) || countLinks(doc, note.diagramId) !== 1) return false
+    const next = produce(doc, (d) => {
+      delete d.nodes[nodeId].explodesTo
+      if (d.diagrams) {
+        delete d.diagrams[note.diagramId]
+        if (Object.keys(d.diagrams).length === 0) delete d.diagrams
+      }
+    })
+    created = null
+    // The steps that were waiting to be redone when the shape was given its diagram are waiting again.
+    set((s) => ({ doc: next, past: past.slice(0, -1), future: note.future, revision: s.revision + 1 }))
+    settleSaved(note.dirty)
+    return true
+  },
+}))
+
+/**
+ * Puts the "unsaved changes" mark back to what it was before something that has just been taken back.
+ * Always a change of its own, after the document went back: a change that brings different content and leaves
+ * the store with no unsaved changes and no history at once is how a newly loaded document is recognised
+ * (persistence/replace.ts), and taking something back is not that.
+ */
+function settleSaved(dirty: boolean): void {
+  if (useDoc.getState().dirty !== dirty) useDoc.setState({ dirty })
+}
+
+/** Convenience accessor for non-React code. */
+export function getDoc(): ArchDocument {
+  return useDoc.getState().doc
+}

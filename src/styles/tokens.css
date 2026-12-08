@@ -1,0 +1,162 @@
+/*
+ * Design tokens: "blueprint studio".
+ * Dark = chalk on a blueprint (deep navy, amber marker accent).
+ * Light = ink on drafting vellum (cool paper, drafting-blue accent).
+ * The 3D stage is the hero; chrome stays quiet, dense and flat.
+ */
+
+:root {
+  --font-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Signage-style condensed face: 3D labels, panel titles, key caps */
+  --font-label: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 19px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --rail-w: 52px;
+  /* The side panel's standard width, for every tab; dragging its edge makes it wider (shell.css). */
+  --panel-w: 296px;
+  --topbar-h: 44px;
+  /* The status bar's cell: the bar's one line and, in the simple UI while its tool line stands, that line above it (shell.css). */
+  --footline-h: 26px;
+  --statusbar-h: var(--footline-h);
+  --toolline-h: 40px;
+  --control-h: 28px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 90ms;
+  --dur: 160ms;
+
+  /* What stands on the canvas as part of the drawing (the eyes at the layers' name tags): under whatever floats over the stage. */
+  --z-on-canvas: 10;
+  --z-overlay: 20;
+  --z-popover: 40;
+  --z-dialog: 60;
+  --z-toast: 80;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-app: #091425;
+  --bg-panel: #0e1d35;
+  --bg-raised: #162946;
+  --bg-hover: #1d355a;
+  --bg-active: #264470;
+  --bg-inset: #0a172b;
+  --line: #20365a;
+  --line-strong: #34507f;
+  /* The edge of a control (field, select, checkbox): at least 3:1 against the panel, raised surfaces and wells. */
+  --line-control: #5877b0;
+  --text: #e8eefb;
+  --text-muted: #9bacca;
+  /*
+   * Secondary text (hints, counts, units, placeholders): at least 4.5:1 on the panel, raised surfaces and wells.
+   * It does not reach that on a hovered or active row: use --text-muted there.
+   */
+  --text-faint: #8194b6;
+  --accent: #ffb627;
+  --accent-hover: #ffc64f;
+  --accent-ink: #1c1403;
+  --accent-soft: rgba(255, 182, 39, 0.16);
+  --flow: #41e0ff;
+  --danger: #ff6b6b;
+  --ok: #3ddc97;
+  /*
+   * A warning: an outcome such as "changed", a finding that stops nothing. The model's amber (`TONE_COLORS.warn`
+   * of src/model/factory.ts), which this theme's accent is too.
+   */
+  --warn: #ffb627;
+  /* What is on the drawing, in the list of commands and the dialog "Go to": src/styles/gotoToken.test.ts holds it. */
+  --goto: #c4a7ff;
+  --scrim: rgba(4, 10, 22, 0.6);
+  /*
+   * The edge of a floating thing, which --shadow-pop draws round it: two lines side by side, a light one and a
+   * dark one outside it, because no single quiet colour is 3:1 against a canvas of every colour a person may
+   * choose (src/styles/floatEdge.test.ts holds the pair to that). The lines come before the soft shadow so that
+   * it lies under them and does not darken them. The light one is the muted text's colour BY THE OWNER'S CHOICE
+   * (24 November): a lighter line (#c6d0e4) was built, because on a page a neighbour's soft shadow takes a side
+   * under 3:1 on a mid-grey canvas of a person's own, and was turned down for the quiet one.
+   */
+  --line-float: var(--text-muted);
+  --line-float-outer: #000000;
+  --shadow-pop: 0 0 0 1px var(--line-float), 0 0 0 2px var(--line-float-outer), 0 10px 32px rgba(2, 8, 20, 0.55);
+  --focus-ring: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--accent);
+  /*
+   * The line round the tutorial's card, the one floating thing with a line of its own: it says which card to
+   * follow. It is the accent, as heavy as the tutorials' ring and in its colour, with a dark hairline outside it
+   * for a light canvas (src/ui/tutorials/cardLine.css.test.ts holds the pair, and that no other rule reads it).
+   */
+  --tutorial-line: 0 0 0 3px var(--accent), 0 0 0 4px var(--line-float-outer);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-app: #dde4ee;
+  --bg-panel: #f6f8fc;
+  --bg-raised: #ffffff;
+  --bg-hover: #e8eef7;
+  --bg-active: #d8e3f6;
+  --bg-inset: #edf1f7;
+  --line: #d2dbe8;
+  --line-strong: #b1bed3;
+  --line-control: #7b89a1;
+  --text: #13223a;
+  --text-muted: #52627c;
+  --text-faint: #5c6b85;
+  --accent: #1f55e0;
+  --accent-hover: #1847c4;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(31, 85, 224, 0.12);
+  --flow: #0a9fc2;
+  --danger: #c93131;
+  --ok: #1a9763;
+  /*
+   * A warning. The dark theme's amber is lost on this theme's light grounds, and the accent is the blue of a lit
+   * button here: so it is that amber drawn towards this theme's ink, read on the strip, a panel and a card
+   * (src/ui/factory/factory.css.test.ts holds it on the strip).
+   */
+  --warn: #7d6531;
+  --goto: #a21caf;
+  --scrim: rgba(19, 34, 58, 0.32);
+  /* The edge of a floating thing. The light theme keeps its faint line: there the soft shadow sets a thing off. */
+  --line-float: rgba(19, 34, 58, 0.08);
+  --shadow-pop: 0 10px 32px rgba(19, 34, 58, 0.18), 0 0 0 1px var(--line-float);
+  --focus-ring: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--accent);
+  /*
+   * The line round the tutorial's card. A yellow is lost on this theme's light card, so it is a gold that is 3:1
+   * against the card, with a hairline of the ink outside it for a canvas of the gold's own lightness.
+   */
+  --tutorial-line: 0 0 0 3px #b87a00, 0 0 0 4px var(--text);
+}
+
+/* --- Added by the UI kit (see src/styles/kit.css and docs/ui-kit.md) --- */
+
+:root {
+  /* Height of `size="sm"` controls: list-row actions, dense bars. */
+  --control-h-sm: 24px;
+}
+
+:root,
+[data-theme='dark'] {
+  /* Hover wash behind destructive actions (danger button, danger menu item). */
+  --danger-soft: rgba(255, 107, 107, 0.14);
+}
+
+[data-theme='light'] {
+  --danger-soft: rgba(210, 59, 59, 0.1);
+}

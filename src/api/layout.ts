@@ -1,0 +1,788 @@
+import { footprintBounds, pointInFootprint } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
+import type { DiagramContent, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
+
+/**
+ * Tidy layout: arranges the shapes of a layer as a layered flow on the grid.
+ *
+ * The recipe is the classic one, kept small:
+ *  1. connectors that close a loop are turned around (for ranking only), so the graph has a direction;
+ *  2. every shape gets a rank: the longest path that leads to it (a shape always sits after what feeds it);
+ *  3. within a rank, shapes are ordered by the barycentre of their neighbours, sweeping back and forth, which
+ *     untangles most crossings;
+ *  4. ranks become columns (or rows) on the grid, and shapes slide along their column towards their neighbours
+ *     as far as the spacing allows.
+ *
+ * A long chain (more than seven steps with little branching) is folded into rows that run back and forth, each
+ * row starting under the end of the one before, so the connector that joins two rows is a short one.
+ *
+ * Parts of a layer that are not connected to each other are laid out separately and packed without overlaps.
+ * A zone with nothing in it goes to the far end of its layer, past everything else: left among the flows it
+ * would sit where connectors run.
+ *
+ * Several layers are arranged together the way the built-in "Layered system" example is drawn: every layer
+ * gets a band of its own across the flow, the top layer first, so nothing sits on top of anything else when
+ * the 2D view overlays the layers, and in 3D the layers step down towards the viewer. Along the flow, a shape
+ * lines up with its partners on the other layers: a store sits straight south of the service that uses it,
+ * and the connectors between layers run side by side. Several parts of a layer that want the same place (four
+ * triggers that all feed one orchestrator on the layer below) are set out side by side along the band, around
+ * the place they want, never stacked across it: stacked, each one's connector would run through the others.
+ *
+ * A zone and the shapes inside it are arranged as one thing: the shapes among themselves first, the zone
+ * fitted around them, and that whole takes its place in the layer like any other shape. "Inside" is geometry
+ * (a shape whose centre is within the zone's outline), the same rule the app uses when a zone is dragged.
+ *
+ * Deterministic: the same diagram always gives the same result, and laying out twice changes nothing more.
+ * Locked shapes are left where they are.
+ */
+
+export type LayoutDirection = 'right' | 'down'
+
+export interface LayoutOptions {
+  /** The layers to arrange, in any order. */
+  layerIds: readonly ID[]
+  /** Grid size: every shape centre ends up on a multiple of it. */
+  grid: number
+  /** Which way the flow runs: left to right (default) or top to bottom. */
+  direction?: LayoutDirection
+  /** Space between consecutive ranks. Default 120. */
+  rankGap?: number
+  /** Space between neighbours in a rank, and between separate parts. Default 60. */
+  nodeGap?: number
+}
+
+export interface LayoutOutcome {
+  /** Shapes whose position (or, for zones, size) changed. */
+  moved: ID[]
+  /** Locked shapes that were left alone. */
+  locked: ID[]
+}
+
+interface Settings {
+  grid: number
+  right: boolean
+  rankGap: number
+  nodeGap: number
+}
+
+/** Room kept around the shapes of a zone when it is refitted, and above them for its title. */
+export const ZONE_PADDING = 40
+export const ZONE_TITLE = 20
+/** Unconnected shapes are set out in rows about this long. */
+const LOOSE_ROW = 900
+/** A chain with more steps than this is folded into rows: nobody can follow one row a dozen shapes long. */
+const WRAP_AFTER = 7
+/** How many steps a row of a folded chain holds, at most. */
+const WRAP_ROW = 6
+
+// The "+ 0" turns a negative zero into a plain one, so it never reaches a document.
+function ceilTo(value: number, grid: number): number {
+  return Math.ceil(value / grid - 1e-9) * grid + 0
+}
+
+function roundTo(value: number, grid: number): number {
+  return Math.round(value / grid) * grid + 0
+}
+
+function mean(values: readonly number[]): number {
+  let sum = 0
+  for (const v of values) sum += v
+  return sum / values.length
+}
+
+/** True when the rectangles are closer than `gap` to each other. */
+export function tooClose(a: Rect2, b: Rect2, gap: number): boolean {
+  return a.minX < b.maxX + gap && a.maxX + gap > b.minX && a.minZ < b.maxZ + gap && a.maxZ + gap > b.minZ
+}
+
+function shifted(r: Rect2, dx: number, dz: number): Rect2 {
+  return { minX: r.minX + dx, maxX: r.maxX + dx, minZ: r.minZ + dz, maxZ: r.maxZ + dz }
+}
+
+function union(rects: readonly Rect2[]): Rect2 {
+  return {
+    minX: Math.min(...rects.map((r) => r.minX)),
+    maxX: Math.max(...rects.map((r) => r.maxX)),
+    minZ: Math.min(...rects.map((r) => r.minZ)),
+    maxZ: Math.max(...rects.map((r) => r.maxZ)),
+  }
+}
+
+/**
+ * Positions for the members of one rank: as close to `desired` as possible while keeping the order and the
+ * separation (`separation[k]` is the least distance between member k − 1 and member k). All on the grid.
+ */
+function settle(desired: readonly number[], separation: readonly number[], grid: number): number[] {
+  const n = desired.length
+  // Two answers that both respect the spacing: one pushes members down out of each other's way, the other up.
+  // Their average respects it too (the constraint is linear) and sits evenly around what was asked for.
+  const down = [...desired]
+  for (let k = 1; k < n; k++) down[k] = Math.max(desired[k], down[k - 1] + separation[k])
+  const up = [...desired]
+  for (let k = n - 2; k >= 0; k--) up[k] = Math.min(desired[k], up[k + 1] - separation[k + 1])
+  const out = down.map((d, k) => Math.floor((d + up[k]) / 2 / grid + 1e-9) * grid + 0)
+  // Flooring keeps the spacing in exact arithmetic; this makes it hold whatever the rounding did.
+  for (let k = 1; k < n; k++) out[k] = Math.max(out[k], out[k - 1] + separation[k])
+  return out
+}
+
+/** One connected part of a layer, laid out around its own origin. */
+interface Block {
+  /** Indices into the layer's items. */
+  members: number[]
+  /** Centre of each member, by item index, in layer coordinates relative to the block's origin. */
+  at: Map<number, Vec2>
+  /** Bounds of the members' footprints, same coordinates. */
+  rect: Rect2
+}
+
+export interface Graph {
+  /** Neighbours that come before / after each item once loops are broken. */
+  before: number[][]
+  after: number[][]
+  rank: number[]
+}
+
+/** Breaks loops, then ranks every item by the longest path that leads to it. */
+export function rankItems(count: number, links: ReadonlyArray<readonly [number, number]>): Graph {
+  const out: number[][] = Array.from({ length: count }, () => [])
+  const incoming = new Array<number>(count).fill(0)
+  for (const [a, b] of links) {
+    out[a].push(b)
+    incoming[b]++
+  }
+
+  // Depth-first from the sources (then from whatever is left, which sits on a loop): a link that points back at
+  // something still being explored closes a loop, and is turned around.
+  const before: number[][] = Array.from({ length: count }, () => [])
+  const after: number[][] = Array.from({ length: count }, () => [])
+  const state = new Uint8Array(count) // 0 unseen, 1 being explored, 2 done
+  const roots = [...Array(count).keys()].sort((a, b) => Number(incoming[a] > 0) - Number(incoming[b] > 0) || a - b)
+  for (const root of roots) {
+    if (state[root] !== 0) continue
+    const stack: Array<{ node: number; next: number }> = [{ node: root, next: 0 }]
+    state[root] = 1
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]
+      if (frame.next >= out[frame.node].length) {
+        state[frame.node] = 2
+        stack.pop()
+        continue
+      }
+      const to = out[frame.node][frame.next++]
+      const [from, target] = state[to] === 1 ? [to, frame.node] : [frame.node, to]
+      after[from].push(target)
+      before[target].push(from)
+      if (state[to] === 0) {
+        state[to] = 1
+        stack.push({ node: to, next: 0 })
+      }
+    }
+  }
+
+  // Longest path, in topological order.
+  const rank = new Array<number>(count).fill(0)
+  const waiting = before.map((b) => b.length)
+  const order: number[] = []
+  const ready = [...Array(count).keys()].filter((i) => waiting[i] === 0)
+  for (let head = 0; head < ready.length; head++) {
+    const i = ready[head]
+    order.push(i)
+    for (const next of after[i]) {
+      rank[next] = Math.max(rank[next], rank[i] + 1)
+      if (--waiting[next] === 0) ready.push(next)
+    }
+  }
+  // A source has nothing holding it at the start: move it next to the first thing it feeds.
+  for (const i of order) {
+    if (before[i].length === 0 && after[i].length > 0) rank[i] = Math.min(...after[i].map((n) => rank[n])) - 1
+  }
+  return { before, after, rank }
+}
+
+/** Lays out one connected part. `hint` orders shapes that the connectors leave undecided. */
+function layoutBlock(
+  members: number[],
+  graph: Graph,
+  extent: ReadonlyArray<{ along: number; across: number }>,
+  hint: readonly number[],
+  s: Settings,
+): Block {
+  const byRank = new Map<number, number[]>()
+  for (const i of members) byRank.set(graph.rank[i], [...(byRank.get(graph.rank[i]) ?? []), i])
+  const ranks = [...byRank.keys()].sort((a, b) => a - b).map((r) => byRank.get(r) as number[])
+  for (const rank of ranks) rank.sort((a, b) => hint[a] - hint[b] || a - b)
+
+  // Order by barycentre. `slot` is where an item sits in its rank, 0..1, so ranks of different sizes compare.
+  const slot = new Map<number, number>()
+  const seat = (rank: number[]): void => rank.forEach((i, k) => slot.set(i, (k + 0.5) / rank.length))
+  ranks.forEach(seat)
+  const reorder = (rank: number[], neighbours: number[][]): void => {
+    const weight = new Map<number, number>()
+    for (const i of rank) {
+      const near = neighbours[i]
+      weight.set(i, near.length > 0 ? mean(near.map((n) => slot.get(n) as number)) : (slot.get(i) as number))
+    }
+    const position = new Map(rank.map((i, k) => [i, k]))
+    rank.sort((a, b) => (weight.get(a) as number) - (weight.get(b) as number) || (position.get(a) as number) - (position.get(b) as number))
+    seat(rank)
+  }
+  for (let round = 0; round < 4; round++) {
+    for (let r = 1; r < ranks.length; r++) reorder(ranks[r], graph.before)
+    for (let r = ranks.length - 2; r >= 0; r--) reorder(ranks[r], graph.after)
+  }
+  for (let r = 1; r < ranks.length; r++) reorder(ranks[r], graph.before)
+
+  // Along the flow: one column per rank, as wide as its widest member.
+  const along = new Map<number, number>()
+  let cursor = 0
+  let previous = 0
+  ranks.forEach((rank, r) => {
+    const widest = Math.max(...rank.map((i) => extent[i].along))
+    if (r > 0) cursor += ceilTo(previous / 2 + widest / 2 + s.rankGap, s.grid)
+    previous = widest
+    for (const i of rank) along.set(i, cursor)
+  })
+
+  // Across the flow: start evenly stacked, then let every rank slide towards its neighbours.
+  const across = new Map<number, number>()
+  const separations = ranks.map((rank) =>
+    rank.map((i, k) => (k === 0 ? 0 : ceilTo(extent[rank[k - 1]].across / 2 + extent[i].across / 2 + s.nodeGap, s.grid))),
+  )
+  ranks.forEach((rank, r) => {
+    let at = 0
+    const stacked = rank.map((_, k) => (at += separations[r][k]))
+    const middle = roundTo((stacked[0] + stacked[stacked.length - 1]) / 2, s.grid)
+    rank.forEach((i, k) => across.set(i, stacked[k] - middle))
+  })
+  const slide = (r: number, neighbours: number[][]): void => {
+    const rank = ranks[r]
+    const desired = rank.map((i) => {
+      const near = neighbours[i]
+      return near.length > 0 ? mean(near.map((n) => across.get(n) as number)) : (across.get(i) as number)
+    })
+    settle(desired, separations[r], s.grid).forEach((value, k) => across.set(rank[k], value))
+  }
+  for (let pass = 0; pass < 3; pass++) {
+    for (let r = 1; r < ranks.length; r++) slide(r, graph.before)
+    for (let r = ranks.length - 2; r >= 0; r--) slide(r, graph.after)
+  }
+
+  // A long chain is folded into rows that run back and forth: each row starts under the end of the one
+  // before, so the connector that joins them is short and straight. Flows that branch a lot are left as they
+  // are: folded, their connectors would cross from row to row.
+  if (ranks.length > WRAP_AFTER && members.length <= ranks.length * 1.5) {
+    const rows = Math.ceil(ranks.length / WRAP_ROW)
+    const perRow = Math.ceil(ranks.length / rows)
+    let turn = 0
+    let floor = 0
+    for (let row = 0; row < rows; row++) {
+      const slice = ranks.slice(row * perRow, (row + 1) * perRow)
+      const forward = row % 2 === 0
+      let step = 0
+      let last = 0
+      let top = Infinity
+      let bottom = -Infinity
+      slice.forEach((rank, r) => {
+        const widest = Math.max(...rank.map((i) => extent[i].along))
+        if (r > 0) step += ceilTo(last / 2 + widest / 2 + s.rankGap, s.grid)
+        last = widest
+        for (const i of rank) {
+          along.set(i, forward ? turn + step : turn - step)
+          top = Math.min(top, (across.get(i) as number) - extent[i].across / 2)
+          bottom = Math.max(bottom, (across.get(i) as number) + extent[i].across / 2)
+        }
+      })
+      turn = forward ? turn + step : turn - step
+      const shift = row === 0 ? 0 : ceilTo(floor + s.rankGap - top, s.grid)
+      if (shift !== 0) for (const rank of slice) for (const i of rank) across.set(i, (across.get(i) as number) + shift)
+      floor = bottom + shift
+    }
+  }
+
+  const at = new Map<number, Vec2>()
+  const rects: Rect2[] = []
+  for (const i of members) {
+    const u = along.get(i) as number
+    const v = across.get(i) as number
+    const centre = s.right ? { x: u, z: v } : { x: v, z: u }
+    const half = s.right
+      ? { x: extent[i].along / 2, z: extent[i].across / 2 }
+      : { x: extent[i].across / 2, z: extent[i].along / 2 }
+    at.set(i, centre)
+    rects.push({ minX: centre.x - half.x, maxX: centre.x + half.x, minZ: centre.z - half.z, maxZ: centre.z + half.z })
+  }
+  return { members, at, rect: union(rects) }
+}
+
+function moveBlock(block: Block, dx: number, dz: number): void {
+  for (const [i, p] of block.at) block.at.set(i, { x: p.x + dx, z: p.z + dz })
+  block.rect = shifted(block.rect, dx, dz)
+}
+
+/** The two directions of a layout: along the flow, and across it. */
+interface Axes {
+  flowOf: (p: Vec2) => number
+  crossOf: (p: Vec2) => number
+  flowMin: (r: Rect2) => number
+  flowMax: (r: Rect2) => number
+  crossMin: (r: Rect2) => number
+  crossMax: (r: Rect2) => number
+  move: (block: Block, along: number, across: number) => void
+}
+
+function axesFor(right: boolean): Axes {
+  return right
+    ? {
+        flowOf: (p) => p.x,
+        crossOf: (p) => p.z,
+        flowMin: (r) => r.minX,
+        flowMax: (r) => r.maxX,
+        crossMin: (r) => r.minZ,
+        crossMax: (r) => r.maxZ,
+        move: (block, along, across) => moveBlock(block, along, across),
+      }
+    : {
+        flowOf: (p) => p.z,
+        crossOf: (p) => p.x,
+        flowMin: (r) => r.minZ,
+        flowMax: (r) => r.maxZ,
+        crossMin: (r) => r.minX,
+        crossMax: (r) => r.maxX,
+        move: (block, along, across) => moveBlock(block, across, along),
+      }
+}
+
+/** A thing a layer arranges: one shape, or a zone with everything inside it, which moves as a whole. */
+interface Unit {
+  /** The shape, or the zone of a group. */
+  node: NodeItem
+  /** Where every shape that moves with the unit sits, relative to the unit's centre (zones excluded). */
+  offsets: Map<ID, Vec2>
+  /** Groups: the rectangle of every zone in it (its own and the ones nested in it), relative to the unit's centre. */
+  frames: Map<ID, Rect2>
+  width: number
+  depth: number
+}
+
+function single(node: NodeItem): Unit {
+  const bounds = footprintBounds(node)
+  return { node, offsets: new Map([[node.id, { x: 0, z: 0 }]]), frames: new Map(), width: bounds.maxX - bounds.minX, depth: bounds.maxZ - bounds.minZ }
+}
+
+function rectCentre(r: Rect2): Vec2 {
+  return { x: (r.minX + r.maxX) / 2 + 0, z: (r.minZ + r.maxZ) / 2 + 0 }
+}
+
+/** Which unit of a list every shape belongs to, and where in it the shape sits. */
+function memberships(units: readonly Unit[]): Map<ID, { index: number; offset: Vec2 }> {
+  const out = new Map<ID, { index: number; offset: Vec2 }>()
+  units.forEach((unit, index) => {
+    for (const [id, offset] of unit.offsets) out.set(id, { index, offset })
+    for (const [id, frame] of unit.frames) out.set(id, { index, offset: rectCentre(frame) })
+  })
+  return out
+}
+
+/** The connectors that join different units of a list, each pair of units once, in connector order. */
+function linksAmong(units: readonly Unit[], edges: readonly EdgeItem[]): Array<[number, number]> {
+  const unitOf = memberships(units)
+  const links: Array<[number, number]> = []
+  const seen = new Set<string>()
+  for (const edge of edges) {
+    const a = unitOf.get(edge.source.nodeId)?.index
+    const b = unitOf.get(edge.target.nodeId)?.index
+    if (a === undefined || b === undefined || a === b || seen.has(`${a}>${b}`)) continue
+    seen.add(`${a}>${b}`)
+    links.push([a, b])
+  }
+  return links
+}
+
+/** The connected parts of a list of units, each laid out around its own origin. */
+function blocksOf(units: readonly Unit[], links: ReadonlyArray<readonly [number, number]>, s: Settings, ax: Axes): Block[] {
+  const extent = units.map((unit) => (s.right ? { along: unit.width, across: unit.depth } : { along: unit.depth, across: unit.width }))
+  // Where the connectors leave the order open, shapes keep the order they are in.
+  const hint = units.map((unit) => ax.crossOf(unit.node.position))
+  const graph = rankItems(units.length, links)
+  const part = new Array<number>(units.length).fill(-1)
+  const groups: number[][] = []
+  for (let start = 0; start < units.length; start++) {
+    if (part[start] >= 0) continue
+    const group = [start]
+    part[start] = groups.length
+    for (let k = 0; k < group.length; k++) {
+      for (const next of [...graph.before[group[k]], ...graph.after[group[k]]]) {
+        if (part[next] >= 0) continue
+        part[next] = groups.length
+        group.push(next)
+      }
+    }
+    groups.push(group.sort((a, b) => a - b))
+  }
+  return groups.map((members) => layoutBlock(members, graph, extent, hint, s))
+}
+
+/**
+ * Sets parts that nothing ties to a place next to each other: flows one after another across the flow, then the
+ * unconnected shapes in rows. Parts that are `aside` (zones with nothing in them) go past the far end of all
+ * of that, where no connector has a reason to run.
+ */
+function pack(blocks: readonly Block[], s: Settings, ax: Axes, aside: (block: Block) => boolean = () => false): void {
+  const gap = ceilTo(s.nodeGap, s.grid)
+  const length = (r: Rect2): number => ax.flowMax(r) - ax.flowMin(r)
+  const put = (block: Block, alongAt: number, acrossAt: number): void => {
+    ax.move(block, ceilTo(alongAt - ax.flowMin(block.rect), s.grid), ceilTo(acrossAt - ax.crossMin(block.rect), s.grid))
+  }
+  const apart = blocks.filter(aside)
+  if (apart.length > 0 && apart.length < blocks.length) {
+    const rest = blocks.filter((b) => !apart.includes(b))
+    pack(rest, s, ax)
+    const taken = union(rest.map((b) => b.rect))
+    let across = ax.crossMin(taken)
+    for (const block of apart) {
+      put(block, ax.flowMax(taken) + 2 * gap, across)
+      across = ax.crossMax(block.rect) + gap
+    }
+    return
+  }
+  const flows = blocks.filter((b) => b.members.length > 1)
+  const singles = blocks.filter((b) => b.members.length === 1)
+  let acrossAt = 0
+  for (const block of flows) {
+    put(block, 0, acrossAt)
+    acrossAt = ax.crossMax(block.rect) + 2 * gap
+  }
+  const rowLength = Math.max(LOOSE_ROW, ...flows.map((b) => length(b.rect)))
+  let alongAt = 0
+  let rowEnd = acrossAt
+  for (const block of singles) {
+    if (alongAt > 0 && alongAt + length(block.rect) > rowLength) {
+      acrossAt = rowEnd + gap
+      alongAt = 0
+    }
+    put(block, alongAt, acrossAt)
+    alongAt = ax.flowMax(block.rect) + gap
+    rowEnd = Math.max(rowEnd, ax.crossMax(block.rect))
+  }
+}
+
+/** A zone and what is inside it as one unit: the inside arranged, the zone fitted around it with room for its title. */
+function group(zone: NodeItem, kids: readonly Unit[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit {
+  const blocks = blocksOf(kids, linksAmong(kids, edges), s, ax)
+  pack(blocks, s, ax)
+  const inner = union(blocks.map((b) => b.rect))
+  const rect = {
+    minX: Math.floor((inner.minX - ZONE_PADDING) / s.grid) * s.grid,
+    maxX: Math.ceil((inner.maxX + ZONE_PADDING) / s.grid) * s.grid,
+    minZ: Math.floor((inner.minZ - ZONE_PADDING - ZONE_TITLE) / s.grid) * s.grid,
+    maxZ: Math.ceil((inner.maxZ + ZONE_PADDING) / s.grid) * s.grid,
+  }
+  // An even number of grid cells each way, so the centre is on the grid and so is everything inside.
+  if (((rect.maxX - rect.minX) / s.grid) % 2 !== 0) rect.maxX += s.grid
+  if (((rect.maxZ - rect.minZ) / s.grid) % 2 !== 0) rect.maxZ += s.grid
+  const centre = rectCentre(rect)
+  const offsets = new Map<ID, Vec2>()
+  const frames = new Map<ID, Rect2>()
+  for (const block of blocks) {
+    for (const [i, at] of block.at) {
+      for (const [id, offset] of kids[i].offsets) offsets.set(id, { x: at.x + offset.x - centre.x, z: at.z + offset.z - centre.z })
+      for (const [id, frame] of kids[i].frames) frames.set(id, shifted(frame, at.x - centre.x, at.z - centre.z))
+    }
+  }
+  frames.set(zone.id, shifted(rect, -centre.x, -centre.z))
+  return { node: zone, offsets, frames, width: rect.maxX - rect.minX, depth: rect.maxZ - rect.minZ }
+}
+
+/**
+ * The units of a layer: every shape on its own, except that a zone with shapes inside it is one unit with
+ * them. The smallest zone around a shape holds it, and a zone can only sit inside a larger one.
+ */
+function unitsOf(free: readonly NodeItem[], edges: readonly EdgeItem[], s: Settings, ax: Axes): Unit[] {
+  const area = (node: NodeItem): number => node.size.width * node.size.depth
+  const order = new Map(free.map((node, i) => [node.id, i]))
+  const before = (a: NodeItem, b: NodeItem): number => area(a) - area(b) || (order.get(a.id) as number) - (order.get(b.id) as number)
+  const zones = free.filter((node) => node.kind === 'zone')
+  const kidsOf = new Map<ID, NodeItem[]>()
+  const top: NodeItem[] = []
+  for (const node of free) {
+    const holder = zones
+      .filter((zone) => zone !== node && pointInFootprint(zone, node.position) && (node.kind !== 'zone' || before(node, zone) < 0))
+      .sort(before)[0]
+    if (holder) kidsOf.set(holder.id, [...(kidsOf.get(holder.id) ?? []), node])
+    else top.push(node)
+  }
+  const build = (node: NodeItem): Unit => {
+    const kids = kidsOf.get(node.id)
+    return kids ? group(node, kids.map(build), edges, s, ax) : single(node)
+  }
+  return top.map(build)
+}
+
+/**
+ * One layer, arranged. Along the flow its parts are where they will be (lined up with their partners); across
+ * the flow they sit around the layer's own origin until the layers are given their bands.
+ */
+interface Plan {
+  units: Unit[]
+  blocks: Block[]
+  locked: ID[]
+  /** Bounds of the shapes before they move; null when there is nothing to arrange. */
+  before: Rect2 | null
+  /** Parts were lined up with shapes on a layer that is not being arranged, so they must stay where that put them. */
+  pinned: boolean
+}
+
+/** Where a shape on another layer is (or will be), or null when that layer has not been arranged yet. */
+type Partner = (other: NodeItem) => { at: Vec2; fixed: boolean } | null
+
+/**
+ * Arranges one layer around its own origin.
+ * @param edge where, along the flow, parts with no partners elsewhere start (the edge of the layers done so far)
+ */
+function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge: number | null, s: Settings): Plan {
+  const ax = axesFor(s.right)
+  const onLayer = Object.values(content.nodes).filter((n) => n.layerId === layerId)
+  const locked = onLayer.filter((n) => n.locked).map((n) => n.id)
+  const free = onLayer.filter((n) => !n.locked)
+  if (free.length === 0) return { units: [], blocks: [], locked, before: null, pinned: false }
+
+  const freeIds = new Set(free.map((n) => n.id))
+  const edges = Object.values(content.edges)
+  // Connectors inside the layer shape the flow; connectors to other layers say where along it a shape belongs.
+  const within = edges.filter((e) => freeIds.has(e.source.nodeId) && freeIds.has(e.target.nodeId))
+  const units = unitsOf(free, within, s, ax)
+  const blocks = blocksOf(units, linksAmong(units, within), s, ax)
+
+  const unitOf = memberships(units)
+  const partners: number[][] = units.map(() => [])
+  let pinned = false
+  for (const edgeItem of edges) {
+    const a = unitOf.get(edgeItem.source.nodeId)
+    const b = unitOf.get(edgeItem.target.nodeId)
+    const here = a ?? b
+    if (here === undefined || (a !== undefined && b !== undefined)) continue
+    const other = content.nodes[a === undefined ? edgeItem.source.nodeId : edgeItem.target.nodeId]
+    const found = other && other.layerId !== layerId ? partner(other) : null
+    if (!found) continue
+    // Where the unit's centre has to be for this member to sit level with its partner.
+    partners[here.index].push(ax.flowOf(found.at) - ax.flowOf(here.offset))
+    if (found.fixed) pinned = true
+  }
+  const wanted = partners.map((list) => (list.length > 0 ? mean(list) : null))
+
+  const gap = ceilTo(s.nodeGap, s.grid)
+  const length = (r: Rect2): number => ax.flowMax(r) - ax.flowMin(r)
+  const held: Array<{ block: Block; shift: number }> = []
+  const loose: Block[] = []
+  for (const block of blocks) {
+    const tied = block.members.filter((i) => wanted[i] !== null)
+    if (tied.length === 0) loose.push(block)
+    else held.push({ block, shift: mean(tied.map((i) => (wanted[i] as number) - ax.flowOf(block.at.get(i) as Vec2))) })
+  }
+
+  // Parts with partners on other layers line up with them along the flow, on the layer's centre line. Parts
+  // that want the same place stand side by side around it, in the order they want (document order between
+  // equals): stacked across the band instead, each one's connector would run through the others.
+  const middle = (h: { block: Block; shift: number }): number => h.shift + (ax.flowMin(h.block.rect) + ax.flowMax(h.block.rect)) / 2
+  held.sort((a, b) => middle(a) - middle(b) || a.block.members[0] - b.block.members[0])
+  // A part is moved by whole cells, and its start may stand off the grid (a picture 96 wide starts 48 from its
+  // centre). So the starts are settled as if each part began on the grid line before its own start, and get what
+  // they were off by back afterwards: a part whose partner is a whole number of cells away lands exactly level
+  // with it, where settling the start itself would round it a cell to the side.
+  const base = held.map((h) => ax.flowMin(h.block.rect))
+  const off = base.map((b) => b - Math.floor(b / s.grid + 1e-9) * s.grid)
+  const starts = settle(
+    held.map((h, k) => h.shift + base[k] - off[k]),
+    // One grid cell to spare: two neighbours may be off the grid by different amounts.
+    held.map((_, k) => (k === 0 ? 0 : ceilTo(length(held[k - 1].block.rect) + gap, s.grid) + s.grid)),
+    s.grid,
+  ).map((start, k) => start + off[k])
+  held.forEach((h, k) => {
+    const along = roundTo(starts[k] - ax.flowMin(h.block.rect), s.grid)
+    const across = roundTo(-(ax.crossMin(h.block.rect) + ax.crossMax(h.block.rect)) / 2, s.grid)
+    ax.move(h.block, along, across)
+  })
+
+  // The rest goes after them as a group, starting level with them.
+  if (loose.length > 0) {
+    // A zone with nothing in it is no part of any flow: it goes past the end of everything else.
+    const emptyZone = (block: Block): boolean => block.members.length === 1 && units[block.members[0]].node.kind === 'zone' && units[block.members[0]].frames.size === 0
+    pack(loose, s, ax, emptyZone)
+    const all = union(loose.map((b) => b.rect))
+    const taken = held.length > 0 ? union(held.map((h) => h.block.rect)) : null
+    const along = ceilTo((taken ? ax.flowMin(taken) : (edge ?? 0)) - ax.flowMin(all), s.grid)
+    const across = taken ? ceilTo(ax.crossMax(taken) + 2 * gap - ax.crossMin(all), s.grid) : 0
+    for (const block of loose) ax.move(block, along, across)
+  }
+
+  return { units, blocks, locked, before: union(free.map(footprintBounds)), pinned }
+}
+
+/** The rectangle of every unit of a plan, where the plan has put it. */
+function placedRects(plan: Plan): Rect2[] {
+  const out: Rect2[] = []
+  for (const block of plan.blocks) {
+    for (const [i, at] of block.at) {
+      const { width, depth } = plan.units[i]
+      out.push({ minX: at.x - width / 2, maxX: at.x + width / 2, minZ: at.z - depth / 2, maxZ: at.z + depth / 2 })
+    }
+  }
+  return out
+}
+
+/**
+ * Arranges the given layers of a diagram, in place.
+ *
+ * With several layers, the one with the most connectors of its own is arranged first; then, one at a time, the
+ * layer with the most connectors to the layers already done, lining its shapes up (along the flow) with their
+ * partners there. The layers then take their bands across the flow, the top layer first, and the whole
+ * arrangement is centred where the shapes were. Layers that are not being arranged stay as they are: the
+ * arranged ones line up with their partners there along the flow, and move across it until they are clear of
+ * every shape that stays, so nothing lands on top of anything in the 2D view.
+ *
+ * Hand-placed bend points on connectors of moved shapes are dropped: they describe the old arrangement.
+ */
+export function layoutDiagram(content: DiagramContent, options: LayoutOptions): LayoutOutcome {
+  const grid = Math.max(1, options.grid)
+  const settings: Settings = {
+    grid,
+    right: options.direction !== 'down',
+    rankGap: Math.max(0, options.rankGap ?? 120),
+    nodeGap: Math.max(grid, options.nodeGap ?? 60),
+  }
+  const ax = axesFor(settings.right)
+  const stack = content.layers.map((l) => l.id)
+  const targets = stack.filter((id) => options.layerIds.includes(id))
+  if (targets.length === 0) return { moved: [], locked: [] }
+  const isTarget = new Set(targets)
+
+  // How many connectors each layer has of its own, and how many join each pair of layers.
+  const own = new Map<ID, number>(targets.map((id) => [id, 0]))
+  const joins = new Map<string, number>()
+  for (const edge of Object.values(content.edges)) {
+    const a = content.nodes[edge.source.nodeId]
+    const b = content.nodes[edge.target.nodeId]
+    if (!a || !b || !own.has(a.layerId) || !own.has(b.layerId)) continue
+    if (a.layerId === b.layerId) own.set(a.layerId, (own.get(a.layerId) as number) + 1)
+    else for (const key of [`${a.layerId}|${b.layerId}`, `${b.layerId}|${a.layerId}`]) joins.set(key, (joins.get(key) ?? 0) + 1)
+  }
+  const position = (id: ID): number => stack.indexOf(id)
+  const lead = [...targets].sort((a, b) => (own.get(b) as number) - (own.get(a) as number) || position(b) - position(a))[0]
+  const order = [lead]
+  const waiting = new Set(targets.filter((id) => id !== lead))
+  while (waiting.size > 0) {
+    const tied = (id: ID): number => order.reduce((sum, done) => sum + (joins.get(`${id}|${done}`) ?? 0), 0)
+    const next = [...waiting].sort(
+      (a, b) => tied(b) - tied(a) || Math.abs(position(a) - position(lead)) - Math.abs(position(b) - position(lead)) || position(b) - position(a),
+    )[0]
+    order.push(next)
+    waiting.delete(next)
+  }
+
+  // Where the shapes of the layers done so far will be along the flow, for the layers that follow.
+  const planned = new Map<ID, Vec2>()
+  const plans = new Map<ID, Plan>()
+  for (const layerId of order) {
+    const done = [...plans.values()].flatMap((p) => p.blocks.map((b) => b.rect))
+    const plan = planLayer(
+      content,
+      layerId,
+      (other) => {
+        if (!isTarget.has(other.layerId)) return { at: other.position, fixed: true }
+        const at = planned.get(other.id)
+        return at ? { at, fixed: false } : null
+      },
+      done.length > 0 ? Math.min(...done.map(ax.flowMin)) : null,
+      settings,
+    )
+    for (const block of plan.blocks) {
+      for (const [i, at] of block.at) {
+        for (const [id, where] of memberships([plan.units[i]])) planned.set(id, { x: at.x + where.offset.x, z: at.z + where.offset.z })
+      }
+    }
+    plans.set(layerId, plan)
+  }
+
+  const active = [...plans.entries()].filter(([, plan]) => plan.blocks.length > 0)
+  const boundsOf = (plan: Plan): Rect2 => union(plan.blocks.map((b) => b.rect))
+  const shift = (plan: Plan, along: number, across: number): void => {
+    for (const block of plan.blocks) ax.move(block, along, across)
+  }
+  const between = ceilTo(Math.max(settings.rankGap, 2 * settings.nodeGap), grid)
+  if (active.length > 1) {
+    // Bands: the top layer first, every layer below it further across the flow.
+    let cursor = 0
+    for (const [, plan] of [...active].sort(([a], [b]) => position(b) - position(a))) {
+      const across = ceilTo(cursor - ax.crossMin(boundsOf(plan)), grid)
+      shift(plan, 0, across)
+      cursor = ax.crossMax(boundsOf(plan)) + between
+    }
+  }
+  if (active.length > 0) {
+    // The arrangement stays centred where the shapes were, except along the flow when it is lined up with
+    // shapes that are not moving.
+    const before = union(active.map(([, plan]) => plan.before as Rect2))
+    const after = union(active.map(([, plan]) => boundsOf(plan)))
+    const pinned = active.some(([, plan]) => plan.pinned)
+    const along = pinned ? 0 : roundTo((ax.flowMin(before) + ax.flowMax(before)) / 2 - (ax.flowMin(after) + ax.flowMax(after)) / 2, grid)
+    const across = roundTo((ax.crossMin(before) + ax.crossMax(before)) / 2 - (ax.crossMin(after) + ax.crossMax(after)) / 2, grid)
+    for (const [, plan] of active) shift(plan, along, across)
+
+    // Shapes on the layers that stay put are in the picture too: move clear of them, across the flow, on the
+    // side the stack says (a layer above the ones in the way goes before them, one below goes after).
+    const staying = Object.values(content.nodes).filter((n) => !isTarget.has(n.layerId))
+    const placed = active.flatMap(([, plan]) => placedRects(plan))
+    const inTheWay = staying.filter((n) => placed.some((r) => tooClose(r, footprintBounds(n), settings.nodeGap)))
+    if (inTheWay.length > 0) {
+      const all = union(placed)
+      // Everything level with the arrangement along the flow has to be cleared, not only what it touches now.
+      const level = staying.filter((n) => {
+        const r = footprintBounds(n)
+        return ax.flowMin(r) < ax.flowMax(all) + settings.nodeGap && ax.flowMax(r) + settings.nodeGap > ax.flowMin(all)
+      })
+      const rects = level.map(footprintBounds)
+      const up = Math.floor((Math.min(...rects.map(ax.crossMin)) - between - ax.crossMax(all)) / grid) * grid
+      const down = ceilTo(Math.max(...rects.map(ax.crossMax)) + between - ax.crossMin(all), grid)
+      const above = active.every(([id]) => level.every((n) => position(id) > position(n.layerId)))
+      const below = active.every(([id]) => level.every((n) => position(id) < position(n.layerId)))
+      const move = above ? up : below ? down : -up <= down ? up : down
+      for (const [, plan] of active) shift(plan, 0, move)
+    }
+  }
+
+  const moved = new Set<ID>()
+  const locked: ID[] = []
+  for (const plan of plans.values()) {
+    locked.push(...plan.locked)
+    for (const block of plan.blocks) {
+      for (const [i, at] of block.at) {
+        const unit = plan.units[i]
+        for (const [id, offset] of unit.offsets) {
+          const node = content.nodes[id]
+          const next = { x: at.x + offset.x + 0, z: at.z + offset.z + 0 }
+          if (node.position.x === next.x && node.position.z === next.z) continue
+          node.position = next
+          moved.add(id)
+        }
+        // A zone is fitted around what was inside it.
+        for (const [id, frame] of unit.frames) {
+          const zone = content.nodes[id]
+          const centre = rectCentre(shifted(frame, at.x, at.z))
+          const width = frame.maxX - frame.minX
+          const depth = frame.maxZ - frame.minZ
+          if (zone.position.x === centre.x && zone.position.z === centre.z && zone.size.width === width && zone.size.depth === depth && zone.rotation === 0) continue
+          zone.position = centre
+          zone.size = { ...zone.size, width, depth }
+          zone.rotation = 0
+          moved.add(id)
+        }
+      }
+    }
+  }
+  for (const edge of Object.values(content.edges)) {
+    if (edge.waypoints && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId))) delete edge.waypoints
+  }
+  // In document order, whatever order the layers were arranged in.
+  return { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked }
+}

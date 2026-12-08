@@ -1,0 +1,29 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Markup",
+  "about": "Markup in the sentence of a row.",
+  "content": {
+    "level": "warning",
+    "shapes": {
+      "does": "agent",
+      "not": {
+        "family": "Agent processes"
+      }
+    },
+    "reaches": {
+      "concept": [
+        "production",
+        "deploy",
+        "release"
+      ]
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} <img src=x onerror=alert(1)> can write to {to}."
+  }
+}

@@ -1,0 +1,79 @@
+import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
+import type { ArchDocument } from '../model/types'
+
+/**
+ * Diagrams that exist for tests and screenshots rather than for people. Unit tests, e2e checks and the
+ * screenshot harness address these by id and by the ids of their shapes, so their content is frozen:
+ * add a new sample instead of changing one of these.
+ */
+
+/** Three shapes and two connectors on one layer. */
+export function tiny(): ArchDocument {
+  const doc = createDocument('Tiny example')
+  const layer = doc.layers[0].id
+  const a = createNode({ id: 'n_a', layerId: layer, x: -200, z: 0, label: 'Client', style: { fill: '#45b6ff' } })
+  const b = createNode({ id: 'n_b', layerId: layer, kind: 'diamond', x: 40, z: 0, label: 'Route' })
+  const c = createNode({ id: 'n_c', layerId: layer, kind: 'cylinder', x: 280, z: 0, label: 'Database' })
+  for (const n of [a, b, c]) doc.nodes[n.id] = n
+  for (const e of [
+    createEdge({ id: 'e_ab', source: a.id, target: b.id }),
+    createEdge({ id: 'e_bc', source: b.id, target: c.id }),
+  ]) {
+    doc.edges[e.id] = e
+  }
+  return doc
+}
+
+/** Every shape kind, every connector style, two layers and cross-layer connectors: for testing rendering. */
+export function kitchen(): ArchDocument {
+  const doc = createDocument('Kitchen sink')
+  const base = doc.layers[0]
+  base.name = 'Shapes'
+  const upper = createLayer('Upper', 1, 'l_upper')
+  doc.layers.push(upper)
+
+  // A zone behind the first row
+  const zone = createNode({ id: 'n_zone', layerId: base.id, kind: 'zone', x: -40, z: -150, label: 'Zone', size: { width: 900, depth: 190 } })
+  doc.nodes[zone.id] = zone
+
+  // Every kind in a grid, 5 per row
+  const kinds = BASIC_KINDS.filter((k) => k !== 'zone')
+  kinds.forEach((kind, i) => {
+    const col = i % 5
+    const row = Math.floor(i / 5)
+    const node = createNode({
+      id: `n_${kind}`,
+      layerId: base.id,
+      kind,
+      x: -400 + col * 200,
+      z: -150 + row * 190,
+      label: KINDS[kind].name,
+    })
+    doc.nodes[node.id] = node
+  })
+
+  const link = (id: string, source: string, target: string, extra: Partial<Parameters<typeof createEdge>[0]> = {}) => {
+    const e = createEdge({ id, source, target, ...extra })
+    doc.edges[e.id] = e
+  }
+  link('e_1', 'n_roundedBox', 'n_box', { label: 'solid' })
+  link('e_2', 'n_box', 'n_diamond', { style: { dash: 'dashed', color: '#2f5fd0' }, label: 'dashed' })
+  link('e_3', 'n_diamond', 'n_ellipse', { style: { dash: 'dotted', color: '#e5383b' } })
+  link('e_4', 'n_ellipse', 'n_hexagon', { style: { arrowStart: 'arrow', arrowEnd: 'arrow' } })
+  link('e_5', 'n_roundedBox', 'n_parallelogram', { routing: 'straight', label: 'straight' })
+  link('e_6', 'n_box', 'n_cylinder', { routing: 'curved', label: 'curved' })
+  link('e_7', 'n_parallelogram', 'n_pipe', { routing: 'orthogonal', sourceSide: 's', targetSide: 'w' })
+  link('e_8', 'n_cloud', 'n_cylinder', { style: { arrowEnd: 'dot', width: 4 } })
+  link('e_9', 'n_person', 'n_actor', { style: { arrowEnd: 'none' } })
+
+  // Upper layer with cross-layer connectors
+  const up1 = createNode({ id: 'n_up1', layerId: upper.id, x: -400, z: -150, label: 'Directly above', style: { fill: '#8f7df2' } })
+  const up2 = createNode({ id: 'n_up2', layerId: upper.id, kind: 'hexagon', x: 100, z: 60, label: 'Upper layer' })
+  const up3 = createNode({ id: 'n_up3', layerId: upper.id, kind: 'cloud', x: 420, z: -150, label: 'Lifted', lift: 60, rotation: 20 })
+  for (const n of [up1, up2, up3]) doc.nodes[n.id] = n
+  link('e_x1', 'n_roundedBox', 'n_up1', { label: 'riser' })
+  link('e_x2', 'n_up2', 'n_cylinder', { style: { dash: 'dashed', color: '#f08a24' } })
+  link('e_x3', 'n_up1', 'n_up2')
+  link('e_x4', 'n_up2', 'n_up3', { routing: 'curved' })
+  return doc
+}

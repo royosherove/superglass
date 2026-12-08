@@ -1,0 +1,23 @@
+/* The plate that offers a repaint: "3 shapes of this drawing still have an earlier paper of Blueprint." It is
+   core's notice (../extend.css) at a place of its own, which ./PaperPlate.tsx measures. Where its row is short
+   (beside a view's card in a narrow window) the two answers stand under the words, and under each other where
+   even they have no room side by side. */
+
+.xt-paper {
+  position: fixed;
+  z-index: var(--z-overlay);
+  flex-wrap: wrap;
+  width: auto;
+}
+
+/* The least the words are read in beside the answers: with less, the answers go under them. */
+.xt-paper .xt-notice__words {
+  flex: 1 1 140px;
+}
+
+.xt-paper__answers {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}

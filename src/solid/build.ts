@@ -1,0 +1,318 @@
+/**
+ * Parts to ONE solid, as plain arrays: three corners a triangle, each with its place, its normal and its colour.
+ * Nothing here knows of a graphics card or of three.js: the stage makes its geometry from these arrays, the front
+ * picture is painted from them and the 3D export writes them, in the page, in a worker and in Node alike.
+ *
+ * The solid is built in the parts' own units, then stood in the middle of its box with its lowest point at 0, so
+ * that fitting it to a shape is one number of scale (see solid.ts).
+ */
+import { flattenPath, ringArea, toRegions } from '../art/flatten'
+import type { Point } from '../art/flatten'
+import type { ShapePart, ShapeParts, Triple } from './parts'
+import { tooManyTriangles } from './words'
+
+/** A solid is refused beyond this many triangles, whatever it came from. */
+export const MAX_TRIANGLES = 100_000
+
+/** Sides of a round part: the builder's choice, never the file's. */
+const ROUND_SIDES = 24
+const ROD_SIDES = 12
+const SPHERE_RINGS = 16
+
+export interface SolidArrays {
+  /** x, y, z of every corner, three corners a triangle. */
+  positions: Float32Array
+  /** The normal at every corner. */
+  normals: Float32Array
+  /** Red, green and blue of every corner, 0 to 255. Corners of a part with no colour hold nothing that is read. */
+  colours: Uint8Array
+  /** The corners of parts with no colour of their own, as stretches [from, to): they take the shape's fill. */
+  unpainted: Array<[number, number]>
+  /** The box the solid fills. It stands in the middle of it, on its base. */
+  width: number
+  height: number
+  depth: number
+  triangles: number
+}
+
+export type BuiltSolid = { ok: true; solid: SolidArrays } | { ok: false; problem: string }
+
+type Place = (p: Triple) => Triple
+
+/** Collects triangles. Each is turned to face the way its normals point, so no part minds its own winding. */
+class Mesh {
+  readonly positions: number[] = []
+  readonly normals: number[] = []
+  readonly colours: number[] = []
+  private rgb: Triple = [0, 0, 0]
+
+  get corners(): number {
+    return this.positions.length / 3
+  }
+
+  paint(colour: string | undefined): void {
+    this.rgb = colour ? [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16)) as Triple : [0, 0, 0]
+  }
+
+  triangle(a: Triple, na: Triple, b: Triple, nb: Triple, c: Triple, nc: Triple): void {
+    const face = cross(minus(b, a), minus(c, a))
+    const out = dot(face, [na[0] + nb[0] + nc[0], na[1] + nb[1] + nc[1], na[2] + nb[2] + nc[2]]) >= 0
+    for (const [p, n] of out ? [[a, na], [b, nb], [c, nc]] : [[a, na], [c, nc], [b, nb]]) {
+      this.positions.push(p[0], p[1], p[2])
+      this.normals.push(n[0], n[1], n[2])
+      this.colours.push(this.rgb[0], this.rgb[1], this.rgb[2])
+    }
+  }
+
+  /** A flat triangle: one normal for its three corners. */
+  flat(a: Triple, b: Triple, c: Triple, normal: Triple): void {
+    this.triangle(a, normal, b, normal, c, normal)
+  }
+
+  /** A flat four-sided face, its corners in order round it. */
+  quad(a: Triple, b: Triple, c: Triple, d: Triple, normal: Triple): void {
+    this.flat(a, b, c, normal)
+    this.flat(a, c, d, normal)
+  }
+}
+
+const minus = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot = (a: Triple, b: Triple): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+function unit(a: Triple): Triple {
+  const length = Math.hypot(a[0], a[1], a[2])
+  return length === 0 ? [0, 1, 0] : [a[0] / length, a[1] / length, a[2] / length]
+}
+
+/** Builds the solid of readable parts (`readParts`), or says why it cannot be built. */
+export function buildSolid(parts: ShapeParts): BuiltSolid {
+  const mesh = new Mesh()
+  const unpainted: Array<[number, number]> = []
+  for (const part of parts.parts) {
+    const from = mesh.corners
+    mesh.paint(part.colour)
+    buildPart(mesh, part)
+    if (!part.colour && mesh.corners > from) unpainted.push([from, mesh.corners])
+    if (mesh.corners / 3 > MAX_TRIANGLES) return { ok: false, problem: tooManyTriangles(MAX_TRIANGLES) }
+  }
+  return { ok: true, solid: stood(mesh, unpainted) }
+}
+
+/** The collected triangles as typed arrays, moved so that the solid stands in the middle of its box, on y = 0. */
+function stood(mesh: Mesh, unpainted: Array<[number, number]>): SolidArrays {
+  const positions = Float32Array.from(mesh.positions)
+  const low: Triple = [Infinity, Infinity, Infinity]
+  const high: Triple = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < positions.length; i++) {
+    low[i % 3] = Math.min(low[i % 3], positions[i])
+    high[i % 3] = Math.max(high[i % 3], positions[i])
+  }
+  const shift: Triple = [(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2]
+  for (let i = 0; i < positions.length; i++) positions[i] -= shift[i % 3]
+  return {
+    positions,
+    normals: Float32Array.from(mesh.normals),
+    colours: Uint8Array.from(mesh.colours),
+    unpainted,
+    width: high[0] - low[0],
+    height: high[1] - low[1],
+    depth: high[2] - low[2],
+    triangles: positions.length / 9,
+  }
+}
+
+function buildPart(mesh: Mesh, part: ShapePart): void {
+  if (part.is === 'rod') return rod(mesh, part.from, part.to, part.width / 2)
+  const turned = turner(part.turn)
+  const place: Place = (p) => {
+    const t = turned(p)
+    return [t[0] + part.at[0], t[1] + part.at[1], t[2] + part.at[2]]
+  }
+  if (part.is === 'box') return box(mesh, part.size, place, turned)
+  if (part.is === 'sphere') return sphere(mesh, part.size.length === 1 ? [part.size[0], part.size[0], part.size[0]] : part.size, place, turned)
+  if (part.is === 'outline') return outline(mesh, part.path, part.height, place, turned)
+  const [across, height] = part.size
+  round(mesh, across / 2, part.is === 'cone' ? 0 : across / 2, height, ROUND_SIDES, place, turned)
+}
+
+/** Turns a point about x, then y, then z (degrees), about the origin. */
+function turner(turn: Triple | undefined): Place {
+  if (!turn) return (p) => p
+  const [cx, cy, cz] = turn.map((degrees) => Math.cos((degrees * Math.PI) / 180))
+  const [sx, sy, sz] = turn.map((degrees) => Math.sin((degrees * Math.PI) / 180))
+  return ([x, y, z]) => {
+    // The matrix Rx · Ry · Rz, as a turn written [x, y, z] is read by every 3D program that takes Euler angles.
+    const x1 = cz * x - sz * y
+    const y1 = sz * x + cz * y
+    const x2 = cy * x1 + sy * z
+    const z2 = -sy * x1 + cy * z
+    return [x2, cx * y1 - sx * z2, sx * y1 + cx * z2]
+  }
+}
+
+function box(mesh: Mesh, [w, h, d]: Triple, place: Place, turned: Place): void {
+  const corner = (x: number, y: number, z: number): Triple => place([(x * w) / 2, (y * h) / 2, (z * d) / 2])
+  for (const axis of [0, 1, 2]) {
+    for (const side of [-1, 1]) {
+      // The two other axes span the face.
+      const at = (u: number, v: number): Triple => {
+        const p: Triple = [0, 0, 0]
+        p[axis] = side
+        p[(axis + 1) % 3] = u
+        p[(axis + 2) % 3] = v
+        return corner(p[0], p[1], p[2])
+      }
+      const normal: Triple = [0, 0, 0]
+      normal[axis] = side
+      mesh.quad(at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), turned(normal))
+    }
+  }
+}
+
+/** An upright round part about the y axis, its middle at the origin: a cylinder, or a cone where the top is a point. */
+function round(mesh: Mesh, bottom: number, top: number, height: number, sides: number, place: Place, turned: Place): void {
+  const y = height / 2
+  const up = turned([0, 1, 0])
+  const down = turned([0, -1, 0])
+  const rim = (i: number, radius: number, level: number): Triple => {
+    const a = (i / sides) * Math.PI * 2
+    return place([Math.cos(a) * radius, level, Math.sin(a) * radius])
+  }
+  // A side leans by as much as the part narrows towards its top.
+  const lean = (i: number): Triple => {
+    const a = (i / sides) * Math.PI * 2
+    return turned(unit([Math.cos(a) * height, bottom - top, Math.sin(a) * height]))
+  }
+  for (let i = 0; i < sides; i++) {
+    const [n0, n1] = [lean(i), lean(i + 1)]
+    mesh.triangle(rim(i, bottom, -y), n0, rim(i + 1, bottom, -y), n1, rim(i, top, y), n0)
+    if (top > 0) mesh.triangle(rim(i + 1, bottom, -y), n1, rim(i + 1, top, y), n1, rim(i, top, y), n0)
+    mesh.flat(place([0, -y, 0]), rim(i, bottom, -y), rim(i + 1, bottom, -y), down)
+    if (top > 0) mesh.flat(place([0, y, 0]), rim(i, top, y), rim(i + 1, top, y), up)
+  }
+}
+
+/** A cylinder from one point to another. */
+function rod(mesh: Mesh, from: Triple, to: Triple, radius: number): void {
+  const along = minus(to, from)
+  const length = Math.hypot(along[0], along[1], along[2])
+  const axis = unit(along)
+  // Two directions across the rod, so that an upright round part can be laid along it.
+  const side = unit(cross(axis, Math.abs(axis[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]))
+  const other = cross(axis, side)
+  const turned: Place = ([x, y, z]) => [
+    side[0] * x + axis[0] * y + other[0] * z,
+    side[1] * x + axis[1] * y + other[1] * z,
+    side[2] * x + axis[2] * y + other[2] * z,
+  ]
+  const middle: Triple = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2]
+  const place: Place = (p) => {
+    const t = turned(p)
+    return [t[0] + middle[0], t[1] + middle[1], t[2] + middle[2]]
+  }
+  round(mesh, radius, radius, length, ROD_SIDES, place, turned)
+}
+
+function sphere(mesh: Mesh, [w, h, d]: Triple, place: Place, turned: Place): void {
+  const at = (ring: number, i: number): { p: Triple; n: Triple } => {
+    const polar = (ring / SPHERE_RINGS) * Math.PI
+    const a = (i / ROUND_SIDES) * Math.PI * 2
+    const on: Triple = [Math.sin(polar) * Math.cos(a), Math.cos(polar), Math.sin(polar) * Math.sin(a)]
+    // On a ball that is stretched, a normal leans the other way from the stretch.
+    return { p: place([(on[0] * w) / 2, (on[1] * h) / 2, (on[2] * d) / 2]), n: turned(unit([on[0] / w, on[1] / h, on[2] / d])) }
+  }
+  for (let ring = 0; ring < SPHERE_RINGS; ring++) {
+    for (let i = 0; i < ROUND_SIDES; i++) {
+      const [a, b, c, e] = [at(ring, i), at(ring, i + 1), at(ring + 1, i + 1), at(ring + 1, i)]
+      if (ring > 0) mesh.triangle(a.p, a.n, b.p, b.n, e.p, e.n)
+      if (ring < SPHERE_RINGS - 1) mesh.triangle(b.p, b.n, c.p, c.n, e.p, e.n)
+    }
+  }
+}
+
+/**
+ * An outline drawn as seen from above (the path's x is x, down the page is towards the reader), raised by
+ * `height` from where the part is. A sub-path that lies inside another is a hole.
+ */
+function outline(mesh: Mesh, path: string, height: number, place: Place, turned: Place): void {
+  const up = turned([0, 1, 0])
+  const down = turned([0, -1, 0])
+  const at = (p: Point, level: number): Triple => place([p.x, level, p.y])
+  for (const region of toRegions(flattenPath(path))) {
+    for (const [a, b, c] of triangulate(region.outer, region.holes)) {
+      mesh.flat(at(a, height), at(b, height), at(c, height), up)
+      mesh.flat(at(a, 0), at(b, 0), at(c, 0), down)
+    }
+    // Walls: along the outer ring they face out of it, along a hole into the hole.
+    for (const [ring, outwards] of [[region.outer, 1], ...region.holes.map((hole) => [hole, -1])] as Array<[Point[], number]>) {
+      const way = Math.sign(ringArea(ring)) * outwards
+      ring.forEach((p, i) => {
+        const q = ring[(i + 1) % ring.length]
+        if (p.x === q.x && p.y === q.y) return
+        const normal = turned(unit([(q.y - p.y) * way, 0, (p.x - q.x) * way]))
+        mesh.quad(at(p, 0), at(q, 0), at(q, height), at(p, height), normal)
+      })
+    }
+  }
+}
+
+/* ------------------------------------------------------------ a ring with holes, cut into triangles */
+
+type Corner = [Point, Point, Point]
+
+const turnOf = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+/** True when the stretches a-b and c-d cross each other away from their ends. */
+function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+  return turnOf(a, b, c) * turnOf(a, b, d) < 0 && turnOf(c, d, a) * turnOf(c, d, b) < 0
+}
+
+/** A ring running the given way round (positive: the way `ringArea` counts as positive). */
+function running(ring: readonly Point[], positive: boolean): Point[] {
+  return ringArea(ring) > 0 === positive ? [...ring] : [...ring].reverse()
+}
+
+/**
+ * The outer ring with every hole joined to it by a cut there and back, so that what is left is one ring with no
+ * hole: a hole is joined at its corner furthest right to the nearest corner of the ring that it can see.
+ */
+function joined(outer: readonly Point[], holes: ReadonlyArray<readonly Point[]>): Point[] {
+  let ring = running(outer, true)
+  const rightmost = (hole: readonly Point[]): number => hole.reduce((best, p, i) => (p.x > hole[best].x ? i : best), 0)
+  const byReach = [...holes].sort((a, b) => b[rightmost(b)].x - a[rightmost(a)].x)
+  for (const hole of byReach) {
+    const cut = running(hole, false)
+    const start = rightmost(cut)
+    const from = cut[start]
+    const walls = [ring, ...holes]
+    const sees = (to: Point): boolean =>
+      !walls.some((wall) => wall.some((p, i) => crosses(from, to, p, wall[(i + 1) % wall.length])))
+    const nearest = ring
+      .map((p, i) => ({ i, far: Math.hypot(p.x - from.x, p.y - from.y) }))
+      .sort((a, b) => a.far - b.far)
+    const to = (nearest.find((candidate) => sees(ring[candidate.i])) ?? nearest[0]).i
+    ring = [...ring.slice(0, to + 1), ...cut.slice(start), ...cut.slice(0, start + 1), ...ring.slice(to)]
+  }
+  return ring
+}
+
+/** Cuts a ring with holes into triangles by clipping ears: corners that stick out and hold no other corner. */
+function triangulate(outer: readonly Point[], holes: ReadonlyArray<readonly Point[]>): Corner[] {
+  const ring = joined(outer, holes)
+  const triangles: Corner[] = []
+  const inside = (p: Point, a: Point, b: Point, c: Point): boolean =>
+    turnOf(a, b, p) > 0 && turnOf(b, c, p) > 0 && turnOf(c, a, p) > 0
+  while (ring.length > 3) {
+    let ear = -1
+    for (let i = 0; i < ring.length && ear < 0; i++) {
+      const [a, b, c] = [ring[(i + ring.length - 1) % ring.length], ring[i], ring[(i + 1) % ring.length]]
+      if (turnOf(a, b, c) > 0 && !ring.some((p) => p !== a && p !== b && p !== c && inside(p, a, b, c))) ear = i
+    }
+    // A ring that folds on itself has no clean ear: the first corner is cut anyway, so the walk always ends.
+    if (ear < 0) ear = 0
+    triangles.push([ring[(ear + ring.length - 1) % ring.length], ring[ear], ring[(ear + 1) % ring.length]])
+    ring.splice(ear, 1)
+  }
+  if (ring.length === 3) triangles.push([ring[0], ring[1], ring[2]])
+  return triangles
+}

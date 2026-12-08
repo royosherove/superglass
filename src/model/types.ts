@@ -1,0 +1,1015 @@
+import type { Movie } from './movie'
+
+/**
+ * Superglass document model.
+ *
+ * COORDINATES (read this first)
+ * - World space is three.js-style, Y up. One model unit is roughly one "diagram pixel"
+ *   (a typical box is 160 × 80 units), so numbers feel like Miro/draw.io numbers.
+ * - Every layer is a horizontal plane (the XZ plane) at some elevation Y.
+ * - A 2D diagram maps onto a layer as: diagram x → world X, diagram y (down the screen) → world Z.
+ *   Seen from the Top view (camera looking down −Y, screen-up = −Z) a layer looks exactly like the 2D diagram.
+ * - Compass names are used for sides so they stay unambiguous in 3D:
+ *   n = −Z (top of the screen in Top view), s = +Z, w = −X, e = +X, up = +Y, down = −Y.
+ */
+import type { ShapeParts } from '../solid/parts'
+import type { DocFile } from '../files/table'
+import type { Cover } from './cover'
+import type { DecisionTable } from './decisions'
+import type { LoopLogic } from './loopLogic'
+import type { Today } from './today'
+
+export type ID = string
+
+/** CSS hex colour, `#rrggbb`. */
+export type Color = string
+/** A colour, or `'auto'` meaning "pick a readable ink for the current background / fill". */
+export type AutoColor = Color | 'auto'
+
+export type ShapeKind =
+  | 'box' // sharp rectangle
+  | 'roundedBox' // rounded rectangle (the default "thing")
+  | 'diamond' // decision
+  | 'ellipse' // circle / ellipse
+  | 'hexagon'
+  | 'parallelogram' // input / output / result
+  | 'cloud' // agent / external system
+  | 'cylinder' // database: upright cylinder
+  | 'pipe' // queue / stream: a cylinder lying along X
+  | 'person' // flat person icon (reads like the 2D icon from above)
+  | 'actor' // standing 3D figure
+  | 'note' // sticky note
+  | 'text' // free text, no body
+  | 'zone' // flat translucent boundary / group region with a title
+  | 'image' // picture on a thin slab
+  | 'art' // artwork: a layered relief built from a small SVG (see src/art)
+
+/** Position of a footprint centre on its layer plane. */
+export interface Vec2 {
+  x: number
+  z: number
+}
+
+export interface Vec3 {
+  x: number
+  y: number
+  z: number
+}
+
+/** width → X extent, depth → Z extent (the "height" of the shape in a 2D diagram), height → Y extrusion. */
+export interface Size3 {
+  width: number
+  depth: number
+  height: number
+}
+
+export interface NodeStyle {
+  fill: Color
+  /** Outline colour. `'auto'` derives a darker/lighter shade of the fill. */
+  stroke: AutoColor
+  /** Outline width in world units. 0 hides the outline. */
+  strokeWidth: number
+  /** Label colour. `'auto'` picks black or white for contrast against the fill (or the background for text/zone/person). */
+  textColor: AutoColor
+  /** The colour of the mark drawn on a picture. Absent: the picture's own colours. */
+  markColor?: AutoColor
+  /** Label size in world units. */
+  fontSize: number
+  bold: boolean
+  italic: boolean
+  /** 0..1 */
+  opacity: number
+  /** The font the shape's words are set in. Absent: the usual font. */
+  font?: ShapeFont
+  /** How the shape's icon is drawn. Absent: as its picture was made. */
+  iconMode?: IconMode
+}
+
+/**
+ * How what leaves a marked shape is drawn from there on (`NodeItem.mark`; the rule is src/workMark): a matter
+ * of drawing alone, which no number of a run and no path of a dot knows of.
+ */
+export interface WorkMark {
+  /** The colour of its tile (AI factory) or of its dot (Basic), in place of its kind's or its connector's. */
+  color: Color
+  /**
+   * Id of a glyph (src/glyphs) printed on its tile in AI factory, in place of its kind's. Absent: the kind's
+   * glyph, which says what the work is.
+   */
+  glyph?: string
+  /** The form of its tile in AI factory. Absent: the rounded tile every piece of work has. */
+  form?: MarkForm
+}
+
+/** The forms a mark may give its tile (`WorkMark.form`): told apart from the rounded tile and from each other at a tile's smallest size. */
+export type MarkForm = 'dot' | 'diamond' | 'triangle'
+
+export type NodeRole = 'auto' | 'source' | 'process' | 'sink'
+export type NodeRouting = 'random' | 'all' | 'roundRobin'
+
+/** Data-flow behaviour of a node. Stored as a partial; see `resolveNodeSim`. */
+export interface NodeSim {
+  /** auto: a node with no inbound flow edges is a source, one with no outbound flow edges is a sink. */
+  role: NodeRole
+  /** Packets per second emitted while acting as a source. */
+  rate: number
+  /** Seconds a packet dwells in the node before moving on. */
+  delay: number
+  /** How outgoing edges are chosen: one at random (weighted), all of them, or one after another. */
+  routing: NodeRouting
+}
+
+export interface NodeItem {
+  id: ID
+  layerId: ID
+  kind: ShapeKind
+  label: string
+  /** Centre of the footprint on the layer plane. */
+  position: Vec2
+  /** Extra elevation of the node's base above its layer plane (usually 0). */
+  lift: number
+  size: Size3
+  /**
+   * Degrees about the vertical axis, clockwise when viewed from above (same sense as rotation in 2D design tools).
+   * three.js: `mesh.rotation.y = -degToRad(rotation)`; SVG: `rotate(+rotation)`.
+   */
+  rotation: number
+  style: NodeStyle
+  /** Id of the architecture concept preset this node was created from (informational). */
+  concept?: string
+  sim?: Partial<NodeSim>
+  /** Data URL of the picture for kind 'image'. */
+  imageSrc?: string
+  /**
+   * Id of the file this shape shows (see `ArchDocument.files`). For kind 'image': a picture is shown as the shape's
+   * picture, any other file as a file shape. For kind 'art': a stored 3D model, which stands.
+   */
+  file?: ID
+  locked?: boolean
+  /** Id of the sub-diagram this shape "explodes" into (see `ArchDocument.diagrams`). Several shapes may share one. */
+  explodesTo?: ID
+  /**
+   * For the "Diagram" shape: the place of the diagram it links to, a path relative to the workspace's folder
+   * (`payments.arch3d.json`). Read through `placeOfLink` (model/linkedDiagram.ts). Never stored empty.
+   */
+  linkedDiagram?: string
+  /** For kind 'art': the id of a built-in artwork, "<theme>/<concept id>" (see src/art/registry.ts). */
+  art?: string
+  /** For kind 'art': the shape's own artwork as SVG text in the artwork format; takes precedence over `art`. */
+  artSvg?: string
+  /**
+   * For kind 'art': the shape's body written as parts (boxes, cylinders, rods and the like: src/solid/parts.ts), a
+   * solid that stands on the shape's base. A shape holds parts or artwork, never both.
+   */
+  parts?: ShapeParts
+  /** What the shape does in an AI factory run, where it differs from its concept's defaults (`resolveNodeFactory`). */
+  factory?: Partial<NodeFactory>
+  /** Id of the explanation this shape shows (see `ArchDocument.explanations`). Several items may share one. */
+  explainedBy?: ID
+  /**
+   * The mark of what leaves this shape in a run: the work (AI factory) or the data (Basic) that leaves it is
+   * drawn this way through every later shape, unless it left a marked shape before: the first mark stays.
+   * Absent: it is drawn as it comes. Never stored empty.
+   */
+  mark?: WorkMark
+  /** A person's word on where a run starts. true: a start point. false: not one, whatever the drawing reads as. Absent: as the drawing reads. */
+  startPoint?: boolean
+  /** The same word on where a run ends. */
+  endPoint?: boolean
+  /** The phase this shape comes in with (model/phases.ts). Absent: it is there from the first. Never the first phase's id. */
+  phase?: ID
+  /** The phase this shape is gone from: not there as of it nor after. Absent: it stays. */
+  until?: ID
+}
+
+export type AnchorSide = 'auto' | 'n' | 's' | 'e' | 'w' | 'up' | 'down'
+
+export interface EdgeEnd {
+  nodeId: ID
+  /** Which side of the node the connector attaches to. `'auto'` picks the best side for the route. */
+  side: AnchorSide
+  /**
+   * Where along the side the connector attaches, from -1 to 1 (see `sideAnchor` in geometry/outline.ts): 0 is
+   * the middle; on the north and south sides -1 is the west end and 1 the east end; on the east and west sides
+   * -1 is the north end and 1 the south end, all in the shape's own frame (they turn with it).
+   * Absent = the middle, or a lane of its own when several connectors share the side (the router spreads them).
+   * Only read when `side` is n, s, e or w; the store drops it otherwise.
+   */
+  offset?: number
+  /**
+   * The shape, in the diagram this end's shape opens, that the connector goes in at (on `target`) or comes out
+   * of (on `source`). Absent: the app chooses the way in, and work leaves when the inside is done. One level deep.
+   */
+  inside?: ID
+  /**
+   * Where on the outline of the shape `inside` names the connector is drawn to meet it, when a person put it
+   * there. Absent: the app chooses the place. Only read beside `inside`, and it leaves with it.
+   */
+  insideAt?: InsidePlace
+}
+
+/** A place on a shape's outline, as an end of a connector has one: a side and where along it, from -1 to 1 (`EdgeEnd.offset`). */
+export interface InsidePlace {
+  side: 'n' | 's' | 'e' | 'w'
+  offset: number
+}
+
+export type EdgeRouting = 'straight' | 'orthogonal' | 'curved'
+export type DashStyle = 'solid' | 'dashed' | 'dotted'
+/** What an end of a connector wears. A bar is a short line across the end, lying against the shape. */
+export type ArrowHead = 'none' | 'arrow' | 'dot' | 'bar'
+
+export interface EdgeStyle {
+  /** `'auto'` = readable ink for the current background. */
+  color: AutoColor
+  /** Line width in world units. */
+  width: number
+  dash: DashStyle
+  arrowStart: ArrowHead
+  arrowEnd: ArrowHead
+  /** 0..1 */
+  opacity: number
+}
+
+/** Data-flow behaviour of an edge. Stored as a partial; see `resolveEdgeFlow`. */
+export interface EdgeFlow {
+  /** Whether packets may travel along this edge. */
+  enabled: boolean
+  /** World units per second. */
+  speed: number
+  /** Relative likelihood of being chosen by 'random' routing at the source node. */
+  weight: number
+  /** Packet colour. `'auto'` = the edge's own colour. */
+  color: AutoColor
+  /** Packet radius in world units. */
+  size: number
+}
+
+export interface EdgeItem {
+  id: ID
+  source: EdgeEnd
+  target: EdgeEnd
+  routing: EdgeRouting
+  label: string
+  /** Where the label stands along the route, from 0 (its start) to 1 (its end). Absent: where the router puts it. */
+  labelAlong?: number
+  /** What a loop says of itself (./loopLogic.ts). Only on a connector from a shape to itself. Absent: it says nothing. */
+  logic?: LoopLogic
+  style: EdgeStyle
+  flow?: Partial<EdgeFlow>
+  /** Optional manual bend points on the layer plane, visited in order between source and target. */
+  waypoints?: Vec2[]
+  /** What the connector is in an AI factory run, where it differs from the defaults (`resolveEdgeFactory`). */
+  factory?: Partial<EdgeFactory>
+  /** Id of the explanation this connector shows (see `ArchDocument.explanations`). Several items may share one. */
+  explainedBy?: ID
+  /** The phase this connector comes in with (model/phases.ts). Absent: it is there from the first. Never the first phase's id. */
+  phase?: ID
+  /** The phase this connector is gone from: not there as of it nor after. Absent: it stays. */
+  until?: ID
+}
+
+export interface Layer {
+  id: ID
+  name: string
+  visible: boolean
+  locked: boolean
+  /** Tint used for the layer's sheet and its chip in the layers panel. */
+  color: Color
+  /**
+   * How solid the layer's sheet is in the 3D view, from 0 (see-through: the glass sheet, and what a layer with
+   * no number has) to 1 (solid: a floor that hides what lies under it). Never stored as 0.
+   */
+  solid?: number
+  /**
+   * The layer's sheet is outline only in the 3D view: no surface at all, its outer edge a striped line, its name
+   * tag as it is (the far left of the pane's slider, one notch left of see-through). Never stored false, and
+   * never beside a number: a sheet that is outline only keeps no `solid`.
+   */
+  outlineOnly?: true
+}
+
+export type LabelMode = 'flat' | 'billboard'
+
+export interface SimSettings {
+  /** Global time multiplier for the data-flow simulation. */
+  speed: number
+  /** Safety cap on simultaneously travelling packets. */
+  maxPackets: number
+  /** Seed for the simulation's random number generator (same seed → same run). */
+  seed: number
+  /** Show per-node processed counters while the simulation runs. */
+  showCounters: boolean
+}
+
+export interface DocSettings {
+  /** Scene background colour (belongs to the document, like a slide background). */
+  background: Color
+  /** The least vertical distance between consecutive layers (more over a tall shape). 0 collapses the stack into one flat sheet. */
+  layerSpacing: number
+  showLayerPlanes: boolean
+  showGrid: boolean
+  /** Shapes cast soft shadows onto the sheets and each other in the 3D view. Off unless the user turns it on. */
+  showShadows: boolean
+  /** Grid cell size, also the snapping increment. */
+  gridSize: number
+  snapToGrid: boolean
+  /** flat: labels lie on the top face; billboard: labels float above the node and face the camera. */
+  labelMode: LabelMode
+  /**
+   * The shape theme: which set of artwork concept shapes are drawn with ('classic' = the basic shapes).
+   * See src/art/registry.ts and model/themes.ts. Switching it re-skins the diagram without changing it.
+   */
+  shapeTheme: string
+  /** The share of its opacity the rest keeps while a step is lit (src/factory/dim.ts). Absent: reckoned from the background. */
+  dimLevel?: number
+  sim: SimSettings
+}
+
+/** A font a shape's words may be set in, beside the usual one. */
+export type ShapeFont = 'mono'
+
+/** A way an icon may be drawn, beside as its picture was made: in the shape's fill and one ink, or as an outline. */
+export type IconMode = 'mono' | 'outline'
+
+export type Projection = 'perspective' | 'orthographic'
+
+export interface CameraPose {
+  position: [number, number, number]
+  target: [number, number, number]
+  projection: Projection
+  /** Orthographic zoom factor (ignored for perspective). */
+  zoom: number
+}
+
+export interface SavedView {
+  id: ID
+  name: string
+  pose: CameraPose
+  /** The diagram opens with this view. On one saved view of a diagram at the most (model/startView.ts). */
+  start?: true
+}
+
+/** The content of one diagram: its layers, shapes, connectors and saved views. */
+export interface DiagramContent {
+  /** Ordered bottom → top. */
+  layers: Layer[]
+  /** The ground layer: it sits at elevation 0 while no layer below it needs more space. Layers below it get negative elevations. */
+  groundLayerId: ID
+  nodes: Record<ID, NodeItem>
+  edges: Record<ID, EdgeItem>
+  views: SavedView[]
+}
+
+/** A diagram that one or more shapes "explode" into: a full diagram of its own, with its own layers. */
+export interface SubDiagram extends DiagramContent {
+  id: ID
+  name: string
+}
+
+/** One level of the trail back to the root while a sub-diagram is open: the diagram that was left to get here. */
+export interface DiagramFrame extends DiagramContent {
+  /** Which diagram this content belongs to: a sub-diagram id, or null for the root. */
+  diagramId: ID | null
+  /** The shape in this diagram that was exploded to go one level deeper. */
+  viaNodeId: ID
+}
+
+/** A run of words of an explanation: its marks and, at the most, one address (http, https or mailto: `linkOf`). */
+export interface ExplanationRun {
+  text: string
+  strong?: true
+  em?: true
+  code?: true
+  link?: string
+}
+
+/**
+ * One block of an explanation: a paragraph, a heading, a list of items, or a picture. Data, never markup. A
+ * picture is embedded (`pictureOf` of model/explanationRead.ts) and says what it shows; one with no `src` is a
+ * picture that is not there, kept in its place.
+ */
+export type ExplanationBlock =
+  | { block: 'text'; runs: ExplanationRun[] }
+  | { block: 'heading'; runs: ExplanationRun[] }
+  | { block: 'list'; ordered: boolean; items: ExplanationRun[][] }
+  | { block: 'picture'; src?: string; alt: string }
+
+/**
+ * A person's own words about one or more items, shown where an item that names it is pointed at
+ * (model/explanation.ts). A thing of the document: written once, shown by many, changed once.
+ */
+export interface Explanation {
+  id: ID
+  blocks: ExplanationBlock[]
+}
+
+/**
+ * One phase of a drawing's plan ("Today", "Pilot", "Scale"): model/phases.ts says what is there as of it. A
+ * shape and a connector of any diagram name it by its id (`phase`, `until`).
+ */
+export interface Phase {
+  id: ID
+  /** 1 to 40 characters; no two phases of a drawing have the same name, letter case aside. */
+  name: string
+  /** One sentence on what the phase is. At most 200 characters. */
+  about?: string
+  /** What is different in the numbers from this phase on. Each holds for the whole run: none has a `from` or an `until`. At most 40. */
+  changes?: ScenarioChange[]
+}
+
+/**
+ * A document: one root diagram plus the sub-diagrams its shapes explode into.
+ *
+ * The top-level `layers / groundLayerId / nodes / edges / views` are ALWAYS the diagram that is open on the
+ * stage. Normally that is the root. While a sub-diagram is open (`openDiagramId` set), they hold that
+ * sub-diagram's live content, `trail` holds the diagrams underneath it (root first), and the open diagram's own
+ * entry in `diagrams` is out of date until it is closed. Everything that draws or edits "the diagram" therefore
+ * needs no special case. Files are always written in the root-open form (`flattenToRoot` in model/diagrams.ts).
+ */
+export interface ArchDocument extends DiagramContent {
+  format: 'arch3d'
+  version: 1
+  id: ID
+  name: string
+  settings: DocSettings
+  /** Diagrams that shapes explode into, by id. Absent or empty when there are none. */
+  diagrams?: Record<ID, SubDiagram>
+  /**
+   * The files this document uses, by id (src/files/table.ts): named from a shape by `NodeItem.file`. An entry's
+   * bytes lie in the workspace's store under its hash, or inside the entry. Absent when there are none.
+   */
+  files?: Record<ID, DocFile>
+  /** The sub-diagram that is open on the stage; absent or null at the root. */
+  openDiagramId?: ID | null
+  /** The diagrams underneath the open sub-diagram, the root first. Absent or empty at the root. */
+  trail?: DiagramFrame[]
+  /** The AI factory part of the document: scenarios, kinds of work, office hours, kept runs. See `factoryOf`. */
+  factory?: FactoryDoc
+  /**
+   * The drawing's phases in order, the first being today's (model/phases.ts). Absent or empty: the drawing has
+   * no phases and everything is there. At most 12.
+   */
+  phases?: Phase[]
+  /**
+   * The explanations that shapes and connectors show, by id (`explainedBy`), in any diagram of the document.
+   * Absent when there are none: an explanation lives as long as an item shows it (model/explanation.ts).
+   */
+  explanations?: Record<ID, Explanation>
+  /** The decisions recorded on this drawing (model/decisions.ts). Absent while no number was ever given. */
+  decisions?: DecisionTable
+  /** What a person typed for the design document's first page (model/cover.ts). Absent while nothing was typed. */
+  cover?: Cover
+}
+
+/** Deep-partial style patches accepted by update actions. */
+export type NodePatch = Partial<Omit<NodeItem, 'id' | 'style' | 'size' | 'position' | 'sim' | 'factory'>> & {
+  style?: Partial<NodeStyle>
+  size?: Partial<Size3>
+  position?: Partial<Vec2>
+  sim?: Partial<NodeSim>
+  /** Merged field by field; `outcomes` and `facts`, when given, replace the whole map. A field set to undefined goes back to the default. */
+  factory?: Partial<NodeFactory>
+}
+
+export type EdgePatch = Partial<Omit<EdgeItem, 'id' | 'style' | 'flow' | 'source' | 'target' | 'factory'>> & {
+  style?: Partial<EdgeStyle>
+  flow?: Partial<EdgeFlow>
+  source?: Partial<EdgeEnd>
+  target?: Partial<EdgeEnd>
+  /** Merged field by field. A field set to undefined goes back to the default. */
+  factory?: Partial<EdgeFactory>
+}
+
+export type LayerPatch = Partial<Omit<Layer, 'id'>>
+
+export interface Selection {
+  nodeIds: ID[]
+  edgeIds: ID[]
+}
+
+/* ------------------------------------------------------------- AI factory */
+
+/** Scenario time in seconds. A run starts at 0; the scenario's clock says which day and hour that is. */
+export type Seconds = number
+
+/** Id of a kind of work: a built-in one (`WORK_KINDS` in model/factory.ts) or one of the document's own. */
+export type WorkKindId = string
+
+/** A kind of thing that travels through a factory: a request, a task, a pull request, a model call. */
+export interface WorkKind {
+  id: WorkKindId
+  /** Singular and lower case, as it reads in a sentence: "pull request". */
+  name: string
+  color: Color
+  /** Id of a glyph (src/glyphs) drawn on the item. */
+  glyph: string
+}
+
+/** What a shape does when work reaches it. */
+export type StationRole =
+  | 'source' // work starts here: a trigger, a person asking, a stream of events
+  | 'work' // something is done to the work here: an agent, a step, a person, a model, a tool, a store
+  | 'wait' // work is held here until whatever comes next can take it: a queue, an inbox, a timer
+  | 'none' // takes no part in a run: a zone, a note, a title
+
+/** Who or what does the work at a shape. */
+export type Doer = 'agent' | 'code' | 'person' | 'system'
+
+/**
+ * What a shape knows for a run. Stored as a partial on the shape; `resolveNodeFactory` (model/factory.ts) fills
+ * in the rest from the shape's concept. Times are in seconds, money in dollars, shares from 0 to 1.
+ */
+export interface NodeFactory {
+  role: StationRole
+  by: Doer
+  /** How many pieces of work it handles at once: agents running, people, runners, machines, calls. 0 = no limit. */
+  workers: number
+  /** Typical time one piece of work takes here. */
+  takes: Seconds
+  /** How much that time varies: 0 always the same, 0.5 some, 1 a long tail. A source: 0 like a clock, 1 at random. */
+  varies: number
+  /**
+   * When it works: all the time, only in the document's office hours, or not at all. 'closed' is how a fault,
+   * a person who is away and a kill switch are written: as a change with a `from` and an `until`. A closed
+   * shape starts no visit; a visit under way goes on to its end; work waits at its door.
+   * (Was 'never' for a few hours of 23 November: the validator reads 'never' as 'closed'.)
+   */
+  hours: 'always' | 'office' | 'closed'
+  /** Most pieces of work that may wait here; one more is turned away. 0 = no limit. */
+  holds: number
+  /** Longest a piece of work waits here before it leaves as timed out. 0 = for ever. Where work is gathered: how long it gathers. */
+  patience: Seconds
+  /** Gathers this many pieces of work and passes them on as one. 0 = each on its own. */
+  gathers: number
+  /** Waits for every part of a split piece of work and passes on one. */
+  joins: boolean
+  /** The ways a visit can end, each with the share of visits that end that way. The first is the main one. Empty = always "done". */
+  outcomes: Record<string, number>
+  /** When several connectors lead on for the same outcome: one of them takes the work, or each gets a copy. */
+  sends: 'one' | 'all'
+  /** Times one piece of work may come here before it leaves as given up. 0 = no limit. */
+  laps: number
+  /** The kind of work that leaves here: what a source sends, what work becomes here. '' = it leaves as it came. */
+  makes: WorkKindId | ''
+  /** A source: typical time between two arrivals. 0 = it sends only when a scenario or a person asks. */
+  every: Seconds
+  /** Money one visit costs. */
+  cost: number
+  /** Money an hour of work here costs: a machine, a person's time. */
+  costPerHour: number
+  /** Tokens one visit uses. */
+  tokens: number
+  /** Share of visits that crash. */
+  fails: number
+  /** After a crash the visit carries on where it was (true) or starts again (false). */
+  resumes: boolean
+  /** Share of visits here that leave the work flawed without anyone knowing: a change that looks right and is wrong. */
+  flaws: number
+  /** Chance that flawed work is caught here. The visit then ends with this shape's first outcome that is bad or a warning. */
+  catches: number
+  /** Most money the zone this shape stands in may spend in a run (the whole diagram when it stands in none). 0 = no limit. */
+  budget: number
+  /** What is said about the shape but neither drawn nor simulated: its model, its owner, whether it is built yet. */
+  facts: Record<string, string>
+}
+
+/** What a connector is in a run. */
+export type LinkRole =
+  | 'flow' // a hand-off: the work travels on along it
+  | 'call' // a request and its answer: something goes out along it and the answer comes back, the work stays where it is
+  | 'uses' // while it works, the shape at the start holds one unit of the shape at the end: a computer, a licence
+  | 'link' // a relationship only (runs on, instance of, governs, inspects): nothing travels
+
+/** What a connector knows for a run. Stored as a partial; see `resolveEdgeFactory`. */
+export interface EdgeFactory {
+  role: LinkRole
+  /** The kind of work that travels here. '' = a hand-off keeps the kind it has; a call has the usual kind for what is called. */
+  carries: WorkKindId | ''
+  /** A hand-off: the outcome that sends work this way. '' = any outcome that is not bad and that no other connector of the shape asks for. */
+  on: string
+  /** Hand-offs for the same outcome: how often this one is taken beside the others. A call: the share of visits that make it. */
+  share: number
+  /** A call: how many times one visit makes it. */
+  times: number
+  /** A call: the caller lets go of its worker and of what it uses while it waits for the answer. */
+  parks: boolean
+  /** A hand-off: taken only by work of this kind. '' = by work of any kind. */
+  only: WorkKindId | ''
+}
+
+/** A shape of a diagram of the document. `diagram` absent = the main diagram (ids are unique within one diagram only). */
+export interface NodeRef {
+  node: ID
+  diagram?: ID
+}
+
+export interface EdgeRef {
+  edge: ID
+  diagram?: ID
+}
+
+/** Work a scenario sends on purpose. */
+export interface ScenarioStart {
+  /** The shape it enters at: a source, or any shape, where it arrives as if it had been handed over. */
+  at: NodeRef
+  /** Seconds after the start of the run. */
+  when: Seconds
+  /** How many arrive together (default 1). */
+  count?: number
+  /** Sent as this kind instead of what the shape makes. */
+  kind?: WorkKindId
+  /**
+   * What this piece of work is called: "Acme, March close". The name tag, the lists and the traces say it.
+   * With a `count` above 1 it names the first of them only; the others are named by their kind and number.
+   */
+  label?: string
+}
+
+/** One connector travelled in a step. */
+export interface StepHop extends EdgeRef {
+  /** Against the arrow. Never needed for a call: its answer comes back by itself. */
+  back?: boolean
+  /** What the work is called on this hop when its kind's name is not enough: "tax form". */
+  label?: string
+}
+
+/** One step of a told scenario: what moves, and what to say. */
+export interface ScenarioStep {
+  id: ID
+  /** The connectors travelled, all at once: one for a plain hop, several for a split. Empty = a caption with nothing moving. */
+  hops: StepHop[]
+  /** The caption. */
+  say: string
+  /** A short name for lists ("CI goes red"). Lists use the first words of `say` when it is absent. */
+  title?: string
+  /** What the caption points at when nothing moves. */
+  at?: NodeRef
+  /** For the presenter. Never on the stage. */
+  notes?: string
+  /**
+   * Shapes that come onto the stage with this step. When any step of a scenario has this, a shape named by a
+   * step is on the stage only from that step on; shapes no step names are on the stage throughout.
+   */
+  shows?: NodeRef[]
+  /** The camera a person chose for the step: the whole diagram, or a pose as a saved view keeps one. Read and kept; nothing in the first wave writes it. */
+  shot?: 'whole' | SavedView['pose']
+}
+
+/** Something that is different from the drawing in a scenario: a what-if, or a fault for a while. */
+export interface ScenarioChange {
+  /** One shape, one connector, or every shape of a concept. */
+  target: NodeRef | EdgeRef | { concept: string }
+  /** The properties that are different: of `NodeFactory` for shapes, of `EdgeFactory` for a connector. */
+  set: Partial<NodeFactory> | Partial<EdgeFactory>
+  /** In force from this moment (default: the start) until this one (default: the end). */
+  from?: Seconds
+  until?: Seconds
+  /** Why, in words: shown where changes are listed and on the timeline. */
+  say?: string
+}
+
+export type MeasureId =
+  | 'done' | 'failed' | 'dropped' | 'open'
+  | 'leadTime' | 'leadTimeSlow'
+  | 'waiting' | 'line' | 'busy'
+  | 'cost' | 'costPerDone' | 'tokens'
+  | 'peopleTime' | 'touches' | 'laps'
+  | 'longestWait' // the longest single wait, at a shape or anywhere
+  | 'doneShare'   // the share of what started that was done
+  | 'escaped'     // flawed work that ended as done
+
+/** Something that should be true at the end of a run. */
+export interface ScenarioCheck {
+  measure: MeasureId
+  /** At one shape; the whole run when absent. */
+  at?: NodeRef
+  is: 'under' | 'over'
+  value: number
+  /** In words: "nobody waits for review longer than a day". */
+  say?: string
+}
+
+export interface ScenarioClock {
+  /** The day of the week the run starts on, 0 = Monday … 6 = Sunday, and the hour of that day, 0 to 24. */
+  day: number
+  hour: number
+  /** How long the run lasts. 0 = until the work that was started has ended (a stream: one working day of 8 hours). */
+  lasts: Seconds
+  seed: number
+}
+
+/**
+ * A named set of changes to try on a scenario: "A second reviewer". The Simulate view makes and lists them; one
+ * of them at a time is on the stage.
+ */
+export interface WhatIf {
+  id: ID
+  name: string
+  /** One sentence, when the name is not enough. */
+  about?: string
+  /**
+   * The thing to try that made it: the id of an entry of the Bottleneck view's playbook ("allHours"). It stays
+   * when a number of the what-if is changed afterwards, so the what-if stays under that entry. Absent: none did.
+   */
+  play?: string
+  /** Who made it, when that was an agent, through the server. Absent: a person did, in the app. */
+  by?: 'agent'
+  /** Each holds for the whole run: `from` and `until` are not read here. */
+  changes: ScenarioChange[]
+}
+
+/** A situation to run the factory in. */
+export interface Scenario {
+  id: ID
+  name: string
+  /** One or two sentences: what it shows and why it matters. */
+  about: string
+  /** 'one': only what `starts` sends travels. 'stream': the sources also send work for as long as the run lasts. */
+  load: 'one' | 'stream'
+  /** Work sent on purpose. Empty with load 'one' = one piece of work from the first source, at the start. */
+  starts: ScenarioStart[]
+  /** The told path. Empty = the work finds its own way by the rules of the shapes. */
+  steps: ScenarioStep[]
+  changes: ScenarioChange[]
+  expects: ScenarioCheck[]
+  clock: ScenarioClock
+  /**
+   * Named sets of changes to try, beside the scenario's own `changes`. Optional, as built: absent means none.
+   * At most 24, each of at most 40 changes.
+   */
+  whatIfs?: WhatIf[]
+}
+
+/** Where the time of a piece of work went. The parts add up to its lead time. */
+export interface TimeSplit {
+  /** An agent, code or a system was working on it. */
+  working: Seconds
+  /** A person was working on it. */
+  withPeople: Seconds
+  /** It waited for a person who was there: in line where people work, in a waiting place they serve, held for their answer. */
+  forPeople: Seconds
+  /** It waited for a shape that was outside its hours or closed. */
+  closed: Seconds
+  /** It waited in line anywhere else. */
+  inLine: Seconds
+  /** It was held for a machine. */
+  forMachines: Seconds
+  /** It was held on purpose: a timer, a batch gathering, parts still to come, a budget, after a crash. */
+  held: Seconds
+}
+
+/** What a run came to, for the whole factory. */
+export interface RunTotals {
+  /** Pieces of work that entered, and how they ended. `open`: still in the factory when the run stopped. */
+  started: number
+  done: number
+  failed: number
+  dropped: number
+  open: number
+  /** From entering to done, for the work that was done: typical (half took less) and slow (19 in 20 took less). Null when none was. */
+  leadTime: { typical: Seconds; slow: Seconds } | null
+  /** The average over the work that was done. Replaces `{ working, inLine, onPeople, onMachines }`. */
+  time: TimeSplit
+  /** Flawed pieces of work that ended as done. */
+  escaped: number
+  cost: number
+  tokens: number
+  /** Null when nothing was done: say so, never show a made-up number. */
+  costPerDone: number | null
+  /** Time people spent working, and how many visits to people there were. */
+  peopleTime: Seconds
+  touches: number
+  /** Visits after the first of the same work to the same shape: rework. */
+  laps: number
+  /** The shape work waited at for longest in total (a `StationId`), or null when nothing waited. */
+  bottleneck: string | null
+}
+
+/** What a run came to at one shape. */
+export interface StationTotals {
+  arrived: number
+  finished: number
+  /** How visits ended here, by outcome. */
+  outcomes: Record<string, number>
+  /** Waiting here: added up, the longest single wait, and the longest the line got. */
+  waited: Seconds
+  longestWait: Seconds
+  longestLine: number
+  /** Time spent working here, added up over its workers. */
+  worked: Seconds
+  /** Share of its capacity in use while it was open. Null when it has no limit. */
+  busy: number | null
+  cost: number
+  tokens: number
+  /** The part of `waited` that fell outside the hours of the shape, or of whoever serves it. */
+  waitedClosed: Seconds
+  /** Time work was held here on purpose: a timer, a batch gathering, parts still to come. */
+  held: Seconds
+  /** Flawed work that was caught here. */
+  caught: number
+}
+
+/** A run that was kept to compare with: what it came to, not how it went. */
+export interface RunSummary {
+  id: ID
+  name: string
+  scenarioId: ID
+  scenarioName: string
+  /** ISO date and time it was kept. */
+  keptAt: string
+  seed: number
+  /** True when the scenario's changes were left out. */
+  asDrawn: boolean
+  /** Fingerprint of the factory and scenario it ran on: says whether the same run can be worked out again. */
+  basis: string
+  totals: RunTotals
+  /** By `StationId`. */
+  stations: Record<string, StationTotals>
+  checks: Array<{ say: string; value: number | null; passed: boolean | null }>
+  /** 2: with `TimeSplit`. A summary without the field is version 1 (3.4). */
+  version: 2
+  part: 'lead' | 'load'
+  whatIf?: { id: ID; name: string }
+}
+
+/** The AI factory part of a document. Absent in documents that have never used it; see `factoryOf`. */
+export interface FactoryDoc {
+  scenarios: Scenario[]
+  /** The movies of the document, in the order they were made (model/movie.ts). Absent: none. At most 50. */
+  movies?: Movie[]
+  /** The document's own kinds of work, beside the built-in ones. */
+  kinds: WorkKind[]
+  /** When shapes whose hours are 'office' work: from and to in hours of the day, and whether weekends count. */
+  office: { from: number; to: number; weekends: boolean }
+  /** Runs kept to compare with, oldest first. At most 20. */
+  kept: RunSummary[]
+  /**
+   * True for a drawing that is not meant to run as a factory (an architecture drawing): the findings about
+   * running it rest and no load is worked out (src/factory/picture.ts). Absent in every other document; written
+   * only when true.
+   */
+  picture?: true
+  /**
+   * What a change takes and costs TODAY and how many are done a day, as the client gave them or as a kept run
+   * says (model/today.ts): the left column of the business case. Absent while nothing was given.
+   */
+  today?: Today
+}
+
+/* ----------------------------------------------- AI factory: the record of a run */
+
+// Not saved in the document: worked out by the engine (src/factory/engine). A run can be written to a file of
+// its own (`.arch3d-run.json`) and laid over the same drawing later.
+
+/**
+ * A shape as a run knows it: its id; for a shape in the diagram inside another shape, the ids of the shapes
+ * that were opened to reach it, then its own, joined by '/' ("n12/n3"). '/' cannot occur in an id.
+ */
+export type StationId = string
+/** A connector, named the same way. */
+export type LinkId = string
+
+/** One thing that travelled: a piece of work, a copy of it, or a call. */
+export interface RunItem {
+  id: number
+  /** The piece of work it belongs to: the id of the item that entered the factory. */
+  case: number
+  /** The item it was copied from in a split, or the item whose visit made this call. Null for the item that entered. */
+  parent: number | null
+  /** True for a call: it goes out and its answer comes back. */
+  call: boolean
+  /** What it was, and from when. The first entry is what it started as. */
+  kinds: Array<[Seconds, WorkKindId]>
+  born: Seconds
+  /** Null while it is still in the factory. */
+  ended: Seconds | null
+  /** How it ended. 'merged': it became part of `into` (a batch, a join). 'open': the run stopped first. */
+  fate: 'done' | 'dropped' | 'failed' | 'merged' | 'open'
+  into: number | null
+  /** How its last visit ended. */
+  outcome: string
+  /** How many pieces of work it stands for: more than 1 for a batch. */
+  count: number
+  /** Its name in a told scenario ("tax form"). */
+  label?: string
+  cost: number
+  tokens: number
+  /** True while the work is flawed and nobody knows. */
+  flawed?: boolean
+}
+
+/** A stretch of time an item spent somewhere. */
+export interface RunSpan {
+  id: number
+  item: number
+  case: number
+  /** move: along a connector. wait: in line at a shape. work: being worked on. hold: paused inside a visit. */
+  kind: 'move' | 'wait' | 'work' | 'hold'
+  /** The connector for a move, the shape otherwise. */
+  at: StationId | LinkId
+  start: Seconds
+  end: Seconds
+  /** A move against the connector's arrow: an answer on its way back. */
+  back?: boolean
+  /** On a work span: how the visit ended. On a wait: why it ended early ('timedOut', 'turnedAway'). */
+  outcome?: string
+  /** Which visit of this item to this shape: 1 the first. */
+  lap?: number
+  /**
+   * Why it was held: for an answer, a machine, opening hours, the other parts, the rest of a batch, the budget,
+   * after a crash, or by a timer: the time a waiting place holds work on purpose is a hold, not a wait.
+   */
+  reason?: 'answer' | 'machine' | 'hours' | 'parts' | 'batch' | 'budget' | 'crash' | 'timer'
+  /** On a work span: who did it. */
+  by?: Doer
+  cost?: number
+  tokens?: number
+  /** In a told scenario: the step that made it happen. */
+  step?: ID
+  /** A unit in use (a work span at the shape that lends it): the `uses` connector it is held through. */
+  via?: LinkId
+}
+
+/** A moment worth pointing at that is not the end of a span. */
+export interface RunMark {
+  time: Seconds
+  kind: 'change' | 'budget' | 'crash' | 'problem'
+  at?: StationId | LinkId
+  item?: number
+  /** In words: "Reviewers: 2 people, now 6", "The Acme tenant has spent 80% of its budget". */
+  say: string
+}
+
+/**
+ * What a recorded run says of itself and the record has no other field for (docs/traces.md): where it was read
+ * from and when it began, how much of the file has a place on the drawing, each name of the trace with its
+ * shape, and where the trace went with no connector to carry it. Written by the reader of trace files
+ * (src/factory/traces) into a run whose `source` is 'recorded', and into no other.
+ */
+export interface RecordedFacts {
+  /** ISO, UTC: the instant of the record's 0. Null: a run file saved without it. */
+  startedAt: string | null
+  /** The kind of file it was read from: OpenTelemetry's traces as JSON, or AWS X-Ray's BatchGetTraces. */
+  from: 'otlp' | 'xray'
+  /** The file's base name, never a path. */
+  file: string
+  /** The file says of itself that no system wrote it. */
+  madeUp?: true
+  /** The runs and the spans of the file that the record is of, how many of those spans are placed, and on how many shapes. */
+  traces: number
+  spans: number
+  placed: number
+  shapes: number
+  /** `other`: counts that came as a total alone. */
+  tokens: { in: number; out: number; other: number }
+  /** One row a name of the trace: its spans, its shape (null: none) and the rule that placed it. `why`: the reason it has no shape, where there is one. */
+  names: Array<{ what: 'agent' | 'tool' | 'model' | 'step'; name: string; spans: number; shape: StationId | null; how: string; why?: string }>
+  /** Where the trace went from one shape to another and no connector carries it: none is drawn, one that carries work runs the other way, or one is drawn that carries no work. */
+  noConnector: Array<{ from: StationId; to: StationId; times: number; as: 'hand-off' | 'call'; drawn: 'none' | 'other-way' | 'no-work' }>
+  /** What no span of the file says: the record's numbers for it are 0, and nobody may say them. */
+  unknown: Array<'cost' | 'tokens'>
+  /** What was left out or folded: spans past the limit, names that are in the one row with no shape, calls too deep to be shown. */
+  cut: { spans: number; names: number; deep: number }
+}
+
+export interface FactoryRun {
+  format: 'arch3d-run'
+  version: 1
+  id: ID
+  /** 'simulated': worked out by the engine. 'recorded': read from a real system (kept for later). */
+  source: 'simulated' | 'recorded'
+  /** The scenario as it was run. */
+  scenario: Scenario
+  /** How many of `scenario.starts`, the last ones, a person sent while watching. Absent: none. */
+  sent?: number
+  seed: number
+  asDrawn: boolean
+  basis: string
+  /** The rules it was worked out under (`ENGINE_VERSION`). */
+  engine: number
+  part: 'lead' | 'load'
+  whatIf?: { id: ID; name: string }
+  /** What each shape and connector was called when the run was made, so that a run can be read on a drawing that has changed, and on the server. */
+  names: Record<StationId | LinkId, string>
+  /** How long it went on. */
+  ended: Seconds
+  /** Why it stopped: the work ended, its time was up, nothing could move any more, or it outgrew a limit. */
+  stopped: 'finished' | 'timeUp' | 'stalled' | 'tooBig'
+  /**
+   * How much of it is in the record. 'full': every call is an item with spans of its own. 'light': a run too
+   * large for that, worked out again with each call's time, tokens and cost added to the visit that made it.
+   * Absent in a record made before this field existed: read it as 'full'.
+   */
+  detail?: 'full' | 'light'
+  /** What a recorded run says of itself. Only where `source` is 'recorded'; absent in a record saved before the field existed, and in every simulated run. */
+  recorded?: RecordedFacts
+  /** In order of id, which is the order they came to be. */
+  items: RunItem[]
+  /** In order of start. */
+  spans: RunSpan[]
+  marks: RunMark[]
+  totals: RunTotals
+  stations: Record<StationId, StationTotals>
+  checks: Array<{ check: ScenarioCheck; value: number | null; passed: boolean | null }>
+}

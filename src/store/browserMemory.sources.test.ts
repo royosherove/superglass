@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { fileOf, importsOf, sourcesOf } from '../testing/imports'
+
+/*
+ * Whatever keeps something in the browser goes through the one door (browserMemory.ts). Held by the sources: a
+ * file that named the storage itself would read and write past the door, and a listener that compared a key by
+ * its letters would not hear a key that the door knows by other letters.
+ */
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+/** Every source file under `src` that is no test, with its text. */
+const SOURCES: ReadonlyArray<readonly [file: string, text: string]> = sourcesOf('src').map((file) => [file, readFileSync(resolve(ROOT, file), 'utf8')])
+
+const DOOR = 'src/store/browserMemory.ts'
+/** Persistence passes the door on beside its keys. */
+const PASSES_THE_DOOR_ON = 'src/persistence/storage.ts'
+/** It lays itself over the storage's own functions on purpose, so that a tutorial's tab keeps nothing. */
+const PRACTICE_SESSION = 'src/persistence/practice.ts'
+
+/** The helpers of tests: they lay and read what the page under a test keeps. Nothing of the app reads them. */
+const HELPERS_OF_TESTS: readonly string[] = [
+  'src/persistence/testing/app.ts',
+  'src/store/doorTestkit.ts',
+  'src/store/testkit.ts',
+  'src/ui/agent/testing/picturesPage.ts',
+  'src/ui/docTabs/testkit.ts',
+  'src/ui/factory/added/testing.tsx',
+  'src/ui/factory/addedViewsTesting.ts',
+  'src/ui/patterns/testkit.ts',
+]
+
+const NAMES_THE_STORAGE = /\b(?:local|session)Storage\b/
+const HEARS_THE_STORAGE = /\baddEventListener\(\s*'storage'/
+
+/** Whether a file takes `declaredKey` from the door, or from where persistence passes it on, and calls it. */
+function asksWhoseKey(file: string, text: string): boolean {
+  const takesIt = importsOf(file).some((line) => {
+    const from = fileOf(line.from, file)
+    return line.runs && /\bdeclaredKey\b/.test(line.takes) && (from === DOOR || from === PASSES_THE_DOOR_ON)
+  })
+  return takesIt && /\bdeclaredKey\(/.test(text)
+}
+
+describe('the one door to what the browser remembers, held by the sources', () => {
+  it('no file of src but the door and the practice session names the browser\'s storage, the tests and their helpers apart', () => {
+    const naming = SOURCES.filter(([file, text]) => !HELPERS_OF_TESTS.includes(file) && NAMES_THE_STORAGE.test(text)).map(([file]) => file)
+    expect(naming).toEqual([PRACTICE_SESSION, DOOR])
+  })
+
+  it('every file that hears the storage\'s event asks the door whose key it heard: seven files', () => {
+    const hearing = SOURCES.filter(([, text]) => HEARS_THE_STORAGE.test(text))
+    expect(hearing.map(([file]) => file)).toEqual([
+      'src/persistence/autosave.ts',
+      'src/tutorials/address.ts',
+      'src/ui/agent/store.ts',
+      'src/ui/settings/cardStayChoices.ts',
+      'src/ui/settings/scrollChoices.ts',
+      'src/ui/settings/textSizeChoices.ts',
+      'src/ui/settings/zoneWallChoices.ts',
+    ])
+    expect(hearing.filter(([file, text]) => !asksWhoseKey(file, text)).map(([file]) => file)).toEqual([])
+  })
+
+  it('no file of src but the door asks the declaration for the prefix of a key', () => {
+    expect(SOURCES.filter(([, text]) => /\bbrowserPrefix\b/.test(text)).map(([file]) => file)).toEqual([DOOR])
+  })
+})

@@ -1,0 +1,913 @@
+import { describe, expect, it, vi } from 'vitest'
+import { packArtwork, parseArtwork } from '../../art'
+import { footprintOutline, nodeFootprint, outlineExit, pointInOutline } from '../../geometry/outline'
+import { INK_DARK, INK_LIGHT, mix } from '../../model/colors'
+import { createDocument, createEdge, createLayer, createNode, KINDS } from '../../model/defaults'
+import { contentOf } from '../../model/diagrams'
+import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
+import { renderSvg } from '../svg'
+import { measureText } from '../text'
+import { buildFlatDiagram, connectorBox, DEFAULT_PADDING, isolateLayer, shapeExtent } from './build'
+import { polylineLength } from './connectors'
+import { symbolSilhouette } from './symbols'
+import { artworkDocument, nestedDocument, ROBOT_ART, TEST_THEME, TILE_ART } from './testDiagrams'
+
+// These tests are about the flat model, not about routing: connectors run straight from centre to centre,
+// which is also the hardest case for cutting them back to the shapes' outlines.
+vi.mock('../../geometry/routing', async (original) => {
+  const { edgeAttachY } = await import('../../model/geometry')
+  const routeEdge = (doc: ArchDocument, edge: EdgeItem) => {
+    const a = doc.nodes[edge.source.nodeId]
+    const b = doc.nodes[edge.target.nodeId]
+    if (!a || !b) return null
+    const p0: Vec3 = { x: a.position.x, y: edgeAttachY(doc, a), z: a.position.z }
+    const p1: Vec3 = { x: b.position.x, y: edgeAttachY(doc, b), z: b.position.z }
+    const mid: Vec3 = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2, z: (p0.z + p1.z) / 2 }
+    return { id: edge.id, points: [p0, p1], samples: [p0, p1], length: 1, pointAt: () => mid, tangentAt: () => ({ x: 1, y: 0, z: 0 }), labelAt: mid, sourceSide: 'e', targetSide: 'w' }
+  }
+  const getRoutes = (doc: ArchDocument) => {
+    const routes = new Map()
+    for (const edge of Object.values(doc.edges)) {
+      const route = routeEdge(doc, edge)
+      if (route) routes.set(edge.id, route)
+    }
+    return routes
+  }
+  // The router's own figures stay: the rule of a connector with one end on the page reads its lead from them.
+  return { ...(await original<typeof import('../../geometry/routing')>()), routeEdge, getRoutes }
+})
+
+function docWith(nodes: NodeItem[], edges: EdgeItem[] = [], base = createDocument('Test')): ArchDocument {
+  for (const n of nodes) base.nodes[n.id] = n
+  for (const e of edges) base.edges[e.id] = e
+  return base
+}
+
+function twoLayers() {
+  const doc = createDocument('Layers')
+  const lower = doc.layers[0]
+  const upper = createLayer('Upper', 1, 'l_upper')
+  doc.layers.push(upper)
+  return { doc, lower, upper }
+}
+
+describe('bounds', () => {
+  it('wraps the drawing, its outlines and the padding', () => {
+    const doc = createDocument()
+    docWith([createNode({ id: 'a', layerId: doc.layers[0].id, x: 0, z: 0, label: '', style: { strokeWidth: 2 } })], [], doc)
+    // a 160 x 80 box, half the 2-unit outline on every side, 40 units of padding
+    expect(buildFlatDiagram(doc).bounds).toEqual({ x: -121, y: -81, width: 242, height: 162 })
+    expect(buildFlatDiagram(doc, { padding: 0 }).bounds).toEqual({ x: -81, y: -41, width: 162, height: 82 })
+  })
+
+  it('uses the rotated extent of a turned shape', () => {
+    const doc = createDocument()
+    docWith([createNode({ id: 'a', layerId: doc.layers[0].id, kind: 'box', label: '', rotation: 90, style: { strokeWidth: 0 } })], [], doc)
+    const { bounds } = buildFlatDiagram(doc, { padding: 0 })
+    expect(bounds.width).toBeCloseTo(80, 6)
+    expect(bounds.height).toBeCloseTo(160, 6)
+  })
+
+  it('includes captions below shapes and connector labels', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    docWith([createNode({ id: 'p', layerId: layer, kind: 'person', label: 'A person with a long caption', style: { strokeWidth: 0 } })], [], doc)
+    const { bounds } = buildFlatDiagram(doc, { padding: 0 })
+    expect(bounds.y).toBeCloseTo(-36, 6)
+    expect(bounds.y + bounds.height).toBeGreaterThan(36 + 13) // footprint + at least one line of 13-unit text
+    expect(bounds.width).toBeGreaterThan(64) // the caption is wider than the icon
+  })
+
+  it('is never empty', () => {
+    const { bounds, layers } = buildFlatDiagram(createDocument())
+    expect(layers).toHaveLength(1)
+    expect(bounds.width).toBeGreaterThan(100)
+    expect(bounds.height).toBeGreaterThan(100)
+    const svg = renderSvg(createDocument())
+    expect(svg.width).toBeGreaterThan(0)
+    expect(svg.svg).toContain('<svg')
+  })
+})
+
+describe('layers', () => {
+  it('draws the visible layers, bottom to top, by default', () => {
+    const { doc, lower, upper } = twoLayers()
+    const hidden = createLayer('Hidden', 2, 'l_hidden')
+    hidden.visible = false
+    doc.layers.push(hidden)
+    docWith(
+      [
+        createNode({ id: 'a', layerId: lower.id }),
+        createNode({ id: 'b', layerId: upper.id }),
+        createNode({ id: 'c', layerId: hidden.id }),
+      ],
+      [],
+      doc,
+    )
+    const flat = buildFlatDiagram(doc)
+    expect(flat.layers.map((l) => l.name)).toEqual([lower.name, 'Upper'])
+    expect(flat.layers.map((l) => l.index)).toEqual([0, 1])
+    expect(flat.layers.flatMap((l) => l.shapes.map((s) => s.id))).toEqual(['a', 'b'])
+  })
+
+  it('draws exactly the chosen layers, in stack order, even hidden ones', () => {
+    const { doc, lower, upper } = twoLayers()
+    upper.visible = false
+    docWith([createNode({ id: 'a', layerId: lower.id }), createNode({ id: 'b', layerId: upper.id })], [], doc)
+    expect(buildFlatDiagram(doc, { layerIds: [upper.id, lower.id] }).layers.map((l) => l.id)).toEqual([lower.id, upper.id])
+    expect(buildFlatDiagram(doc, { layerIds: [upper.id] }).layers.flatMap((l) => l.shapes.map((s) => s.id))).toEqual(['b'])
+    expect(buildFlatDiagram(doc, { layerIds: ['nope'] }).layers).toEqual([])
+  })
+
+  it('puts zones under everything else on their layer and keeps document order otherwise', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    docWith(
+      [
+        createNode({ id: 'box1', layerId: layer }),
+        createNode({ id: 'zone1', layerId: layer, kind: 'zone' }),
+        createNode({ id: 'box2', layerId: layer }),
+        createNode({ id: 'zone2', layerId: layer, kind: 'zone' }),
+      ],
+      [],
+      doc,
+    )
+    expect(buildFlatDiagram(doc).layers[0].shapes.map((s) => s.id)).toEqual(['zone1', 'zone2', 'box1', 'box2'])
+  })
+})
+
+describe('colours', () => {
+  function sample(background: string) {
+    const doc = createDocument()
+    doc.settings.background = background
+    const layer = doc.layers[0].id
+    return docWith(
+      [
+        createNode({ id: 'text', layerId: layer, kind: 'text', label: 'Free text', x: -300 }),
+        createNode({ id: 'dark', layerId: layer, label: 'On a dark fill', style: { fill: '#1d1f24' } }),
+        createNode({ id: 'light', layerId: layer, label: 'On a light fill', x: 300, style: { fill: '#ffffff' } }),
+        createNode({ id: 'zone', layerId: layer, kind: 'zone', label: 'Zone', z: 400 }),
+        createNode({ id: 'fixed', layerId: layer, label: 'Fixed', z: 800, style: { textColor: '#ff0000', stroke: '#00ff00' } }),
+      ],
+      [createEdge({ id: 'auto', source: 'text', target: 'light', label: 'label' }), createEdge({ id: 'red', source: 'dark', target: 'zone', style: { color: '#e5383b' } })],
+      doc,
+    )
+  }
+  const byId = (flat: ReturnType<typeof buildFlatDiagram>) => {
+    const shapes = Object.fromEntries(flat.layers.flatMap((l) => l.shapes).map((s) => [s.id, s]))
+    const connectors = Object.fromEntries(flat.layers.flatMap((l) => l.connectors).map((c) => [c.id, c]))
+    return { shapes, connectors }
+  }
+
+  it('resolves auto inks against a dark background', () => {
+    const flat = buildFlatDiagram(sample('#0f2440'))
+    const { shapes, connectors } = byId(flat)
+    expect(flat.background).toBe('#0f2440')
+    expect(flat.ink).toBe(INK_LIGHT)
+    expect(shapes.text.label?.color).toBe(INK_LIGHT) // text sits on the page
+    expect(shapes.zone.label?.color).toBe(INK_LIGHT)
+    expect(shapes.dark.label?.color).toBe(INK_LIGHT) // text sits on its own fill
+    expect(shapes.light.label?.color).toBe(INK_DARK)
+    expect(connectors.auto.color).toBe(INK_LIGHT)
+    expect(connectors.auto.label?.color).toBe(INK_LIGHT)
+    expect(connectors.auto.label?.plate?.color).toBe('#0f2440')
+    // a label is written in its connector's colour, as on the stage; a see-through connector's is mixed toward the page
+    const coloured = sample('#0f2440')
+    coloured.edges.auto.style.color = '#e5383b'
+    expect(byId(buildFlatDiagram(coloured)).connectors.auto.label?.color).toBe('#e5383b')
+    coloured.edges.auto.style.opacity = 0.5
+    const half = byId(buildFlatDiagram(coloured)).connectors.auto
+    expect(half.color).toBe('#e5383b')
+    expect(half.label?.color).toBe(mix('#0f2440', '#e5383b', 0.5))
+    expect(connectors.red.color).toBe('#e5383b')
+  })
+
+  it('resolves auto inks against a light background', () => {
+    const flat = buildFlatDiagram(sample('#f3f5f9'))
+    const { shapes, connectors } = byId(flat)
+    expect(flat.ink).toBe(INK_DARK)
+    expect(shapes.text.label?.color).toBe(INK_DARK)
+    expect(shapes.zone.label?.color).toBe(INK_DARK)
+    expect(shapes.dark.label?.color).toBe(INK_LIGHT)
+    expect(shapes.light.label?.color).toBe(INK_DARK)
+    expect(connectors.auto.color).toBe(INK_DARK)
+  })
+
+  it('lets the caller override the background', () => {
+    const doc = sample('#0f2440')
+    const flat = buildFlatDiagram(doc, { background: '#ffffff' })
+    expect(flat.background).toBe('#ffffff')
+    expect(byId(flat).connectors.auto.color).toBe(INK_DARK)
+  })
+
+  it('resolves auto inks against white when the page is transparent', () => {
+    const flat = buildFlatDiagram(sample('#0f2440'), { background: null })
+    const { shapes, connectors } = byId(flat)
+    expect(flat.background).toBeNull()
+    expect(flat.inkBackground).toBe('#ffffff')
+    expect(shapes.text.label?.color).toBe(INK_DARK)
+    expect(connectors.auto.color).toBe(INK_DARK)
+    expect(connectors.auto.label?.plate?.color).toBe('#ffffff')
+  })
+
+  it('keeps explicit colours and derives outlines from fills', () => {
+    const { shapes } = byId(buildFlatDiagram(sample('#0f2440')))
+    expect(shapes.fixed.label?.color).toBe('#ff0000')
+    expect(shapes.fixed.stroke).toBe('#00ff00')
+    expect(shapes.light.stroke).toBe('#949494') // white darkened by 42%
+    expect(shapes.light.fill).toBe('#ffffff')
+    expect(shapes.text.stroke).toBeNull()
+    expect(shapes.text.parts).toEqual([])
+  })
+
+  it('fades a zone through its fill and any other shape as a whole', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    docWith([createNode({ id: 'zone', layerId: layer, kind: 'zone' }), createNode({ id: 'box', layerId: layer, style: { opacity: 0.5 } })], [], doc)
+    const { shapes } = byId(buildFlatDiagram(doc))
+    expect(shapes.zone.opacity).toBe(1)
+    expect(shapes.zone.fillOpacity).toBeCloseTo(0.16, 6)
+    const [wall, floor] = shapes.zone.parts
+    expect(floor.stroke).not.toBeNull()
+    expect(floor.dash).toBeNull() // a solid outline, as on the stage
+    expect(floor.fillOpacity).toBeUndefined()
+    // Under the floor the wall's band: as strong as the stage paints the wall, with no line of its own.
+    expect([wall.role, wall.fill, wall.stroke, wall.fillOpacity]).toEqual(['wall', floor.fill, null, 0.38])
+    expect(shapes.box.opacity).toBe(0.5)
+    expect(shapes.box.fillOpacity).toBe(1)
+    expect(shapes.box.parts[0].dash).toBeNull()
+  })
+})
+
+describe('labels', () => {
+  it('centres face labels and wraps them inside the shape', () => {
+    const doc = createDocument()
+    docWith([createNode({ id: 'a', layerId: doc.layers[0].id, label: 'Person writing code for the new pull request' })], [], doc)
+    const label = buildFlatDiagram(doc).layers[0].shapes[0].label
+    expect(label).toMatchObject({ x: 0, y: 0, align: 'middle', valign: 'middle', fontSize: 15, bold: true, maxWidth: 144 })
+    expect(label?.lines).toEqual(['Person writing code for', 'the new pull request'])
+    for (const line of label?.lines ?? []) expect(measureText(line, 15, true)).toBeLessThanOrEqual(144)
+    expect(label?.height).toBeCloseTo(2 * 18, 6)
+    expect(label?.text).toBe('Person writing code for the new pull request')
+  })
+
+  it('shrinks a label that would not fit on its shape, as the app does', () => {
+    const doc = createDocument()
+    const text = 'A much longer label that cannot possibly fit on a box of this size at the usual font size'
+    docWith([createNode({ id: 'a', layerId: doc.layers[0].id, label: text }), createNode({ id: 't', layerId: doc.layers[0].id, kind: 'text', x: 400, label: text })], [], doc)
+    const [box, free] = buildFlatDiagram(doc).layers[0].shapes
+    expect(box.label?.fontSize).toBeLessThan(15)
+    expect(box.label?.fontSize).toBeGreaterThanOrEqual(9 - 1e-9) // never below 60%
+    // … and says so, for exports that hold small names at a size that can be read: this one must stay on its shape
+    expect(box.label?.shrunk).toBe(true)
+    expect(free.label?.shrunk).toBeUndefined()
+    expect(box.label?.lineHeight).toBeCloseTo((box.label?.fontSize ?? 0) * 1.2, 6)
+    for (const line of box.label?.lines ?? []) expect(measureText(line, box.label?.fontSize ?? 0, true)).toBeLessThanOrEqual(144)
+    // free text is never shrunk: it keeps its size and simply runs on
+    expect(free.label?.fontSize).toBe(20)
+    expect(free.label?.lines.length).toBeGreaterThan(3)
+  })
+
+  it('puts captions below and zone titles in the corner', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    docWith([createNode({ id: 'p', layerId: layer, kind: 'person', label: 'person' }), createNode({ id: 'z', layerId: layer, kind: 'zone', label: 'Boundary' })], [], doc)
+    const [zone, person] = buildFlatDiagram(doc).layers[0].shapes
+    expect(person.label).toMatchObject({ x: 0, align: 'middle', valign: 'top' })
+    expect(person.label?.y).toBeGreaterThan(person.height / 2)
+    expect(zone.label).toMatchObject({ align: 'start', valign: 'top' })
+    expect(zone.label?.x).toBeGreaterThan(-zone.width / 2)
+    expect(zone.label?.x).toBeLessThan(-zone.width / 2 + 20)
+    expect(zone.label?.y).toBeLessThan(-zone.height / 2 + 20)
+  })
+
+  it('has no label for empty text, and names shapes after their label or kind', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    docWith([createNode({ id: 'a', layerId: layer, label: '  \n ' }), createNode({ id: 'b', layerId: layer, kind: 'cylinder', label: 'Orders\ndatabase' })], [], doc)
+    const [a, b] = buildFlatDiagram(doc).layers[0].shapes
+    expect(a.label).toBeNull()
+    expect(a.name).toBe('Rounded box')
+    expect(b.label?.lines).toEqual(['Orders', 'database'])
+    expect(b.name).toBe('Orders database')
+  })
+
+  it('carries pictures on their card, fitted and never stretched, and their captions', () => {
+    const doc = createDocument()
+    // a picture twice as wide as it is deep (the first bytes of a PNG say so), in shapes of three proportions
+    const header = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 0x58, 0, 0, 1, 0x2c, 8, 6, 0, 0, 0]
+    const src = `data:image/png;base64,${Buffer.from(header).toString('base64')}`
+    const picture = (id: string, width: number, depth: number, imageSrc = src) =>
+      createNode({ id, layerId: doc.layers[0].id, kind: 'image', label: 'Logo', imageSrc, size: { width, depth, height: 4 } })
+    docWith([picture('same', 200, 100), picture('square', 160, 160), picture('tall', 80, 240), picture('unknown', 200, 100, 'data:image/png;base64,AAAA')], [], doc)
+    const [same, square, tall, unknown] = buildFlatDiagram(doc).layers[0].shapes
+
+    for (const shape of [same, square, tall]) {
+      const image = shape.image as NonNullable<typeof shape.image>
+      expect(image.href).toBe(src)
+      expect(image.fitted).toBe(true)
+      // its own proportions, centred, and inside the shape with a little of the card showing all round
+      expect(image.width / image.height, shape.id).toBeCloseTo(2, 9)
+      expect([image.x + image.width / 2, image.y + image.height / 2], shape.id).toEqual([0, 0])
+      expect(image.width, shape.id).toBeLessThan(shape.width)
+      expect(image.height, shape.id).toBeLessThan(shape.height)
+    }
+    // the room is the slab's flat top less the stage's margin: here 0.88 + 0.6 from every edge
+    expect(same.image?.height).toBeCloseTo(100 - 2 * 1.48, 9)
+    expect(square.image?.width).toBeCloseTo(160 - 2 * 1.48, 9)
+    expect(square.image?.height).toBeCloseTo((160 - 2 * 1.48) / 2, 9)
+    expect(tall.image?.width).toBeCloseTo(80 - 2 * 1.48, 9)
+
+    // a picture whose size cannot be read gets the whole room; whatever draws it fits it
+    expect(unknown.image).toEqual({ href: 'data:image/png;base64,AAAA', x: -98.52, y: -48.52, width: 197.04, height: 97.04, fitted: false })
+
+    // the card under the picture: the slab in the shape's fill (no outline by default)
+    for (const shape of [same, square, tall, unknown]) {
+      expect(shape.parts.map((p) => [p.role, p.fill, p.stroke]), shape.id).toEqual([['frame', shape.fill, null]])
+    }
+    const shape = same
+    expect(shape.label?.valign).toBe('top')
+  })
+})
+
+describe('connectors', () => {
+  it('cuts a connector back to the outlines of the shapes it joins', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    const a = createNode({ id: 'a', layerId: layer, x: 0, z: 0 })
+    const b = createNode({ id: 'b', layerId: layer, kind: 'diamond', x: 400, z: 300 })
+    docWith([a, b], [createEdge({ id: 'e', source: 'a', target: 'b' })], doc)
+    const connector = buildFlatDiagram(doc).layers[0].connectors[0]
+    const start = connector.points[0]
+    const end = connector.points[connector.points.length - 1]
+
+    const exitA = outlineExit(footprintOutline('roundedBox', 160, 80), 400, 300)
+    expect(start.x).toBeCloseTo(exitA.x, 2)
+    expect(start.y).toBeCloseTo(exitA.z, 2)
+    const exitB = outlineExit(footprintOutline('diamond', b.size.width, b.size.depth), -400, -300)
+    expect(end.x).toBeCloseTo(400 + exitB.x, 2)
+    expect(end.y).toBeCloseTo(300 + exitB.z, 2)
+    expect(polylineLength(connector.points)).toBeLessThan(500)
+    expect(connector.name).toBe('Box to Decision')
+  })
+
+  it('stops at the drawn can, which is wider than a cylinder’s round footprint', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    const a = createNode({ id: 'a', layerId: layer, x: -400, z: -330 })
+    const b = createNode({ id: 'b', layerId: layer, kind: 'cylinder', x: 0, z: 0 })
+    docWith([a, b], [createEdge({ id: 'e', source: 'a', target: 'b' })], doc)
+    const end = buildFlatDiagram(doc).layers[0].connectors[0].points.at(-1)!
+    const local = { x: end.x, z: end.y }
+    expect(pointInOutline(footprintOutline('cylinder', 120, 120), local)).toBe(false) // outside the circle …
+    const silhouette = symbolSilhouette('cylinder', 120, 120)
+    const inward = { x: local.x * 0.98, z: local.z * 0.98 }
+    const outward = { x: local.x * 1.02, z: local.z * 1.02 }
+    expect(pointInOutline(silhouette, inward)).toBe(true) // … exactly on the edge of the can
+    expect(pointInOutline(silhouette, outward)).toBe(false)
+  })
+
+  it('keeps a turned can and a turned standing figure upright: only their names turn, and connectors stop at the upright symbol', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    const can = createNode({ id: 'can', layerId: layer, kind: 'cylinder', x: 0, z: 0, label: 'Database', rotation: 45, size: { width: 160, depth: 100 } })
+    const user = createNode({ id: 'user', layerId: layer, kind: 'actor', x: 400, z: 0, label: 'User', rotation: 45 })
+    const box = createNode({ id: 'box', layerId: layer, kind: 'box', x: 0, z: 300, label: 'Box', rotation: 45 })
+    const from = createNode({ id: 'from', layerId: layer, x: -500, z: 0 })
+    docWith([can, user, box, from], [createEdge({ id: 'e', source: 'from', target: 'can' })], doc)
+    const flat = buildFlatDiagram(doc)
+    const [a, b, c] = flat.layers[0].shapes
+    // the symbols stand as they do unturned; the names carry the turn
+    expect([a.rotation, a.label?.turn]).toEqual([0, 45])
+    expect([b.rotation, b.label?.turn]).toEqual([0, 45])
+    // every other kind turns as a whole, and its name with it
+    expect([c.rotation, c.label?.turn]).toEqual([45, undefined])
+    // an unturned can has nothing to say about its name
+    doc.nodes.can.rotation = 0
+    expect(buildFlatDiagram(doc).layers[0].shapes[0].label?.turn).toBeUndefined()
+    doc.nodes.can.rotation = 45
+    // the can is drawn in the room its turned shape takes: 160 by 100 at 45 degrees is as wide as it is deep
+    const side = Math.hypot(160, 100) / Math.SQRT2
+    expect(a.width).toBeCloseTo(side, 9)
+    expect(a.height).toBeCloseTo(side, 9)
+    // the connector ends on the upright can's west side, not where a can lying at 45 degrees would be
+    const end = flat.layers[0].connectors[0].points.at(-1)!
+    const silhouette = symbolSilhouette('cylinder', side, side)
+    expect(pointInOutline(silhouette, { x: end.x + 0.5, z: end.y })).toBe(true)
+    expect(pointInOutline(silhouette, { x: end.x - 0.5, z: end.y })).toBe(false)
+    expect(end.x).toBeCloseTo(-side / 2, 0)
+    // the turned name is counted in what the shape takes up: the figure's caption swings round to its south-west
+    const extent = shapeExtent(b)
+    const upright = shapeExtent({ ...b, label: { ...b.label!, turn: 0 } })
+    expect(extent.minX).toBeLessThan(upright.minX - 5)
+  })
+
+  it('draws a turned can where the stage shows its shape, and ends connectors on it', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    // a long can, 240 by 100, turned a quarter turn: on the stage it is 100 wide and 240 deep
+    const can = createNode({ id: 'can', layerId: layer, kind: 'cylinder', x: 0, z: 0, label: 'Database', rotation: 90, size: { width: 240, depth: 100 } })
+    const above = createNode({ id: 'above', layerId: layer, x: 0, z: -400 })
+    const beside = createNode({ id: 'beside', layerId: layer, x: -400, z: 0 })
+    docWith([can, above, beside], [createEdge({ id: 'down', source: 'above', target: 'can' }), createEdge({ id: 'across', source: 'beside', target: 'can' })], doc)
+    const flat = buildFlatDiagram(doc)
+    const shape = flat.layers[0].shapes[0]
+    expect([shape.width, shape.height, shape.rotation, shape.label?.turn]).toEqual([100, 240, 0, 90])
+    // the can itself stays in that room, with half its outline over the edge
+    const half = shape.strokeWidth / 2
+    const room = shapeExtent({ ...shape, label: null })
+    expect([room.minX, room.minY, room.maxX, room.maxY].map((v) => Number(v.toFixed(6)))).toEqual([-50 - half, -120 - half, 50 + half, 120 + half])
+    // … and so does its name, which runs down the can
+    const whole = shapeExtent(shape)
+    expect([whole.minX, whole.minY, whole.maxX, whole.maxY].map((v) => Number(v.toFixed(6)))).toEqual([-50 - half, -120 - half, 50 + half, 120 + half])
+    // the connector from above reaches the top of the can, the one from the west its side
+    const [down, across] = flat.layers[0].connectors
+    expect(down.points.at(-1)!.y).toBeCloseTo(-120, 0)
+    expect(across.points.at(-1)!.x).toBeCloseTo(-50, 0)
+    // a half turn leaves the can as it is, and so does no turn at all
+    for (const rotation of [0, 180, -180, 360]) {
+      doc.nodes.can = { ...can, rotation }
+      const [same] = buildFlatDiagram(doc).layers[0].shapes
+      expect([same.width, same.height], String(rotation)).toEqual([240, 100])
+    }
+    // the mark of a diagram inside hangs on the can as it is drawn
+    doc.nodes.can = { ...can, explodesTo: 'g_inner' }
+    doc.diagrams = { g_inner: { id: 'g_inner', name: 'Inner', ...contentOf(createDocument('Inner')) } }
+    const marked = buildFlatDiagram(doc).layers[0].shapes[0]
+    expect(marked.inside!.x).toBeGreaterThan(0)
+    expect(marked.inside!.x).toBeLessThan(50)
+    expect(marked.inside!.y).toBeLessThan(-80)
+  })
+
+  it('respects rotation when cutting', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    // a 160 x 80 box turned a quarter turn is 80 wide: a horizontal connector leaves it at x = 40
+    docWith(
+      [createNode({ id: 'a', layerId: layer, kind: 'box', rotation: 90 }), createNode({ id: 'b', layerId: layer, kind: 'box', x: 400 })],
+      [createEdge({ id: 'e', source: 'a', target: 'b' })],
+      doc,
+    )
+    const { points } = buildFlatDiagram(doc).layers[0].connectors[0]
+    expect(points[0].x).toBeCloseTo(40, 2)
+    expect(points.at(-1)!.x).toBeCloseTo(320, 2)
+  })
+
+  it('includes a connector whole only when both ends are on included layers, and draws it with the upper one', () => {
+    const { doc, lower, upper } = twoLayers()
+    docWith(
+      [
+        createNode({ id: 'a', layerId: lower.id, x: 0 }),
+        createNode({ id: 'b', layerId: lower.id, x: 300 }),
+        createNode({ id: 'c', layerId: upper.id, x: 600 }),
+      ],
+      [createEdge({ id: 'same', source: 'a', target: 'b' }), createEdge({ id: 'cross', source: 'c', target: 'b' })],
+      doc,
+    )
+    const all = buildFlatDiagram(doc)
+    expect(all.layers[0].connectors.map((c) => c.id)).toEqual(['same'])
+    expect(all.layers[1].connectors.map((c) => c.id)).toEqual(['cross'])
+    expect(all.layers[1].connectors[0].crossLayer).toBe(true)
+
+    const lowerOnly = buildFlatDiagram(doc, { layerIds: [lower.id] })
+    expect(lowerOnly.layers[0].connectors.map((c) => c.id)).toEqual(['same'])
+
+    upper.visible = false
+    expect(buildFlatDiagram(doc).layers.flatMap((l) => l.connectors.filter((c) => !c.pieces).map((c) => c.id))).toEqual(['same'])
+  })
+
+  describe('with one end on an included layer', () => {
+    /** `a` and `b` on the lower layer, `c` on the upper; `same` joins a and b, `down` runs from c to b, `up` from a to c. */
+    function crossing() {
+      const { doc, lower, upper } = twoLayers()
+      docWith(
+        [createNode({ id: 'a', layerId: lower.id, x: 0 }), createNode({ id: 'b', layerId: lower.id, x: 300 }), createNode({ id: 'c', layerId: upper.id, x: 700 })],
+        [
+          createEdge({ id: 'same', source: 'a', target: 'b' }),
+          createEdge({ id: 'down', source: 'c', target: 'b', label: 'reads' }),
+          createEdge({ id: 'up', source: 'a', target: 'c', style: { arrowEnd: 'none' } }),
+        ],
+        doc,
+      )
+      return { doc, lower, upper }
+    }
+
+    it('is drawn from the shape on the page as pieces that fade, with that shape’s layer, marked as crossing layers', () => {
+      const { doc, upper } = crossing()
+      upper.visible = false
+      const flat = buildFlatDiagram(doc)
+      expect(flat.layers).toHaveLength(1)
+      expect(flat.layers[0].connectors.map((c) => c.id)).toEqual(['same', 'down', 'up'])
+      const [, down, up] = flat.layers[0].connectors
+      expect(down.crossLayer && up.crossLayer).toBe(true)
+      // Shown at its target: the pieces run toward `b`, fainter first, and the last carries the arrowhead at the shape.
+      const line = down.pieces!.filter((piece) => !piece.name.endsWith('(head)'))
+      expect(line.length).toBeGreaterThan(1)
+      expect(line[0].opacity).toBeLessThan(line[line.length - 1].opacity)
+      expect(line[line.length - 1].endHead).toBe('arrow')
+      // Nothing of it is drawn as far as the shape that is not on the page.
+      const c = doc.nodes.c.position.x
+      for (const piece of [...down.pieces!, ...up.pieces!]) for (const point of piece.points) expect(point.x).toBeLessThan(c - 100)
+      // The shape itself is not drawn, and stands in only to end the path at its outline.
+      expect(flat.layers[0].shapes.map((s) => s.id)).toEqual(['a', 'b'])
+    })
+
+    it('grows the page for it: no piece of it, and no arrowhead in flight, lies outside the bounds', () => {
+      const { doc, upper } = crossing()
+      upper.visible = false
+      const flat = buildFlatDiagram(doc)
+      const { x, y, width, height } = flat.bounds
+      const pieces = flat.layers.flatMap((l) => l.connectors).flatMap((c) => c.pieces ?? [])
+      expect(pieces.length).toBeGreaterThan(8)
+      for (const piece of pieces) {
+        const box = connectorBox(piece)
+        expect(box.minX, piece.name).toBeGreaterThanOrEqual(x)
+        expect(box.minY, piece.name).toBeGreaterThanOrEqual(y)
+        expect(box.maxX, piece.name).toBeLessThanOrEqual(x + width)
+        expect(box.maxY, piece.name).toBeLessThanOrEqual(y + height)
+      }
+      // Without the two that fade the page is narrower: `up` runs out to the east of the last shape that is drawn.
+      delete doc.edges.down
+      delete doc.edges.up
+      expect(buildFlatDiagram(doc).bounds.width).toBeLessThan(width)
+    })
+
+    it('with every layer on the page the bounds are what they always were: the shapes and the connectors, padded', () => {
+      const { doc } = crossing()
+      const flat = buildFlatDiagram(doc)
+      const boxes = flat.layers.flatMap((l) => [...l.shapes.map(shapeExtent), ...l.connectors.map(connectorBox)])
+      const [minX, minY] = [Math.min(...boxes.map((b) => b.minX)), Math.min(...boxes.map((b) => b.minY))]
+      const [maxX, maxY] = [Math.max(...boxes.map((b) => b.maxX)), Math.max(...boxes.map((b) => b.maxY))]
+      expect(flat.bounds).toEqual({ x: minX - DEFAULT_PADDING, y: minY - DEFAULT_PADDING, width: maxX - minX + 2 * DEFAULT_PADDING, height: maxY - minY + 2 * DEFAULT_PADDING })
+    })
+
+    it.each([
+      ['open', true],
+      ['closed', false],
+    ])('is not drawn on a page of a layer asked for by name, the other layer’s eye %s', (_eye, visible) => {
+      const { doc, lower, upper } = crossing()
+      upper.visible = visible
+      expect(buildFlatDiagram(doc, { layerIds: [lower.id] }).layers[0].connectors.map((c) => c.id)).toEqual(['same'])
+    })
+
+    it('leaves a page of a layer asked for by name as large as that layer: the bounds of the drawing without the other layer’s shape', () => {
+      const { doc, lower } = crossing()
+      const { bounds } = buildFlatDiagram(doc, { layerIds: [lower.id] })
+      delete doc.edges.down
+      delete doc.edges.up
+      delete doc.nodes.c
+      expect(bounds).toEqual(buildFlatDiagram(doc).bounds)
+    })
+
+    it('is left out of a page of one layer, as every connector between layers is', () => {
+      const { doc, lower, upper } = crossing()
+      upper.visible = false
+      expect(isolateLayer(buildFlatDiagram(doc), lower.id).layers[0].connectors.map((c) => c.id)).toEqual(['same'])
+    })
+
+    it('is whole again with every layer on the page: no pieces', () => {
+      const { doc } = crossing()
+      expect(buildFlatDiagram(doc).layers.flatMap((l) => l.connectors).some((c) => c.pieces)).toBe(false)
+    })
+
+    it('with “show only” on is drawn only where both its shapes are among those shown', () => {
+      const { doc, upper } = crossing()
+      upper.visible = false
+      const ids = (shownNodeIds: string[]) => buildFlatDiagram(doc, { shownNodeIds }).layers.flatMap((l) => l.connectors.map((c) => c.id))
+      expect(ids(['a', 'b', 'c'])).toEqual(['same', 'down', 'up'])
+      expect(ids(['a', 'b'])).toEqual(['same'])
+      expect(ids(['b', 'c'])).toEqual(['down'])
+    })
+
+    it('draws nothing of a connector with neither end on the page', () => {
+      const { doc, lower, upper } = crossing()
+      lower.visible = false
+      upper.visible = false
+      expect(buildFlatDiagram(doc).layers).toEqual([])
+    })
+  })
+
+  it('isolates a layer in the frame of the whole diagram', () => {
+    const { doc, lower, upper } = twoLayers()
+    docWith(
+      [createNode({ id: 'a', layerId: lower.id, x: 0 }), createNode({ id: 'b', layerId: upper.id, x: 600 }), createNode({ id: 'c', layerId: upper.id, x: 900 })],
+      [createEdge({ id: 'cross', source: 'a', target: 'b' }), createEdge({ id: 'upper', source: 'b', target: 'c' })],
+      doc,
+    )
+    const all = buildFlatDiagram(doc)
+    const top = isolateLayer(all, upper.id)
+    expect(top.bounds).toEqual(all.bounds)
+    expect(top.layers.map((l) => l.id)).toEqual([upper.id])
+    expect(top.layers[0].shapes.map((s) => s.id)).toEqual(['b', 'c'])
+    expect(top.layers[0].connectors.map((c) => c.id)).toEqual(['upper'])
+    expect(isolateLayer(all, lower.id).layers[0].connectors).toEqual([])
+  })
+
+  it('leaves out connectors that cannot be seen from above or have lost an end', () => {
+    const { doc, lower, upper } = twoLayers()
+    docWith(
+      [
+        createNode({ id: 'a', layerId: lower.id }),
+        createNode({ id: 'above', layerId: upper.id }), // straight above `a`: the connector is a vertical riser
+        createNode({ id: 'inside', layerId: lower.id, kind: 'zone', size: { width: 600, depth: 400 } }),
+      ],
+      [
+        createEdge({ id: 'riser', source: 'a', target: 'above', label: 'riser' }),
+        createEdge({ id: 'swallowed', source: 'a', target: 'inside' }), // `a` lies wholly inside the zone
+        createEdge({ id: 'dangling', source: 'a', target: 'gone' }),
+      ],
+      doc,
+    )
+    expect(buildFlatDiagram(doc).layers.flatMap((l) => l.connectors)).toEqual([])
+  })
+
+  it('carries style, heads and a label on the visible part of the path', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    docWith(
+      [createNode({ id: 'a', layerId: layer, kind: 'box', x: 0 }), createNode({ id: 'b', layerId: layer, kind: 'box', x: 400 })],
+      [createEdge({ id: 'e', source: 'a', target: 'b', label: 'calls', style: { dash: 'dashed', width: 4, arrowStart: 'dot', arrowEnd: 'arrow', opacity: 0.5, color: '#2f5fd0' } })],
+      doc,
+    )
+    const c = buildFlatDiagram(doc).layers[0].connectors[0]
+    expect(c).toMatchObject({ dash: 'dashed', width: 4, startHead: 'dot', endHead: 'arrow', opacity: 0.5, color: '#2f5fd0', crossLayer: false })
+    expect(c.points).toHaveLength(2)
+    expect(c.points[0].x).toBeCloseTo(80, 3)
+    expect(c.points[1].x).toBeCloseTo(320, 3)
+    expect(c.points.map((p) => p.y)).toEqual([0, 0])
+    expect(c.label).toMatchObject({ text: 'calls', lines: ['calls'], x: 200, y: 0, bold: false })
+    expect(c.label?.plate).toBeDefined()
+  })
+
+  it('moves a label that would sit inside a shape to the middle of the visible path', () => {
+    const doc = createDocument()
+    const layer = doc.layers[0].id
+    // The big box swallows the midpoint between the two centres (where the mock router puts the label).
+    docWith(
+      [createNode({ id: 'a', layerId: layer, kind: 'box', x: 0, size: { width: 600, depth: 80 } }), createNode({ id: 'b', layerId: layer, kind: 'box', x: 500, size: { width: 100, depth: 80 } })],
+      [createEdge({ id: 'e', source: 'a', target: 'b', label: 'next' })],
+      doc,
+    )
+    const c = buildFlatDiagram(doc).layers[0].connectors[0]
+    expect(c.points[0].x).toBeCloseTo(300, 2)
+    expect(c.points.at(-1)!.x).toBeCloseTo(450, 2)
+    expect(c.label?.x).toBeCloseTo(375, 2)
+  })
+})
+
+describe('diagrams inside shapes', () => {
+  const shapesOf = (doc: ArchDocument) => buildFlatDiagram(doc).layers.flatMap((l) => l.shapes)
+  const shape = (doc: ArchDocument, id: string) => {
+    const found = shapesOf(doc).find((s) => s.id === id)
+    if (!found) throw new Error(`No shape "${id}"`)
+    return found
+  }
+
+  it('marks the shapes that explode into an existing diagram, and only those', () => {
+    const doc = nestedDocument()
+    expect(shape(doc, 'orders').inside).toMatchObject({ diagramId: 'g_service', diagramName: 'Service internals' })
+    expect(shape(doc, 'billing').inside).toMatchObject({ diagramId: 'g_service', diagramName: 'Service internals' })
+    expect(shape(doc, 'shopper').inside).toBeNull()
+    doc.nodes.shopper.explodesTo = 'g_gone' // a link to a diagram that is not there
+    expect(shape(doc, 'shopper').inside).toBeNull()
+  })
+
+  it('draws the mark as a plate with stacked sheets, in the ink of the page', () => {
+    const doc = nestedDocument()
+    const dark = shape(doc, 'orders').inside!
+    expect(dark.parts.map((p) => p.role)).toEqual(['plate', 'sheets'])
+    const [plate, sheets] = dark.parts
+    expect(plate.fill).toBe(INK_LIGHT)
+    expect(plate.stroke).toBe(doc.settings.background)
+    expect(sheets.fill).toBe(doc.settings.background)
+    expect(sheets.stroke).toBeNull()
+    // one closed outline, so that every program that reads a PowerPoint freeform draws all three sheets
+    expect(sheets.path.filter((c) => c.op === 'M')).toHaveLength(1)
+    expect(sheets.path.filter((c) => c.op === 'Z')).toHaveLength(1)
+    // the sheets stay on the plate
+    for (const c of sheets.path) if (c.op !== 'Z') expect(Math.hypot(c.x - dark.x, c.y - dark.y)).toBeLessThan(dark.radius * 0.8)
+
+    doc.settings.background = '#ffffff'
+    const light = shape(doc, 'orders').inside!
+    expect(light.parts[0].fill).toBe(INK_DARK)
+    expect(light.parts[1].fill).toBe('#ffffff')
+  })
+
+  it('puts the mark on the outline at the top-right corner, whatever the shape', () => {
+    const doc = nestedDocument()
+    const box = shape(doc, 'orders') // a rounded box, 160 x 80
+    const onBox = box.inside!
+    expect(onBox.radius).toBe(10)
+    expect(onBox.x).toBeGreaterThan(box.width / 2 - onBox.radius)
+    expect(onBox.x).toBeLessThan(box.width / 2)
+    expect(onBox.y).toBeLessThan(-box.height / 2 + onBox.radius)
+    expect(onBox.y).toBeGreaterThan(-box.height / 2)
+
+    const diamond = shape(doc, 'billing')
+    const onDiamond = diamond.inside!
+    // its centre is just inside the upper-right edge of the diamond (the edge is where x / hw - y / hd = 1)
+    expect(onDiamond.x).toBeGreaterThan(0)
+    expect(onDiamond.y).toBeLessThan(0)
+    const along = onDiamond.x / (diamond.width / 2) - onDiamond.y / (diamond.height / 2)
+    expect(along).toBeGreaterThan(0.8)
+    expect(along).toBeLessThan(1)
+
+    doc.nodes.orders.size = { width: 30, depth: 24, height: 10 }
+    expect(shape(doc, 'orders').inside!.radius).toBe(7) // never too small to read
+  })
+
+  it('counts the mark in the extent of the shape and of the drawing', () => {
+    const doc = createDocument('One')
+    docWith([{ ...createNode({ id: 'a', layerId: doc.layers[0].id, kind: 'box', label: '', size: { width: 100, depth: 60 }, style: { strokeWidth: 0 } }), explodesTo: 'g' }], [], doc)
+    const plain = buildFlatDiagram(doc, { padding: 0 }).bounds
+    expect(plain).toEqual({ x: -50, y: -30, width: 100, height: 60 })
+    doc.diagrams = { g: { id: 'g', name: 'Inner', ...contentOf(createDocument()) } }
+    const flat = buildFlatDiagram(doc, { padding: 0 })
+    const mark = flat.layers[0].shapes[0].inside!
+    const reach = mark.radius + mark.parts[0].strokeWidth / 2
+    expect(flat.bounds.y).toBeCloseTo(mark.y - reach, 5) // the mark hangs over the top edge …
+    expect(flat.bounds.x + flat.bounds.width).toBeCloseTo(mark.x + reach, 5) // … and over the right one
+    expect(shapeExtent(flat.layers[0].shapes[0]).minX).toBe(-50)
+  })
+
+  it('names the drawing after the diagram that is open', () => {
+    const doc = nestedDocument()
+    expect(buildFlatDiagram(doc).name).toBe('Shop')
+    const sub = doc.diagrams!.g_service
+    const open: ArchDocument = { ...doc, ...contentOf(sub), openDiagramId: sub.id, trail: [{ ...contentOf(doc), diagramId: null, viaNodeId: 'orders' }] }
+    const flat = buildFlatDiagram(open)
+    expect(flat.name).toBe('Service internals')
+    expect(flat.layers.flatMap((l) => l.shapes).map((s) => s.name)).toEqual(['Queue', 'Worker'])
+    expect(flat.layers[0].shapes[1].inside?.diagramName).toBe('Worker loop')
+  })
+})
+
+describe('shapes made of artwork', () => {
+  const doc = artworkDocument()
+  const flat = buildFlatDiagram(doc)
+  const shape = (id: string) => {
+    const found = flat.layers.flatMap((l) => l.shapes).find((s) => s.id === id)
+    if (!found) throw new Error(`No shape "${id}"`)
+    return found
+  }
+  const robotArt = parseArtwork(ROBOT_ART).artwork!
+
+  it('carry their artwork, their body colour, their opacity and their rotation, and nothing else to draw', () => {
+    const robot = shape('robot')
+    expect(robot.kind).toBe('art')
+    expect(robot.art).toEqual(robotArt)
+    expect(robot.fill).toBe(robotArt.bodyFill)
+    expect([robot.width, robot.height]).toEqual([96, 96])
+    expect(robot.parts).toEqual([])
+    expect(robot.image).toBeNull()
+    // artwork brings its own lines: the shape has no border
+    expect(robot.stroke).toBeNull()
+    expect(robot.strokeWidth).toBe(0)
+    expect([robot.opacity, robot.fillOpacity, robot.rotation]).toEqual([1, 1, 0])
+
+    const turned = shape('turned')
+    expect(turned.art).toEqual(robotArt)
+    expect(turned.fill).toBe('#e5484d')
+    expect([turned.width, turned.height, turned.rotation]).toEqual([144, 96, 30])
+    expect(shape('faded').opacity).toBe(0.5)
+    expect(shape('box').art).toBeNull()
+  })
+
+  it('draw a concept in the artwork of the diagram’s shape theme', () => {
+    const agent = shape('agent')
+    expect(doc.nodes.agent.art).toBe(`${TEST_THEME}/always-on-agent`)
+    expect(agent.kind).toBe('art')
+    expect(agent.art).toBe(packArtwork(`${TEST_THEME}/always-on-agent`))
+    expect(agent.art).toEqual(robotArt)
+    expect(agent.name).toBe('Always-on agent')
+  })
+
+  it('put the name under the artwork as a caption, in the ink of the page', () => {
+    const { label } = shape('robot')
+    // names under pictures are set at the size the artwork kind gives them (17)
+    expect(KINDS.art.style.fontSize).toBe(17)
+    expect(label).toMatchObject({ text: 'Robot', lines: ['Robot'], x: 0, y: 48 + 8, align: 'middle', valign: 'top', fontSize: KINDS.art.style.fontSize, color: INK_LIGHT })
+    // a caption may run wider than its artwork before it wraps
+    expect(label!.maxWidth).toBe(140)
+    const onWhite = buildFlatDiagram(doc, { background: '#ffffff' }).layers[0].shapes.find((s) => s.id === 'robot')!
+    expect(onWhite.label!.color).toBe(INK_DARK)
+  })
+
+  it('put the name on the face of artwork that asks for it, in an ink that reads on its body', () => {
+    const tile = shape('tile')
+    expect(tile.art).toEqual(parseArtwork(TILE_ART).artwork)
+    expect(tile.art!.label).toBe('face')
+    // centred on the tile and kept inside it; light on the dark tile whatever the page
+    expect(tile.label).toMatchObject({ text: 'On the face', x: 0, y: 0, align: 'middle', valign: 'middle', color: INK_LIGHT })
+    // the room the stage gives it: the tile's body (156 wide, 2 in from the edge of the picture), 8 in from its sides
+    expect(tile.label!.maxWidth).toBe(156 - 16)
+    expect(tile.label!.width).toBeLessThanOrEqual(156 - 16)
+    expect(tile.label!.height).toBeLessThanOrEqual(90 - 12)
+
+    const pale = docWith([createNode({ id: 'pale', layerId: 'x', artSvg: TILE_ART, label: 'Pale tile', style: { fill: '#ffe9a8' } })])
+    pale.nodes.pale.layerId = pale.layers[0].id
+    expect(buildFlatDiagram(pale).layers[0].shapes[0].label!.color).toBe(INK_DARK)
+    pale.nodes.pale.style.textColor = '#ff0000'
+    expect(buildFlatDiagram(pale).layers[0].shapes[0].label!.color).toBe('#ff0000')
+    // a long name shrinks to stay on the tile, like any label on a shape
+    pale.nodes.pale.label = 'A much longer name that cannot possibly fit on a tile of this size at the usual font size, however it is wrapped, because it simply goes on and on and on'
+    const long = buildFlatDiagram(pale).layers[0].shapes[0].label!
+    expect(long.fontSize).toBeLessThan(13)
+    expect(long.lines.length).toBeGreaterThan(1)
+    expect(long.width).toBeLessThanOrEqual(156 - 16)
+  })
+
+  it('keep the place of artwork that cannot be found with a plain block in the shape’s colour', () => {
+    const lost = shape('lost')
+    expect(lost.kind).toBe('art')
+    expect(lost.art).toBeNull()
+    expect(lost.parts.map((p) => p.role)).toEqual(['placeholder'])
+    expect(lost.parts[0].fill).toBe(doc.nodes.lost.style.fill)
+    expect(lost.label).toMatchObject({ text: 'Lost artwork', valign: 'top' })
+    // artwork that is not text, or not artwork, is no artwork either
+    const odd = docWith([createNode({ id: 'odd', layerId: 'x', kind: 'art', label: 'Odd' })])
+    odd.nodes.odd.layerId = odd.layers[0].id
+    ;(odd.nodes.odd as unknown as { artSvg: unknown }).artSvg = 42
+    expect(buildFlatDiagram(odd).layers[0].shapes[0].art).toBeNull()
+    odd.nodes.odd.artSvg = '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>'
+    expect(buildFlatDiagram(odd).layers[0].shapes[0].art).toBeNull()
+  })
+
+  it('stop connectors at the outline of the artwork, not at the box around it', () => {
+    const talk = flat.layers[0].connectors.find((c) => c.id === 'e_talk')!
+    // the robot's body ends 10.75 short of its box on the east side (the outline includes half its line)
+    expect(talk.points[0].x).toBeCloseTo(48 - 10.75, 0)
+    expect(talk.points[0].y).toBeCloseTo(0, 6)
+    // … and at the turned robot it stops on that robot's own outline
+    const turned = doc.nodes.turned
+    const end = talk.points.at(-1)!
+    const a = (-turned.rotation * Math.PI) / 180
+    const dx = end.x - turned.position.x
+    const dy = end.y - turned.position.z
+    const local = { x: dx * Math.cos(a) - dy * Math.sin(a), z: dx * Math.sin(a) + dy * Math.cos(a) }
+    const outline = nodeFootprint(turned)
+    expect(pointInOutline(outline, { x: local.x * 0.97, z: local.z * 0.97 })).toBe(true)
+    expect(pointInOutline(outline, { x: local.x * 1.03, z: local.z * 1.03 })).toBe(false)
+  })
+
+  it('hang the mark of a diagram inside on the artwork’s outline', () => {
+    const robot = shape('robot')
+    expect(robot.inside).toMatchObject({ diagramId: 'g_robot', diagramName: 'Inside the robot' })
+    const exit = outlineExit(nodeFootprint(doc.nodes.robot), 48, -48)
+    // the antenna leaves the top-right corner of the box empty: the mark moves in to where the artwork is
+    expect(exit.x).toBeLessThan(40)
+    expect(robot.inside!.x).toBeCloseTo(exit.x - robot.inside!.radius * 0.3, 6)
+    expect(robot.inside!.y).toBeCloseTo(exit.z + robot.inside!.radius * 0.3, 6)
+    expect(shape('turned').inside).toBeNull()
+  })
+
+  it('count the caption in the extent of the shape', () => {
+    const robot = shape('robot')
+    const extent = shapeExtent(robot)
+    expect(extent.minY).toBeLessThanOrEqual(-48)
+    expect(extent.maxY).toBeCloseTo(48 + 8 + robot.label!.height, 6)
+    expect(extent.minX).toBeLessThanOrEqual(-48)
+    expect(flat.bounds.y + flat.bounds.height).toBeGreaterThanOrEqual(240 + 48)
+  })
+})
+
+describe('without a DOM', () => {
+  it('renders SVG in plain Node', () => {
+    expect(typeof document).toBe('undefined')
+    const doc = createDocument('Plain')
+    docWith([createNode({ id: 'a', layerId: doc.layers[0].id, label: 'Hello' })], [], doc)
+    const { svg, width, height } = renderSvg(doc)
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true)
+    expect(svg).toContain('>Hello</tspan>')
+    expect([width, height]).toEqual([242, 162])
+  })
+})
+
+describe('show only', () => {
+  const doc = nestedDocument() // Orders and Billing on "Services", Shopper on "Clients"; Orders to Billing, Shopper to Orders
+  const idsOf = (flat: ReturnType<typeof buildFlatDiagram>) => flat.layers.flatMap((l) => l.shapes.map((s) => s.id)).sort()
+  const linesOf = (flat: ReturnType<typeof buildFlatDiagram>) => flat.layers.flatMap((l) => l.connectors.map((c) => c.id)).sort()
+
+  it('draws the shapes that are shown and the connectors whose two ends are both among them', () => {
+    expect(idsOf(buildFlatDiagram(doc))).toEqual(['billing', 'orders', 'shopper'])
+    const some = buildFlatDiagram(doc, { shownNodeIds: ['orders', 'billing'] })
+    expect(idsOf(some)).toEqual(['billing', 'orders'])
+    expect(linesOf(some)).toEqual(['e_pay'])
+    // both layers are still there, one of them with nothing on it
+    expect(some.layers.map((l) => l.shapes.length)).toEqual([2, 0])
+    const one = buildFlatDiagram(doc, { shownNodeIds: ['shopper'] })
+    expect(idsOf(one)).toEqual(['shopper'])
+    expect(linesOf(one)).toEqual([])
+  })
+
+  it('frames the page on what is shown, and shows everything for null, nothing given or an empty list', () => {
+    const whole = buildFlatDiagram(doc)
+    const one = buildFlatDiagram(doc, { shownNodeIds: ['orders'] })
+    expect(one.bounds.width).toBeLessThan(whole.bounds.width)
+    expect(one.bounds.height).toBeLessThan(whole.bounds.height)
+    expect(buildFlatDiagram(doc, { shownNodeIds: null })).toEqual(whole)
+    expect(buildFlatDiagram(doc, { shownNodeIds: [] })).toEqual(whole)
+    // ids of shapes that are not in the diagram draw nothing
+    expect(idsOf(buildFlatDiagram(doc, { shownNodeIds: ['nobody'] }))).toEqual([])
+  })
+})

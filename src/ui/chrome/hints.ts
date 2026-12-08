@@ -1,0 +1,493 @@
+import { asideSaid } from '../../api/view'
+import type { ShapeKind } from '../../model/types'
+import { wordsAreAll } from '../../model/wordsAreAll'
+import { DEFAULT_GESTURES } from '../../pointer/gestures'
+import type { Gestures } from '../../pointer/gestures'
+import { DEFAULT_SCROLL } from '../../pointer/scroll'
+import type { Scroll } from '../../pointer/scroll'
+import { boxAtRest, PAN_BY_DRAG, panWhileOrbiting, viewAtRest, whilePanning, zoomInSentence } from '../../pointer/words'
+import type { GestureKind, PlacingSpec, Tool, ViewMode } from '../../store/uiStore'
+import { cutSentence } from '../layers/layerMath'
+import type { CutWords } from '../layers/layerMath'
+
+/**
+ * The sentence at the left of the status bar: what the pointer and the modifier keys do right now.
+ *
+ * This is where the pointer map (ARCHITECTURE.md section 4.4) is documented for the person using the app, one
+ * situation at a time. Pure, so the wording for every situation can be tested.
+ *
+ * In Basic the sentence is `contextHint`, as it always was. In the AI factory interface others have something
+ * to say there too (the open view, a dock that has the keyboard, the live feed): `statusHint` says who speaks.
+ */
+
+export interface SelectionSummary {
+  /** Number of selected shapes. */
+  nodes: number
+  /** Number of selected connectors. */
+  edges: number
+  /** The kind of the selected shape, when exactly one shape (and nothing else) is selected. */
+  onlyKind?: ShapeKind
+  /** True when every selected shape is locked (Edit > Lock), so dragging it does nothing. */
+  locked?: boolean
+  /** True when exactly one shape is selected and it has a diagram inside that can be opened from here. */
+  hasDiagram?: boolean
+  /** True when exactly one shape is selected and a double click on it gives its file back: a file shape that holds no diagram inside. */
+  givesFile?: boolean
+}
+
+/** How the options of the one selected shape or connector are opened, as every sentence of the line says it. */
+const OPTIONS_BY_PRESS = 'Double-click or press Enter for its options'
+
+/** What the rename's chord does for a connector: its label opens in place. Nothing where the command has no key. */
+export function labelsConnector(rename: string | undefined): string {
+  return rename ? `${rename} labels it.` : ''
+}
+
+export interface HintContext {
+  tool: Tool
+  gesture: GestureKind | null
+  viewMode: ViewMode
+  /** A label is being typed on the stage. */
+  editing: boolean
+  /** Space is held, so dragging pans whatever the tool is. */
+  panHeld: boolean
+  placing: PlacingSpec | null
+  /**
+   * The armed shape stays armed after it is dropped (ARCHITECTURE.md section 4.18: its tile was pressed with
+   * Shift held, or its spec says so), so every click drops another until the tool is put down.
+   */
+  staysArmed?: boolean
+  /**
+   * The name of the shape that Enter joins the armed one to: in AI factory, with one shape selected (the rule
+   * is `shapeToJoin` of commands/place.ts). Null or absent where Enter drops the armed shape on its own.
+   */
+  joinsAfter?: string | null
+  selection: SelectionSummary
+  /** The diagram has no shapes yet. */
+  empty: boolean
+  /** Name of the diagram inside a shape that is open on the stage; null or absent while the root diagram is. */
+  inside?: string | null
+  /**
+   * "Show only" is on (ARCHITECTURE.md section 4.17): how many shapes are on the stage, out of how many the
+   * diagram has. Null or absent while everything is shown.
+   */
+  showing?: { shown: number; total: number } | null
+  /** The names of the layers an agent set aside on this page (`useUI.asideLayerIds`); empty or absent while none is. */
+  aside?: readonly string[]
+  /**
+   * The cut stands (scene/stage/sheets/layerCut.ts): only one layer and the layers beneath it are on the stage,
+   * for as long as that layer is held or because the cut is pinned. Null or absent while there is none.
+   */
+  cut?: CutWords | null
+  /**
+   * Which handle of a connector is in hand, while one is dragged: one of its two ends, or a bend of its route.
+   * Both report their drag as a move, so the gesture alone does not say. Null or absent when it is not known.
+   */
+  handle?: ConnectorHandle | null
+  /**
+   * What letting go would do while a shape is carried to another layer in the 3D view (scene/layerCarry). A carry
+   * reports its drag as a move too, and what Shift means in a move is not true of it. Null or absent at rest.
+   */
+  layerCarry?: string | null
+  /**
+   * What letting go would do while a dragged shape rests over another shape (scene/dropInto): it goes into the
+   * diagram inside that shape, or why it does not. Null or absent otherwise.
+   */
+  dropInto?: string | null
+  /**
+   * While a connection is drawn: whether the shape it starts from can be connected to itself (`takesLoop` of
+   * scene/interaction/create.ts: a zone cannot). Absent while none is drawn: the Connect tool's hint then speaks
+   * of the loop, as it does on every shape that takes one.
+   */
+  firstTakesLoop?: boolean
+  /**
+   * The selection is being added to from the keyboard (`select.add`): the keys that walk from shape to shape
+   * add the one they arrive at instead of replacing what is selected. It is a mode, so the bar must say so.
+   */
+  adding?: boolean
+  /**
+   * Keys as the registry prints them, for the hints that name a command's own key: `open` for "Open the
+   * diagram inside", `add` for "Add to the selection", `rename` for "Rename" (Shift+Enter, never typed here: a
+   * Mac's keyboard has no F2 in reach). Absent when the command has no key right now: the clause is then left out.
+   */
+  commandKeys?: { open?: string; add?: string; rename?: string }
+  /**
+   * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
+   * Absent: the defaults.
+   */
+  gestures?: Gestures
+  /**
+   * What a scroll on the diagram does (src/pointer/scroll.ts): the sentences that say how the view zooms follow it.
+   * Absent: the default.
+   */
+  scroll?: Scroll
+  isMac: boolean
+}
+
+/** The two kinds of handle a selected connector has. */
+export type ConnectorHandle = 'end' | 'bend'
+
+interface KeyNames {
+  /** The key that means "Mod" in the chord syntax. */
+  mod: string
+  alt: string
+}
+
+/** Modifier names as they are printed on the keyboard in front of the person. */
+export function keyNames(isMac: boolean): KeyNames {
+  return isMac ? { mod: 'Cmd', alt: 'Option' } : { mod: 'Ctrl', alt: 'Alt' }
+}
+
+/** The person's table of gestures as the context has it. */
+function gesturesOf(ctx: HintContext): Gestures {
+  return ctx.gestures ?? DEFAULT_GESTURES
+}
+
+/** What a scroll on the diagram does as the context has it. */
+function scrollOf(ctx: HintContext): Scroll {
+  return ctx.scroll ?? DEFAULT_SCROLL
+}
+
+function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): string {
+  const { nodes, edges, onlyKind } = ctx.selection
+  switch (gesture) {
+    case 'move':
+      if (ctx.layerCarry) return ctx.layerCarry
+      if (ctx.dropInto) return ctx.dropInto
+      // The handles of a connector (its ends and bends) report their drags as moves too. A shape is only ever
+      // moved with a shape selected, so a move with nothing but connectors selected is one of those handles.
+      if (nodes === 0 && edges > 0) {
+        // A bend has nothing to do with where the connector attaches: it follows the pointer, on the grid.
+        if (ctx.handle === 'bend') {
+          return `Drag the bend to shape the connector's route. Hold ${keys.mod} to ignore the grid. Esc cancels.`
+        }
+        // An end is the one with rules to learn (section 4.14).
+        if (ctx.handle === 'end') {
+          return `Drag along a shape's edge to choose where the end attaches, or to its middle to attach automatically. Hold ${keys.mod} to place it freely. Esc cancels.`
+        }
+        // Which of the two is not known: say what each does rather than guess.
+        return 'Drop an end on a shape to attach it there. Drag a bend to shape the route. Esc cancels.'
+      }
+      // A zone carries its contents, and Alt means something else for it (move the zone alone, not duplicate).
+      if (onlyKind === 'zone') {
+        return `The shapes inside the zone move with it. Hold ${keys.alt} to move the zone alone, Shift to stay on one axis.`
+      }
+      return `Hold Shift to stay on one axis, ${keys.alt} to duplicate, ${keys.mod} to move freely.`
+    case 'marquee':
+      return 'Drag across the shapes you want. Hold Shift to add them to the selection.'
+    case 'connect':
+      // The Connect tool only joins shapes that exist, and its gesture also covers the wait for a second click
+      // (the button is up by then, so "release" alone would be wrong). A new shape on empty space, chosen from
+      // the list of shapes, is what a drag from a connection dot gives. A second click on the shape the first
+      // was on makes a loop, which nothing else on the stage says. A zone takes none: on one the hint promises none.
+      if (ctx.tool === 'connect') return `Release on, or click, the shape to connect to.${ctx.firstTakesLoop === false ? '' : ' Click the same shape again to connect it to itself.'} Esc cancels.`
+      return 'Release on a shape to connect. Release on empty space to choose a shape to connect to.'
+    case 'resize':
+      // In the 3D view this may be the height handle, where only the grid modifier applies.
+      if (ctx.viewMode === '3d') return `Drag to resize. Hold ${keys.mod} to ignore the grid. Esc cancels.`
+      // A picture and an artwork shape keep their proportions by themselves; for them Shift is what lets them go.
+      return `Hold Shift to ${onlyKind === 'image' || onlyKind === 'art' ? 'change' : 'keep'} its proportions, ${keys.alt} to resize from the centre, ${keys.mod} to ignore the grid.`
+    case 'rotate':
+      return 'It turns in 15° steps. Hold Shift to turn it freely. Esc cancels.'
+    case 'lift':
+      return `Drag up or down to lift it off its layer. Hold ${keys.mod} to ignore the grid. Esc cancels.`
+    case 'pan':
+      // The Hand tool and Space pan wherever the press lands and draw no box: there the sentence is whole.
+      if (ctx.tool === 'hand' || ctx.panHeld) return PAN_BY_DRAG
+      // The hand that wanted a box is told where the box is, as the view moves.
+      return whilePanning(gesturesOf(ctx), keys.mod)
+    case 'orbit':
+      // The hand that knew this drag as the pan is told where the pan is.
+      return `Drag to orbit around the diagram. ${panWhileOrbiting(gesturesOf(ctx), keys.mod)}`
+  }
+}
+
+/** The longest diagram name the hint spells out in full: the way back must still fit on the line after it. */
+const NAME_LIMIT = 40
+
+/** The longest name of a shape the hint spells out in full while a shape is armed: the rest must fit after it. */
+const JOINED_NAME_LIMIT = 24
+
+/** A name on one line, cut to `limit` characters with "…" as its last when it is longer. */
+function shortened(name: string, limit: number): string {
+  const flat = name.replace(/\s+/g, ' ').trim()
+  return flat.length > limit ? `${flat.slice(0, limit - 1).trimEnd()}…` : flat
+}
+
+/**
+ * "Inside Checkout." for a diagram called Checkout. A new diagram is named after its shape ("Inside Checkout"),
+ * and such a name already says it: it is not prefixed again. A name that ends its own sentence keeps its mark.
+ */
+function whereSentence(name: string): string {
+  const short = shortened(name, NAME_LIMIT)
+  const where = /^inside\b/i.test(short) ? short : `Inside ${short || 'this shape'}`
+  return /[.!?…]$/.test(where) ? where : `${where}.`
+}
+
+/**
+ * Nothing is selected and no tool is armed while the diagram inside a shape is open: say where that is and how
+ * to get out again. This is the one moment Esc goes back; with anything selected it clears the selection first.
+ */
+function insideHint(name: string, empty: boolean): string {
+  const where = whereSentence(name)
+  if (empty) return `${where} Double-click anywhere to add a box, or press Esc to go back.`
+  return `${where} Press Esc to go back.`
+}
+
+/**
+ * "Show only" is on and nothing is selected: say what is on the stage and how to get the rest back. This comes
+ * before "where you are" inside a shape's diagram, because here Esc brings the hidden shapes back first.
+ */
+function showingHint(showing: { shown: number; total: number }, keys: KeyNames): string {
+  const what = `Showing only ${showing.shown} of ${showing.total} ${showing.total === 1 ? 'shape' : 'shapes'}`
+  return `${what}. Press Esc or Shift+${keys.alt}+Q to show everything.`
+}
+
+/**
+ * With nothing selected, the things that change what Esc does: "show only" held by a person, then a cut that is
+ * pinned (Esc takes them away in that order), then the diagram inside a shape that is open. Null with a
+ * selection, and when none is the case.
+ */
+function placeHint(ctx: HintContext, keys: KeyNames): string | null {
+  if (ctx.selection.nodes > 0 || ctx.selection.edges > 0) return null
+  if (ctx.showing) return showingHint(ctx.showing, keys)
+  if (ctx.aside && ctx.aside.length > 0) return asideSaid(ctx.aside)
+  if (ctx.cut) return cutSentence(ctx.cut)
+  if (ctx.inside !== null && ctx.inside !== undefined) return insideHint(ctx.inside, ctx.empty)
+  return null
+}
+
+function selectionHint(ctx: HintContext, keys: KeyNames): string {
+  const { nodes, edges, onlyKind, locked } = ctx.selection
+  const in3d = ctx.viewMode === '3d'
+
+  if (nodes === 0 && edges === 0) {
+    const place = placeHint(ctx, keys)
+    if (place !== null) return place
+    if (ctx.empty) return 'Double-click anywhere to add a box. Pick other shapes from the rail on the left.'
+    if (in3d) return viewAtRest(gesturesOf(ctx), keys.mod, scrollOf(ctx))
+    return `${boxAtRest(gesturesOf(ctx), keys.mod)} Double-click to add a box.`
+  }
+
+  if (nodes === 1 && edges === 0) {
+    // Locked means it is not moved, resized, turned or deleted; its text can still be edited (section 4.2).
+    if (locked) return 'This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.'
+    if (onlyKind === 'zone') {
+      return `Drag to move the zone and the shapes inside it. Hold ${keys.alt} while dragging to move the zone alone.`
+    }
+    // A shape with a diagram inside: the way in is the thing worth saying (finding exploding-13). The chip on
+    // the shape says it too, but only while the pointer is on it.
+    if (ctx.selection.hasDiagram) {
+      const open = ctx.commandKeys?.open
+      const how = open ? `Press ${open} to open the diagram inside it.` : 'Open the diagram inside it from the View menu.'
+      return `${how} Drag to move it, press Enter for its options.`
+    }
+    if (in3d) {
+      return 'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Enter for its options.'
+    }
+    const rename = ctx.commandKeys?.rename
+    // A text and a note are their words: a double click types into them, where it opens every other shape's options.
+    if (onlyKind !== undefined && wordsAreAll({ kind: onlyKind })) {
+      return `Drag to move it. Double-click${rename ? ` or press ${rename}` : ''} to type in it, Enter for its options. Drag a dot on its side to connect it.`
+    }
+    // A file shape's double click gives its file back, as a double press on a file does anywhere: its options are on Enter.
+    const press = ctx.selection.givesFile ? 'Double-click to get its file back, press Enter for its options' : OPTIONS_BY_PRESS
+    return `Drag to move it. ${press}${rename ? `, ${rename} to rename it` : ''}. Drag a dot on its side to connect it.`
+  }
+
+  if (nodes === 0 && edges === 1) {
+    // A connector follows a shape's rule: its options on a double click or Enter, its label in place on the rename's chord.
+    const labels = labelsConnector(ctx.commandKeys?.rename)
+    return `Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. ${OPTIONS_BY_PRESS}.${labels && ` ${labels}`}`
+  }
+
+  if (nodes === 0) return 'Restyle them together from the toolbar. Press Delete to remove them.'
+  if (locked) return 'These shapes are locked. Unlock them from the Edit menu to change them.'
+  return 'Drag to move them together. Use the Arrange menu to line them up or space them evenly.'
+}
+
+/**
+ * The selection is being added to from the keyboard (finding keyboard-6). Tab and the arrows do something else
+ * for as long as this lasts, and only a message that is gone in a few seconds said so.
+ */
+function addingHint(ctx: HintContext, keys: KeyNames): string {
+  const add = ctx.commandKeys?.add
+  const keep = add ? `${add} keeps it` : 'Add to the selection keeps it'
+  return `Adding to the selection. Tab or ${keys.alt}+arrows walk to another shape, ${keep}, Esc stops.`
+}
+
+/**
+ * What the hands are doing, when they are doing something: a drag, typing a label, Space held, adding to the
+ * selection, a tool that is armed. Null at rest (the Select tool, nothing in hand).
+ */
+function busyHint(ctx: HintContext, keys: KeyNames): string | null {
+  // A layer is being held: the button is down, and what is on the stage is there for as long as it is.
+  if (ctx.cut?.held) return cutSentence(ctx.cut)
+  // A drag in progress wins: the modifiers that matter are the ones for that drag.
+  if (ctx.gesture) return gestureHint(ctx.gesture, ctx, keys)
+  if (ctx.editing) return 'Type the text. Enter finishes, Shift+Enter starts a new line.'
+  if (ctx.panHeld) return 'Drag to pan. Let go of Space to get your tool back.'
+  if (ctx.adding && ctx.tool === 'select') return addingHint(ctx, keys)
+
+  switch (ctx.tool) {
+    case 'place':
+      if (ctx.placing?.imageSrc) return 'Click to drop the image. Esc cancels.'
+      // Armed to stay: Shift is not needed any more, and Esc is how it ends rather than a way to call it off.
+      if (ctx.staysArmed) return 'Click to drop another. Esc when you are done.'
+      // The next shape joins the one in hand: what Enter does here, and how to drop the shape on its own.
+      if (ctx.joinsAfter) {
+        return `Enter puts it after ${shortened(ctx.joinsAfter, JOINED_NAME_LIMIT)}, joined to it. Esc, then Enter, drops it on its own. A click drops it anywhere.`
+      }
+      // Enter drops it too, in the middle of the view: from the keyboard nothing else on screen says so.
+      return 'Click, or press Enter, to drop the shape. Hold Shift to drop several. Esc cancels.'
+    case 'connect':
+      return 'Drag from one shape to another, or click one and then the other. Esc goes back to selecting.'
+    case 'hand': {
+      const zoom = zoomInSentence(scrollOf(ctx), keys.mod)
+      return ctx.viewMode === '3d'
+        ? `Drag to pan, ${keys.alt}-drag to orbit, ${zoom}.`
+        : `Drag to pan. ${zoom.charAt(0).toUpperCase()}${zoom.slice(1)}.`
+    }
+    case 'select':
+      return null
+  }
+}
+
+/**
+ * Build's sentence of rest: how to start drawing, the keyboard's way first. `list` is the key of the list of
+ * commands, where it has one.
+ */
+export function startsDrawing(list: string | undefined): string {
+  return list ? `Press ${list} to add a shape by its name, or double-click the stage and type.` : 'Double-click to drop a shape and type, or pick a part on the left.'
+}
+
+/** What to tell the person right now, as one or two short sentences. */
+export function contextHint(ctx: HintContext): string {
+  const keys = keyNames(ctx.isMac)
+  return busyHint(ctx, keys) ?? selectionHint(ctx, keys)
+}
+
+/** Who has something to say in the status bar of the AI factory interface, beside the pointer and the keys. */
+export interface HintVoices {
+  /**
+   * A sentence that stands in the hint's place for a few seconds because something happened once (the first
+   * live event of a session, docs/design/ai-factory-spec.md, 2.10). Null or absent when there is none.
+   */
+  notice?: string | null
+  /**
+   * What the element that has the keyboard, or one it is inside, says its keys do (`data-status-hint`): a
+   * view's dock, a list. Null or absent when the keyboard is nowhere that says.
+   */
+  focus?: string | null
+  /**
+   * What work waits for where the person is (`waitHint.ts`; docs/design/ai-factory-toc.md, T2.5 and T2.6): the
+   * sentence of the selected shape that carries a sign, or of the step that rests in Build. Null or absent when
+   * nothing waits there.
+   */
+  wait?: string | null
+  /**
+   * Where the one selected connector goes in or comes out of a diagram inside a shape, when an end of it says a
+   * shape there (`src/ui/inside/insideHint.ts`). It speaks after the wait and never with it.
+   */
+  inside?: string | null
+  /**
+   * What a plate at the rim of an open diagram would do if it were let go now, while one is dragged
+   * (`useRimDragHint` of `src/ui/inside/useInsideHint.ts`). It is what the hands are
+   * doing, so it speaks with them, before a notice and before "Inside {diagram}".
+   */
+  drag?: string | null
+  /**
+   * What the connection dots of the shape under the pointer say (`useDotsWords` of src/scene/interaction; the
+   * shape's card says it first): that zooming in brings those the shape holds back, and
+   * in Build, where it offers them all, how a connector is pulled out of one. It is of
+   * the stage at rest: with nothing selected it takes the place of the sentence of rest, the open view's
+   * (`viewRests`) or the bar's own, and of nothing else. Null or absent where the pointer has rested on no such
+   * shape. The one voice that Basic hears too, of held-back dots alone: one file draws the dots of both
+   * interfaces.
+   */
+  dots?: string | null
+  /**
+   * How the values of a stop are found (`useWatchHint` of src/ui/runWatch): said only
+   * while a run stands at a breakpoint's stop, and only until a person has seen them once. Of the stage at rest
+   * as `dots` is, and after it: it takes the place of a sentence of rest alone.
+   */
+  watch?: string | null
+  /**
+   * That the run on the stage is of all phases at once (`useRunOfAllVoice` of src/ui/phases:
+   * nothing of phases stands over the drawing outside the view Phases). It takes the place of nothing: it
+   * is said before the open view's own sentence, and before what the keys do where the keyboard is, wherever
+   * one of the two speaks; alone only where neither does and nothing is selected. Null or absent where no run
+   * of such a drawing is on the stage.
+   */
+  phases?: string | null
+  /** What the open view says a person can do next (`FactoryViewParts.hint`). Null or absent when it says nothing. */
+  view?: string | null
+  /**
+   * True where `view` is the open view's sentence of rest and nothing more (Build's `startsDrawing`): the one
+   * sentence of a view that the dots' voice takes the place of.
+   */
+  viewRests?: boolean
+}
+
+/** A voice's sentence on one line; null when it has nothing to say. */
+function said(sentence: string | null | undefined): string | null {
+  if (typeof sentence !== 'string') return null
+  return sentence.replace(/\s+/g, ' ').trim() || null
+}
+
+/** A sentence with what the phases' voice says before it; null where the sentence has nothing to say. */
+function afterPhases(phases: string | null, sentence: string | null): string | null {
+  return phases !== null && sentence !== null ? `${phases} ${sentence}` : sentence
+}
+
+/**
+ * The hint of the AI factory interface (docs/design/ai-factory-spec.md, 2.2): the first of these that has
+ * something to say.
+ *
+ * 1. What the hands are doing: a drag, typing, Space held, adding to the selection, an armed tool; then what a
+ *    plate at the rim of an open diagram would do if it were let go now, while one is dragged (`drag`).
+ * 2. A notice that stands for a few seconds (live events, said once in a session).
+ * 3. What work waits for at what is selected: the sentence of the selected shape that carries a sign, or of the
+ *    selected connector that carries a tie, so that the keyboard has what the pointer has in the card on the
+ *    stage. It is said also while the keyboard is in a view's dock: Observe opens with
+ *    the keyboard in its dock, and a person who went to a shape from there (Alt+G) would read what Enter does
+ *    on a row in place of what the shape waits for.
+ * 4. What the keys do where the keyboard is (`data-status-hint`).
+ * 5. With nothing selected: "show only" held by a person, then the diagram inside a shape that is open. Both
+ *    change what Esc does, which the bar must not stop saying.
+ * 6. What work waits for at the step that rests in Build, with nothing selected: the wait's own sentence.
+ * 7. Where the one selected connector goes in or comes out of a diagram inside a shape (`inside`).
+ * 8. The open view's hint, with what a run on the stage is of said before it, as before 4 (`phases`); but where that is the view's sentence of rest (`viewRests`), first what 9 says.
+ * 9. With nothing selected: what the connection dots of the shape under the pointer say (`dots`: that zooming
+ *    in brings those it holds back; in Build, how a connector is pulled out of one); then, while a run stands
+ *    at a stop, how the values of the stop are found (`watch`).
+ * 10. The sentence the bar always had for the selection.
+ *
+ * Without voices it is `contextHint`. Basic hears two voices, `dots` and `drag`: its bar is `contextHint` wherever
+ * every dot of the shape under the pointer is offered and nothing of a rim is in hand, and wherever something is selected.
+ */
+export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
+  const keys = keyNames(ctx.isMac)
+  // The wait's voice is the selection's own wherever something is selected (`waitVoice`), and the resting step's with nothing selected.
+  const selected = ctx.selection.nodes > 0 || ctx.selection.edges > 0
+  const phases = said(voices.phases)
+  // The dots' voice is of the stage at rest: what the bar says of a selection stands.
+  const dots = selected ? null : said(voices.dots)
+  const watch = selected ? null : said(voices.watch)
+  return (
+    busyHint(ctx, keys) ??
+    said(voices.drag) ??
+    said(voices.notice) ??
+    (selected ? said(voices.wait) : null) ??
+    afterPhases(phases, said(voices.focus)) ??
+    placeHint(ctx, keys) ??
+    said(voices.wait) ??
+    said(voices.inside) ??
+    (voices.viewRests ? (dots ?? watch) : null) ??
+    afterPhases(phases, said(voices.view)) ??
+    (selected ? null : phases) ??
+    dots ??
+    watch ??
+    selectionHint(ctx, keys)
+  )
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Terminal agent",
+  "label": "CLI agent",
+  "hint": "Any coding agent that runs in a terminal",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#2b303b" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "words": "shell command line",
+  "order": 930
+}

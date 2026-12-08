@@ -1,0 +1,128 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import type * as THREE from 'three'
+import { useDoc } from '../../store/docStore'
+import { isLayerInert, isNodeShown } from '../../store/selectors'
+import { useUI } from '../../store/uiStore'
+import { clearHandleCursors } from './cursor'
+import { cancelHandleDrag } from './drag'
+import { EdgeHandles } from './EdgeHandles'
+import { GroupHandles } from './GroupHandles'
+import { IDLE, useHandleState } from './handleStore'
+import { refreshHoverSoon } from './hover'
+import { NodeHandles } from './NodeHandles'
+import { resolveHandleTargets } from './targets'
+
+/**
+ * Notes the camera's two matrices (where it stands and looks, and its lens) in `seen`, and says whether either
+ * differs from what was noted there the time before.
+ */
+function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
+  // Asked before the frame is drawn: the world matrix is otherwise brought up to date only when it is.
+  camera.updateMatrixWorld()
+  let changed = false
+  ;[camera.matrixWorld.elements, camera.projectionMatrix.elements].forEach((matrix, which) => {
+    for (let i = 0; i < 16; i++) {
+      if (seen[which * 16 + i] === matrix[i]) continue
+      seen[which * 16 + i] = matrix[i]
+      changed = true
+    }
+  })
+  return changed
+}
+
+/**
+ * The direct-manipulation handles on the selection, drawn inside the scene:
+ *
+ *   one shape        a frame with eight resize handles and a rotate knob (the Miro side); in the 3D view also a
+ *                    handle for its height, a lift arrow and, with the gizmo on, X / Z arrows and a plane square
+ *                    (the 3ds Max side), standing beside the shape, never on it. Artwork has the four corner
+ *                    handles only, and they scale it as a whole unless Shift is held
+ *   several shapes   in the 3D view with the gizmo on: one gizmo that moves them together
+ *   one connector    a handle on each end (drag it along its shape's edge, to the middle of the shape, or onto
+ *                    another shape) and on each bend
+ *
+ * Handles keep a constant size on screen, are drawn over everything and are picked before everything.
+ * Which of them appear is decided in targets.ts; what dragging them does, in nodeDrags.ts and edgeDrags.ts;
+ * the drag bookkeeping they share (undo step, camera, Escape) in drag.ts.
+ *
+ * Handles work in world coordinates, which are the diagram's own only while the stage content stands still.
+ * While a shape explodes into its diagram or a diagram collapses back, that content is scaled as one
+ * (SceneCanvas), so for as long as `diagramTransition` is set there are no handles and no handle drag.
+ */
+export function Handles() {
+  const doc = useDoc((s) => s.doc)
+  const tool = useUI((s) => s.tool)
+  const exporting = useUI((s) => s.exporting)
+  const diagramTransition = useUI((s) => s.diagramTransition)
+  const editing = useUI((s) => s.editing)
+  const gesture = useUI((s) => s.gesture)
+  const selection = useUI((s) => s.selection)
+  const viewMode = useUI((s) => s.viewMode)
+  const gizmo = useUI((s) => s.gizmo)
+  const ownDrag = useHandleState((s) => s.pressed !== null)
+  // `isLayerInert` answers from the layers in focus and the layers the dive has ghosted. Following both lists
+  // is what takes the handles away and brings them back as focus moves and as the camera passes through a layer.
+  useUI((s) => s.focusLayerIds)
+  useUI((s) => s.ghostLayerIds)
+  // Likewise for "show only": what it takes off the stage loses its handles, and gets them back when shown again.
+  useUI((s) => s.shownNodeIds)
+
+  const targets = resolveHandleTargets(doc, {
+    tool,
+    exporting,
+    diagramTransition,
+    editing,
+    gesture,
+    selection,
+    viewMode,
+    gizmo,
+    layerInert: isLayerInert,
+    shown: isNodeShown,
+    ownDrag,
+  })
+
+  // A drag must not outlive the diagram it started in: when the stage starts swapping to another one, the
+  // document goes back to how it was before the drag, as it does on Escape.
+  useEffect(() => {
+    if (diagramTransition) cancelHandleDrag()
+  }, [diagramTransition])
+
+  // A change that is not made with the pointer (undo, redo, a nudge from the keyboard) can take a handle away
+  // from under a pointer at rest, or bring one there: neither gets a "pointer out" or a "pointer over", so the
+  // scene is asked to look again. Not during a handle's own drag, which changes the document on every move.
+  const shown = targets.kind !== 'none'
+  useEffect(() => {
+    if (shown && useHandleState.getState().pressed === null) refreshHoverSoon()
+  }, [doc, shown])
+
+  // So can the camera, when it travels with no pointer moving it (a view that Undo puts back, a framing on its
+  // way, the wheel): a handle that passes under the pointer at rest meanwhile would stay lit, with its cursor,
+  // after it has gone on. The same look is asked after every frame in which the camera stands or looks
+  // otherwise than in the frame before (once a frame at the most, and only of a pointer at rest: hover.ts).
+  const seenCamera = useRef(new Float64Array(32))
+  useFrame(({ camera }) => {
+    if (shown && cameraChanged(camera, seenCamera.current) && useHandleState.getState().pressed === null) refreshHoverSoon()
+  })
+
+  // Whatever is going on when the scene goes away, leave nothing behind: no half-done drag, no stuck cursor.
+  useEffect(
+    () => () => {
+      cancelHandleDrag()
+      clearHandleCursors()
+      useHandleState.setState({ ...IDLE })
+    },
+    [],
+  )
+
+  switch (targets.kind) {
+    case 'node':
+      return <NodeHandles key={targets.nodeId} nodeId={targets.nodeId} vertical={targets.vertical} gizmo={targets.gizmo} />
+    case 'group':
+      return <GroupHandles nodeIds={targets.nodeIds} />
+    case 'edge':
+      return <EdgeHandles key={targets.edgeId} edgeId={targets.edgeId} />
+    default:
+      return null
+  }
+}

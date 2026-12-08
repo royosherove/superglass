@@ -1,0 +1,9 @@
+{
+  "name": "Kiro IDE",
+  "hint": "Agentic coding in the Kiro IDE",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#8e47ff" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 730
+}

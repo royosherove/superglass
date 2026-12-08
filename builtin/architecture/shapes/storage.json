@@ -1,0 +1,11 @@
+{
+  "name": "Storage",
+  "hint": "Object or file storage",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#2fc55e" },
+  "size": { "height": 56 },
+  "words": "bucket blob files s3 disk",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 2100
+}

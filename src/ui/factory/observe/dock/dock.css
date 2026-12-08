@@ -1,0 +1,536 @@
+/*
+ * The Trace dock of the Observe view (docs/design/ai-factory-spec.md, 11.3; the view's own design, 3.4): a
+ * toolbar of 32 px, a header of 22 px with the column names, and rows of 24 px. Tokens only: the two colours
+ * that come from the document (a kind of work's, an outcome's tone) arrive as --kind and --tone and are made
+ * readable on the light theme here. The bars and the ruler have their own sheet (bars.css).
+ *
+ * The widths of the columns are set on the root by ObserveDock (--observe-name, --observe-ended, --observe-took,
+ * --observe-cost, --observe-tokens, --observe-left: where the bars begin), from dock/window.ts.
+ */
+
+.observe-dock {
+  --observe-gutter: 22px;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+}
+
+/* ------------------------------------------------------------------ the top row */
+
+/*
+ * The toolbar and "Bars show" on one row of 32 px. "Bars show" is not inside the toolbar (Toolbar.tsx says why)
+ * and keeps its place before the toolbar's last group all the same: the row is a grid of three columns; the
+ * toolbar lies over all three and shares them, its left part in the first and its last group in the third; and
+ * "Bars show" lies in the second, which the toolbar leaves empty.
+ */
+.observe-dock__top {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--observe-toolbar, 32px);
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.observe-dock__toolbar.k-toolbar {
+  display: grid;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Where you are, the look that is on, the rows at what is selected: they give way to the right end, never it to them. */
+.observe-dock__left {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.observe-dock__where {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.observe-dock__crumb {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Where you are is said, not offered: it keeps its full strength though it does nothing. */
+.observe-dock__crumb[aria-current='page'] {
+  color: var(--text);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.observe-dock__sep {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.observe-dock__look {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.observe-dock__at {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.observe-dock__words {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 var(--sp-1);
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The order of the list, fold and close: at the right end, and never squeezed. */
+.observe-dock__tools {
+  grid-column: 3;
+  margin-left: var(--sp-1);
+}
+
+/* "Bars show", in the column the toolbar leaves empty, with the hairline the kit draws between two groups of a toolbar. */
+.observe-dock__bars-show {
+  display: flex;
+  grid-row: 1;
+  grid-column: 2;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--control-h-sm);
+  margin: 0 1px 0 var(--sp-1);
+  padding-right: 7px;
+  border-right: 1px solid var(--line);
+}
+
+/* The order is as wide as its longest name, not as wide as the bar lets it be. */
+.observe-dock__order.k-select {
+  flex: none;
+  width: 132px;
+}
+
+/* ------------------------------------------------------------------- the header */
+
+.observe-dock__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--observe-header, 22px);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.observe-dock__head {
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.observe-dock__head--name {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: var(--observe-name);
+  padding-left: var(--observe-gutter);
+}
+
+.observe-dock__head--ended {
+  width: var(--observe-ended);
+}
+
+.observe-dock__head--number {
+  width: var(--observe-took, 64px);
+  text-align: right;
+}
+
+.observe-dock__head--bars {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.observe-dock__head-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.observe-dock__narrowed {
+  color: var(--text);
+}
+
+.observe-dock__head--name .k-icon-button,
+.observe-dock__head--name .k-button {
+  flex: none;
+  height: 18px;
+  min-height: 0;
+}
+
+.observe-dock__working {
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--observe-header, 22px);
+  padding: 0 var(--sp-2) 0 var(--observe-gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+/* --------------------------------------------------------------------- the rows */
+
+.observe-dock__rows {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+/*
+ * While nothing is picked the keyboard is on the rows as a whole: the ring is drawn inside the list, which cuts
+ * off what is outside it. With a row picked the list holds the keyboard only for an instant, on its way to it.
+ */
+.observe-dock__rows:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.observe-dock__sizer {
+  position: relative;
+  min-height: 100%;
+}
+
+/* The bars lie behind the rows, over their own column, and take no pointer: the rows do. */
+.observe-dock__bars {
+  position: absolute;
+  right: 0;
+  left: var(--observe-left);
+  pointer-events: none;
+}
+
+.observe-dock__row.k-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  height: var(--observe-row, 24px);
+  outline: none;
+  cursor: default;
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* Tints, not surfaces: the bar of the row shows through. */
+.observe-dock__row:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.observe-dock__row.is-picked {
+  background: var(--accent-soft);
+}
+
+/* The ring is drawn inside the row: the list cuts off what is outside it. */
+.observe-dock__row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  outline: none;
+}
+
+/* A row steps back with what it says, not with its marks: the picked dot and the ring stay at full strength. */
+.observe-dock__row.is-faint > [role='gridcell'] {
+  opacity: 0.6;
+}
+
+.observe-dock__row.is-fainter > [role='gridcell'] {
+  opacity: 0.4;
+}
+
+/* What the row's tooltip stands by: the whole row, as a place of its own that says nothing (Rows.tsx, `Named`). */
+.observe-dock__anchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.observe-dock__gutter {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: var(--observe-gutter);
+}
+
+.observe-dock__mark {
+  position: absolute;
+  top: 50%;
+}
+
+/* At the shape or the connector that is selected on the stage: a bar down the row's left edge. */
+.observe-dock__mark[data-mark='shape'] {
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+
+/* The picked row: a dot. */
+.observe-dock__mark[data-mark='picked'] {
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The row the playhead is in: a small triangle. */
+.observe-dock__mark[data-mark='playhead'] {
+  left: 14px;
+  width: 0;
+  height: 0;
+  margin-top: -4px;
+  border: 4px solid transparent;
+  border-right-width: 0;
+  border-left: 6px solid var(--text);
+}
+
+.observe-dock__name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: calc(var(--observe-name) - var(--observe-gutter));
+  min-width: 0;
+  padding-right: var(--sp-2);
+  overflow: hidden;
+}
+
+/* The triangle of a row that has rows under it: 14 px, the width of one level of indent. */
+.observe-dock__twist {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 14px;
+}
+
+.observe-dock__twist--has {
+  cursor: pointer;
+}
+
+.observe-dock__twist--has::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 0;
+  height: 0;
+  margin-top: -4px;
+  border: 4px solid transparent;
+  border-right-width: 0;
+  border-left: 5px solid var(--text-muted);
+}
+
+.observe-dock__twist--has.is-open::before {
+  transform: rotate(90deg);
+}
+
+.observe-dock__twist--has:hover::before {
+  border-left-color: var(--text);
+}
+
+.observe-dock__glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--kind, var(--text-muted));
+}
+
+/* A unit in use: a small dot. */
+.observe-dock__glyph--unit {
+  position: relative;
+}
+
+.observe-dock__glyph--unit::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.observe-dock__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A step that is not on the drawing. */
+.observe-dock__title--off {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.observe-dock__chip {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 14px;
+}
+
+.observe-dock__chip--lap {
+  border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+  color: var(--tone);
+}
+
+.observe-dock__wave {
+  display: inline-flex;
+  flex: none;
+}
+
+.observe-dock__wave .observe-dock__glyph {
+  width: 12px;
+  height: 12px;
+}
+
+.observe-dock__ended {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--observe-ended);
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  color: var(--tone, var(--text-muted));
+  text-overflow: ellipsis;
+}
+
+.observe-dock__number {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--observe-took, 64px);
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+/* "11 more with no cost": the last line, under the names. */
+.observe-dock__more {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--observe-row, 24px);
+  padding-left: calc(var(--observe-gutter) + 14px + var(--sp-1));
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* The states of 3.9 fill what the toolbar leaves. */
+.observe-dock > .k-empty {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  margin: var(--sp-2);
+  overflow: auto;
+}
+
+.observe-dock > .k-status {
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/*
+ * On the light theme the colours of the document are mixed towards the ink: a kind that is white, or an amber
+ * tone, would not be read on a near-white panel.
+ */
+[data-theme='light'] .observe-dock__glyph {
+  color: color-mix(in srgb, var(--kind, var(--text-muted)) 62%, var(--text));
+}
+
+/*
+ * A tone is words of 12 and 11 px, so it goes further towards the ink than a glyph does: at 40% the amber, the
+ * palest of the four, is at 5.9 to 1 on the panel and at 5 to 1 on the tint of the picked row, the green at 6.7
+ * and 5.6 (at 60% they were at 3.7 and 4.4 on the panel).
+ */
+[data-theme='light'] .observe-dock__ended,
+[data-theme='light'] .observe-dock__chip--lap {
+  color: color-mix(in srgb, var(--tone, var(--text-muted)) 40%, var(--text));
+}
+
+/* With the system's own colours a background says nothing: the marks are drawn in the text colour, the pick outlined. */
+@media (forced-colors: active) {
+  .observe-dock__mark[data-mark='shape'],
+  .observe-dock__mark[data-mark='picked'],
+  .observe-dock__glyph--unit::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  /*
+   * The triangle of a row that has rows under it and the playhead's mark are drawn with borders, of which only
+   * the left one shows. With the system's colours every border is drawn, the clear ones too, and each would be a
+   * block: whether a row is open could not be seen. They keep their clear borders and show in the text colour.
+   */
+  .observe-dock__twist--has::before,
+  .observe-dock__twist--has:hover::before,
+  .observe-dock__mark[data-mark='playhead'] {
+    border-color: transparent;
+    border-left-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .observe-dock__row.is-picked {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .observe-dock__row:focus-visible,
+  .observe-dock__rows:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

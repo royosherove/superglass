@@ -1,0 +1,396 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLASSIC_THEME } from '../../art'
+import { registerAllCommands } from '../../commands/defs'
+import { layCfnTypeCommands } from '../../commands/defs/insertCfn'
+import { layCopiedShapeCommands } from '../../commands/defs/packs'
+import type { CopiedShape } from '../../commands/defs/packs'
+import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { withCfnTypes } from '../../commands/palette/cfnTypeRows'
+import { paletteRows } from '../../commands/palette/model'
+import type { PaletteItem } from '../../commands/palette/model'
+import { PICK_ON_ITS_OWN_CHORD, shapeOfRow } from '../../commands/palette/pickLands'
+import { allCommands, formatChord } from '../../commands/registry'
+import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone } from '../../factory/words/leanLines'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
+import type { Layer } from '../../model/types'
+import { keepArmed } from '../../scene/interaction/armed'
+import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
+import type { PressStart } from '../rail/carry'
+import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
+import { groupsOf, libraryEntries, RECENT_SECTION } from '../rail/library'
+import { helpWords } from '../toolHelp/words'
+import { awsCount, carryOffTheList, entryOf, familiesOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
+import type { Family } from './shapeRows'
+
+/*
+ * The rows of the simple UI's (UI-v2's) list of shapes and what a press on one does, on the app's own registry
+ * and stores. The document is the tests' sample: "Client", "Route" and "Store" on the layer "Base", which is in
+ * hand. The list of commands is asked beside the rows, by its own functions: what the rows are held to.
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+/** A shape of a pack that a person copied into their workspace, with an everyday word of its own. */
+const ROUTER: CopiedShape = { concept: { id: 'x-hello.router', name: 'Router · Hello pack', label: 'Router', group: 'Agents', kind: 'hexagon', hint: 'A router of a pack', words: 'dispatcher switchboard' } satisfies ConceptSpec }
+function lay(shapes: readonly CopiedShape[]): void {
+  layCopiedConcepts(shapes.map((shape) => shape.concept))
+  layCopiedShapeCommands(shapes)
+}
+
+const kinds = (typed: string): PaletteItem[] => typedKinds(allCommands(), typed)
+const ids = (rows: readonly PaletteItem[]): string[] => rows.map((row) => row.command.id)
+/** The page's list of commands for what was typed, as src/ui/CommandPalette.tsx makes it, less what the drawing holds. */
+const theList = (typed: string): PaletteItem[] => withCfnTypes(paletteRows(allCommands(), typed), typed).filter((row): row is PaletteItem => row.type === 'command')
+const rowOf = (id: string, typed: string): PaletteItem => kinds(typed).find((row) => row.command.id === id)!
+const AGENT = 'insert.concept.agent'
+const ZONE = 'insert.zone'
+/** The key that lands a kind on its own, as the house says that chord on the machine of these rows. */
+const ALONE_KEY = formatChord(PICK_ON_ITS_OWN_CHORD)
+const shapes = (): number => Object.keys(doc().nodes).length
+const steps = (): number => useDoc.getState().past.length
+const inHand = (): Layer => doc().layers.find((layer) => layer.id === ui().activeLayerId)!
+const turnLayer = (change: Partial<Layer>): void => useDoc.getState().apply((draft) => void Object.assign(draft.layers.find((layer) => layer.id === ui().activeLayerId)!, change))
+
+/** Every name of the library with the command that adds it, family by family; the outlines last. */
+const LIBRARY = libraryEntries(CONCEPTS, CONCEPT_GROUPS)
+const FAMILIES = [
+  ...groupsOf(LIBRARY).map((group) => ({ group, wanted: LIBRARY.filter((entry) => entry.group === group).map((entry) => ({ name: entry.name, id: `insert.concept.${entry.id}` })) })),
+  { group: BASIC_SHAPES, wanted: basicEntries().map((entry) => ({ name: entry.name, id: `insert.${entry.id}` })) },
+]
+
+beforeAll(() => {
+  registerAllCommands()
+  layCfnTypeCommands()
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  resetApp()
+  startShell('lean')
+})
+
+afterEach(() => {
+  lay([])
+  startShell(null)
+})
+
+describe('the rows of the list of shapes under a typed word', () => {
+  it.each(['agent', 'pr', 'db', 'queue', 'person', 'box', 'lambda', 's3'])('are the list of commands’ kinds for “%s”, in its order: every row of that list that puts a shape in the hand, and no other', (typed) => {
+    const wanted = ids(theList(typed).filter((row) => shapeOfRow(row.command.id) !== null))
+    expect(wanted.length).toBeGreaterThan(0)
+    expect(ids(kinds(typed))).toEqual(wanted)
+  })
+
+  it('lead with what that list leads with: an AI agent for “agent” and for “robot”, a pull request for “pr”, a database for “db”', () => {
+    expect(['agent', 'robot', 'pr', 'db'].map((typed) => kinds(typed)[0].command.id)).toEqual([AGENT, AGENT, 'insert.concept.pull-request', 'insert.concept.database'])
+  })
+
+  it('show a service of AWS as a row where the list of commands does: “lambda” leads with AWS Lambda in both, and the row wears the colour by which that list draws AWS’s picture, and says AWS’s door as its family', () => {
+    const [first] = kinds('lambda')
+    expect([first.command.id, theList('lambda')[0].command.id, typeof first.swatch, familyOf(first)]).toEqual(['insert.concept.aws-lambda', 'insert.concept.aws-lambda', 'string', AWS_SECTION])
+  })
+
+  it('find one of a person’s own shapes by a word of its own, marked as theirs; and a type of AWS CloudFormation by AWS’s own name of it, whole or begun, under its own family', () => {
+    lay([ROUTER])
+    expect(kinds('dispatcher').map((row) => [row.command.id, row.whose])).toEqual([['insert.concept.x-hello.router', 'Copied pack']])
+    const [type] = kinds('AWS::Lambda::Function')
+    expect([type.command.id, type.command.title, familyOf(type)]).toEqual(['insert.concept.AWS::Lambda::Function', 'Lambda Function', 'AWS CloudFormation'])
+    expect(kinds('aws::lambda').length).toBeGreaterThan(1)
+    expect(kinds('aws::lambda').every((row) => row.command.id.startsWith('insert.concept.AWS::Lambda::'))).toBe(true)
+  })
+
+  it('are told apart by their command’s id, each once; with nothing typed there is no row', () => {
+    for (const typed of ['agent', 'person', 'db', 'lambda function', 'a']) expect(new Set(ids(kinds(typed))).size, typed).toBe(kinds(typed).length)
+    expect([kinds(''), kinds('   ')]).toEqual([[], []])
+  })
+
+  it('say each row’s family, so that the two kinds named “Person” are told apart: the kind of People first, then the outline of the basic shapes', () => {
+    const two = kinds('person').slice(0, 2)
+    expect(two.map((row) => [row.command.title, familyOf(row)])).toEqual([
+      ['Person', 'People'],
+      ['Person', BASIC_SHAPES],
+    ])
+  })
+
+  it.each(FAMILIES)('bring a kind’s own row first where its whole name is typed: $group', ({ group, wanted }) => {
+    const led = wanted.filter(({ name, id }) => kinds(name)[0]?.command.id !== id).map(({ name }) => name)
+    // The one name that two rows share: typed, it leads with the kind of People, and the outline is the next row.
+    expect(led).toEqual(group === BASIC_SHAPES ? ['Person'] : [])
+  })
+
+  it('write no table of names (a guard): no quoted word of the list’s two sources is the name of a kind, of an outline or of a family as the catalogue writes it', () => {
+    const names = new Set([...CONCEPTS.flatMap((concept) => [concept.name, concept.label]), ...CONCEPT_GROUPS, ...Object.values(KINDS).map((kind) => kind.name), BASIC_SHAPES, RECENT_SECTION])
+    for (const file of ['shapeRows.ts', 'ShapeList.tsx']) {
+      const text = readFileSync(join(process.cwd(), 'src/ui/lean', file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/(^|\s)\/\/.*$/gm, '$1')
+      const quoted = [...text.matchAll(/'([^'\n]+)'|"([^"\n]+)"|`([^`\n]+)`/g)].map((found) => found[1] ?? found[2] ?? found[3])
+      expect(quoted.length, file).toBeGreaterThan(5)
+      expect(quoted.filter((word) => names.has(word)), file).toEqual([])
+    }
+  })
+})
+
+describe('a press on a row of the list of shapes', () => {
+  it('with nothing selected lands the kind by itself, in one step: a shape more, selected, its name open, the tool Select and nothing in the hand', () => {
+    const before = { shapes: shapes(), steps: steps(), connectors: Object.keys(doc().edges).length }
+    landKind(rowOf(AGENT, 'agent'))
+    const [added] = ui().selection.nodeIds
+    expect(node(added)).toMatchObject({ concept: 'agent' })
+    expect({ shapes: shapes(), steps: steps(), connectors: Object.keys(doc().edges).length, tool: ui().tool, placing: ui().placing, editing: ui().editing }).toEqual({ shapes: before.shapes + 1, steps: before.steps + 1, connectors: before.connectors, tool: 'select', placing: null, editing: { type: 'node', id: added } })
+  })
+
+  it.each(['factory', 'basic'] as const)('with one shape selected lands it at that shape’s right, connected from it, its name open, in one step of Undo: in %s', (appMode) => {
+    useUI.setState({ appMode })
+    select(['c'])
+    const before = { shapes: shapes(), steps: steps() }
+    landKind(rowOf(AGENT, 'agent'))
+    const [added] = ui().selection.nodeIds
+    expect(node(added)).toMatchObject({ concept: 'agent' })
+    expect(connectorsFrom('c', added)).toHaveLength(1)
+    expect([node(added).position.x > node('c').position.x, node(added).position.z]).toEqual([true, node('c').position.z])
+    expect({ shapes: shapes(), steps: steps(), tool: ui().tool, placing: ui().placing, editing: ui().editing }).toEqual({ shapes: before.shapes + 1, steps: before.steps + 1, tool: 'select', placing: null, editing: { type: 'node', id: added } })
+    useDoc.getState().undo()
+    expect([shapes(), connectorsFrom('c', added)]).toEqual([before.shapes, []])
+  })
+
+  it.each(['factory', 'basic'] as const)('with one shape selected and the connection taken off lands it on its own, in one step of Undo: no connector, the shape that was selected let go, the new one selected with its name open and nothing in the hand: in %s', (appMode) => {
+    useUI.setState({ appMode })
+    select(['c'])
+    const before = { shapes: shapes(), steps: steps(), connectors: Object.keys(doc().edges).length }
+    landKind(rowOf(AGENT, 'agent'), { connected: false })
+    const [added] = ui().selection.nodeIds
+    expect(node(added)).toMatchObject({ concept: 'agent' })
+    expect({ selected: ui().selection.nodeIds, shapes: shapes(), steps: steps(), connectors: Object.keys(doc().edges).length, tool: ui().tool, placing: ui().placing, editing: ui().editing }).toEqual({ selected: [added], shapes: before.shapes + 1, steps: before.steps + 1, connectors: before.connectors, tool: 'select', placing: null, editing: { type: 'node', id: added } })
+  })
+
+  it('with nothing selected lands the kind by itself with the connection taken off too, as with it left on', () => {
+    const before = { shapes: shapes(), steps: steps(), connectors: Object.keys(doc().edges).length }
+    landKind(rowOf(AGENT, 'agent'), { connected: false })
+    const [added] = ui().selection.nodeIds
+    expect(node(added)).toMatchObject({ concept: 'agent' })
+    expect({ shapes: shapes(), steps: steps(), connectors: Object.keys(doc().edges).length, tool: ui().tool, placing: ui().placing, editing: ui().editing }).toEqual({ shapes: before.shapes + 1, steps: before.steps + 1, connectors: before.connectors, tool: 'select', placing: null, editing: { type: 'node', id: added } })
+  })
+
+  it('lands a zone by itself though a shape is selected: nothing is led to a zone', () => {
+    select(['c'])
+    const before = shapes()
+    landKind(rowOf(ZONE, 'zone'))
+    const [added] = ui().selection.nodeIds
+    expect([node(added).kind, shapes(), connectorsFrom('c', added), ui().tool]).toEqual(['zone', before + 1, [], 'select'])
+  })
+
+  it.each([
+    ['hidden', { visible: false }],
+    ['locked', { locked: true }],
+  ] as const)('lands nothing while the layer in hand is %s: the house says why, and nothing is left in the hand', (why, change) => {
+    turnLayer(change)
+    const before = shapes()
+    landKind(rowOf(AGENT, 'agent'))
+    expect([shapes(), ui().tool, ui().placing]).toEqual([before, 'select', null])
+    expect(toasts().at(-1)).toMatch(new RegExp(`^Base is ${why}\\.`))
+  })
+
+  it('does nothing for a row that cannot run', () => {
+    const before = shapes()
+    landKind({ ...rowOf(AGENT, 'agent'), enabled: false })
+    expect([shapes(), ui().tool, ui().placing]).toEqual([before, 'select', null])
+  })
+})
+
+describe('a row carried off the list of shapes', () => {
+  /** Where the list stands in the window, and a press of the mouse that went down on a row inside it. */
+  const LIST = { left: 12, right: 532, top: 143, bottom: 655 }
+  const pressOf = (pointerType: string): PressStart => ({ pointerId: 1, pointerType, currentTarget: { getBoundingClientRect: () => LIST } })
+  /** What the window hears of that press afterwards. */
+  const hears = (type: 'pointermove' | 'pointerup' | 'pointercancel', x = 300, y = 400): void => void window.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y }), { pointerId: 1 }))
+  const hand = () => [ui().tool, ui().placing]
+  let closed = 0
+  const follow = (row: PaletteItem, pointerType = 'mouse'): void => carryOffTheList(pressOf(pointerType), row, () => void closed++)
+
+  beforeEach(() => {
+    closed = 0
+  })
+
+  afterEach(() => hears('pointerup'))
+
+  it('is in the hand once its press has left the list with the button held, and the list is closed: the kind is armed for the stage to drop, nothing has landed and what was selected stays selected; inside the list nothing is carried', () => {
+    select(['c'])
+    const before = shapes()
+    follow(rowOf(AGENT, 'agent'))
+    hears('pointermove', 300, 600)
+    expect([closed, ...hand()]).toEqual([0, 'select', null])
+    hears('pointermove', 700, 300)
+    hears('pointermove', 800, 300)
+    expect([closed, ...hand(), shapes(), ui().selection.nodeIds]).toEqual([1, 'place', { concept: 'agent' }, before, ['c']])
+  })
+
+  it('puts the hand back where its press ends anywhere but on the drawing, which dropped nothing: the tool that was in the hand, or the kind that was armed before', () => {
+    ui().setTool('connect')
+    follow(rowOf(AGENT, 'agent'))
+    hears('pointermove', 700, 300)
+    expect(hand()).toEqual(['place', { concept: 'agent' }])
+    hears('pointerup', 700, 680)
+    expect(hand()).toEqual(['connect', null])
+    ui().startPlacing({ kind: 'note' })
+    const note = ui().placing
+    follow(rowOf(AGENT, 'agent'))
+    hears('pointermove', 700, 300)
+    hears('pointerup', 700, 680)
+    expect([ui().tool, ui().placing === note]).toEqual(['place', true])
+  })
+
+  it('leaves the hand as the stage left it where the stage dropped the shape, and a tool chosen since alone', () => {
+    follow(rowOf(AGENT, 'agent'))
+    hears('pointermove', 700, 300)
+    // The stage dropped the shape where the press ended and put the tool down itself; the person then took the hand tool.
+    ui().setTool('select')
+    ui().setTool('hand')
+    hears('pointerup', 700, 300)
+    expect(hand()).toEqual(['hand', null])
+  })
+
+  it('stays in the hand where its press ends, on the drawing or off it, while it is a kind that the stage keeps drop after drop (Shift was held at the press)', () => {
+    follow(rowOf(AGENT, 'agent'))
+    hears('pointermove', 700, 300)
+    keepArmed(ui().placing!)
+    hears('pointerup', 700, 680)
+    expect(hand()).toEqual(['place', { concept: 'agent' }])
+  })
+
+  it('puts the hand back where the browser takes the press away', () => {
+    follow(rowOf(AGENT, 'agent'))
+    hears('pointermove', 700, 300)
+    hears('pointercancel')
+    expect(hand()).toEqual(['select', null])
+  })
+
+  it('goes with a finger only sideways: up and down the finger rolls the rows', () => {
+    follow(rowOf(AGENT, 'agent'), 'touch')
+    hears('pointermove', 300, 900)
+    expect([closed, ...hand()]).toEqual([0, 'select', null])
+    hears('pointermove', 600, 900)
+    expect([closed, ...hand()]).toEqual([1, 'place', { concept: 'agent' }])
+  })
+
+  it('is not carried where its row cannot run: the list stays and the hand is as it was', () => {
+    follow({ ...rowOf(AGENT, 'agent'), enabled: false })
+    hears('pointermove', 700, 300)
+    hears('pointermove', 800, 300)
+    expect([closed, ...hand()]).toEqual([0, 'select', null])
+  })
+
+  it('goes into the hand and does not land where Shift was held at a press on its row: the drop is not run, though a shape is selected that a press would connect it from; a row that cannot run does nothing', () => {
+    select(['c'])
+    const before = { shapes: shapes(), steps: steps() }
+    takeInHand({ ...rowOf(AGENT, 'agent'), enabled: false })
+    expect(hand()).toEqual(['select', null])
+    takeInHand(rowOf(AGENT, 'agent'))
+    expect([...hand(), shapes(), steps(), ui().selection.nodeIds, ui().editing]).toEqual(['place', { concept: 'agent' }, before.shapes, before.steps, ['c'], null])
+  })
+})
+
+describe('the line under the field of the list of shapes', () => {
+  const says = (row?: PaletteItem): string => landsSays(inHand(), joinedBy(row))
+
+  it('says before the press where the lit kind will land: in the middle with nothing selected; at the right of the one selected shape, by its name, in AI factory and on a plain diagram; in the middle for a zone, to which nothing is led', () => {
+    const agent = rowOf(AGENT, 'agent')
+    expect(says(agent)).toBe(LANDS_IN_THE_MIDDLE)
+    select(['c'])
+    expect([says(agent), says(), says(rowOf(ZONE, 'zone'))]).toEqual([landsConnected('Store', ALONE_KEY), landsConnected('Store', ALONE_KEY), LANDS_IN_THE_MIDDLE])
+    useUI.setState({ appMode: 'basic' })
+    expect(says(agent)).toBe(landsConnected('Store', ALONE_KEY))
+    select(['a', 'c'])
+    expect(says(agent)).toBe(LANDS_IN_THE_MIDDLE)
+  })
+
+  it('names the key that lands the kind on its own, as the house says that chord, only while a press would connect it: not with nothing selected, not for a zone, and not while the layer in hand takes no shape', () => {
+    const agent = rowOf(AGENT, 'agent')
+    expect(ALONE_KEY).toBe(formatChord('Alt+Enter'))
+    expect(says(agent)).not.toContain(ALONE_KEY)
+    select(['c'])
+    expect([says(agent).endsWith(`${ALONE_KEY} lands it on its own.`), says(rowOf(ZONE, 'zone')).includes(ALONE_KEY)]).toEqual([true, false])
+    turnLayer({ locked: true })
+    expect(says(agent)).not.toContain(ALONE_KEY)
+  })
+
+  it('says why nothing can land while the layer in hand is hidden or locked, and where to turn that, to the letter', () => {
+    select(['c'])
+    turnLayer({ visible: false })
+    expect(says(rowOf(AGENT, 'agent'))).toBe(layerTakesNone('Base', 'hidden'))
+    turnLayer({ visible: true, locked: true })
+    expect(says(rowOf(AGENT, 'agent'))).toBe(layerTakesNone('Base', 'locked'))
+    expect([LANDS_IN_THE_MIDDLE, landsConnected('Store', '⌥⏎'), layerTakesNone('Base', 'hidden'), layerTakesNone('Base', 'locked')]).toEqual([
+      'Return or a press lands it in the middle of what is in sight. Drag a row to put it anywhere.',
+      'Return connects it at the right of Store. ⌥⏎ lands it on its own.',
+      'Base is hidden: nothing can land on it. Show it under “Layer: Base”, at the foot.',
+      'Base is locked: nothing can land on it. Unlock it under “Layer: Base”, at the foot.',
+    ])
+  })
+})
+
+describe('the families of the list of shapes', () => {
+  const byName = (a: Family, b: Family): number => a.name.localeCompare(b.name)
+
+  it('are the library’s own groups in the factory’s order, each with its kinds in the library’s order, and the basic shapes after them; on a plain diagram the basic shapes lead, then the two general sets, then the factory’s own; with what was used before and AWS’s door the names are never more than twenty-two', () => {
+    const groups = groupsOf(LIBRARY)
+    const factory = familiesOf(false, CLASSIC_THEME)
+    expect(factory.map((family) => family.name)).toEqual([...groups, BASIC_SHAPES])
+    expect(groups).toEqual(CONCEPT_GROUPS.filter((group) => groups.includes(group)))
+    expect(factory.map((family) => family.kinds.map((entry) => entry.id))).toEqual([...groups.map((group) => LIBRARY.filter((entry) => entry.group === group).map((entry) => entry.id)), basicEntries().map((entry) => entry.id)])
+    const plain = familiesOf(true, CLASSIC_THEME)
+    expect(plain.slice(0, 1 + GENERAL_GROUPS.length).map((family) => family.name)).toEqual([BASIC_SHAPES, ...GENERAL_GROUPS])
+    expect([...plain].sort(byName)).toEqual([...factory].sort(byName))
+    expect(factory.length + 2).toBeLessThanOrEqual(22)
+  })
+
+  it('give for every family the rows by which the list of commands adds its kinds: the library’s own answer, kind for kind, in its order, each under its own name (a guard)', () => {
+    const adds = kindRows(allCommands())
+    for (const family of familiesOf(false, CLASSIC_THEME)) {
+      const rows = familyRows(family, adds)
+      expect(rows.map((row) => shapeOfRow(row.command.id)), family.name).toEqual(family.kinds.map((entry) => (family.name === BASIC_SHAPES ? { kind: entry.id } : { concept: entry.id })))
+      expect(rows.map((row) => row.command.title), family.name).toEqual(family.kinds.map((entry) => entry.name))
+    }
+  })
+
+  it('show what was used before as one family more, read from both of the library’s memories: the kinds used last in this tab, the newest first, then the kind last used from each family and the basic shape last used, in the families’ order; each kind once, eight at the most; none while nothing was used', () => {
+    const families = familiesOf(false, CLASSIC_THEME)
+    const [first, second] = families
+    const outline = basicEntries()[1].id
+    expect(usedBefore(families, [], {})).toBeNull()
+    expect(usedBefore(families, ['no-such-kind'], { [first.name]: 'no-such-kind' })).toBeNull()
+    const used = usedBefore(families, [second.kinds[2].id, first.kinds[0].id, 'no-such-kind'], { [first.name]: first.kinds[0].id, [second.name]: second.kinds[1].id, [BASIC_SHAPES]: outline })
+    expect([used?.name, used?.kinds.map((entry) => entry.id)]).toEqual([RECENT_SECTION, [second.kinds[2].id, first.kinds[0].id, second.kinds[1].id, outline]])
+    const many = usedBefore(families, families.slice(0, 6).map((family) => family.kinds[0].id), Object.fromEntries(families.map((family) => [family.name, family.kinds[1].id])))
+    expect([many?.kinds.length, new Set(many?.kinds).size]).toEqual([8, 8])
+  })
+
+  it('count at AWS’s door every service of AWS with nothing typed, and with letters what AWS’s own search finds for them', () => {
+    expect(awsCount('')).toBe(awsListed().length)
+    const found = searchAws(awsForLibrary(CLASSIC_THEME), 'lambda').entries.length
+    expect([awsCount('lambda'), found > 0, found < awsListed().length]).toEqual([found, true, true])
+  })
+
+  it('say in the strip the lit kind’s name, what it is and what it usually goes with, in the words of the help card of the rail’s buttons; a kind that goes with nothing has no third line', () => {
+    const agent = helpWords({ kind: conceptById('agent')!.kind, concept: 'agent' })
+    expect(stripOf(rowOf(AGENT, 'agent'))).toEqual({ name: agent.name, is: agent.is, with: agent.with })
+    expect([agent.name, agent.is, agent.with?.startsWith('Usually goes with: ')]).toEqual(['AI agent', 'An AI agent doing the work.', true])
+    const box = helpWords({ kind: 'roundedBox' })
+    expect(stripOf(rowOf('insert.roundedBox', 'rounded box'))).toEqual({ name: box.name, is: box.is, with: undefined })
+  })
+
+  it('find the library’s entry of a row’s kind, from which its small picture is drawn: the kind of People and the outline of the basic shapes for the two rows named “Person”; none for a service of AWS', () => {
+    const families = familiesOf(false, CLASSIC_THEME)
+    const [kind, outline] = kinds('person')
+    expect([entryOf(kind, families)?.group, entryOf(outline, families)?.group, entryOf(kinds('lambda')[0], families)]).toEqual(['People', BASIC_SHAPES, undefined])
+  })
+})

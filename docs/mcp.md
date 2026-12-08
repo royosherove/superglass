@@ -1,0 +1,497 @@
+# The Superglass MCP server
+
+An MCP server over stdio that lets an agent draw: list, create, read, change, lay out, export and **look at**
+diagrams. `screenshot_diagram` returns the picture as an image, so the model sees what it drew and can fix it.
+
+It is a thin layer over the operations and the server of [api.md](api.md). The command line is in
+[cli.md](cli.md).
+
+- [Configuration](#configuration)
+- [Which Superglass server it uses](#which-superglass-server-it-uses)
+- [With a running app](#with-a-running-app)
+- [Tools](#tools)
+- [Extensions](#extensions-adding-to-the-app-itself): adding to the app itself
+- [Resources and prompts](#resources-and-prompts)
+- [What a session looks like](#what-a-session-looks-like)
+- [A shape of your own that stands in 3D](#a-shape-of-your-own-that-stands-in-3d)
+
+---
+
+## Configuration
+
+Build once (`npm run build`), then add one entry to the MCP client's configuration. For Claude Code that is
+`.mcp.json` in a project (or `claude mcp add`); other clients take the same shape.
+
+```json
+{
+  "mcpServers": {
+    "arch3d": {
+      "command": "node",
+      "args": ["/path/to/superglass/cli/bin.js", "mcp"]
+    }
+  }
+}
+```
+
+`superglass mcp --config` prints this with the right path for the installation it is run from, and
+`superglass mcp --config --dir ~/diagrams` adds the workspace folder. That entry is all it takes: the server finds
+or starts everything else.
+
+| Option | Environment | |
+| --- | --- | --- |
+| `--dir <folder>` | `ARCH3D_DIR` | the workspace folder of the Superglass server it starts when none is running. Default `./diagrams` in the folder the client starts it in; `~/superglass-diagrams` when that folder cannot be written to (desktop apps start servers in `/`). |
+| `--server <url>` | `ARCH3D_SERVER` | use this Superglass server, which must be running |
+| `--port <n>` | | the port of the server it starts (default: 4317 when free, else any free port) |
+| | `ARCH3D_NO_BROWSER=1` | `open_in_browser` never opens a browser |
+
+`node dist-server/mcp.js` is the same server without the rest of the command line.
+
+Standard output carries the protocol and nothing else. What the server has to say (which Superglass server it is
+using) goes to standard error, where MCP clients keep their server logs.
+
+---
+
+## Which Superglass server it uses
+
+1. The one it was pointed at with `--server` or `ARCH3D_SERVER`. It must answer; nothing else is tried.
+2. Otherwise the server someone has running on `http://127.0.0.1:4317` with `superglass serve` (`ARCH3D_PORT`
+   moves the port): the agent then draws into the workspace that person has open in the app. (When `--dir` or
+   `ARCH3D_DIR` names another folder than the one that server serves, the running server is left alone and
+   step 3 applies.)
+3. Otherwise it starts one inside its own process: on port 4317 when it is free, so the app is at the usual
+   address and the `superglass` command finds it, and on a free port when it is not. It stops when the MCP client
+   goes away.
+
+Two agent sessions in two projects do not end up in one folder: a server that another MCP process started for
+itself (step 3 of another session; `/api/health` says `"startedBy": "mcp"`) is used only when it serves this
+session's own folder. Otherwise this session starts its own, on a free port.
+
+Everything goes through the HTTP API whichever of the three it is, so what the agent draws appears live in any
+browser tab that has the diagram open. When a server that was merely found goes away mid-session, another is
+found or started and the request is made once more.
+
+Changes are reported to people watching as made by `mcp` (the app says "Updated by an agent").
+
+---
+
+## With a running app
+
+A person who has Superglass open and wants an agent of their own to work on the diagram on their screen finds
+everything for it in one place: the dialog "Connect your own agent" in the app (the plug on the top bar), or
+`superglass connect-agent` in a terminal ([cli.md](cli.md#your-own-agent-on-the-running-app-superglass-connect-agent)).
+Both give the entry for this installation and this server and a prompt for the agent that names the open
+diagram. What differs from the entry under [Configuration](#configuration):
+
+- **The entry names the app's address**: its `args` end `"mcp", "--server", "<address>"`
+  (`superglass mcp --config --server <address>` prints it). Step 1 of
+  [Which Superglass server it uses](#which-superglass-server-it-uses) then holds: the tools speak to that app
+  and to no other, and they work while it runs. Without the address an app on another port than 4317 is not
+  found: step 3 starts a server on another folder, and the agent draws where the person does not look.
+- **Which diagram is open** is in the prompt, by name and id. The answer of `list_diagrams` ends with the
+  address of the app the tools speak to (`App: …`): when that is not the address of the prompt, the tools
+  belong to another server.
+- **`get_view` first.** The chat inside the app is told on every turn what is on the stage, selected and
+  shown; an agent outside asks. The rest is in the skill's `connect.md`: read the outline again before a
+  change, call no `open_in_browser` for a diagram that a tab has open, `say` what was done.
+
+---
+
+## Tools
+
+Diagram ids are lower-case with dashes (`checkout-flow`); the diagram's name is accepted too. Shapes can always
+be named by their label, layers by their name. Every tool answers in text written for a model: one line per
+thing done, with the ids it will need next. A mistake comes back as an error result (`isError`) whose text says
+which operation, which field, and what would have been accepted; nothing has changed then.
+
+| Tool | Arguments | Answer |
+| --- | --- | --- |
+| `list_diagrams` | | each diagram's id, name, counts and revision; the workspace folder; the app's address |
+| `create_diagram` | `name`; `layers?`: names from the top down; `ops?`: operations to build it with; `id?` | the id and the address to watch it at; what the ops did |
+| `get_diagram` | `id`; `format?`: `outline` (default) or `json` | [the outline](api.md#the-outline), or the whole document |
+| `get_catalogue` | `search?`: 200 letters at the most; `group?`: a section, `"AWS"` or one of AWS's categories; `details?`; `id?`: a diagram, to size concepts as its shape theme draws them | with no arguments: the shape kinds, the named colours, the concept ids by section, one line that names AWS's services, the shape themes. With `search` or `group`: what each matching concept is. With `group: "AWS"`: the ids of AWS's services by category. |
+| `apply_ops` | `id`; `ops`: [operations](api.md#operations), `mergeLayers`, `wrapShapes`, `unwrapShape`, `adoptWhatIf`, `setDecision` and `removeDecision` (a decision on the drawing: the outline of `get_diagram` lists them with their tags) among them, and `fromInside` / `toInside` on `connect` and `updateConnector` (the shape inside that a connector comes out of or goes in at), and `start` on `saveView` (`true` makes that saved view the start view, the view the drawing opens with: its line then reads `"Overview" (v1) is the start view`, and the outline of `get_diagram` marks it `(v1, start view)`; with `diagram` it is the start view of that diagram inside a shape, from which a person who goes inside is shown it); `ifRevision?`; `dryRun?` | one line per operation with the ids it made, or the operation's own sentence ("Written into the drawing: Reviewer is now 2 at once"; an `unwrapShape` says what the app's toast says, and ends "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step); the new revision and counts; warnings |
+| `add_shapes` | `id`; `shapes`: each `concept` and / or `kind`, `label`, `explanation` (the words its card shows when the pointer rests on it), `layer`, `position`, `size`, `style`, `factory` (what it does in a run), … (the fields of `addShape`); `layout?`; `diagram?` | the id of each shape |
+| `connect_shapes` | `id`; `connections`: each `from`, `to`, `label`, `labelAlong` (where the label stands along the line, 0 its start to 1 its end; the answer says the place), `explanation` (the words its card shows), `routing`, `style`, `factory` (what it is in a run), `fromInside`, `toInside` (where `from` or `to` has a diagram inside: the shape inside it that the connector comes out of or goes in at), … (the fields of `connect`); `layout?`; `diagram?` | the id of each connector |
+| `update_where` | `id`; `shapes?` or `connectors?`: [a rule](api.md#updatewhere); `set`: the change; `everywhere?`; `dryRun?`; `diagram?` | how many matched, and their ids; says so when nothing matched |
+| `get_factory` | `id`, `only`, `scenario` | (`only`: `"findings"`, `"scenarios"` or `"movies"` alone (the movies: each told whole in words, every camera mark by its number with its moment, the film's second and what it shows, then what is too fast and what is not played; a camera mark whose way in ends after its own second says `is on this view at <second>`, `arrives` in the data; a way in that the next camera mark hurries says `camera mark 8 follows at once and hurries it: give that one time first` in place of a length; in the whole answer a movie's one line ends with what there is to look for, `; 2 ways in too fast; 1 camera mark not played`); `scenario`: one scenario told whole, the findings of the others left out; together, the drawing's findings and that scenario's. A drawing marked as not meant to run as a factory, `{ "op": "setFactory", "picture": true }`, opens with the mark and how many findings rest.) [how the diagram will run](api.md#factories-and-scenarios), in text: how the drawing is read, the parts with their numbers, the connectors that are not plain hand-offs, **what is left to fix, numbered, each finding with its fixes by name** (ideas after them, under "Ideas"), what was marked as intended (and how to mark one: the fact `intended.<code>`), the scenarios with what they send, the kinds of work |
+| `set_scenario` | `id`; `scenario`: its name or id; the fields of [`setScenario`](api.md#setscenario): `name?`, `about?`, `load?`, `starts?` (each may have a `label`, the name of the first piece of work; work that starts inside a shape leaves it by a connector that comes out of the shape it is at, and never visits the outer shape), `steps?` (each a `hop` and a `say`, and `title?`, `notes?`, `shows?`, `shot?`, `diagram?`), `addStep?`: ONE step added (a step as in `steps`, with `after?`: the step it follows, `0` for first), `setStep?`: `{ step, the fields to replace, after? }`, ONE step changed or moved, the rest of it (its id, notes, camera, shown shapes) and every other step left as they are, `removeSteps?`: steps taken away, each by its number or its id, all found or none removed (none of the three together with `steps`; in one call: remove, change, add), `changes?`, `addWhatIf?`: `{ name, about?, play?, changes }`, ONE what-if added or the one of that name changed, the others left alone (also taken as the line `run_scenario` with `plays` gives for a thing to try, one change with `"play"` beside it; refused at 24, and nothing is dropped); `removeWhatIf?`: ONE what-if taken away by its name or id (or a list), the others and every kept run left alone; `whatIfs?`: `[{ name, about?, changes }]`, the whole list anew, a change written out or a ready-made one, `{ "preset": "A second reviewer" }`; `expects?`, `clock?`, `index?`; `diagram?` | after `addStep`, `setStep`, `removeSteps` or `removeWhatIf` first what was done, in the story's numbers after the change, and the ids of all steps in order (`Step 6 of 7 (st7) added after “…”: “…”, at Reviewer. Steps now: 1 st1, … 6 st7, 7 st6.`); then the scenario as it now is: its lead and its load, its steps numbered (a step that is told with the one before it indented: a person's list in Story numbers the lines that are not), its what-ifs in words, and anything about it that cannot happen on the drawing (a step that is a call and nothing else out of a shape that makes no call of its own is said with that cause and with the fixes that clear it); then, under `Warnings:`, a line for each step this call wrote whose caption or title the stage will cut, and the rule once (a caption shows on three lines of at most 64 characters, about 180 of ordinary words; nothing is shortened) |
+| `remove_scenario` | `id`; `scenario` | |
+| `run_scenario` | `id`; `scenario?` (default: the first); `part?`: `lead` (its first piece of work alone) or `load` (everything it sends; the default when the scenario has one); `whatIf?`: one of its what-ifs, or `none`; `compare?`: `noWhatIf`, `asDrawn`, another what-if's name or the name of a kept run (a run with a `whatIf` is compared with no what-if unasked); `trace?`: `lead`, the number of a piece of work, `slowest`, `costliest` or `failed`; `plays?`: the things to try on the bottleneck; `at?`: a moment of the run in seconds (not after its end), or `worst`: what work waits for then; `prove?`: the trials that test the bottleneck, on the scenario with no what-if (not together with `whatIf`); `seed?`; `lucks?`: a whole number from 2 to 200, the answer then also counts over that many runs (the person's card counts 40); `asDrawn?`; `keep?`: a name; `phase?`: the id or the name of a phase, for the run of the drawing as of it (without it a drawing with phases is run with all phases at once, and the text says so; not with `keep`); `import?`: `{ path }` or `{ text, name }`, a trace file of a run that really happened, read in place of simulating one (only `trace` goes with it) | first the headline the person's strip shows; for a load the verdict in one sentence, what changed against the compared run and the rows of the card with "was"; what is worth a look, each finding with its fixes by name; the expectations met and not met; where work waited most; the trace when asked; for a load the bottleneck (the one place that limits how much gets done, or that there is none, in the sentence of the person's Bottleneck card; whether it was tried; the worst moment), with `plays` the things to try under the five of the playbook, each with what to watch and the line `set_scenario` takes as `addWhatIf`, and what was tried so far, with `at` what waits at that moment and for what, with `prove` a line for each trial; last, that it is simulated. With `import`, that recorded run instead: when it was recorded, how long it took and what it used; its work, or with `trace` the steps of one piece of work in the order they happened; what is worth a look; how many spans are placed on shapes, each name of the trace with no shape, each pair of shapes with no connector; last, the file it was read from and that nothing in it is simulated |
+| `show_scenario` | `id`; `scenario?`; `view?`: `build`, `story`, `simulate`, `observe`, `bottleneck`, `movie`, `phases`; `part?`: `lead` or `load`; `whatIf?` (`none` takes it off); `lens?`: `none`, `setup`, `by`, `memory`, `unattended`, `record`, `people`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`; `play?`; `beat?`: a step, 1 the first, or `time?`: seconds into the run; `work?`: the piece of work to follow (`lead`, a number, `slowest`, `costliest`, `failed`); `pick?`: what is written on a shape (it is selected and brought into view; in Observe its first row is picked; elsewhere what waits for it is lit and framed with it); `present?` | **the one view tool of the factory**: takes the person's tab to the AI factory interface, that scenario and that view, and puts the part, the what-if and the lens on the stage; plays it or goes to a step and stops there; follows a piece of work; points at a shape; presents. Says what it asked for, which piece of work is then followed (`That is "Task 12".`) and whether anyone saw it |
+| `layout_diagram` | `id`; `layer?`; `direction?`: `right` or `down`; `force?`; `dryRun?`; `diagram?` | how many layers were arranged and shapes moved, and in words what is left to fix; a diagram with nothing wrong is left as it is unless `force` |
+| `check_diagram` | `id`, `diagram` (one diagram alone: `"main"`, or a diagram inside a shape by its id or name) | [what is wrong with the picture](api.md#get-apidiagramsidcheck), one sentence each, or that nothing is; a connector that loops over itself comes with the operation that straightens it; the answer ends with what was checked (the main diagram and each diagram inside a shape, with what was found in each) and, with `diagram`, what was not |
+| `undo_change` | `id` | takes back the last change; again for the one before. The runs kept with `run_scenario` stay |
+| `export_diagram` | `id`; `format` (`md` among them: Markdown); `what?`: `diagram` (default), `story`, `results`, `trace`, `factory`, `bottleneck`, `movie` (a movie's film as `mp4`, `webm` or `gif`; as `png` with `second` in the options, one picture of the film; `movie` in the options says which) or `document` (the design document of the whole drawing as text, `md`: no option goes with it; where the text is returned, the answer says first that its paragraphs are the drawing's own words): what of an AI factory to export instead of the diagram (the story as `mp4`, `webm`, `gif`, `pptx`, `pdf`, `md`; the results as `png`, `mp4`, `md`; a trace, the factory and the bottleneck as `md`); `path?`; `options?`: [export options](api.md#exports), with `scenario`, `part`, `whatIf`, `lens` and `work` to say which run | the path of the file written; for `svg`, `json` and `md` up to 40 kB, the text as well |
+| `screenshot_diagram` | `id`; `movie?` with `second?`: ONE frame of that movie's film at that second, as the film's file has it (`second` is needed, there is no default; only `width` and `height` go with them); `view?`: `3d` (default) or `2d`; `camera?`: `iso`, `top`, `front`, `side` or a saved view; `layer?`: one layer alone; `shapes?`: close in on these; `labels?`: `billboard` (default in 3D), `flat`, `document`; `width?`, `height?` (default 1600 x 1000, as `superglass screenshot`); `diagram?`; `scenario?` with `beat?` (a step, 1 the first) or `time?` (seconds into the run): the picture then shows the work of that scenario on the stage at that moment; with it `part?`, `whatIf?`, `lens?` and `work?`: the part that runs, a what-if, a lens with its legend, and a piece of work to follow. A step, a what-if or a lens that is not there is refused before a picture is taken, saying what there is. A caption shows on three lines of at most 64 characters (about 180 of ordinary words); a longer one is cut with "…" | an image block (PNG); a line saying what it shows (for a diagram inside a shape: `"Inside Back", the diagram inside "Back" (g2) of "checkout", in the 2D view, …`); what the check finds IN THE DIAGRAM SHOWN, and `3 more in other diagrams: check_diagram.` where the others have findings; and what this picture does to names: under a flat picture of a whole diagram, how many names are under 11 px and drawn again beside their shapes (with the first six); under a 3D picture whose names face the camera, that they stand on plates above their shapes and which have more than one line (`"labels": "flat"` or `"view": "2d"` puts them on the faces) |
+| `get_message_pictures` (ONLY in a process started with `--chat-id <id>`, as the app's server starts one for a chat's agent: an MCP server you connect yourself does not list it, and no tool of it reaches a chat) | `chat`: the id of the chat the process was started for, and no other: another id is refused in a sentence and nothing is asked of the server; `turn`: the number of a message in it, 1 the first; `picture?`: the place of one picture in that message, 1 to 3 (left out: every picture of the message) | the pictures a person attached to that message, each as an image block as it was sent, then a line that says which it is (`Picture 1 of 2 (image/jpeg, 348211 bytes): what the person attached to their message, turn 3 of the chat "c3fk2m9x0aaq". …`); one that is no longer kept, or that the person sent to another agent than the one that works in the chat, is said so in words. The chat's context block names the chat and the turn of a message that has pictures: see [agent.md](agent.md#what-the-agent-is-given-of-a-picture) |
+| `delete_diagram` | `id` | |
+| `open_in_browser` | `id`; `view?`; `launch?` | the address of the app showing the diagram; opens the default browser unless `launch` is false |
+
+**The factory side is five tools**: `get_factory`, `set_scenario`, `remove_scenario`, `run_scenario` and
+`show_scenario`. There is no tool for each view, for a fix or for a trace: a fix and writing a what-if
+into the drawing are operations (`apply_ops`), a trace is `run_scenario` with `trace`, a run is kept with its `keep`, and
+everything a person sees in Build, Story, Simulate, Observe and Bottleneck is one call of `show_scenario` away.
+The bottleneck has no tool of its own either: it is in every answer of `run_scenario` for a load, its things
+to try come with `plays`, one is tried with `set_scenario` and `addWhatIf`, and `show_scenario` with `view:
+"bottleneck"` shows it.
+
+**Movies.** Two operations of `apply_ops` make and change a movie, a film of a story with its camera:
+`{ "op": "setMovie", "movie": "Launch film", "story": "<a story>", "make": "auto" }` makes one as the app's one
+press does and answers with its length and its camera marks; the same operation with `name`, `opening`, `ending`,
+`shape` or `captions` changes it, and with `addMark`, `setMark` or `removeMarks` sets where its camera is (a
+moment of the film, and a view: the whole, the step, a camera, shapes by name with a viewpoint, a saved view);
+`{ "op": "removeMovie", "movie": "Launch film" }` removes it. The movie is then in the Movie view's list, and its
+film is exported from there. [docs/api.md](api.md) has every field.
+And ONE step of a story has no tool of its own: `set_scenario` with `addStep`, `setStep` or `removeSteps`
+adds, rewords, moves or removes it and leaves every other step as it is, where `steps` would send the whole
+story again; `removeWhatIf` takes one what-if away. A step is named by its number (1 the first, as the text
+numbers the steps) or by its id, which every such answer gives for all steps: beside a person at work, use
+the id. A person counts ROWS: "row 5" of their list is the fifth step line of the text that is not indented.
+
+With `dryRun` the answer of `apply_ops`, `update_where` and `layout_diagram` begins "Dry run: nothing was changed.", lists what
+would happen, and ends with the revision the diagram is still at.
+
+**AWS's services are concepts too, and `get_catalogue` lists them only when asked.** There are 340 of them in AWS's
+24 categories (AWS Bedrock, its parts and the model families it serves, AgentCore and its parts, Nova, Q,
+SageMaker AI, and every service of AWS's icon package), each drawn with AWS's own icon. An agent calls
+`get_catalogue` before every drawing, so the overview does not list them: after the sections it says one line,
+
+```
+AWS: 340 concepts in 24 categories, drawn with AWS's own icons (ids begin aws-; AWS Bedrock is bedrock). Ask with group "AWS" for the ids by category, with a category such as "Artificial Intelligence" for what each is, or with "search".
+```
+
+and `details: true` alone says the same line. A second line says that the 1,843 resource types of AWS
+CloudFormation are concepts too, each by AWS's own name of it, and how to ask for a service's. What is asked for
+is answered:
+
+- `get_catalogue { "group": "AWS" }`: the ids by category, one line a category, Artificial Intelligence first.
+- `get_catalogue { "group": "Artificial Intelligence" }` (or `"Storage"`, `"Security & Identity"`…; a beginning is
+  enough, as for a section): one line a concept with its shape, its size and what it is, each ending
+  `(AWS, Artificial Intelligence)`. A name that is a section of the catalogue stays the section.
+- `get_catalogue { "search": "agentcore runtime" }`: both lists are looked through, and an AWS concept whose short
+  word, label, name or id was typed whole leads ([the search](api.md#get-apicatalogue)): `s3` answers
+  `aws-simple-storage-service` and then `storage`. Each line of AWS's own ends `(AWS, {category})`.
+- `get_catalogue { "search": "AWS::S3" }`: a search written as AWS writes a resource type lists, after the
+  service, the types of that one service (a part of a name, such as `"AWS::S3::Buck"`: the types whose name holds
+  it), forty at the most, then one line that says how many more. A search by words lists no type.
+- `get_catalogue { "search": "s3 bucket" }`: a search by words also lists, after the other rows, AWS's resource
+  icons that every word names (the parts of its services: a bucket, a role, a table), the nearest first and forty
+  at the most, then one line that says how many more. Such a line ends `(AWS resource icon, {category})`.
+
+A shape is made of one as of any concept, by its id: `add_shapes { "id": "checkout", "shapes": [{ "concept":
+"aws-lambda", "label": "Resize" }] }`. What people call a service is not its id: `"concept": "S3"` is refused with
+`Did you mean "aws-simple-storage-service"?`, and so is an id that was guessed (`"aws-s3"`). AWS's icon is not
+turned and its `fill` paints nothing ([shape themes](api.md#get-apicatalogue)): an operation that asks for a
+`rotation` other than 0 on one is refused with `AWS's icons are not turned.`, and one that gives it a `fill` is
+taken with a warning that says so.
+
+**The view tools** change what the person who has the diagram open in the app SEES, and never the diagram
+([the view](api.md#the-view-what-a-person-is-looking-at-and-changing-it)). Each answers whether anyone saw it
+("Done in the tab that has the diagram open", or that nobody has it open, with the address to give the person).
+`select`, `show_only`, `focus_layers` and `set_view` take `diagram` for shapes of a diagram the person does not
+have open: their tab is taken to that diagram first, and the answer says that it was. While the person
+PRESENTS, `select`, `show_only`, `focus_layers`, `set_view`, `open_inner_diagram` and `close_inner_diagram` leave
+their screen alone and answer "The person is presenting: their view was left alone. Use show_scenario to drive
+the talk."; `show_scenario` and `say` are obeyed.
+
+| Tool | Arguments | For |
+| --- | --- | --- |
+| `get_view` | `id` | what they are looking at: 2D or 3D, the inner diagram that is open, the selection (with labels), what is shown, the layers in focus. For "this", "these", "the selected ones" |
+| `select` | `id`; `shapes?`; `connectors?`; `frame?`; `diagram?` | pointing at things, or handing over a set; an empty call clears the selection |
+| `show_only` | `id`; `shapes`; `frame?` (default true); `diagram?` | "only show me the agents": everything else is hidden from view until `show_all` |
+| `show_all` | `id`; `layers?`; `frame?` | everything shown again, a layer that `focus_layers` hid on the screen too; `layers: true` also turns layer focus off |
+| `focus_layers` | `id`; `layers?` (empty: focus off); `hide?` (empty: nothing hidden); `diagram?` | the layers named stay bright, the others are dimmed. `hide`: "hide the People layer": the layers go from every window that has the diagram open, with nothing saved; `show_all`, the person's "Show everything" or a reload brings them back. For good (saved, one undo): `apply_ops` with `updateLayer` `visible: false` |
+| `set_view` | `id`; `mode?`: `2d` or `3d`; `viewpoint?`: `iso`, `top`, `front`, `side`; `frame?`: `all`, `selection` or shapes; `layers?`: layers to go to; `keepZoom?`; `saved?`: a saved view to go to, by name or id; `zoom?`: `in`, `out` or a percent (5 to 800); `pan?`: `left`, `right`, `up`, `down`; `diagram?` | "show it in 3D", "look from the top", "zoom to the payment services", "zoom in", "go to the Data layer", "bring the Lead agent into view" (`frame` with `keepZoom`: the least move, the zoom stays), "a bit to the left". A zone is a shape: name it in `frame` |
+| `open_inner_diagram` | `id`; `shape` (or the sub-diagram's id or name) | open the diagram inside a shape |
+| `close_inner_diagram` | `id` | back out, one level |
+| `say` | `id`; `message`; `tone?` | one short sentence on their screen |
+| `send_live_events` | `id`; `events` (500 at the most) | what a system outside the app is doing, shown on the diagram for a moment: each event, `{"from":"A","to":"B"}` or `{"node":"A"}`, lights the shapes and the connector it names in every tab that has the diagram open ([live-feed.md](live-feed.md)). Nothing is saved and the diagram is not changed; answers `Passed 2 events on to 1 tab.` |
+
+Every view tool ends its answer with what the person now sees ("The person now sees: the 3D view, from iso, at
+15 %, 51 of 51 shapes in the window."), read from the page after it obeyed. **A view tool waits for the person's
+hand**: while they drag a shape, type, turn the view or have a dialog open, nothing moves; the answer then
+begins "Waited for the person's hand, then done." After three seconds the request is dropped whole and the
+answer is "The person's hand was busy (dragging): nothing was changed. Try again." `get_view` says the zoom,
+where they look from, how many shapes are in their window, the layers hidden on their screen and whether their
+hand is busy.
+How a model is told to choose (the server's instructions say this): to answer "show me…", "where is…", "only
+the…", use the view tools and leave the diagram alone; to change a set of things described by what they are
+("every database", "the agents on the Workers layer"), use `update_where`, not one `updateShape` per shape; for
+the look of the whole diagram, the shape theme (`apply_ops` with `setSettings { shapeTheme }`).
+
+Notes on a few of them:
+
+- **Every tool refuses an argument it does not have** (`Unrecognized key`), rather than dropping it.
+- **`export_diagram`** names the file after the diagram's id (`exports/checkout-flow.pptx`), not its display name.
+- **Explanations.** `add_shapes`, `connect_shapes` and `apply_ops` (`addShape`, `updateShape`, `connect`,
+  `updateConnector`) take `explanation`: the words a shape's or a connector's card shows when the pointer rests
+  on it, and the side panel under "Explanation" ([the field](api.md#addshape)). No link and no picture comes in
+  by a tool: a link is kept as its words and its address in plain words, and the answer's warning says so.
+  An explanation that holds a link or a picture is a person's own: a tool that would replace it is refused, and
+  one that replaces plain words says in a warning how many it replaced.
+  `update_where` does not take it. Facts and notes show on no card. `get_diagram` says on the line of a shape
+  or a connector that it is explained, with its first sixty letters in quotes (`explained "…"`); the whole of it
+  is in the document (`"format": "json"`).
+- **Factories.** `get_diagram` lists the diagram's scenarios in its outline, with their numbered steps.
+  `add_shapes`, `connect_shapes`, `update_where` and `apply_ops` take the `factory` fields
+  ([run properties](api.md#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)).
+  The server's instructions tell a model five things: to say how a factory behaves, set `factory` on shapes
+  and connectors, not labels; to tell a path, write a scenario with steps, one connector a step, written
+  `From -> To`, and take the connector that asks for an outcome to tell a failure; to try a change, add a
+  what-if to the scenario and run it, and do not change the drawing unless asked; before saying a design works,
+  run it and read what comes back; when you report a result, say that it is simulated (and, on a line of its
+  own under that one: a run read with `import` is recorded, not simulated, and is reported as recorded);
+  asked what holds a
+  factory back, run the load with `plays`, answer with the bottleneck it names, offer only the things to try it
+  lists, try one as a what-if (`addWhatIf`) and never in the drawing, read the bottleneck again after each,
+  and never call something that only moves the line a gain. They also say what a
+  lead and a load are (the first piece of work a scenario sends, told step by step; everything else it sends),
+  and how a story goes inside a shape ("A story inside a shape"). `run_scenario` is worked out on the server,
+  without a browser,
+  and changes nothing unless `keep` is given. `show_scenario` and a `screenshot_diagram` with `scenario` need
+  the app: the first a tab that has the diagram open, the second the built web app and Chromium.
+- **Making a fix.** `get_factory` names the fixes of each finding; make one with `apply_ops` and the operation
+  it stands for, an outcome by its name: "Send it to a person: Reviewer" is
+  `{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": { "on": "gaveUp" } }` (the texts say
+  "gave up"; [the standard outcomes](api.md#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)),
+  after which `get_factory` says `Nothing to fix.` Or mark the finding as intended.
+- **A what-if needs a name in `set_scenario`**: `whatIfs: [{ "name": "A second reviewer", "changes": [{ "preset":
+  "A second reviewer" }] }]`. (The operation [`setScenario`](api.md#setscenario) lets one with no name take
+  the ready-made change's own; the tool's arguments do not.) A run takes it by that name: `run_scenario {
+  whatIf }`.
+- **Add a what-if with `addWhatIf`.** `whatIfs` replaces the whole list: use it only to give the list anew,
+  with the ones it has. `addWhatIf` adds one and leaves the person's own; with `play` and no name it goes by
+  the name of its thing to try; one it adds is marked "agent" in the person's Bottleneck tab. A scenario holds
+  24 what-ifs: when it is full the call is refused and nothing is dropped; say that it is full.
+- **What holds a factory back.** `run_scenario { "part": "load", "plays": true }` names the bottleneck and
+  lists the things to try in order, what costs nothing first, each with a line of JSON: send that line as
+  `set_scenario { "addWhatIf": … }`, then `run_scenario { "whatIf": "<its name>" }`, and read where the
+  bottleneck is now. `"at": <seconds>` (or `"worst"`) says what waits at a moment and for what, and a shape
+  that waits with its place kept as its hover says it ("Lead agent waits for an answer: 1 day so far. …");
+  `get_view` gives the seconds of the person's playhead in brackets (`Playback: paused at Sat 08:45, 5 days
+  in (431,100 s)`). `"prove": true` works the trials out on the server and writes nothing; of a lead nothing
+  is tried, and the text says so. Show it with `show_scenario { "view": "bottleneck", "whatIf", "time",
+  "pick" }`.
+- **Many runs at once: `run_scenario { "id", "scenario", "lucks": 40 }`.** One run is one draw of the chances. With `lucks`
+  the server works the same scenario out that many times beside it, each with different chances (the scenario's own and the ones
+  after it, whatever `seed` says) and the answer says, before its last line, on how many of them the verdict
+  and each expectation hold, each smaller group with its runs by number, and where the run above
+  stands: the counts of the person's card in Simulate, which counts 40. Ask for it before you call a factory
+  safe on one run, and run one of the runs it names again with `seed` to see it. With `whatIf` the same runs
+  are counted with none too ("With no what-if it keeps up on 37 of 40 runs."). Where chance plays no part (a
+  lead, a scenario of one piece of work, a tour) the answer says "No runs were counted. One piece of work
+  goes the main way: chance plays no part." A number that is not a whole number from 2 to 200 is refused
+  before the server is asked. Counts are worked out one after the other, so ask for one at a time: forty
+  runs of a large load take some seconds, and 200 with a what-if can take half a minute. A client that
+  gives up on the call (its own time limit, or a cancelled request) ends the count it asked for: the tool's
+  request to the server is closed with the call, and the next count does not wait behind it. Above a count
+  the run's text no longer says "One run. Different chances change this: run it again." nor the note "Few pieces of work:
+  different chances change this a good deal.". Nothing of a count is written to the diagram.
+
+  ```
+  run_scenario { "id": "ticket-line", "scenario": "A working day", "lucks": 40 }
+  → 5 of 20 done, 3.1 h typical, $5.04 each
+    …
+    Over 40 runs (1 to 40):
+    - Falls behind at Reviewer on 31; keeps up with little to spare on 9 (runs 4, 9, 11, 14, 24, 25, 27, 35, 39).
+    - Lead time 47 min to 5 h typical; cost $1.62 to $9 each.
+    - Run 1, the one above: better than 9 of the 40, by how much gets done (5 of 20 done). The worst is run 38, the typical one run 20, the best run 4.
+
+    Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+    (id "ticket-line")
+  ```
+- **A recorded run: `run_scenario { "id", "import": { "path": "traces/last-night.otlp.json" } }`.** Reads a
+  trace file of a run that really happened (OpenTelemetry's traces as JSON, or what AWS X-Ray's
+  BatchGetTraces answers; [traces.md](traces.md) says which files are read and
+  [how a person comes by one](traces.md#how-a-person-comes-by-a-file)) and places it on the diagram: nothing
+  is simulated, and the answer says so in its last line. `import` is `{ path }` or `{ text, name }` (the
+  text of the file and its name); with either only `trace` may be sent, and any other field is refused by
+  its name ("A recorded run is read as it happened: "seed" reads a simulated run. …"). A name of the trace
+  that has no shape is listed (`- 1 span at "search_orders" has no shape`): to place it, keep it with the
+  shape through `apply_ops` (`updateShape` with `"factory": { "facts": { "Trace names": "a name, another" } }`;
+  `facts` replaces the shape's whole map) and import again. The names kept so are part of the diagram:
+  `get_factory` says them on a line of their own under the shape, each in quotes, and `get_diagram` in the
+  same quotes on the shape's line (`in a run: said: Trace names: "a name", "another"`).
+  **A path comes from the model, and this is the one tool that reads a file at one.** So it must end in
+  `.json`, `.jsonl` or `.ndjson` ("The file to import must end in .json, .jsonl or .ndjson."); a relative path
+  is taken from the workspace folder; the file's size is asked before it is read; and the answer names the
+  file by its base name. No refusal quotes a file: "There is no file at {the path as given}.", "{the path as
+  given} is a folder, not a file.", and of a file that is no trace one sentence that says what it is (a
+  Superglass diagram, a CloudWatch Logs export, "none of the files Superglass reads as a recorded run") and no
+  character of it. A recorded run is not shown in a person's tab by a tool (`show_scenario` takes no trace:
+  the app opens a file only on a person's own press), is not kept and is not compared with a simulated one.
+  **What leaves the machine.** The MCP server reads the file and the diagram itself, on the person's machine:
+  the trace's text is sent to no server, the local one included. What comes back to the model holds the
+  names the trace uses for its agents, tools and models, and its figures, and **those go to the model's
+  provider with the answer**, as everything a tool answers does: import a file when the person asked for
+  it. What was said in the run (a prompt, an answer, a tool's arguments) is never read, so it is in no
+  answer. Unasked, the chat's agent in the app is told nothing of a recorded run on a person's stage but
+  that one is there. The samples in `src/factory/traces/fixtures/` are made up: no system wrote them.
+- **A story inside a shape.** A step whose connector is in the diagram inside a shape is written like any
+  other step, after the step that arrives at the shape; `diagram` is needed only when the same hop is in
+  several diagrams, and then on that step or hop, never on the whole `set_scenario`. A story that stays outside
+  lets the inside run by itself. The answer says where such a step was found: `Steps 3, 4 and 5 are inside "Inside
+  CI" (g1).` ([setScenario](api.md#setscenario) has the example.)
+
+- **`apply_ops` is the workhorse.** Its description carries the whole operation vocabulary (every operation,
+  its fields, an example), so a model needs nothing else to use it. `add_shapes` and `connect_shapes` are the
+  same operations with typed arguments for the two things done most; they take every field `addShape` and
+  `connect` take.
+- **`create_diagram` with `layers`** names the stack from the top down. The last one is the ground layer, where
+  shapes go when they name no layer.
+- **`diagram`** on the drawing tools means a sub-diagram (`g1`): the diagram a shape explodes into.
+- **Sub-agents.** Changes to one diagram are applied one after another and never lose each other, so a lead
+  agent can create the shapes and their sub-diagrams, then give each sub-agent one sub-diagram id to fill
+  (`"diagram": "g1"` on everything it sends). Sub-agents should not send `ifRevision`, should name shapes by id,
+  and should leave `layout_diagram` of a shared diagram to one agent at the end
+  ([several agents at once](api.md#several-agents-at-once)).
+- **The agent chat in the app** ([agent.md](agent.md)) runs the person's own harness with these tools against
+  the server the app is served by: `node dist-server/mcp.js --server <url>` (or `ARCH3D_SERVER=<url>`), which pins
+  the MCP server to that Superglass server instead of looking for one or starting its own.
+- **`export_diagram`** writes into `exports/` in the workspace folder unless `path` says otherwise (a relative
+  path is taken from the workspace folder). The path comes from a model, so the tool only ever writes a file of
+  the export's own kind: the name is given the format's extension when it lacks it.
+- **`screenshot_diagram`** needs the web app built and Chromium installed, like every picture export; the
+  answer says which is missing. The first one takes a couple of seconds, later ones about one.
+- **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"`, and
+  `"document"` on a diagram whose labels are flat, lays every one on the drawing as the diagram has it, with no
+  readable copy facing the screen: a small name stays small, and for a wide diagram seen from above (not from
+  `front`, `side` or a saved view lower than 20 degrees, which stand every name up) the answer says `Names lie as
+  the document has them, and some are too small to read in a picture this wide: "labels": "billboard" turns them
+  to the camera.` With `"billboard"` (the default), and with `"document"` on a diagram whose labels face the
+  camera, the name under a picture shape (a person, a standing figure, artwork, an image, every concept the shape
+  theme draws as a picture) still lies on its layer, and one too small to read there is drawn again facing the
+  screen: such a picture shows names both ways. A connector's label always faces the camera in 3D, a layer's tab
+  always lies on its sheet, and a camera lower than 20 degrees (`front`, `side`) stands every name up, whatever
+  is asked.
+- **A step of a scenario is small in a picture of the whole drawing** (two shapes of about 50 px). With
+  `scenario`, add `shapes` to close in on a step: the picture shows those shapes with the step lit. The answer of
+  a whole-drawing picture of a step ends with the call: `Step 3 lights "Chief of staff" and "Orchestrator", small in a
+  picture of the whole drawing: add "shapes": ["n12", "n14"] to close in on them.` The names are the drawing's
+  own words, so each is said as a quotation of one short line, six at the most ("and 4 more"); the ids are all
+  there, up to the 200 that `shapes` takes.
+- **`apply_ops`**: `updateShape` takes `artSvg` to change the picture of a shape that is artwork, keeping its
+  connectors and its steps ([api.md](api.md#updateshape)). An id that an earlier operation of the same batch
+  removed stays in use until the batch has ended: a new thing under it is refused, and the refusal says the two
+  ways on (`updateShape` with `artSvg`, or a second batch).
+- **While a step of a scenario is lit** in a picture (`screenshot_diagram` with `scenario`) the rest of the drawing
+  steps back to a level reckoned from the drawing's background, or to the drawing's own `dimLevel` (`setSettings`).
+- Tools carry MCP annotations: the reading ones are `readOnlyHint`, `apply_ops` and `delete_diagram` are
+  `destructiveHint`.
+
+---
+
+## Extensions: adding to the app itself
+
+A person may ask the agent for something the app should have: "add a view that lists every shape with what it
+costs in a run". Four tools do it, and [extensions.md](extensions.md) says what an extension is and holds each
+kind's contract.
+
+| Tool | Takes | Answers |
+| --- | --- | --- |
+| `get_extensions` | nothing; or `kind`; or `id` | The kinds that can be added (each with the sentence a person would say for one), what is built in, what is added, what is offered and what was taken out. With `kind`: that kind's contract in full, with an example. With `id`: one extension as it is kept, as JSON. |
+| `try_extension` | `extension` (the whole object), `diagram`? | "It passes." and, with a diagram, what it would show on that diagram's run, as text; or every fault at once, each in a sentence that names the field and what is allowed (12 at most). Keeps nothing. |
+| `set_extension` | `extension`; or `id` with `on`; `merge`? | New: "Kept as offered: Costs. The person sees a card in the app and adds it with a button; until then it shows nowhere." A change of one that is added: "Changed Costs. The person sees it at once and can put it back." A change of one that is still offered: "Changed the offer Costs. It still waits for the person's button on its card, which shows again." A change of one that is switched off says that it shows nowhere until it is switched on. A switch: "Switched off Costs."; of an offer: "Switched on the offer Costs. It still waits for the person's button on its card and shows nowhere until then." |
+| `remove_extension` | `id` | "Took out Costs. The person can put it back in File, Extensions." |
+
+**No tool accepts for the person.** What an agent sends is kept as offered; the button on its card in the app
+adds it. These four tools always ask under the agent's label, and the server refuses that label to accept. What
+is built in is refused in a sentence ("Build is built in and cannot be taken out."), and so are an id and a kind
+that are not there, each with the list. The standing instructions end with one sentence about this, which names
+no kind: `get_extensions` lists what this app reads.
+
+**A view that was added is a view `show_scenario` takes**: `"view": "x-costs"` takes the user's tab there once
+the person has added it. Which views are added only the Superglass server knows, so the id is passed on and the
+server answers: for one that is still offered, `The view "Costs" is offered and not added yet: the person adds
+it with the button on its card.`; for one that is switched off, a sentence that says how it is switched on;
+for one that is not there, a sentence that names the seven and the added views that are on. `get_view` names
+such a view by its name and its id.
+
+## Resources and prompts
+
+| Resource | |
+| --- | --- |
+| `arch3d://diagram/<id>` | the outline of a diagram (`text/plain`); every diagram of the workspace is listed |
+| `arch3d://catalogue` | every shape kind and concept, with what each one is, the one line that names AWS's services, and the named colours |
+
+| Prompt | Arguments | |
+| --- | --- | --- |
+| `draw_architecture` | `description`, `name?` | draw a system from a description: catalogue, layers, shapes, connectors, layout, two screenshots, fixes, the address |
+| `review_diagram` | `id` | read and look at a diagram, say what would make it clearer, and make the changes once agreed |
+
+The server also sends `instructions` at initialisation: the way to draw a diagram step by step, how to
+change one and how to show something without changing it, the five things about factories, and what ids
+look like.
+
+---
+
+## What a session looks like
+
+```
+get_catalogue {}                                   → kinds, colours, concept ids by section, one line of AWS's services, one of the resource types
+create_diagram { "name": "Checkout", "layers": ["Clients", "Services", "Data"] }
+                                                   → Created "checkout" … The user can watch it at http://127.0.0.1:4317/?doc=checkout
+add_shapes { "id": "checkout", "shapes": [
+  { "concept": "client",   "label": "Web shop",    "layer": "Clients" },
+  { "concept": "gateway",  "label": "API gateway", "layer": "Services" },
+  { "concept": "service",  "label": "Orders",      "layer": "Services" },
+  { "concept": "database", "label": "Orders DB" } ] }
+                                                   → 1. added shape n1 at 0,0 ("Web shop") …
+connect_shapes { "id": "checkout", "connections": [
+  { "from": "Web shop", "to": "API gateway", "label": "HTTPS" },
+  { "from": "API gateway", "to": "Orders" },
+  { "from": "Orders", "to": "Orders DB", "label": "SQL" } ], "layout": true }
+                                                   → 1. added connector e1 ("Web shop → API gateway") … 4. arranged 3 layers (moved 4 shapes)
+screenshot_diagram { "id": "checkout", "view": "2d" }   → [image]
+apply_ops { "id": "checkout", "ops": [ { "op": "updateShape", "shape": "Orders", "style": { "fill": "violet" } } ] }
+screenshot_diagram { "id": "checkout" }                 → [image]
+open_in_browser { "id": "checkout" }                    → http://127.0.0.1:4317/?doc=checkout
+export_diagram { "id": "checkout", "format": "pptx" }   → Wrote …/diagrams/exports/checkout.pptx
+```
+
+A factory, from a line to a what-if (the worked example of the skill's chapter `factories.md`; the operations
+and the steps are `skills/arch3d/examples/ticket-line.ops.json` and `ticket-line.scenario.json`). The figures
+are those of one run: they are simulated.
+
+```
+create_diagram { "name": "Ticket line", "ops": [ … ] }
+                                                   → Created "ticket-line" ("Ticket line"): 1 layer, 5 shapes, 6 connectors.
+get_factory { "id": "ticket-line" }
+                                                   → This drawing runs as 5 shapes that take part and 6 hand-offs. …
+                                                     To fix (1 worth fixing):
+                                                       1. Worth fixing: Coding agent can give up, and what it gave up on has no way on. (badEndsHere, shape n2)
+                                                          Fixes: "Send it to a person: Reviewer" · "Let it end there"
+set_scenario { "id": "ticket-line", "scenario": "Ticket to merged pull request",
+  "steps": [ { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." }, … ],
+  "starts": [ { "at": "Ticket", "count": 20, "label": "Ticket 4711" } ] }
+                                                   → Made scenario s1 in "ticket-line" (now at revision 2). …
+run_scenario { "id": "ticket-line", "part": "lead" }
+                                                   → Done in 1.2 h, $1.80 …
+run_scenario { "id": "ticket-line", "part": "load" }
+                                                   → 19 of 20 done in 1.3 days, $1.42 each … 19 of 20 done, 1 failed, in 1.3 days. …
+set_scenario { "id": "ticket-line", "scenario": "Ticket to merged pull request",
+  "whatIfs": [ { "name": "A second reviewer", "changes": [ { "preset": "A second reviewer" } ] } ] }
+                                                   → Changed scenario s1 in "ticket-line" (now at revision 3). …
+run_scenario { "id": "ticket-line", "whatIf": "A second reviewer" }
+                                                   → What if: A second reviewer · 19 of 20 done in 8.6 h, $1.42 each …
+                                                     Compared with no what-if.
+                                                     19 of 20 done, 1 failed, in 8.6 h. Lead time of the slow ones 7 h, was 1.2 days. …
+show_scenario { "id": "ticket-line", "scenario": "Ticket to merged pull request", "view": "simulate",
+  "part": "load", "whatIf": "A second reviewer", "lens": "waiting", "work": "slowest", "pick": "Reviewer" }
+                                                   → Showing the scenario "Ticket to merged pull request" in the Simulate view, its load, with the what-if "A second reviewer", lens waiting, asked to follow the slowest piece of work, pointing at "Reviewer". That is "Task 12". …
+apply_ops { "id": "ticket-line", "ops": [ { "op": "adoptWhatIf", "scenario": "Ticket to merged pull request", "whatIf": "A second reviewer" } ] }
+                                                   → 1. Written into the drawing: Reviewer is now 2 at once
+```
+
+The last call is what "do not change the drawing unless asked" leaves for the person to ask for.
+
+---
+
+## A shape of your own that stands in 3D
+
+`add_shapes` and `apply_ops` (`addShape`, `updateShape`) take `"parts"`: a figure written as boxes, cylinders,
+cones, spheres, rods and raised outlines, for a thing that is in no catalogue (a lego person, a bicycle). The
+server's instructions say so under the catalogue, and the description of `add_shapes` says what each part takes.
+The answer says the size the shape was given (the base its figure stands on) and how to look at it:
+`screenshot_diagram` in `"3d"`. Wrong parts are refused with one sentence for each thing that is wrong, naming the
+part. The form, its bounds and what every export shows: `docs/api.md`, "A shape of parts".

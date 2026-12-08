@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 94" data-height="10">
+  <path d="M51.4 92.66L3.4 71.66A4 4 0 0 1 3.4 64.33L51.4 43.34A4 4 0 0 1 54.6 43.34L102.6 64.34A4 4 0 0 1 102.6 71.67L54.6 92.66A4 4 0 0 1 51.4 92.66Z" fill="#3f7bff" stroke="#254794" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-raise="0"/>
+  <path d="M51.4 71.66L3.4 50.66A4 4 0 0 1 3.4 43.33L51.4 22.34A4 4 0 0 1 54.6 22.34L102.6 43.34A4 4 0 0 1 102.6 50.67L54.6 71.66A4 4 0 0 1 51.4 71.66Z" fill="#62a8ff" stroke="#396194" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-raise="1"/>
+  <path d="M51.4 50.66L3.4 29.66A4 4 0 0 1 3.4 22.33L51.4 1.34A4 4 0 0 1 54.6 1.34L102.6 22.34A4 4 0 0 1 102.6 29.67L54.6 50.66A4 4 0 0 1 51.4 50.66Z" fill="#9fd8ff" stroke="#5c7d94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="2"/>
+  <line x1="31" y1="26" x2="75" y2="26" fill="none" stroke="#1f4f8f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="44" y1="14.5" x2="62" y2="14.5" fill="none" stroke="#1f4f8f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="44" y1="37.5" x2="62" y2="37.5" fill="none" stroke="#1f4f8f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+</svg>

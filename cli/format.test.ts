@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { applyOps, createFromOps, OP_NAMES } from '../src/api'
+import type { OpResult } from '../src/api'
+import { bytes, counts, plural, resultLine, sentence, table, wrapped } from './format'
+
+describe('wording', () => {
+  it('plural, sentence, bytes', () => {
+    expect(plural(1, 'shape')).toBe('1 shape')
+    expect(plural(0, 'shape')).toBe('0 shapes')
+    expect(sentence('added shape n1')).toBe('Added shape n1')
+    expect(bytes(512)).toBe('512 bytes')
+    expect(bytes(60_700)).toBe('60.7 kB')
+    expect(bytes(2_340_000)).toBe('2.3 MB')
+  })
+
+  it('table pads every column but the last', () => {
+    expect(table(['ID', 'NAME'], [['checkout', 'Checkout'], ['a', 'A long name']])).toBe('ID        NAME\ncheckout  Checkout\na         A long name')
+  })
+
+  it('wrapped breaks a list into indented lines', () => {
+    expect(wrapped(['alpha', 'beta', 'gamma', 'delta'], 2, 16)).toBe('  alpha, beta,\n  gamma, delta')
+    expect(wrapped(['one'], 4, 10)).toBe('    one')
+    expect(wrapped([], 4, 10)).toBe('')
+  })
+
+  it('counts mentions sub-diagrams only when there are some', () => {
+    const base = { name: 'x', shapeTheme: 'tiles', layers: 3, shapes: 8, connectors: 1, views: 0, subDiagrams: 0, totalShapes: 8, totalConnectors: 1 }
+    expect(counts(base)).toBe('3 layers, 8 shapes, 1 connector')
+    expect(counts({ ...base, subDiagrams: 1, totalShapes: 10 })).toBe('3 layers, 8 shapes, 1 connector, 1 sub-diagram, 2 shapes inside them')
+  })
+})
+
+describe('resultLine', () => {
+  it('has a sentence for what every operation does', () => {
+    const { doc } = createFromOps('Lines', [
+      { op: 'addLayer', name: 'Scratch' },
+      { op: 'addShape', label: 'A' },
+      { op: 'addShape', label: 'B' },
+      { op: 'addShape', label: 'C', layer: 'Scratch' },
+      { op: 'connect', from: 'A', to: 'B' },
+      { op: 'connect', from: 'B', to: 'C' },
+      { op: 'saveView', name: 'Old' },
+    ])
+    const { results } = applyOps(doc, [
+      { op: 'addLayer', name: 'Data' },
+      { op: 'updateLayer', layer: 'Data', color: 'teal' },
+      { op: 'addShape', label: 'D', position: { x: 240, z: -80 } },
+      { op: 'updateShape', shape: 'D', label: 'E' },
+      { op: 'moveToLayer', shapes: ['A', 'B'], layer: 'Data' },
+      { op: 'connect', from: 'A', to: 'E' },
+      { op: 'updateConnector', connector: 'e1', label: 'x' },
+      { op: 'removeConnector', connector: 'e1' },
+      { op: 'setSettings', gridSize: 10 },
+      { op: 'rename', name: 'Renamed' },
+      { op: 'createSubDiagram', shape: 'A' },
+      { op: 'createSubDiagram', shape: 'A' },
+      { op: 'rename', diagram: 'g1', name: 'Inside' },
+      { op: 'linkSubDiagram', shape: 'B', to: 'g1' },
+      { op: 'linkSubDiagram', shape: 'B', to: null },
+      { op: 'saveView', name: 'New' },
+      { op: 'removeView', view: 'Old' },
+      { op: 'layout' },
+      { op: 'removeShape', shape: 'B' },
+      { op: 'removeLayer', layer: 'Scratch' },
+    ])
+    expect(results.map(resultLine)).toEqual([
+      'added layer l3',
+      'updated layer l3',
+      'added shape n4 at 240,-80',
+      'updated shape n4',
+      'moved n1, n2 to layer l3',
+      'added connector e3',
+      'updated connector e1',
+      'removed connector e1',
+      'changed the settings',
+      'renamed the document',
+      'created sub-diagram g1',
+      'sub-diagram g1 was already there',
+      'renamed sub-diagram g1',
+      'linked n2 to g1',
+      'unlinked n2',
+      'saved view v2',
+      'removed view v1',
+      'arranged 3 layers (moved 4 shapes)',
+      'removed n2 (and 1 connector: e2)',
+      'removed layer l2 (with 1 shape and 0 connectors)',
+    ])
+    // Nothing falls through to the bare operation name.
+    for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
+  })
+})

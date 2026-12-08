@@ -1,0 +1,7 @@
+{
+  "asks": "Give me a view with a button that adds a second reviewer.",
+  "can": false,
+  "says": "A view cannot change the drawing or the scenario: it reads a run. To try a second reviewer, ask me for a what-if in Simulate; I can make a view that shows what the reviewer costs and how long work waits there.",
+  "extension": null,
+  "expects": null
+}

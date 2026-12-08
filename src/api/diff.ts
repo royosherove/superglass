@@ -1,0 +1,893 @@
+import { decisionParts } from '../flags/whatChanged'
+import type { DecisionPart } from '../flags/whatChanged'
+import { decisionsOf, tagOf } from '../model/decisions'
+import type { Decision } from '../model/decisions'
+import { conceptById } from '../model/defaults'
+import { writeParts } from '../solid/parts'
+import { flattenToRoot } from '../model/diagrams'
+import { sheetMark } from '../model/layerSheet'
+import { startViewOf } from '../model/startView'
+import { DEFAULT_EDGE_FACTORY, DEFAULT_NODE_FACTORY, factoryOf } from '../model/factory'
+import { loopLogicOf } from '../model/loopLogic'
+import { notMeantToRun } from '../model/notMeantToRun'
+import { phasesOf } from '../model/phases'
+import type { Phased } from '../model/phases'
+import { reversedEdge } from '../model/reverse'
+import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Scenario, WhatIf } from '../model/types'
+import { markSaid } from '../workMark/words'
+import { decisionOutline } from './decisions'
+import { quotedWhole, sayShapeInside } from './labelSaid'
+import { farEndSaid } from './loopSaid'
+
+/**
+ * What changed between two versions of a document, in plain lines a language model (or a person) can read:
+ *
+ *   shape theme is now tiles
+ *   added layer l3 "Agents"
+ *   added shape n12 "Planner" (orchestrator) on "Agents"
+ *   removed connector e4 (n1 "API gateway" to n2 "Orders")
+ *   renamed n3 "Orders DB" to "Billing"
+ *   moved 6 shapes
+ *   changed the fill of 3 shapes to #2fc5a0
+ *   the start view is now v2 "Along the line" (it was v1 "Overview")
+ *   added decision D3 decided "One queue for every agent", about n20 "Queue" in g1
+ *   changed decision D1 replaced by D3 "A queue for each agent", about n4 "Planner": its state, what replaced it
+ *   changed decision D7 decided "A person reviews every merge", about n4 "Reviewer": its tag (it was D2)
+ *   in sub-diagram g1 "Inside Orders": added shape n20 "Queue" (queue) on "Layer 1"
+ *
+ * And what changed in the diagram as a factory (the AI factory interface), in lines like the others:
+ *
+ *   added scenario s3 "A quiet night" (a stream, 2 what-ifs)
+ *   changed scenario s2 "A busy day": steps (14, was 12), what-ifs (added "Two reviewers")
+ *   office hours are now 8 to 16, weekends too
+ *   kept a run as "Before the second reviewer"
+ *   changed the run properties of n3 "Reviewer": workers 6, takes 300
+ *   changed the run properties of connector e1 (n1 "Ticket" to n2 "Coding agent"): times 5
+ *
+ * Pure. The two documents may be in any open state (a sub-diagram open or not): both are read in their
+ * root-open form, so opening or closing a sub-diagram is not a change. A switch of shape theme is one line,
+ * not one per restyled shape. Changes of the same sort to several things are counted rather than listed, and
+ * the whole list is capped, in lines and in characters: the last line says how many more changes there were.
+ * No changes: an empty list.
+ */
+
+/** The most lines `describeChanges` returns before it says "and N more changes". */
+export const MAX_CHANGE_LINES = 40
+
+/**
+ * The most characters that the lines of `describeChanges` hold together, the counting line apart: what the chat's
+ * context keeps of the outline, which stands beside the list in one prompt. A name is said whole, as the outline
+ * says it, and a file may hold a label of 10,000 marks that are each written out in six characters.
+ */
+export const MAX_CHANGE_CHARACTERS = 24_000
+
+export interface DescribeChangesOptions {
+  /** The most lines to return (default `MAX_CHANGE_LINES`); one more line counts what was left out. */
+  limit?: number
+}
+
+/** Up to this many changes of one sort are listed one by one; more are counted in a single line. */
+const LIST_UP_TO = 3
+/** Additions and removals are worth their names for longer. */
+const NAME_UP_TO = 8
+
+function number(value: number): string {
+  return String(Math.round(value * 100) / 100)
+}
+
+function shapeName(node: NodeItem): string {
+  return `${node.id} ${quotedWhole(node.label)}`
+}
+
+function layerName(layer: Layer): string {
+  return `${layer.id} ${quotedWhole(layer.name)}`
+}
+
+function sort(node: NodeItem): string {
+  return node.concept ?? node.kind
+}
+
+function same(a: unknown, b: unknown): boolean {
+  if (typeof a === 'string' && typeof b === 'string') return a.toLowerCase() === b.toLowerCase()
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 0.005
+  // Field by field, not as text: a file writes the fields of the data flow settings, of a pose and of a bend
+  // point in its own order, and a document that was only saved and read back has changed nothing.
+  return a === b || alike(a ?? null, b ?? null)
+}
+
+/** The mark of what leaves a shape as one text, to hold two versions of it against each other; '' for none. */
+function markOf(node: NodeItem): string {
+  return node.mark ? markSaid(node.mark) : ''
+}
+
+/** One line each for a few, one counted line for many. */
+function listed<T>(items: T[], one: (item: T) => string, many: (items: T[]) => string, upTo = LIST_UP_TO): string[] {
+  if (items.length === 0) return []
+  return items.length <= upTo ? items.map(one) : [many(items)]
+}
+
+/** `n1 "A", n2 "B", n3 "C" and 4 more`. */
+function names(items: string[], show = 4): string {
+  if (items.length <= show) return items.join(', ')
+  return `${items.slice(0, show).join(', ')} and ${items.length - show} more`
+}
+
+function onOff(value: boolean): string {
+  return value ? 'on' : 'off'
+}
+
+function plural(count: number, one: string): string {
+  return `${count} ${one}${count === 1 ? '' : 's'}`
+}
+
+/* ---------------------------------------------------------------- as a factory */
+
+/** Whether two values of a document are the same, whatever order their fields were written in. A field that is undefined is one that is not there. */
+function alike(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => alike(item, b[index]))
+  }
+  const one = a as Record<string, unknown>
+  const other = b as Record<string, unknown>
+  const keys = new Set([...Object.keys(one), ...Object.keys(other)])
+  for (const key of keys) if (!alike(one[key], other[key])) return false
+  return true
+}
+
+/** The run properties the model knows, by name: only these are said by name, since a name comes out of a document too. */
+const SHAPE_RUN_FIELDS: readonly string[] = Object.keys(DEFAULT_NODE_FACTORY)
+const CONNECTOR_RUN_FIELDS: readonly string[] = Object.keys(DEFAULT_EDGE_FACTORY)
+
+/**
+ * The run properties (`factory`) that differ between two versions of a shape or a connector, each as it is now,
+ * the way an operation writes it: `workers 6`, `hours "office"`, `parks true`; `outcomes` and `facts` are maps
+ * and are only named; `takes back to its usual` for one that is no longer set.
+ */
+function runFields(before: object | undefined, after: object | undefined, known: readonly string[]): string[] {
+  const was = (before ?? {}) as Record<string, unknown>
+  const now = (after ?? {}) as Record<string, unknown>
+  const out: string[] = []
+  let other = false
+  for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    if (alike(was[key], now[key])) continue
+    if (!known.includes(key)) {
+      other = true
+      continue
+    }
+    const to = now[key]
+    if (to === undefined || to === null) out.push(`${key} back to its usual`)
+    else if (typeof to === 'number' || typeof to === 'boolean') out.push(`${key} ${String(to)}`)
+    else if (typeof to === 'string') out.push(`${key} ${quotedWhole(to.length > 60 ? `${to.slice(0, 60)}…` : to)}`)
+    else out.push(key)
+  }
+  if (other) out.push('another field')
+  return out
+}
+
+/** "changed the run properties of n3 "Reviewer": workers 6" for a few; many are counted, with what changed when it is the same for all. */
+function runLines<T>(changed: Array<{ item: T; fields: string[] }>, name: (item: T) => string, noun: string): string[] {
+  return listed(
+    changed,
+    (c) => `changed the run properties of ${name(c.item)}: ${c.fields.join(', ')}`,
+    (all) => {
+      const same = all.every((c) => c.fields.join(', ') === all[0].fields.join(', '))
+      return `changed the run properties of ${all.length} ${noun}s${same ? `: ${all[0].fields.join(', ')}` : ''}`
+    },
+  )
+}
+
+function scenarioName(scenario: Scenario): string {
+  return `${scenario.id} ${quotedWhole(String(scenario.name ?? ''))}`
+}
+
+function listOf<T>(value: readonly T[] | undefined): readonly T[] {
+  return Array.isArray(value) ? value : []
+}
+
+/** What a scenario holds, for the line that says it was added: ` (a stream, 14 steps, 2 what-ifs)`. */
+function scenarioHolds(scenario: Scenario): string {
+  const parts: string[] = scenario.load === 'stream' ? ['a stream'] : []
+  const count = (list: readonly unknown[] | undefined, one: string): void => {
+    if (listOf(list).length > 0) parts.push(plural(listOf(list).length, one))
+  }
+  count(scenario.steps, 'step')
+  count(scenario.starts, 'start')
+  count(scenario.changes, 'change')
+  count(scenario.expects, 'expectation')
+  count(scenario.whatIfs, 'what-if')
+  return parts.length > 0 ? ` (${parts.join(', ')})` : ''
+}
+
+/** The parts of a scenario that differ, its name aside: `steps (14, was 12)`, `what-ifs (added "Two reviewers")`. */
+function scenarioParts(old: Scenario, now: Scenario): string[] {
+  const parts: string[] = []
+  if (!alike(old.about, now.about)) parts.push('what it is about')
+  if (old.load !== now.load) parts.push(now.load === 'stream' ? 'it now sends a stream' : 'it now sends only what it lists')
+  const list = (key: 'starts' | 'steps' | 'changes' | 'expects', word: string): void => {
+    const was = listOf<unknown>(old[key])
+    const is = listOf<unknown>(now[key])
+    if (alike(was, is)) return
+    parts.push(was.length === is.length ? word : `${word} (${is.length}, was ${was.length})`)
+  }
+  list('starts', 'starts')
+  list('steps', 'steps')
+  list('changes', 'changes')
+  list('expects', 'expectations')
+  const was = listOf<WhatIf>(old.whatIfs)
+  const is = listOf<WhatIf>(now.whatIfs)
+  if (!alike(was, is)) {
+    const named = (all: WhatIf[]): string => names(all.map((whatIf) => quotedWhole(String(whatIf.name ?? ''))))
+    const added = is.filter((whatIf) => !was.some((other) => other.id === whatIf.id))
+    const removed = was.filter((other) => !is.some((whatIf) => whatIf.id === other.id))
+    const changed = is.filter((whatIf) => {
+      const other = was.find((one) => one.id === whatIf.id)
+      return other !== undefined && !alike(other, whatIf)
+    })
+    const said = [added.length > 0 ? `added ${named(added)}` : '', removed.length > 0 ? `removed ${named(removed)}` : '', changed.length > 0 ? `changed ${named(changed)}` : ''].filter(Boolean)
+    parts.push(said.length > 0 ? `what-ifs (${said.join('; ')})` : 'the order of its what-ifs')
+  }
+  if (!alike(old.clock, now.clock)) parts.push('when it starts, how long it lasts or its chances')
+  return parts
+}
+
+/**
+ * What changed in the document as a factory, the drawing aside: its scenarios, its own kinds of work and its
+ * office hours (`design`: how the diagram runs), and the runs kept in it (`kept`: a kept run is a record, not
+ * design). A document this cannot read has no lines.
+ */
+function factoryDocLines(before: ArchDocument, after: ArchDocument): { design: string[]; kept: string[] } {
+  try {
+    const was = factoryOf(before)
+    const now = factoryOf(after)
+    const design: string[] = []
+    const added = now.scenarios.filter((scenario) => !was.scenarios.some((old) => old.id === scenario.id))
+    const removed = was.scenarios.filter((old) => !now.scenarios.some((scenario) => scenario.id === old.id))
+    const both = now.scenarios.flatMap((scenario) => {
+      const old = was.scenarios.find((candidate) => candidate.id === scenario.id)
+      return old ? [{ old, now: scenario }] : []
+    })
+    design.push(
+      ...listed(added, (scenario) => `added scenario ${scenarioName(scenario)}${scenarioHolds(scenario)}`, (all) => `added ${all.length} scenarios: ${names(all.map(scenarioName))}`, NAME_UP_TO),
+      ...listed(removed, (scenario) => `removed scenario ${scenarioName(scenario)}`, (all) => `removed ${all.length} scenarios: ${names(all.map(scenarioName))}`, NAME_UP_TO),
+      ...listed(
+        both.filter((pair) => pair.old.name !== pair.now.name),
+        (pair) => `renamed scenario ${scenarioName(pair.old)} to ${quotedWhole(String(pair.now.name ?? ''))}`,
+        (all) => `renamed ${all.length} scenarios: ${names(all.map((pair) => `${pair.now.id} to ${quotedWhole(String(pair.now.name ?? ''))}`))}`,
+      ),
+      ...listed(
+        both.map((pair) => ({ scenario: pair.now, parts: scenarioParts(pair.old, pair.now) })).filter((entry) => entry.parts.length > 0),
+        (entry) => `changed scenario ${scenarioName(entry.scenario)}: ${entry.parts.join(', ')}`,
+        (all) => `changed ${all.length} scenarios: ${names(all.map((entry) => scenarioName(entry.scenario)))}`,
+      ),
+    )
+    const order = (scenarios: readonly Scenario[], others: readonly Scenario[]): string => scenarios.filter((scenario) => others.some((other) => other.id === scenario.id)).map((scenario) => scenario.id).join(' ')
+    if (order(was.scenarios, now.scenarios) !== order(now.scenarios, was.scenarios)) design.push(`reordered the scenarios: ${names(now.scenarios.map((scenario) => quotedWhole(String(scenario.name ?? ''))), 8)}`)
+    for (const kind of now.kinds) {
+      const old = was.kinds.find((candidate) => candidate.id === kind.id)
+      if (!old) design.push(`added kind of work ${kind.id} ${quotedWhole(String(kind.name ?? ''))}`)
+      else if (!alike(old, kind)) design.push(`changed kind of work ${kind.id} ${quotedWhole(String(kind.name ?? ''))}`)
+    }
+    for (const old of was.kinds) if (!now.kinds.some((kind) => kind.id === old.id)) design.push(`removed kind of work ${old.id} ${quotedWhole(String(old.name ?? ''))}`)
+    if (!alike(was.office, now.office)) design.push(`office hours are now ${number(now.office.from)} to ${number(now.office.to)}, ${now.office.weekends ? 'weekends too' : 'not at weekends'}`)
+    if (notMeantToRun(before) !== notMeantToRun(after)) {
+      design.push(notMeantToRun(after) ? 'the drawing is now marked as not meant to run as a factory: the findings about running it rest' : 'the drawing is no longer marked as not meant to run as a factory')
+    }
+
+    // A run kept again under a name it had is a newer run of that name: said as kept, and nothing is gone.
+    const flat = (name: unknown): string => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+    const kept = [
+      ...listed(
+        now.kept.filter((entry) => !was.kept.some((old) => old.id === entry.id)),
+        (entry) => `kept a run as ${quotedWhole(String(entry.name ?? ''))}`,
+        (all) => `kept ${all.length} runs: ${names(all.map((entry) => quotedWhole(String(entry.name ?? ''))))}`,
+      ),
+      ...listed(
+        was.kept.filter((old) => !now.kept.some((entry) => flat(entry.name) === flat(old.name))),
+        (old) => `the kept run ${quotedWhole(String(old.name ?? ''))} is gone`,
+        (all) => `${all.length} kept runs are gone: ${names(all.map((old) => quotedWhole(String(old.name ?? ''))))}`,
+      ),
+    ]
+    return { design, kept }
+  } catch {
+    return { design: [], kept: [] }
+  }
+}
+
+function settingsLines(before: ArchDocument, after: ArchDocument): string[] {
+  const lines: string[] = []
+  const a = before.settings
+  const b = after.settings
+  if (shapeThemeOf(before) !== shapeThemeOf(after)) lines.push(`shape theme is now ${shapeThemeOf(after)}`)
+  if (!same(a.background, b.background)) lines.push(`background is now ${b.background}`)
+  if (!same(a.layerSpacing, b.layerSpacing)) lines.push(`layer spacing is now ${number(b.layerSpacing)}`)
+  if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
+  if (a.labelMode !== b.labelMode) lines.push(b.labelMode === 'billboard' ? 'names now float above the shapes and face the viewer' : 'names now lie flat on the shapes')
+  if (a.showShadows !== b.showShadows) lines.push(`shadows are now ${onOff(b.showShadows)}`)
+  if (a.showGrid !== b.showGrid) lines.push(`the grid is now ${b.showGrid ? 'shown' : 'hidden'}`)
+  if (a.showLayerPlanes !== b.showLayerPlanes) lines.push(`layer sheets are now ${b.showLayerPlanes ? 'shown' : 'hidden'}`)
+  if (a.snapToGrid !== b.snapToGrid) lines.push(`snapping to the grid is now ${onOff(b.snapToGrid)}`)
+  if (!same(a.sim, b.sim)) lines.push('changed the data flow settings of the document')
+  return lines
+}
+
+function layerLines(before: DiagramContent, after: DiagramContent): string[] {
+  const lines: string[] = []
+  const was = new Map(before.layers.map((l) => [l.id, l]))
+  const is = new Map(after.layers.map((l) => [l.id, l]))
+  for (const layer of after.layers) if (!was.has(layer.id)) lines.push(`added layer ${layerName(layer)}`)
+  for (const layer of before.layers) if (!is.has(layer.id)) lines.push(`removed layer ${layerName(layer)}`)
+  for (const layer of after.layers) {
+    const old = was.get(layer.id)
+    if (!old) continue
+    if (old.name !== layer.name) lines.push(`renamed layer ${layerName(old)} to ${quotedWhole(layer.name)}`)
+    if (old.visible !== layer.visible) lines.push(`${layer.visible ? 'showed' : 'hid'} layer ${layerName(layer)}`)
+    if (old.locked !== layer.locked) lines.push(`${layer.locked ? 'locked' : 'unlocked'} layer ${layerName(layer)}`)
+    if (!same(old.color, layer.color)) lines.push(`changed the colour of layer ${layerName(layer)} to ${layer.color}`)
+    // Its sheet in the 3D view, in the pane's words: "outline only", "solid", "60% solid".
+    if (sheetMark(old) !== sheetMark(layer)) lines.push(`made the sheet of layer ${layerName(layer)} ${sheetMark(layer) ?? 'see-through again'}`)
+  }
+  // The order of the layers both versions have, bottom to top.
+  const keptBefore = before.layers.filter((l) => is.has(l.id)).map((l) => l.id)
+  const keptAfter = after.layers.filter((l) => was.has(l.id)).map((l) => l.id)
+  if (keptBefore.join(' ') !== keptAfter.join(' ')) {
+    lines.push(`reordered the layers: top to bottom ${[...after.layers].reverse().map((l) => quotedWhole(l.name)).join(', ')}`)
+  }
+  if (before.groundLayerId !== after.groundLayerId && is.has(after.groundLayerId) && was.has(after.groundLayerId)) {
+    lines.push(`the ground layer is now ${layerName(is.get(after.groundLayerId)!)}`)
+  }
+  return lines
+}
+
+const SHAPE_STYLE_WORDS: Array<[keyof NodeStyle, string]> = [
+  ['fill', 'fill'],
+  ['stroke', 'outline colour'],
+  ['strokeWidth', 'outline width'],
+  ['textColor', 'text colour'],
+  ['markColor', 'mark colour'],
+  ['fontSize', 'text size'],
+  ['bold', 'bold'],
+  ['italic', 'italic'],
+  ['font', 'font'],
+  ['iconMode', 'icon mode'],
+  ['opacity', 'opacity'],
+]
+
+const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
+  ['color', 'colour'],
+  ['width', 'width'],
+  ['dash', 'line style'],
+  ['arrowStart', 'start arrowhead'],
+  ['arrowEnd', 'end arrowhead'],
+  ['opacity', 'opacity'],
+]
+
+function value(v: unknown): string {
+  // A field that was taken away is said in the operation's own word for taking it away.
+  return typeof v === 'number' ? number(v) : v === undefined ? 'none' : String(v)
+}
+
+/** "changed the fill of n3 "Billing" to #ff0000" for a few, "changed the fill of 12 shapes (to #ff0000)" for many. */
+function styleLines<T>(changed: Array<{ item: T; to: unknown }>, word: string, name: (item: T) => string, noun: string): string[] {
+  return listed(
+    changed,
+    (c) => `changed the ${word} of ${name(c.item)} to ${value(c.to)}`,
+    (all) => {
+      const alike = all.every((c) => same(c.to, all[0].to))
+      return `changed the ${word} of ${all.length} ${noun}s${alike ? ` to ${value(all[0].to)}` : ''}`
+    },
+  )
+}
+
+function shapeLines(before: DiagramContent, after: DiagramContent): string[] {
+  const lines: string[] = []
+  const layerOf = (content: DiagramContent, id: ID) => quotedWhole(content.layers.find((l) => l.id === id)?.name ?? id)
+  const added = Object.values(after.nodes).filter((n) => !before.nodes[n.id])
+  const removed = Object.values(before.nodes).filter((n) => !after.nodes[n.id])
+  const kept = Object.values(after.nodes)
+    .filter((n) => before.nodes[n.id])
+    .map((n) => ({ old: before.nodes[n.id], now: n }))
+
+  lines.push(
+    ...listed(
+      added,
+      (n) => `added shape ${shapeName(n)} (${sort(n)}) on ${layerOf(after, n.layerId)}`,
+      (all) => `added ${all.length} shapes: ${names(all.map((n) => `${shapeName(n)} (${sort(n)})`))}`,
+      NAME_UP_TO,
+    ),
+    ...listed(
+      removed,
+      (n) => `removed shape ${shapeName(n)}`,
+      (all) => `removed ${all.length} shapes: ${names(all.map(shapeName))}`,
+      NAME_UP_TO,
+    ),
+    ...listed(
+      kept.filter((p) => p.old.label !== p.now.label),
+      (p) => `renamed ${shapeName(p.old)} to ${quotedWhole(p.now.label)}`,
+      (all) => `renamed ${all.length} shapes: ${names(all.map((p) => `${p.now.id} to ${quotedWhole(p.now.label)}`))}`,
+      NAME_UP_TO,
+    ),
+    ...listed(
+      kept.filter((p) => p.old.kind !== p.now.kind || (p.old.concept ?? null) !== (p.now.concept ?? null) || (p.old.art ?? null) !== (p.now.art ?? null)),
+      (p) => {
+        const concept = conceptById(p.now.concept)
+        return `${shapeName(p.now)} is now ${concept ? `${concept.id} (${p.now.kind})` : p.now.kind}`
+      },
+      (all) => {
+        const alike = all.every((p) => sort(p.now) === sort(all[0].now))
+        return `changed what ${all.length} shapes are${alike ? ` to ${sort(all[0].now)}` : ''}: ${names(all.map((p) => p.now.id), 8)}`
+      },
+    ),
+    ...listed(
+      kept.filter((p) => (p.old.artSvg ?? null) !== (p.now.artSvg ?? null) || (p.old.imageSrc ?? null) !== (p.now.imageSrc ?? null)),
+      (p) => `changed the picture of ${shapeName(p.now)}`,
+      (all) => `changed the picture of ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => (p.old.parts ? writeParts(p.old.parts) : null) !== (p.now.parts ? writeParts(p.now.parts) : null)),
+      (p) => `changed the parts of ${shapeName(p.now)}`,
+      (all) => `changed the parts of ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => p.old.layerId !== p.now.layerId),
+      (p) => `moved ${shapeName(p.now)} to layer ${layerOf(after, p.now.layerId)}`,
+      (all) => {
+        const alike = all.every((p) => p.now.layerId === all[0].now.layerId)
+        return `moved ${all.length} shapes to ${alike ? `layer ${layerOf(after, all[0].now.layerId)}` : 'other layers'}`
+      },
+    ),
+    ...listed(
+      kept.filter((p) => !same(p.old.position.x, p.now.position.x) || !same(p.old.position.z, p.now.position.z)),
+      (p) => `moved ${shapeName(p.now)} to ${number(p.now.position.x)},${number(p.now.position.z)}`,
+      (all) => `moved ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => !same(p.old.size.width, p.now.size.width) || !same(p.old.size.depth, p.now.size.depth) || !same(p.old.size.height, p.now.size.height)),
+      (p) => `resized ${shapeName(p.now)} to ${number(p.now.size.width)}x${number(p.now.size.depth)}x${number(p.now.size.height)}`,
+      (all) => `resized ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => !same(p.old.rotation, p.now.rotation)),
+      (p) => `rotated ${shapeName(p.now)} to ${number(p.now.rotation)} degrees`,
+      (all) => `rotated ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => !same(p.old.lift, p.now.lift)),
+      (p) => `lifted ${shapeName(p.now)} to ${number(p.now.lift)} above its layer`,
+      (all) => `changed the lift of ${all.length} shapes`,
+    ),
+  )
+  for (const [key, word] of SHAPE_STYLE_WORDS) {
+    const changed = kept.filter((p) => !same(p.old.style[key], p.now.style[key])).map((p) => ({ item: p.now, to: p.now.style[key] }))
+    lines.push(...styleLines(changed, word, shapeName, 'shape'))
+  }
+  lines.push(
+    ...listed(
+      kept.filter((p) => Boolean(p.old.locked) !== Boolean(p.now.locked)),
+      (p) => `${p.now.locked ? 'locked' : 'unlocked'} ${shapeName(p.now)}`,
+      (all) => `locked or unlocked ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => markOf(p.old) !== markOf(p.now)),
+      (p) => (p.now.mark ? `${shapeName(p.now)} now marks what leaves it (${markSaid(p.now.mark)})` : `${shapeName(p.now)} no longer marks what leaves it`),
+      (all) => `changed the mark of what leaves ${all.length} shapes`,
+    ),
+    ...listed(
+      kept.filter((p) => (p.old.explodesTo ?? null) !== (p.now.explodesTo ?? null)),
+      (p) => (p.now.explodesTo ? `${shapeName(p.now)} now opens sub-diagram ${p.now.explodesTo}` : `${shapeName(p.now)} no longer opens a sub-diagram`),
+      (all) => `changed which sub-diagram ${all.length} shapes open`,
+    ),
+    ...listed(
+      kept.filter((p) => !same(p.old.sim, p.now.sim)),
+      (p) => `changed the data flow settings of ${shapeName(p.now)}`,
+      (all) => `changed the data flow settings of ${all.length} shapes`,
+    ),
+    ...runLines(
+      kept.map((p) => ({ item: p.now, fields: runFields(p.old.factory, p.now.factory, SHAPE_RUN_FIELDS) })).filter((c) => c.fields.length > 0),
+      shapeName,
+      'shape',
+    ),
+  )
+  return lines
+}
+
+/**
+ * One line for each connector whose ends say another shape inside than they did (`EdgeEnd.inside`), or none any
+ * more while they are still at the same shape: `connector e12 now goes in at "Lint"`, "connector e12 no longer
+ * says where it goes in". `doc` is the document `after` is a diagram of: the shape inside is named from it.
+ */
+function wayLines(before: DiagramContent, after: DiagramContent, doc: ArchDocument | undefined): string[] {
+  const lines: string[] = []
+  for (const now of Object.values(after.edges)) {
+    const old: EdgeItem | undefined = before.edges[now.id]
+    const parts: string[] = []
+    for (const end of ['source', 'target'] as const) {
+      const was = old?.[end]
+      const is = now[end]
+      if (is.inside !== undefined) {
+        if (was && was.inside === is.inside && was.nodeId === is.nodeId) continue
+        const name = (doc ? sayShapeInside(doc, after, is) : undefined) ?? is.inside
+        parts.push(end === 'target' ? `now goes in at ${name}` : `now comes out of ${name}`)
+      } else if (was?.inside !== undefined && was.nodeId === is.nodeId) {
+        parts.push(end === 'target' ? 'no longer says where it goes in' : 'no longer says where it comes out')
+      }
+    }
+    if (parts.length > 0) lines.push(`connector ${now.id} ${parts.join(' and ')}`)
+  }
+  return lines
+}
+
+function connectorLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {
+  const lines: string[] = []
+  const end = (content: DiagramContent, id: ID) => (content.nodes[id] ? shapeName(content.nodes[id]) : id)
+  const route = (content: DiagramContent, e: EdgeItem) => `${end(content, e.source.nodeId)} to ${farEndSaid(e, end(content, e.target.nodeId))}`
+  const label = (e: EdgeItem) => (e.label.trim() ? ` ${quotedWhole(e.label)}` : '')
+  const added = Object.values(after.edges).filter((e) => !before.edges[e.id])
+  const removed = Object.values(before.edges).filter((e) => !after.edges[e.id])
+  const kept = Object.values(after.edges)
+    .filter((e) => before.edges[e.id])
+    .map((e) => ({ old: before.edges[e.id], now: e }))
+  /** Turned round: its two shapes changed places. */
+  const turned = (p: (typeof kept)[number]): boolean => p.old.source.nodeId !== p.old.target.nodeId && p.old.source.nodeId === p.now.target.nodeId && p.old.target.nodeId === p.now.source.nodeId
+  /**
+   * The connector a change is told against: one that was turned round is held against the turn alone (the
+   * model's `reversedEdge`: its ends whole, its bend points in the other order, its text's place measured from
+   * the other end), so that a turn is told once, as a turn, and what else was changed of it is told beside it.
+   */
+  const from = (p: (typeof kept)[number]): EdgeItem => (turned(p) ? { ...p.old, ...reversedEdge(p.old) } : p.old)
+  /**
+   * A label that the router placed and that has a place of its own since its connector was turned: the turn
+   * writes one where the label would else go to the other of two equally long legs (the model's
+   * `reversedInPlace`). It stands where it stood, so it is not told as moved.
+   */
+  const placedAtATurn = (p: (typeof kept)[number]): boolean => turned(p) && p.old.label === p.now.label && p.old.labelAlong === undefined && p.now.labelAlong !== undefined
+
+  lines.push(
+    ...listed(
+      added,
+      (e) => `added connector ${e.id}${label(e)} from ${route(after, e)}${loopLogicOf(e) === undefined ? '' : `, a loop that says "${loopLogicOf(e)}"`}`,
+      (all) => `added ${all.length} connectors: ${names(all.map((e) => `${e.id} (${e.source.nodeId} to ${farEndSaid(e, e.target.nodeId)})`))}`,
+      NAME_UP_TO,
+    ),
+    ...listed(
+      removed,
+      (e) => `removed connector ${e.id}${label(e)} (${route(before, e)})`,
+      (all) => `removed ${all.length} connectors: ${names(all.map((e) => e.id), 8)}`,
+      NAME_UP_TO,
+    ),
+    ...listed(
+      kept.filter(turned),
+      (p) => `reversed connector ${p.now.id} (now ${route(after, p.now)})`,
+      (all) => `reversed ${all.length} connectors: ${names(all.map((p) => p.now.id), 8)}`,
+    ),
+    ...listed(
+      kept.filter((p) => !turned(p) && (p.old.source.nodeId !== p.now.source.nodeId || p.old.target.nodeId !== p.now.target.nodeId)),
+      (p) => `connector ${p.now.id} now goes from ${route(after, p.now)}`,
+      (all) => `re-attached ${all.length} connectors to other shapes: ${names(all.map((p) => p.now.id), 8)}`,
+    ),
+    ...listed(
+      wayLines(before, after, doc),
+      (line) => line,
+      (all) => `changed where ${all.length} connectors go in or come out`,
+    ),
+    // The logic a loop says: laid, changed, or taken off (with the loop itself, where an end went to another shape).
+    ...listed(
+      kept.filter((p) => loopLogicOf(p.old) !== loopLogicOf(p.now)),
+      (p) => {
+        const [was, is] = [loopLogicOf(p.old), loopLogicOf(p.now)]
+        if (is === undefined) return `connector ${p.now.id} no longer says "${was}"`
+        return `connector ${p.now.id} now says "${is}"${was === undefined ? '' : `, not "${was}"`}`
+      },
+      (all) => `changed what ${all.length} loops say`,
+    ),
+    ...listed(
+      kept.filter((p) => p.old.label !== p.now.label),
+      (p) => (p.now.label.trim() ? `labelled connector ${p.now.id} ${quotedWhole(p.now.label)}` : `removed the label of connector ${p.now.id}`),
+      (all) => `changed the label of ${all.length} connectors`,
+    ),
+    ...listed(
+      kept.filter((p) => {
+        const was = from(p)
+        return was.source.side !== p.now.source.side || was.target.side !== p.now.target.side || !same(was.source.offset, p.now.source.offset) || !same(was.target.offset, p.now.target.offset)
+      }),
+      (p) => `changed where connector ${p.now.id} attaches`,
+      (all) => `changed where ${all.length} connectors attach`,
+    ),
+    ...listed(
+      kept.filter((p) => p.old.routing !== p.now.routing),
+      (p) => `connector ${p.now.id} is now ${p.now.routing}`,
+      (all) => {
+        const alike = all.every((p) => p.now.routing === all[0].now.routing)
+        return `changed the routing of ${all.length} connectors${alike ? ` to ${all[0].now.routing}` : ''}`
+      },
+    ),
+    ...listed(
+      kept.filter((p) => !same(from(p).waypoints, p.now.waypoints)),
+      (p) => `changed the bends of connector ${p.now.id}`,
+      (all) => `changed the bends of ${all.length} connectors`,
+    ),
+    // A label that was dragged along its line (`EdgeItem.labelAlong`), or given back to the router. A text that
+    // was emptied takes its place with it, and that is said as the label's change above.
+    ...listed(
+      // A connector that was turned round measures the same place from its other end: a turn that leaves the
+      // label where it stands moved nothing, and nothing is said of the label.
+      kept.filter((p) => p.old.label === p.now.label && !same(from(p).labelAlong, p.now.labelAlong) && !placedAtATurn(p)),
+      (p) => `moved the label of connector ${p.now.id} along its line`,
+      (all) => `moved the labels of ${all.length} connectors along their lines`,
+    ),
+    ...listed(
+      kept.filter(placedAtATurn),
+      (p) => `the label of connector ${p.now.id} has a place of its own along its line now`,
+      (all) => `the labels of ${all.length} connectors have places of their own along their lines now`,
+    ),
+  )
+  for (const [key, word] of CONNECTOR_STYLE_WORDS) {
+    const changed = kept.filter((p) => !same(p.old.style[key], p.now.style[key])).map((p) => ({ item: p.now, to: p.now.style[key] }))
+    lines.push(...styleLines(changed, word, (e) => `connector ${e.id}`, 'connector'))
+  }
+  lines.push(
+    ...listed(
+      kept.filter((p) => !same(p.old.flow, p.now.flow)),
+      (p) => `changed the data flow of connector ${p.now.id}`,
+      (all) => `changed the data flow of ${all.length} connectors`,
+    ),
+    ...runLines(
+      kept.map((p) => ({ item: p.now, fields: runFields(p.old.factory, p.now.factory, CONNECTOR_RUN_FIELDS) })).filter((c) => c.fields.length > 0),
+      (e) => `connector ${e.id} (${route(after, e)})`,
+      'connector',
+    ),
+  )
+  return lines
+}
+
+function viewLines(before: DiagramContent, after: DiagramContent): string[] {
+  const lines: string[] = []
+  const was = new Map(before.views.map((v) => [v.id, v]))
+  const is = new Map(after.views.map((v) => [v.id, v]))
+  for (const view of after.views) {
+    const old = was.get(view.id)
+    if (!old) lines.push(`saved view ${view.id} ${quotedWhole(view.name)}`)
+    else if (old.name !== view.name) lines.push(`renamed view ${view.id} ${quotedWhole(old.name)} to ${quotedWhole(view.name)}`)
+    else if (!same(old.pose, view.pose)) lines.push(`changed saved view ${view.id} ${quotedWhole(view.name)}`)
+  }
+  for (const view of before.views) if (!is.has(view.id)) lines.push(`removed saved view ${view.id} ${quotedWhole(view.name)}`)
+  return lines
+}
+
+/**
+ * The start view of a diagram (the saved view that the drawing opens with, or that a diagram inside a shape is
+ * shown from), where it is another view than it was: which it is now, or that there is none any more. The same view with another camera or another
+ * name is still the start view: that change has its own line.
+ */
+function startViewLines(before: DiagramContent, after: DiagramContent): string[] {
+  const was = startViewOf(before.views)
+  const is = startViewOf(after.views)
+  if (was?.id === is?.id) return []
+  const old = was ? ` (it was ${was.id} ${quotedWhole(was.name)})` : ''
+  return [is ? `the start view is now ${is.id} ${quotedWhole(is.name)}${old}` : `there is no start view any more${old}`]
+}
+
+/**
+ * The drawing's phases (model/phases.ts): one that is new, gone, renamed, moved in the order, or changed in what
+ * it is about or in the changes it holds. The order is that of the phases both versions have, so a phase that
+ * is new or gone moves none; of several that changed places the one that went furthest is named.
+ */
+function phaseLines(before: ArchDocument, after: ArchDocument): string[] {
+  const was = phasesOf(before)
+  const now = phasesOf(after)
+  const said = (phase: Phase): string => `phase ${phase.id} ${quotedWhole(phase.name)}`
+  const kept = now.flatMap((phase) => was.filter((old) => old.id === phase.id).map((old) => ({ old, now: phase })))
+  const lines = [
+    ...now.filter((phase) => !was.some((old) => old.id === phase.id)).map((phase) => `added ${said(phase)}`),
+    ...was.filter((old) => !now.some((phase) => phase.id === old.id)).map((old) => `removed ${said(old)}`),
+    ...kept.filter((p) => p.old.name !== p.now.name).map((p) => `renamed ${said(p.old)} to ${quotedWhole(p.now.name)}`),
+  ]
+  const places = kept.map((p, place) => ({ phase: p.now, went: Math.abs(place - was.filter((old) => now.some((phase) => phase.id === old.id)).indexOf(p.old)) }))
+  const furthest = places.reduce((most, one) => (one.went > most.went ? one : most), { phase: undefined as Phase | undefined, went: 0 })
+  if (furthest.phase) lines.push(`moved ${said(furthest.phase)}: the phases are now ${now.map((phase) => quotedWhole(phase.name)).join(', ')}`)
+  lines.push(
+    ...kept.filter((p) => (p.old.about ?? '') !== (p.now.about ?? '')).map((p) => `changed what ${said(p.now)} is about`),
+    ...kept.filter((p) => !same(p.old.changes ?? [], p.now.changes ?? [])).map((p) => `${said(p.now)} now holds ${plural(p.now.changes?.length ?? 0, 'change')}`),
+  )
+  return lines
+}
+
+/**
+ * The shapes and connectors that say their phases another way than they did (model/phases.ts): the phase one
+ * comes in with, the phase it is gone from, or neither any more; and what a NEW one says of them, which the
+ * line that says it was added does not. `doc` is the document `after` is a diagram of:
+ * a phase is named from it.
+ */
+function phaseMarkLines(before: DiagramContent, after: DiagramContent, doc: ArchDocument | undefined): string[] {
+  const phases = doc ? phasesOf(doc) : []
+  const named = (id: ID | undefined): string => quotedWhole((phases.find((phase) => phase.id === id) ?? phases[0])?.name ?? id ?? '')
+  const told = <Item extends Phased & { id: ID }>(was: Record<ID, Item>, now: Record<ID, Item>, name: (item: Item) => string, noun: string): string[] => {
+    const changed = Object.values(now).filter((item) => was[item.id] !== undefined && (was[item.id].phase !== item.phase || was[item.id].until !== item.until))
+    const always = changed.filter((item) => item.phase === undefined && item.until === undefined)
+    const marked = changed.filter((item) => !always.includes(item))
+    const fresh = Object.values(now).filter((item) => was[item.id] === undefined)
+    return [
+      ...listed(
+        marked.filter((item) => was[item.id].phase !== item.phase),
+        (item) => `${name(item)} now comes in with ${named(item.phase)}`,
+        (all) => `changed the phase ${all.length} ${noun}s come in with`,
+      ),
+      ...listed(
+        marked.filter((item) => was[item.id].until !== item.until),
+        (item) => (item.until === undefined ? `${name(item)} is no longer gone from a phase` : `${name(item)} is now gone from ${named(item.until)}`),
+        (all) => `changed the phase ${all.length} ${noun}s are gone from`,
+      ),
+      ...listed(
+        always,
+        (item) => `${name(item)} is there in every phase`,
+        (all) => `${all.length} ${noun}s are there in every phase`,
+      ),
+      ...listed(
+        fresh.filter((item) => item.phase !== undefined),
+        (item) => `${name(item)} comes in with ${named(item.phase)}`,
+        (all) => `${all.length} new ${noun}s come in with a later phase`,
+      ),
+      ...listed(
+        fresh.filter((item) => item.until !== undefined),
+        (item) => `${name(item)} is gone from ${named(item.until)}`,
+        (all) => `${all.length} new ${noun}s are gone from a phase`,
+      ),
+    ]
+  }
+  return [...told(before.nodes, after.nodes, shapeName, 'shape'), ...told(before.edges, after.edges, (edge) => `connector ${edge.id}`, 'connector')]
+}
+
+/**
+ * How the line of a changed decision names each part that turned, in the order it says them: the parts of the
+ * outline's line first. A word of the list's own: no part's text is said. Behind "its tag" stands the tag that
+ * the decision had, a letter and digits: whoever was handed that one knows which decision is meant.
+ */
+const PART_TURNED: Record<DecisionPart, string> = {
+  tag: 'its tag',
+  state: 'its state',
+  title: 'its title',
+  about: 'what it is about',
+  replacedBy: 'what replaced it',
+  why: 'why',
+  considered: 'what else was considered',
+  follows: 'what follows',
+  by: 'who decided',
+  on: 'the day',
+}
+
+/**
+ * Each decision of a drawing as the outline says it (`decisionOutline`: a head line, then a line a record in the
+ * records' order): its tag, its state, its title and what it is about, the title and the names quoted there. The
+ * list of changes has no second way to say a decision.
+ */
+function decisionsSaid(doc: ArchDocument): (record: Decision) => string {
+  const records = decisionsOf(doc)
+  const lines = decisionOutline(doc).slice(1)
+  return (record) => lines[records.indexOf(record)].trim()
+}
+
+/**
+ * The drawing's decisions (model/decisions.ts): one that is new, gone, or changed in a part (`decisionParts`,
+ * the one comparison of a decision, which the flags ask too). A decision is said as the outline says it: by the
+ * newer version's line, one that is gone by the older's; behind a changed one, which parts turned. More than
+ * three of a sort are counted and named by their tags alone.
+ */
+function decisionLines(before: ArchDocument, after: ArchDocument): string[] {
+  const was = decisionsOf(before)
+  const now = decisionsOf(after)
+  const added = now.filter((record) => !was.some((old) => old.id === record.id))
+  const removed = was.filter((old) => !now.some((record) => record.id === old.id))
+  const changed = now.flatMap((record) => {
+    const old = was.find((one) => one.id === record.id)
+    const parts = old ? decisionParts(old, record) : []
+    return old && parts.length > 0 ? [{ record, old, parts }] : []
+  })
+  if (added.length + removed.length + changed.length === 0) return []
+  const [saidBefore, said] = [decisionsSaid(before), decisionsSaid(after)]
+  const tags = (records: readonly Decision[]): string => names(records.map(tagOf))
+  const turned = ({ old, parts }: (typeof changed)[number]): string =>
+    (Object.keys(PART_TURNED) as DecisionPart[])
+      .filter((part) => parts.includes(part))
+      .map((part) => (part === 'tag' ? `${PART_TURNED.tag} (it was ${tagOf(old)})` : PART_TURNED[part]))
+      .join(', ')
+  return [
+    ...listed(added, (record) => `added decision ${said(record)}`, (all) => `added ${all.length} decisions: ${tags(all)}`),
+    ...listed(removed, (record) => `removed decision ${saidBefore(record)}`, (all) => `removed ${all.length} decisions: ${tags(all)}`),
+    ...listed(changed, (entry) => `changed decision ${said(entry.record)}: ${turned(entry)}`, (all) => `changed ${all.length} decisions: ${tags(all.map((entry) => entry.record))}`),
+  ]
+}
+
+function contentLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {
+  return [...layerLines(before, after), ...shapeLines(before, after), ...connectorLines(before, after, doc), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
+}
+
+/**
+ * True when what the document says of the factory changed between two versions: a run property of a shape or a
+ * connector that is in both, a scenario, a kind of work or the office hours. Then a run is no longer what it was.
+ * A kept run is a record, not design, and is not counted; neither is the drawing itself (a shape or a connector
+ * added or removed), which `describeChanges` says in its own lines.
+ */
+export function factoryChanged(before: ArchDocument, after: ArchDocument): boolean {
+  try {
+    const a = flattenToRoot(before)
+    const b = flattenToRoot(after)
+    if (a.id !== b.id) return true
+    if (factoryDocLines(a, b).design.length > 0) return true
+    const pairs: Array<[DiagramContent, DiagramContent]> = [[a, b]]
+    for (const sub of Object.values(b.diagrams ?? {})) {
+      const old = a.diagrams?.[sub.id]
+      if (old) pairs.push([old, sub])
+    }
+    return pairs.some(
+      ([was, now]) =>
+        Object.values(now.nodes).some((node) => was.nodes[node.id] !== undefined && runFields(was.nodes[node.id].factory, node.factory, SHAPE_RUN_FIELDS).length > 0) ||
+        Object.values(now.edges).some((edge) => was.edges[edge.id] !== undefined && runFields(was.edges[edge.id].factory, edge.factory, CONNECTOR_RUN_FIELDS).length > 0),
+    )
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The lines that the list says, in their order: at most `limit` of them, of `MAX_CHANGE_CHARACTERS` characters
+ * together. A line that does not fit in what is left is not said, and the lines behind it that fit still are: a
+ * long line leaves out itself alone. One last line counts the changes that were not said.
+ */
+function withinBounds(lines: readonly string[], limit: number): string[] {
+  const said: string[] = []
+  let room = MAX_CHANGE_CHARACTERS
+  for (const line of lines) {
+    if (said.length === limit || line.length > room) continue
+    said.push(line)
+    room -= line.length
+  }
+  const left = lines.length - said.length
+  return left === 0 ? said : [...said, `and ${left} more change${left === 1 ? '' : 's'}`]
+}
+
+/**
+ * What changed from `before` to `after`, most telling first: the document itself (its name, its settings, its
+ * decisions, then its scenarios, kinds of work, office hours and kept runs, and its phases), the root diagram,
+ * then each sub-diagram (its lines start "in sub-diagram g1 "Name": "). A decision is rarer than a change of the
+ * factory and weighs more: its lines stand where no number of other changes pushes them past the bound. The run
+ * properties of a shape or a connector are said with the diagram it is in. At most `limit` lines of
+ * `MAX_CHANGE_CHARACTERS` characters together, and one that counts the rest (`withinBounds`).
+ */
+export function describeChanges(before: ArchDocument, after: ArchDocument, options: DescribeChangesOptions = {}): string[] {
+  const limit = Math.max(1, Math.floor(options.limit ?? MAX_CHANGE_LINES))
+  let a = flattenToRoot(before)
+  const b = flattenToRoot(after)
+  if (a.id !== b.id) return [`a different document is open: ${quotedWhole(b.name)} (${b.id})`]
+
+  const lines: string[] = []
+  if (a.name !== b.name) lines.push(`renamed the document to ${quotedWhole(b.name)}`)
+  lines.push(...settingsLines(a, b), ...decisionLines(a, b))
+  const factory = factoryDocLines(a, b)
+  lines.push(...factory.design, ...factory.kept)
+  lines.push(...phaseLines(a, b))
+  // A theme switch restyles every concept shape: say it once (above) and compare the rest in the new theme.
+  if (shapeThemeOf(a) !== shapeThemeOf(b)) a = applyShapeTheme(a, shapeThemeOf(b))
+  lines.push(...contentLines(a, b, b), ...startViewLines(a, b))
+
+  const subsBefore = a.diagrams ?? {}
+  const subsAfter = b.diagrams ?? {}
+  for (const sub of Object.values(subsAfter)) {
+    const old = subsBefore[sub.id]
+    if (!old) {
+      const shapes = Object.keys(sub.nodes).length
+      const connectors = Object.keys(sub.edges).length
+      lines.push(`added sub-diagram ${sub.id} ${quotedWhole(sub.name)}${shapes + connectors > 0 ? ` with ${plural(shapes, 'shape')} and ${plural(connectors, 'connector')}` : ''}`)
+      continue
+    }
+    const where = `in sub-diagram ${sub.id} ${quotedWhole(sub.name)}: `
+    if (old.name !== sub.name) lines.push(`renamed sub-diagram ${sub.id} ${quotedWhole(old.name)} to ${quotedWhole(sub.name)}`)
+    lines.push(...[...contentLines(old, sub, b), ...startViewLines(old, sub)].map((line) => where + line))
+  }
+  for (const sub of Object.values(subsBefore)) {
+    if (!subsAfter[sub.id]) lines.push(`removed sub-diagram ${sub.id} ${quotedWhole(sub.name)}`)
+  }
+
+  return withinBounds(lines, limit)
+}

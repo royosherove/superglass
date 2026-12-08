@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { arrangedFacts, arrangedShownToast, arrangedToast, inTheWay, leftConnectors, noRoom, tidiedFacts, tidiedToast } from './sentences'
+
+const NOTHING = { kept: 0, crossings: 0, crossingsBefore: 0, through: 0, freedOnly: 0, left: 0 }
+
+describe('what a tidy says', () => {
+  it('first what was done and the way back, with the hand-made routes when there were any', () => {
+    expect(tidiedToast(41, 22, 'Ctrl+Z')).toBe('Tidied 41 connectors. Ctrl+Z brings 22 hand-made routes back.')
+    expect(tidiedToast(2, 1, 'Ctrl+Z')).toBe('Tidied 2 connectors. Ctrl+Z brings 1 hand-made route back.')
+    expect(tidiedToast(12, 0, '⌘Z')).toBe('Tidied 12 connectors. ⌘Z puts them back.')
+    expect(tidiedToast(1, 0, 'Ctrl+Z')).toBe('Tidied 1 connector. Ctrl+Z puts it back.')
+    expect(tidiedToast(3, 0, undefined)).toBe('Tidied 3 connectors. Undo puts them back.')
+  })
+
+  it('then what is so, in two short sentences at the most, and nothing where nothing of it is', () => {
+    expect(tidiedFacts(NOTHING)).toBe('')
+    expect(tidiedFacts({ ...NOTHING, kept: 11, crossings: 58, crossingsBefore: 82 })).toBe('58 crossings now, 82 before. 11 hand-made routes stayed.')
+    expect(tidiedFacts({ ...NOTHING, kept: 1 })).toBe('1 hand-made route stayed.')
+    // The crossings are said only when the two numbers differ.
+    expect(tidiedFacts({ ...NOTHING, crossings: 7, crossingsBefore: 7 })).toBe('')
+    expect(tidiedFacts({ ...NOTHING, crossings: 0, crossingsBefore: 5 })).toBe('No crossings now, 5 before.')
+    expect(tidiedFacts({ ...NOTHING, crossings: 1, crossingsBefore: 5 })).toBe('1 crossing now, 5 before.')
+    expect(tidiedFacts({ ...NOTHING, crossings: 86, crossingsBefore: 82 })).toBe('86 crossings now, 82 before.')
+    expect(tidiedFacts({ ...NOTHING, crossings: 2, crossingsBefore: 0 })).toBe('2 crossings now, none before.')
+    expect(tidiedFacts({ ...NOTHING, freedOnly: 2 })).toBe('2 straight or curved ones were only freed of their bend points.')
+    expect(tidiedFacts({ ...NOTHING, freedOnly: 1, left: 4 })).toBe('1 straight or curved one was only freed of its bend points. 4 connectors that are not on the stage were left as they were.')
+    expect(leftConnectors(1)).toBe('1 connector that is not on the stage was left as it was.')
+    // Where more is so than two sentences hold: a connector through a shape first, then the crossings.
+    expect(tidiedFacts({ kept: 13, crossings: 59, crossingsBefore: 82, through: 2, freedOnly: 3, left: 4 })).toBe('2 connectors now run through a shape. 59 crossings now, 82 before.')
+    expect(tidiedFacts({ kept: 13, crossings: 59, crossingsBefore: 59, through: 1, freedOnly: 3, left: 4 })).toBe('1 connector now runs through a shape. 13 hand-made routes stayed.')
+  })
+})
+
+describe('what an arrangement says', () => {
+  it('first what was arranged, which way, and the way back', () => {
+    expect(arrangedToast(51, 8, 'right', 'Ctrl+Z')).toBe('Arranged 51 shapes on 8 layers, left to right. Ctrl+Z puts everything back.')
+    expect(arrangedToast(5, 1, 'down', 'Ctrl+Z')).toBe('Arranged 5 shapes, top to bottom. Ctrl+Z puts everything back.')
+    expect(arrangedToast(1, 1, 'right', undefined)).toBe('Arranged 1 shape, left to right. Undo puts everything back.')
+  })
+
+  it('then what is so, and the two refusals', () => {
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 0 })).toBe('')
+    expect(arrangedFacts({ handMade: 35, through: 3, stayed: 0 })).toBe('35 hand-made routes went with the old arrangement. 3 connectors now run through a shape.')
+    expect(arrangedFacts({ handMade: 1, through: 0, stayed: 1 })).toBe('1 hand-made route went with the old arrangement. 1 shape that is locked or not on the stage stayed where it was.')
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 2 })).toBe('2 shapes that are locked or not on the stage stayed where they were.')
+    // Two sentences at the most: where all three are so, the hand-made routes give way.
+    expect(arrangedFacts({ handMade: 35, through: 1, stayed: 2 })).toBe('1 connector now runs through a shape. 2 shapes that are locked or not on the stage stayed where they were.')
+    expect(inTheWay(2)).toBe('2 shapes that stay where they are stand in the way. Unlock them, or arrange a selection.')
+    expect(inTheWay(1)).toBe('1 shape that stays where it is stands in the way. Unlock it, or arrange a selection.')
+    // The way out it names is one that works: "Unlock" only where a lock is what holds them.
+    expect(inTheWay(2, 'other')).toBe('2 shapes that stay where they are stand in the way. Arrange a selection instead.')
+    expect(inTheWay(1, 'other')).toBe('1 shape that stays where it is stands in the way. Arrange a selection instead.')
+    // While "Show only" is on, what is shown is arranged as a selection is.
+    expect(arrangedShownToast(4, 'right', 'Ctrl+Z')).toBe('Arranged the 4 shapes that are shown, left to right. Ctrl+Z puts everything back.')
+    expect(arrangedShownToast(2, 'down', undefined)).toBe('Arranged the 2 shapes that are shown, top to bottom. Undo puts everything back.')
+    expect(noRoom(5)).toBe('There is no room here to arrange these 5 shapes. Move them clear of the rest, or make their zone larger, first.')
+    // Shapes of different zones: moving them clear of the rest would not help.
+    expect(noRoom(5, true)).toBe('These 5 shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.')
+  })
+
+  it('counts every connector that runs through a shape since the press, in the sentence it had', () => {
+    expect(arrangedFacts({ handMade: 13, through: 6, stayed: 0 })).toBe('13 hand-made routes went with the old arrangement. 6 connectors now run through a shape.')
+    expect(arrangedFacts({ handMade: 0, through: 1, stayed: 0 })).toBe('1 connector now runs through a shape.')
+  })
+
+  it('says so where the connectors it counts are not on the stage: a person sees none of them, or only some', () => {
+    expect(arrangedFacts({ handMade: 0, through: 13, throughOffStage: 13, stayed: 0 })).toBe('13 connectors that are not on the stage now run through a shape.')
+    expect(arrangedFacts({ handMade: 0, through: 1, throughOffStage: 1, stayed: 0 })).toBe('1 connector that is not on the stage now runs through a shape.')
+    expect(arrangedFacts({ handMade: 0, through: 15, throughOffStage: 13, stayed: 0 })).toBe('15 connectors now run through a shape, 13 of them not on the stage.')
+    expect(arrangedFacts({ handMade: 0, through: 2, throughOffStage: 1, stayed: 0 })).toBe('2 connectors now run through a shape, 1 of them not on the stage.')
+    expect(arrangedFacts({ handMade: 0, through: 2, throughOffStage: 0, stayed: 0 })).toBe('2 connectors now run through a shape.')
+  })
+
+  it('counts the shapes that stayed with their zone, and says why they did', () => {
+    // A locked shape in a zone: the zone and the other shape in it stay too.
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 1, held: 2 })).toBe('3 shapes stayed where they were: 1 is locked or not on the stage, and a zone stays whole.')
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 2, held: 9 })).toBe('11 shapes stayed where they were: 2 are locked or not on the stage, and a zone stays whole.')
+    expect(arrangedFacts({ handMade: 35, through: 3, stayed: 1, held: 7 })).toBe('3 connectors now run through a shape. 8 shapes stayed where they were: 1 is locked or not on the stage, and a zone stays whole.')
+    // With no zone in it the sentence is the one it was.
+    expect(arrangedFacts({ handMade: 0, through: 0, stayed: 2, held: 0 })).toBe('2 shapes that are locked or not on the stage stayed where they were.')
+  })
+})

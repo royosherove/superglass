@@ -1,0 +1,11 @@
+{
+  "name": "Shared filesystem",
+  "hint": "One file tree in the cloud that every agent and computer opens as if it were a local disk",
+  "group": "Context",
+  "kind": "zone",
+  "style": { "fill": "#3d6dff" },
+  "size": { "width": 520, "depth": 300 },
+  "words": "fs nfs drive volume",
+  "run": { "role": "none" },
+  "order": 1180
+}

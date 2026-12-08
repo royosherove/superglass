@@ -1,0 +1,82 @@
+# Checks a pull request: the type checks with the linter, the guard and the build; the unit tests in four parts;
+# the server's tests. It can also be started by hand, on a Node.js version of one's choosing. It runs in a public
+# repository only.
+name: Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      node:
+        description: The Node.js version to run on. Left empty, it is the one that a pull request runs on.
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # What a pull request runs on. A start by hand may name another, such as 22.12, the oldest that the README names.
+  NODE: '26'
+
+jobs:
+  types-lint-guard-build:
+    name: Type checks, linter, guard and build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The guard reads the lines that a pull request adds since it parted from its base: that needs the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node || env.NODE }}
+          package-manager-cache: false
+      - name: Read the lines that the pull request adds
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/public-guard.mjs --added "$BASE"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run guard
+      - run: npm run build
+
+  unit:
+    name: Unit tests (${{ matrix.shard }} of 4)
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node || env.NODE }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.shard }}/4
+
+  server:
+    name: Server tests
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node || env.NODE }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test:server

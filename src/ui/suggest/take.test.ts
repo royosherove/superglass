@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { addConnectedShape, addPickedShape } from '../../commands/connectedShape'
+import { doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { createDocument, createLayer, createNode } from '../../model/defaults'
+import { resolveEdgeFactory, zoneOfNode } from '../../model/factory'
+import type { EdgeItem, ID } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { useOffers } from './store'
+import { takeOffer } from './take'
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+const AGENT = 'agent-1'
+
+beforeEach(() => {
+  const drawing = createDocument()
+  drawing.layers.push(createLayer('Above', 1))
+  drawing.settings.snapToGrid = false
+  drawing.nodes[AGENT] = createNode({ id: AGENT, concept: 'agent', label: 'Ali', layerId: drawing.layers[0].id, x: 0, z: 0 })
+  resetApp(drawing)
+  useUI.setState({ appMode: 'factory' })
+  useOffers.setState({ put: new Set(), menu: null, said: null })
+  useUI.setState({ viewMode: '2d' })
+  select([AGENT])
+})
+
+const steps = (): number => useDoc.getState().past.length
+const connectors = (): EdgeItem[] => Object.values(doc().edges)
+const take = (concept: string, way: 'out' | 'in' | 'round'): ID => takeOffer(AGENT, concept, way)!
+
+describe('choosing an offer', () => {
+  it('adds what the shape calls under it, called by it, with nothing stored for a run, in one undo step', () => {
+    const before = steps()
+    const memory = take('long-term-memory', 'out')
+
+    expect(steps()).toBe(before + 1)
+    expect(node(memory)).toMatchObject({ concept: 'long-term-memory', label: 'Long-term memory', layerId: node(AGENT).layerId })
+    expect(node(memory).position.z).toBeGreaterThan(node(AGENT).position.z)
+    expect(node(memory).position.x).toBe(node(AGENT).position.x)
+    const [edge] = connectors()
+    expect([edge.source.nodeId, edge.target.nodeId]).toEqual([AGENT, memory])
+    expect(edge.factory).toBeUndefined()
+    expect(resolveEdgeFactory(doc(), edge).role).toBe('call')
+
+    useDoc.getState().undo()
+    expect(Object.keys(doc().nodes)).toEqual([AGENT])
+    expect(connectors()).toEqual([])
+  })
+
+  it('keeps the first shape in hand and opens no name, so that the next can be chosen at once', () => {
+    take('long-term-memory', 'out')
+    expect(ui().selection).toEqual({ nodeIds: [AGENT], edgeIds: [] })
+    expect(ui().editing).toBeNull()
+
+    const model = take('model', 'out')
+    expect(node(model).label).toBe('Model')
+    expect(connectors().map((edge) => edge.source.nodeId)).toEqual([AGENT, AGENT])
+  })
+
+  it('leaves less air under the shape in the flat view than in 3D, where the layer is seen at a slant', () => {
+    const flat = node(take('long-term-memory', 'out')).position.z
+    useDoc.getState().undo()
+    select([AGENT])
+    useUI.setState({ viewMode: '3d' })
+    const slanted = node(take('long-term-memory', 'out')).position.z
+
+    expect(slanted - flat).toBe(110 - 64)
+  })
+
+  it('notes the item a press made with what the app says of it', () => {
+    const memory = take('long-term-memory', 'out')
+    expect(useOffers.getState().said).toEqual({ nodeId: memory, hostId: AGENT, message: 'Added “Long-term memory”: “Ali” calls it.' })
+  })
+
+  it('adds a trigger at the left that leads INTO the shape: a hand-off', () => {
+    const schedule = take('schedule', 'in')
+
+    expect(node(schedule).position.x).toBeLessThan(node(AGENT).position.x)
+    const [edge] = connectors()
+    expect([edge.source.nodeId, edge.target.nodeId]).toEqual([schedule, AGENT])
+    expect([edge.source.side, edge.target.side]).toEqual(['e', 'w'])
+    expect(edge.factory).toBeUndefined()
+    expect(resolveEdgeFactory(doc(), edge).role).toBe('flow')
+  })
+
+  it('draws a sandbox round the shape and its name, with no connector, in one undo step', () => {
+    const before = steps()
+    const sandbox = take('sandbox', 'round')
+
+    expect(steps()).toBe(before + 1)
+    expect(connectors()).toEqual([])
+    expect(node(sandbox)).toMatchObject({ kind: 'zone', concept: 'sandbox', label: 'Sandbox', layerId: node(AGENT).layerId, position: node(AGENT).position })
+    expect(zoneOfNode(doc(), node(AGENT))?.id).toBe(sandbox)
+    expect(ui().selection.nodeIds).toEqual([AGENT])
+  })
+
+  it('draws the sandbox into the phase in hand, as whatever is drawn while a phase holds the stage; with no later phase in hand it is there from the first', () => {
+    useDoc.getState().setPhases([{ name: 'Today' }, { name: 'Next' }])
+    expect(node(take('sandbox', 'round'))).not.toHaveProperty('phase')
+    useDoc.getState().undo()
+    const next = doc().phases![1].id
+    useDoc.getState().setPhaseForNew(next)
+    expect(node(take('sandbox', 'round')).phase).toBe(next)
+  })
+
+  it.each([
+    ['the sandbox first', ['sandbox', 'long-term-memory', 'model']],
+    ['the sandbox last', ['long-term-memory', 'model', 'sandbox']],
+  ])('holds the shape alone in its sandbox, not what was made under it: %s', (_order, concepts) => {
+    const made = Object.fromEntries(concepts.map((concept) => [concept, take(concept, concept === 'sandbox' ? 'round' : 'out')]))
+
+    expect(zoneOfNode(doc(), node(made['long-term-memory']))).toBeNull()
+    expect(zoneOfNode(doc(), node(made.model))).toBeNull()
+    expect(zoneOfNode(doc(), node(AGENT))?.id).toBe(made.sandbox)
+  })
+
+  it('leaves a shape 300 units away outside the sandbox', () => {
+    const other = createNode({ concept: 'agent', layerId: node(AGENT).layerId, x: 300, z: 0 })
+    useDoc.getState().apply((draft) => {
+      draft.nodes[other.id] = other
+    })
+    take('sandbox', 'round')
+
+    expect(zoneOfNode(doc(), node(other.id))).toBeNull()
+  })
+
+  it('puts the item on the shape\'s own layer, whichever layer is in hand', () => {
+    useUI.setState({ activeLayerId: doc().layers[1].id })
+    const memory = take('long-term-memory', 'out')
+    const sandbox = take('sandbox', 'round')
+
+    expect(node(memory).layerId).toBe(doc().layers[0].id)
+    expect(node(sandbox).layerId).toBe(doc().layers[0].id)
+  })
+
+  it('says once what was added and how it is joined', () => {
+    const said = (concept: string, way: 'out' | 'in' | 'round'): string | undefined => {
+      take(concept, way)
+      return toasts().at(-1)
+    }
+
+    expect(said('long-term-memory', 'out')).toBe('Added “Long-term memory”: “Ali” calls it.')
+    expect(said('computer', 'out')).toBe('Added “Cloud computer”: “Ali” uses it.')
+    expect(said('sandbox', 'round')).toBe('Added a “Sandbox” round “Ali”.')
+    expect(said('schedule', 'in')).toBe('Added “Schedule” in front of “Ali”: work starts there now.')
+    expect(said('webhook', 'in')).toBe('Added “Webhook”: it hands work to “Ali”.')
+  })
+
+  it('notes each shape it makes as one a person put', () => {
+    const memory = take('long-term-memory', 'out')
+    expect([...useOffers.getState().put]).toEqual([memory])
+  })
+
+  it('makes nothing for a shape that is no longer the one in hand, or whose layer is locked', () => {
+    select([])
+    expect(takeOffer(AGENT, 'long-term-memory', 'out')).toBeNull()
+
+    select([AGENT])
+    useDoc.getState().updateLayer(node(AGENT).layerId, { locked: true })
+    expect(takeOffer(AGENT, 'sandbox', 'round')).toBeNull()
+    expect(Object.keys(doc().nodes)).toEqual([AGENT])
+  })
+})
+
+describe('the app\'s own makers, which pass none of the new fields', () => {
+  it('a picked shape still stands at the right, led to by the shape in hand, in hand itself with its name open', () => {
+    const queue = addPickedShape({ concept: 'queue' }, node(AGENT).layerId)!
+
+    expect(node(queue).position.x).toBeGreaterThan(node(AGENT).position.x)
+    expect(node(queue).position.z).toBe(node(AGENT).position.z)
+    const [edge] = connectors()
+    expect([edge.source.nodeId, edge.target.nodeId]).toEqual([AGENT, queue])
+    expect(ui().selection.nodeIds).toEqual([queue])
+    expect(ui().editing).toEqual({ type: 'node', id: queue })
+  })
+
+  it('a connected copy still stands one usual gap away', () => {
+    useUI.setState({ appMode: 'basic' })
+    const copy = addConnectedShape('right')!
+    const { width } = node(AGENT).size
+
+    // The shape's edge, the gap of 80 that Basic has always left, half the copy's width.
+    expect(node(copy).position.x).toBe(width / 2 + 80 + width / 2)
+    expect(ui().selection.nodeIds).toEqual([copy])
+  })
+})

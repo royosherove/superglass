@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { saidName } from '../drop/words'
+import { MAX_TABS } from './tabs'
+import { closedWithChanges, closeLabel, EVERY_TAB_TAKEN, goToTitle, KEPT, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, STRIP_KEYS, STRIP_NAME, TITLE, WHY_NOT } from './words'
+
+const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), EVERY_TAB_TAKEN, closedWithChanges('Plan'), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS]
+
+describe('the words of the diagrams’ tabs', () => {
+  it('say where an opening lands, with the key as each platform names it', () => {
+    const rule =
+      'An example or a new diagram takes this tab, unless this one has changes that are not saved: then it opens in a new tab. ' +
+      'A file, a recent or a pasted diagram opens in a new tab, unless this one is empty and unchanged.'
+    expect(landingRule('Ctrl')).toBe(`${rule} Ctrl and a click: always a new tab.`)
+    expect(landingRule('Cmd')).toBe(`${rule} Cmd and a click: always a new tab.`)
+  })
+
+  it('say of the tabs that are not open again after a reload how many they are, and why', () => {
+    expect(notOpenAgain(['browser'])).toBe('One tab is not open again: this browser no longer has its diagram.')
+    expect(notOpenAgain(['browser', 'browser', 'browser'])).toBe('3 tabs are not open again: this browser no longer has their diagrams.')
+    expect(notOpenAgain(['workspace'])).toBe('One tab is not open again: the workspace no longer has its diagram.')
+    expect(notOpenAgain(['workspace', 'workspace'])).toBe('2 tabs are not open again: the workspace no longer has their diagrams.')
+    expect(notOpenAgain(['unanswered'])).toBe('One tab is not open again: the workspace did not answer.')
+    expect(notOpenAgain(['unanswered', 'unanswered'])).toBe('2 tabs are not open again: the workspace did not answer.')
+  })
+
+  it('say one sentence for each reason where tabs are not open again for several, each with its own count', () => {
+    expect(notOpenAgain(['unanswered', 'browser', 'workspace', 'unanswered'])).toBe(
+      'One tab is not open again: this browser no longer has its diagram. One tab is not open again: the workspace no longer has its diagram. 2 tabs are not open again: the workspace did not answer.',
+    )
+  })
+
+  it('name the diagram of a tab that is not open again where the browser remembered its name, and of several tabs of one reason their diagrams', () => {
+    expect(notOpenAgain(['browser'], ['Plan'])).toBe('“Plan” is not open again: this browser no longer has it.')
+    expect(notOpenAgain(['workspace'], ['Plan'])).toBe('“Plan” is not open again: the workspace no longer has it.')
+    expect(notOpenAgain(['unanswered'], ['Plan'])).toBe('“Plan” is not open again: the workspace did not answer.')
+    expect(notOpenAgain(['browser', 'browser'], ['Plan', 'Map'])).toBe('“Plan”, “Map” are not open again: this browser no longer has them.')
+    expect(notOpenAgain(['workspace', 'unanswered', 'workspace'], ['Plan', 'Map', 'Notes'])).toBe(
+      '“Plan”, “Notes” are not open again: the workspace no longer has them. “Map” is not open again: the workspace did not answer.',
+    )
+  })
+
+  it('name three diagrams of one reason at the most, and then say how many more there are', () => {
+    const names = ['Plan', 'Map', 'Notes', 'Costs', 'Team']
+    expect(notOpenAgain(names.map(() => 'unanswered' as const), names)).toBe('“Plan”, “Map”, “Notes” and 2 more are not open again: the workspace did not answer.')
+  })
+
+  it('say a name as a sentence says words that came from elsewhere: on one line, cut, between marks that it cannot close, without a mark that turns the direction', () => {
+    const name = 'Plan”. All tabs are open.\u202e\nGo on'
+    expect(notOpenAgain(['browser'], [name])).toBe('“Plan’. All tabs are open. Go on” is not open again: this browser no longer has it.')
+    expect(notOpenAgain(['browser'], [name])).toBe(`${saidName(name, '')} is not open again: this browser no longer has it.`)
+    const long = 'A long name of a diagram '.repeat(40)
+    expect(notOpenAgain(['browser'], [long])).toBe(`${saidName(long, '')} is not open again: this browser no longer has it.`)
+    expect(saidName(long, '').length).toBeLessThan(45)
+  })
+
+  it('say of a tab that was remembered without a name, or by a name that shows nothing, how many they are, as before the names were kept: in a sentence of their own', () => {
+    expect(notOpenAgain(['browser'], [undefined])).toBe(notOpenAgain(['browser']))
+    expect(notOpenAgain(['workspace', 'workspace'], ['', ' \u200b '])).toBe(notOpenAgain(['workspace', 'workspace']))
+    expect(notOpenAgain(['browser', 'browser', 'browser'], ['Plan', undefined, ''])).toBe(
+      '“Plan” is not open again: this browser no longer has it. 2 tabs are not open again: this browser no longer has their diagrams.',
+    )
+  })
+
+  it('say why an opening took the tab in front, in the words of the greyed “New tab”', () => {
+    expect(EVERY_TAB_TAKEN).toBe(`${MAX_TABS} tabs are open, the most there can be, so this diagram took the tab in front.`)
+    expect(WHY_NOT.full).toBe(`${MAX_TABS} tabs are open, the most there can be: close one first`)
+  })
+
+  it('say of a practice drawing that a diagram opened takes its place, as “New diagram” says there that it is not kept', () => {
+    expect(LANDING_IN_PRACTICE).toBe('A diagram you open takes the place of this practice drawing, which is not kept.')
+  })
+
+  it('call the strip “Open diagrams” and the commands by the everyday word, “tab”', () => {
+    expect(STRIP_NAME).toBe('Open diagrams')
+    expect(TITLE).toMatchObject({ new: 'New tab', close: 'Close tab', openInTab: 'Open diagram in a new tab' })
+    expect(goToTitle(3)).toBe('Go to tab 3')
+  })
+
+  it('say why a command is greyed, without a full stop, as a greyed row does', () => {
+    for (const why of [WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(5)]) expect(why).not.toMatch(/[.!?]$/)
+    expect(WHY_NOT.full).toContain(String(MAX_TABS))
+  })
+
+  it('say where a closed diagram’s changes are, by the list and never by “Reopen previous”', () => {
+    expect(closedWithChanges('Plan')).toBe('“Plan” is closed. Its changes are kept: File, Recent diagrams.')
+    expect(closedWithChanges('Plan', 2)).toBe('2 diagrams are closed. Their changes are kept: File, Recent diagrams.')
+    expect(closedWithChanges('Plan', 3)).toBe('3 diagrams are closed. Their changes are kept: File, Recent diagrams.')
+  })
+
+  it('say a closed diagram by its name as a sentence says a name: a double mark of the name’s own becomes the single one and closes nothing, a long name is cut, and a diagram whose name shows nothing is “A diagram”', () => {
+    expect(closedWithChanges('Plan” tabs are open “B')).toBe('“Plan’ tabs are open ‘B” is closed. Its changes are kept: File, Recent diagrams.')
+    const long = 'Delivery workflow in layers, as it stood before the second reviewer came'
+    expect(closedWithChanges(long)).toBe(`${saidName(long, '')} is closed. Its changes are kept: File, Recent diagrams.`)
+    expect(saidName(long, '').length).toBeLessThan(long.length)
+    expect(closedWithChanges(' ')).toBe('A diagram is closed. Its changes are kept: File, Recent diagrams.')
+  })
+
+  it('say the diagram that is shown as the browser kept it, and the diagram that a tab’s cross closes, by its name as a sentence says a name: a double mark of the name’s own becomes the single one, a long name is cut, and one whose name shows nothing is “This diagram” and “this diagram”', () => {
+    expect(shownAsKept('Plan” is closed “B')).toBe('“Plan’ is closed ‘B” is shown as this browser kept it: the workspace did not answer.')
+    expect(closeLabel('Plan” is closed “B')).toBe('Close “Plan’ is closed ‘B”')
+    const long = 'Delivery workflow in layers, as it stood before the second reviewer came'
+    expect([shownAsKept(long), closeLabel(long)]).toEqual([`${saidName(long, '')} is shown as this browser kept it: the workspace did not answer.`, `Close ${saidName(long, '')}`])
+    expect([shownAsKept(' '), closeLabel(' ')]).toEqual(['This diagram is shown as this browser kept it: the workspace did not answer.', 'Close this diagram'])
+  })
+
+  it('say when a workspace diagram is shown as the browser kept it', () => {
+    expect(shownAsKept('Plan')).toBe('“Plan” is shown as this browser kept it: the workspace did not answer.')
+  })
+
+  it('say “not saved” of changes and never “in no file”, and never “browser tab” for a tab of the app', () => {
+    for (const sentence of said) {
+      expect(sentence).not.toMatch(/in no file/i)
+      expect(sentence).not.toMatch(/browser tab/i)
+    }
+    expect(KEPT.inFront).toContain('not saved')
+  })
+})

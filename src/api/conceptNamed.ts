@@ -1,0 +1,186 @@
+import { awsOwnWords } from '../model/aws'
+import { cfnTypes } from '../model/cfn'
+import { namesCfnType } from '../model/cfnFind'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../model/defaults'
+import type { ConceptSpec } from '../model/defaults'
+import { nameKey } from '../model/shapeFilter'
+import { NAME } from '../name.mjs'
+import { awsResourceDrawn } from './awsResourceIcons'
+import { closest, distance, show } from './fields'
+import type { Fail } from './fields'
+import { isTooLongToSearch } from './searchWords'
+
+/** The one sentence for a concept that is not in the catalogue, with those that were most likely meant. */
+function notInCatalogue(written: string, ids: readonly string[]): string {
+  return (
+    `"concept" ${show(written)} is not in the catalogue.${ids.length > 0 ? ` Did you mean ${ids.map((id) => `"${id}"`).join(' or ')}?` : ''} ` +
+    `Search the concepts with the catalogue command ("${NAME.command} catalogue --search …"), the get_catalogue tool or GET /api/catalogue.`
+  )
+}
+
+/**
+ * The resource types of AWS CloudFormation nearest to a name that the list does not hold: the one written in
+ * another case, else those a slip of the pen away, three at the most. A name is measured only against those
+ * whose length is within its reach, so a very long text costs nothing.
+ */
+function nearestCfnTypes(written: string): string[] {
+  const wanted = written.trim().toLowerCase()
+  const reach = Math.max(2, Math.floor(wanted.length / 3))
+  const inReach = new Map(
+    cfnTypes()
+      .filter(({ type }) => Math.abs(type.length - wanted.length) <= reach)
+      .map(({ type }) => [type.toLowerCase(), type]),
+  )
+  const same = inReach.get(wanted)
+  return same ? [same] : closest(wanted, [...inReach.keys()]).flatMap((name) => inReach.get(name) ?? [])
+}
+
+let iconsByName: ReadonlyMap<string, ConceptSpec> | undefined
+
+/** A resource icon's name as it is compared: its colon, which parts the service from the part, is read as a blank ("AWS DynamoDB Table", "AWS DynamoDB:Table"). */
+function iconNameKey(name: string): string {
+  return nameKey(name.replaceAll(':', ' '))
+}
+
+/**
+ * The resource icon that a written name means, as the app words the name or as AWS does. A text written as AWS
+ * writes a resource type's name means no icon: a type answers it. The names are laid out once and looked up.
+ */
+function iconNamed(written: string): ConceptSpec | undefined {
+  if (namesCfnType(written)) return undefined
+  iconsByName ??= new Map(AWS_RESOURCE_CONCEPTS.flatMap((icon) => [icon.name, awsOwnWords(icon.id).name ?? icon.name].map((name) => [iconNameKey(name), icon] as const)))
+  return iconsByName.get(iconNameKey(written))
+}
+
+/** The words of a text as a refusal reads them, without the vendor's: an id that was guessed puts it in front ("aws-s3") and a label carries it ("Amazon S3"). */
+function wordsOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== '' && word !== 'aws' && word !== 'amazon')
+}
+
+let iconsByWords: ReadonlyArray<readonly [words: string, icon: ConceptSpec]> | undefined
+
+/** The resource icons whose name says the words written, without the vendor's ("dynamodb table" is "AWS DynamoDB: Table"). */
+function iconsSaidBy(plain: string): ConceptSpec[] {
+  iconsByWords ??= AWS_RESOURCE_CONCEPTS.map((icon) => [wordsOf(icon.name).join(' '), icon] as const)
+  return iconsByWords.filter(([words]) => words === plain).map(([, icon]) => icon)
+}
+
+/**
+ * The concept a written id or name means, in the catalogue and in AWS's set; one that is in neither is refused
+ * in the one sentence there is for it, with the concepts that were most likely meant. Whoever reads a concept
+ * from outside asks here: the operations (src/api/ops.ts) and the reader of a filter (src/api/filterRead.ts).
+ */
+export function findConcept(fail: Fail, written: string): ConceptSpec {
+  // By id from the catalogue and from AWS's set, else by name: the catalogue's concept first where both have one,
+  // and a service before a resource icon, which is named by its service and its part ("AWS Lambda: Lambda Function").
+  // A name is the app's, or AWS's own where the app words it otherwise ("Amazon Simple Storage Service"). Two names
+  // are the same but for their case and their blanks, so what was written may be as long as a text may be: it is
+  // read once, not once for each name that it is held against. An icon's name is the same without its colon too.
+  const key = nameKey(written)
+  const named = (spec: ConceptSpec): boolean => [spec.name, awsOwnWords(spec.id).name].some((name) => name !== undefined && nameKey(name) === key)
+  const concept = conceptById(written) ?? CONCEPTS.find(named) ?? AWS_CONCEPTS.find(named) ?? iconNamed(written)
+  if (concept) return concept
+  // A name written as AWS writes a resource type's can mean nothing else: the types nearest to it are named.
+  const types = namesCfnType(written) ? nearestCfnTypes(written) : []
+  if (types.length > 0) return fail(notInCatalogue(written, types))
+  // One suggestion per concept: its id, which is what an op takes (the name differs only in case and spaces).
+  // One of AWS's is also compared by what people call it ("S3") and by its label ("AWS S3"), which no op takes.
+  const all = [...CONCEPTS, ...AWS_CONCEPTS]
+  const textsOf = (spec: ConceptSpec): string[] => (spec.aws ? [spec.id, spec.name, spec.label, spec.aws.short ?? spec.name] : [spec.id, spec.name])
+  const specOf = new Map<string, ConceptSpec>()
+  for (const spec of all) {
+    for (const text of textsOf(spec)) {
+      if (!specOf.has(text)) specOf.set(text, spec)
+    }
+  }
+  const texts = [...specOf.keys()]
+  const specsOf = (found: readonly string[]): ConceptSpec[] => found.flatMap((text) => specOf.get(text) ?? [])
+  // A text is read by its words, without the vendor's ("aws-s3", "amazon-sqs" and "Amazon S3" all say "s3").
+  // Where the vendor's word was written the list that is asked for is AWS's, else the catalogue's.
+  const said = wordsOf(written)
+  const plain = said.join(' ')
+  const vendor = /^\s*(?:aws|amazon)(?![a-z0-9])/i.test(written)
+  const ofCatalogue = (spec: ConceptSpec): boolean => CONCEPTS.includes(spec)
+  const asked = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : ofCatalogue(spec))
+  const askedFirst = (specs: ConceptSpec[]): ConceptSpec[] => [...specs.filter(asked), ...specs.filter((spec) => !asked(spec))]
+  // 1. What was written is exactly what a concept is called: that one is meant, and nothing that only looks like it.
+  const exact = said.length > 0 ? askedFirst(specsOf(texts.filter((text) => wordsOf(text).join(' ') === plain))) : []
+  // 2. What is ONE letter away is named with it (a plural, a slip of the pen): the catalogue's "guardrail" beside
+  //    AWS's "Guardrails". Not for a word of three letters or fewer, where one letter makes another service, and
+  //    beside an exact one only from the other list ("ECS Anywhere" is not "EKS Anywhere").
+  //    (A text can be one letter away only where its length is: no other is measured, so a very long text costs nothing.)
+  const oneAway = (text: string): boolean => {
+    const called = wordsOf(text).join(' ')
+    return Math.abs(called.length - plain.length) <= 1 && distance(plain, called) === 1
+  }
+  const nearly = (plain.length > 3 ? askedFirst(specsOf(texts.filter(oneAway))) : []).filter((spec) => exact.every((one) => ofCatalogue(one) !== ofCatalogue(spec)))
+  // 3. The concepts whose own words hold every word written, for an id that was guessed with a part left out
+  //    ("aws-bedrock-claude", "aws-opensearch"): after an exact one only where that is not of the list asked for.
+  const holding = askedFirst(
+    all.filter((spec) => {
+      const own = new Set(textsOf(spec).flatMap(wordsOf))
+      return said.length > 0 && said.every((word) => own.has(word))
+    }),
+  )
+  // 4. And where nothing is called so and no concept holds the words, the nearest by their letters, as always. Not
+  //    where nothing but the vendor's word was written (nothing is near an empty text), and a text of fewer than
+  //    three letters or digits is near only what is ONE letter away: two letters from it is every two-letter word
+  //    ("MQ", "IQ", "S3"). A text is measured only against those whose length is within its reach.
+  const reach = Math.max(2, Math.floor(written.length / 3))
+  const size = written.toLowerCase().length
+  const inReach = texts.filter((text) => Math.abs(text.toLowerCase().length - size) <= reach)
+  const byLetters = said.length === 0 ? [] : closest(written, inReach, 6).filter((text) => said.join('').length >= 3 || distance(written, text) <= 1)
+  // 5. One word too many, where no step before found a concept ("aws_s3_bucket", "aws-bedrock-nova-pro", "Guardrails
+  //    for Amazon Bedrock"): a concept is counted by how many of the written words its own words hold (all of them
+  //    where they are one of its words written apart: "open search"), and by one more where a run of the written
+  //    words is exactly what it is called. The concepts with the highest count are named, where that is two or
+  //    more, those called by a run first; before them only what is two letters away at the most.
+  const within = ` ${plain} `
+  /** The words of what a concept is called, where a run of the written words is exactly that; no word where none is. */
+  const runOf = (spec: ConceptSpec): string[] => textsOf(spec).map(wordsOf).find((words) => words.length > 0 && within.includes(` ${words.join(' ')} `)) ?? []
+  const byWords = (): ConceptSpec[] => {
+    if (said.length < 2 || nearly.length > 0 || holding.length > 0) return []
+    const words = new Set(said)
+    const whole = said.join('')
+    let best = 2
+    let most: Array<{ spec: ConceptSpec; run: boolean }> = []
+    for (const spec of all) {
+      const own = new Set(textsOf(spec).flatMap(wordsOf))
+      const held = own.has(whole) ? words.size : [...own].filter((word) => words.has(word)).length
+      if (held === 0) continue
+      const run = runOf(spec).length > 0
+      const count = held + (run ? 1 : 0)
+      if (count > best) most = []
+      if (count >= best) most.push({ spec, run })
+      best = Math.max(best, count)
+    }
+    return [...askedFirst(most.filter((one) => one.run).map((one) => one.spec)), ...askedFirst(most.filter((one) => !one.run).map((one) => one.spec))]
+  }
+  const worded = byWords()
+  const lettered = worded.length > 0 ? byLetters.filter((text) => distance(written, text) <= 2) : byLetters
+  // A resource icon whose name the written words say ("DynamoDB Table", "aws-dynamodb-table") is named before every
+  // other, and after a concept that is called exactly so: a service before an icon, as where a name is found.
+  // Where no icon is named so and no concept is called so, one icon more stands first only where the words name
+  // AWS and AWS drew the very part that the other words say ("S3 Bucket", "aws_iam_role", "AWS NAT gateway"): AWS
+  // is named by a service that a run of the words calls, as `byWords` reads a run, and then the icon is one of that
+  // service; or by the vendor's word. A text that names no AWS is answered without the icons' search ("the agent").
+  const called = iconsSaidBy(plain)
+  const drawn = (): ConceptSpec[] => {
+    // A text longer than a search reads names no icon: it is not looked through for a service either.
+    if (isTooLongToSearch(written)) return []
+    const services = all.filter((spec) => spec.aws !== undefined).map(runOf).filter((run) => run.length > 0)
+    const readings = vendor ? [...services, []] : services
+    const icon = readings.length > 0 ? awsResourceDrawn(written, readings) : undefined
+    return icon ? [icon] : []
+  }
+  const icons = called.length > 0 || exact.length > 0 ? called : drawn()
+  const found =
+    exact.length > 0
+      ? [...exact, ...icons, ...nearly, ...(exact.some(asked) ? [] : holding.filter(asked))]
+      : [...icons, ...nearly, ...holding, ...(holding.length > 0 ? [] : [...specsOf(lettered), ...worded])]
+  const ids = [...new Set(found.map((spec) => spec.id))].slice(0, 3)
+  return fail(notInCatalogue(written, ids))
+}

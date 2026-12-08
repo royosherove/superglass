@@ -1,0 +1,24 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Every shape",
+  "about": "A filter that names no field: it would flag every shape.",
+  "content": {
+    "level": "warning",
+    "shapes": {},
+    "reaches": {
+      "concept": [
+        "production",
+        "deploy",
+        "release"
+      ]
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} can write to {to} with no gate before it."
+  }
+}

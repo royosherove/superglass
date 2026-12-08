@@ -1,0 +1,10 @@
+{
+  "name": "App container",
+  "hint": "A canvas, a set of panels or of windows that holds apps",
+  "group": "Channels",
+  "kind": "zone",
+  "style": { "fill": "#45b6ff" },
+  "words": "board",
+  "run": { "role": "none" },
+  "order": 470
+}

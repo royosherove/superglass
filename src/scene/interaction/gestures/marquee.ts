@@ -1,0 +1,145 @@
+import { getRoutes } from '../../../geometry/routing'
+import { stillAClick } from '../../../pointer/gestures'
+import { visibleEdges, visibleNodes } from '../../../model/layers'
+import type { ID, Selection } from '../../../model/types'
+import { getDoc } from '../../../store/docStore'
+import { useUI } from '../../../store/uiStore'
+import { worldToScreen } from '../../bridge'
+import { hiddenOnStage, nodeUnderFloor } from '../../stage/sheets/floorView'
+import type { Gesture } from '../gesture'
+import { marqueeHits, rectFromPoints, sameIds } from '../marquee'
+import type { MarqueeConnector, MarqueeShape } from '../marquee'
+import { dragThreshold, screenHull, travelled } from '../pointer'
+import type { PointerSample, PressInfo } from '../pointer'
+import { edgeReacts, nodeReacts } from '../reach'
+import { stageOrigin } from '../stage'
+import { useVisuals } from '../visuals'
+
+export interface MarqueeOptions {
+  /**
+   * A press on empty space whose drag belongs to the camera (a finger's, and a mouse's where the person's
+   * gestures give that press the pan or the orbit): a tap still clears the selection, no marquee is drawn and
+   * the camera is left alone.
+   */
+  tapOnly?: boolean
+}
+
+/**
+ * Whether a press on an empty place is still a click: a mouse's by the pointer's one figure (4 px, as its
+ * right click), a pen's and a finger's by their own allowance.
+ */
+export function emptyPressIsClick(press: PressInfo, p: PointerSample): boolean {
+  const px = travelled(press, p)
+  return press.pointerType === 'mouse' ? stillAClick(px) : px < dragThreshold(press.pointerType)
+}
+
+function union(a: readonly ID[], b: readonly ID[]): ID[] {
+  return [...new Set([...a, ...b])]
+}
+
+/**
+ * Press on empty space with the Select tool: a click clears the selection (unless Shift is held); a drag draws
+ * a rectangle and selects, live, what it catches. Shift adds to what was selected before.
+ */
+export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions = {}): Gesture {
+  const additive = press.mods.shift
+  const before: Selection = {
+    nodeIds: [...useUI.getState().selection.nodeIds],
+    edgeIds: [...useUI.getState().selection.edgeIds],
+  }
+  let dragging = false
+  let shapes: MarqueeShape[] = []
+  let connectors: MarqueeConnector[] = []
+  let origin = { left: 0, top: 0 }
+
+  const begin = (): void => {
+    dragging = true
+    if (options.tapOnly) return
+    origin = stageOrigin()
+    // The camera cannot move during the gesture, so everything is projected to the screen once.
+    const doc = getDoc()
+    shapes = []
+    for (const node of visibleNodes(doc)) {
+      // Layers that are out of focus or ghosted by the dive are out of the rectangle's reach, like locked ones,
+      // and so is whatever "show only" has taken off the stage. Nor what a layer's solid sheet hides from the
+      // camera: a marquee takes only what shows.
+      if (node.locked || !nodeReacts(doc, node) || nodeUnderFloor(doc, node)) continue
+      const hull = screenHull(doc, node)
+      if (hull) shapes.push({ id: node.id, hull, enclose: node.kind === 'zone' })
+    }
+    const routes = getRoutes(doc)
+    connectors = []
+    for (const edge of visibleEdges(doc)) {
+      const route = routes.get(edge.id)
+      if (!route || !edgeReacts(doc, edge) || hiddenOnStage(route.labelAt, doc)) continue
+      const at = worldToScreen(route.labelAt)
+      if (at && !at.behind) connectors.push({ id: edge.id, at: { x: at.x, y: at.y } })
+    }
+    useUI.getState().setGesture('marquee')
+  }
+
+  const update = (p: PointerSample): void => {
+    const rect = rectFromPoints({ x: press.clientX, y: press.clientY }, { x: p.clientX, y: p.clientY })
+    useVisuals.setState({
+      marquee: {
+        left: rect.minX - origin.left,
+        top: rect.minY - origin.top,
+        width: rect.maxX - rect.minX,
+        height: rect.maxY - rect.minY,
+      },
+    })
+    const hits = marqueeHits(shapes, connectors, rect)
+    const nodeIds = additive ? union(before.nodeIds, hits.nodeIds) : hits.nodeIds
+    const edgeIds = additive ? union(before.edgeIds, hits.edgeIds) : hits.edgeIds
+    const ui = useUI.getState()
+    if (!sameIds(ui.selection.nodeIds, nodeIds) || !sameIds(ui.selection.edgeIds, edgeIds)) {
+      ui.select({ nodeIds, edgeIds })
+    }
+  }
+
+  const drawing = (): boolean => dragging && !options.tapOnly
+
+  return {
+    pointerId: press.pointerId,
+    ownsCamera: !options.tapOnly,
+    pending: false,
+    get dragging() {
+      return dragging
+    },
+
+    move(p) {
+      if (!dragging) {
+        if (emptyPressIsClick(press, p)) return
+        begin()
+      }
+      if (drawing()) update(p)
+    },
+
+    release(p) {
+      if (!dragging) {
+        if (!additive) useUI.getState().clearSelection()
+        return 'done'
+      }
+      if (!drawing()) return 'done'
+      update(p)
+      useVisuals.setState({ marquee: null })
+      // Catching shapes from one layer only is as good as clicking them: that layer becomes the one to work on.
+      const ui = useUI.getState()
+      const doc = getDoc()
+      const layers = new Set(ui.selection.nodeIds.map((id) => doc.nodes[id]?.layerId).filter(Boolean))
+      if (layers.size === 1) ui.setActiveLayer([...layers][0])
+      return 'done'
+    },
+
+    cancel() {
+      if (!drawing()) return
+      useVisuals.setState({ marquee: null })
+      useUI.getState().select(before)
+    },
+
+    interrupt() {
+      // What the rectangle had caught so far stays selected.
+      if (drawing()) useVisuals.setState({ marquee: null })
+    },
+  }
+}

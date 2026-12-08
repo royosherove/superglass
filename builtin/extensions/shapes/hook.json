@@ -1,0 +1,10 @@
+{
+  "name": "Hook",
+  "hint": "Code that runs by itself at set points in an agent's work",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#7fd6e8" },
+  "size": { "width": 124, "depth": 60 },
+  "run": { "takes": 0.1 },
+  "order": 1250
+}

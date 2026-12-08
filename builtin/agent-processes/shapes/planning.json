@@ -1,0 +1,10 @@
+{
+  "name": "Planning",
+  "hint": "Breaks a goal into steps before acting",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#9fd8ff" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.4 },
+  "order": 130
+}

@@ -1,0 +1,201 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { CONCEPTS, conceptById, conceptLook, createDocument, createNode, KINDS } from '../model/defaults'
+import { applyShapeTheme } from '../model/themes'
+import { parseArtwork } from './parse'
+import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, themeArtId } from './registry'
+import { fallbackTile } from './tile'
+
+/**
+ * A picture for every part (docs/design/ai-factory-spec.md, 7.1 and 7.2): which concepts have a glyph, and what
+ * stands in for the picture of such a concept in a theme that has not drawn it.
+ */
+
+const picture = (fill: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="8" width="80" height="80" fill="${fill}" data-role="body"/></svg>`
+
+// A theme that has drawn two concepts: one that has a glyph (an inbox) and one that has none (a database).
+registerShapeTheme({ id: 'fall-few', name: 'Few', description: '' }, { inbox: picture('#112233'), database: picture('#445566') })
+
+/** The last column of the table of 7.1, for the forty-five parts that are not zones, and "External system" (7.2). */
+const GLYPHS: Record<string, string> = {
+  'domain-owner': 'user-check', 'factory-engineer': 'user-cog', swarm: 'boxes', 'reviewer-agent': 'eye',
+  'triage-agent': 'list-checks', 'ci-fixer-agent': 'wrench', 'verifier-agent': 'badge-check', watchdog: 'radar',
+  'agent-session': 'scroll-text', 'post-message': 'send', 'ask-person': 'hand', conversation: 'messages-square',
+  inbox: 'inbox', 'review-app': 'clipboard-check', app: 'app-window', 'agent-console': 'monitor',
+  'event-stream': 'rss', listener: 'ear', monitor: 'telescope', 'code-step': 'braces', 'agent-step': 'bot',
+  wait: 'hourglass', batch: 'package', join: 'merge', filter: 'funnel', 'risk-router': 'split',
+  'memory-index': 'bookmark', 'context-graph': 'network', folder: 'folder', 'tool-gateway': 'router',
+  'skill-registry': 'library', 'task-board': 'square-kanban', 'merge-queue': 'git-merge',
+  'holdout-scenarios': 'lock', 'service-twin': 'replace', computer: 'server', checkpoint: 'history',
+  'local-computer': 'laptop', 'access-policy': 'shield-check', secret: 'key-round', 'credential-vault': 'landmark',
+  'egress-gateway': 'external-link', 'audit-log': 'file-search', budget: 'scale', 'kill-switch': 'power',
+  external: 'building-2',
+}
+
+/** The six zones among the fifty-one parts of 7.1: the table gives them no glyph, and a zone stays a region. */
+const ZONES = ['agent-runtime', 'app-container', 'durable-workflow', 'shared-filesystem', 'warm-pool', 'tenant']
+
+const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
+
+/** The glyphs the app is made with: the list the glyph data is generated from. */
+const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
+
+describe('the glyph of a concept', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them', () => {
+    expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
+    expect(WITH_GLYPH).toHaveLength(46)
+  })
+
+  it('names a glyph of the list the app is made with', () => {
+    for (const concept of WITH_GLYPH) expect(GLYPH_NAMES, `${concept.id}: ${concept.glyph}`).toContain(concept.glyph)
+  })
+
+  it('is on no zone, and on no part of the general vocabularies but "External system"', () => {
+    for (const id of ZONES) {
+      expect(conceptById(id)?.kind, id).toBe('zone')
+      expect(conceptById(id)?.glyph, id).toBeUndefined()
+    }
+    expect(WITH_GLYPH.filter((concept) => concept.kind === 'zone')).toEqual([])
+    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id)).toEqual(['external'])
+  })
+
+  it('has a picture among the Icon tiles, one for each', () => {
+    const files = packArtIds()
+    for (const concept of WITH_GLYPH) {
+      expect(files, concept.id).toContain(`tiles/${concept.id}`)
+      expect(packArtwork(`tiles/${concept.id}`), concept.id).not.toBeNull()
+    }
+  })
+})
+
+describe('a part its theme has not drawn', () => {
+  it('is answered under the theme\'s own id with the picture of the Icon tiles, when it has a glyph', () => {
+    expect(themeArtId('fall-few', 'swarm')).toBe('fall-few/swarm')
+    expect(packArtwork('fall-few/swarm')).not.toBeNull()
+    expect(packArtwork('fall-few/swarm')).toEqual(packArtwork('tiles/swarm'))
+    for (const concept of WITH_GLYPH) {
+      if (concept.id === 'inbox') continue
+      expect(themeArtId('fall-few', concept.id), concept.id).toBe(`fall-few/${concept.id}`)
+      expect(packArtwork(`fall-few/${concept.id}`), concept.id).toEqual(packArtwork(`tiles/${concept.id}`))
+    }
+  })
+
+  it('keeps the picture its theme has drawn: nothing stands in for that', () => {
+    expect(themeArtId('fall-few', 'inbox')).toBe('fall-few/inbox')
+    expect(packArtwork('fall-few/inbox')?.bodyFill).toBe('#112233')
+    expect(packArtwork('fall-few/inbox')).not.toEqual(packArtwork('tiles/inbox'))
+  })
+
+  it('with ONE exception: a concept that has an official picture is drawn with that, whatever its theme has drawn', () => {
+    // A theme that has drawn AWS Bedrock its own way: AWS's icon is shown, and the theme's file is not listed.
+    registerShapeTheme({ id: 'fall-own-bedrock', name: 'Own Bedrock', description: '' }, { bedrock: picture('#112233'), inbox: picture('#778899') })
+    expect(themeArtId('fall-own-bedrock', 'bedrock')).toBe('fall-own-bedrock/bedrock')
+    expect(packArtwork('fall-own-bedrock/bedrock')).toBe(packArtwork('tiles/bedrock'))
+    expect(packArtwork('fall-own-bedrock/bedrock')?.bodyFill).toBe('#01a88d')
+    expect(packArtIds()).not.toContain('fall-own-bedrock/bedrock')
+    // Everything else it has drawn is its own, as ever.
+    expect(packArtwork('fall-own-bedrock/inbox')?.bodyFill).toBe('#778899')
+    expect(packArtIds()).toContain('fall-own-bedrock/inbox')
+    // And in the classic theme there is no picture for it at all.
+    expect(themeArtId(CLASSIC_THEME, 'bedrock')).toBeNull()
+  })
+
+  it('is as it was when it has no glyph: no picture, though the Icon tiles have one', () => {
+    for (const id of ['service', 'queue', 'step', 'slack', 'orchestrator']) {
+      expect(conceptById(id)?.glyph, id).toBeUndefined()
+      expect(packArtwork(`tiles/${id}`), id).not.toBeNull()
+      expect(themeArtId('fall-few', id), id).toBeNull()
+      expect(packArtwork(`fall-few/${id}`), id).toBeNull()
+    }
+    // What the theme has drawn of them is there, as ever.
+    expect(packArtwork('fall-few/database')?.bodyFill).toBe('#445566')
+  })
+
+  it('has nothing standing in for it in the classic theme, nor in a theme that is not there', () => {
+    expect(themeArtId(CLASSIC_THEME, 'swarm')).toBeNull()
+    expect(packArtwork(`${CLASSIC_THEME}/swarm`)).toBeNull()
+    expect(themeArtId('fall-no-such-theme', 'swarm')).toBeNull()
+    expect(packArtwork('fall-no-such-theme/swarm')).toBeNull()
+    // And a name that is no concept at all has nothing, in any theme.
+    expect(themeArtId('fall-few', 'fall-no-such-concept')).toBeNull()
+    expect(packArtwork('fall-few/fall-no-such-concept')).toBeNull()
+    expect(packArtwork('swarm')).toBeNull()
+  })
+
+  it('is not among the pictures that have a file of their own', () => {
+    const files = packArtIds()
+    expect(files).toContain('fall-few/inbox')
+    expect(files).not.toContain('fall-few/swarm')
+    expect(files.filter((id) => id.startsWith('fall-few/'))).toEqual(['fall-few/database', 'fall-few/inbox'])
+  })
+
+  it('gets the picture its theme draws later, and a theme brought in later gets what stands in', () => {
+    // Asked for before the theme is there: nothing, and that answer must not stick.
+    expect(packArtwork('fall-late/swarm')).toBeNull()
+    registerShapeTheme({ id: 'fall-late', name: 'Late', description: '' }, {})
+    expect(themeArtId('fall-late', 'swarm')).toBe('fall-late/swarm')
+    expect(packArtwork('fall-late/swarm')).toEqual(packArtwork('tiles/swarm'))
+    registerShapeTheme({ id: 'fall-late', name: 'Late', description: '' }, { swarm: picture('#abcdef') })
+    expect(packArtwork('fall-late/swarm')?.bodyFill).toBe('#abcdef')
+    expect(packArtIds()).toContain('fall-late/swarm')
+  })
+})
+
+describe('the look of a concept in a theme that has not drawn it', () => {
+  it('is an artwork shape that names its picture in its own theme, with the footprint and colour of the picture that stands in', () => {
+    const swarm = conceptById('swarm')!
+    const tile = packArtwork('tiles/swarm')!
+    expect(conceptLook(swarm, 'fall-few')).toEqual({
+      kind: 'art',
+      art: 'fall-few/swarm',
+      size: { width: tile.width, depth: tile.depth, height: tile.height ?? KINDS.art.size.height },
+      style: conceptLook(swarm, 'tiles').style,
+    })
+    expect(createNode({ layerId: 'l', concept: 'swarm', theme: 'fall-few' })).toMatchObject({ kind: 'art', art: 'fall-few/swarm', concept: 'swarm' })
+  })
+
+  it('is the basic shape in the classic theme, for a concept with no glyph, and for a zone', () => {
+    expect(conceptLook(conceptById('swarm')!, CLASSIC_THEME)).toMatchObject({ kind: 'cloud' })
+    expect(conceptLook(conceptById('swarm')!, CLASSIC_THEME).art).toBeUndefined()
+    expect(conceptLook(conceptById('service')!, 'fall-few')).toMatchObject({ kind: 'roundedBox' })
+    expect(conceptLook(conceptById('service')!, 'fall-few').art).toBeUndefined()
+    for (const id of ZONES) {
+      expect(conceptLook(conceptById(id)!, 'fall-few').kind, id).toBe('zone')
+      expect(conceptLook(conceptById(id)!, 'fall-few').art, id).toBeUndefined()
+    }
+  })
+
+  it('follows a change of theme both ways: the shape names the picture of the theme it is in, and is its basic shape again in the classic one', () => {
+    const doc = createDocument('Themes')
+    const layerId = doc.layers[0].id
+    const basic = createNode({ id: 'n', layerId, concept: 'inbox', theme: CLASSIC_THEME })
+    expect(basic.kind).toBe('pipe')
+    const classic = { ...doc, nodes: { n: basic }, settings: { ...doc.settings, shapeTheme: CLASSIC_THEME } }
+    // Into a theme that has drawn it: the theme's own picture.
+    const few = applyShapeTheme(classic, 'fall-few')
+    expect(few.nodes.n).toMatchObject({ kind: 'art', art: 'fall-few/inbox' })
+    expect(packArtwork(few.nodes.n.art)?.bodyFill).toBe('#112233')
+    // Into a theme that has drawn nothing: the picture of the Icon tiles, under that theme's id.
+    registerShapeTheme({ id: 'fall-none', name: 'None', description: '' }, {})
+    const none = applyShapeTheme(few, 'fall-none')
+    expect(none.nodes.n).toMatchObject({ kind: 'art', art: 'fall-none/inbox' })
+    expect(packArtwork(none.nodes.n.art)).toEqual(packArtwork('tiles/inbox'))
+    // And back to the classic shapes, exactly as it started.
+    expect(applyShapeTheme(none, CLASSIC_THEME).nodes.n).toEqual(basic)
+    expect(applyShapeTheme(few, CLASSIC_THEME).nodes.n).toEqual(basic)
+  })
+})
+
+describe('the tile made at run time', () => {
+  it('is artwork text in the format of the parser, or null when none can be made', () => {
+    for (const concept of WITH_GLYPH) {
+      const made = fallbackTile(concept)
+      if (made === null) continue
+      const { artwork, problems } = parseArtwork(made)
+      expect(artwork, concept.id).not.toBeNull()
+      expect(problems, concept.id).toEqual([])
+    }
+  })
+})

@@ -1,0 +1,10 @@
+{
+  "name": "Service",
+  "hint": "A deployable service",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#3d6dff" },
+  "size": { "height": 44 },
+  "words": "microservice backend api server",
+  "order": 2050
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Access policy",
+  "hint": "Who, or which agent, may read or write which folders and call which tools",
+  "group": "Access and safety",
+  "kind": "hexagon",
+  "glyph": "shield-check",
+  "style": { "fill": "#f25f5c" },
+  "sim": { "delay": 0.1 },
+  "words": "permissions iam acl rbac authz rules",
+  "run": { "by": "code", "outcomes": { "allowed": 0.97, "denied": 0.03 } },
+  "order": 1830
+}

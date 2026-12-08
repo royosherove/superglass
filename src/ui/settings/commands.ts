@@ -1,0 +1,92 @@
+import type { CommandDef } from '../../commands/meta'
+import { useUI } from '../../store/uiStore'
+import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
+import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
+import { openSettingsAt } from './openAt'
+import { scrollCommands } from './scrollCommands'
+import { textSizeCommands } from './textSizeCommands'
+import { SETTINGS_TITLE } from './words'
+import { ZONE_WALLS_PART, ZONE_WALLS_TITLE } from './ZoneWallPart'
+
+/** The command that opens Settings: what leads to the dialog runs it or names it by this. */
+export const OPEN_SETTINGS = 'file.settings'
+
+/** The command that opens Settings at its part "Zone walls". */
+export const OPEN_ZONE_WALLS = 'settings.zoneWalls'
+
+/** The command that opens Settings at its part "Card of a shape". */
+export const OPEN_CARD_STAY = 'settings.cardStay'
+
+/** The command that opens Settings at its part "Connections". */
+export const OPEN_CONNECTIONS = 'settings.connections'
+
+/**
+ * Nothing else is in the way: no dialog is open, or Settings itself (its key closes it again), the list of
+ * commands (a row chosen there runs once the list has closed) or the shortcuts sheet, whose button leads here.
+ */
+function free(): boolean {
+  const open = useUI.getState().dialog
+  return open === null || open === 'settings' || open === 'palette' || open === 'shortcuts'
+}
+
+/** Opens Settings, or closes it when it is open. */
+function toggleSettings(): void {
+  const ui = useUI.getState()
+  ui.openDialog(ui.dialog === 'settings' ? null : 'settings')
+}
+
+/**
+ * "Settings…". Its chord is the app's wherever it is pressed, in a field and in a
+ * dialog too: a browser that knows Cmd+, opens its own settings on it. While presenting it is silent like every
+ * key that is not a clicker's, and still kept from the browser.
+ */
+export function settingsCommands(): CommandDef[] {
+  return [
+    {
+      id: OPEN_SETTINGS,
+      title: SETTINGS_TITLE,
+      group: 'File',
+      keys: ['Mod+,'],
+      // Only what finds a dialog: "pan", "rotate", "turn" and "drag" are other commands' words.
+      keywords: 'preferences options mouse pointer track pad trackpad gestures',
+      allowInInputs: true,
+      allowInDialogs: true,
+      run: toggleSettings,
+      enabled: free,
+      // No "pan", "rotate" or "drag" here either: the list finds a row by its second line too.
+      meta: { hint: 'Kept in this browser: mouse gestures, zone walls, start and end flags, text size' },
+    },
+    {
+      // A person who types what they see finds the setting: Settings opens at the part, the keyboard on its first row.
+      id: OPEN_ZONE_WALLS,
+      title: `${ZONE_WALLS_TITLE}…`,
+      group: 'File',
+      keywords: 'wall size thicker thinner',
+      run: () => openSettingsAt(ZONE_WALLS_PART),
+      enabled: free,
+      meta: { hint: 'How large the walls of a zone are drawn: Settings opens at that part' },
+    },
+    {
+      // The part stands last in Settings and its heading has one of a person's words for this card: the others find it here.
+      id: OPEN_CARD_STAY,
+      title: `${CARD_STAY_TITLE}…`,
+      group: 'File',
+      keywords: 'card hover minimap small map tooltip stays',
+      run: () => openSettingsAt(CARD_STAY_PART.id),
+      enabled: free,
+      meta: { hint: 'How long a shape’s card and its small map stay: goes to that part of Settings' },
+    },
+    {
+      // The part's heading is its own word: typed whole it leads with the command, and until then the command stands behind what was found (a family of
+      // ../../commands/palette/stepsAside.ts: "conn" is on its way to the connector's tool). "agent", "model" and "effort" lead to the chat's own three commands.
+      id: OPEN_CONNECTIONS,
+      title: `${CONNECTIONS_TITLE}…`,
+      group: 'File',
+      run: () => openSettingsAt(CONNECTIONS_PART_ID),
+      enabled: free,
+      meta: { hint: 'What answers in the chat: Settings opens at that part' },
+    },
+    ...textSizeCommands(free),
+    ...scrollCommands(),
+  ]
+}

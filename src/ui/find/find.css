@@ -1,0 +1,68 @@
+/*
+ * What is on the drawing, in the list of commands and in the dialog "Go to": ONE colour of its own, `--goto`
+ * (src/styles/tokens.css; src/styles/gotoToken.test.ts holds it readable on the list and far from the four
+ * other strong colours of a theme). It is worn by the heading over the items, a band down their left edge, the
+ * typed part of a name and the words "Go to" at a row's end; and a row is never told by the colour alone: the
+ * shape's own picture leads it, and the words say what Enter does. The rows are the list's own
+ * (`.palette__row`, src/commands/palette/palette.css): only what an item adds is here.
+ */
+
+/*
+ * The typed part of a name, in a row of the list and in a row of the dialog. A command's typed letters wear the
+ * accent in the same weight (`.palette__title mark`): named by the row, this rule is the stronger of the two.
+ */
+.find-row .typed-part,
+.pick__name .typed-part {
+  background: none;
+  color: var(--goto);
+  font-weight: 600;
+}
+
+/*
+ * One band, 3 px wide, down the left edge of each heading (of the open drawing's items, of the other drawings')
+ * and of every row under it: seen from the back of a room.
+ * Its left corners are square, so the band is not notched from row to row: the row is named with the list's own
+ * class, because `.palette__row` rounds every corner and its sheet is loaded after this one.
+ */
+.palette__heading[data-heading='on-drawing'],
+.palette__heading[data-heading='explained'],
+.palette__heading[data-heading='elsewhere'],
+.palette__row.find-row {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  box-shadow: inset 3px 0 0 var(--goto);
+}
+
+.palette__heading[data-heading='on-drawing'],
+.palette__heading[data-heading='explained'],
+.palette__heading[data-heading='elsewhere'] {
+  color: var(--goto);
+}
+
+.find-row__go,
+.find-row--all {
+  color: var(--goto);
+  font-weight: 600;
+}
+
+.find-row__go {
+  flex: none;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* A row that cannot be gone to is greyed whole, its typed part too, as a command's is. */
+.find-row.is-disabled .typed-part {
+  color: inherit;
+}
+
+/*
+ * The run of an explanation's words that found a shape, in the box where "also:" stands. A word that is cut is
+ * a stub in a box, so the list never cuts one; a sentence that is cut still reads, so the run gives way before
+ * the shape's name does. Named with the list's own class: its sheet is loaded after this one.
+ */
+.palette__also.find-row__explained {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

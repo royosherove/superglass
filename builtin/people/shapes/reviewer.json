@@ -1,0 +1,10 @@
+{
+  "name": "Reviewer",
+  "hint": "Someone who reviews and approves changes",
+  "group": "People",
+  "kind": "person",
+  "style": { "fill": "#1fa64a", "fontSize": 13, "bold": false },
+  "words": "approver",
+  "run": { "by": "person", "workers": 1, "hours": "office", "takes": 1200, "varies": 1, "outcomes": { "approved": 0.8, "changed": 0.2 }, "catches": 0.7 },
+  "order": 290
+}

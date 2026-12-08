@@ -1,0 +1,10 @@
+{
+  "name": "Rollback",
+  "hint": "Undo a bad release",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff6b63" },
+  "size": { "width": 140, "depth": 60 },
+  "words": "revert",
+  "order": 1590
+}

@@ -1,0 +1,25 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Six stars",
+  "about": "A label of six stars: each is a run of any length.",
+  "content": {
+    "level": "warning",
+    "shapes": {
+      "does": "agent",
+      "not": {
+        "family": "Agent processes"
+      }
+    },
+    "reaches": {
+      "label": "*a*a*a*a*a*b"
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} can write to {to} with no gate before it."
+  }
+}

@@ -1,0 +1,385 @@
+// @vitest-environment jsdom
+import { act, StrictMode } from 'react'
+import type { ReactNode } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FIND_A_COMMAND, helpCommands } from '../../commands/defs/help'
+import { splitDefs } from '../../commands/meta'
+import { allCommands, getCommand, registerCommands } from '../../commands/registry'
+import { useRemote } from '../../remote/status'
+import { room } from '../../scene/stageRoom/room'
+import type { Placed } from '../../stageRoom'
+import { useUI } from '../../store/uiStore'
+import { agent } from '../agent/agent'
+import { Composer } from '../agent/Composer'
+import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { LISTEN, voiceCommands } from './commands'
+import { sendWay, setSendWay } from './sendWay'
+import { VoiceOnStage } from './VoiceOnStage'
+import { voice } from './voice'
+import { FAULT, HEARING_TITLE, LISTENING, LISTENING_HINT, listenHint, NO_BOX, NO_PAUSE, SAY_SEND_IT, SEND_ONLY_ON_SAY, STOP_LISTENING } from './words'
+
+let host: HTMLDivElement
+let root: Root
+
+const OFF = voice.store.getState()
+const draw = (what: React.ReactNode): void => act(() => root.render(what))
+const set = (part: Partial<typeof OFF>): void => act(() => voice.store.setState(part))
+const sign = (): HTMLElement | null => host.querySelector('[data-voice-sign]')
+
+beforeEach(() => {
+  useRemote.setState({ documentId: 'checkout' })
+  useUI.setState({ appMode: 'factory', sidePanel: 'agent', showUI: true, presenting: false, exporting: false, dialog: null })
+  agent.store.setState({ drafts: {}, chats: {}, service: 'ready' })
+  ;({ host, root } = placeInPage())
+})
+
+afterEach(() => {
+  takeOutOfPage({ host, root })
+  act(() => voice.store.setState(OFF, true))
+  act(() => setSendWay('pause'))
+  useRemote.setState({ documentId: null })
+})
+
+describe('the short form of the sign', () => {
+  const brief = (): string | null | undefined => sign()?.querySelector('.voice-sign__brief')?.textContent
+
+  it.each<[string, Partial<typeof OFF>, string]>([
+    ['it listens', { mic: 'on' }, 'Listening'],
+    ['a person speaks', { mic: 'on', stretch: 'speaking', speakingSince: 0, soFar: 'add a gate after the builder' }, 'Listening'],
+    ['the words are written down', { mic: 'on', stretch: 'writing', heard: { words: 'add a gate after the builder', struck: false }, holding: true }, 'Listening'],
+    ['the agent works', { mic: 'on', agentWorking: true, spokenTurn: { working: true, line: '' } }, 'Working'],
+    ['the agent has answered', { mic: 'on', spokenTurn: { working: false, line: 'Added Gate after Builder.' } }, 'Listening'],
+    ['it was too loud for a pause', { mic: 'on', noPause: 'too-loud' }, 'Listening'],
+    ['the browser is asked', { mic: 'opening' }, 'Waiting'],
+    ['the page was hidden', { mic: 'paused' }, 'Paused'],
+    ['a fault ended it', { mic: 'off', fault: 'nothing-answers', faultInSign: true }, 'Mic off'],
+  ])('takes its size from the same two words while %s, says the microphone in a word and has one button that stops', (_when, state, word) => {
+    draw(<VoiceOnStage />)
+    set(state)
+    expect(sign()?.dataset.voiceShortSize).toBe(LISTENING)
+    const stops = [...sign()!.querySelectorAll<HTMLElement>('[data-voice-stop]')]
+    expect(stops.map((stop) => stop.querySelector<HTMLElement>('.voice-sign__stop')?.dataset.voiceShortSize)).toEqual([STOP_LISTENING])
+    expect(brief()).toBe(word)
+    expect(sign()?.querySelector('.voice-sign__brief')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('carries one line that is there before a word is said, then the last words heard and what becomes of them; a screen reader has them from the sign’s status', () => {
+    const line = (): Element | null | undefined => sign()?.querySelector('[data-voice-line]')
+    draw(<VoiceOnStage />)
+    set({ mic: 'on' })
+    expect(line()?.textContent).toBe('')
+    expect(line()?.getAttribute('aria-hidden')).toBe('true')
+    set({ heard: { words: 'add a gate after the builder', struck: false }, holding: true })
+    expect([...line()!.children].map((part) => [part.className, part.textContent])).toEqual([
+      ['voice-sign__line-words', '“add a gate after the builder”'],
+      ['voice-sign__line-then', 'Sends in a moment.'],
+    ])
+    set({ heard: { words: 'add a gate after the builder', struck: true }, holding: false, says: 'A dialog is open: not sent.' })
+    expect(line()?.querySelector('.voice-sign__line-words')?.hasAttribute('data-voice-struck')).toBe(true)
+  })
+})
+
+describe('the sign of the microphone', () => {
+  it('is on the page for as long as a track is open or being asked for, and at no other time', () => {
+    draw(<VoiceOnStage />)
+    expect(sign()).toBeNull()
+    set({ mic: 'checking' })
+    expect(sign()).toBeNull()
+    set({ mic: 'opening' })
+    expect(sign()?.textContent).toContain('Waiting for your browser to allow the microphone')
+    set({ mic: 'on' })
+    expect(sign()?.querySelector('.voice-sign__state')?.textContent).toBe('Listening')
+    expect([...sign()!.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Stop listening'])
+    set({ mic: 'off' })
+    expect(sign()).toBeNull()
+  })
+
+  it('stays while presenting and with the interface hidden, and is in no picture and no clip', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on' })
+    act(() => useUI.setState({ presenting: true, showUI: false }))
+    expect(sign()).not.toBeNull()
+    act(() => useUI.setState({ exporting: true }))
+    expect(sign()).toBeNull()
+  })
+
+  it('says that it is paused, with no lit dot and the button unlit, after a hidden page it could not come back from by itself', () => {
+    draw(
+      <>
+        <VoiceOnStage />
+        <Composer diagram="checkout" working={false} blocked={null} />
+      </>,
+    )
+    set({ mic: 'paused' })
+    expect(sign()?.querySelector('.voice-sign__state')?.textContent).toBe('Paused: press the microphone to go on')
+    expect(sign()?.querySelector('.voice-sign__dot')).toBeNull()
+    expect(host.querySelector('[data-voice-mic]')?.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('takes no keyboard: its buttons are for a pointer', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', agentWorking: true })
+    const buttons = [...sign()!.querySelectorAll('button')]
+    expect(buttons.map((button) => button.textContent)).toEqual(['Stop listening', 'Stop the agent'])
+    expect(buttons.every((button) => button.tabIndex === -1)).toBe(true)
+  })
+
+  it('shows the words heard, struck when they were not taken, and what became of them', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', heard: { words: 'add a gate', struck: true }, says: 'A dialog is open: not sent.' })
+    expect(sign()?.querySelector('[data-voice-struck]')?.textContent).toBe('“add a gate”')
+    expect(sign()?.textContent).toContain('A dialog is open: not sent.')
+    set({ heard: { words: 'add a gate', struck: false }, says: null, holding: true, stretch: 'writing' })
+    expect(sign()?.querySelector('[data-voice-struck]')).toBeNull()
+    expect(sign()?.querySelector('.voice-sign__state')?.textContent).toBe('Writing it down…')
+    expect(sign()?.textContent).toContain('Sends in a moment.')
+  })
+
+  it('says that no pause comes on a line of its own, beside the words heard', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', heard: { words: 'the second part', struck: false }, noPause: 'too-loud' })
+    expect(sign()?.querySelector('[data-voice-no-pause]')?.textContent).toBe(NO_PAUSE['too-loud'])
+    expect(sign()?.querySelector('.voice-sign__words')?.textContent).toBe('“the second part”')
+  })
+
+  it('speaks for the chat only where the chat is off the page', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', spokenTurn: { working: false, line: 'Added Gate after Builder.' } })
+    expect(sign()?.querySelector('[data-voice-agent]')).toBeNull()
+    act(() => useUI.setState({ sidePanel: 'design' }))
+    expect(sign()?.querySelector('[data-voice-agent]')?.textContent).toBe('Added Gate after Builder.')
+    set({ spokenTurn: { working: true, line: '' } })
+    expect(sign()?.querySelector('[data-voice-agent]')?.textContent).toBe('Working')
+  })
+
+  it('stays after a fault, with its sentence, the way to "How the app hears" (by the pointer and by the list’s key) and a way to close it', () => {
+    registerCommands(splitDefs(helpCommands().filter((command) => command.id === FIND_A_COMMAND)))
+    draw(<VoiceOnStage />)
+    set({ mic: 'off', fault: 'nothing-answers', faultInSign: true })
+    expect(sign()?.textContent).toContain(FAULT['nothing-answers'])
+    expect([...sign()!.querySelectorAll('button')].map((button) => button.textContent)).toEqual([HEARING_TITLE, 'Close'])
+    expect(sign()?.querySelector('.voice-sign__hint')?.textContent).toMatch(/^or press .+ and type “how the app hears”$/)
+    act(() => [...sign()!.querySelectorAll('button')].at(-1)!.click())
+    expect(sign()).toBeNull()
+    // The way to "How the app hears" answers the sentence: the dialog opens and the sentence leaves the sign and the box.
+    set({ mic: 'off', fault: 'nothing-answers', faultInSign: true })
+    act(() => sign()!.querySelector<HTMLElement>('[data-voice-hearing]')!.click())
+    expect(useUI.getState().dialog).toBe('hearing')
+    expect(sign()).toBeNull()
+    expect(voice.store.getState().fault).toBeNull()
+  })
+
+  it('after a fault is closed by Esc from wherever the keyboard is; Esc turns no listening microphone off', () => {
+    const esc = (): void => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+    draw(<VoiceOnStage />)
+    set({ mic: 'on' })
+    esc()
+    expect(sign()?.dataset.voiceSign).toBe('on')
+    set({ mic: 'off', fault: 'nothing-answers', faultInSign: true })
+    esc()
+    expect(sign()).toBeNull()
+    expect(voice.store.getState()).toMatchObject({ fault: null, faultInSign: false })
+  })
+
+  it('wears the mark of a room while presenting, by which its words take the plate’s size, and at a desk does not', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on' })
+    expect(sign()?.hasAttribute('data-voice-room')).toBe(false)
+    act(() => useUI.setState({ presenting: true, showUI: false }))
+    expect(sign()?.hasAttribute('data-voice-room')).toBe(true)
+    // The sentence before the browser's question is the sign's too.
+    set({ mic: 'asking', about: { way: 'whisper', where: 'this machine', answers: true } })
+    expect(host.querySelector('[data-voice-asking]')?.hasAttribute('data-voice-room')).toBe(true)
+  })
+
+  it('at a desk stands in one place, whatever it says, which it says to the stage’s room as the sign of what the app hears; while presenting it stands by itself', () => {
+    registerCommands(splitDefs(helpCommands().filter((command) => command.id === FIND_A_COMMAND)))
+    draw(<VoiceOnStage />)
+    const place = (): HTMLElement | null => host.querySelector('.voice-place')
+    expect(place()).toBeNull()
+    const states: Partial<typeof OFF>[] = [
+      { mic: 'asking', about: { way: 'whisper', where: 'this machine', answers: true } },
+      { mic: 'on' },
+      { mic: 'paused' },
+      { mic: 'off', fault: 'nothing-answers', faultInSign: true },
+    ]
+    for (const state of states) {
+      set(state)
+      expect(place()?.querySelector('.voice-sign')).not.toBeNull()
+      expect(place()?.dataset.room).toBe('voice-sign')
+    }
+    set({ mic: 'on' })
+    act(() => useUI.setState({ presenting: true }))
+    expect(sign()).not.toBeNull()
+    expect(place()).toBeNull()
+  })
+
+  it('says to the stage’s room that it stands at the top of the left edge, and is tried along the top edge where the left has no clear place', () => {
+    const declare = vi.spyOn(room, 'declare')
+    draw(<VoiceOnStage />)
+    set({ mic: 'on' })
+    expect(declare.mock.calls.at(-1)?.[0]).toMatchObject({ id: 'voice-sign', anchor: { at: 'edge', edge: 'left', along: 'start' }, sides: ['left', 'above'] })
+    declare.mockRestore()
+  })
+
+  /**
+   * jsdom lays nothing out: the sizes of the sign's place as ./voice.css gives them at the usual text size, by
+   * the form shown and by what stands in it (the sentence before the browser's question is never cut: short or
+   * folded, it is that sentence on one line).
+   */
+  function sizedAsTheSheetDoes(): () => void {
+    const sizeOf = (place: HTMLElement): { width: number; height: number } => {
+      if (!('voiceShort' in place.dataset)) return { width: 460, height: 171 }
+      if (place.querySelector('[data-voice-asking]')) return { width: 1355, height: 86 }
+      return place.dataset.folded ? { width: 124, height: 73 } : { width: 235, height: 66 }
+    }
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return sizeOf(this).width
+    })
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return sizeOf(this).height
+    })
+    return () => {
+      width.mockRestore()
+      height.mockRestore()
+    }
+  }
+
+  it.each([
+    ['mounted once', (sign: ReactNode) => sign],
+    ['under StrictMode', (sign: ReactNode) => <StrictMode>{sign}</StrictMode>],
+  ])('says the short sign’s own size last once the sign stands where the sentence before the browser’s question stood: the room is never left with a size no stage holds (%s)', (_, mounted) => {
+    const asLaidOut = sizedAsTheSheetDoes()
+    const declare = vi.spyOn(room, 'declare')
+    const saidLast = (): unknown => declare.mock.calls.at(-1)?.[0].sizes
+    draw(mounted(<VoiceOnStage />))
+    set({ mic: 'asking', about: { way: 'whisper', where: 'this machine', answers: true } })
+    expect(saidLast()).toEqual([{ width: 460, height: 171 }, { width: 1355, height: 86 }])
+    set({ mic: 'on' })
+    expect(saidLast()).toEqual([{ width: 460, height: 171 }, { width: 235, height: 66 }])
+    const said = declare.mock.calls.length
+    set({ heard: { words: 'add a queue', struck: false }, stretch: 'speaking' })
+    expect(declare.mock.calls.length).toBe(said)
+    declare.mockRestore()
+    asLaidOut()
+  })
+
+  it('says a folded form to the stage’s room, which gives it in the answer that would hide the sign, and wears the form the room chose: whole, short or folded', () => {
+    const asLaidOut = sizedAsTheSheetDoes()
+    const declare = vi.spyOn(room, 'declare')
+    draw(<VoiceOnStage />)
+    set({ mic: 'on' })
+    const [thing, placed, folded] = declare.mock.calls.at(-1)!
+    expect(folded).toEqual({ width: 124, height: 73 })
+    const place = host.querySelector<HTMLElement>('.voice-place')!
+    const wornAt = (size: number): (string | undefined)[] => {
+      const stands: Placed = { box: { x: 12, y: 12, ...(thing.sizes[size] ?? folded!) }, side: 'left', size, gave: '', hidden: false, said: null, stood: null }
+      placed(stands, { x: 0, y: 0 })
+      return [place.dataset.voiceShort, place.dataset.folded]
+    }
+    expect(wornAt(thing.sizes.length)).toEqual(['', 'true'])
+    expect(wornAt(1)).toEqual(['', undefined])
+    expect(wornAt(thing.sizes.length)).toEqual(['', 'true'])
+    expect(wornAt(0)).toEqual([undefined, undefined])
+    declare.mockRestore()
+    asLaidOut()
+  })
+
+  it('where a room is too loud to hear a pause offers to send only on "send it", and the press turns the row "Send"', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'on', noPause: 'cut' })
+    expect(sign()?.querySelector('[data-voice-send-on-say]')).toBeNull()
+    set({ noPause: 'too-loud' })
+    const button = sign()?.querySelector<HTMLElement>('[data-voice-send-on-say]')
+    expect(button?.textContent).toBe(SEND_ONLY_ON_SAY)
+    act(() => button!.click())
+    expect(sendWay.getState().way).toBe('say')
+    expect(sign()?.querySelector('[data-voice-send-on-say]')).toBeNull()
+    // The room is still too loud, and the sign now says what sends.
+    expect(sign()?.querySelector('[data-voice-no-pause]')?.textContent).toBe(`${NO_PAUSE['too-loud']} ${SAY_SEND_IT}`)
+  })
+
+  it('the command’s hint follows the row "Send"', () => {
+    const hint = (): string | undefined => {
+      const said = voiceCommands().find((command) => command.id === LISTEN)?.meta?.hint
+      return typeof said === 'function' ? said() : said
+    }
+    expect(hint()).toBe(listenHint('pause'))
+    act(() => setSendWay('say'))
+    expect(hint()).toBe(listenHint('say'))
+    expect(listenHint('say')).toContain('when you say “send it”')
+  })
+
+  it('before the browser’s question says where the sound goes for this server, with the keyboard on "Go on"', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'asking', about: { way: 'whisper', where: 'another machine', host: 'whisper.example.com', answers: true } })
+    const card = host.querySelector('[data-voice-asking]')
+    expect(card?.querySelector('p')?.textContent).toBe(
+      "Your browser will ask to use the microphone. Superglass listens only while its sign is on the page. The sound is passed by this app's server to whisper.example.com; Superglass keeps none of it.",
+    )
+    expect(document.activeElement?.textContent).toContain('Go on')
+    act(() => card!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    expect(voice.store.getState().mic).toBe('off')
+  })
+})
+
+describe('the microphone in the chat’s box', () => {
+  const box = (tutorial = false) => <Composer diagram="checkout" tutorial={tutorial} working={false} blocked={null} />
+
+  it('stands beside Send in AI factory, lit while the microphone is on, and the hint says so', () => {
+    draw(box())
+    const mic = host.querySelector('[data-voice-mic]')
+    expect(mic?.getAttribute('aria-label')).toBe('Talk to the agent')
+    expect(mic?.getAttribute('aria-pressed')).toBe('false')
+    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Shift+Enter makes a new line.')
+    set({ mic: 'on' })
+    expect(host.querySelector('[data-voice-mic]')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe(LISTENING_HINT.pause)
+    // Where only "send it" sends, the hint names it first.
+    act(() => setSendWay('say'))
+    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Listening. Say “send it”, “scratch that” or “stop listening”.')
+    // Why it is off stands under the box at its whole width, with the way to what puts it right: beside the buttons the Composer's own hint is back.
+    set({ mic: 'off', fault: 'no-leave' })
+    expect(host.querySelector('[data-voice-fault]')?.textContent).toBe(FAULT['no-leave'])
+    act(() => host.querySelector<HTMLElement>('.voice-fault [data-voice-hearing]')!.click())
+    expect(useUI.getState().dialog).toBe('hearing')
+    expect(host.querySelector('.voice-fault')).toBeNull()
+    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Shift+Enter makes a new line.')
+  })
+
+  it('is not in Basic’s box nor in a tutorial’s, which are what they were', () => {
+    draw(box(true))
+    expect(host.querySelector('[data-voice-mic]')).toBeNull()
+    act(() => useUI.setState({ appMode: 'basic' }))
+    draw(box())
+    set({ mic: 'on' })
+    expect(host.querySelector('[data-voice-mic]')).toBeNull()
+    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Shift+Enter makes a new line.')
+    expect(host.querySelector('[data-voice-heard]')).toBeNull()
+  })
+})
+
+describe('the command "Talk to the agent"', () => {
+  it('is registered in AI factory alone: Basic’s list has no such command, and a microphone that was on goes off there', () => {
+    registerCommands(splitDefs(voiceCommands()))
+    expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
+    set({ mic: 'asking' })
+    expect(getCommand(LISTEN)?.checked?.()).toBe(true)
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(allCommands().some((command) => command.id === LISTEN)).toBe(false)
+    expect(voice.store.getState().mic).toBe('off')
+    expect(voiceCommands()).toEqual([])
+    act(() => useUI.setState({ appMode: 'factory' }))
+    expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
+  })
+
+  it('is greyed with the Agent tab’s own reason where there is no box to talk into', () => {
+    registerCommands(splitDefs(voiceCommands()))
+    expect(getCommand(LISTEN)?.enabled?.()).toBe(true)
+    useRemote.setState({ documentId: null })
+    expect(getCommand(LISTEN)?.enabled?.()).toBe(false)
+    const why = voiceCommands()[0].meta?.unavailable
+    expect(typeof why === 'function' ? why() : why).toBe(NO_BOX.localOnly)
+  })
+})

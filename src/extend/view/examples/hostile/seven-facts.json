@@ -1,0 +1,44 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-facts",
+  "kind": "view",
+  "contract": 1,
+  "name": "Seven facts",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "What the run cost: {measure.cost}.",
+      "facts": [
+        {
+          "name": "Fact 1",
+          "value": "{measure.done}"
+        },
+        {
+          "name": "Fact 2",
+          "value": "{measure.done}"
+        },
+        {
+          "name": "Fact 3",
+          "value": "{measure.done}"
+        },
+        {
+          "name": "Fact 4",
+          "value": "{measure.done}"
+        },
+        {
+          "name": "Fact 5",
+          "value": "{measure.done}"
+        },
+        {
+          "name": "Fact 6",
+          "value": "{measure.done}"
+        },
+        {
+          "name": "Fact 7",
+          "value": "{measure.done}"
+        }
+      ]
+    }
+  }
+}

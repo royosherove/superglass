@@ -1,0 +1,113 @@
+/*
+ * The pictures that go with a message: the strip above the message box (./PicturesAbove.tsx) and the row above
+ * a message's words (./SaidPictures.tsx). Every size is said in the tokens' steps: the larger text changes
+ * letters alone, so a thumbnail and a row are what they are at every text size.
+ */
+
+/* The strip: a row of thumbnails, each with its x, and under it one sentence at the most. */
+.agent__pictures {
+  --agent-pictures-side: var(--agent-waiting-side);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.agent__pictures-wait {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent__pictures-wait > li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* A thumbnail: the picture's middle, cut to a square, inside a hairline. A press shows it large. */
+.agent__pictures-show {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--agent-pictures-side);
+  height: var(--agent-pictures-side);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  cursor: zoom-in;
+}
+
+.agent__pictures-show:focus-visible,
+.agent__said-picture:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.agent__pictures-show > img,
+.agent__said-picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A picture the door is still reading: a grey square of a thumbnail's size, so that the row does not step when it comes. */
+.agent__pictures-wait > .agent__pictures-reading {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--agent-pictures-side);
+  height: var(--agent-pictures-side);
+  border-radius: var(--radius-sm);
+  background: var(--line);
+}
+
+/* The row above a message's words: at the message's own edge, a square a picture. */
+.agent__said-pictures {
+  --agent-pictures-side: calc(12 * var(--sp-1));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-1);
+}
+
+.agent__said-pictures-row {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+/* A square has its room from the first drawing: with its picture it is a button, without it an empty plate. */
+.agent__said-picture {
+  box-sizing: border-box;
+  display: block;
+  flex: none;
+  width: var(--agent-pictures-side);
+  height: var(--agent-pictures-side);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+}
+
+button.agent__said-picture {
+  cursor: zoom-in;
+}
+
+/* The quiet lines: under a message's pictures where some are gone, and where "Ask again" would stand. */
+.agent__pictures-gone,
+.agent__pictures-again {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+/* The line under the box while it says why the waiting pictures cannot go: in the tone a refusal above the box wears. */
+.agent__hint[data-agent-refused] {
+  color: var(--danger);
+}

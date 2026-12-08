@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest'
+import { ICONS_A_REQUEST } from '../../extend/packs/client'
+import type { Pack } from '../../extend/packs/client'
+import { iconCount, NO_TILES, noPackYet, packBrings, packNameOf, packsAreReadFrom, packSays, packTitle, tilesSay, withMoreIcons } from './packs'
+import type { IconRoads } from './packs'
+
+const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: [], shapes: [], mark: 'm1', left: [], faults: [], ...over })
+
+const LARGE = pack({ icons: Array.from({ length: 300 }, (_, index) => `icon-${index}`) })
+
+/**
+ * The server and the importer stood in. The server hands each name's file as text; the importer writes artwork
+ * of its own for it, takes a moment over each, and keeps what it was handed and how many it had in hand at once.
+ */
+function standIns(refuse: (text: string) => 'nothing' | 'throws' | undefined = () => undefined) {
+  const requests: Array<{ id: string; names: string[] }> = []
+  const imported: string[] = []
+  let inHand = 0
+  let mostInHand = 0
+  const roads: IconRoads = {
+    ask: async (id, names) => {
+      requests.push({ id, names: [...names] })
+      return names.map((name) => ({ name, svg: `<svg>stranger's ${name}</svg>` }))
+    },
+    read: async (text) => {
+      inHand += 1
+      mostInHand = Math.max(mostInHand, inHand)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      inHand -= 1
+      imported.push(text)
+      const refusal = refuse(text)
+      if (refusal === 'throws') throw new Error('the importer broke')
+      return refusal === 'nothing' ? null : { svg: `artwork of ${text}`, problems: [] }
+    },
+    // A clock that stands still: no reading of these cases runs out of time.
+    now: () => 0,
+  }
+  return { roads, requests, imported, mostInHand: () => mostInHand }
+}
+
+describe('the icons of a pack as tiles', () => {
+  it(`of 300 names ${ICONS_A_REQUEST} are imported in one request, one after another`, async () => {
+    const { roads, requests, imported, mostInHand } = standIns()
+    const tiles = await withMoreIcons(LARGE, NO_TILES, roads)
+    expect(requests).toEqual([{ id: 'hello', names: LARGE.icons.slice(0, ICONS_A_REQUEST) }])
+    expect(imported).toEqual(LARGE.icons.slice(0, ICONS_A_REQUEST).map((name) => `<svg>stranger's ${name}</svg>`))
+    expect(mostInHand()).toBe(1)
+    expect(tiles).toMatchObject({ asked: ICONS_A_REQUEST, unread: 0, failed: false })
+    expect(tiles.shapes).toHaveLength(ICONS_A_REQUEST)
+  })
+
+  it('"Show more" reads the next ones and keeps the tiles that stand', async () => {
+    const { roads, requests } = standIns()
+    const first = await withMoreIcons(LARGE, NO_TILES, roads)
+    const second = await withMoreIcons(LARGE, first, roads)
+    expect(requests[1].names).toEqual(LARGE.icons.slice(ICONS_A_REQUEST, 2 * ICONS_A_REQUEST))
+    expect(second.shapes.slice(0, ICONS_A_REQUEST)).toEqual(first.shapes)
+    expect(second).toMatchObject({ asked: 2 * ICONS_A_REQUEST, unread: 0 })
+    expect(second.shapes).toHaveLength(2 * ICONS_A_REQUEST)
+  })
+
+  it('a tile holds what the importer wrote and nothing of the text the pack sent, under the name its file gives it', async () => {
+    const { roads } = standIns()
+    const tiles = await withMoreIcons(pack({ icons: ['message-router', 'node.js'] }), NO_TILES, roads)
+    expect(tiles.shapes).toEqual([
+      { name: 'Message router', body: { artSvg: "artwork of <svg>stranger's message-router</svg>" } },
+      { name: 'Node.js', body: { artSvg: "artwork of <svg>stranger's node.js</svg>" } },
+    ])
+  })
+
+  it('a picture the importer makes no shape of, or breaks on, is no tile and is counted', async () => {
+    const { roads } = standIns((text) => (text.includes('empty') ? 'nothing' : text.includes('broken') ? 'throws' : undefined))
+    const tiles = await withMoreIcons(pack({ icons: ['empty', 'router', 'broken'] }), NO_TILES, roads)
+    expect(tiles.shapes.map((shape) => shape.name)).toEqual(['Router'])
+    expect(tiles).toMatchObject({ asked: 3, unread: 2, failed: false })
+  })
+
+  it('a name the server has no file for is counted with them', async () => {
+    const { roads } = standIns()
+    const tiles = await withMoreIcons(pack({ icons: ['gone', 'router'] }), NO_TILES, { ...roads, ask: async () => [{ name: 'router', svg: '<svg/>' }] })
+    expect(tiles).toMatchObject({ asked: 2, unread: 1 })
+  })
+
+  it('gives the page a turn before each picture: what the page has waiting is done between two', async () => {
+    const order: string[] = []
+    const roads: IconRoads = {
+      ask: async (_, names) => names.map((name) => ({ name, svg: name })),
+      read: async (text) => {
+        order.push(`reads ${text}`)
+        // What a page has waiting while a picture is read: a key, a press, a frame.
+        setTimeout(() => order.push(`the page's turn after ${text}`))
+        return { svg: `artwork of ${text}`, problems: [] }
+      },
+      now: () => 0,
+    }
+    await withMoreIcons(pack({ icons: ['a', 'b', 'c'] }), NO_TILES, roads)
+    expect(order.slice(0, 5)).toEqual(['reads a', "the page's turn after a", 'reads b', "the page's turn after b", 'reads c'])
+  })
+
+  it('ends a reading once its pictures took two seconds together: what it did not reach is no tile yet, and the next reading begins with it', async () => {
+    const { roads, requests, imported } = standIns()
+    // Each picture takes 900 ms by the clock a reading is held to.
+    let clock = 0
+    const slow: IconRoads = {
+      ...roads,
+      read: async (text) => {
+        clock += 900
+        return roads.read(text)
+      },
+      now: () => clock,
+    }
+    const first = await withMoreIcons(LARGE, NO_TILES, slow)
+    expect(imported).toHaveLength(3)
+    expect(first).toMatchObject({ asked: 3, unread: 0, failed: false })
+    expect(first.shapes).toHaveLength(3)
+    const second = await withMoreIcons(LARGE, first, slow)
+    expect(requests[1].names[0]).toBe('icon-3')
+    expect(second).toMatchObject({ asked: 6, unread: 0 })
+    expect(second.shapes).toHaveLength(6)
+  })
+
+  it('a request that brings no answer leaves the tiles as they stand and says so; the next one asks for the same names', async () => {
+    const { roads, requests } = standIns()
+    const first = await withMoreIcons(LARGE, NO_TILES, roads)
+    const failed = await withMoreIcons(LARGE, first, { ...roads, ask: async () => null })
+    expect(failed).toEqual({ ...first, failed: true })
+    const again = await withMoreIcons(LARGE, failed, roads)
+    expect(requests.at(-1)?.names).toEqual(LARGE.icons.slice(ICONS_A_REQUEST, 2 * ICONS_A_REQUEST))
+    expect(again).toMatchObject({ asked: 2 * ICONS_A_REQUEST, failed: false })
+  })
+})
+
+describe('what a pack is called in the list', () => {
+  it('its name, and that it was copied by hand where the server says no more of it', () => {
+    expect(packTitle(pack())).toBe('Hello pack · copied by hand')
+    expect(packTitle(pack({ byHand: false }))).toBe('Hello pack')
+  })
+
+  it('one line of 40 characters at the most, with no mark that turns the text after it', () => {
+    const turned = 'Ic\u202eons\nof a very long name that goes on and on and on and on'
+    const title = packTitle(pack({ name: turned, byHand: false }))
+    expect(title).toBe('Icons of a very long name that goes on a')
+    expect(title).toHaveLength(40)
+  })
+
+  it('a pack with no name left is said to have none', () => {
+    expect(packTitle(pack({ name: ' \u200f ' }))).toBe('Unnamed pack · copied by hand')
+  })
+
+  it('how many icons it has, in words', () => {
+    expect([iconCount(0), iconCount(1), iconCount(2000)]).toEqual(['0 icons', '1 icon', '2,000 icons'])
+  })
+})
+
+describe('what a pack\'s row says after its name', () => {
+  it('how many icons it brings', () => {
+    expect([packBrings(pack()), packBrings(pack({ icons: ['router', 'queue'] }))]).toEqual(['0 icons', '2 icons'])
+  })
+
+  it.each([
+    ['a small file that is not JSON', 'arch3d-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack" }.', 'not read: arch3d-pack.json is not JSON'],
+    ['a small file that is too large', 'arch3d-pack.json is 30,000 bytes; 20,000 is the most the small file may be.', 'not read: arch3d-pack.json is 30,000 bytes'],
+    ['a small file of another format', 'This is not a pack\'s file: "format" must be "arch3d-pack"; it is "other".', 'not read: This is not a pack\'s file'],
+    ['a sentence of one clause', 'arch3d-pack.json cannot be read.', 'not read: arch3d-pack.json cannot be read'],
+    ['a folder that is a link, its name with marks of its own', '"a, b: c." is a link, and a pack is a folder of its own: copy the folder itself into "packs".', 'not read: "a, b: c." is a link'],
+  ])('in one short clause why nothing of it is read: %s', (_, fault, says) => {
+    expect(packBrings(pack({ faults: [fault, 'A second reason.'] }))).toBe(says)
+  })
+
+  it('80 characters of a reason at the most, and one that is cut says so by its last character', () => {
+    expect(packBrings(pack({ faults: ['x'.repeat(300)] }))).toBe(`not read: ${'x'.repeat(79)}…`)
+    expect(packBrings(pack({ faults: ['x'.repeat(80)] }))).toBe(`not read: ${'x'.repeat(80)}`)
+  })
+
+  it.each([
+    ['a kind this app does not take', 'This pack brings "sounds", which this Superglass does not know: it was left. Update Superglass to take it.', 'nothing taken: This pack brings "sounds"'],
+    ['a folder that cannot be listed', 'This folder cannot be listed: give yourself the right to read it.', 'nothing taken: This folder cannot be listed'],
+  ])('in one short clause why it brings nothing, where the server left something of it: %s', (_, left, says) => {
+    expect(packBrings(pack({ left: [left, 'A second sentence.'] }))).toBe(says)
+  })
+
+  it('how many shapes it brings, beside its icons and alone', () => {
+    expect(packBrings(pack({ icons: ['crate', 'lighthouse', 'router'], shapes: ['router', 'crate'] }))).toBe('3 icons, 2 shapes')
+    expect(packBrings(pack({ shapes: ['router'], left: ['"shapes/odd.json" was left: it is not JSON.'] }))).toBe('1 shape')
+    expect(packBrings(pack({ shapes: Array.from({ length: 2000 }, (_, index) => `shape-${index}`) }))).toBe('2,000 shapes')
+  })
+
+  it('how many icons it brings where it brings some, whatever was left of it', () => {
+    expect(packBrings(pack({ icons: ['router'], left: ['1 link was passed over: a pack brings its own files.'] }))).toBe('1 icon')
+  })
+})
+
+describe('what an open pack says of itself, a sentence each', () => {
+  it('nothing where it brings icons and nothing of it was left', () => {
+    expect(packSays(pack({ icons: ['router'] }))).toEqual([])
+  })
+
+  it('that it has no icons, where the server says no reason', () => {
+    expect(packSays(pack())).toEqual(['This pack has no icons.'])
+  })
+
+  it('what the server left of it, whole, in place of that and under its icons', () => {
+    const left = ['This pack brings "sounds", which this Superglass does not know: it was left. Update Superglass to take it.', 'Ignored the unknown property "licence".']
+    expect(packSays(pack({ left }))).toEqual(left)
+    expect(packSays(pack({ icons: ['router'], left }))).toEqual(left)
+  })
+
+  it('where its shapes are found, by the key that adds a shape by its name, before what was left of it', () => {
+    expect(packSays(pack({ shapes: ['router', 'crate'] }))).toEqual(['The 2 shapes of this pack are in the list of commands: press / and type a shape\'s name.'])
+    expect(packSays(pack({ icons: ['router'], shapes: ['router'], left: ['One left.'] }))).toEqual(['The shape of this pack is in the list of commands: press / and type its name.', 'One left.'])
+  })
+
+  it('why nothing of it is read: the first reason, whole', () => {
+    expect(packSays(pack({ faults: ['arch3d-pack.json cannot be read.', 'A second reason.'], left: ['Something left.'] }))).toEqual(['arch3d-pack.json cannot be read.'])
+  })
+})
+
+describe('what the list says of packs', () => {
+  it('nothing under the tiles where every picture asked for is one', () => {
+    expect(tilesSay({ ...NO_TILES, asked: 24 }, false)).toBe('')
+  })
+
+  it('that it is reading, before anything else', () => {
+    expect(tilesSay({ ...NO_TILES, failed: true, unread: 2 }, true)).toBe('Reading the pictures…')
+  })
+
+  it('that the server did not answer', () => {
+    expect(tilesSay({ ...NO_TILES, failed: true }, false)).toBe('The pictures of this pack could not be read: the server did not answer.')
+  })
+
+  it('how many pictures are left out, and why', () => {
+    expect(tilesSay({ ...NO_TILES, asked: 3, unread: 1 }, false)).toBe('1 picture of this pack is left out: no shape could be made of it.')
+    expect(tilesSay({ ...NO_TILES, asked: 24, unread: 5 }, false)).toBe('5 pictures of this pack are left out: no shape could be made of them.')
+  })
+
+  it('where a pack is copied to, while there is none', () => {
+    expect(noPackYet('/home/me/superglass-diagrams/packs')).toBe('No pack of icons here yet. Copy a folder of SVG pictures into /home/me/superglass-diagrams/packs and open this list again: its icons stand here.')
+  })
+
+  it('where packs are read from, while there are some', () => {
+    expect(packsAreReadFrom('/home/me/superglass-diagrams/packs')).toBe('Packs are read from /home/me/superglass-diagrams/packs: copy a folder of SVG pictures there and open this list again.')
+  })
+})
+
+describe("a pack's name that holds nothing a person sees", () => {
+  it('is said as "Unnamed pack"', () => {
+    expect(packNameOf({ id: 'p', name: '\u200b\u2060\ufeff', byHand: true, icons: [], shapes: [], mark: '', left: [], faults: [] })).toBe('Unnamed pack')
+  })
+})

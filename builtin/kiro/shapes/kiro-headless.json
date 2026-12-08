@@ -1,0 +1,10 @@
+{
+  "name": "Kiro headless",
+  "hint": "Kiro CLI run without a person, in a CI/CD pipeline or an automation script",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#4c1d95" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "words": "ci cd pipeline automation",
+  "order": 795
+}

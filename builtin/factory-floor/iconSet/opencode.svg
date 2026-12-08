@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 125 100" data-height="20">
+  <path d="M30 87Q30 84 33 84L99 84Q102 84 102 87L102 96Q102 99 99 99L33 99Q30 99 30 96Z" fill="#c9975f" stroke="#755837" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M38 91.5L94 91.5" fill="none" stroke="#755837" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <path d="M59.5 2.5Q59.5 1 61 1L64 1Q65.5 1 65.5 2.5L65.5 22.5Q65.5 24 64 24L61 24Q59.5 24 59.5 22.5Z" fill="#e3b77c" stroke="#846a48" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M1 49.7Q1 48.2 2.49 48.03L42 43.5L42 42Q42 41 43 41L122 41Q124 41 124 43L124 51Q124 53 122.04 53.38L101.93 57.24Q98 58 95.17 60.83L91.54 64.46Q88 68 91.8 71.25L99.72 78.05Q102 80 102.95 82.85L103.37 84.1Q104 86 102 86L30 86Q28 86 28.63 84.1L29.05 82.85Q30 80 32.28 78.05L40.5 71Q44 68 43 63.5L42.87 62.9Q42 59 38.01 58.67L20.99 57.25Q18 57 15.12 56.15L2.44 52.42Q1 52 1 50.5Z" fill="#6b7690" stroke="#3e4454" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M48 46L118 46" fill="none" stroke="#f5f7fb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+  <path d="M85 37Q85 35.5 86.5 35.5L118.5 35.5Q120 35.5 120 37L120 39.5Q120 41 118.5 41L86.5 41Q85 41 85 39.5Z" fill="#ff9a3d" stroke="#945923" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M85 37Q85 35.5 86.5 35.5L94.5 35.5Q96 35.5 96 37L96 39.5Q96 41 94.5 41L86.5 41Q85 41 85 39.5Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M48.87 25Q49 22.5 51.5 22.5L73.5 22.5Q76 22.5 76.13 25L76.95 40Q77 41 76 41L49 41Q48 41 48.05 40Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+</svg>

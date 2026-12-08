@@ -1,0 +1,26 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "No such family",
+  "about": "A family the catalogue does not have.",
+  "content": {
+    "level": "warning",
+    "shapes": {
+      "family": "Robots"
+    },
+    "reaches": {
+      "concept": [
+        "production",
+        "deploy",
+        "release"
+      ]
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} can write to {to} with no gate before it."
+  }
+}

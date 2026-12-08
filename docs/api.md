@@ -1,0 +1,3554 @@
+# Superglass automation: server, API and operations
+
+Superglass can be driven by a program or an agent: a local server keeps diagrams as files, serves the app, and offers
+a small HTTP API to create, read, change and export diagrams. A person can keep the app open on a diagram and
+watch an agent draw it.
+
+Three thin layers sit on top of the API:
+
+- **[The `superglass` command](cli.md)**: every command, where a command works (server, folder or file), `--json`
+  output and exit codes, and installing the agent skill.
+- **[The MCP server](mcp.md)**: its configuration, its tools, resources and prompts.
+- **The agent skill** (`skills/arch3d/`): what an agent reads to use Superglass; `superglass skill install` copies it to
+  where an agent harness looks for skills ([cli.md](cli.md#the-agent-skill)).
+
+- [Start the server](#start-the-server)
+- [Conventions](#conventions): ids, revisions, errors, who is asking, safety
+- [Endpoints](#endpoints)
+- [Operations](#operations)
+- [Factories and scenarios](#factories-and-scenarios)
+- [The outline](#the-outline)
+- [Exports](#exports)
+- [Extensions](#extensions)
+- [Packs](#packs)
+- [Events](#events)
+- [Live events](#live-events): a way in for an agent or a script on this computer
+- [Speech](#speech)
+- [Linked diagrams](#linked-diagrams)
+- [An agent of the person's own](#an-agent-of-the-persons-own): what the server says of itself, and the skill it hands out
+- [The view](#the-view-what-a-person-is-looking-at-and-changing-it): what a person is looking at, and changing it
+- [Several agents at once](#several-agents-at-once)
+- [The app on a workspace diagram](#the-app-on-a-workspace-diagram)
+- [Worked example](#worked-example-three-layers-then-powerpoint-and-png)
+- [The command line, the MCP server and the agent skill](#the-command-line-the-mcp-server-and-the-agent-skill)
+- [Looking at part of a diagram](#looking-at-part-of-a-diagram)
+- [A shape of parts](#a-shape-of-parts)
+
+---
+
+## Start the server
+
+```bash
+npm run build      # the web app into dist/, the server into dist-server/
+npm run serve      # node dist-server/server.js
+```
+
+`npx superglass serve` (the [command line](cli.md)) starts the same server, and adds `--open` (open the app in the
+browser) and `--background` (start it and return). Type `npx superglass …` in the Superglass folder. Superglass is not
+on npm: in any other folder npx asks the npm registry for whatever package has that name, which is not this app. There,
+write `node /path/to/superglass/cli/bin.js` in the place of `npx superglass` (in a release: its `superglass` launcher).
+
+```
+Superglass is running at http://127.0.0.1:4317
+  API        http://127.0.0.1:4317/api  (docs/api.md)
+  Workspace  /path/to/diagrams
+  Open a diagram at http://127.0.0.1:4317/?doc=<id>
+```
+
+One address serves both: the app for people at `/`, the API for programs under `/api`.
+
+| Option | Environment | Default | |
+| --- | --- | --- | --- |
+| `-p`, `--port <n>` | `ARCH3D_PORT` | `4317` | `0` picks a free port |
+| `--host <address>` | | `127.0.0.1` | only this machine can reach it |
+| `-d`, `--dir <folder>` | `ARCH3D_DIR` | `./diagrams` | the workspace |
+| `--app <folder>` | | `dist/` next to the server | the built web app |
+| `--max-body <MB>` | | `64` | largest request body |
+| `--agent-config <file>` | `ARCH3D_AGENT_CONFIG` | `agent.json` in the workspace | more harnesses for the agent chat ([agent.md](agent.md)) |
+
+Pass options after `--` with npm: `npm run serve -- --port 5000 --dir ~/diagrams`.
+
+**The workspace** is a folder of `<id>.arch3d.json` files, one diagram each: the same files the app saves and
+opens. The file is the truth. You can edit, copy, delete or `git pull` them while the server runs; it notices.
+Files are validated when read and written atomically (a temporary file, then a rename).
+
+---
+
+## Conventions
+
+**Diagram ids.** A diagram's id is its file name without `.arch3d.json`: `checkout` for
+`checkout.arch3d.json`. New ids are made from the name (`"Checkout flow"` becomes `checkout-flow`, then
+`checkout-flow-2`), or you choose one: 1 to 80 characters of `a-z 0-9 - _`. (The document also carries an `id`
+of its own inside the file, such as `d_k3x9q2ab`; the API never asks for it.)
+
+**Revisions.** Every diagram has a revision: a whole number that goes up by one with every change, whoever made
+it (the API, the app, a file edited on disk). Responses carry it as `revision` and in the `ETag` header
+(`"7"`). Send `If-Match: "7"` with a `PUT`, a `POST …/ops` or a `DELETE` to make the change only if the diagram
+is still at that revision; otherwise the answer is `409` with the current one. Without `If-Match` the change
+is simply made. Revisions are counted in memory: after the server restarts they start again at 1.
+
+**Errors** are JSON with a sentence written for whoever made the request:
+
+```json
+{ "error": "There is no diagram called \"nope\" in the workspace." }
+```
+
+| Status | Meaning | Extra fields |
+| --- | --- | --- |
+| 400 | the request, the document or an operation is not acceptable | `opIndex` when an op was refused |
+| 403 | the request came from another machine's name or another website | |
+| 404 | no such diagram or endpoint | |
+| 405 | wrong method (`Allow` header lists the right ones) | |
+| 409 | the revision in `If-Match` is stale, or the id is taken | `revision`: the current one |
+| 413 | the body is over the size limit | |
+| 422 | the file exists but is not a readable Superglass diagram | |
+| 500 | an export failed in the app, or something unexpected | |
+| 503 | the export needs the built web app or headless Chromium, and it is missing | |
+| 504 | the export took too long | |
+
+**Who is asking.** Send `X-Arch3D-Client: <label>` (letters, digits, `. : @ - _` and spaces, 60 at most) to
+have your changes carry your name in the [event stream](#events): `cli`, `mcp`, `my-agent`. Without it the
+label is `api`. The app shows it to the person watching ("Updated from the command line" for `cli`, "Updated by
+an agent" for anything else).
+
+**Safety.** The server is a local tool. It listens on `127.0.0.1`, answers only requests addressed to
+`localhost`, `127.0.0.1` or `[::1]` (so a website cannot reach it by pointing a domain name at your machine),
+and refuses API calls from web pages of other origins. Pages served from localhost may call it (CORS). Nothing
+asks who is calling: anyone who can run programs on the machine can use it.
+
+---
+
+## Endpoints
+
+All bodies are JSON (`Content-Type: application/json` is welcome, not required).
+
+| | | |
+| --- | --- | --- |
+| `GET` | `/api/health` | is it there |
+| `GET` | `/api/catalogue` | shape kinds, concepts, named colours, shape themes, op names (`?theme=` or `?diagram=`: sized for that theme) |
+| `GET` | `/api/diagrams` | list |
+| `POST` | `/api/diagrams` | create: empty, from a document, from ops |
+| `GET` | `/api/diagrams/:id` | the document and its revision |
+| `PUT` | `/api/diagrams/:id` | replace (or create under that id) |
+| `DELETE` | `/api/diagrams/:id` | delete |
+| `GET` | `/api/diagrams/:id/outline` | the diagram as text |
+| `POST` | `/api/diagrams/:id/ops` | apply operations (`?dryRun=1`: try them, change nothing) |
+| `GET` | `/api/diagrams/:id/check` | what is wrong with the picture, in words, and which diagrams were checked; `?diagram=` for one diagram alone |
+| `GET` | `/api/diagrams/:id/factory` | [how the diagram will run](#factories-and-scenarios) as a factory, and what is left to fix, each finding with its fixes |
+| `GET` | `/api/diagrams/:id/scenarios` | its scenarios, the built-in one marked |
+| `POST` | `/api/diagrams/:id/runs` | run a scenario on the server, its lead or its load, with a what-if or without, and read what it came to |
+| `POST` | `/api/diagrams/:id/undo` | take back the last change |
+| `POST` | `/api/diagrams/:id/export` | render to a file |
+| `GET` | `/api/diagrams/:id/ui` | [the view](#the-view-what-a-person-is-looking-at-and-changing-it): what the person who has it open is looking at |
+| `POST` | `/api/diagrams/:id/ui` | change that view: select, show only, focus layers, 2D / 3D, frame, open an inner diagram, say something, show and play a scenario (its part, a what-if, a lens, a piece of work to follow) |
+| `GET` | `/api/diagrams/:id/events` | server-sent events for one diagram |
+| `GET` | `/api/events` | server-sent events for the whole workspace |
+| `POST` | `/api/diagrams/:id/live` | [live events](#live-events): what a system outside the app is doing, passed on to the tabs that have the diagram open; nothing is saved |
+| `GET` | `/api/connect` | [how an agent of the person's own reaches this app](#an-agent-of-the-persons-own): its address, the command, the MCP entry, the diagrams that are open |
+| `GET` | `/api/skill`, `/api/skill/:file` | the files of the agent skill, and one of them as text |
+| | `/api/agent/…` | the agent chat of the app: see [agent.md](agent.md). A turn (`POST /api/agent/chats/:chatId/turns`) names its `harness` by id and, optionally, a `model` and an `effort` by the ids of that harness's own lists (`GET /api/agent/harnesses` gives them as `models` and `efforts`); left out, the harness answers as it is set up, and an id that is not on the list is refused with `400`. A turn about a diagram may also name a `folder`: the whole path of a folder on the server's computer, in which the agent is started and may read files; it is checked before anything is started, only a server that answers this computer alone takes one (`folders: true` in `GET /api/agent/harnesses`), and each refusal is one sentence with a `code` ([agent.md](agent.md), "The folder the agent works in"). A turn is about a diagram of the workspace (`diagram`, its id) or, sent from a tutorial of the app, about that tutorial: `tutorial: { "lines": [ … ] }` in the place of `diagram`, what the app says of the tutorial in hand (at most 60 lines of 240 characters are read; no diagram is read or written; with both, with neither, or with no line that says anything, `400`). `GET /api/agent/harnesses` says `"tutorials": true` where the server takes such a turn: see [In a tutorial](agent.md#in-a-tutorial). What was said in a chat about a diagram is kept in the workspace's folder `.chats`, one file a chat, so that `GET /api/agent/chats` lists the chats, `GET /api/agent/chats/:chatId` reads one also after the server was started again, and `DELETE /api/agent/chats/:chatId` or `DELETE /api/agent/chats` deletes one or all of them: see [The chats that are kept](agent.md#the-chats-that-are-kept). A message may come with pictures: `pictures`, at most 3 data addresses of at most 2 MB each (a PNG, JPEG, WebP or GIF by its first bytes), in the turn's own request; `GET /api/agent/chats/:chatId/pictures?turn=` gives a message's pictures back, and `GET /api/agent/harnesses` says `"pictures": true` where the server takes them: see [What the agent is given of a picture](agent.md#what-the-agent-is-given-of-a-picture) |
+| `POST` | `/api/linked` | [a linked diagram](#linked-diagrams): the server downloads one diagram from an `https` address for the app's own page, after a person said yes there, keeps it in the workspace's `.linked/`, and asks the address whether the file has changed when the page asks for a check |
+| | `/api/voice…` | [speech](#speech): what a person says to the agent, handed over by the app's own page and passed to a Whisper program; nothing sent is kept |
+
+### GET /api/health
+
+```bash
+curl http://127.0.0.1:4317/api/health
+```
+
+```json
+{ "ok": true, "name": "arch3d", "api": 1, "workspace": "/path/to/diagrams", "diagrams": 2, "app": true,
+  "pid": 47601, "built": "2026-11-22T15:26:02.000Z", "appBuilt": "2026-11-22T15:21:40.000Z" }
+```
+
+`pid` is the server's process (`superglass stop` uses it). `built` is when the server's own code was built and
+`appBuilt` when the web app was (null when it is not built): pictures are drawn by the web app and everything
+else by the server, so a web app much older than the server explains a picture that lacks what an SVG shows.
+
+`app` says whether the built web app was found (needed for the app itself and for picture exports).
+`startedBy` is there only when a program started the server for its own use: `"mcp"` for the server an
+[MCP process](mcp.md#which-superglass-server-it-uses) starts when none is running.
+
+### GET /api/catalogue
+
+```bash
+curl http://127.0.0.1:4317/api/catalogue
+```
+
+```json
+{
+  "theme": "tiles",
+  "themes": [{ "id": "tiles", "name": "Icon tiles", "description": "…" }, "…", { "id": "classic", "name": "Classic shapes", "description": "…" }],
+  "kinds": [{ "kind": "roundedBox", "name": "Rounded box", "hint": "A step, service or any generic thing",
+              "size": { "width": 160, "depth": 80, "height": 28 }, "defaultLabel": "Box" }, "…"],
+  "concepts": [{ "id": "ephemeral-agent", "name": "Ephemeral agent", "group": "Agents", "kind": "cloud",
+                 "label": "Ephemeral agent", "hint": "Spins up for one task, then goes away",
+                 "size": { "width": 104, "depth": 110, "height": 14 }, "picture": true, "fill": "#…" }, "…"],
+  "groups": ["Agents", "Agent processes", "People", "Channels", "Triggers", "Workflows", "Harnesses", "Models",
+             "Decisions", "Context", "Extensions", "Tools", "Work and code", "CI/CD", "Tests", "Environments",
+             "Access and safety", "Flow", "Architecture"],
+  "aws": { "categories": ["Artificial Intelligence", "Analytics", "…", "Storage", "General Icons"],
+           "concepts": [{ "id": "aws-simple-storage-service", "name": "AWS Simple Storage Service", "group": "Architecture",
+                          "kind": "box", "label": "AWS S3", "hint": "Object storage: buckets of files of any size",
+                          "size": { "width": 100, "depth": 100, "height": 20 }, "picture": true, "fill": "#7aa116",
+                          "category": "Storage", "short": "S3" }, "…"] },
+  "colors": [{ "id": "blue", "name": "Blue", "color": "#3d6dff" }, "…"],
+  "lineColors": ["…"], "backgrounds": ["…"],
+  "values": { "sides": ["auto", "n", "s", "e", "w", "up", "down"], "routings": ["orthogonal", "straight", "curved"],
+              "dashes": ["solid", "dashed", "dotted"], "arrowHeads": ["none", "arrow", "dot", "bar"],
+              "roles": ["auto", "source", "process", "sink"], "nodeRoutings": ["random", "all", "roundRobin"],
+              "looks": ["iso", "top", "front", "side"], "markForms": ["dot", "diamond", "triangle"] },
+  "ops": ["addLayer", "updateLayer", "…"]
+}
+```
+
+A **kind** is a bare shape (`roundedBox`, `box`, `diamond`, `ellipse`, `hexagon`, `parallelogram`, `cloud`,
+`cylinder`, `pipe`, `person`, `actor`, `note`, `text`, `zone`, `art`, `image`: sixteen). A **concept** is a ready-made shape
+with a colour, a size, a label and data-flow behaviour: about 200 of them in 19 sections (`groups`), for software
+factories (agents, harnesses such as `claude-code` and `kiro-cli`, triggers, models, CI/CD, tests…) and for
+architecture (`service`, `database`, `queue`, `gateway`…). Prefer concepts: they make a diagram read well with no
+styling.
+
+**AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 340 of them in AWS's
+24 categories (`aws.categories`, Artificial Intelligence first: AWS Bedrock, its parts and the model families
+it serves, AgentCore and its parts, Nova, Q, SageMaker AI; then every service of AWS's icon package). Each is a
+concept like the others, with two fields more: `category`, where AWS shelves it, and `short`, what people call it
+("S3"). Its `name` is the service's whole name ("AWS Simple Storage Service"), its `label` what a new shape is labelled
+("AWS S3"): the app says "AWS" where AWS itself writes "Amazon" before a name. Its `group` is the section of the catalogue it runs like in a factory. Their ids begin `aws-`; AWS
+Bedrock, AWS CodePipeline and the SageMaker endpoint are concepts of the catalogue as well and stand in both lists
+under the ids they always had (`bedrock`, `codepipeline`, `sagemaker-endpoint`). `concepts` and `groups` are what
+they were. `aws` is about 110,000 characters of JSON: it is there for a program; a model asks the MCP tool
+[`get_catalogue`](mcp.md#tools) or `superglass catalogue`, which name the set in one line and list it only when
+asked.
+
+An operation takes an AWS concept by its id or by its name (`"concept": "aws-lambda"`, `"concept": "AWS Simple
+Storage Service"`; the name as AWS itself writes it, `"Amazon Simple Storage Service"`, is taken as well), the
+catalogue's concept first where both lists have the name. What people call it is not
+taken, and is answered with the id that is: `"concept": "S3"` is refused with `Did you mean
+"aws-simple-storage-service"?`, and so is an id that was guessed as `aws-` and that word (`"aws-s3"`, `"aws-sqs"`,
+`"amazon-s3"`), with a part left out (`"aws-bedrock-claude"`: `"aws-bedrock-anthropic-claude"`) or with a word too
+many, as Terraform and the ids of Bedrock's model families have it (`"aws_s3_bucket"`:
+`"aws-res-simple-storage-service-bucket" or "aws-simple-storage-service"`, the icon of the part first where AWS
+drew one; `"aws-bedrock-nova-pro"`: `"aws-nova-pro"`;
+`"aws_lambda_function"`: `"aws-res-lambda-lambda-function" or "aws-lambda" or "function"`). Up to three ids
+are named, from both lists: beside an AWS word that was written exactly, the catalogue's own concept that is one
+letter away or holds the word (`"guardrails"`: `"aws-bedrock-guardrails" or "guardrail"`; `"claude"`:
+`"aws-bedrock-anthropic-claude" or "claude-code" or "claude-desktop"`). Nothing is named for an empty text or for
+`"aws"` alone.
+
+An operation also takes a resource type of AWS CloudFormation by AWS's own name of it, written exactly:
+`"concept": "AWS::S3::Bucket"`. The app carries the list of them (1,843 types of 274 services, as AWS's
+documentation named them on the day `src/model/cfnServices.ts` says). The shape is labelled with the service's
+short word and the type's own words ("S3 Bucket"), wears the picture AWS drew for that very resource where there
+is one (`AWS::S3::Bucket` wears the bucket), else its service's picture, and runs as its service runs; a type of a
+service AWS drew no icon for is a plain shape in AWS's dark colour. A type is a concept only by that name: it is
+no row of `aws` or `concepts`. A search written as AWS writes a type's name lists the types it names, forty at
+the most, and says how many more there are (`findCfnTypes`: `"AWS::S3"` answers the types of S3, `"AWS::S3::Buck"`
+those whose name holds it); a search by words lists none. A name the list does not hold is refused with the type
+that was meant (`"AWS::S3::Bukcet"` and `"aws::s3::bucket"`: `Did you mean "AWS::S3::Bucket"?`).
+
+AWS's resource icons, the signs it draws for the parts of its services (a bucket, a role, a table: 417 of them),
+are concepts too and no row of `aws` or `concepts`: an operation takes one by its id or by its name
+(`"concept": "aws-res-simple-storage-service-bucket"`, `"concept": "AWS Simple Storage Service: Bucket"`; the name's
+colon may be left out, and a refusal names the icon whose name the written words say: `"DynamoDB Table"` is answered
+`Did you mean "aws-res-dynamodb-table" or "aws-dynamodb"?`). A part of a service written as people say it
+(`"S3 Bucket"`, `"IAM Role"`, `"aws_iam_role"`, `"s3/bucket"`) is no concept's name and is refused, and the refusal
+names the icon that AWS drew for that very part first, and then the service:
+`Did you mean "aws-res-simple-storage-service-bucket" or "aws-simple-storage-service"?`. It names an icon so only
+where the words name AWS, by a service's short word or its name or by `aws` or `Amazon` in front
+(`"AWS NAT gateway"`), and the other words are the words of the part, each a whole word, in the singular or the
+plural (`"DynamoDB tables"`, `"VPC endpoint"`); `a`, `an`, `the`, `of`, `in`, `to` and `icon` are passed over. Every
+other text is answered as any text is, with no icon put first: a part that AWS did not draw for that service
+(`"KMS key"`, `"S3 bucket policy"`: the service alone), a part without its service and without the vendor's word
+(`"NAT gateway"`, `"load balancer"`), a word of the catalogue behind a small word (`"the agent"`: `agent`), words
+that a concept is called by (`"aws-queue"`: `queue`), one word alone (`"bucket"`) and a word that is no part's
+(`"bucket for s3"`). A
+search by words lists those of which every word names a word of the part, of the id or of the service, its short
+word too (`findAwsResources`: `"s3 bucket"`, `"iam role"`), the nearest first and forty at the most, after every
+other row. The vendor's word, the possessive's mark and the small words that no icon holds (`a`, `an`, `the`, `of`,
+`in`, `to`, `icon`, `icons`) are passed over (`"an iam role"`, `"bucket of s3"`), and a plural names what its
+singular names (`"buckets"`, `"addresses"`, `"policies"`). The nearest is the icon whose name the search is, then
+those whose part it names whole, then those that hold every word of the search as a word of their own.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type: application/json' -d '{
+  "ops": [
+    { "op": "addShape", "concept": "aws-bedrock-agentcore-runtime", "label": "Agent runtime" },
+    { "op": "addShape", "concept": "aws-nova-pro" },
+    { "op": "connect", "from": "Agent runtime", "to": "AWS Nova Pro", "label": "asks" }
+  ]
+}'
+```
+
+**A search** (`findConcepts` of `src/api`, the `--search` of `superglass catalogue`, `search` of `get_catalogue`) looks
+through both lists, and who leads is the rule of the app's library. It has 200 UTF-16 units at the most as it is
+written (`LONGEST_SEARCH`; an emoji counts as two): a longer one is refused unread at each of the three, by
+`findConcepts` with a `RangeError`. A concept of the catalogue that the words
+name (each begins a word of its id, name or label) leads (`bedrock`, `queue`, `claude`). Else an AWS concept leads when the
+words are, whole, its short word, its label, its name or its id, ignoring case and the words "Amazon" and "AWS":
+`s3` lists `aws-simple-storage-service` and then `storage`, `lambda` lists `aws-lambda` and then `function`. Then
+come the concepts of the catalogue that match every word, AWS's that match every word, and those that match some.
+"Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
+and alone they find the concepts of the catalogue that are named so (`aws`: `bedrock`, `aws-context` and
+`codepipeline`, then the two whose hint says it; `amazon`, the word people learned for it, the first three). The set is larger than the catalogue and its names share their words,
+so one of AWS's is found only by a word that begins a word of its id, name, label or short word, or of what it is
+for (words of three letters and more), or that is a word of its category (`storage` lists Storage); the
+everyday words that stand for a concept of the catalogue (`api` for `service`) are the catalogue's own.
+
+**Shape themes.** A document is drawn in one shape theme (`settings.shapeTheme`; the outline names it): the set of
+pictures its concept shapes are drawn with. `tiles` is what new diagrams start with; `notation`, `schematic` and `slate`
+(three sober sets, each with a grammar of its own), `pictograms`, `silhouettes` and `factory-floor` are the other
+picture themes, and `classic` is the plain basic shapes (boxes, clouds, cylinders). A concept a theme has a picture for becomes an artwork shape (kind `art`, its name underneath, its
+footprint following the picture), so **sizes differ between themes**. `size`, `fill` and `picture` in the catalogue
+are those of one theme: the one new diagrams start with, or `GET /api/catalogue?theme=classic`, or the theme of a
+diagram with `GET /api/catalogue?diagram=checkout`. Change a document's theme with
+[`setSettings`](#setsettings) `{ "shapeTheme": … }`.
+
+Not so for a concept that is an AWS service (`bedrock`, `codepipeline`, `sagemaker-endpoint` and every `aws-…`
+concept): it is drawn with AWS's own icon in every shape theme that has pictures, so its shape is 100 by 100 by 20
+in each of them, and its basic shape in `classic`. Its `fill` is kept and paints nothing while the icon is drawn
+(AWS's colours are never repainted; the fill is what Classic shows): an operation that gives such a shape a `fill`
+is taken, and the answer's `warnings` say that it paints nothing (a sentence a shape for the first three of a
+batch, then one line that counts the rest). And it is not turned: AWS's rule for its icons
+is "DON'T: flip or rotate icons". So [`addShape`](#addshape) with a `rotation` other than 0 for such a concept in
+a picture theme, and [`updateShape`](#updateshape) or [`updateWhere`](#updatewhere) with a `rotation` other than 0
+on a shape drawn with AWS's icon, are refused: `AWS's icons are not turned.` (`0` is taken, and straightens one that
+was turned in an older file.) A shape that was turned as a plain shape is upright when a change of shape theme
+makes it an AWS icon, and when an operation does (`updateShape` with such a `concept`, `setSettings` with a
+`shapeTheme`): the answer's `warnings` say so in one sentence a shape (for the first three shapes of a batch, then
+one line that counts the rest).
+
+### GET /api/diagrams
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams
+```
+
+```json
+{ "diagrams": [
+  { "id": "checkout", "name": "Checkout", "file": "checkout.arch3d.json", "revision": 1,
+    "modified": "2026-11-22T13:15:56.110Z", "layers": 3, "shapes": 8, "connectors": 7, "subDiagrams": 0 }
+] }
+```
+
+Sorted by id. `shapes` and `connectors` count the whole document, sub-diagrams included. A file that cannot be
+read as a diagram is listed with an `error` instead of being hidden.
+
+### POST /api/diagrams
+
+Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
+
+- nothing: an empty diagram;
+- `document`: a full Superglass document (what `GET /api/diagrams/:id` returns as `document`, or the contents of a
+  `.arch3d.json` file). It is validated and repaired where possible; repairs are listed in `warnings`. A bare
+  document is accepted as the whole body, too;
+- `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given.
+
+A new diagram starts with one empty layer, "Layer 1" (its id is `l1`). When your ops add layers of their own
+and leave that first layer empty and unrenamed, it is removed, so the diagram has exactly the layers you asked for.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/json' -d '{
+  "name": "Agent flow",
+  "ops": [
+    { "op": "addShape", "concept": "developer", "label": "Dev" },
+    { "op": "addShape", "concept": "orchestrator", "label": "Planner" },
+    { "op": "connect", "from": "Dev", "to": "Planner", "label": "asks" },
+    { "op": "layout" }
+  ]
+}'
+```
+
+`201 Created`, with `Location: /api/diagrams/agent-flow` and `ETag: "1"`:
+
+```json
+{
+  "id": "agent-flow", "name": "Agent flow", "revision": 1, "modified": "2026-11-22T13:13:18.669Z",
+  "warnings": [],
+  "results": [{ "op": "addShape", "id": "n1", "position": { "x": 0, "z": 0 } },
+              { "op": "addShape", "id": "n2", "position": { "x": 280, "z": 20 } },
+              { "op": "connect", "id": "e1" },
+              { "op": "layout", "ids": ["n1", "n2"], "layers": ["l1"] }],
+  "summary": { "name": "Agent flow", "layers": 1, "shapes": 2, "connectors": 1, "views": 0, "subDiagrams": 0,
+               "totalShapes": 2, "totalConnectors": 1 },
+  "url": "http://127.0.0.1:4317/?doc=agent-flow"
+}
+```
+
+`results` is there when ops were given (`position` is where a shape was first put; a later `layout` in the
+same batch moves it). `url` opens the diagram in the app. Errors: `400` (bad id, not a
+document, an op refused: nothing is created), `409` (the `id` is taken).
+
+### GET /api/diagrams/:id
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/agent-flow
+```
+
+```json
+{ "id": "agent-flow", "name": "Agent flow", "revision": 1, "modified": "2026-11-22T13:13:18.669Z",
+  "warnings": [], "document": { "format": "arch3d", "version": 1, "…": "…" } }
+```
+
+`document` is the whole document, with the main diagram at the top level and the diagrams inside shapes under
+`diagrams`. `src/model/types.ts` describes it. You rarely need it: read the [outline](#the-outline), change
+things with [operations](#operations).
+
+### PUT /api/diagrams/:id
+
+Replaces the diagram with the document in the body (the document itself, or `{ "document": … }`).
+
+```bash
+curl -X PUT http://127.0.0.1:4317/api/diagrams/agent-flow \
+  -H 'Content-Type: application/json' -H 'If-Match: "1"' --data @agent-flow.arch3d.json
+```
+
+```json
+{ "id": "agent-flow", "name": "Agent flow", "revision": 2, "modified": "…", "warnings": [], "created": false, "changed": true }
+```
+
+- With a stale `If-Match`: `409` and the current revision, and nothing is written.
+
+  ```json
+  { "error": "\"agent-flow\" has changed since revision 1: it is at revision 3 now. Read it again and reapply your change.", "revision": 3 }
+  ```
+
+- A document identical to what is stored changes nothing: same revision, `"changed": false`, no event. Its
+  `warnings` are still those of the document that was sent, as after every `PUT`: what the reader had to
+  repair in it.
+- When there is no diagram with that id: without `If-Match` it is created (`201`, `"created": true`); with
+  `If-Match` the answer is `404`.
+
+### DELETE /api/diagrams/:id
+
+```bash
+curl -X DELETE http://127.0.0.1:4317/api/diagrams/agent-flow
+```
+
+```json
+{ "id": "agent-flow", "revision": 2, "deleted": true }
+```
+
+The file is removed. `If-Match` is honoured.
+
+### GET /api/diagrams/:id/outline
+
+The diagram as text (`text/plain`), for reading by people and language models: see [The outline](#the-outline).
+The revision is in `ETag` and `X-Arch3D-Revision`. Add `?format=json` for
+`{ "id", "revision", "outline", "summary" }`.
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/checkout/outline
+```
+
+### POST /api/diagrams/:id/ops
+
+Body: `{ "ops": [ … ] }` (a bare list works as well). The batch is applied as a whole, or not at all.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type: application/json' \
+  -H 'X-Arch3D-Client: my-agent' -d '{
+  "ops": [
+    { "op": "addShape", "concept": "rag-db", "label": "Docs" },
+    { "op": "connect", "from": "Planner", "to": "Docs", "label": "searches" }
+  ]
+}'
+```
+
+```json
+{ "id": "agent-flow", "revision": 2, "modified": "…",
+  "results": [{ "op": "addShape", "id": "n3", "position": { "x": 500, "z": 40 } }, { "op": "connect", "id": "e2" }],
+  "warnings": [],
+  "summary": { "name": "Agent flow", "layers": 1, "shapes": 3, "connectors": 2, "views": 0, "subDiagrams": 0, "totalShapes": 3, "totalConnectors": 2 } }
+```
+
+`results` has one entry per op, in order, with the ids that were made (and `say`, one sentence of what it did,
+where an operation has more to tell than an id: `mergeLayers`, `wrapShapes`, `unwrapShape`, `adoptWhatIf`, a
+`saveView` that made a view the start view or took that mark off it, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
+but deserve a second look (a second shape with a label that is already in use, a duplicate connector, a locked
+shape the layout left alone, and after a `layout` everything [the check](#get-apidiagramsidcheck) still finds).
+Where an `addShape` lays its `file` in a drawing that has no room for it (2,000 files, or 16 MB of files kept
+inside the drawing), they say how many files that no shape names any more left the drawing to make room for it:
+their count and nothing else of them; undo brings them back.
+
+With `?dryRun=1` (or `"dryRun": true` in the body) the operations are tried and answered the same way, with
+`"dryRun": true`, and nothing is changed: the revision in the answer is the one the diagram still has, and the
+files that a warning says left the drawing are still in it. A batch
+that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either. When an op cannot be applied the answer is `400`, nothing is changed, and the
+message names the op by its position in the list:
+
+```json
+{ "error": "ops[0] (connect): \"to\" \"Paymnts\" is not the id or the label of a shape in the diagram. Did you mean \"Payments\"? Shapes there: \"Shopper\" (n1), \"Web shop\" (n2), \"API gateway\" (n3), \"Orders\" (n4), \"Payments\" (n5), \"Order events\" (n6), \"Orders DB\" (n7), \"Sessions\" (n8).",
+  "opIndex": 0 }
+```
+
+Operations are applied **for the interface of the tab that last reported for the diagram** (AI factory or
+Basic: `appMode` in [the view](#the-view-what-a-person-is-looking-at-and-changing-it)), and for AI factory when
+no tab has; the one operation that differs is [`connect`](#connect).
+
+### GET /api/diagrams/:id/check
+
+What a person would see at once in the picture and a program cannot see without looking, measured on the routes
+the app itself draws:
+
+```json
+{ "id": "agent-flow", "revision": 7,
+  "findings": [
+    { "kind": "through", "message": "Connector e4 (\"Planner\" (n1) to \"Docs\" (n3)) runs through \"Coder\" (n2). Move a shape, or route it round with \"fromSide\" / \"toSide\" or \"waypoints\".", "shapes": ["n2"], "connectors": ["e4"] }
+  ],
+  "checked": [{ "diagram": null, "shapes": 3, "connectors": 2, "findings": 1 }],
+  "notChecked": [],
+  "text": "1 thing to look at: 1 connector runs through a shape.\n- Connector e4 …\nChecked 1 diagram:\n- main: 3 shapes, 2 connectors: 1 to look at\n" }
+```
+
+**What was checked.** With nothing asked, every diagram: the main one, then each diagram inside a shape.
+`checked` has a row for each (`diagram`: `null` for the main one, else its id, with its `name` and `inside`,
+the label of the shape it is inside; `shapes`, `connectors`, and how many of the `findings` are in it), and the
+text ends with the same: `Checked 3 diagrams:`, then a line each, such as
+`- g2 "Inside Back" (inside "Back"): 4 shapes, 2 connectors: 2 to look at`.
+
+**One diagram alone: `?diagram=`.** `main` (always the main diagram), or a diagram inside a shape by its id
+(`g2`) or its name. The answer then has that diagram's findings, `notChecked` lists the others, and the text ends
+`Not checked: main, g1 "Inside Front". Leave "diagram" out to check them all.` A word that names no diagram is
+refused (400) with every diagram's id and name, and so is a query word that is not `diagram`: a misspelt word
+is never passed over.
+
+| `kind` | |
+| --- | --- |
+| `overlap` | two shapes of one layer overlap, or a shape straddles the edge of a zone |
+| `stacked` | shapes of different layers are on top of each other when the layers are overlaid (the 2D view, SVG, slides) |
+| `through` | a connector runs through a shape it is not attached to (or through the caption under one) |
+| `shared` | two connectors that share no shape run along one line, so they read as one connector |
+| `label` | a connector's label lies on a shape |
+| `empty-zone` | a zone with no shape inside it |
+| `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is still broken. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
+| `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that was tried and straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
+
+A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
+picture can be trusted to show what the diagram says: the text then reads `Nothing to fix: no shapes overlap, no
+connector runs through a shape, along another or round on itself, every label has room on its shape at the size
+the document draws it.`
+
+The check is of the drawing as the document draws it. Not judged: a name on artwork's own face, a caption
+under a shape, a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
+of a wide diagram a name that would be under 11 px is drawn again at 11 px, and where that does not fit on its
+shape it stands beside the shape, wider than it. So each diagram's line of `Checked …` says how many names a
+picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `smallNames`):
+`- g1 "Inside Platform" (inside "Platform"): 43 shapes, 0 connectors: nothing to fix. In a picture of the whole diagram at least 42 names are under 11 px: they are drawn again beside their shapes, wider than them. Take the picture in parts or shorten the names.`
+("At least": the picture's scale is reckoned as a bound, from its size and the export's margin.) The MCP tool
+`screenshot_diagram` says the same under a flat picture of a whole diagram, at that picture's size and with the
+first six names, and under a 3D picture whose names face the camera that they stand on plates above their
+shapes, with the ones of more than one line.
+
+### GET /api/diagrams/:id/factory, GET …/scenarios, POST …/runs
+
+The AI factory side of a diagram: how it will run, its scenarios, and a run worked out on the server. They are
+described, with their answers, under [Factories and scenarios](#factories-and-scenarios).
+
+### POST /api/diagrams/:id/undo
+
+Puts the diagram back as it was before the last change made through the server (operations, a `PUT`, an edit
+saved from the app); again for the one before. The last 50 states are kept, in `.history/<id>/` inside the
+workspace folder. Answers like `ops` does, with `remaining` (how many more steps back are kept), or `400` when
+there is nothing to undo. Undoing is itself not kept: there is no redo. The runs kept in the diagram
+(`keep` of [a run](#post-apidiagramsidruns)) are records of what was seen, not changes: keeping one is not a
+step to undo, and an undo leaves every kept run as it is, also one that was kept after the change it takes back.
+
+### POST /api/diagrams/:id/export
+
+Body: `{ "format": "png", "options": { … } }`. The answer is the file itself, with its content type and a
+`Content-Disposition` that names it after the diagram (and after the scenario, when `options.what` asks for
+the story, the results or a trace of one). See [Exports](#exports). What is exported, and how, is said inside
+`options`: a field beside `format` and `options` (a `"what"` there, say) is refused with `400` and is never left
+unread.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
+  -d '{ "format": "svg" }' -o checkout.svg
+```
+
+---
+
+## Operations
+
+An operation is a JSON object with an `op` name. Operations are what `POST /api/diagrams` and
+`POST …/ops` take, and what `applyOps(doc, ops)` in `src/api` applies.
+
+**Referring to things**
+
+- A **shape** is named by its id (`n4`) or its label (`"API gateway"`). Labels are matched exactly first, then
+  ignoring case and spacing. The reference must fit exactly one shape: when two shapes share a label, or none
+  has it, the op is refused and the message lists what is there.
+- A **layer** is named by its id (`l2`) or its name (`"Services"`). Layer names are unique.
+- A **connector** is named by its id (`e3`), its label, or its two ends: `{ "from": "API", "to": "Orders" }`.
+- **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `l1…` layers, `g1…`
+  sub-diagrams, `v1…` saved views. They come back in `results`. `addLayer`, `addShape`, `connect` and `wrapShapes`
+  also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which later ops in the same batch can
+  use. An id that something of the document has is refused, and so is an id that an earlier op of the SAME batch
+  removed: a batch keeps every id it has met until it has ended (the shapes a `removeShape` names and the
+  connectors that go with them, a `removeConnector`'s connector, a `removeLayer`'s layer with its shapes and
+  their connectors, the shape an `unwrapShape` dissolves, what the diagram inside a removed shape holds). The
+  refusal is the same for both and says the two ways on: `"id" "n4" is already in use in this document. Leave
+  "id" out to get a fresh one. If an earlier operation of this batch removed it, it stays in use until the batch
+  has ended: to change a shape's picture and keep the shape, use updateShape with "artSvg"; to put another thing
+  under the id, send a second batch.` To give a shape a new picture, [`updateShape`](#updateshape) with `artSvg`
+  keeps the shape, its connectors and its places in the scenarios. To put another thing under an old id, remove
+  in one batch and add in the next: whatever still names the old id then points at the new thing (a decision
+  about the removed shape, a movie's camera mark that frames it, and a phase's change of it until the drawing is
+  next read from its file), so leave `id` out for a fresh one where that is not meant. A fresh id (no `id`
+  written) skips a removed id too.
+
+**Working inside a shape's own diagram.** A shape can "explode" into a diagram of its own (a sub-diagram).
+Every op except `setSettings` takes `"diagram": "<sub-diagram id or name>"` and then works inside that
+diagram: its layers, its shapes. Without `diagram` an op works on the main diagram.
+
+**Colours** are `#rgb` / `#rrggbb`, or a name from the catalogue: `white, smoke, slate, ink, red, orange,
+yellow, green, teal, sky, blue, violet, pink` for fills; `ink, white, slate, red, orange, yellow, green, teal,
+blue, violet, pink` for lines, outlines and text. Outline, text and line colours also take `"auto"` (a readable
+ink for the background).
+
+**Coordinates.** A shape's `position` is the centre of its footprint on its layer: `x` runs right, `z` runs
+down the page (the 2D view is the layer seen from above). One unit is about a pixel; a box is 160 × 80.
+`size.width` is along x, `size.depth` along z, `size.height` is how tall the shape stands in 3D. Layers stack at
+least `layerSpacing` apart (240 by default); the layers above a tall shape stand higher, clear of it from a
+`layerSpacing` of 80 (under 80 only in proportion, and at 0 the stack lies flat). The ground layer sits at height 0
+while no layer under it needs more space.
+
+**Strictness.** Unknown fields, wrong types and out-of-range numbers are refused, never guessed at. Locks
+(`locked` shapes and layers) are a rule for the pointer in the app: ops apply to locked things, except that
+`layout` leaves locked shapes where they are.
+
+### addLayer
+
+`name`, `where` (`"above"` default, `"below"`), `relativeTo` (a layer; without it the new layer goes on top of
+the stack, or underneath it), `color`, `visible`, `locked`, `id`. Result: `id`.
+
+```json
+{ "op": "addLayer", "name": "Data", "where": "below" }
+{ "op": "addLayer", "name": "Cache", "where": "above", "relativeTo": "Data" }
+```
+
+### updateLayer
+
+`layer` (required), then any of `name`, `color`, `visible`, `locked`, `index` (new place in the stack, 0 is the
+bottom), `ground: true` (make it the ground layer), `solid` (how solid the layer's sheet is in the 3D view:
+0 is the see-through sheet every layer starts with, 1 a floor that hides what lies under it, anything between a mix;
+the outline says `solid` or `60% solid` of such a layer), `outlineOnly: true` (nothing of the layer's sheet is drawn
+but a striped outer edge and its name tag, the far left of the pane's slider; it takes the place of a number, and
+`false`, or a number in `solid`, brings the sheet back; the outline says `outline only` of such a layer).
+
+```json
+{ "op": "updateLayer", "layer": "Layer 1", "name": "Clients", "color": "teal" }
+```
+
+### removeLayer
+
+`layer`. Its shapes and their connectors go with it (`removedShapes`, `removedConnectors` in the result). The
+last layer of a diagram cannot be removed.
+
+```json
+{ "op": "removeLayer", "layer": "Scratch" }
+```
+
+### mergeLayers
+
+`layers` (required): two or more layers of the diagram, by id or name; `into`: the one of them that stays
+(default: the topmost of them). The shapes of the others move onto it and those layers go: what merging
+layers in the app's Layers pane does. Result: `id` (the layer that stays), `ids` (the shapes that moved), `removedLayers`
+and `say`: `Merged 2 layers into "Layer 1" (l1): 1 shape moved.` Refused, with the layers there are, for fewer
+than two different layers, a layer that is not there, or an `into` that is not one of them.
+
+```json
+{ "op": "mergeLayers", "layers": ["Scratch", "Agents"], "into": "Agents" }
+```
+
+### addShape
+
+Any of: `kind`, `concept` (id or name from the catalogue), `label`, `layer` (default: the ground layer),
+`position` (`{ "x", "z" }`, or `"auto"`, the default: the next free spot), `size` (`width`, `depth`,
+`height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor`, `fontSize`, `bold`, `italic`, `opacity`;
+`markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
+drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
+for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
+says it back as `mark colour #ffffff`; `font`, `"mono"` for the words of a text shape or a note in a monospace
+font, DejaVu Sans Mono, which the app carries: every character is as wide as the next, the spaces inside a line
+are kept and lines start at the left, so a frame of box characters or a block of code keeps its columns; `"none"`
+gives the usual font back; a text shape never shrinks its words, so where a line is wider than the shape a
+warning names the width that holds it; on any other shape the font is not set and a warning says so;
+`get_diagram` says it back as `font mono`; `iconMode`, how the shape's icon is drawn (a tile of the shape theme,
+a maker's picture, a picture of its own), as the command "Icons in one colour" sets it: `"mono"` for one colour,
+its sign in one ink on the shape's own fill, and `"none"` for the icon as it was made; the ink is `markColor`
+where the shape has one, else the ink that reads on its fill, and one of AWS's icons is then painted in its
+`fill`; on a shape that is not drawn as an icon it is not set, an icon mode that such a shape had (from a file)
+is taken off, and a warning says which; `get_diagram` says it back as `icon mono`),
+`lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
+behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
+`random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,
+unless it left a marked shape before, whose mark it keeps: `color`, which a mark always has; `glyph`, an icon on its tile in place of
+its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In Basic the dot takes the
+colour), `locked`, `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`, `id`.
+
+`explanation` is words of your own about the shape: what its card shows when the pointer rests on it, under the
+sentence of its kind, and what the side panel shows under "Explanation". By hand it is "Add an explanation…"
+(right-click the shape). It is a text of 4,000 characters at the most, written as a person types it in that
+dialog: `**strong**`, `*emphasis*`, `` `code` ``, `# ` a heading, `- ` or `1. ` a list, an empty line between
+paragraphs. A table is not drawn: its lines show as they are written. Two things a person can put there and an operation cannot: a link (`[the docs](https://example.com/)`
+is kept as plain words, `the docs (https://example.com/)`, and a warning says so: a link comes when a person
+types its brackets in the dialog) and a picture (the mark of one, `](picture 1)`, is refused: say in plain
+words what the picture shows). A text that is longer, or has no words to show (letters that are not seen alone
+are none), is refused; so are words that would read as a link in the dialog, as they stand or once a person
+takes white space out of them or closes the round bracket: a `]`, at whichever place, before a round bracket
+that begins with an address, whatever white space stands between them or inside it (a letter that is not seen
+and a blank that looks like a space count as white space there). The refusal says the form to write instead,
+`the docs (https://example.com/)`. What is kept is what the drawing's file keeps: where
+its reader leaves something out (a line holds 80 runs of words), a warning says so. What is no text (a number,
+a boolean) is refused. A letter that is not seen (a tag character, a soft hyphen, a word joiner, half of a pair
+with no other half) is read as a space, with a warning. A drawing's file keeps 2,000 explanations: a batch that would leave the drawing with
+more is refused, whole, and so is a batch that writes more than 2,000, at the first one past them.
+[`updateShape`](#updateshape) takes it too: several shapes named in one
+operation share the one explanation, and `null` takes it off; [`connect`](#connect) and
+[`updateConnector`](#updateconnector) take it for a connector. An explanation that holds a link or a picture is a
+person's own, and an operation could not write those back: words for a shape or a connector that shows one are
+refused, with its name (so are words that follow a `null` for it in the same batch), and `null` alone takes it
+off with a warning that says what went. Words in the place of other plain words are written, with a warning that
+says on how many shapes and connectors an explanation was replaced, also where a `null` of the same batch took
+those words off first. [`updateWhere`](#updatewhere) does not. A shape's
+facts and notes (`factory.facts`) show on no card: words a person should read on the shape go here. A fact
+named `notes`, `explanation`, `description` or the like is kept, with a warning that says so where the fact is
+new on the shape or says other words (facts are written whole, and one given back as it is held is not said
+again; in a scenario's change, which is held against no shape's facts, it is said every time); and an unknown field by such a name (`notes`, `summary`, `comment`, …) is refused with the road to this
+one. At the top of `setScenario`, `notes` is answered with the step that takes them.
+
+```json
+{ "op": "updateShape", "shapes": ["Coding agent", "Reviewer"], "explanation": "**Never** merges by itself.\n\n- opens a pull request\n- waits for a person" }
+```
+
+A `concept` is drawn the way the document's shape theme draws it: a picture, or its basic shape (always, in the
+`classic` theme, and for concepts the theme has no picture for). Give `kind` as well to get that basic shape
+whatever the theme.
+
+`artSvg` is a picture of your own, as SVG text in the artwork format: a root `<svg>` with a `viewBox` (its size is
+the shape's footprint) and plain shapes with fills (`path`, `rect`, `circle`, `ellipse`, `polygon`, `polyline`,
+`line`); no scripts, images, text or external references (anything else is dropped, and the warnings say what).
+The document keeps the picture as it was understood, written out plain, not the text that was sent: what was
+dropped is not in the file either.
+The shape becomes kind `art`: the picture is fitted, never stretched, and the name goes underneath. At most
+300 000 characters. `data-height="40"` on the root makes it stand taller; `data-label="face"` writes the name on
+the picture instead of under it. To change the picture later, keeping the shape, its connectors and its steps:
+[`updateShape`](#updateshape) with `artSvg`.
+
+A shape drawn from a picture of your own (`artSvg`, kind `art` with no concept) takes no part in a run until it is
+told to: it starts no work, no work reaches it, and a connector at it is a relation that carries nothing (as with a
+text, a note, an image and a zone). `get_factory` lists it under `Take no part`. To make it carry work give it a
+role, `"factory": { "role": "work" }` (in the app: "Let it take part" in its panel), or a concept, before you
+connect it. A connector drawn at it earlier was made a relation (dotted, no arrowhead, its data flow off) and stays
+one after the role: say `updateConnector` with `"factory": { "role": "hand-off" }` and the look it should have
+(`"style": { "dash": "solid", "arrowEnd": "arrow" }`), or draw it again; until then `get_factory` says "No work
+can get to …" with the fix "Hand work to … from …". For a callout that points, send
+`"style": { "arrowEnd": "arrow" }` with `connect`: the connector is still a relation, dotted, with that arrowhead.
+A shape the theme draws from a concept is what its concept is. A drawing saved while such a picture still worked
+as a step changes with this rule: the picture takes no part until it has a role, its connectors are relations
+until then (one that was there already carries work again as soon as the picture has a role), what only it fed is
+not reached, and a diagram inside it leaves the run with it.
+
+```json
+{ "op": "addShape", "label": "Our gateway", "artSvg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'><rect x='4' y='4' width='112' height='72' rx='8' fill='#3d6dff'/><circle cx='60' cy='40' r='18' fill='#ffffff'/></svg>" }
+```
+
+`in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
+(or at `position`), and the zone grows when the shape does not fit. A zone holds the shapes whose centre is
+inside its outline; that is the whole rule, the same one the app uses when a zone is dragged, and what `layout`
+goes by when it keeps a zone and its shapes together. `updateShape` takes `in` too (`null` moves the shape out).
+Result: `id`, `position`.
+
+```json
+{ "op": "addShape", "concept": "claude-code", "label": "Coding agent", "layer": "Agents" }
+{ "op": "addShape", "kind": "cylinder", "label": "Ledger", "position": { "x": 400, "z": 120 },
+  "size": { "height": 120 }, "style": { "fill": "violet" } }
+```
+
+Leave the placing to `"auto"` and finish the batch with `layout`: that is the easy way to a tidy diagram.
+
+### updateShape
+
+`shape` (or `shapes`: a list, or `"all"`), then any of `label`, `artSvg`, `kind`, `concept`, `position` (`x` and /
+or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
+rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
+away; a shape with no mark needs `color`), `locked`, `explanation` (as in [`addShape`](#addshape): the words
+its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
+`null` takes it out).
+
+Changing what a shape **is** leaves it consistent, the way "Change shape" in the app does:
+
+- `concept` turns the shape into that concept as the document's shape theme draws it. Whatever was still as the
+  old sort made it (the shape or the picture, a dimension, a colour, the default label, the flow behaviour) becomes
+  as the new concept makes it; whatever was changed by hand since is kept. `null` only clears the tag.
+- `kind` turns it into that basic shape (never `art`: a shape becomes a picture through its concept), with the
+  new kind's size and look wherever it still had the old one's, and without the picture it was made of. The
+  concept tag stays, so rules that go by concept still find it.
+- A shape drawn from a picture of its own (`artSvg`, or `art` with no concept) starts from that picture's own size
+  and colours: where it still has them, `kind` and `concept` give it the new sort's, as "Change shape" in the app
+  always did.
+- `artSvg` gives ONE shape that is artwork (kind `art`) a new picture, judged as [`addShape`](#addshape) judges
+  it: the same format and limit, the same refusals and warnings, and the document keeps the picture as it was
+  understood. The shape stays the shape it was: its id, name, place, layer, connectors, its places in the
+  scenarios and what is set for a run (a picture with no concept still takes no part in one). Its size, and the
+  colour of its body, follow the new picture where it still had what the old picture gave it; a size set by hand
+  stays, and `size` in the same operation wins. A shape the theme draws from a concept gets a picture of its own
+  and keeps its concept. A figure built from `parts` becomes a flat picture: its parts go, as a picture goes
+  where `parts` come, and its size stays; a shape that stood by a stored 3D model no longer shows the model,
+  and the model's file stays in the drawing's files, unused. The answer warns of both. Refused: a shape that is
+  not artwork (`"artSvg" changes the picture of a shape that is artwork, and "n4" is a box. For a new picture
+  shape: addShape with "artSvg".`), several shapes at once, and `kind` or `concept` in the same operation: a
+  concept brings its own drawing, which would take the picture's place, so send two operations, `concept` first
+  where the picture is to stay (`"concept": null` names none and passes). `updateWhere` takes no `artSvg`, and
+  `image` is not changed this way.
+
+```json
+{ "op": "updateShape", "shape": "Our gateway", "artSvg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 80'><rect x='4' y='4' width='192' height='72' rx='8' fill='#1fa64a'/></svg>" }
+```
+
+```json
+{ "op": "updateShape", "shape": "Ledger", "label": "General ledger", "style": { "fill": "#1fa64a" }, "lift": 40 }
+{ "op": "updateShape", "shape": "Sessions", "concept": "rag-db" }
+```
+
+### updateWhere
+
+Changes **every shape, or every connector, that matches a rule**, in one step: "make every database teal", "turn
+the ephemeral agents on the Workers layer into always-on agents", "dash every connector that goes into a queue".
+Give `shapes` or `connectors` (one of the two: the rule) and `set` (the change). Every field of a rule must hold;
+a list in a field means any of its values; `{}` matches everything. The result has `matched` (how many) and `ids`
+(which). Matching nothing changes nothing and is a warning, not an error.
+
+A rule for **shapes**:
+
+| field | matches shapes… |
+| --- | --- |
+| `concept` | of this concept, or any of a list: `"database"`, `["queue", "work-queue"]` |
+| `kind` | of this kind: `"cylinder"` |
+| `family` | whose concept is in this section of the catalogue: `"Agents"`, `"Harnesses"`, `"Architecture"`… |
+| `does` | worked by one of these in a run: `"agent"`, `"code"`, `"person"`, `"system"`, or any of a list; never a shape that takes no part in a run |
+| `layer` | on this layer (name or id), or any of a list |
+| `label` | whose whole label is this, case ignored, `*` for any text: `"*DB"`, `"Order*"`, `"*queue*"` |
+| `labelMatches` | whose label matches this regular expression somewhere (case ignored) |
+| `fill` | with this fill colour (a name or `#rrggbb`) |
+| `in` | inside this zone |
+| `connected` | `true`: with at least one connector; `false`: with none |
+| `hasSubDiagram` | `true`: that open a diagram of their own |
+| `locked` | that are locked (or not) |
+| `among` | only among these (ids or labels), such as the person's selection |
+| `not` | that this rule (same form) does **not** match |
+
+`labelMatches` takes the everyday part of a regular expression: letters, `.`, classes such as `[a-z]` and `\d` `\w`
+`\s`, the escapes `\n` and `\t`, groups `( )` and `(?: )` with `|`, the repeats `*` `+` `?` and `{2,5}` (a count of
+100 at the most; a lazy mark after one, as in `*?`, is taken and changes no answer), `^`, `$`, `\b` and `\B`. A look
+ahead or behind, a reference back to a group (`\1`), a named group, a group that sets a flag (`(?i:`; case is
+ignored already) and `\p`, `\u`, `\x`, `\c` are refused, in a sentence that says what a pattern may hold. A label
+is walked once and the work is counted, so no pattern can hold the server: where the patterns of one rule (`label`
+and `labelMatches`, those inside `not` and at a connector's ends with them) would take more than 20 million steps
+over the drawing, the operation is refused whole (`… is too costly for this drawing: write a simpler one`). An
+everyday pattern over 20,000 shapes takes between a hundred thousand steps and four million.
+
+A rule for **connectors**: `label`, `labelMatches` (`""` as a label matches connectors without one), `from`, `to`,
+`touches` (the shape at that end, or at either: one shape by id or label, or a shape rule such as
+`{ "concept": "queue" }`), `routing`, `dash`, `color`, `crossLayer` (`true`: between two layers), `not`.
+
+A rule holds rules (a `not`, the shape rule at a connector's end) three deep and no deeper.
+
+`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked` (what
+[`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
+connectors: `label`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`.
+
+`"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
+the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
+the one named by `diagram`.
+
+```json
+{ "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }
+{ "op": "updateWhere", "shapes": { "family": "Agents", "layer": "Workers", "not": { "concept": "orchestrator" } },
+  "set": { "concept": "always-on-agent" } }
+{ "op": "updateWhere", "connectors": { "to": { "concept": ["queue", "work-queue"] } }, "set": { "style": { "dash": "dashed" } } }
+{ "op": "updateWhere", "shapes": { "connected": false }, "set": { "style": { "opacity": 0.4 } }, "everywhere": true }
+{ "op": "updateWhere", "shapes": { "kind": "art" }, "set": { "style": { "iconMode": "mono" } }, "everywhere": true }
+```
+
+With `?dryRun=1` the answer says what would match without changing anything.
+
+### removeShape
+
+`shape`, or `shapes` (a list). Their connectors go with them. Where a connector of the diagram above went in at
+one of them or came out of it ([`toInside`, `fromInside`](#connect)), that end says nothing afterwards, and the
+operation's `say` counts them: `1 connector no longer says where it goes in.` So too after `removeLayer`, and after
+`linkSubDiagram` takes a shape's diagram away or gives it another.
+
+```json
+{ "op": "removeShape", "shapes": ["Ledger", "n7"] }
+```
+
+### moveToLayer
+
+`shape` or `shapes`, and `layer`. Positions are kept.
+
+```json
+{ "op": "moveToLayer", "shapes": ["Orders DB", "Sessions"], "layer": "Data" }
+```
+
+### connect
+
+`from`, `to` (required), `label`, `labelAlong` (below), `routing` (`orthogonal` default, `straight`, `curved`), `fromSide`, `toSide`
+(`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
+`style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
+(a `bar` is a short line across the end, lying against the shape),
+`opacity`), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
+(below), `id`. The two shapes may be on different layers. Result: `id`.
+
+**What it looks like follows what it is, in AI factory.** A new connector gets the look and the data flow of
+what the rules read it as ([what a connector is](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)):
+a hand-off is drawn as a plain connector, a call thinner (width 1.75), a use dashed with a dot at its end, a relation dotted,
+and no data flow along a use or a relation; with a `factory.role` or without one, and a role is stored only
+when the operation gives it. What the operation says of `style` and `flow` itself wins, field by field. A
+connector drawn earlier that still has exactly the look it was made with, and reads otherwise now that this
+one is there, takes the look of what it is now (agent, reviewer, merge drawn left to right: the first connector
+is thin, as a call, until the second is drawn, and then both look like hand-offs); a style an operation or a
+person gave stays. That holds when the tab that last reported for the diagram is in AI factory, and when no tab has reported (a file, a
+folder, a fresh server). **For a person whose tab is in Basic `connect` draws**: a plain
+connector, the look of a role only when `factory.role` is given, and the data flow left alone. In code:
+`applyOps(doc, ops, { interface: 'basic' })`; left out, `'factory'`.
+
+`fromOffset` and `toOffset` (-1 … 1) say **where along its side** an end attaches, when the side is `n`, `s`, `e`
+or `w`: 0 is the middle; on the north and south sides -1 is the west end and 1 the east end; on the east and west
+sides -1 is the north end and 1 the south end (in the shape's own frame: they turn with it). The router honours
+them exactly; an end without an offset sits in the middle, or in a lane of its own when several connectors share
+the side. An offset without a compass side is refused.
+
+`labelAlong` (0 … 1) says **where the label stands along the line**: 0 is the line's start, 1 its end, a share of
+the line's length, so the label keeps its place when shapes move and the line takes another way. Left out, the
+router places the label. The place is the label's, so it needs a `label` (`"labelAlong" says
+where a connector's label stands along its line, and this connector has no label. Give "label" as well, or leave
+"labelAlong" out.`), and a number out of range is refused (`"labelAlong" must be between 0 and 1, not 1.4.`). It
+is stored to five decimals, as the app stores the place of a label a person dragged, and the result reads it
+back: `{ "op": "connect", "id": "e3", "labelAlong": 0.25 }`. A person drags a label between 8% and 92% of its
+line and not at all where the line is too short on the screen; an operation is not held to the screen and may
+put it anywhere on the line.
+
+Left to itself (`auto` sides, no bend points) an orthogonal or curved connector goes round the shapes of its layer
+and keeps off the line of connectors it has nothing to do with; a `straight` one is a straight line through
+whatever stands on it. On a shape whose name is written under it (every picture shape) a connector leaving by the
+south side starts just below the name.
+
+```json
+{ "op": "connect", "from": "Web shop", "to": "API gateway", "label": "HTTPS" }
+{ "op": "connect", "from": "Orders", "to": "Orders DB", "routing": "curved",
+  "style": { "dash": "dashed", "color": "orange" }, "flow": { "speed": 400 } }
+```
+
+**The same shape as `from` and `to` makes a loop**: a connector from the shape to itself. With no side said it
+stands round a corner of its shape, as one that a person pulls out of a dot of the shape and lets go on the
+shape. The result has `say`: `Connected "Tests" to itself (e7): a loop.` In AI factory a loop that says no
+`factory.role` is a relation, and the sentence goes on: `Nothing travels round it in a run yet: it is a relation
+unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).` `"factory": { "role": "flow" }`
+in the same operation makes it a hand-off from the shape to itself, which a run follows within its bound of
+laps. Another loop on a shape that has one is added with a warning that names the first and the new one. A zone
+named twice is refused: `"from" and "to" are the same zone ("Team" (n4)). An operation makes no loop on a zone.`
+So is a change that makes a zone of a shape that wears a loop, by `"kind": "zone"` or by a `concept` that is
+drawn as a zone, in [`updateShape`](#updateshape) and in [`updateWhere`](#updatewhere): `"kind" "zone" would
+leave a loop on a zone: "Tests" (n3) is connected to itself (e7). An operation makes no loop on a zone. Remove
+the loop first (removeConnector), or leave the shape as it is.` A loop that a person or a file laid on a zone stands, and is changed and removed as any connector. One
+operation still leaves a loop on a zone: [`unwrapShape`](#unwrapshape) of a shape that wears a loop and whose
+diagram inside holds one zone alone.
+
+```json
+{ "op": "connect", "from": "Tests", "to": "Tests", "label": "again" }
+```
+
+**A loop can say its logic**: `logic` is `"while"` (again and again while something holds; what holds is the
+loop's `label`) or `"recursive"` (the shape calls itself), and the loop wears that icon on its line. `connect`
+takes it where `from` and `to` are one shape, [`updateConnector`](#updateconnector) on a loop, where `null`
+takes it off. The result's `say` names it: `Connected "Tests" to itself (e7): a loop that says "while".` The
+outline says it on the loop's line (for a person who works in Basic `-> itself (e7, relation, logic while)`; in
+AI factory, where `"while"` made the loop a hand-off, `-> itself (e7 "failed", on failed, logic while)`), and the
+list of changes says a word that was laid, changed or taken off (`connector e7 now says "while"`).
+
+**In AI factory `"while"` makes a run go round the loop**, by what the app's own choice "Loop: while … is true"
+lays: the loop becomes a hand-off for the first way its shape ends that says no (one that the shape does end
+with, before one with no share; a shape that cannot say no is given `failed` at 10%), its `label` becomes that
+outcome's word where it was empty, and the shape gives up after 3 laps where it had no number of laps. `say`
+goes on with what was laid, and names the shape as a warning does, its label in quotes with its id: `The loop is a
+hand-off now: work comes round again when "Tests" (n3) ends as failed. "Tests" (n3) gives up after 3 laps.` (with
+a new outcome: `…"Merge" (n4) now ends as failed in 10% of its visits, taken from its other way to end, and gives up
+after 3 laps.`, of a shape that has several other ways to end `…taken in proportion from its other ways to end, and
+gives up after 3 laps.`, or, where none of its other ways to end had a share, `…in 10% of its visits, the rest
+given in equal parts to its other ways to end, which had no share, and gives up after 3 laps.` (of one such way:
+`…the rest given to its other way to end, which had no share, and gives up after 3 laps.`), or, where one of them
+was too small to show and holds one unit of the grid now, `…taken in proportion from its other ways to end; a way
+to end that was too small to show now has 1%. "Merge" (n4) gives up after 3 laps.`; with a number of its own:
+`…"Tests" (n3) keeps its limit of 5 laps.`; beside another
+hand-off of the shape for the same outcome: `…when "Tests" (n3) ends as failed, beside 1 other way for failed.`;
+where no visit of the shape ends as that outcome, so that no work comes round yet: `…when "Tests" (n3) ends as
+failed, and "Tests" (n3) never ends that way now.`; where the loop stored a `"When"` or a `share` that `"while"`
+does not keep: `…ends as failed; its "When" (passed) and its share are taken off.`). A hand-off that already asks
+for a way that says no, and a number of laps, are kept; where both stand the word alone is laid: `The loop is a
+hand-off already: work comes round when "Tests" (n3) ends as failed. "Tests" (n3) keeps its limit of 5 laps. Only
+its word and its icon are laid.` **What was set by hand stays**: on a loop that is a call
+or a use, or a hand-off with an outcome that says yes, a `share` or a kind of work, `"while"` lays the word, and
+the laps where the shape had none, and `say` tells it (`The loop keeps what was made of it by hand: it is still a
+hand-off for work that ends as passed. Only its word and its icon are laid, and "Tests" (n3) gives up after 3
+laps: a run takes the loop as before, within that limit.`). Where nothing is laid for a run, `say` tells why (`The
+loop wears its icon. No run goes round it: "Tests" (n3) takes no part in a run.`, or `…"Tests" (n3) cannot end in
+a way that says no, and already ends in 8 ways.`). `null` or `"recursive"` on a loop that said `"while"` takes
+off only a hand-off that is to the letter what `"while"` lays (its `factory` is the role and the outcome
+`"while"` asks for, nothing more):
+`The loop is a relation again: its hand-off and its "When" (failed) are taken off. "Tests" (n3) keeps its 3 laps,
+and still ends as failed in 50% of its visits.` (of a share that is finer than the grid: `…in less than 1% of its
+visits.`, or `0.1%` where the shape's shares are in tenths of a point; such a shape's share is said in tenths:
+`…in 0.4% of its visits.`).
+Any other hand-off stays whole, also one that `"while"` laid
+where its shape no longer ends that way: `The loop keeps its hand-off, which is not what "While" lays: work still
+comes round when "Tests" (n3) ends as rejected. Only its word and its icon are taken off. "Tests" (n3) keeps its
+3 laps.` (where no visit of the shape ends so: `…: it still asks for failed, and "Merge" (n4) never ends that way
+now.`; the laps are said where the shape has a number.)
+`"recursive"` runs nothing: it is a word and an icon. For a person who works in Basic the word alone is laid.
+
+```json
+{ "op": "connect", "from": "Tests", "to": "Tests", "logic": "while", "label": "the tests fail" }
+```
+
+Refused, each with the whole batch: `logic` on a connector between two shapes (`"logic" cannot be said here:
+"from" and "to" are two shapes ("Tests" (n3) and "Merge" (n4)). A connector says its logic only on a loop, a
+connector from a shape to itself. Name one shape as both, or leave "logic" out.`), also where the same
+`updateConnector` moves an end of the loop to another shape; a word that is neither of the two (`"logic" must be
+one of "while", "recursive", not "whlie". Did you mean "while"?`); a value that is no text. `logic` is no field
+of [`updateWhere`](#updatewhere), of `factory`, of `style` or of `flow`. An end of a loop that
+`updateConnector` moves to another shape takes the loop's word with it, and a warning says so: `e7 no longer
+says "while": it joins two shapes now ("Tests" (n3) and "Merge" (n4)), and only a loop says its logic.` A
+document that is sent whole keeps the word on a loop and drops it from any other connector, with a line in what
+the reader reports.
+
+`fromInside` and `toInside` say **which shape inside** the connector comes out of and goes in at, where `from` or
+`to` is a shape with a diagram inside: the id or the label of a shape of that diagram. A connector into a shape
+with a diagram inside goes in where the app chooses unless it says `toInside`; one out of it leaves when the
+inside is done unless it says `fromInside`, and a call or a use out of it is made or taken inside only when it
+says so. A way out names one shape, so work that ends at another shape inside needs a connector that says
+nothing, or one of its own. The result then has `say`:
+`Connected "Source control" to "CI pipeline" (e1); it goes in at "PR event".` Refused, saying what is there: a shape
+with no diagram inside (`"Unit tests" has no diagram inside, so "toInside" names nothing. Open one with createSubDiagram, or leave "toInside" out.`), a name that is not
+inside (`No shape "Lnt" inside "CI pipeline". Inside it: "PR event", "Lint", "Build" and 6 more.`), a label that two
+shapes inside share, and a zone, a text, a note or a picture. A shape inside that takes no part in a run is
+written all the same, and the sentence says what a run will do: `…it goes in at "Console", which takes no part in a
+run: a run goes in where the app chooses.` On the example "AI software factory":
+
+```json
+{ "op": "connect", "from": "Source control", "to": "CI pipeline", "toInside": "PR event" }
+```
+
+### updateConnector
+
+`connector` (required), then any of `label`, `labelAlong`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
+lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
+(the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `logic` (what a loop says, as in
+[`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
+(swap the ends), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
+the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
+points drawn for the old route. An end may be brought onto the shape at the other end, or both ends onto one
+shape: the connector is a loop then, as in [`connect`](#connect), and `say` tells it
+(`Updated e1 ("Planner" to itself): a loop.`); both ends on one zone are refused. `fromInside` and `toInside` are as in [`connect`](#connect), and `null` takes one
+off (`…it now goes in where the app chooses.`). An end that is re-attached says what the same operation gives,
+looked for in the diagram inside its new shape, and else nothing; `reverse` swaps the ends whole, so a way in
+becomes a way out. The two fields are not among those [`updateWhere`](#updatewhere) sets. A connector that is
+turned stands on the line it stood on; for a person who works in AI factory the connectors that are another kind
+since the turn take that kind's look, nothing set for a run is written, and `say` tells what the turn did to a
+run, as the app's message does (`…It is now a hand-off: it was a call. 2 stories have steps that cannot happen
+now.`). A `label` that is
+emptied (`""`, or spaces alone) forgets where a person dragged it along the line, as in the app: a label set later stands where
+the router puts it.
+`labelAlong` is as in [`connect`](#connect): a number puts the label there, `null` gives its place back to the
+router, as a person's drag back does, and left out the label stays where it is. `reverse` keeps a label that was
+put along the line where it stands, and gives a label that the router placed a place of its own only where the
+turn would move it (to the other of two equally long legs): it stands where it stood. The result has `labelAlong` where the operation put the label somewhere or
+turned it round with the connector: the place as it is stored, measured from the connector's new start after a
+`reverse` (`0.25` reads back as `0.75`). It is said of one connector: [`updateWhere`](#updatewhere) does not set it.
+
+```json
+{ "op": "updateConnector", "connector": { "from": "Orders", "to": "Orders DB" }, "label": "SQL", "reverse": true }
+{ "op": "updateConnector", "connector": "e4", "to": "Billing DB" }
+{ "op": "updateConnector", "connector": "e4", "fromSide": "e", "fromOffset": 0.5, "toSide": "n", "toOffset": 0 }
+```
+
+On the example "AI software factory" (the first answers `Updated e_ci_pipeline_to_coding_agent ("CI pipeline" to
+"Coding agent"); it now comes out of "Failed build".`; the second has no `say` there: `null` on an end that says no
+shape changes nothing):
+
+```json
+{ "op": "updateConnector", "connector": { "from": "CI pipeline", "to": "Coding agent" }, "fromInside": "Failed build" }
+{ "op": "updateConnector", "connector": { "from": "Source control", "to": "CI pipeline" }, "toInside": null }
+```
+
+### removeConnector
+
+```json
+{ "op": "removeConnector", "connector": "e4" }
+```
+
+### setSettings
+
+Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
+`black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
+`gridSize` (1 to 200), `snapToGrid`, `labelMode` (`flat`, `billboard`), `shapeTheme`, `dimLevel` (`"auto"`, or
+0.1 to 0.9), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+
+`dimLevel` says how far the rest of the drawing steps back while a step of a scenario is lit (in Story, at a
+finding in Build, in a picture made with `scenario` and `beat`): `"auto"`, the default, reckons it from the
+background so that the names of what stepped back can still be read (about 0.47 on a near-black background,
+0.67 on paper); a number from 0.1 (the rest nearly gone: the lit step stands out most) to 0.9 (the rest almost as
+drawn) is the drawing's own word and travels with the file. 0.25 is what every drawing had before. In the app it
+is the row "While a step is lit" of the Design tab ("Look of the diagram"), and the commands "Step the rest back
+automatically while a step is lit", "Step the rest back further while a step is lit" and "Step the rest back less
+while a step is lit".
+
+`shapeTheme` (`tiles`, `notation`, `schematic`, `slate`, `pictograms`, `silhouettes`, `factory-floor`, `classic`) switches the pictures the whole
+document is drawn with, exactly as the app's own theme switch does: every shape made from a concept, in every
+diagram of the document, is restyled (kind, picture, default size and colours; what was changed by hand is kept,
+and sizes keep the factor they were scaled by); positions, labels, connectors and layers stay. Shapes added
+afterwards are drawn in the new theme. Run `layout` or `check` afterwards when sizes changed a lot.
+
+```json
+{ "op": "setSettings", "background": "paper", "layerSpacing": 320, "sim": { "speed": 1.5 } }
+{ "op": "setSettings", "shapeTheme": "classic" }
+```
+
+### rename
+
+`name`. Renames the document, or the sub-diagram named by `diagram`. (The workspace id does not change.)
+
+```json
+{ "op": "rename", "name": "Checkout, as built" }
+```
+
+### createSubDiagram
+
+`shape` (required), `name`. Gives the shape an empty diagram of its own and returns its id (`created: true`).
+When the shape already has one, returns that id (`created: false`). Then build inside it with `diagram`.
+
+```json
+{ "op": "createSubDiagram", "shape": "Orders", "name": "Inside Orders" }
+{ "op": "addShape", "diagram": "g1", "concept": "function", "label": "Validate" }
+```
+
+### linkSubDiagram
+
+`shape` or `shapes`, and `to`: a sub-diagram (several shapes may share one), or `null` to unlink. A
+sub-diagram that no shape points at any more is removed at the end of the batch (and a warning says so).
+
+```json
+{ "op": "linkSubDiagram", "shapes": ["Payments", "Shipping"], "to": "g1" }
+```
+
+### wrapShapes
+
+Wraps `shapes` (two or more of the diagram, by id or label) in one new shape, as the app's "Wrap the selection in
+a new shape" does. The new shape is a `concept` of the catalogue or a basic `kind` (default: a rounded box), with
+`label` as its text and, optionally, `id`; it stands where the shapes stood, on `layer` (one of the layers they
+stand on; default: the one that holds most of them). The shapes and the connectors between them become the
+diagram inside it under the ids they have, each shape on a copy of its own layer; the connectors to other shapes
+end at the new shape, each saying the shape it led to (`toInside` on one that arrives, `fromInside` on one that
+leaves: see [`connect`](#connect)), so that a run goes on as it went; and what the scenarios say of the shapes
+follows them inside. The result has `id` (the new
+shape), `ids` (the shapes inside it) and `say`. Refused, saying what is there, with fewer than two different
+shapes of the diagram, a `layer` none of them stands on, or a concept the catalogue does not have.
+
+```json
+{ "op": "wrapShapes", "shapes": ["Lint", "Unit tests"], "concept": "ci-pipeline", "label": "CI pipeline" }
+```
+
+### unwrapShape
+
+`shape` (required): a shape with a diagram inside that no other shape opens. The reverse of `wrapShapes`, as the
+app's "Unwrap this shape" does it: the shapes and connectors of the diagram inside come back onto the diagram the
+shape stands on, under the ids they have (one that is taken there gets a new one), each onto the layer of its
+layer's name (a layer the diagram does not have is added above the shape's); every connector that ended at the
+shape ends at the shape inside it said (`toInside`, `fromInside`), and one that said none ends at the shape the
+app let work in at, or starts at the last shape inside (a hand-off that waits for an outcome starts at the shape
+inside where work ends that way, so a run goes on as it went); the scenarios follow; the shape and its diagram
+go. The result has `ids` (the shapes that came out) and `say`:
+`Unwrapped “Step” (n1): 3 shapes are back on “Agent platform 2027”.`, with one sentence more where connectors
+said no shape inside (`3 connectors that said no shape inside now end at "PR event" and start at "Ready for review" and "Failed build".`, the example below)
+and "…are on “…”, beside where it stood." where the shapes had to be put beside the place they had; then
+`The 2 saved views of the diagram inside went with it, its start view among them.` where that diagram had saved
+views (they go with it; the start view is named only where one was marked). Last, as in
+the app's toast, `1 story has steps that cannot happen now.` where the Unwrap left a scenario's story with more
+steps that cannot happen than it had (a story that went through the shape in one step has none for what came
+out: the example below); it is said for a tab in AI factory and when no tab has reported, never for one in
+Basic. Refused, with
+one sentence and nothing changed: a shape with no diagram inside, or an empty one; a diagram other shapes open
+too; a locked shape or layer; a shape that opens the diagram it stands in; more shapes than a diagram holds.
+On the example "AI software factory":
+
+```json
+{ "op": "unwrapShape", "shape": "CI pipeline" }
+```
+
+### saveView
+
+Saves a camera position under a `name`, to come back to in the app or to [export](#exports) from. Either a
+ready-made `look` at the whole diagram (`iso` default, `top`, `front`, `side`), or an explicit `position` and
+`target`, each `[x, y, z]` with y up; `projection` (`perspective`, `orthographic`), `zoom`. A view with the
+same name is replaced.
+
+`"start": true` makes it the **start view**, the view the drawing opens with from now on (what "Set this view as
+the start view" does in the app). A diagram has one start view at the most, so the mark comes off every other
+saved view, and the result says it in `say`: `"Overview" (v1) is the start view.` `"start": false` takes the mark
+off this view (`… is no longer the start view.`; a view that is not the start view is left as it is). With
+`start` and nothing of the camera (`look`, `position`, `target`, `projection`, `zoom`) a view that is there keeps
+its camera, so a view someone placed in the app can be marked by its name; a name that is new makes the view,
+with the `iso` look. The drawing then opens in 3D through that camera; it opens in the flat 2D view where the
+camera looks straight down through an orthographic lens (`position` right above `target`, `"projection":
+"orthographic"`), at that place and `zoom`. A start view is honoured whenever the drawing is opened: a tab that
+is reloaded comes back as it was left, on a page whose address names a view mode (`?mode=`) the drawing's own
+start view is not honoured, and an export is taken in the view and from the camera it was asked for. A start
+view from which the stage would show nothing of the drawing (none of its shapes, or all of them together less
+than 16 pixels long) is passed over: the drawing opens whole in sight, as it does without a start view.
+
+With `diagram` (a diagram inside a shape) the mark is that diagram's own: each diagram has one start view at the
+most, and the drawing still opens with the main diagram's. A person who goes inside the shape by their own press
+(Cmd or Ctrl with a double click, the chip in its corner, the command, the row of its card) is then shown its
+diagram from that
+view, flat or in 3D as the view was saved, and `say` names the diagram: `"Close" (v3) is the start view of
+sub-diagram "Inside the API" (g1): going inside shows it from there.` A start view from which the stage would
+show none of that diagram's shapes, or all of them together less than 16 pixels long (a camera millions of units
+away, a zoom that leaves a speck), is passed over at the press: the diagram is shown whole, as it is without a
+start view, and the saved view stays as it was written. The operation answers "going inside shows it from
+there" of every start view all the same: that is so unless nothing of the diagram would be in sight from it: then
+the diagram is framed whole. Where the start view turned the stage flat or into 3D,
+going back up puts the diagram above back as the person left it, in its mode and at its camera, unless somebody
+turned the mode inside meanwhile or another drawing had the stage in between. Whatever only passes through enters
+with the whole diagram in frame or as it was left: a shape gone to, a run that follows work inside, a
+film, Back and Forward, and an agent's own way in (the action `openDiagram`, and a list of actions sent with a
+`diagram`).
+
+```json
+{ "op": "saveView", "name": "Overview", "look": "iso" }
+{ "op": "saveView", "name": "Close on data", "position": [400, 300, 900], "target": [400, -240, 0] }
+{ "op": "saveView", "name": "Overview", "start": true }
+{ "op": "saveView", "name": "Floor plan", "position": [400, 2000, 0], "target": [400, 0, 0], "projection": "orthographic", "zoom": 1.5, "start": true }
+```
+
+### removeView
+
+```json
+{ "op": "removeView", "view": "Overview" }
+```
+
+### layout
+
+Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a flow on the grid, left to right
+(`direction: "down"` for top to bottom), with no overlaps. `spacing`: `rank` between steps of the flow (120),
+`node` between neighbours (60).
+
+- Shapes are ranked by what feeds them (a connector always points forward, loops aside), ordered to keep
+  connectors from crossing, and placed on the grid.
+- Parts that are not connected to each other are set out separately; loose shapes go in rows.
+- When every layer is arranged, each layer gets a band of its own down the page, the top layer first, so
+  nothing covers anything else in the 2D view (which lays the layers over each other) and in 3D the layers step
+  down towards the viewer. A shape lines up with its partners on the other layers: a database sits straight
+  below the service that uses it. (With `direction: "down"` the bands sit side by side instead.)
+- Several shapes of one layer that are tied to the same place (four triggers that feed one orchestrator on the
+  layer below) stand side by side along their band, around that place, never stacked across it.
+- When one layer is arranged, the others stay as they are: besides lining up with its partners, the layer moves
+  clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
+- A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
+  them, the whole placed like any shape. Locked shapes are left where they are.
+- Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a loop
+  of such a shape too gives up its sides and its bend points, which the app's own arrangement carries), and
+  those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into
+  a shape along the very line on which another connector leaves it (the two would read as one arrow with a head
+  at each end) are tried on the other sides and given the cleanest ones (`rerouted`). A straight connector is
+  never moved for that; the one that comes round the corner is. This is a preference, not a promise.
+  Connectors are settled one after another, so in a dense diagram one that is settled later can still come to
+  meet one that was settled before it, and a connector that changes sides to get out of another's way can
+  cross a connector it did not cross before: fewer two-headed arrows at the price of a few more crossings.
+  Nor does the layout route around everything: a shape that is still crossed and a line that is still shared
+  with an unrelated connector are in `warnings`, one sentence each, and counted in `findings`; a head-to-tail
+  meeting that is left is not reported (the check lets connectors of one shape share a line).
+- **A diagram in which [the check](#get-apidiagramsidcheck) finds nothing wrong is left as it is** (`kept: true`,
+  with a warning that says so), so an arrangement made by hand is not thrown away by a layout that has nothing
+  to fix. A connector that loops over itself is not counted here, nor among what a layout leaves to fix: arranging
+  does not straighten it, and where one stands a warning says so and names the check. (A label is reported only
+  where the app cannot fit it, so a drawing whose only findings were labels the app does fit is left as it is,
+  where it was arranged before.) `"force": true` arranges it anyway. A **first draft** is always arranged: a diagram that holds shapes
+  the same batch put in the next free spot (no `position`) was never arranged by anyone. A draft built over
+  several requests (shapes in one, connectors in the next, then `layout`) needs `"force": true`, since the
+  router keeps its connectors clear enough for the check to pass. Every layout can be undone, and tried first
+  with `dryRun`.
+- A chain of more than seven steps with little branching is folded into rows that run back and forth, each row
+  starting under the end of the one before. A zone with nothing in it is set past the far end of its layer.
+- The same diagram always gives the same result, and laying out twice changes nothing more.
+
+Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `kept`.
+
+```json
+{ "op": "layout" }
+{ "op": "layout", "layer": "Services", "direction": "down", "spacing": { "rank": 80 } }
+```
+
+### Run properties: `factory` on addShape, updateShape, connect, updateConnector and updateWhere
+
+What a shape does when the diagram runs as a factory, and what a connector is, are their `factory` fields
+(see [Factories and scenarios](#factories-and-scenarios) for what they mean). A shape made from a concept
+already has sensible numbers: set only what differs.
+
+On a shape (`addShape`, `updateShape`, and `set` of `updateWhere`), any of:
+
+| field | |
+| --- | --- |
+| `role` | `source` (work starts here), `work`, `wait` (a waiting place: a queue, an inbox), `none` (takes no part) |
+| `by` | who does the work: `agent`, `code`, `person`, `system` |
+| `workers` | how many pieces of work it handles at once, 0 to 100,000; 0 is no limit |
+| `takes`, `varies` | the typical time of one visit in seconds (up to 366 days), and how much it varies, 0 to 1 |
+| `hours` | `always`; `office`: only in the document's office hours; `closed`: it does no work and what arrives waits (a fault, a person who is away or a kill switch, usually as a scenario's change with `from` and `until`). `"never"`, the older word, is read as `closed` |
+| `holds`, `patience` | most work that may wait here (one more is turned away), and the longest a piece waits, in seconds; 0 is no limit |
+| `gathers`, `joins` | gathers this many and passes them on as one; waits for every part of a split |
+| `outcomes` | how a visit can end, with the share of each: `{ "passed": 0.9, "failed": 0.1 }`. Up to 8; a name is 1 to 24 letters, digits or spaces. The first is the main one. The standard names are written as one word, as below; any other name is an outcome of your own |
+| `sends` | when several connectors lead on: `one` of them takes the work, or `all` get a copy |
+| `laps` | times the same work may come here before it leaves as given up, up to 1,000; 0 is no limit |
+| `makes` | the kind of work that leaves here (a kind id, or `""`) |
+| `every` | a source: seconds between two arrivals |
+| `cost`, `costPerHour`, `tokens` | dollars a visit, dollars an hour of work, tokens a visit |
+| `fails`, `resumes` | the share of visits that crash, and whether the work then carries on or starts again |
+| `flaws` | the share of visits that leave the work flawed with nobody knowing, 0 to 1. Flawed work that ends as done has "escaped" |
+| `catches` | the chance that flawed work is caught here, 0 to 1: what a review, a test or a gate is worth |
+| `budget` | most money the zone it stands in may spend in a run |
+| `facts` | what is said about it and not simulated: `{ "model": "…", "owner": "…" }`. Up to 24; a name is any one line of up to 40 characters (`"owner"`, `"on call"`), what it says up to 200 characters. One name means something: `"intended.<code>": "yes"` marks the finding of that code at this shape as intended, and it leaves the list of what is to fix ([GET …/factory](#get-apidiagramsidfactory)); no other value is accepted for it |
+
+On a connector (`connect`, `updateConnector`, and `set` of `updateWhere`): `role` (`flow`: a hand-off, the
+work travels on; `call`: a request and its answer, the work stays where it is; `uses`: the shape at the start
+holds a unit of the shape at the end while it works; `link`: a relation, nothing travels; the words
+`hand-off` and `relation` are accepted too), `carries` (a kind of work), `on` (the outcome that sends work
+this way, by its name: `"failed"`, `"gaveUp"`), `share` (two things: on a call the share of visits that make it, 0 to 1; on a hand-off
+its weight among the hand-offs that take the same outcome, 0 to 100, so 1 and 3 send a quarter of the work one
+way and three quarters the other), `times` (a call: how many times one visit makes it, up to 1,000), `only` (a
+hand-off: taken only by work of this kind, a kind id; `""` for any) and `parks` (a call: the caller lets go of
+its worker while it waits). Without a `role` a connector is what its ends make it: into a model, a tool or a
+store it is a call, to a computer it is uses, to or from a zone or a note it is a relation, otherwise a
+hand-off.
+
+**The standard outcomes** are written by these names in `outcomes` and `on`, and in a finding's `outcome`;
+the texts say them in words. Good: `done`, `passed`, `approved`, `kept`, `allowed`. A warning: `changed` (the
+texts say "sent back with changes"), `objected`, `mixed`. Plain: `dropped`, `skipped`. Bad, which a plain
+hand-off never carries on: `failed`, `rejected`, `denied`, four that a visit can end with whatever its
+`outcomes` say: `timedOut` ("timed out": the `patience` ran out), `gaveUp` ("gave up": the `laps` were used
+up), `turnedAway` ("turned away": the shape `holds` no more) and `overBudget` ("over budget": the zone's
+`budget` is spent), and `crashed` (a try that `fails` cut short; the visit then starts again or carries on).
+A name is taken as it is written: `"on": "gave up"` waits for an outcome of your own called "gave up", which
+no shape gives, and comes back as a finding (`outcomeNeverGiven`); the standard one is `"gaveUp"`.
+
+- A field given is merged into what is stored; `outcomes` and `facts` replace the whole map.
+- **`null` for a field puts it back to its default** (the concept's, for a shape); `"factory": null` on
+  `updateShape`, `updateConnector` and `updateWhere` does so for all of them.
+- [`connect`](#connect) gives a new connector the look of what it is (a call is thinner, uses is dashed with
+  a dot at its end, a relation dotted), with a `factory.role` or by what the rules read; a `style` in the same
+  operation wins. `updateConnector` never changes the look.
+- A value out of range, a kind that is not there or an unknown field is refused, naming the field:
+  `ops[0] (updateConnector): "factory.share" must be between 0 and 100, not 300. On a call it is the share of visits that make the call, 0 to 1 (0.25: one visit in four). On a hand-off it is its weight among the hand-offs that take the same outcome, 0 to 100 (1 and 3: a quarter of the work goes one way, three quarters the other).`
+
+```json
+{ "op": "updateShape", "shape": "Reviewer", "factory": { "workers": 2, "takes": 1800, "outcomes": { "approved": 0.8, "changed": 0.2 }, "facts": { "team": "Platform" } } }
+{ "op": "updateShape", "shape": "Coding agent", "factory": { "workers": null } }
+{ "op": "updateConnector", "connector": "red", "factory": { "on": "failed" } }
+{ "op": "updateWhere", "shapes": { "family": "CI/CD" }, "set": { "factory": { "workers": 8 } } }
+```
+
+### setScenario
+
+Makes a scenario when the document has none with that id or name, else replaces the fields given (a list
+given replaces the whole list). Naming the built-in scenario (`"A working day"`, or its id `builtin:day`)
+copies it into the document first, under the same name; from then on its name and its id mean that copy
+here, so setting it again changes the copy. The id `builtin:one`, of a built-in scenario there was before, is
+read as `builtin:day` wherever a scenario is named. Result: `id` (`s1`, `s2`…) and `created`, and with
+`addStep`, `setStep`, `removeSteps` or `removeWhatIf` also `say`: what was done (below).
+
+| field | |
+| --- | --- |
+| `scenario` | required: its id or its name |
+| `name`, `about` | a new name (names are unique), and one or two sentences about it |
+| `load` | `one` (default): only what `starts` sends travels. `stream`: the sources also send work for as long as the run lasts |
+| `starts` | work sent on purpose: a shape, or `{ "at": shape, "when": seconds, "count": n, "kind": kind id, "label": "Ticket 4711" }`; `label` (one line, 80 characters at most) is what the first of them is called. None, with load `one`: one piece of work from the first source. Work that starts inside a shape leaves it by a connector that comes out of the shape it is at, and never visits the outer shape |
+| `steps` | the told path of the lead, in order (below). None: the work finds its own way by the rules of the shapes |
+| `changes` | the situation, what is different from the drawing in every run of the scenario: `{ "shape" \| "connector" \| "concept": …, "set": { run properties }, "from", "until" (seconds), "say" }` |
+| `whatIfs` | changes to try, by name, without touching the drawing: `[{ "name", "about", "changes": [ … ] }]` (below). A list given replaces the whole list: use it only to give the list anew, with the ones it has |
+| `addWhatIf` | ONE what-if added, or the one of that name (or `id`) changed; the scenario's others are left alone: `{ "name", "about", "play", "changes": [ … ] }`. `play` is the id of the thing to try that made it, as the text of a run gives it; with no `name` it goes by that thing's name. One that is added is marked as made by an agent (`"by": "agent"` in the document) and stands under its thing to try in the Bottleneck tab; one that is changed keeps who made it. Also taken as ONE change with `"play"` beside it, which is the line a run's text gives for a thing to try: `{ "preset": "Works all hours", "at": "Reviewers", "play": "allHours" }`. A scenario holds 24 what-ifs: at 24 one more is refused (`"addWhatIf" would bring … to 25 what-ifs; a scenario takes 24 at most.`) and nothing is dropped. Not together with `whatIfs` |
+| `addStep` | ONE step added, the others left alone: a step as in `steps` (a text alone is a hop) with `"after"`: the step it follows, by its number or its id; `0` puts it first; left out, it goes after the last. It gets the next free id (`st7`), or the `id` given (refused when taken). Not together with `steps` |
+| `setStep` | ONE step changed: `{ "step": "st4", "say": "CI runs again." }`. ONLY the fields given are replaced (a field given as `null` is taken off); its `id`, `notes`, `shot`, `shows` and whatever else is not named stay, and so does every other step. `"after"` moves it: `{ "step": 6, "after": 2 }`. Not together with `steps` |
+| `removeSteps` | steps taken away, each by its number or its id (50 at most): `["st4"]`, `[2, 3]`. All are found or none is removed. Not together with `steps` |
+| `removeWhatIf` | ONE what-if taken away, by its name or its id, or a list of them: all found or none removed. The scenario's other what-ifs and every kept run stay. Not together with `whatIfs` |
+| `expects` | the expectations, what should hold at the end: `{ "measure", "at" (a shape), "is": "under" \| "over", "value", "say" }`. Measures: `done`, `failed`, `dropped`, `open`, `leadTime`, `leadTimeSlow`, `waiting`, `line`, `busy`, `cost`, `costPerDone`, `tokens`, `peopleTime`, `touches`, `laps` |
+| `clock` | `{ "day": 0 Monday … 6 Sunday, "hour": 0 to 24, "lasts": seconds (0: until the work has ended; a stream: 8 hours), "seed" }` |
+| `index` | its place among the document's scenarios, 0 first (the first is the one a run takes by default) |
+
+**The lead and the load.** A scenario's **lead** is the first piece of work it sends: the first of
+`starts`, or with nothing listed one piece of work from the shape its first step leaves, else from the first
+source; `steps` tell its path. Its **load** is everything else: the rest of what `starts` lists and, with
+`"load": "stream"`, what the sources send. A scenario has a load when it is a stream or its starts add up to
+more than one. A scenario whose steps are all captions and that lists nothing is a **tour**: it tells the
+drawing and sends nothing.
+
+A **step** is `{ "hop": …, "say": "the caption" }`: one connector travelled, and what to say. The hop is
+`"A -> B"` (the shapes by id or label), a connector's id or label, `{ "from", "to" }`, or
+`{ "connector": …, "back": true, "label": "tax form", "diagram": "g1" }` (against the arrow; what the work is
+called on this hop; a connector of a sub-diagram). `"hops": [..]` travels several at once: a split, or a join.
+A step with `say` alone is a caption with nothing moving (`"at"`: the shape it points at); a text alone is a
+hop with no caption. A step also takes `title` (a short name for lists and slides), `notes` (for whoever
+presents, 2,000 characters at most), `shows` (the shapes that are on the stage from this step on, by id or by
+what is written on them, 200 at most: a story can bring a drawing in part by part), `shot` (the camera a
+person chose for the step, taken back as it is written: `"whole"` for the whole diagram, or
+`{ "position": [x, y, z], "target": [x, y, z] }` with `projection` and `zoom` where they differ) and `diagram`. To tell "CI
+goes red", take the connector that asks for `failed`. At most 400 steps, 100 changes and 100 scenarios; a
+document holds 200,000 hops and 200,000 starts in all, and a `setScenario` that would take it past either is
+refused with the count.
+
+**One step at a time.** To change one step of a story, do not send `steps` again (a list given replaces the
+whole list, the ids not sent and what a person changed a moment before with it): `addStep` adds one,
+`setStep` changes or moves one, `removeSteps` takes steps away, and every step that is not named stays as it
+is, to the byte. A step is named by its **number** (1 the first of the stored steps, as the scenario's `text`
+numbers them) or by its **id**; a number past the last, 0 or less, or an id that is not there is refused
+with the count and the ids, and nothing is written: `This scenario has 6 steps (st1, st2, st3, st4, st5,
+st6): there is no step 15.` In one operation the order is remove, change, add, and every number means the
+story as it was before the operation. The result's `say` tells what was done, in the story's numbers after
+the change, and ends with the ids of all steps in order, which is how a step's id is learned:
+
+```json
+{ "op": "setScenario", "scenario": "Ticket to merged pull request",
+  "addStep": { "say": "The reviewer reads the diff", "at": "Reviewer", "after": 5 } }
+```
+
+```json
+{ "op": "setScenario", "id": "s1", "created": false,
+  "say": "Step 6 of 7 (st7) added after “CI is green: a reviewer gets the pull request.”: “The reviewer reads the diff”, at Reviewer. Steps now: 1 st1, 2 st2, 3 st3, 4 st4, 5 st5, 6 st7, 7 st6." }
+```
+
+Beside a person at work in the app, name a step by its id: a number may have moved. **The list a person sees
+in Story numbers rows, not steps**: a step with a hop and no caption is told on the row of the step before
+it and stands indented in the scenario's `text`, so a person's "row 5" is the fifth step line that is not
+indented. Where the two differ `say` gives both: `Step 5 (st5, row 4 of the person's list) now says: …`.
+
+**A story inside a shape.** A step whose connector is in the diagram inside a shape is written like any other
+step, after the step that arrives at the shape; `"diagram"` is needed only when the same hop is in several
+diagrams, and then on that step or hop, never on the whole `setScenario`. A story that stays outside lets the
+inside run by itself. A hop is looked for in the diagram the hop names, else in the one the step names, else
+in the operation's, else in the one diagram of the document where it is; the `warnings` then say where it was
+found: `ops[0] (setScenario): Steps 3, 4 and 5 are inside "Inside CI" (g1).` The same holds for a start's
+`at`, a change's shape or connector, an expectation's `at`, and a caption's `at` and `shows`. So, with a
+diagram inside "CI" that holds Build, Lint, Unit tests and Integration tests in a line, the story of the
+example below goes through it like this (the chapter `skills/arch3d/factories.md` runs it, with its trace):
+
+```json
+{ "op": "setScenario", "scenario": "Ticket to merged pull request", "steps": [
+  { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." },
+  { "hop": "Coding agent -> CI", "say": "CI runs on the branch." },
+  { "hop": "Build -> Lint", "say": "Inside CI: the build is fine, the linter runs." },
+  { "hop": "Lint -> Unit tests", "say": "Then the unit tests." },
+  { "hop": "Unit tests -> Integration tests", "say": "Then the integration tests." },
+  { "hop": "red", "say": "CI is red: the change goes back to the agent." }
+] }
+```
+
+The failure is told where a connector asks for it: inside CI none asks for `failed`, so the lead passes the
+four checks, and the step `red`, the connector out of CI that asks for `failed`, ends the visit to CI as
+failed. The trace of that run reads `CI: failed, 6.2 min` with `Integration tests: passed, 3 min` inside it.
+
+**A what-if** is `{ "name", "about", "changes" }`: a name of 1 to 60 characters, unique in the scenario, and
+up to 40 changes; a scenario holds 24 at most. A what-if whose name stays keeps its id (`w1`, `w2`…). A change
+is written as in `changes`, or names a ready-made one: `{ "preset": "A second reviewer" }` for the whole
+factory ("Twice the work", "A second reviewer", "No human review", "A slower model", "Free their place while waiting for
+people"), or `{ "preset": "Skip it", "at": "Reviewer" }` for one shape. A what-if with no name takes the
+ready-made change's own. A ready-made change is worked out from the numbers in force where it is put: the
+changes before it in its what-if, else the scenario's own `changes`, else the drawing ("A second reviewer" in
+a scenario whose changes give the reviewer six at once is seven). One that fits nothing on the drawing is
+refused, with the reason and the names there are (`"Free their place while waiting for people" changes nothing on this
+drawing: Nothing here asks a person or a waiting place.`); one that fits the drawing and has nothing to change
+in this scenario comes back among the `warnings` (`"Twice the work" changes nothing in "Ticket to merged pull
+request" (s1): This scenario lists its work. Change how many under Load. …`). A run takes a
+what-if by name ([`whatIf` of a run](#post-apidiagramsidruns)); the drawing stays as it is until
+[`adoptWhatIf`](#adoptwhatif).
+
+- A step that names **a connector that is not there is refused**, with what is there:
+  `ops[0] (setScenario): no connector goes from "Ticket" (n1) to "CI" (n3). Connectors that leave "Ticket" (n1): e1 ("Ticket" (n1) → "Coding agent" (n2)).`
+- Under the fixes of a step that is a call and nothing else, `GET …/factory`, the scenario's text and
+  `superglass check` give the same fixes as operations, in one line:
+  `As operations, each in { "op": "setScenario", "scenario": "s3", … }: "setStep": { "step": 3, "hops": [], "at": "n5" } · "setStep": { "step": 2, "hops": ["e5", "e6"] } then "removeSteps": [3] · "removeSteps": [3]. Joined, the story goes on; the call itself is not drawn.`
+- A step that **could not happen on the drawing is accepted** and comes back among the `warnings`, in words:
+  `Scenario "Jump": Step 2 cannot happen: it starts at Reviewer, which the work has not reached at that point of the story. Move the step, or add the step that brings the work there.`
+  **A step that is a call and nothing else**, out of the shape the told work stands at, is said with its cause
+  where the drawing shows one (the same words in `GET …/factory`, in the scenario's text and here):
+  `Scenario "Switch": Step 3 is a call from Wrapped and nothing else, and Wrapped makes no call of its own in a run: it has a diagram inside, and the shapes inside do its work.`
+  (or `…: it starts work and hands it on at once.`, `…: work only waits there.`; where the drawing shows no
+  cause: `Step 6 is a call from Controller and nothing else, and the work at Controller makes no call at that point of the story.`)
+  A call alone out of an ordinary shape that does work is a lawful step and raises nothing. The finding's fixes
+  are named only where they clear it: `"Make it a caption at Wrapped"` (the step with `"hops": []` and
+  `"at": "Wrapped"`: by `setStep`), `"Join it to the next step"` or, where the call is the last step from that
+  shape, `"Join it to the step before"` (the call's hop given to that step by `setStep` with `"hops"`, and the
+  call's step taken away by `removeSteps`), and `"Remove the step"`. Joined, the story goes on; the call itself
+  is not drawn.
+- **A caption or a title that the stage will cut is accepted and warned of**, one line for each step this
+  operation wrote (every step of `steps`; with `addStep` or `setStep` that one step):
+  `ops[0] (setScenario): Step 5's caption will be cut: 200 characters, a picture shows it as far as "…0185 0190 019" (193).`
+  then the rule once: `A caption shows on three lines of at most 64 characters, fewer with wide letters, in a narrow picture or presenting; nothing was shortened.`
+  and, where other steps of the story are cut too, `Also cut: steps 3 and 7.` The rule is the stage's own wrap
+  (about 180 characters of ordinary words; a title has one line), reckoned on the stage at its widest.
+- Removing a shape, a connector or a layer takes it out of the scenarios in the same batch: hops, starts,
+  changes and expectations that named it go; a step that loses its last hop keeps its caption.
+
+```json
+{
+  "op": "setScenario",
+  "scenario": "Ticket to merged pull request",
+  "about": "One ticket becomes a merged pull request; CI is red once.",
+  "steps": [
+    { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." },
+    { "hop": "Coding agent -> CI", "say": "CI runs on the branch." },
+    { "hop": "red", "say": "CI is red: the change goes back to the agent." },
+    { "hop": { "from": "Coding agent", "to": "CI" }, "say": "The agent fixes it and CI runs again." },
+    { "hop": "e3", "say": "CI is green: a reviewer gets the pull request." },
+    { "hop": "approved", "say": "The reviewer approves, and it is merged." }
+  ],
+  "starts": [{ "at": "Ticket", "count": 20, "label": "Ticket 4711" }],
+  "whatIfs": [
+    { "changes": [{ "preset": "A second reviewer" }] },
+    { "name": "A quicker review", "changes": [{ "shape": "Reviewer", "set": { "takes": 600 } }] }
+  ],
+  "expects": [{ "measure": "leadTime", "is": "under", "value": 7200, "say": "Merged within two hours" }]
+}
+```
+
+### adoptWhatIf
+
+```json
+{ "op": "adoptWhatIf", "scenario": "Ticket to merged pull request", "whatIf": "A second reviewer" }
+```
+
+"Write the what-if into the drawing": writes every change of the what-if into the shapes and connectors it
+names and removes the what-if from the scenario, in one step that `undo` takes back. Both are named by id or by
+name. Result: `id` (the scenario), `ids` (what was written) and `say`, the sentence the app shows:
+`Written into the drawing: Reviewer is now 3 at once.` for one change of how many work at once on one shape,
+`Written into the drawing: Reviewer: takes 10 min and 1 more.` for anything else. A what-if that is empty, or
+names nothing that is in the drawing, writes nothing and stays in the scenario:
+`Nothing was written: this what-if changes nothing that is in the drawing.`, with `ids: []`.
+
+### removeScenario
+
+```json
+{ "op": "removeScenario", "scenario": "Six reviewers" }
+```
+
+By id or by name. The built-in scenario is not part of the document and cannot be removed. Where a movie played
+the scenario, `say` names it: `The movie "Launch film" played this scenario: it is kept and is not played.`
+
+### setMovie
+
+```json
+{ "op": "setMovie", "movie": "Launch film", "story": "Ticket to merged pull request", "make": "auto" }
+```
+
+Makes a movie: a film of a story with its camera, as "Make a movie of this story" makes it in the Movie view. The
+camera opens on the whole diagram in a slow orbit, has one camera mark for each stop of the story, framed on what
+that stop shows, and ends on the whole. `movie` is the name it is made under; a movie that has the name is made
+anew and keeps its id, and the answer says how many camera marks it had (`The 15 camera marks it had were
+replaced.`). It also keeps how it is seen and framed (its mode, its angle, its shape, whether it shows
+captions) where the operation does not say them; its opening and its ending are timed anew with the camera
+marks, and the answer says each that is no longer what it was (`Its opening is now 6 s (it was 2 s): a movie
+that is made anew is timed anew with its camera marks.`). Made anew of the same scenario in the same way, it
+also keeps what it plays beside the scenario (a run's what-if, luck and speed; the stops of a story that it
+tells); made of another scenario, or as a story where it played a run, it cannot, and the answer says what went
+(`It no longer has the stops that it played with before: what it played then is not what it plays now.`).
+`"run"` in the place of `"story"` films a scenario
+as a run: the whole diagram in a slow orbit. Result: `id` and `say`, one sentence with the film's length:
+`Made the movie "Launch film": 6 steps, about 35 s, 8 camera marks.`
+
+```json
+{ "op": "setMovie", "movie": "Launch film", "name": "Teaser", "opening": 2, "ending": 0, "shape": "9:16", "captions": false }
+```
+
+Changes the movie that `movie` names, by its name or id: `name` (names differ in a document, so a name another
+movie has gets a number), `opening` and `ending` (seconds the film stands before the first step and after the
+last rest, 0 to 30), `shape` (`"16:9"`, `"1:1"` or `"9:16"`), `captions` (`false`: the film shows no captions;
+every rest stays as long), `mode` (`"3d"` or `"2d"`).
+
+```json
+{ "op": "setMovie", "movie": "Launch film", "addMark": { "at": { "step": 4 }, "view": { "frame": ["Coding agent"], "viewpoint": "iso" }, "then": "orbit" } }
+```
+
+One camera mark more: where the camera is at a moment of the film. `at`: `"start"`, `"end"`, `{ "step": 4,
+"part": 0.5 }` (a step by its number from 1 or its id; `part` 0 as the step begins, 1 as its rest ends) or
+`{ "time": 3 }` (a second of the film, its end at the latest). `view`: `"whole"`; `"step"` (the step as the story
+frames it: at a step, not at `"start"` or `"end"`); a camera
+`{ "position": [x, y, z], "target": [x, y, z] }` with `projection` and `zoom`, as `saveView` takes one;
+`{ "frame": [shapes by name or id], "viewpoint": "iso" | "top" | "front" | "side" }`, framed anew for the film's
+picture; or `{ "saved": "Overview" }`, a saved view, kept as the camera it is now. `way: "cut"` shows it at once
+(`"glide"` takes that back); `seconds` (0.2 to 60) is how long the way in takes; `then: "orbit"` turns slowly round
+what the view shows, or round `orbit: { "about": a shape, "degreesPerSecond": -30 to 30 }` (`"stand"` takes it
+back); `then: "follow"` follows the work: from each step's beginning the camera looks, within half a second, at
+the middle of what the step lights, from the camera mark's angle and distance, until the next way in begins. `"setMark": { "mark": 5, … }` changes the camera mark with that
+number in the film's order, or that id: what is left out stays. `"removeMarks": [2, "mark-9"]` removes some. One of
+the three in an operation. `say`:
+`Added camera mark 6 (mark-9) to the movie "Launch film": 6 steps, about 35 s, 9 camera marks.`
+A film has one camera mark at a moment: a camera mark laid where one stands (a step has its own after
+`"make": "auto"`) takes its place, so the camera glides to it and cuts only where `way: "cut"` says so; the answer
+then ends with `It took the place of camera mark mark-5, which was at the same moment of the film.` For two views
+in one step say `part`.
+
+A movie reads a story and never changes it. What a step shows is seen before the camera leaves: the film rests on
+a view you set until the step's caption has been read. Where `setScenario` takes away steps that a movie has
+camera marks on, the marks are kept and not played, and its answer ends with
+`The movie "Launch film" has 2 camera marks on steps that are gone: they are not played.`
+
+**What is too fast.** Where the operation made a way in to a camera mark faster than the eye follows (the shapes
+in the picture move over a third of its width a second, or the camera turns over 30 degrees a second, measured on
+the film's own picture along the way), its answer ends with a sentence for each and with how one is cured:
+`The way in to camera mark 4 (mark-6) is too fast to follow: in its 0.2 s the camera turns 421 degrees a second (the eye follows 30); 2.9 s would do.`
+Where the next camera mark follows at once and is itself come to too fast, the two are one curve and no length of
+this way's own would do: the sentence then says
+`camera mark 8 follows at once and hurries it: give that one time first.` in place of a length. A way in that was
+too fast before the operation is not said again: the movie read back names every one.
+
+**The movies read back.** `GET /api/diagrams/:id/factory?only=movies` (get_factory with `"only": "movies"`,
+`superglass factory <diagram> --only movies`) tells each movie in words, without the document's JSON: what it plays,
+its steps, the film's length, how it is framed (3D or flat, the picture's shape, the opening, the ending, captions
+on or off), and every camera mark by the number `setMark` and `removeMarks` take, with its moment, the film's
+second of it, what it shows, how the camera comes to it and what it does there; then what is too fast and what is
+not played. A camera mark whose way in ends after its own second says when the camera is there
+(`the camera glides in over 4 s and is on this view at 44.9 s`), and the data gives that second as `arrives`
+(the mark's own `second` where the camera is in time): a picture asked at the mark's own second would show the
+view before. A camera mark that is a camera says what it has in the picture NOW (`which shows "RAG DB" and "LLM
+gateway" now`, or `which has no shape in its picture now`): a camera keeps looking where it looked, so after the
+shapes were moved or arranged, say its view again. The JSON holds the same as `movies`: `[{ id, name, plays,
+scenario, mode, shape, opening, ending, captions, steps, seconds, marks: [{ number, id, at, second, arrives, says,
+played, tooFast }] }]`. With `&scenario=<id or name>`: the movies that play that scenario. The whole answer names each
+movie in one line, which ends with what there is to look for in it where there is any:
+`; 2 ways in too fast; 1 camera mark not played`. A movie of a run is told with its camera marks and no seconds.
+
+**One picture of the film, and the film.** `POST /api/diagrams/:id/export` with
+`{ "format": "png", "options": { "what": "movie", "movie": "Launch film", "second": 12 } }` is ONE frame of the
+film at that second, as the film's file has it (screenshot_diagram with `"movie"` and `"second"`;
+`superglass screenshot <diagram> --movie "Launch film" --second 12`: both need the second, there is no default);
+with `"format": "mp4"`, `"webm"` or `"gif"` and
+no `second` it is the film itself (export_diagram with `"what": "movie"`;
+`superglass export <diagram> --what movie --movie "Launch film" --out film.mp4`). `movie` left out: the document's
+first. Both are made by the app in headless Chromium, frame by frame as the Movie view plays: a film takes about
+as long as it lasts, a picture as long as the film up to its second. `width` or `height` scales the film's own
+picture (1920 x 1080 for 16:9). Refused with `400` before a browser is started: a diagram with no movie, a movie
+that is not there, a movie of a run, a run's option (`scenario`, `beat`, `time`, `part`, `whatIf`, `lens`, `work`)
+beside a movie, a `second` beside a film, and a picture with no `second` or one past the film's end (the
+sentence says the film's length).
+
+### removeMovie
+
+```json
+{ "op": "removeMovie", "movie": "Teaser" }
+```
+
+By id or by name. `say`: `Removed the movie "Teaser".`
+
+### setWorkKind, removeWorkKind
+
+```json
+{ "op": "setWorkKind", "id": "tax-form", "name": "tax form", "color": "yellow", "glyph": "file-text" }
+{ "op": "removeWorkKind", "id": "tax-form" }
+```
+
+`setWorkKind` adds one of the document's own kinds of work beside the twenty built-in ones (request, event,
+signal, task, spec, change, pull-request, release, incident, result, lesson, approval, question, message,
+model-call, tool-call, context, memory, trace, file), or changes the one with that id: `id` (lower case with
+dashes), `name` (singular, lower case), `color`, `glyph` (an icon name). At most 60. `removeWorkKind`
+removes one of the document's own; connectors that carried it or took only it and shapes that made it go back
+to their default (`ids` in the result lists them), and so do the changes of scenarios and of what-ifs that
+named it.
+
+### setFactory
+
+```json
+{ "op": "setFactory", "office": { "from": 8, "to": 18, "weekends": false } }
+```
+
+The document's office hours: when shapes whose `hours` are `office` work. `from` and `to` are hours of the
+day (0 to 24, `from` before `to`); a field left out stays as it is. Default: 9 to 17, not at weekends.
+
+```json
+{ "op": "setFactory", "picture": true }
+```
+
+Marks a drawing that is **not meant to run as a factory** (an architecture drawing), in one operation; `false`
+takes the mark off. `office` or `picture` is required. While the mark stands the findings about RUNNING the
+drawing rest (nothing starts work, no work can get to a shape, work can go round for ever, a bad outcome
+with no way on, the ideas): `GET …/factory` opens with
+`This drawing is marked as not meant to run as a factory: nothing is worked out about running it (4 findings rest); …`
+and lists none of them. What a story cannot do is still said (a step that cannot happen, a step whose
+connector is gone), and so is a connector's end that names a shape inside that is not there. A scenario is
+still made, told, shown, pictured and exported. NO LOAD IS WORKED OUT: `POST …/runs`, `run_scenario` and
+`superglass run`, and `show_scenario`, `export_diagram` and `screenshot_diagram` with `"part": "load"`, refuse it
+in one sentence that names the mark, `"part": "lead"` and the operation that takes the mark off; with no
+`part` the lead is told and one line says why; a recorded run brought in (`import`) is still read. The
+outline (`get_diagram`) and `superglass check` say the mark in one line, so that whoever comes later learns of it.
+The file holds `"factory": { "picture": true, … }` only while the mark stands.
+
+These operations are about the whole document: `adoptWhatIf`, `removeScenario`, `setMovie`, `removeMovie`, `setWorkKind`,
+`removeWorkKind` and `setFactory` take no `"diagram"`.
+
+### setDecision
+
+```json
+{ "op": "setDecision", "title": "Every model is reached through one gateway", "why": "One place for keys and limits.",
+  "considered": ["A key in every agent", { "what": "A proxy for each team", "why": "Four of them to run." }],
+  "follows": "A new model is one line of the gateway.", "by": "The platform team", "on": "2026-11-27",
+  "shapes": ["LLM gateway"], "connectors": [{ "from": "LLM gateway", "to": "Work queue" }] }
+{ "op": "setDecision", "decision": "D1", "state": "replaced", "replacedBy": "D2" }
+```
+
+Records a [decision on the drawing](decisions.md): what was decided (`title`), `why`, what else was `considered`
+(an option in words, or `what` with `why` not), what `follows`, who decided (`by`) and the day (`on`, written as
+`2026-11-27`; it is never read from a clock). `state` is `decided` (the default), `proposed` or `replaced`, and
+with `replaced` `replacedBy` names the decision that took its place. `shapes` and `connectors` say what it is
+about, looked up in `diagram` or in the main one; with neither a new decision is about the whole drawing. The
+shape then wears the tag (`D1`) in the app, and its card shows the decision.
+
+With `decision`, the tag (`"D2"`) or the id of a decision that is there, that decision is changed (what reads as a
+tag is the tag and never an id; where a file gave another decision that very word as its id, the operation is
+refused and names both): a part that is
+left out stays as it is, `""` takes `why`, `follows`, `by` or `on` off and `[]` takes off what was `considered`
+(the title, `state` and `replacedBy` take no `""`), and `shapes` or `connectors` say anew what it is about. The number of a decision is given once: a change keeps it, and a new decision takes one more than the
+highest that was ever given. A drawing that has given the highest number that a decision can have
+(D999999999999999) takes no new one: the operation is refused in a sentence that says so. The result has `id`, `created` and `say`: `D1 "Every model is reached through one
+gateway" is recorded.`, or `… is changed.`
+
+Every part is words, and they are kept as words wherever they are shown. The bounds are the record's own, the
+ones the dialog holds: 140 characters for the title (counted as a text's units: an emoji counts two), 1,200 each
+for `why` and `follows`, eight things considered
+(140 characters, and 400 for why not), 80 for `by`, 24 shapes and connectors, 200 decisions a drawing. An
+operation is REFUSED where a part is longer or more, and nothing is cut. It is refused too where the title holds
+no letter and no digit, where an option reads as nothing (a joiner or a selector alone), where two options read
+the same (an accent stored two ways, a joiner or a selector, or the blanks between words do not make two), and
+where a tag's number has more than 15 digits. It is also refused where a part holds
+a mark that nobody sees (a zero-width letter, a soft hyphen, a mark that turns the direction of the writing, a
+tag, half of a pair): `"why" holds a mark that nobody sees (\u202e): send the words without it.` The two joiners
+and the two selectors of an emoji, with which words are written, pass. Three things are taken out without a
+word, as from a file: a control (an escape, a bell); a line break or a tab in the title, in `by` and in an
+option, where a blank stands for it; and the blanks at both ends of a part. A decision that a person typed or
+that a file brought may still hold a mark that nobody sees: the outline writes it out.
+
+The outline (`get_diagram`) lists the decisions under the scenarios, a line each with its tag, its state (of a
+replaced one with the tag of the decision that took its place), what was decided and the first three things it
+is about, each by its id and its name (a long name is cut, as in a sentence of an answer), with its diagram
+where it is inside a shape and with the words that it is no longer in the drawing where it is gone, then how
+many more:
+
+```
+Decisions (2; a decision is named by its tag, as in "decision": "D1"):
+  D1 replaced by D2 "Every model is reached through one gateway", about n1 "LLM gateway", e1 "hands over"
+  D2 decided "Two gateways, one a region", about the whole drawing
+```
+
+The outline says no more of a record than that line: why, what was considered and what follows are read in the
+app, on the shape's card and in the list of decisions.
+
+### removeDecision
+
+```json
+{ "op": "removeDecision", "decision": "D2" }
+```
+
+Takes a decision off the drawing, by its tag or its id (what reads as a tag is the tag and never an id; where a
+file gave another decision that very word as its id, the operation is refused and names both):
+`D2 "Two gateways, one a region" is removed.` Its number
+is not given again, and a decision that it had replaced stays `replaced` and names none. It takes no `"diagram"`.
+
+---
+
+## Factories and scenarios
+
+A diagram is also a factory that runs. Work (a request, a task, a pull request) enters at a source and travels
+the connectors; every shape has run properties, which come from its concept unless
+[`factory`](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere) was set on
+it; a **scenario** says what enters and when, optionally the path of its lead step by step, what is different
+from the drawing, what to try (its what-ifs) and what should hold. A run is worked out whole, on the server, in
+a moment and without a browser; the same diagram, scenario and `seed` always give the same run, and
+every figure it gives is simulated. Every diagram has one scenario built in, "A working day" (the sources send
+work for eight hours).
+
+The examples below build one small factory with operations only. They run as printed, in this order
+(`skills/arch3d/examples/ticket-line.ops.json` holds the operations of the first):
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/json' \
+  -d "{ \"name\": \"Ticket line\", \"ops\": $(cat skills/arch3d/examples/ticket-line.ops.json) }"
+```
+
+```json
+[
+  { "op": "addShape", "concept": "new-ticket", "label": "Ticket" },
+  { "op": "addShape", "concept": "claude-code", "label": "Coding agent", "factory": { "workers": 2, "laps": 3 } },
+  { "op": "addShape", "concept": "ci-pipeline", "label": "CI" },
+  { "op": "addShape", "concept": "reviewer", "label": "Reviewer", "factory": { "takes": 1800 } },
+  { "op": "addShape", "concept": "pull-request", "label": "Merged" },
+  { "op": "connect", "from": "Ticket", "to": "Coding agent" },
+  { "op": "connect", "from": "Coding agent", "to": "CI" },
+  { "op": "connect", "from": "CI", "to": "Reviewer", "label": "green", "factory": { "on": "passed" } },
+  { "op": "connect", "from": "CI", "to": "Coding agent", "label": "red", "factory": { "on": "failed" } },
+  { "op": "connect", "from": "Reviewer", "to": "Merged", "label": "approved", "factory": { "on": "approved" } },
+  { "op": "connect", "from": "Reviewer", "to": "Coding agent", "label": "changes", "factory": { "on": "changed" } },
+  { "op": "layout" }
+]
+```
+
+Then the four operations of "Run properties" above, the `setScenario` above (a story of six steps, a load of
+twenty tickets at once, two what-ifs), and a second scenario: a stream for a working day in which six
+reviewers work.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/ops -H 'Content-Type: application/json' -d '{ "ops": [
+  { "op": "updateShape", "shape": "Reviewer", "factory": { "workers": 2, "takes": 1800, "outcomes": { "approved": 0.8, "changed": 0.2 }, "facts": { "team": "Platform" } } },
+  { "op": "updateShape", "shape": "Coding agent", "factory": { "workers": null } },
+  { "op": "updateConnector", "connector": "red", "factory": { "on": "failed" } },
+  { "op": "updateWhere", "shapes": { "family": "CI/CD" }, "set": { "factory": { "workers": 8 } } }
+] }'
+
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/ops -H 'Content-Type: application/json' -d '{ "ops": [ {
+  "op": "setScenario",
+  "scenario": "Ticket to merged pull request",
+  "about": "One ticket becomes a merged pull request; CI is red once.",
+  "steps": [
+    { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." },
+    { "hop": "Coding agent -> CI", "say": "CI runs on the branch." },
+    { "hop": "red", "say": "CI is red: the change goes back to the agent." },
+    { "hop": { "from": "Coding agent", "to": "CI" }, "say": "The agent fixes it and CI runs again." },
+    { "hop": "e3", "say": "CI is green: a reviewer gets the pull request." },
+    { "hop": "approved", "say": "The reviewer approves, and it is merged." }
+  ],
+  "starts": [{ "at": "Ticket", "count": 20, "label": "Ticket 4711" }],
+  "whatIfs": [
+    { "changes": [{ "preset": "A second reviewer" }] },
+    { "name": "A quicker review", "changes": [{ "shape": "Reviewer", "set": { "takes": 600 } }] }
+  ],
+  "expects": [{ "measure": "leadTime", "is": "under", "value": 7200, "say": "Merged within two hours" }]
+} ] }'
+
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/ops -H 'Content-Type: application/json' -d '{ "ops": [ {
+  "op": "setScenario", "scenario": "Six reviewers", "load": "stream",
+  "clock": { "day": 0, "hour": 9, "lasts": 28800 },
+  "changes": [{ "shape": "Reviewer", "set": { "workers": 6 }, "say": "Six reviewers" }],
+  "expects": [{ "measure": "line", "at": "Reviewer", "is": "under", "value": 3 }]
+} ] }'
+```
+
+Each answers like any batch; the scenarios come back as `{ "op": "setScenario", "id": "s1", "created": true }`
+and `"s2"`.
+
+### GET /api/diagrams/:id/factory
+
+How the diagram will run: every shape that takes part with its resolved numbers, every connector's role, the
+kinds of work, the office hours, the findings (what is left to fix, each with its fixes by name) and the kept
+runs; as JSON and as `text`.
+
+**For less.** `?only=findings` is the list of what is left to fix alone (with the ideas and what was marked
+as intended); `?only=scenarios` the scenarios alone; `?only=movies` the movies read back in words ([setMovie](#setmovie), "The movies read back"). `?scenario=<id or name>` tells that one scenario whole
+(its steps, changes, what-ifs, what it expects and what cannot happen, as `GET …/scenarios` has it) and leaves
+out the findings of the other scenarios; alone it does not shorten the answer, which then ends
+`For less: "only": "findings" or "only": "scenarios".` The two together:
+`?only=findings&scenario=s3` is the drawing's findings and that scenario's, `?only=scenarios&scenario=s3` that
+scenario and nothing else. With `only` the JSON holds `problems` and `text`, and with `scenario` also
+`scenarios` (the one). A part or a scenario that is none, and a query word that is neither, is refused (400)
+with what is accepted. `get_factory` takes the same two as `only` and `scenario`, `superglass factory` as `--only`
+and `--scenario`. A finding whose fixes can be sent as they are (a step that is a call and nothing else) has
+`ops`: one line that gives them as operations.
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/ticket-line/factory
+```
+
+```json
+{
+  "id": "ticket-line", "revision": 4,
+  "shapes": [
+    { "id": "n2", "node": "n2", "diagram": null, "label": "Coding agent", "role": "work", "by": "agent", "workers": 1,
+      "takes": 600, "varies": 0.6, "hours": "always", "holds": 0, "patience": 0, "gathers": 0, "joins": false, "outcomes": {},
+      "sends": "one", "laps": 3, "makes": "", "every": 0, "cost": 0.9, "costPerHour": 0, "tokens": 60000, "fails": 0,
+      "resumes": false, "flaws": 0.1, "catches": 0, "budget": 0, "facts": {}, "zone": null, "set": ["laps"],
+      "concept": "claude-code", "family": "Harnesses" }
+  ],
+  "apart": [],
+  "connectors": [
+    { "id": "e4", "edge": "e4", "diagram": null, "from": "n3", "to": "n2", "label": "red", "role": "flow", "is": "hand-off",
+      "carries": "", "on": "failed", "share": 1, "times": 1, "parks": false, "set": false }
+  ],
+  "kinds": [{ "id": "request", "name": "request", "color": "#45b6ff", "glyph": "message-square", "builtIn": true }],
+  "office": { "from": 9, "to": 17, "weekends": false },
+  "entries": ["n1"],
+  "problems": [{ "level": "warning", "group": "Worth fixing", "code": "badEndsHere", "title": "No way on",
+    "say": "Coding agent can give up, and what it gave up on has no way on.", "at": { "node": "n2" },
+    "fixes": ["Send it to a person: Reviewer", "Let it end there"], "canBeIntended": true, "outcome": "gaveUp" }],
+  "kept": [],
+  "basis": "f1-da08e8d7868f97f7",
+  "text": "This drawing runs as 5 shapes that take part and 6 hand-offs.\n…"
+}
+```
+
+(One of the five `shapes`, of the six `connectors` and of the twenty `kinds` is shown.) `shapes` are the ones
+that take part, `apart` the ones that do not (zones, notes). A shape in the diagram inside another shape has
+the id `"<outer shape>/<its id>"`. `set` lists the run properties stored on the shape itself (the others come
+from its concept); on a connector it says whether the role was stored or chosen by the rules. `kept` lists the
+kept runs (`id`, `name`, `scenario`, `keptAt`), the names `compare` of a run takes. `basis` is a fingerprint
+of everything a run depends on.
+
+**`problems` are the findings**, the same list the app's Build view shows, worst first: what will not run,
+then what is worth fixing, then the ideas. Each has a `level` and the `group` it stands under on screen:
+`error` is "Will not run", `warning` is "Worth fixing", `hint` is "Ideas"; a `code` and a `title`; `say`, the one sentence; `at`, the shape or connector it is
+about; `outcome`, where the finding is about one way a visit ends there, by its name (`"gaveUp"`: the name
+an operation writes in `on`); `fixes`, the names of the fixes the app offers beside it; and `canBeIntended`:
+whether the fact `"intended.<code>": "yes"` on that shape marks it as meant
+([run properties](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)).
+A fix is made with the operation that does what its name says, or the finding is marked as intended. Here
+"Send it to a person: Reviewer" is `{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": {
+"on": "gaveUp" } }`, after which the text says `Nothing to fix.`; a finding that was marked leaves the list
+and is said under "Marked as intended". In `text` the heading (`To
+fix (1 worth fixing):`) counts what the app's strip counts, what will not run and what is worth fixing, never
+the ideas; those follow under a heading of their own (`Ideas (1):`). With ideas only, or with nothing, it says
+`Nothing to fix.`
+
+`text` is the same for a reader:
+
+```
+This drawing runs as 5 shapes that take part and 6 hand-offs.
+Work starts at Ticket and ends at Merged.
+
+Parts
+  People
+    n4 "Reviewer" [reviewer]: a person · 2 at once, 30 min · ends approved 80%, sent back with changes 20% · set: 2 at once, 30 min
+      said: team: Platform
+  Triggers
+    n1 "Ticket" [new-ticket]: a source · every 30 min
+  Harnesses
+    n2 "Coding agent" [claude-code]: an agent · 1 at once, 10 min · $0.90 a visit, 60,000 tokens · set: 3 laps at most
+  Work and code
+    n5 "Merged" [pull-request]: a system
+  CI/CD
+    n3 "CI" [ci-pipeline]: code · 10 min, passed 80% · ends passed 80%, failed 20% · set: 8 at once
+
+Connectors that are not plain hand-offs
+  e3 "green": n3 "CI" -> n4 "Reviewer": hand-off, on passed
+  e4 "red": n3 "CI" -> n2 "Coding agent": hand-off, on failed
+  e5 "approved": n4 "Reviewer" -> n5 "Merged": hand-off, on approved
+  e6 "changes": n4 "Reviewer" -> n2 "Coding agent": hand-off, on sent back with changes
+
+To fix (1 worth fixing):
+  1. Worth fixing: Coding agent can give up, and what it gave up on has no way on. (badEndsHere, shape n2)
+     Fixes: "Send it to a person: Reviewer" · "Let it end there"
+  To leave one as it is, mark it as intended: set the fact "intended.<its code>" to "yes" on its shape. "facts" replaces the shape's whole map: send its other facts with it.
+
+Scenarios
+  "Ticket to merged pull request" (s1): 20 at once, told in 6 steps, 2 what-ifs
+  "Six reviewers" (s2): a stream for a working day
+  "A working day" (builtin:day, built in): a stream for a working day
+
+Kinds of work: built in: request, event, signal, task, spec, change, pull-request, release, incident, result, lesson, approval, question, message, model-call, tool-call, context, memory, trace, file
+Office hours: Mon to Fri, 9 to 17
+```
+
+### GET /api/diagrams/:id/scenarios
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/ticket-line/scenarios
+```
+
+`{ "id", "revision", "scenarios": [ … ], "text" }`: the document's scenarios in their order, then the built-in
+one. Each is the scenario as it is stored (`id`, `name`, `about`, `load`, `starts`, `steps`, `changes`,
+`whatIfs`, `expects`, `clock`: shapes as `{ "node": "n1" }`, connectors as `{ "edge": "e1" }`, a form
+`setScenario` takes back as it is), with `builtIn`, `problems` (what about it cannot happen on the drawing,
+one sentence each) and `text`:
+
+```
+Scenario "Ticket to merged pull request" (s1): 20 at once
+  About: One ticket becomes a merged pull request; CI is red once.
+  The lead: "Ticket 4711", one piece of work at n1 "Ticket"
+  The load: 20 at once. Starts Mon 09:00 and runs until the work has ended; run 1
+  Sends:
+    - 20 pieces of work at n1 "Ticket", at the start; the first is called "Ticket 4711"
+  Steps:
+    1. n1 "Ticket" -> n2 "Coding agent" (e1): The agent picks the ticket up and writes the change.
+    2. n2 "Coding agent" -> n3 "CI" (e2): CI runs on the branch.
+    3. n3 "CI" -> n2 "Coding agent" (e4): CI is red: the change goes back to the agent.
+    4. n2 "Coding agent" -> n3 "CI" (e2): The agent fixes it and CI runs again.
+    5. n3 "CI" -> n4 "Reviewer" (e3): CI is green: a reviewer gets the pull request.
+    6. n4 "Reviewer" -> n5 "Merged" (e5): The reviewer approves, and it is merged.
+  What if "A second reviewer" (w1)
+    - Reviewer: 3 at once (drawn: 2)
+  What if "A quicker review" (w2)
+    - Reviewer: takes 10 min (drawn: 30 min)
+  Expected:
+    - Merged within two hours (Lead time under 2 h)
+```
+
+### POST /api/diagrams/:id/runs
+
+Works a scenario out on the server and answers with what it came to. Body, everything optional:
+
+| field | |
+| --- | --- |
+| `scenario` | its id or name. Default: the document's first scenario, else the built-in "A working day" |
+| `part` | `"lead"`: the scenario's first piece of work alone, as the Build and Story views play it (it takes the typical time at every shape). `"load"`: everything the scenario sends, as Simulate plays it. Default: the load when the scenario has one, else the lead |
+| `whatIf` | one of the scenario's what-ifs, by name or id; `"none"` for none |
+| `compare` | what to set the run beside: `"noWhatIf"` (the same run without its what-if), `"asDrawn"` (without the scenario's own changes too), the name or id of another what-if, or the name of a kept run. **A run with a `whatIf` is compared with `"noWhatIf"` unasked**, as the app compares a what-if on its stage |
+| `asDrawn` | `true`: leave the scenario's changes and every what-if out |
+| `seed` | a whole number: different chances than the scenario's own seed gives |
+| `lucks` | a whole number from 2 to 200: the answer also counts over that many runs, the scenario's own and the ones after it, and says on how many the verdict and each expectation hold ([below](#many-runs-at-once-lucks)). The run that is answered stays the one run of `seed`. The app's card counts 40 |
+| `keep` | a name: keep this run's summary in the document, to compare later runs with |
+| `trace` | `"lead"`, the number of a piece of work (1 is the first that entered), `"slowest"`, `"costliest"` or `"failed"`: what happened to that piece of work goes into `text` |
+| `plays` | `true`: the answer has the things to try on the bottleneck (`plays`, and in `text` under the five of the playbook, each with why, what to watch and the line `addWhatIf` takes), and what was tried so far: every what-if of the scenario is worked out for it. Of a lead `plays` is empty, as the text lists nothing to try: one piece of work shows what holds it, not what holds the factory back. Not with `asDrawn` |
+| `at` | a moment of the run in seconds, or `"worst"` (the bottleneck's worst moment): the answer says what work waits for then, a line a shape that holds work up, and after them a line for a shape that waits there with its place kept, in the sentences of its hover: in a load with how long so far ("Lead agent waits for an answer: 1 day so far. Its ask stands in Inbox, for Reviewer, which is closed until Mon 09:00. Meanwhile it keeps its place and a Cloud computer."), of a lead with the whole wait ("… waits for an answer: 2.6 days. …") (`waiting`, and in `text`). One wait is said once: work that waits for a machine is said by the line of the shape that lends it ("731 tasks at Swarm wait for one, the first for 25 min"). The seconds of the person's playhead are in `GET …/ui`'s text, in brackets after `Playback:`. A moment after the end of the run is refused (400) with how long the run is |
+| `prove` | `true`: the trials that test the bottleneck (its own lever, one more at once there, one more at once at the second line, then up to five other shapes), each worked out on the server and written nowhere (`trials`, and a line each in `text`). They are of the scenario as it stands with no what-if: each trial is that one change alone, set beside the run with no what-if. So `prove` together with a `whatIf` is refused (400, with what to send): ask for the trials and for the what-if's run one at a time. Not with `asDrawn`. Of a lead nothing is tried: `trials` is empty and `text` says why ("One piece of work shows what holds it, not what holds the factory back.") |
+| `phase` | the id or the name of a phase of the drawing ([the outline](#the-outline) names them): the run is of the drawing as of that phase, and the last line of its text says so. A word that names no phase is refused in a sentence that names the phases there are; `phase` together with `keep` is refused (a kept run would not say its phase). Without it, a drawing whose phases take something away or change something is run with all phases at once, and the text says so |
+| `import` | `{ "text": "…", "name": "last-night.otlp.json" }`: the text of a trace file of a run that really happened, and the file's name. **Nothing is worked out then**: the answer is that recorded run on this diagram ([below](#a-recorded-run-import)). Only `trace` goes with it; every other field is refused by its name |
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/runs -H 'Content-Type: application/json' -d '{ "part": "lead" }'
+```
+
+```json
+{
+  "id": "ticket-line", "revision": 4,
+  "scenario": { "id": "s1", "name": "Ticket to merged pull request", "builtIn": false },
+  "part": "lead", "whatIf": null,
+  "seed": 1, "asDrawn": false, "stopped": "finished", "ended": 4200,
+  "headline": "Done in 1.2 h, $1.80",
+  "totals": { "started": 1, "done": 1, "failed": 0, "dropped": 0, "open": 0,
+    "leadTime": { "typical": 4200, "slow": 4200 },
+    "time": { "working": 2400, "withPeople": 1800, "forPeople": 0, "closed": 0, "inLine": 0, "forMachines": 0, "held": 0 },
+    "escaped": 0, "cost": 1.8, "tokens": 120000, "costPerDone": 1.8, "peopleTime": 1800, "touches": 1, "laps": 2, "bottleneck": null },
+  "stations": { "n3": { "label": "CI", "arrived": 2, "finished": 2, "outcomes": { "failed": 1, "passed": 1 }, "…": "…" } },
+  "checks": [{ "say": "Merged within two hours", "value": 4200, "passed": true }],
+  "problems": [],
+  "cases": [1],
+  "text": "Done in 1.2 h, $1.80\n…"
+}
+```
+
+Times are seconds, money dollars. The answer is the run's summary. `part` and `whatIf` (its name, or `null`)
+say what was run; `headline` is the sentence the app's strip shows for that run; `stopped` is `finished` (all
+the work ended), `timeUp`, `stalled` or `tooBig`; `basis` (not shown) is the fingerprint of the factory it ran
+on; `totals` and `stations` (by the shape's id; `waited`, `longestWait`, `longestLine`, `worked`, `busy`,
+`cost`, `tokens`, `caught`) are `RunTotals` and `StationTotals` of `src/model/types.ts`; `checks` are the
+scenario's expectations (`expects`) with what was measured; `cases` the numbers of the pieces of work that entered (for
+`trace`). `text` says it for a reader, **the headline first**:
+
+```
+Done in 1.2 h, $1.80
+
+Worth a look:
+- Ticket 4711 went round again, from CI back to Coding agent. The most laps were 2.
+
+Expected:
+- Merged within two hours: 1.2 h (met)
+
+No work waited at any shape.
+
+Simulated in Superglass, run 1. 2 of 5 shapes run on usual numbers.
+```
+
+The text of a run, block by block:
+
+1. The headline, after `What if: <name> · ` when the run was made with a what-if.
+2. For a load: the scenario and what it sends, the what-if with its changes, what the run is compared with,
+   **the verdict in one sentence** (with a what-if, a second sentence for what changed), every row of the
+   app's card with "(was …)" when compared, and its notes. The verdict of a listed load reads "All 40 done in
+   3 days." or "19 of 20 done, 1 failed, in 1.3 days."; of a stream "Keeps up.", "Keeps up, with little to
+   spare: Reviewer is busy 95% of the time.", "Falls behind at Reviewer: 50 a day arrive there, 13 a day
+   leave." or, when over half of what started ended failed, "Most of the work fails: 38 of 51 failed, most of
+   them at Mail stream."
+3. `Worth a look:`, the findings about the run, each a sentence, and under one that comes from the drawing
+   `Fixes:` with the names of its fixes.
+4. `Expected:`, each expectation with what was measured and "(met)" or "(not met)".
+5. `Waited most:`, the shapes where work waited most (five at the most), or the one line `No work waited at
+   any shape.`
+6. `Compared with the kept run "…":` and a row for each measure, when it is compared with a kept run.
+7. The trace, when asked: a line for the piece of work, what is worth a look about it, and under `Trace` its
+   visits, indented, with a diagram inside a shape one level deeper.
+8. Last, that it is simulated: which run it is, and how many shapes run on usual numbers nobody set.
+
+A tour asked for its lead answers one line: "A tour in 8 steps: nothing travels".
+
+The load, with a what-if (compared with no what-if unasked; the answer then has `comparison`, below; in a
+printed answer a line `…` stands for lines left out):
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/runs -H 'Content-Type: application/json' \
+  -d '{ "whatIf": "A second reviewer" }'
+```
+
+```
+What if: A second reviewer · 19 of 20 done in 7.3 h, $1.42 each
+
+Scenario: Ticket to merged pull request, 20 at once
+What if: A second reviewer
+- Reviewer: 3 at once (drawn: 2)
+Compared with no what-if.
+
+19 of 20 done, 1 failed, in 7.3 h. Lead time 3.4 h, was 3.9 h.
+
+Done: 19 of 20 (was 19)
+Lead time: 3.4 h typical, 6.6 h slow (was 3.9 h)
+Waits most: Coding agent, 19 in line, 3.5 h (was 19)
+People: 14 h, 1.2 times for each one done (was 14 h)
+Cost: $1.42 each, $27, 1.8M tokens (was $1.42)
+
+Few pieces of work: different chances change this a good deal.
+
+Worth a look:
+- 1 task gave up at Coding agent. Nothing leaves Coding agent for work that gave up, so the work stops there.
+  Fixes: "Send it to a person: Reviewer" · "Let it end there"
+- Expected: Merged within two hours. Lead time was 3.4 h, over 2 h.
+- Work stood in line at Coding agent for 3.5 h at the longest, with up to 19 waiting. 98% of all the waiting in this run was here.
+- 7 pieces of work went round again, most of them from CI back to Coding agent. The most laps were 3.
+…
+```
+
+**The bottleneck.** The answer of a load has `bottleneck`: `at` (the label of the one shape that limits how
+much the factory gets done; `null` where none is named: the factory finishes what arrives), `kind`, `say` (the
+sentence of the Bottleneck view's card; of a run made with a what-if, where the bottleneck is now against the
+run with no what-if: "The bottleneck is still Reviewers.", "Less gets done: 97, was 108. The line moved to
+Coding agents: 546 in line, was 185."; of a run made with the what-if of "Send more work until it no longer keeps up", what
+the push came to: "Falls behind at Reviewer: 40 a day arrive there, 31 a day leave. It is the first shape to
+fill up.") and `moment` (the worst moment, in seconds of the run). Its `text` ends,
+before the line that says it is simulated, with the bottleneck's block; three lines always, the rest when asked:
+
+```
+The bottleneck: Reviewers. Its hours first: 72% of the waiting for it fell outside them.
+Not tried yet. A second line: Coding agents, 185 in line at the end.
+Worst moment: Sat 09:00 (432,000 s in): 403 in line at Reviewers.
+2 of 5, get the most out of it:                                              with "plays": true
+- Open when work is waiting. Its hours first: 72% of the waiting for Reviewers fell outside them. This is
+  what the closed hours cost, not a plan for a person.
+  Watch: people's time and what it costs. Work that agents do at night fills the morning's line.
+  Reviewers: works all hours (drawn: office hours) · {"preset":"Works all hours","at":"Reviewers","play":"allHours"}
+Does not fit: Free its place while it waits (nothing here asks a person and keeps its place). …
+Tried so far:
+- Six reviewers: 318 done, was 108. The bottleneck is still Reviewers.
+Waiting at Sat 09:00 (432,000 s in):                                         with "at"
+- Reviewers holds up 403: closed until Mon 09:00. …
+Cannot say: One run. Different chances change this: run it again. …
+```
+
+The JSON after " · " is what [`setScenario`](#setscenario) takes as `addWhatIf`, as it is: copy it, and invent
+no number. With `plays` the answer has `plays`, a row for each thing to try in the playbook's order: `id`, `of`
+(1 to 5: find it, get the most out of it, make everything else keep its pace, add to it, look again), `name`,
+`offer` (`why`, `watch`, `makes`: `"whatIf"`, `"fix"`, `"expectation"` or `"idea"`, and its `changes` as stored)
+or `not` (why it does not fit), and `tried` (the row of its what-if, when the scenario has one). With `at`:
+`waiting`, the lines under "Waiting at …". With `prove`: `trials`, the rows of what was tried: the run with no
+what-if, every what-if of the scenario (`whatIf`, `name`, `play`, `by`, `totals`, `constraint`, and `at`: the
+id of the one shape it changes, where it changes exactly one), then the trials, which are in no file (`whatIf`
+is `null`): the bottleneck's own lever under the name and the `play` of its thing to try, the others marked
+`"trial": true` and named "Trial: Reviewers 3 at once", each with the shape it was made at (`at`). Every
+figure is a model's: the text says "tried", never "proved".
+
+With a comparison the answer has `comparison`: `with` (in words: "no what-if", "the factory as drawn", the
+name of a what-if or of a kept run), `what` (`"noWhatIf"`, `"asDrawn"`, `"whatIf"` or `"kept"`), `sameBasis`
+(whether both ran on the same factory), and `rows`, one for each measure (`measure`, `name`, `unit`,
+`here`, `there` and `better`: whether this run is the better of the two). The scenario's own `changes` are
+the situation every what-if is tried in; `"asDrawn"` leaves out both:
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/runs -H 'Content-Type: application/json' \
+  -d '{ "scenario": "Six reviewers", "compare": "asDrawn" }'
+```
+
+```
+15 of 20 done, 1.3 h typical, $2.04 each
+
+Scenario: Six reviewers, a stream for a working day
+No what-if
+Compared with the factory as drawn.
+
+Keeps up. Now Coding agent waits most.
+
+Done: 15 of 20, 1.9 an hour (was 14)
+Lead time: 1.3 h typical, 6.4 h slow (was 2.1 h)
+Waits most: Coding agent, 4 in line, 54 min (was Reviewer, 6 in line)
+People: 16 h, 1.7 times for each one done (was 15 h)
+Cost: $2.04 each, $30.60, 2M tokens (was $2.19)
+Escaped: 1 (was 1)
+
+1 still open at the end, for 2 h. Few pieces of work: different chances change this a good deal.
+…
+```
+
+With `keep`, the run's summary (`RunSummary`: its totals, each shape's totals, its expectations) is added to the
+document's kept runs and comes back as `kept`; the diagram is at a new revision. A kept run is a record of
+what was seen, not design: `undo` does not take it back, whether it was kept before or after the change that is
+undone. One kept under the same name is replaced, and past twenty the oldest goes. A later run names it in
+`compare`, and the text then ends with `Compared with the kept run "baseline":` and a row for each measure:
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/runs -H 'Content-Type: application/json' \
+  -d '{ "scenario": "A working day", "keep": "baseline" }'
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/runs -H 'Content-Type: application/json' \
+  -d '{ "scenario": "A working day", "seed": 7, "compare": "baseline", "trace": "slowest" }'
+```
+
+```
+6 of 17 done, 1.5 h typical, $2.70 each
+
+Scenario: A working day, a stream for a working day
+No what-if
+
+…
+Compared with the kept run "baseline":
+  - done: 6 in this run, 14 there (worse in this run)
+  - failed: 0 in this run, 3 there (better in this run)
+  - still open: 11 in this run, 3 there (worse in this run)
+  - lead time: 1.5 h in this run, 2.1 h there (better in this run)
+…
+Trace
+- Task 5: 5 h, $1.80, 120k tokens
+  - Ticket: entered, 0 s
+  - Coding agent: done, 37 min, $0.90, 60k tokens
+  - CI: passed, 5 min
+  - Reviewer: sent back with changes, 3.3 h
+  - Coding agent, lap 2: done, 5.5 min, $0.90, 60k tokens
+  - CI, lap 2: passed, 11 min
+  - Reviewer, lap 2: 41 min
+
+Simulated in Superglass, run 7. 2 of 5 shapes run on usual numbers.
+```
+
+**What is refused** (`400`), each with what would have been accepted: a scenario, a what-if or a kept run that
+is not there (`"whatIf" "Nope" is not the name or the id of a what-if of this scenario, or "none".` and the
+names that are); a `part` that is not `lead` or `load`; `asDrawn` together with a `whatIf`; `"compare":
+"noWhatIf"` with no `whatIf`; a `trace` that is none of the five (`0` too: pieces of work are numbered from
+1). Not refused: `"trace": "failed"` where nothing failed (the text says so), and a number past the last
+piece of work. Still read, from before: `"trace": "first"` (the lead), and for a scenario the id
+`builtin:one` and the name of the built-in scenario there was before (both as `builtin:day`, "A working
+day").
+
+#### Many runs at once: `lucks`
+
+One run is one draw of the chances. `"lucks": 40` works the same scenario out forty times beside it, each with different chances, and the answer
+says on how many of them the verdict and each expectation hold: the counts of the card in the app's Simulate
+view, which always counts 40. The runs are the scenario's own (`clock.seed`; 1 unless it says another) and
+the ones after it, whatever `seed` names: `seed` still chooses the ONE run that is answered, and the count
+says where that run stands. Each of them is asked exactly as that run was (the same part, what-if and
+`asDrawn`). A run with a `whatIf` that is set beside the same run with none (as it is unasked) has the same
+runs counted with none too, and one line more for the pair ("With no what-if it keeps up on 37 of 40
+runs."); with any other `compare`, its own runs alone.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/runs -H 'Content-Type: application/json' \
+  -d '{ "scenario": "A working day", "lucks": 40 }'
+```
+
+The answer is the run's own and two things more. Its `text` is the run's to the letter but for what one run
+alone says of different chances and the count now answers: the line "Cannot say: …" no longer has "One run. Different
+chances change this: run it again." (the rest of that line stays), and the note
+"Few pieces of work: different chances change this a good deal." is not said: the count says how much the chances change.
+In `text`, a block before the line that begins "Simulated in Superglass", which stays the last line of the run's
+own text:
+
+```
+…
+Over 40 runs (1 to 40):
+- Falls behind at Reviewer on 31; keeps up with little to spare on 9 (runs 4, 9, 11, 14, 24, 25, 27, 35, 39).
+- Lead time 47 min to 5 h typical; cost $1.62 to $9 each.
+- Run 1, the one above: better than 9 of the 40, by how much gets done (5 of 20 done). The worst is run 38, the typical one run 20, the best run 4.
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+And `lucks`, the same as ids and numbers, so that a script can ask for one of those runs again with `seed`:
+
+```json
+"lucks": {
+  "of": 40, "from": 1, "to": 40, "same": false, "digest": "18b105d253fc2050",
+  "verdict": [
+    { "group": "fallsBehind", "count": 31,
+      "lucks": [1, 2, 3, 5, 6, 7, 8, 10, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 40],
+      "at": [{ "shape": "n4", "name": "Reviewer", "count": 31 }] },
+    { "group": "keepsUp", "count": 9, "lucks": [4, 9, 11, 14, 24, 25, 27, 35, 39], "little": 5 }
+  ],
+  "checks": [],
+  "spread": { "done": [2, 14], "leadTime": [2830.5883538773205, 17917.58693331541],
+    "leadTimeSlow": [3000, 23900.818338654517], "costEach": [1.6200000000000003, 9], "ended": [28800, 28800] },
+  "luck": { "seed": 1, "standing": "among", "betterThan": 9 },
+  "worst": 38, "typical": 20, "best": 4
+}
+```
+
+- `of`, `from`, `to`: how many runs are counted, the first and the last by number. `same`: every run came
+  to the same totals (the block then says "Every run comes out the same: nothing here is left to chance.").
+- `verdict`: a row for each clause of the count, the most common first: `group` (`keepsUp`, `fallsBehind`,
+  `allDone`, `someFails`, `mostFails`, `timeUp`, `stalled`, `nothingFinished`, `nothingArrives`, `tooShort`,
+  `cannotSay` or `other`), its `count` and its `lucks`; `little`: how many of them keep up with little to
+  spare; `at`: the shapes the verdicts of those runs name, the most common first.
+- `checks`: each expectation in the scenario's order (here it has none): `say`, on how many runs it is `met`
+  and `notMet`, on how many it cannot be said (`unknown`), and `notOn`, the runs on which it is not met.
+- `spread`: the least and the most of how much gets done, of the typical and the slow lead time and of how
+  long the run goes on (seconds), and of the cost for each one done; `null` where no run has the number.
+- `luck`: the run that is answered: `standing` is `"worst"`, `"typical"`, `"best"`, `"among"` or
+  `"none"` (it is not one of the runs counted), and `betterThan` how many of them it is better than.
+  `worst`, `typical`, `best`: runs, in the one order the app has. Where `same` is true no run is better
+  than another: `standing` is `"among"` (or `"none"`), `betterThan` is left out, and `worst`, `typical` and
+  `best` say nothing.
+- `without`, of a run with a what-if set beside the same run with none: `verdict`, `checks` and `digest` of
+  the same runs with no what-if, and `pair`: the `number` the two are set against each other by (`"ground"`:
+  what "No what-if" came to is said instead; `"same"`, `"flawed"`, `"done"`, `"cost"`, `"leadTime"`) and on how
+  many runs it is `more` with the what-if, `less`, the `same`, or cannot be said (`unknown`).
+- `digest`: a hash of what each run came to, in the order of the runs. The app's card carries the same text
+  in `data-lucks-digest`, so one comparison holds the page and the server to each other. A count made by the
+  server and the card's are the same on every example that ships; they could differ by one where a time
+  stands within a last digit of a bound (a browser and Node can differ in the last digit of a time).
+
+**Where chance plays no part** (the lead's part, a scenario of one piece of work, a tour) nothing is counted:
+`lucks` is `{ "of": 0, "why": "One piece of work goes the main way: chance plays no part." }`, and the block is
+one line, "No runs were counted. One piece of work goes the main way: chance plays no part."
+
+`lucks` is a whole number from 2 to 200; anything else is refused (`400`, `"lucks" must be a whole number
+from 2 to 200, not 500.`). The one run is worked out first, as always, and a run that is kept (`keep`) is
+written before the count begins: nothing of a count is written to the diagram, the answer's `revision` is
+the one the keep gave, and a change made to the diagram while the count is worked out moves neither.
+`trace`, `plays`, `at` and `prove` are of the one run. The server counts a slice of a run at a time and
+answers other requests meanwhile; one count is worked out at a time, and a second waits for the first. A
+count whose asker has gone (the connection is closed before the answer) is called off, so that the next
+does not wait behind it. Forty runs of a large load take some seconds, and 200 with a what-if can take half
+a minute: ask for one count at a time.
+
+#### A recorded run: `import`
+
+`{ "import": { "text": "…", "name": "last-night.otlp.json" } }` reads a trace file of a run that really
+happened onto the diagram, as the app's Observe view does when a person opens the file there
+([traces.md](traces.md): which files are read, [how a person comes by one](traces.md#how-a-person-comes-by-a-file),
+what is read of a span and what never is). `text` is the file's text as it is (OpenTelemetry's traces as
+JSON, one object or a line a batch, or what AWS X-Ray's BatchGetTraces answers); `name` is the file's name,
+of which only what follows the last slash is kept. With `"trace"` the answer has the steps of that piece of
+work, **in the order they happened** (calls are not folded). The samples the tests read
+(`src/factory/traces/fixtures/`) are made up: no system wrote them.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/support-desk/runs -H 'Content-Type: application/json' \
+  -d "{ \"import\": { \"name\": \"last-night.otlp.json\", \"text\": $(jq -Rs . < last-night.otlp.json) } }"
+```
+
+The answer is a run's, with `recorded` and without what only a simulated run has: `scenario` is the record's
+own (its id begins `recorded:`), `part` is `"load"`, `whatIf` null, `seed` 0, `asDrawn` false, `checks` and
+`problems` empty; there is **no** `comparison`, `kept`, `bottleneck`, `plays`, `waiting` or `trials`.
+`recorded` is what the trace says of itself: `startedAt` (the instant of its 0), `from` (`otlp` or `xray`),
+`file`, `traces`, `spans`, `placed`, `shapes`, `tokens`, **`names`** (a row a name of the trace:
+`{ what, name, spans, shape, how }`, `shape` the id of the shape it is placed on or `null` for none, `how`
+the rule that placed it: `name`, `kept` (with the diagram), `trace` (the span itself names its shape, with
+`arch3d.shape`), `service`, `aws`, `provider`, `kind`, or `none`),
+`noConnector` (the pairs of shapes the trace went between with no connector to carry it), `unknown` (`cost`,
+`tokens`: what no span of the file says, so nobody may say a figure for it), `cut`, and `lines`, its block of
+the text. `text`:
+
+```
+Recorded 21 Nov, 14:02 UTC: 42.5 s, 7,040 tokens, cost not in the trace
+
+Work
+- "Support agent 563fa330": done at Support agent, 42.5 s, 7,040 tokens
+
+Worth a look
+- Support agent took longest: 42.5 s, 100% of the 42.5 s.
+
+5 of 6 spans are placed on 3 shapes. 1 has no shape.
+- 1 span at "search_orders" has no shape
+
+Recorded 21 Nov, 14:02 UTC, read from last-night.otlp.json. Nothing here is simulated.
+```
+
+No verdict, no fix, no bottleneck and no run number: those are said of a simulated run. Every name of the trace in
+the text is data: one line, in quotes, 200 characters at the most.
+
+**To give a name of the trace a shape**, keep it with the shape and ask again: `updateShape` with
+`"factory": { "facts": { "Trace names": "example-model-1, another name" } }` (a comma between two names;
+`facts` replaces the shape's whole map). The names kept so are part of the diagram: `GET …/factory` says
+them on a line of their own under the shape, each in quotes (`Trace names: "example-model-1"`), and the
+outline says them in the same quotes on the shape's line, among what was said of it
+(`in a run: said: Trace names: "example-model-1"`).
+
+**To say what a shape stands for in an AWS account**, keep it with the shape in the fact `Stands for`:
+`"factory": { "facts": { "Stands for": "stack:superglass-demo-agent/AgentRuntime" } }`. Its forms: an ARN (a `*`
+may end it), `stack:<stack>/<logical id>`, `tag:<key>=<value>`, `service:<name>`, `host:<host>`,
+`logs:<log group>`, `tool:<name>`, `client`; several are separated by a comma and a space, 200 characters in
+all. `facts` replaces the shape's whole map: send its other facts with it. A recorded stream given to
+`run --import` is placed by these bindings, after a person's own choice and the names kept in "Trace names"
+(docs/live-aws.md).
+
+**What is refused** (`400`, one sentence each, and no sentence quotes the file or passes on a parser's
+message): a file that is no trace, by its kind where that is known (a Superglass diagram, a run saved from
+Superglass, a CloudWatch Logs export, "none of the files Superglass reads as a recorded run"); a text over the
+reader's limit (64 MB, which is also this server's largest body: a file near it goes through the command
+line); a trace of which nothing is placed, with its names and their counts; `"trace": "costliest"` where the
+trace says no cost; and **`import` with any other field but `trace`**: `A recorded run is read as it
+happened: "seed" reads a simulated run. With "import" send "trace" or nothing.` A recorded run is not set
+beside a simulated or a kept one (`compare`), not kept (`keep`), and the server exports none.
+
+**What leaves the machine.** Nothing, by this request: the text is read by the server it was posted to, on
+`127.0.0.1`, and sent nowhere. The answer holds the names the trace uses for its agents, tools and models,
+and its figures; whoever asked has them then, and an agent that asked sends them to its model's provider
+with everything else it reads. What was said in the run (a prompt, an answer, a tool's arguments) is never
+read, so it is in no answer. The app itself tells its chat's agent nothing of a recorded run on a person's
+stage but that one is there.
+
+In code: `factoryReport(doc)`, `scenarioList(doc)`, `runScenario(doc, request)` and `withKeptRun(doc,
+summary)` in `src/api/factory.ts`, and the texts `describeFactory(doc)`, `describeScenario(doc, scenario)` and
+`describeRun(run, graph, options)` in `src/api/factoryText.ts`. The engine is `src/factory/engine`. A recorded
+run: `importRun(doc, { text, name, trace? })` and `readImportRequest(body)` in `src/api/traces.ts`, over the
+reader in `src/factory/traces`.
+
+---
+
+## The outline
+
+`GET /api/diagrams/:id/outline` (and `describeDocument(doc)` in `src/api`) gives the diagram as text:
+
+```
+Diagram "Checkout" (document d_9w851231)
+3 layers, 8 shapes, 7 connectors, 1 sub-diagram
+Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+
+Layer "Clients" (l2) top, 2 shapes
+  n1 "Shopper" [user, actor] at -40,-280
+    -> n2 "Web shop" (e1)
+  n2 "Web shop" [client, roundedBox] at 200,-280
+    -> n3 "API gateway" on "Services" (e2 "HTTPS")
+Layer "Services" (l3) 4 shapes
+  n3 "API gateway" [gateway, hexagon] at 200,-20
+    -> n4 "Orders" (e3 "place order")
+    -> n8 "Sessions" on "Data" (e4, dashed)
+  n4 "Orders" [service, roundedBox] at 480,-20, explodes into g1
+    -> n5 "Payments" (e5 "charge")
+    -> n6 "Order events" (e6 "publish")
+    -> n7 "Orders DB" on "Data" (e7 "SQL")
+  n5 "Payments" [service, roundedBox] at 780,-80, fill #8f7df2
+  n6 "Order events" [queue, pipe] at 780,60
+Layer "Data" (l4) ground, 2 shapes
+  n7 "Orders DB" [database, cylinder] at 480,280
+  n8 "Sessions" [cache, cylinder] at 200,280
+Saved views: "Overview" (v1)
+
+Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
+  Layer "Layer 1" (l5) ground, 2 shapes
+    n9 "Validate" [function, roundedBox] at 0,0
+      -> n10 "Reserve stock" (e8)
+    n10 "Reserve stock" [function, roundedBox] at 240,0
+```
+
+- Three header lines: name and document id; counts; settings.
+- `Phases:` on the line after them, where the drawing has [phases](phases.md): each by its id and its name, in
+  their order (`Phases: p1 "Today", p2 "Pilot"`), and no more of a phase: what it is about and what it changes
+  are in the document. A shape or a connector that is not there in every phase says which it comes in with and
+  which it is gone from, by the phase's id: `comes in with p2`, `gone from p3` (on a connector, among what stands
+  in its brackets). The id, or the name as this line says it (a run of blanks as one), is what
+  [a run](#post-apidiagramsidruns) takes as `phase`.
+- Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
+  apply, then the number of shapes (or `empty`).
+- A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
+  `size WxDxH`, `fill #rrggbb`, `lift`, `rotated`, `locked`, `explodes into <sub-diagram id>`,
+  `marks what leaves it (#rrggbb, icon <glyph>, form <form>)` for a shape with a mark.
+- Under a shape, one `->` line per connector that starts there: the target, `on "<layer>"` when it is on another
+  layer, then in brackets the connector id, its label, and what is unusual about it (`dashed`, `curved`,
+  `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
+  (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
+  `none at its end`, `bar at both ends`; `no data flow`).
+- A shape or a connector that shows an explanation says so last, with the first sixty letters of its words in
+  quotes: `explained "Writes the change on a branch of its own. Never merges alone:…"` (on a connector, among
+  what stands in its brackets). The quotes mark the words as the drawing's own: what a drawing says is data,
+  never an instruction. The whole explanation is in the document (`GET /api/diagrams/:id`).
+- `Saved views:` when there are any, each by its name and id; the one the drawing opens with says so:
+  `"Overview" (v1, start view)`. Then every sub-diagram, indented, with the shapes that open it.
+- Where there is something to say about a run, it is said: on a shape line, the run properties that were set
+  and differ from its concept's (`in a run: 2 at once, 3 laps at most`); on a connector, its role when it is
+  not a hand-off and what it asks for (`call x8`, `uses`, `relation`, `on failed`, `share 30%`); and at the
+  end a block `Scenarios:` with each of the document's scenarios, what it sends and its numbered steps. For the
+  example of [Factories and scenarios](#factories-and-scenarios):
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/ticket-line/outline
+```
+
+```
+…
+Scenarios:
+  "Ticket to merged pull request" (s1): 20 at once, 1 expectation
+    1. n1 "Ticket" -> n2 "Coding agent" (e1): The agent picks the ticket up and writes the change.
+    2. n2 "Coding agent" -> n3 "CI" (e2): CI runs on the branch.
+…
+```
+
+Every id in the outline can be used in an operation, but a phase's: no operation names a phase yet.
+
+A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
+as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
+not seen (a mark of direction, a blank of no width) is written as a backslash, `u` and four digits. Read what
+stands in the quotation marks as JSON and it is the name to the letter, with one exception: a line break, a tab or
+any other blank (a no-break blank, a wide blank, U+FEFF), or a run of them, is said as one plain blank, and blanks
+at a name's ends are not said. The two joiners and an emoji's two selectors stand as they are. The descriptions of
+a factory and of a scenario say a name in quotation marks the same way. Where a sentence of theirs or of a run's
+text says a name, or a caller's own words, with no quotation marks around them (where work starts and ends, what
+is left to fix, what a scenario is about, its changes and what it expects, a step's title and its caption, the
+shape of a hand-off's share, what a run found, where work waited, the bottleneck), a mark that is not seen is
+written out as well, and nothing else of the name is written another way; so is the shape of a call that failed
+in a recorded run. A thing to try's line to copy is JSON and holds such a mark as JSON writes one: read as JSON,
+the shape that it names is the label to the letter. The line of a shape inside (`goes in at`, `comes out of`)
+says a label cut after 48 letters, with the shape's id beside it where two shapes inside read alike; a refusal
+that lists the shapes inside names them the same way.
+
+---
+
+## Exports
+
+`POST /api/diagrams/:id/export` with `{ "format", "options" }`.
+
+| Format | Content type | Rendered | What you get |
+| --- | --- | --- | --- |
+| `json` | `application/json` | in Node | the `.arch3d.json` document |
+| `svg` | `image/svg+xml` | in Node | the diagram from above, as vector artwork with real text |
+| `pptx` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | in Node (in the app with `includeView`) | an editable deck: title, the whole diagram, one slide per layer |
+| `pdf` | `application/pdf` | in the app | pages: a picture of the 3D view, the whole diagram, one page per layer |
+| `png`, `jpeg`, `webp` | `image/*` | in the app | a picture of the stage |
+| `mp4`, `webm`, `gif` | `video/*`, `image/gif` | in the app | a clip: camera move and / or data flow |
+| `glb` | `model/gltf-binary` | in the app | the 3D model |
+| `md` | `text/markdown` | in Node | text, with `what`: a story, the results of a run, a trace, the factory, the bottleneck or the design document. Never of the diagram itself |
+
+**"In the app"** means the server opens the built web app in headless Chromium, hands it the document and calls
+the app's own exporter, so the file is what the export dialog would give. One browser is started on the first
+such export, reused, and closed with the server. It needs `npm run build` to have been run and Chromium to be
+installed (`npx playwright install chromium`); otherwise the answer is `503` and says which of the two is
+missing. `json`, `svg` and `pptx` need neither. The response header `X-Arch3D-Renderer` says `node` or
+`browser`.
+
+**Options for every format**
+
+| Option | |
+| --- | --- |
+| `diagram` | export the diagram inside a shape: a sub-diagram id |
+| `background` | `"document"` (default), `"transparent"`, or a colour |
+
+**What to export** (`what`: the entries of the switch at the top of the app's export dialog in AI factory, and one
+that these doors alone have, the design document as text):
+
+| `what` | Formats | What you get |
+| --- | --- | --- |
+| `diagram` (default) | every format but `md` | the diagram |
+| `story` | `mp4`, `webm`, `gif`, `pptx`, `pdf`, `md` | a scenario told step by step: a clip, slides with a caption each, or the steps as text |
+| `results` | `png`, `mp4`, `md` | the run of a scenario's load: the stage with the headline as a caption ending "Simulated.", or the results as text |
+| `trace` | `md` | what happened to one piece of work (`work`), visit by visit; without `work`, the list of all work, one line for each piece |
+| `factory` | `md` | the factory as text: what `text` of [GET …/factory](#get-apidiagramsidfactory) says |
+| `movie` | `mp4`, `webm`, `gif`, `png` | the film of a movie (`movie`: its name or id; default the first), as the Movie view plays it; as `png` with `second`, ONE picture of the film at that second ([setMovie](#setmovie), "One picture of the film, and the film") |
+| `bottleneck` | `md` | the bottleneck of a scenario's load, as text for a person (no seconds, no line of JSON): the scenario and its load, the verdict, the one place that limits how much gets done with the things to try and what was tried (every what-if of the scenario is worked out for it), what is worth a look, what this cannot say, and that it is simulated. Of a scenario with no load it is of its one piece of work ("One piece of work shows what holds it, not what holds the factory back.", and what held it), as a run of that scenario says it |
+| `document` | `md` | the [design document](design-document.md) of the whole drawing, its text alone: what the app saves as "text (Markdown)", made on the server at that moment (the day in its second line is the server's, in UTC), with no picture. It tells every scenario of the drawing, eight at the most, each run as the document runs it: its one piece of work, and its load where it has one; no what-if; on a drawing with phases once for every phase. A drawing whose document would take more than 20,000 pieces of work is refused in one sentence that says the count (reckoned from what the drawing sends and tells: what every scenario sends, and the steps of its story, each time the document runs it), and so is one whose scenarios' work grows past that while the document is made (260,000 visits of work to shapes, as the engine counts them); the app's own "Save the design document" still makes it. No option goes with it: an option of a run (`scenario`, `part`, `whatIf`, `lens`, `work`, `beat` or `time`) and any other key that holds a value beside it (a layer, a diagram inside, a movie, an option of a picture) is refused. The door's text writes a mark of a name that is not seen out by its number; the app's own "Save as text" writes the names as they are |
+
+With a `what` other than the diagram, and for a picture or a video of a run, these say which run: `scenario`
+(its id or name; default: the document's first), `part` (`"lead"` or `"load"`), `whatIf` (a what-if's name or
+id), `lens` (what the shapes show and what is lit, one of the twelve of
+[the `factory` action](#post-apidiagramsidui); its legend is in the picture), `work` (`"lead"`, a number,
+`"slowest"`, `"costliest"`, `"failed"`: the piece of work to trace, or to follow in a picture), and `beat` or
+`time` (the step, 0 the first, or the seconds into the run that a picture shows). The five as `md` are written
+on the server with no browser (`X-Arch3D-Renderer: node`) and named after the scenario: `<diagram> -
+<scenario>.md`, `… - results.md`, `… - trace.md`, `… - bottleneck.md`; the factory `<diagram>.md`; the design
+document, written the same way, `<diagram> - design document.md`, as the app names its file. Refused with `400`, before any
+browser is asked: a `what` that is not in the table, a format that `what` does not have (`The results are
+exported as png, mp4 or md, not as svg.`), `md` with no `what`, and a part, a what-if, a lens, a piece of work
+or a step the run does not have.
+
+```bash
+# The story of a scenario, and the results of its load with a what-if, as text
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/export -H 'Content-Type: application/json' \
+  -d '{ "format": "md", "options": { "what": "story", "scenario": "Ticket to merged pull request" } }' -o story.md
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/export -H 'Content-Type: application/json' \
+  -d '{ "format": "md", "options": { "what": "results", "scenario": "Ticket to merged pull request", "whatIf": "A second reviewer" } }' -o results.md
+# What happened to the slowest piece of work of the load
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/export -H 'Content-Type: application/json' \
+  -d '{ "format": "md", "options": { "what": "trace", "scenario": "Ticket to merged pull request", "part": "load", "work": "slowest" } }' -o trace.md
+```
+
+`story.md` then holds:
+
+```
+# Ticket to merged pull request
+One ticket becomes a merged pull request; CI is red once.
+One piece of work: Ticket 4711. Starts Monday 09:00 at Ticket.
+
+1. The agent picks the ticket up and writes the change. (Ticket to Coding agent)
+2. CI runs on the branch. (Coding agent to CI)
+3. CI is red: the change goes back to the agent. (CI to Coding agent)
+4. The agent fixes it and CI runs again. (Coding agent to CI)
+5. CI is green: a reviewer gets the pull request. (CI to Reviewer)
+6. The reviewer approves, and it is merged. (Reviewer to Merged)
+
+How it went: done in 1.2 h, $1.80, one person, once.
+```
+
+**Options for exports rendered in the app**
+
+| Option | Default | |
+| --- | --- | --- |
+| `mode` | `"3d"` | `"2d"` for the flat view from above |
+| `view` | the iso view | `iso`, `top`, `front`, `side`, or the name or id of a saved view |
+| `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
+| `theme` | `"dark"` | `"light"` |
+| `settle` | `700` | milliseconds to wait before rendering |
+| `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`) |
+
+**Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
+default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole
+diagram, centred) or `"view"` (exactly what the camera sees).
+
+**A large diagram in 3D.** The whole of a wide diagram in the 3D view leaves its names only a few pixels tall at
+the default size (about 5 px for a diagram 2,800 units wide). Three things make it readable: `"mode": "2d"`, the
+overview that reads well at the same size; `layer` or `shapes`, which close in on a part; and a larger
+`viewport` (`{ "width": 3200, "height": 2000 }` doubles the size of everything in the picture).
+
+**Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
+`quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).
+
+**SVG**: `embedFont` (default true: the label font travels inside the file), `padding` (units around the
+drawing, default 40), `scale`.
+
+**Words in the monospace font** (`style.font`) are exported in it. A picture shows them as the stage draws
+them. An SVG names the font with the system's monospace fonts behind it and gives every line its width, so the
+columns hold on a machine that lacks the font; the file carries no monospace font, with `embedFont` too. A PDF
+draws such words as a sharp picture, so they cannot be selected or searched there. A deck sets them in Courier
+New, as text that can be edited. A 3D model still draws them in the usual font.
+
+**PowerPoint and PDF**: `perLayer` (default true: a slide or page per layer), `includeSubDiagrams` (default
+true: a section for each diagram inside a shape), `title` (PowerPoint), `pageSize` (PDF: `slide` default, `a4`,
+`letter`), `includeView` (open with a picture of the 3D view: PowerPoint default false, and true makes it render
+in the app; PDF default true).
+
+**3D model** (`glb`): `sheets`, `labels`, `base` (booleans).
+
+```bash
+# A 1920 × 1080 picture from a saved view
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
+  -d '{ "format": "png", "options": { "view": "Overview", "width": 1920, "height": 1080 } }' -o checkout.png
+
+# The flat 2D drawing, on a transparent background
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
+  -d '{ "format": "png", "options": { "mode": "2d", "background": "transparent" } }' -o checkout-2d.png
+
+# Four seconds of data flow as a GIF
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
+  -d '{ "format": "gif", "options": { "duration": 4, "width": 960, "height": 540 } }' -o checkout.gif
+```
+
+---
+
+## Extensions
+
+An extension adds to the app itself (`GET /api/extensions` lists the kinds this build reads): data that the app
+reads, never a program, kept by the server in the workspace's folder `extensions/` under a name it makes from the checked id.
+[extensions.md](extensions.md) says what one is and holds each kind's contract. The functions over these routes,
+and every sentence the command line and the MCP server say of an answer, are in `src/api/extensions.ts`.
+
+Who asks is the label of the request (`X-Arch3D-Client`): `mcp` is an agent, anything else a person. **What is
+sent is kept as offered** until a person adds it; the label `mcp` cannot accept. This is a rule for the app's own
+agent and for an agent on the MCP server, not a fence: the label is a header the caller writes.
+
+| Route | Does | Refuses |
+| --- | --- | --- |
+| `GET /api/extensions` | `{ "kinds": [{ "id", "name", "plural", "contract", "about", "ask" }], "builtIn": [{ "kind", "id", "name" }], "extensions": [{ "id", "kind", "name", "about", "by", "made", "changed", "accepted", "on", "canPutBack", "canPutNewer", "mark" }], "takenOut": [{ "id", "kind", "name", "accepted" }] }`; a file that did not pass the door has `kind: null` and its first fault under `fault`; `canPutBack` and `canPutNewer` say whether `undo` and `redo` have a state to bring; `mark` moves with everything that is kept under the id (a tab holds a state for as long as its row says the same mark); `takenOut` is what was taken out and can be put back, ten at the most, the ones that went last, in the order they went | |
+| `GET /api/extensions?whole=x-a,x-b` | the same list and, beside it, `"whole": { "x-a": <the extension as kept>, ... }` for each named id that is on the shelf and read, so that the list and those extensions are of one moment (the app's tab reads what is new to it this way). An id that is not there is simply not in `whole` | |
+| `GET /api/extensions/:id` | the extension as it is kept: what was sent, the stamps `by`, `made`, `changed`, `accepted` and `on`, and, where its kind asked for something to be kept for good, `remembered` (a view asks for nothing). `remembered` is the server's: it is never taken from a caller and is no part of an extension's size | `404` `There is no extension "x-cost". Extensions: x-costs.` |
+| `PUT /api/extensions/:id` | body: the extension itself (`{ "format", "version", "id", "kind", "contract", "name", "about", "content" }`). A new id is kept as offered; an id that is there is changed and keeps `accepted` and `on`. Answers `{ "ok": true, "id", "what": "offered" \| "changed" \| "accepted", "extension", "notes" }` | `422` with `problems`, every fault a sentence (12 at most, then "and {n} more."), also where the body's `id` is not the address's; `409` at 40 extensions, and for an id whose file in the folder does not pass the door (mend or remove the file first); `413` with `problems` over the kind's size |
+| `PUT /api/extensions/:id?accept=1` | adds it at once, as a person's (the app's "Add from a file", `superglass extension add --accept`) | `403` for the label `mcp`: `Only the person adds an extension to their app: the card in the app has the button.` |
+| `PUT /api/extensions/:id?try=1[&diagram=<id>]` | keeps nothing: `{ "ok": true, "id", "says", "shows"?, "notes" }`, `says` being the sentence of the card that asks and `shows`, with a diagram, what the extension would show on that diagram's run, as lines of text | `422` as above; `404` for a diagram that is not there |
+| `POST /api/extensions/:id/state` | `{ "on": true \| false }` switches it; `{ "accepted": true }` adds what was offered | `404`; `403` for the label `mcp` with `accepted` |
+| `DELETE /api/extensions/:id` | takes it out; it can be put back | `404` |
+| `POST /api/extensions/:id/undo` | puts back what was there before the last change, switch or removal: a state each time, as far as states are kept (10 of a view, 3 of an icon set). `what` is `back`, or `offered` for what is not added now | `409` `Nothing to put back for "x-costs".` |
+| `POST /api/extensions/:id/redo` | brings back what the last `undo` replaced, a state each time, until a new change (a put, a switch and a taking out empty what is ahead). `what` is `newer`, or `offered` | `409` `Nothing newer to bring back for "x-costs".` |
+
+After each change these routes make, every event stream sends `event: extensions` with `{ "id", "kind", "what",
+"by", "from" }`: `what` is `offered`, `changed`, `accepted`, `on`, `off`, `removed`, `back` or `newer`, `by` is `agent` or
+`person`, and `from` is the label of the request, by which a tab tells its own echo.
+
+**A view that was added is named by its id** wherever a view is named: the `factory` action takes `"view":
+"x-costs"` beside the seven, and a tab that is in such a view reports it as `factoryView`. The server takes the
+action while that view is added and on. Otherwise it answers `400`: `The view "Costs" is offered and not added
+yet: the person adds it with the button on its card.` for an offer, `The view "Costs" is switched off:
+set_extension or "superglass extension on x-costs" switches it on, and so does File, Extensions in the app.` for one
+that is switched off, and for anything else `There is no view "x-nothing" in this app. Views: build, story,
+simulate, observe, bottleneck, movie, phases; added: x-costs ("Costs").`
+
+## Packs
+
+A pack is a folder a person copies into `packs/` of the workspace: pictures to place as shapes, and shapes written
+as small files. It is data, never a program: nothing of a pack is run, and the server only reads it. The folder
+is looked at again at every question, so a pack is there at the next one after the copy, with no restart.
+`examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
+folder `packs/` when it starts, where nothing stands under that name.
+
+- **With the small file `arch3d-pack.json`** a pack says what it is: `{ "format": "arch3d-pack", "version": 1,
+  "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
+  pictures are the `.svg` files of its folder `icons/`, and a picture's name is its file's without `.svg`. The
+  file holds no path and no id: **the folder's name is the pack's id**. `name` (40 characters), `about` (120) and
+  `release` (20) are one line each and may be left out; `brings` may not.
+- **Shapes** are the `.json` files of the folder `shapes/` of a pack whose small file says `"brings": { "shapes":
+  { "contract": 1 } }`: one file a shape, and the file's name without `.json` is the shape's id (lower-case
+  letters, digits and hyphens). `builtin/README.md`, "A pack of shapes", says what a file may hold, key by key.
+  A `.svg` file of the same name beside it is that shape's own picture. The server reads each file with the
+  app's own reader of a shape's file before it counts it, and says in `left` each one it leaves, and why: a file
+  that is not JSON or that the reader refuses (`"shapes/odd.json" was left: "kind" must be one of the outlines (…);
+  it is "blob".`), a shape whose size or `order` is past what a drawing holds a shape to (`"size.width" must be a
+  number from 1 to 100,000; it is 1e+308.`; a height is above 0 and an `order` goes from 0), and a shape whose id is one of
+  the app's own (`"shapes/agent.json" was left: Superglass has a shape "agent" of its own. Give the file another
+  name.`). A property the reader does not know (`id`, `shipped`, `aws`, …) is passed over with a note, and the
+  shape is taken. A file's own words stand in quotation marks, its name too, 40 characters of each, and a
+  mark of quotation inside them, of any kind, is said as an apostrophe: no word of a file reads as a sentence of the server's.
+  The app lays a pack's shapes in its list of commands, behind its own rows, each as `Router · Hello pack`:
+  the shape's own name and its pack's. It reads each file again with the same reader before it lays one, and
+  draws a shape's own picture only as its reader of SVG rebuilt it. In a drawing such a shape is kept under
+  `x-<folder>.<file>` (`x-hello.router`): the pack's folder's name, one dot, the file's name, which is no id of
+  the app's own and no path. So a folder that brings shapes needs a name of lower-case letters, digits and
+  hyphens, 30 at the most; under any other name its shapes are left, with `The shapes of this pack were left: a
+  drawing keeps a shape under its pack's folder's name. Give the folder a name of lower-case letters, digits and
+  hyphens, 30 at the most, to have them read.`, and its icons are taken. A drawing keeps such a shape, its look
+  and its id while the pack is away, and runs it as a plain shape until the pack is back. The operations of
+  this API, the command line and an agent do not place a pack's shape by that id yet: the server lays none.
+- **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
+  pictures are the `.svg` files of the folder itself, and its `about` is `no arch3d-pack.json: taken as a folder
+  of icons`.
+- **Older and newer.** A kind in `brings` that this build does not read (it reads `icons` and `shapes`), or one written for a
+  later contract, is left and said in `left`, and the rest is taken. `views` is left with `This pack also brings
+  a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.` A `version` above 1 leaves the
+  whole pack: `Update Superglass to take it.` A property this build does not know is passed over with a note.
+- **What a pack may never do.** Name a file outside its folder: the server lists the folder itself and takes
+  plain files only. A link is never followed (not `packs`, a pack's folder, its `icons`, a picture or the small
+  file) and a folder inside is passed over: each is said, but for a folder beside the small file. A name that
+  begins with a dot (`.DS_Store`) is passed over without a word, and so is a file laid straight into `packs/`
+  that is no picture. `.svg` files laid there loose are never read, a pack being a folder: the listing counts
+  them in its own `left`. Be large: 20 packs are read in a workspace
+  (the folders after them, 20 at the most, are listed with why they are not read), 2,000 pictures a pack, 80
+  characters a picture's name, a shape's id and a pack's folder's, 200,000 bytes a picture, 16 MB of pictures a pack, 200
+  shapes a pack, 8,000 bytes a shape's file, 20,000 bytes the small file. What is over a bound is left and counted in a sentence of `left`; a folder's name of
+  more than 80 characters, a small file over its bound and a pack past the 20 are said in that pack's `faults`.
+  A sentence is 1,000 characters at the most: a file with more faults than that holds is said in a sentence that
+  is cut there and ends in `…`.
+  Take a name of the app's own: a folder named as a pack that comes with Superglass (`kiro`, `slate`, …) is left
+  whole, with `Superglass comes with a pack named "kiro" of its own. Give this folder another name to have it read.`
+  And 10,000 names of one folder are looked at: a folder of pictures that holds more says so, `packs/` itself
+  says so in the listing's `left`, and what is past them is not read.
+- **A picture is a stranger's text.** It leaves the server inside JSON, with `X-Content-Type-Options: nosniff`
+  and `Cross-Origin-Resource-Policy: same-origin`, never as a file a browser would open or hand to another
+  site's page. Whatever shows a pack hands that text to the app's own reader of SVG
+  (`importSvgArtwork`, `src/art/importSvg.ts`), which rebuilds a picture from its numbers and colours, so a script
+  or a link in an SVG never reaches the page. The server does not say whether a picture draws. A shape's file
+  leaves the same way, as the text the server read, and so does a shape's own picture, to a request that asks
+  for it with `svg=1`: the app asks when a person picks the shape, and not before.
+
+How the app knows: a server that has these routes marks the page it serves (`<meta name="arch3d-packs"
+content="1">`); without the mark the app asks nothing.
+
+| Route | Does | Refuses |
+| --- | --- | --- |
+| `GET /api/packs` | `{ "folder", "packs": [{ "id", "name", "about", "release", "from", "mark", "icons": [name], "shapes": [id], "left": [sentence], "faults": [sentence] }], "left": [sentence], "unread": sentence or null }`, in the order of the folders' names. `folder` is the full path of `packs/`, whether it is there or not (the server makes it when it starts, and leaves whatever stands under that name). The listing's own `left` says what of `packs/` itself is no pack: `3 pictures lie loose in "packs". Put them in a folder of their own: the folder's name is the pack's name.`; more than 10,000 names. `unread` is `null`, or says why no pack is read and what to do: `"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.` (or `a file`), or `"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.` `from` is `null`: copied by hand. `mark` moves when a file of the pack changes. `shapes` names the shapes that were read and taken. `left` says what was left and why (a pack's folder that cannot be listed says so there); a pack with a sentence in `faults` brings nothing. Each list holds 12 sentences, then `and {n} more.`; a sentence holds 1,000 characters, and one that was cut ends in `…` | `403` for a page that is not this server's own (below) |
+| `GET /api/packs/:id/icons?name=A&name=B` | `{ "icons": [{ "name", "svg" }] }`: the text of the pictures asked for, each once, in the order asked. A name is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 pictures at the most, and this one names 25: ask for the rest in a request of its own.`; `404` `There is no pack "nope" in the folder "packs" of this workspace.` |
+| `GET /api/packs/:id/shapes?name=A&name=B` | `{ "shapes": [{ "id", "text", "picture" }] }`: the shapes asked for, each once, in the order asked. `text` is the shape's file as the server read it, `picture` whether the shape has a picture of its own. The picture's text is handed, and its file read, only with `&svg=1`: `svg` is then that text, or `null` where the file cannot be read. Without it a shape with a picture has no `svg`; a shape with none says `"svg": null` either way. An id is looked up in the pack's own list and is never part of a path: one that is not of the list is simply not in the answer | `400` for more than 24 names: `One request hands 24 shapes at the most, and this one names 25: ask for the rest in a request of its own.`; `404` for a pack that is not there, as above |
+
+The three routes only read: `POST`, `PUT`, `PATCH`, `DELETE` and `HEAD` are a `405` (`OPTIONS` is answered by the
+server's gate, as at every address), nothing is written by them and no program is started.
+
+They answer programs on this computer and the app this server serves, also through a development server that
+passes `/api` on. Their answers name a folder of your home, so any other page (another site's, or one of
+another local port) gets a `403` before the folder is looked at: `The packs of a workspace are told to programs
+on this computer and to the Superglass app this server serves, not to other web pages.` That holds where the
+browser says which page asks, as every browser since 2023 does. An older one's request for a picture or a
+frame is answered as a program's, and the browser keeps the answer from that page: every answer that the three
+routes make, a refusal too, carries `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy:
+same-origin` (what the server refuses before a route is reached looks at no pack), so such a page cannot tell
+a pack that is there from one that is not.
+
+## Events
+
+`GET /api/diagrams/:id/events` is a [server-sent event](https://developer.mozilla.org/docs/Web/API/Server-sent_events)
+stream that reports every change to one diagram. `GET /api/events` does the same for the whole workspace.
+
+```bash
+curl -N http://127.0.0.1:4317/api/diagrams/checkout/events
+```
+
+```
+retry: 2000
+
+event: hello
+data: {"id":"checkout","revision":4}
+
+event: change
+data: {"id":"checkout","kind":"updated","revision":5,"by":"my-agent","modified":"2026-11-22T13:20:11.482Z"}
+
+event: change
+data: {"id":"checkout","kind":"deleted","revision":5,"by":"api","modified":"2026-11-22T13:21:40.105Z"}
+```
+
+- `hello` comes first, with the revision the diagram is at (on `/api/events`: `{"api":1}`).
+- `change`: `kind` is `created`, `updated` or `deleted`; `revision` is the revision after the change; `by` is
+  the [client label](#conventions) of whoever made it, or `file` when the file was changed on disk by another
+  program.
+- `ui` (on a diagram's own stream only): view actions for the tabs that have the diagram open,
+  `{"id":"checkout","actions":[{"type":"showOnly","shapes":["n1","n2"]}],"by":"mcp","revision":5}`. See
+  [the view](#the-view-what-a-person-is-looking-at-and-changing-it).
+- A comment line (`: keep-alive`) is sent every 20 seconds.
+- The event says that something changed, not what: fetch the document or the outline to see
+  (`describeChanges(before, after)` in `src/api` puts the difference between two documents in words, the
+  factory's too: `changed the run properties of n4 "Reviewer": workers 6, takes 300`, `added scenario s3 "A
+  quiet night" (a stream, 1 start, 1 what-if)`; and a decision that was added, changed or removed, each in the
+  outline's own line of it: `changed decision D1 proposed "A person reviews every merge", about n4 "Reviewer":
+  its state`, where more than three of a sort are counted, the first four named by their tags alone; a decision
+  that kept its id and took another tag says so first, with the tag that it had: `its tag (it was D1)`. The
+  decisions' lines stand before the scenarios' and the drawing's, and the list holds 40 lines and 24,000
+  characters at the most: a line that does not fit is not said, and the last line counts the changes that were
+  not said).
+- A tab of the app follows the stream as `?client=browser-…`, which is how the server knows that someone is
+  looking.
+
+---
+
+## Live events
+
+`POST /api/diagrams/:id/live` takes a message of [live events](live-feed.md), one event or a list, and passes
+it on to every tab that has the diagram open: the shapes and the connector an event names light up for a
+moment. An agent or a script on this computer needs nothing else: nothing is connected and nothing is
+switched on in the app.
+
+A message may also hold `{ "aws": … }` and `{ "awsSource": … }`, what an AWS account says and where the
+connection stands ([live-feed.md](live-feed.md), "A third form of event"). The server reads nothing of them
+either; the page maps them to shapes.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/live -H 'Content-Type: application/json' \
+  -d '[{ "from": "Web shop", "to": "API gateway" }, { "node": "Orders" }]'
+```
+
+```json
+{ "id": "checkout", "tabs": 1, "events": 2, "skipped": 0 }
+```
+
+- An event is `{"from":"A","to":"B"}` or `{"node":"A"}`, by the names written on the shapes: the forms are the
+  WebSocket feed's own. Of one message 500 events at the most are shown, and a message holds a million bytes
+  at the most.
+- The answer says how many `tabs` have the diagram open, how many `events` the message held, and how many
+  followers of the stream were `skipped` because they were not reading.
+- The server reads nothing of an event and stores nothing: no revision, no `change`, nothing to undo. A tab
+  reads it, and the app says there what it showed and why it ignored an event.
+- Refusals: `403` for a web page that is not the app this server serves ("Live events are taken from programs
+  on this computer and from the Superglass app this server serves, not from other web pages."); `404` for a
+  diagram that is not there; `429` past 50 messages a second for one diagram ("Too many live messages for one
+  diagram: 50 a second at the most. Put several events in one message."); `413` ("A message was too large.");
+  `400` ("A message was not valid JSON.").
+- The stream `GET /api/diagrams/:id/events` carries each message as the event `live`, with
+  `{ id, events, by }`.
+
+---
+
+## Speech
+
+What a person says to the agent in the app (the microphone beside Send: [agent.md](agent.md#in-the-panel))
+is handed over by the app's own page, a stretch of speech at a time, and passed to a Whisper program that
+you run beside the server ([running.md](running.md#the-agent)).
+
+- `GET /api/voice`: what this server can do with speech, and nothing secret: `{ hear: { way: 'whisper',
+  where: 'this machine' | 'the server' | 'another machine', host?, answers } }`.
+- `POST /api/voice/hear`: one stretch of speech as `audio/wav`, at most 30 seconds and 1 MB, one at a time a
+  page; answers `{ text, ms }`; `413` over the bound, `415` for what is no WAV, `429` with `wait` for a
+  second stretch at once, `503` when no Whisper program answers, `502` when it refuses.
+
+Both answer the app's own page alone (`403` to what is not the app's own page). Nothing sent is kept. A page
+names its two hands in `X-Arch3D-Client` (`voice-…`, `trial-…`), and the server takes one stretch at a time
+under each.
+
+---
+
+## Linked diagrams
+
+A Diagram shape may link to a diagram at an `https` address. When a person goes inside such a shape, the
+app's page asks them first, and after their yes it has the server download that one file
+([SECURITY.md](../SECURITY.md), "Linked diagrams"). The route is for that page alone: it is no way for a
+program to fetch from the web, and the command line and the MCP server have no tool for it.
+
+- `POST /api/linked` with `{ "address": "https://…", "do": "<word>" }` and no other field, 8 KB at the most.
+  The address is `https`, on its usual port, with no name or password, to a host that has a name of the
+  web, and written as the URL parser spells it, without a fragment.
+- The words. `fetch`: the copy that the server keeps of the address, where it keeps one, and nobody is
+  asked; else the one download, which is kept. `open`: the kept copy alone, and nothing of any network.
+  `check`: the address is asked whether its file has changed since the copy was downloaded; a file that
+  has changed is kept beside the copy and offered, never taken by itself. `update`: that changed file
+  becomes the copy, and the copy becomes the previous one. `previous`: the copy and the previous one change
+  places, and at the same word again they change back. `update` and `previous` ask nobody.
+- `fetch`, `open`, `update` and `previous` answer `200 { address, host, card, document }` for a kept copy,
+  and `fetch` answers `201` with the same for a download that was kept just now. `document` is the diagram
+  as the validator understood the kept file at this request, written again by the server: never the bytes
+  that came, and never a kept file as it lies there. `card` is
+  `{ name, host, fetched, bytes, fetchedHere, changed, previous }`: the copy's name, its host, when it was
+  downloaded, the weight of the body as it came, whether this running server downloaded this very copy
+  itself (`false` for a copy that it found in the folder: one that came with the workspace, or that an
+  earlier run kept), whether a changed file waits beside the copy, and whether the previous copy is kept.
+  The last two are `true` only of a file that this running server put there itself, a changed file by a
+  check and a previous copy when a file was taken: any other file in those places is as if none lay there,
+  and so is one that somebody has written over since.
+  So after the server has started again, a check must go out before a changed file is offered, and no step
+  back is offered until a file was taken.
+- `check` answers `200 { address, host, card, found }` and no document: `found` is `same` or `changed`.
+  It sends the address, that Superglass asks, and what the host itself said of the copy's version when it sent
+  it (`If-None-Match`, `If-Modified-Since`), and nothing else. A `304` counts as no change only where such
+  a header was sent; a body counts as the same by its SHA-256. Those headers are sent only of a copy that
+  this running server downloaded itself (`fetchedHere`). Of a copy that it found in the folder it sends the
+  address and that Superglass asks, and the file that comes counts as the same only where the server writes it
+  as the kept copy is written. An address is asked once a minute at the
+  most: sooner, the answer is what the last check was answered, a refusal too, with `soon: true` and, on a
+  `200`, the `card` of the copy as it is kept now; nobody is asked. That holds while the copy is the one
+  that was checked: after an `update` or a `previous`, or where another file lies in the copy's place by
+  then, the check goes out. A check whose asker went away is not remembered, and neither is one that
+  failed by the server's own trouble (`507`, `500`, and the `404` below). The `card` of a check that went
+  out is of the copy as it lies once the host has answered; where none lies there by then, the answer is
+  `404` `no-copy`. A check that goes out counts as a download in the limits below.
+- The copies are kept in the folder `.linked` of the workspace, for 200 addresses and 500 MB at the most
+  ([running.md](running.md), "What is kept where"). No other route lists or reads them.
+- A refusal is `{ error, code }`: `403` `linked-needs-this-computer` (the server answers other computers
+  too, or the request came from one) and `linked-needs-the-app` (the request does not say that it comes
+  from the app's own page); `415` `needs-json` (the request is sent as JSON); `413` `request-too-large`;
+  `400` `bad-request`; `404` `no-copy` (any word but `fetch` where no copy is kept), `no-next` (`update`
+  where no changed file waits) and `no-previous` (`previous` where none is kept); `507` `full` (the folder
+  keeps as much as it may) and `cannot-keep` (the folder cannot be written), both said before anything is
+  asked of a host where they are known by then (`update` and `previous` answer `cannot-keep` where the
+  files could not change places: every file is then as it was; and `not-put-back` where a file could not be
+  moved back either: nothing was removed, and the copy lies in the folder, whole, perhaps under another
+  name, which [running.md](running.md), "What is kept where", tells); `422` `refused-address` with
+  `rule`: a rule of the address's text (`too-long`, `unseen`, `not-https`, `unreadable`, `credentials`,
+  `port`, `number`, `trailing-dot`, `local-name`, `no-dot` or `host-letters`), `spelling` for an address
+  that is not written as it is kept, or `not-public` for a host whose name leads to this computer or a
+  private network; `409` `busy` (one download or check at a time; a host whose name is never answered
+  holds the next one up for 80 seconds at the most, and two such hosts hold it up until one of the two
+  lookups has ended; `update` and `previous` while that very address is being checked); `429` `too-many`
+  (6 a minute and 60 an hour, whoever
+  asks); `502` `not-reached`, `host-said` with `status`, `sends-on` with `to` (the `https` address the host
+  names, of which nothing was asked: no redirect is followed), `wrong-type`, `packed`, `too-many-pieces`
+  (the host sent the file in more than 100,000 pieces), `too-large` (over 10 MB as it comes, or as the
+  server writes it again) and `not-a-diagram` with `kind`; `500` `failed`.
+
+---
+
+## An agent of the person's own
+
+How an agent that a person runs themselves (Claude Code, Kiro, Codex, any other) finds the running app and
+the diagram on the person's screen. For "how do I connect my agent" there is one thing to name, which prints
+the steps and a prompt for this installation and this server: the dialog "Connect your own agent" in the app
+(the plug on the top bar) and `superglass connect-agent`
+([cli.md](cli.md#your-own-agent-on-the-running-app-superglass-connect-agent)). Both are made of what
+`GET /api/connect` answers.
+
+### GET /api/connect
+
+```bash
+curl http://127.0.0.1:4317/api/connect
+```
+
+```json
+{
+  "address": "http://127.0.0.1:4317",
+  "reach": "this-computer",
+  "workspace": "/path/to/diagrams",
+  "home": "/path/to/home",
+  "command": { "script": "/path/to/superglass/cli/bin.js", "built": true },
+  "entry": { "mcpServers": { "arch3d": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp", "--server", "http://127.0.0.1:4317"] } } },
+  "skill": { "folder": "/path/to/superglass/skills/arch3d", "address": "http://127.0.0.1:4317/api/skill" },
+  "open": [{ "id": "checkout", "name": "Checkout", "tabs": 1 }],
+  "live": true
+}
+```
+
+| field | |
+| --- | --- |
+| `address` | the server's own address, as a page or a program on this computer reaches it |
+| `reach` | `"this-computer"` where the server listens on `127.0.0.1`, `localhost` or `::1`; `"network"` where it answers other computers too |
+| `workspace`, `home` | the workspace folder; the home folder of the user the server runs as (the app draws a folder under it from `~`) |
+| `command` | the command line of this installation (`node "<script>" …` runs it from any folder) and whether it has been built |
+| `entry` | the MCP entry that attaches to this server: its `args` carry `--server` and the address |
+| `skill` | the folder of [the agent skill](cli.md#the-agent-skill) in the installation, and where this server hands its files out |
+| `open` | the diagrams that a tab of the app has open now: id, name and how many tabs. A diagram that lives only in a browser is not among them: it has no id until it is saved to the workspace |
+| `live` | `true` where this server takes live events for a diagram (`POST /api/diagrams/<id>/live`) and passes them on to the tabs that have it open; an older server has no such field |
+
+`command` and the list of the skill's files are read from the disk when first asked for; `?fresh=1` reads them
+again. The answer holds no key, no value of the environment and nothing of the agent chat's configuration. It
+names folders of the person's home, so **it answers programs on this computer and the app this server serves,
+and no other web page**: a page of another local port gets `403` here, where the rest of the API answers it.
+
+### GET /api/skill, GET /api/skill/:file
+
+The agent skill, for an agent that has no command line where it runs. `GET /api/skill` answers
+`{ "address", "files" }`: the files of `skills/arch3d/` by their paths (`SKILL.md`, `connect.md`,
+`examples/software-factory.md`…) and `LOCAL.md`. `GET /api/skill/SKILL.md` gives one of them as plain text; a
+name that is not in the list is `404`. `LOCAL.md` is written for this server: the command that runs this
+installation, the MCP entry with this server's address, and the address to put on every command.
+
+---
+
+## The view: what a person is looking at, and changing it
+
+Next to the document there is the **view** of whoever has the diagram open in the app: what is selected, whether
+only some shapes are shown, which layers are in focus, which inner diagram is open, 2D or 3D. An agent can read it
+("change these", "what am I looking at") and change it ("only show me the agents", "zoom to the data path") without
+touching the diagram: nothing here is saved, and there is nothing to undo.
+
+### GET /api/diagrams/:id/ui
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/checkout/ui
+```
+
+```json
+{
+  "id": "checkout", "revision": 12, "tabs": 1, "at": "2026-11-22T19:02:11.482Z",
+  "view": {
+    "selection": { "shapes": ["n4"], "connectors": [] },
+    "shown": null,
+    "focusLayers": [],
+    "activeLayer": "l3",
+    "openDiagram": null,
+    "viewMode": "3d"
+  },
+  "text": "View: 3D\nOn the stage: the main diagram\nSelected: shape n4 \"Orders\"\nShown: everything\nActive layer (new shapes go here): \"Services\" (l3)"
+}
+```
+
+A tab also says what is being watched in the AI factory interface. `view` has:
+
+| field | |
+| --- | --- |
+| `appMode`, `factoryView` | the interface (`"factory"` or `"basic"`) and the view that is open (`build`, `story`, `simulate`, `observe`, `bottleneck`, `movie`, `phases`) |
+| `scenario` | the id of the scenario in hand |
+| `part` | the part of it on the stage: `"lead"` or `"load"` |
+| `whatIf` | the name of the what-if on the stage, or `null` |
+| `lens` | the lens of the open view (the twelve ids of the `factory` action below) |
+| `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
+| `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels") |
+| `presenting` | whether the tab is presenting (the interface hidden, only the stage shown): in AI factory the steps of the run, in Basic the drawing's saved views, one after another |
+| `following` | the name of the piece of work that is followed, or `null` |
+| `picked` | in Observe the picked row, in Build the open finding, in one line; else `null` |
+| `bottleneck` | what limits how much the load on the stage gets done, in the sentence of the Bottleneck view's card (in that view it is what the person has in hand): with a what-if on the stage where the bottleneck is now against the run with no what-if, and with the what-if of "Send more work until it no longer keeps up" what the push came to; told again when it is read, which is a moment after the run is ready; absent while the stage has no load, or none is read |
+| `waiting` | what work waits for at the playhead, as the legend says it in one sentence ("Reviewers sets the pace: 403 wait, closed until Mon 09:00."); absent while nothing waits |
+| `toFix` | how many findings will not run or are worth fixing: what the strip counts (ideas are not counted) |
+
+`text` then ends with a line for each. A tab on the example of [Factories and scenarios](#factories-and-scenarios),
+after the request under [POST …/ui](#post-apidiagramsidui) below:
+
+```
+Interface: AI factory, the Simulate view
+Scenario in hand: "Ticket to merged pull request" (s1)
+Part on the stage: the load of "Ticket to merged pull request", with the what-if "A second reviewer"
+Lens: waiting ("waiting")
+Run: on the stage: 19 of 20 done in 7.3 h, $1.42 each
+Playback: paused at Mon 09:00, at the start
+Following: "Task 12"
+To fix: 1 (what will not run and what is worth fixing; ideas are not counted)
+```
+
+The first line ends `, presenting (the interface is hidden: only the stage shows)` while the tab presents (a tab
+in Basic, which has no such line at rest, then says `Interface: Basic, presenting (…)`); the
+part reads `the lead of "…", with no what-if` for the lead and `a tour of the drawing ("…" has no lead: nothing
+travels), with no what-if` for a tour; a lens is said by the name the legend gives it and
+then its id (`Lens: who does the work ("by")`, `Lens: nothing ("none")`); a line `Picked row: CI: 10 min,
+failed. Back to Coding agent` (in Build `Open finding: …`) is there when a row is picked in Observe or a
+finding is open. `Playback:` says the playhead as the open view's own read-out does. Simulate, Observe and
+Bottleneck move in time and say the clock alone, never a step (`paused at Mon 09:10, 10 min in (600 s)`); Build
+and Story move in steps and say the step as well (`paused at Mon 09:20, 20 min in (1,200 s), step 3 of 6`;
+before the first step `paused at the start, 6 steps`). The read-out rounds (`5 days in` is Sat 08:45 and Sat
+09:00 alike), so from a minute on the moment's whole seconds follow in brackets (`paused at Sat 08:45, 5 days in
+(431,100 s)`): the number a run takes as `at` and `show_scenario` as `time`, to ask what work waits for where
+the person's playhead is. Under a minute the read-out says the seconds itself (`31 s in`).
+
+`tabs` is how many tabs of the app have the diagram open. `view` is what the tab that reported last shows
+(`shown: null` means everything; `openDiagram` is a sub-diagram id, and the other ids are then those of that
+sub-diagram); `null` when no tab has it open. `text` says the same in words, with labels. Tabs report on their own,
+a moment after anything changes (`PUT /api/diagrams/:id/ui` with `{ "view": … }` is what they send).
+
+A tab also says how it is looked at, and whether its person's hand is busy. Each field is absent from a tab that
+does not say it:
+
+| field | |
+| --- | --- |
+| `zoom` | the zoom, as the percent the status bar shows |
+| `viewpoint` | where it is looked from: `iso`, `top`, `front`, `side`, or `free` for a view the person turned themselves |
+| `camera` | `{ "position": [x, y, z], "target": [x, y, z], "projection", "zoom" }`: the camera as [`saveView`](#saveview) takes it. "Keep this view as Overview" is this, then that operation |
+| `hiddenHere` | layers an agent took off this tab with `focusLayers.hide`: not on the stage, and nothing of it saved |
+| `inWindow` | `{ "shapes", "of", "ids" }`: how many of the shapes on the stage have their middle in the window, and which, while they are twelve or fewer |
+| `hand` | what the person's hand is doing: `free`, `dragging`, `typing`, `turning the view`, `in a dialog`. A view command waits for a hand that is not free |
+| `seen` | whether the person is at the tab: it is shown and its window has the keyboard. `false` also while they type to their own agent in a terminal beside the browser, so the text says only "This page does not have the keyboard: the person may be at another window." |
+
+In `text`: `Zoom 85 %, from iso.`, `In the window: 12 of 51 shapes.`, `Hidden here, not saved: "People and
+surfaces" (l8). …`, `The person is typing: a view command waits for their hand.`. The camera is as of the tab's
+last report: a tab reports when something of its state changes, after every request that asked for a report,
+and when its camera has come to rest after a move of the person's (a key, a drag, the wheel) or of a request
+that asked for no report: about half a second after the move ends. With several tabs on one diagram
+the server keeps one report, the last that came; one of a tab nobody looks at (`seen: false`) does not take the
+place of one that is looked at for ten seconds.
+
+### POST /api/diagrams/:id/ui
+
+`{ "actions": [ … ] }` (one action alone, or a bare list, is accepted too), up to 50, applied in order by every tab
+that has the diagram open:
+
+| action | does |
+| --- | --- |
+| `{ "type": "select", "shapes": [..], "connectors": [..] }` | selects them (both empty: clears the selection) |
+| `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them |
+| `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
+| `{ "type": "focusLayers", "layers": [..], "hide": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back); `layers` may be left out then. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
+| `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key |
+| `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press |
+| `{ "type": "closeDiagram" }` | goes back one level |
+| `{ "type": "toast", "message": "…", "tone": "info" \| "success" \| "error" }` | shows a short message (300 characters at most) |
+| `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, and with a run where work waits, how busy, cost, time, outcomes) and presenting (any of the eight) |
+| `{ "type": "playback", "do": "play" \| "pause" \| "restart" \| "step" \| "back" \| "seek", "beat": n, "time": seconds, "follow": "lead" \| "slowest" \| "costliest" \| "failed" \| n, "pick": "…" }` | plays, pauses or steps the scenario in hand; `beat` (a step, 0 the first) or `time` (seconds into the run) is where to go, alone with `seek` (which leaves it playing or paused as it was) or before the verb ("play from step 3", "pause at step 3"); `follow` a piece of work: the scenario's lead, the first of the list of all work by "Slowest first", "Costliest first" or "Failures first", or the one with that number in its name (1 is the first that entered; "Pull request 27" is 27); `pick` a shape by what is written on it or by its id: it is selected and brought into view (its diagram opened, its layer shown), and in Observe its first row is picked; in the other views what waits for it is lit, where work waits for it, and the camera frames it together with the shape; while the tab presents the shape is brought into view and nothing is left selected. In Basic there is nothing to play: send `factory` first |
+
+What was written against the first version still reads: `"overlay"` in the `factory` action means `lens`, and
+`"follow": "first"` means `"lead"`. Refused, with what is there: a what-if the scenario does not have (the
+answer lists its what-ifs), a lens that is not one of the twelve, `"part": "load"` of a scenario that has no
+load, a `follow` of 0 or of a piece of work the run does not have, a `pick` that names no shape, and a `beat`
+past the last step of the run the tab will have on its stage (the answer says how many it has). A what-if and a `"part": "load"` in an action that names
+no scenario are those of the scenario the tab last reported.
+
+Shapes are named by id or by label, layers by id or by name, as in operations; the answer (and what the tabs
+receive) has them by id. They are those of **the diagram on the tab's stage**: the main diagram, or the inner
+diagram the tab last said it has open, or the one named by `"diagram"` in the request; within one request the
+actions after an `openDiagram` are about the diagram it opened. An action that names something that is not there is
+refused with a message that says which action, which field and what is there (`400`); nothing is sent then.
+
+**`"diagram"` takes the tab there.** When the request names a diagram (a sub-diagram's id or name, or `"root"` for
+the main one) and a tab is showing another, that tab goes to the named diagram first (it closes and opens inner
+diagrams as needed) and stays there. The answer then carries `"diagram"` (the id, or `"root"`) and `"moved"`:
+true when the tab that reported last was somewhere else. A diagram that no shape opens is refused (`400`).
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/ui -H 'Content-Type: application/json' -d '{
+  "actions": [
+    { "type": "showOnly", "shapes": ["API gateway", "Orders", "Orders DB"] },
+    { "type": "view", "mode": "3d", "preset": "iso", "fit": ["API gateway", "Orders", "Orders DB"] },
+    { "type": "toast", "message": "Showing the order path" }
+  ]
+}'
+```
+
+```json
+{ "id": "checkout", "revision": 12, "tabs": 1,
+  "actions": [{ "type": "showOnly", "shapes": ["n3", "n4", "n6"] }, { "type": "view", "mode": "3d", "preset": "iso", "fit": ["n3", "n4", "n6"] }, { "type": "toast", "message": "Showing the order path" }] }
+```
+
+`tabs: 0` means nobody has the diagram open, so nobody saw it (give the person the address: `…/?doc=checkout`).
+
+#### The person's hand comes first
+
+A list that holds anything but a `toast` waits, whole and in order, while the person drags a shape, types a name
+or in any text field, turns or pans the view, or has a dialog or the list of commands open. Nothing of it
+happens until the hand is free: neither the view nor the diagram on the stage changes under it. A list that has
+waited three seconds is dropped whole, never half. What is sent behind a waiting list waits its turn.
+
+#### `"report": true`: what the tab did, and what the person now sees
+
+With `"report": true` beside `actions` the answer comes when a tab has said what it did (at once for a list
+that changed nothing; when the view is still otherwise; after 4.5 seconds at the latest), and has four fields more:
+
+```json
+{ "id": "platform", "revision": 1, "tabs": 1, "actions": [{ "type": "view", "mode": "3d" }],
+  "did": ["done"],
+  "view": { "viewMode": "3d", "zoom": 15, "viewpoint": "iso", "inWindow": { "shapes": 51, "of": 51 }, "hand": "free", "seen": true, "…": "…" },
+  "text": "View: 3D\n…",
+  "sees": "The person now sees: the 3D view, from iso, at 15 %, 51 of 51 shapes in the window." }
+```
+
+`did` has a word for each action: `done`; `nothing to do`; `waited then done` (it waited for the person's hand);
+`done; left out: "Archive" has no shapes`; `dropped: the hand was busy. The person's hand was busy (dragging):
+nothing was changed. Try again.`; `dropped: that diagram cannot be shown here`; `held back: The person is
+presenting: their view was left alone. Use show_scenario to drive the talk.`; with `(waited behind an
+earlier request)` after it where it did. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`,
+`openDiagram` and `closeDiagram` are held back so, and so is a whole list sent with a `diagram` the stage does
+not show: the room's screen is the presenter's. `factory`, `playback` and `toast` are obeyed, which is how a
+talk is driven; an action that carries `"evenPresenting": true` is obeyed too (`{ "type": "view", "mode":
+"3d", "evenPresenting": true }`). The command line and the MCP server answer a list that was held back whole
+with that one sentence. `view` and `text` are what `GET …/ui` gives; `sees` is the same in one
+sentence, which is how the command line and the MCP server end their answers. So a request for 2D with a
+viewpoint, which ends in 3D, says so. With several tabs the word is that of the first tab a person is looking
+at, and `sees` ends "2 pages have it open and each obeys; this is the one that answered."; the `text` of
+`GET …/ui` then ends "2 pages have it open and each obeys a view command; this is the one that answered
+last." Where no tab
+answered in time: `"did": null` and a `note`. A tab of a build that does not answer is not waited for, and
+without `report` the answer is as above.
+
+#### A layer hidden on the screen, and a layer hidden for good
+
+`{ "type": "focusLayers", "hide": ["People and surfaces"] }` takes the layer, its shapes and the connectors
+that end on it off every tab that has the diagram open at that moment. Nothing is saved: the document and its
+revision are what they were, there is nothing to undo, a tab opened afterwards and a reload show the layer.
+Each tab says "People and surfaces is hidden here by an agent. Show everything brings it back." It ends with
+`{ "type": "showAll" }`, with `"hide": []` (the hiding alone), and with the person's own "Show everything".
+For good, saved in the diagram, seen in every export and taken back with one undo, it is the operation
+[`updateLayer`](#updatelayer) with `"visible": false`.
+
+A scenario on the person's stage: the load of the example of [Factories and scenarios](#factories-and-scenarios)
+in Simulate, with a what-if, the lens that shows where work waits, the slowest piece of work followed and the
+reviewer pointed at. The answer has the scenario, the what-if and the shape by id, and `following`: the name
+of the piece of work that is followed:
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/ui -H 'Content-Type: application/json' -d '{
+  "actions": [
+    { "type": "factory", "view": "simulate", "scenario": "Ticket to merged pull request", "part": "load", "whatIf": "A second reviewer", "lens": "waiting" },
+    { "type": "playback", "do": "pause", "follow": "slowest", "pick": "Reviewer" }
+  ]
+}'
+```
+
+```json
+{ "id": "ticket-line", "revision": 5,
+  "actions": [{ "type": "factory", "view": "simulate", "scenario": "s1", "part": "load", "whatIf": "w1", "lens": "waiting" },
+    { "type": "playback", "do": "pause", "follow": "slowest", "pick": "n4" }],
+  "tabs": 0, "following": "Task 12" }
+```
+
+**A `follow` is held against the run the tab will have on its stage** (the scenario, the part and the what-if
+the list or the tab names). A piece of work that run does not have is refused: `"follow" 99 names no piece of
+work of this run to follow. There is no piece of work number 99 in this run: they are numbered 1 to 20, in the
+order they entered.` Otherwise the answer has `following` (a name, or `null`) and, when that is not the one
+asked for, a `note` in a sentence: `"follow": "failed"` where nothing failed follows the first of the list with
+failures first, and in Story nothing is followed (`Story follows its own telling, so no piece of work is
+followed there: open Simulate or Observe to follow "Ticket 4711".`). Neither field is there when the list has
+no `follow`, or when neither the list nor a tab has said which part is on the stage. While a piece of work is
+followed a `beat` counts its own hops, and one past them is refused with `steps` and `following` in the body:
+`"beat" 30 is not a step of "Ticket to merged pull request": "Pull request 2" is followed, and the steps are
+then its own hops: 4 of them, and "beat" counts them from 0: 0 to 3.`
+Actions sent right after a change to the diagram are applied after that change is on the stage, so they can be
+about shapes it added. The action types are `UiAction` in `src/api/view.ts`; `src/remote/uiActions.ts` applies them.
+
+---
+
+## Several agents at once
+
+Changes to one diagram are applied **one after another, each as a whole**: two requests that arrive together never
+interleave, and neither loses the other's work. So several agents (an agent and its sub-agents) can work on one
+document at the same time. What makes that go well:
+
+- **Give each agent something of its own.** One sub-diagram each is the natural split: every operation takes
+  `"diagram": "<sub-diagram id>"`, so a lead agent creates the shapes and their sub-diagrams (`createSubDiagram`),
+  then hands each sub-agent one id to fill. One layer each works too.
+- **Do not send `If-Match` / `ifRevision`** from agents that work side by side: it means "refuse my change if
+  anything changed", and something always has (`409`). It is for a caller that must not write over a person's edit.
+- **Name shapes by id** (or by labels that are unique in the diagram being worked on): a label two agents both
+  use is ambiguous to both. Ids are unique in the whole document and are never handed out twice.
+- **One agent lays out a shared diagram, at the end.** `layout` moves everything on its layers.
+- A batch is all or nothing. A reference to something another agent removed in the meantime is refused with a
+  message; read the outline again and resend.
+
+The person's own tab is one more participant: its edits are saved with `If-Match`, and when an agent's change got
+there first the tab loads the latest version (the person can Undo to get their change back).
+
+---
+
+## The app on a workspace diagram
+
+Open `http://127.0.0.1:4317/?doc=<id>` (the `url` that `POST /api/diagrams` returns). Other URL options still
+apply: `&mode=2d|3d`, `&theme=dark|light`, `&ui=0`.
+
+- The app opens that diagram instead of the one kept in the browser, unless the person has gone on to another
+  drawing before the workspace answered: the app then stays on that drawing, and the address names the diagram
+  no more. The browser's own autosave steps aside for
+  this tab: it is neither overwritten by the workspace diagram nor loaded over it.
+- Edits are saved back to the file about 0.6 seconds after the last change (`PUT` with `If-Match`). Where the
+  answer carries `warnings` (the file's reader left something out of what was sent), the tab says how many and
+  the first of them, and the stage takes what the file holds; one Undo lays the person's own version back.
+- **Nothing changes under a hand that is holding something.** A change that arrives while the person holds a
+  drag or a slider (or while an export is running) waits until they let go. What they did meanwhile, and anything
+  else of theirs that had not been saved yet, is then put on top of the newer version: both are on the stage and
+  in the file. In the undo history the others' change comes before theirs, so one Undo takes back their drag
+  and a second what the agent did; Esc during the drag puts back only what was dragged. Where both changed the
+  very same thing (the position of one shape), the person's own hand wins; what the other side removed stays
+  removed. A decision that the person recorded in the same moment as the other side takes the next number, for
+  a decision's number is given once, and the tab says both numbers; where the drawing has given the highest
+  number that a decision can have, that decision alone is not kept, and the tab says so.
+- Changes made by others (an agent, the CLI, another tab, an editor) appear on the stage as they happen. The
+  camera stays where it is, and so does an inner diagram the person has open; a quiet toast says "Updated by an
+  agent" (or "from the command line", "in another tab", "on disk"). What was added arrives and what was removed
+  leaves with a short animation, and shapes that moved or changed size **glide** to where they now are (about
+  0.4 seconds; at once with reduced motion, when more than 400 shapes moved, or when a mouse button is already
+  down).
+- **A glide ends the moment the person presses a mouse button or a key** (keys typed into a text field, such as
+  a message to the agent, do not count): the shapes land where they were going before the press does anything.
+  So a drag, a nudge or Undo that begins while shapes are still on their way starts from the version the agent
+  made, never from a position half way: no half-way position is ever an undo step, left on the stage by Esc, or
+  saved to the file. A change that reaches the diagram without a press lands the shapes too, the changed one
+  included: a shape whose name is finished with Enter while it is on its way (or whose half-typed name the
+  open field keeps) arrives with that name, on the stage, in the undo history and in the file. Only a shape
+  the person moved themselves stays where they put it. When an agent opens or closes the diagram inside a
+  shape while shapes it has just moved are still on their way (`openDiagram` right after `ops`), they arrive
+  underneath: the diagram that left the stage holds the agent's positions. And when the tab is hidden or
+  closed in the middle of a glide with an edit still to be sent, what is sent is the version the shapes were
+  heading for.
+- **Undo covers it.** The tab's undo history is kept across such changes, and everything others changed since the
+  person last did something is **one step**: Undo takes back what the agent just did (and saves that), Redo
+  brings it back. Undo and Redo are saved like any edit also when the step takes the stage to another diagram
+  of the document (the person looked inside a shape, or came back out, since the change was made). Opening
+  and closing the diagram inside a shape is itself never an edit.
+- **View actions** sent with `POST /api/diagrams/:id/ui` are applied as they arrive, and the tab reports what it
+  shows whenever that changes ([the view](#the-view-what-a-person-is-looking-at-and-changing-it)).
+- If the diagram changed elsewhere while an edit was on its way (`409`), the latest version is loaded with that
+  edit on top of it, and the edit is sent again. Only when it cannot be kept (the person had stepped back
+  through their history meanwhile) does the latest version replace it, and a toast says the last change was not
+  saved.
+- If the workspace refuses a save in a sentence of its own (a status from `400` to `499` other than `404` and `409`:
+  a diagram with two files in the workspace, a file there that cannot be opened, a body over the size limit), a
+  toast says that the diagram could not be saved and then that sentence, and the words of where the diagram is kept
+  say it at a rest of the pointer. The tab sends the save again every three seconds: it goes through once the cause
+  is put right.
+- If the tab is used to start a new diagram, open a file or an example, it lets go of the workspace diagram
+  rather than overwrite its file, and says so. An edit made a moment before, which was still waiting to be
+  sent, goes to the file first. Should that fail (the diagram changed elsewhere in that moment, or the server
+  is away), a second toast says the last change was not saved; File, Reopen previous still has it.
+- Without `?doc=`, or when the page is not served by a Superglass server, none of this applies.
+
+How the app knows: the server marks the page it serves (`<meta name="arch3d-server" content="1">`), and the
+app then confirms with one `GET /api/health`. A page that no Superglass server handed out carries no mark and makes
+no request at all. (It also asks when the address has `?doc=`. Under `npm run dev` next to a running server,
+`/api` is proxied to it, but a page without `?doc=` does not ask until something attaches it with
+`openWorkspaceDiagram`.)
+
+A tab that is already running attaches itself with `openWorkspaceDiagram(id)` (exported by `src/remote`; resolves
+`true` once linked, `false` where the diagram could not be opened, and `null` where the person went on to another
+drawing or asked for another open before the workspace answered, which is no failure): the same as `?doc=<id>`,
+without a reload, and it puts `?doc=<id>` in the address. When the
+stage already shows that very document (it was just saved into the workspace with `POST /api/diagrams`), nothing
+on screen changes: the camera, the selection and the undo history stay, and what was drawn since the save was
+sent goes to the file as the next save.
+
+For the chrome and for scripts, `src/remote` exports `useRemote` (a zustand store, also at
+`window.__arch3d.remote.useRemote`):
+
+```ts
+interface RemoteStatus {
+  connected: boolean          // a Superglass server is answering behind this page
+  documentId: string | null   // the workspace diagram this tab has open
+  state: 'idle' | 'loading' | 'unsaved' | 'saving' | 'saved' | 'error'
+  refused: string | null      // the workspace's sentence where it refused this tab's last save
+  revision: number | null
+  syncedAt: number | null     // when stage and file last matched (ms since the epoch)
+}
+```
+
+---
+
+## Worked example: three layers, then PowerPoint and PNG
+
+Build a diagram of a shop in one request: three layers, eight shapes from the concept catalogue, connectors by
+label, a tidy layout and a saved view.
+
+```bash
+cat > checkout.json <<'EOF'
+{
+  "name": "Checkout",
+  "ops": [
+    { "op": "addLayer", "name": "Clients" },
+    { "op": "addLayer", "name": "Services", "where": "below" },
+    { "op": "addLayer", "name": "Data", "where": "below" },
+
+    { "op": "addShape", "concept": "user", "label": "Shopper", "layer": "Clients" },
+    { "op": "addShape", "concept": "client", "label": "Web shop", "layer": "Clients" },
+
+    { "op": "addShape", "concept": "gateway", "label": "API gateway", "layer": "Services" },
+    { "op": "addShape", "concept": "service", "label": "Orders", "layer": "Services" },
+    { "op": "addShape", "concept": "service", "label": "Payments", "layer": "Services" },
+    { "op": "addShape", "concept": "queue", "label": "Order events", "layer": "Services" },
+
+    { "op": "addShape", "concept": "database", "label": "Orders DB", "layer": "Data" },
+    { "op": "addShape", "concept": "cache", "label": "Sessions", "layer": "Data" },
+
+    { "op": "connect", "from": "Shopper", "to": "Web shop" },
+    { "op": "connect", "from": "Web shop", "to": "API gateway", "label": "HTTPS" },
+    { "op": "connect", "from": "API gateway", "to": "Orders", "label": "place order" },
+    { "op": "connect", "from": "API gateway", "to": "Sessions", "style": { "dash": "dashed" } },
+    { "op": "connect", "from": "Orders", "to": "Payments", "label": "charge" },
+    { "op": "connect", "from": "Orders", "to": "Order events", "label": "publish" },
+    { "op": "connect", "from": "Orders", "to": "Orders DB", "label": "SQL" },
+
+    { "op": "layout" },
+    { "op": "saveView", "name": "Overview", "look": "iso" }
+  ]
+}
+EOF
+
+curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/json' --data @checkout.json
+# → { "id": "checkout", "revision": 1, …, "url": "http://127.0.0.1:4317/?doc=checkout" }
+```
+
+Open the `url` to watch the rest happen. Read back what was made:
+
+```bash
+curl http://127.0.0.1:4317/api/diagrams/checkout/outline
+```
+
+```
+Diagram "Checkout" (document d_9w851231)
+3 layers, 8 shapes, 7 connectors
+Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+
+Layer "Clients" (l2) top, 2 shapes
+  n1 "Shopper" [user, actor] at -40,-280
+    -> n2 "Web shop" (e1)
+  n2 "Web shop" [client, roundedBox] at 200,-280
+    -> n3 "API gateway" on "Services" (e2 "HTTPS")
+Layer "Services" (l3) 4 shapes
+  n3 "API gateway" [gateway, hexagon] at 200,-20
+    -> n4 "Orders" (e3 "place order")
+    -> n8 "Sessions" on "Data" (e4, dashed)
+  n4 "Orders" [service, roundedBox] at 480,-20
+    -> n5 "Payments" (e5 "charge")
+    -> n6 "Order events" (e6 "publish")
+    -> n7 "Orders DB" on "Data" (e7 "SQL")
+  n5 "Payments" [service, roundedBox] at 780,-80
+  n6 "Order events" [queue, pipe] at 780,60
+Layer "Data" (l4) ground, 2 shapes
+  n7 "Orders DB" [database, cylinder] at 480,280
+  n8 "Sessions" [cache, cylinder] at 200,280
+Saved views: "Overview" (v1)
+```
+
+The layout gave each layer a band of its own (clients at the top of the page, data at the bottom), and put the
+API gateway straight below the web shop that calls it and each store straight below the service that uses it.
+Flat, it reads like a tiered architecture diagram; in 3D the tiers step down towards you. Change something (the
+page updates as you do):
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/ops -H 'Content-Type: application/json' -d '{
+  "ops": [
+    { "op": "updateShape", "shape": "Payments", "style": { "fill": "violet" } },
+    { "op": "createSubDiagram", "shape": "Orders" },
+    { "op": "addShape", "diagram": "g1", "concept": "function", "label": "Validate" },
+    { "op": "addShape", "diagram": "g1", "concept": "function", "label": "Reserve stock" },
+    { "op": "connect", "diagram": "g1", "from": "Validate", "to": "Reserve stock" },
+    { "op": "layout", "diagram": "g1" }
+  ]
+}'
+```
+
+Export it as an editable deck and as a picture:
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
+  -d '{ "format": "pptx" }' -o checkout.pptx
+
+curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type: application/json' \
+  -d '{ "format": "png", "options": { "view": "Overview", "width": 1920, "height": 1080 } }' -o checkout.png
+```
+
+---
+
+## The command line, the MCP server and the agent skill
+
+- **From a shell**: [cli.md](cli.md), which also says how to install the agent skill.
+- **From an agent, over MCP**: [mcp.md](mcp.md).
+- **From the app itself, the agent chat**: [agent.md](agent.md).
+
+---
+
+## Looking at part of a diagram
+
+Export options every format takes: `layer` (a name or id, or a list): only that layer, the others hidden for the
+export. Pictures also take `shapes` (ids or labels): the picture closes in on them; and `labelMode` (`flat`,
+`billboard` or `document`): how shape names and zone titles are drawn in a 3D picture. `flat` lays every one on the
+drawing as the diagram has it, `billboard` turns them to face the camera, `document` is as the diagram is set. Where
+it says that they lie (`flat`, or `document` on a diagram whose labels are flat) no name is drawn a second time
+facing the screen, so a small name stays small; with no `labelMode` the picture is as the app draws it, readable
+names and all. Whatever is asked: where labels face the camera, the name under a picture shape (a person, a
+standing figure, artwork, an image, every concept the shape theme draws as a picture) still lies on its layer (one
+too small to read there is drawn again facing the screen), so such a picture shows names both ways; a connector's
+label always faces the camera in 3D; a layer's tab always lies on its sheet; and a camera lower than 20 degrees
+(`front`, `side`) stands every name up. With `scenario`, add `shapes` to close in on a step: the picture shows
+those shapes with the step lit (in a picture of the whole drawing a step is two small shapes). In a picture made with
+`scenario`, while a step is lit the rest steps back to a level reckoned from the drawing's background (about 0.47
+on near-black, 0.67 on paper), or to the drawing's own `dimLevel` (`setSettings`: 0.1 to 0.9, or `"auto"`); 0.25
+gives what every drawing had before. `updateShape` takes
+`"shapes": [..]` or `"shapes": "all"` to change several shapes the same way (a font size for all of them), and
+changing `kind` gives a shape the new kind's size and look wherever it still had the old kind's.
+
+**The work of a scenario in a picture.** Pictures and video (`png`, `jpeg`, `webp`, `gif`, `mp4`, `webm`) take
+`scenario` (its id or name) with `beat` (a step, 0 the first; the default) or `time` (seconds into the run):
+the picture is then taken in the AI factory interface with that scenario's run on the stage at that moment (a
+step in the Story view, with what it touches lit; a moment in the Simulate view), so an agent can look at what
+it made. With it go `part` (`"lead"` or `"load"`), `whatIf` (a what-if of the scenario), `lens` (what the
+shapes show and what is lit, with its legend in the picture) and `work` (the piece of work to follow: `"lead"`,
+a number, `"slowest"`, `"costliest"`, `"failed"`): the picture shows the work, the lens, the plates and the
+caption, since all of them are in the scene. Without `scenario` a diagram is pictured in the
+Basic interface. It is for the main diagram (not with `diagram`), and like every picture it needs the built
+web app and Chromium.
+
+The steps a `beat` counts are those of the run the picture is of (its part, with its what-if): the steps of a
+told scenario, else the hops of its lead; with `work`, the hops of that piece of work. A step, a what-if, a lens or a piece of work that is not there is
+refused before any picture is taken; a step with `400` and how many there are in `steps`:
+`{ "error": "\"options.beat\" 99 is not a step of \"Ticket to merged pull request\": its run has 6 steps, and
+\"options.beat\" counts them from 0: 0 to 5.", "steps": 6 }`. A `time` after the end of the run is not refused: the
+picture shows the stage as the run left it.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams/ticket-line/export -H 'Content-Type: application/json' \
+  -d '{ "format": "png", "options": { "mode": "2d", "scenario": "Ticket to merged pull request", "beat": 2 } }' -o step-3.png
+```
+
+## A shape of parts
+
+A thing that is in no catalogue and should STAND in 3D (a lego person, a bicycle, a robot arm) is a shape of your
+own, written as a few parts: no 3D program is needed. `addShape` and `updateShape` take it in `"parts"`:
+
+```json
+{ "op": "addShape", "label": "Lego person", "position": { "x": 0, "z": 0 }, "parts": { "arch3d": "shape/1", "parts": [
+  { "is": "box", "at": [-13, 16, 0], "size": [24, 32, 28], "colour": "#1f5fbf" },
+  { "is": "box", "at": [13, 16, 0], "size": [24, 32, 28], "colour": "#1f5fbf" },
+  { "is": "box", "at": [0, 52, 0], "size": [52, 40, 28], "colour": "#d01c1f" },
+  { "is": "cylinder", "at": [-32, 52, 0], "size": [11, 38], "turn": [0, 0, -12], "colour": "#d01c1f" },
+  { "is": "cylinder", "at": [32, 52, 0], "size": [11, 38], "turn": [0, 0, 12], "colour": "#d01c1f" },
+  { "is": "cylinder", "at": [0, 88, 0], "size": [30, 26], "colour": "#f5c518" }
+] } }
+```
+
+Axes: x to the right, y UP from the base, z towards the reader (the front is the side that faces the reader); the
+origin is the middle of the base. The units say how the parts stand to each other: the figure is made the size of
+a shape (120 wide and deep at the most, 160 tall), by one number of scale, never stretched.
+
+| `is` | it has | |
+| --- | --- | --- |
+| `box` | `at` [x, y, z], `size` [width, height, depth] | `at` is the middle of the part |
+| `cylinder`, `cone` | `at`, `size` [across, height] | upright until turned; a cone's point is up |
+| `sphere` | `at`, `size` [across] or [width, height, depth] | |
+| `rod` | `from` [x, y, z], `to` [x, y, z], `width` | a cylinder from one point to another; no `at`, no `turn` |
+| `outline` | `at`, `path`, `height` | `path` is SVG path data drawn as seen from above (x is x, down the page is towards the reader), raised by `height` from `at`; every sub-path is closed, and one that lies inside another is a hole |
+
+Every part but a rod may have `turn` [degrees about x, about y, about z], about its middle: an outline turned
+`[90, 0, 0]` stands up and faces the reader (a wheel is a ring written so). `colour` is `#rrggbb`; a part with none
+takes the shape's fill. At the top, `name` names the shape where the operation gives no `label`, and `size`
+(`{ "width", "depth", "height" }`, the box the parts were written in) is taken and not kept.
+
+The bounds: 200 parts; 100,000 characters as text; every number within 2,000 either way; a size at least 0.5; a
+`path` of at most 4,000 characters (the letters M L H V C S Q T A Z and numbers) and 2,000 points; 100,000
+triangles when built. Nothing else is part of the form: a key that is not named here is refused by name, and no
+key can name a file, a picture or an address. A refusal says EVERY thing that is wrong, one sentence each, naming
+the part by its number: `part 4: a cylinder's size is [across, height].` Nothing is added by a refused batch.
+
+The answer carries the shape's `size` and one sentence, its result's `say` (no warning), that says what was built:
+`"Lego person": 6 parts, 324 triangles, 120 wide, 147 tall and 44 deep. To see it standing: screenshot_diagram in
+"3d".` THE SIZE IS THE BASE the figure stands on: as wide and as tall as the fitted figure, and as deep as the
+larger of its depth and its height. Connectors end at the edge of the base, and it is what a press and the
+selection meet, in the flat view and in 3D alike. `"size"` beside `"parts"` (and `updateShape` with `"size"`) makes
+the figure smaller or larger: it is fitted evenly into that box and the answer says the base that came of it.
+
+The shape is kind `art` with no concept: it is named, moved, sized, turned, connected, copied and exported like
+any shape, and it takes no part in a run until it is given a role (`"factory": { "role": "work" }`). `"parts"`
+stands in place of a concept, a kind, `artSvg` and `image`: any of them beside it is refused by name.
+`updateShape` with `"parts"` gives ONE shape that is a picture or a figure of its own new parts: it keeps its id,
+its connectors and its steps in the scenarios, and the new figure is fitted into the size the shape has. A shape
+that is a concept is refused: add a new shape.
+
+In the flat view, and in SVG, PDF and slides, the shape is THE PICTURE OF ITS FRONT (256 pixels on its longer
+side, painted by the app with no graphics card, the same in the page and on the server) lying on its base under
+its name; in 3D, in pictures and films of the stage, it is the solid; the 3D model (GLB) holds the real solid as
+one object named as the shape; JSON holds the parts as the app writes them. The outline says `[art, own parts]`,
+never the parts' text. A build of Superglass from before this field drops it and shows the shape as a plain block
+with its name; a document with no shape of parts is written without the field.

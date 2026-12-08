@@ -1,0 +1,67 @@
+/*
+ * The small card of a button that adds a shape. It is the one child of the kit's tooltip: the bubble, its
+ * ground, its ink and its place are the kit's (src/styles/kit.css) and nothing of them is written here. This
+ * file lays out the card's lines; its last rule alone names the bubble, to take it out whole.
+ */
+
+.tool-help {
+  display: block;
+  padding: 2px 0;
+}
+
+.tool-help [data-help-line] {
+  display: block;
+}
+
+/* The name and, where the shape has a key, its cap at the end of the same line. */
+.tool-help__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-help [data-help-line='name'] {
+  font-weight: 700;
+}
+
+.tool-help [data-help-line='is'],
+.tool-help [data-help-line='with'] {
+  margin-top: 2px;
+}
+
+/*
+ * How the shape is added and where the rest of its group is: quieter than what the shape is, the bubble's ink
+ * mixed a fifth of the way to its ground (8 to 1 on the dark theme's bubble, 10 to 1 on the light theme's).
+ */
+.tool-help [data-help-line='add'],
+.tool-help [data-help-line='more'],
+.tool-help [data-help-line='keys'] {
+  color: color-mix(in srgb, var(--bg-panel) 80%, var(--text));
+  font-weight: 400;
+}
+
+.tool-help [data-help-line='add'] {
+  margin-top: 6px;
+}
+
+/*
+ * The way by keys is true only of the button the keyboard is on: for a hand that rests a pointer, the Right
+ * arrow moves the selected shape. So the line shows on a card that came by keys alone (HelpCard.tsx marks it),
+ * wherever the keyboard is while a pointer rests on another button.
+ */
+.tool-help:not([data-by-keys]) [data-help-line='keys'] {
+  display: none;
+}
+
+/*
+ * No card where it would lie on something a person reads. While a group of the rail, the library or the door
+ * "AWS services" is open: on that group's rows (the kit keeps a label back for its own button's group and asks
+ * nothing of the others). While a pointer's card stands: the card of the button the keyboard is on (the kit
+ * shows a label for the keyboard and one for the pointer, and two cards are tall enough to lie on each other).
+ * The one place where this file reaches the kit's bubble, and only to take it out whole; where a browser knows
+ * no `:has`, both stand as the kit's labels do.
+ */
+body:has(.rail-flyout) .k-tooltip:has(.tool-help),
+body:has(.tool-help:not([data-by-keys])) .k-tooltip:has(.tool-help[data-by-keys]) {
+  display: none;
+}

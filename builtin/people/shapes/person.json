@@ -1,0 +1,8 @@
+{
+  "name": "Person",
+  "hint": "A person involved in a step",
+  "group": "People",
+  "kind": "person",
+  "words": "human people someone",
+  "order": 270
+}

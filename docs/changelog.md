@@ -1,0 +1,73 @@
+# Changelog
+
+## Unreleased
+
+- The app is named Superglass now. In the repository's folder its command is typed `npx superglass start`
+  and its like. The command of the earlier name still runs, and says the new one.
+- After `git pull` in a clone: `npm install` and `npm run build` again. If you ran `npm link` before the name
+  changed, lay the link again: `npm uninstall -g` with the old command's name, then `npm link`. Until then
+  the new command is found in the repository's folder alone (`npx superglass start`).
+- A release made before the name changed has the old launcher. Unpack a new one, and in the new folder type
+  `./superglass stop`, then `./superglass start`. A copy of the agent's skill says the old name until it is
+  installed again: `npx superglass skill install --force`.
+- Nothing of yours is renamed: a diagram's file (`.arch3d.json`), the workspace (`arch3d-diagrams`), the
+  variables (`ARCH3D_PORT` and its like), the skill's folder (`skills/arch3d`) and an agent's tools
+  (`mcp__arch3d__<tool>`) stay as they are.
+- Files, folders and settings made under the earlier name are still read, and stay where they lie.
+- The workspace of `npx superglass start` is `superglass-diagrams` in your home. Where `arch3d-diagrams` is
+  there and the new folder is not, `start` opens that one and makes no folder beside it; where both are
+  there, it opens the new one and says how many diagrams the other holds. To rename the folder yourself:
+
+  ```sh
+  npx superglass stop
+  mv ~/arch3d-diagrams ~/superglass-diagrams
+  npx superglass start
+  ```
+- A drawing kept from the example "AgentCore agent with a gateway (AWS)" stands for a stack that was named
+  after the old command: the recorded request no longer reaches three of its shapes. Make it anew from the
+  example.
+- Where the workspace refuses to save a diagram, the app says the workspace's own sentence: which files to
+  rename, or which limit to raise.
+
+## 0.1.0
+
+Superglass draws software architecture as you would on a whiteboard, and lets you walk around the drawing in
+3D. A drawing is also a factory that runs: you tell one piece of work as a story, simulate a day of load,
+and see where work waits. It runs on your own computer.
+
+### The app in your browser
+
+- Shapes and connectors on layers, flat like a whiteboard or in 3D. The backtick key switches between the
+  two.
+- Finished examples to open and look at, and tutorials that teach the app in small tasks on a practice
+  drawing.
+- Every command is found by its name: Ctrl+K, or Cmd+K on a Mac.
+- A drawing can name its phases, and show itself as it is today and as it will be. It keeps the decisions
+  that were made about it.
+- From a drawing: a design document, a starter repository, and a business case on one page.
+- A recorded run, read from a trace file, and live events, among them events from AWS, are shown on the
+  drawing.
+- Exports: SVG, PowerPoint and JSON; with Chromium added, also PNG, PDF, videos and 3D models.
+- A simpler interface, "Simple UI", is still being built.
+
+### The server on your own computer
+
+- A small server serves the page and keeps your diagrams. It answers this computer alone.
+- One file a diagram, in one folder, the workspace. Copy it and back it up like any other file.
+- No telemetry: no analytics, no crash reports, no check for updates.
+- Nothing is published on npm: the app runs from this repository, or from a release made in it.
+
+### An agent, the API, the MCP server and the command line
+
+- A chat with a coding agent of your own, which draws in the diagram you have open. It is optional. The
+  app knows Claude Code, Kiro CLI, Codex CLI and Gemini CLI; only Claude Code is tried with whole
+  conversations.
+- The API: everything the app does to a diagram, over HTTP. See [api.md](api.md).
+- The MCP server: tools for an agent to create, read, change and export diagrams. See [mcp.md](mcp.md).
+- The command line: the `superglass` command. See [cli.md](cli.md).
+
+### Shapes and icons
+
+- A pack is a folder of `.svg` files that you copy into the workspace. It brings icons, and may bring
+  shapes, one small file a shape. A pack is data, never code.
+- Extensions add views and icon sets to the app itself. See [extensions.md](extensions.md).

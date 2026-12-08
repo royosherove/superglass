@@ -1,0 +1,10 @@
+{
+  "name": "Router",
+  "hint": "Sends each request to the agent that can answer it",
+  "group": "Agents",
+  "kind": "hexagon",
+  "style": { "fill": "#2f7de1" },
+  "size": { "width": 120, "depth": 90, "height": 24 },
+  "words": "dispatcher switchboard",
+  "order": 1
+}

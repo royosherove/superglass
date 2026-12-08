@@ -1,0 +1,10 @@
+{
+  "name": "Database",
+  "hint": "A database",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#3d6dff" },
+  "words": "db sql postgres store table",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 2070
+}

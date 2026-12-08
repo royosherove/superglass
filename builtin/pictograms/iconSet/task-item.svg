@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 74" data-height="10">
+  <path d="M9 73A8 8 0 0 1 1 65L1 46A9 9 0 0 0 10 37 9 9 0 0 0 1 28L1 9A8 8 0 0 1 9 1L109 1A8 8 0 0 1 117 9L117 28A9 9 0 0 0 108 37 9 9 0 0 0 117 46L117 65A8 8 0 0 1 109 73L9 73Z" fill="#e8c48f" stroke="#877253" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="0"/>
+  <rect x="21.5" y="25.5" width="23" height="23" rx="2.5" fill="none" stroke="#4a3524" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <polyline points="27,37 32,42 40,32" fill="none" stroke="#4a3524" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="60" y1="30" x2="94" y2="30" fill="none" stroke="#4a3524" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="60" y1="44" x2="84" y2="44" fill="none" stroke="#4a3524" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+</svg>

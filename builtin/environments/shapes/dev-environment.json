@@ -1,0 +1,11 @@
+{
+  "name": "Dev environment",
+  "label": "Dev",
+  "hint": "Where changes are built and tried first",
+  "group": "Environments",
+  "kind": "box",
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 180, "depth": 100, "height": 24 },
+  "words": "development local",
+  "order": 1750
+}

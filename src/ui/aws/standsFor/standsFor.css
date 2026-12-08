@@ -1,0 +1,16 @@
+/* The row "Stands for": each thing said under the field is a line of its own. */
+.aws-stands-for .k-field__hint > span {
+  display: block;
+}
+
+/* What the field was read as is the row's answer, not a hint: the size and the colour of the panel's own words. */
+.aws-stands-for .k-field__hint > [data-stands-for-says],
+.aws-stands-for .k-field__hint > [role='alert'] {
+  margin: 2px 0;
+  color: var(--text);
+  font-size: var(--text-md);
+}
+
+.aws-stands-for .k-field__hint > .bf-note--bad {
+  color: var(--danger);
+}

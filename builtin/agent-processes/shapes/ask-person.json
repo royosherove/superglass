@@ -1,0 +1,13 @@
+{
+  "name": "Ask a person",
+  "hint": "The agent raises a question or an approval request and waits",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "glyph": "hand",
+  "style": { "fill": "#ffb627" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.3 },
+  "words": "escalate",
+  "run": { "takes": 2, "tokens": 500, "cost": 0.01 },
+  "order": 240
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Trigger",
+  "hint": "Anything that starts a run",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "start kick off",
+  "run": { "makes": "request" },
+  "order": 490
+}

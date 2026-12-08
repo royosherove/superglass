@@ -1,0 +1,12 @@
+{
+  "name": "File change",
+  "hint": "A file or a document is added or changed",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffe58a" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "upload watch",
+  "run": { "makes": "event" },
+  "order": 600
+}

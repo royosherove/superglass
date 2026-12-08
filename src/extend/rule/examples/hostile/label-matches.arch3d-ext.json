@@ -1,0 +1,25 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Label matches",
+  "about": "A regular expression of a caller's, read at every change of a drawing.",
+  "content": {
+    "level": "warning",
+    "shapes": {
+      "does": "agent",
+      "not": {
+        "family": "Agent processes"
+      }
+    },
+    "reaches": {
+      "labelMatches": "^(a+)+$"
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} can write to {to} with no gate before it."
+  }
+}

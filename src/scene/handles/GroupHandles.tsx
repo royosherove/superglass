@@ -1,0 +1,57 @@
+import { useCallback, useMemo } from 'react'
+import { nodeBaseY } from '../../model/geometry'
+import type { ID, NodeItem } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import type { Ray3 } from './axisMath'
+import { rayEntry } from './dropTarget'
+import { draggedHandle, handleFamily, useHandleState } from './handleStore'
+import { HeightHandle } from './HeightHandle'
+import { underOneHandle } from './heightStand'
+import { groupCentre } from './moveSet'
+import { MoveGizmo } from './MoveGizmo'
+
+const NO_OFFSET = { x: 0, y: 0, z: 0 }
+
+export interface GroupHandlesProps {
+  /** The selected shapes that may be edited. */
+  nodeIds: readonly ID[]
+}
+
+/**
+ * Several shapes selected, 3D view, gizmo on: one gizmo at the centre of the selection that moves them
+ * together, and one handle for their heights, at the shape selected last that has a height: its drag makes
+ * every one of them that has a height taller or shorter by as much (free text lies flat and is left out).
+ *
+ * The centre of a selection is often on one of its shapes. Where the pointer is over a selected shape the
+ * controls grab only on what is drawn of them, as those of a single shape do (crowding.ts): a press on the
+ * shape next to an arrow moves the selection freely, it does not lift it or hold it to one axis.
+ */
+export function GroupHandles({ nodeIds }: GroupHandlesProps) {
+  const doc = useDoc((s) => s.doc)
+  const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
+  const key = nodeIds.join(' ')
+  const nodes = useMemo(
+    () =>
+      key
+        .split(' ')
+        .map((id) => doc.nodes[id])
+        .filter((n): n is NodeItem => !!n),
+    [doc, key],
+  )
+  const origin = useMemo(() => groupCentre(doc, nodes), [doc, nodes])
+  const tall = useMemo(() => underOneHandle(nodes), [nodes])
+  const overBody = useCallback(
+    (ray: Ray3) => nodes.some((node) => rayEntry(ray, node, nodeBaseY(doc, node)) !== null),
+    [doc, nodes],
+  )
+  if (!origin) return null
+  const [bearer] = tall
+  return (
+    <>
+      {bearer && (dragging === null || dragging === 'height') && (
+        <HeightHandle key={bearer.id} nodeIds={tall.map((node) => node.id)} node={bearer} dragged={dragging === 'height'} />
+      )}
+      <MoveGizmo nodeIds={nodeIds} anchor={origin} offset={NO_OFFSET} axes overBody={overBody} dragging={dragging} />
+    </>
+  )
+}

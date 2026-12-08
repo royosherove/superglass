@@ -1,0 +1,9 @@
+/*
+ * The row "What leaves here looks like" (MarkRow.tsx): its choice with the colour, and under them a line each
+ * for the icon and the form, spaced as the rows of the properties are.
+ */
+.work-mark-row {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}

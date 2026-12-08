@@ -1,0 +1,11 @@
+{
+  "name": "Client app",
+  "label": "Web app",
+  "hint": "A browser, mobile or desktop client",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#45b6ff" },
+  "words": "browser mobile frontend ui spa",
+  "run": { "role": "source", "by": "system", "every": 600, "makes": "request" },
+  "order": 2030
+}

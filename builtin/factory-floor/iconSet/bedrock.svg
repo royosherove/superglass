@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 124" data-height="30">
+  <path d="M8 106L92 106A2 2 0 0 1 94 108L94 120A2 2 0 0 1 92 122L8 122A2 2 0 0 1 6 120L6 108A2 2 0 0 1 8 106Z" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M9 114L91 114M30 110L30 114M62 110L62 114M46 114L46 120M78 114L78 120M16 114L16 120" fill="none" stroke="#4b5362" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+  <path d="M41 6L59 6L59 30L41 30L41 6Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M39.5 2L60.5 2A2.5 2.5 0 0 1 63 4.5L63 6.5A2.5 2.5 0 0 1 60.5 9L39.5 9A2.5 2.5 0 0 1 37 6.5L37 4.5A2.5 2.5 0 0 1 39.5 2Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M82 36L96 36L96 45L82 45L82 36Z" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M94 32L97 32A2 2 0 0 1 99 34L99 47A2 2 0 0 1 97 49L94 49A2 2 0 0 1 92 47L92 34A2 2 0 0 1 94 32Z" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M14 108L14 46A36 22 0 0 1 86 46L86 108Z" fill="#ff9a3d" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M16.5 50L83.5 50M16.5 74L83.5 74M21 50A1 1 0 1 1 23 50A1 1 0 1 1 21 50ZM29 50A1 1 0 1 1 31 50A1 1 0 1 1 29 50ZM37 50A1 1 0 1 1 39 50A1 1 0 1 1 37 50ZM45 50A1 1 0 1 1 47 50A1 1 0 1 1 45 50ZM53 50A1 1 0 1 1 55 50A1 1 0 1 1 53 50ZM61 50A1 1 0 1 1 63 50A1 1 0 1 1 61 50ZM69 50A1 1 0 1 1 71 50A1 1 0 1 1 69 50ZM77 50A1 1 0 1 1 79 50A1 1 0 1 1 77 50ZM21 74A1 1 0 1 1 23 74A1 1 0 1 1 21 74ZM29 74A1 1 0 1 1 31 74A1 1 0 1 1 29 74ZM37 74A1 1 0 1 1 39 74A1 1 0 1 1 37 74ZM45 74A1 1 0 1 1 47 74A1 1 0 1 1 45 74ZM53 74A1 1 0 1 1 55 74A1 1 0 1 1 53 74ZM61 74A1 1 0 1 1 63 74A1 1 0 1 1 61 74ZM69 74A1 1 0 1 1 71 74A1 1 0 1 1 69 74ZM77 74A1 1 0 1 1 79 74A1 1 0 1 1 77 74Z" fill="none" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M33 106L33 97A17 17 0 0 1 67 97L67 106Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M39 103L39 97.5A11 11 0 0 1 61 97.5L61 103Z" fill="#ffd23f" data-role="accent" data-raise="3"/>
+  <path d="M44.5 91.5L44.5 100.5M50 89.5L50 100.5M55.5 91.5L55.5 100.5" fill="none" stroke="#16181d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M41 62A9 9 0 1 1 59 62A9 9 0 1 1 41 62Z" fill="#ffffff" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M50 62L55.5 56.5" fill="none" stroke="#16181d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

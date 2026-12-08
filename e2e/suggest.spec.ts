@@ -1,0 +1,486 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { openApp } from './helpers.ts'
+
+/**
+ * A new shape offers what usually goes with it, one press away: the things commonly attached to it, such as
+ * a memory or a sandbox, hover beside it unless one is close already, and choosing one makes that shape and
+ * connects it to the agent; there is such a list for what commonly sets an agent off as well.
+ * That case at 1280 x 720, with a real pointer and real keys: the
+ * drawing is read from the app, the offers from the page.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+interface Drawing {
+  shapes: Array<{ id: string; label: string; concept: string | null; kind: string; x: number; z: number; width: number; depth: number; layerId: string }>
+  /** Each connector as "from > to", with "(stored)" where something is stored on it for a run. */
+  connectors: string[]
+  selected: string[]
+  typing: boolean
+  steps: number
+  unsaved: boolean
+  whole: string
+}
+
+const drawing = (page: Page): Promise<Drawing> =>
+  page.evaluate(() => {
+    const { useDoc, useUI } = window.__arch3d
+    const store = useDoc.getState() as { doc: { nodes: Record<string, any>; edges: Record<string, any> }; past: unknown[]; dirty: boolean }
+    const ui = useUI.getState() as { selection: { nodeIds: string[] }; editing: unknown }
+    const { nodes, edges } = store.doc
+    return {
+      shapes: Object.values(nodes).map((node) => ({ id: node.id, label: node.label, concept: node.concept ?? null, kind: node.kind, x: node.position.x, z: node.position.z, width: node.size.width, depth: node.size.depth, layerId: node.layerId })),
+      connectors: Object.values(edges).map((edge) => `${nodes[edge.source.nodeId].label} > ${nodes[edge.target.nodeId].label}${edge.factory ? ' (stored)' : ''}`),
+      selected: ui.selection.nodeIds.map((id) => nodes[id].label),
+      typing: ui.editing !== null,
+      steps: store.past.length,
+      unsaved: store.dirty,
+      whole: JSON.stringify(store.doc),
+    }
+  })
+
+const labels = async (page: Page): Promise<string[]> => (await drawing(page)).shapes.map((shape) => shape.label)
+
+/** The offers that stand beside the shape in hand, by their rows' names; none while no offer is drawn. */
+const offered = (page: Page): Promise<string[]> => page.locator('.offers[data-shown] [data-offer]').evaluateAll((ones) => ones.map((one) => (one as HTMLElement).dataset.offer ?? ''))
+const offer = (page: Page, id: string) => page.locator(`.offers[data-shown] [data-offer="${id}"]`)
+const EVERY_OFFER = ['memory', 'sandbox', 'trigger', 'model', 'tools', 'more']
+/** The rows of the open menu: the menu bar's own names are rows of another kind of menu. */
+const rows = (page: Page) => page.getByRole('menu').getByRole('menuitem')
+
+/** AI factory's Build on a new, empty drawing. */
+async function newDrawing(page: Page, mode: '2d' | '3d' = '2d'): Promise<void> {
+  await openApp(page, `app=factory&view=build&mode=${mode}`)
+  await page.keyboard.press('Alt+ControlOrMeta+n')
+  await expect.poll(() => labels(page)).toEqual([])
+}
+
+/** Puts a shape from the list of commands by keys alone: its name's field is open afterwards. */
+async function put(page: Page, what: string): Promise<void> {
+  const before = (await labels(page)).length
+  await page.keyboard.press('/')
+  await page.keyboard.type(what, { delay: 20 })
+  await page.keyboard.press('Enter')
+  // With one shape selected the list's own Return has landed the shape, joined; else it waits in the hand for a second Return.
+  await page.waitForFunction((count) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length === count + 1 || window.__arch3d.useUI.getState().tool === 'place', before)
+  if ((await labels(page)).length === before) await page.keyboard.press('Enter')
+  await expect.poll(async () => (await labels(page)).length).toBe(before + 1)
+  await expect.poll(async () => (await drawing(page)).typing).toBe(true)
+}
+
+/** Takes the pointer off the offers, onto an empty part of the stage. */
+const pointerAway = (page: Page) => page.mouse.move(700, 130, { steps: 3 })
+
+/** Where a shape's middle is on the page, by its name. */
+const onPage = (page: Page, label: string) =>
+  page.evaluate((name) => {
+    const { useDoc, bridge } = window.__arch3d
+    const node = Object.values(useDoc.getState().doc.nodes as Record<string, any>).find((one) => one.label === name)
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const v = camera.position.clone().set(node.position.x, 0, node.position.z).project(camera)
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
+  }, label)
+
+/** Moves a shape through the app's store, as a test sets a distance to the unit. */
+const moveTo = (page: Page, label: string, x: number, z: number) =>
+  page.evaluate(
+    ([name, toX, toZ]) => {
+      const store = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, any> }; updateNode: (id: string, patch: unknown) => void }
+      const node = Object.values(store.doc.nodes).find((one) => one.label === name)
+      store.updateNode(node.id, { position: { x: toX, z: toZ } })
+    },
+    [label, x, z] as const,
+  )
+
+for (const mode of ['2d', '3d'] as const) {
+  test(`T1 and T2, the first case, by the pointer (${mode}): offers beside a new agent; Memory, then Sandbox, one Undo each`, async ({ page }) => {
+    await newDrawing(page, mode)
+    await put(page, 'ai agent')
+    const put1 = await drawing(page)
+
+    // Beside it stand the offers, and nothing of the drawing has changed for them.
+    await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+    await expect(offer(page, 'memory')).toHaveText('+Memory')
+    const stood = await drawing(page)
+    expect([stood.whole, stood.steps, stood.unsaved]).toEqual([put1.whole, put1.steps, put1.unsaved])
+    const sandboxAt = await offer(page, 'sandbox').boundingBox()
+
+    // "Ali", then one press on "Memory": the name is kept, a memory stands under the agent, called by it.
+    await page.keyboard.type('Ali', { delay: 20 })
+    await offer(page, 'memory').click()
+    await expect.poll(() => labels(page)).toEqual(['Ali', 'Long-term memory'])
+    const made = await drawing(page)
+    expect(made.connectors).toEqual(['Ali > Long-term memory'])
+    expect(made.selected).toEqual(['Ali'])
+    expect(made.steps).toBe(put1.steps + 1)
+    await expect(page.getByText('Added “Long-term memory”: “Ali” calls it.')).toBeVisible()
+
+    // While the pointer is on them the other offers stand where they stood: the taken one left its gap.
+    expect(await offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+    expect((await offer(page, 'sandbox').boundingBox())?.y).toBe(sandboxAt?.y)
+    await pointerAway(page)
+    await expect(page.locator('.offers__gap')).toHaveCount(0)
+    await expect.poll(async () => (await onPage(page, 'Long-term memory')).y - (await onPage(page, 'Ali')).y).toBeGreaterThan(40)
+
+    // One Undo takes the memory and its connector away, and "Memory" is offered again.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => labels(page)).toEqual(['Ali'])
+    expect((await drawing(page)).connectors).toEqual([])
+    await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+
+    // "Sandbox": a zone round the agent, no connector, the agent still in hand.
+    await offer(page, 'sandbox').click()
+    await expect.poll(() => labels(page)).toEqual(['Ali', 'Sandbox'])
+    const round = await drawing(page)
+    const [agent, zone] = round.shapes
+    expect(zone.kind).toBe('zone')
+    expect([Math.abs(agent.x - zone.x) < zone.width / 2, Math.abs(agent.z - zone.z) < zone.depth / 2, zone.layerId === agent.layerId]).toEqual([true, true, true])
+    expect(round.connectors).toEqual([])
+    expect(round.selected).toEqual(['Ali'])
+    await pointerAway(page)
+    await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'sandbox'))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => labels(page)).toEqual(['Ali'])
+  })
+}
+
+test('T3, several in a row by keys alone: the menu opens at the shape with its first row lit, the agent stays in hand, Escape is one press', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'ai agent')
+  await page.keyboard.type('Ali', { delay: 20 })
+
+  // While the name is typed the key is the name's (a key that types is never taken from a field): no menu.
+  await page.keyboard.press('Alt+r')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  expect((await drawing(page)).typing).toBe(true)
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Alt+r')
+  await expect(page.getByRole('menu', { name: 'What goes with this shape' })).toBeVisible()
+  await expect(rows(page)).toHaveCount(10)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => labels(page)).toEqual(['Ali', 'Long-term memory'])
+
+  await page.keyboard.press('Alt+r')
+  await page.keyboard.type('mo', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expect.poll(() => labels(page)).toEqual(['Ali', 'Long-term memory', 'Model'])
+
+  await page.keyboard.press('Alt+r')
+  await page.keyboard.type('to', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expect.poll(() => labels(page)).toEqual(['Ali', 'Long-term memory', 'Model', 'MCP server'])
+
+  const built = await drawing(page)
+  expect(built.connectors).toEqual(['Ali > Long-term memory', 'Ali > Model', 'Ali > MCP server'])
+  expect(built.selected).toEqual(['Ali'])
+
+  // A row the shape has already is greyed and names the shape that counts.
+  await page.keyboard.press('Alt+r')
+  await expect(page.getByRole('menuitem', { name: /Memory/ })).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByRole('menuitem', { name: /Memory/ })).toContainText('“Long-term memory” is connected already')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // Escape lets go of the selection and the offers go with it, in one press.
+  await expect.poll(() => offered(page)).not.toEqual([])
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await drawing(page)).selected).toEqual([])
+  expect(await offered(page)).toEqual([])
+})
+
+test('T4, close: an item that is connected, or within 120 units on the layer, is not offered; on another layer it is', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'long-term memory')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await put(page, 'ai agent')
+  await page.keyboard.press('Enter')
+  expect((await drawing(page)).connectors).toEqual([])
+  const [memory, agent] = (await drawing(page)).shapes
+  /** The x of the memory's middle that leaves `air` units between the two footprints, the agent standing at 0, 0. */
+  const beside = (air: number): number => agent.width / 2 + air + memory.width / 2
+  await moveTo(page, 'Agent', 0, 0)
+
+  // 100 units from it on its layer: no "Memory", and the menu says why.
+  await moveTo(page, 'Long-term memory', beside(100), 0)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+  await page.keyboard.press('Alt+r')
+  await expect(page.getByRole('menuitem', { name: /Memory/ })).toContainText('“Long-term memory” stands beside it, not connected')
+  await page.keyboard.press('Escape')
+
+  // 120 against 121 units, and 400.
+  await moveTo(page, 'Long-term memory', beside(120), 0)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+  await moveTo(page, 'Long-term memory', beside(121), 0)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+  await moveTo(page, 'Long-term memory', beside(400), 0)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+
+  // 100 units away in plan on ANOTHER layer: offered.
+  await page.evaluate(() => {
+    const store = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, any> }; addLayer: () => string; updateNode: (id: string, patch: unknown) => void }
+    const node = Object.values(store.doc.nodes).find((one) => one.label === 'Long-term memory')
+    store.updateNode(node.id, { layerId: store.addLayer() })
+  })
+  await moveTo(page, 'Long-term memory', beside(100), 0)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+
+  // Chosen and then dragged 600 units away, still connected: not offered.
+  await offer(page, 'memory').click()
+  await pointerAway(page)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+  const made = (await drawing(page)).shapes.at(-1)!
+  await page.evaluate(([id]) => (window.__arch3d.useDoc.getState() as { updateNode: (id: string, patch: unknown) => void }).updateNode(id, { position: { x: 0, z: 900 } }), [made.id])
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+})
+
+test('T5, what starts an agent: "Trigger" opens one list of fifteen; the chosen one stands at the left and leads into the agent', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'ai agent')
+  await page.keyboard.type('Ali', { delay: 20 })
+  await offer(page, 'trigger').click()
+  await expect(page.getByRole('menu', { name: 'What starts “Ali”' })).toBeVisible()
+  expect(await rows(page).allTextContents()).toEqual([
+    'Chat message',
+    'New ticket',
+    'Schedule',
+    'Webhook',
+    'Alarm',
+    'PR event',
+    'Code push',
+    'Failed build',
+    'Monitor',
+    'Event',
+    'Incoming email',
+    'File change',
+    'API call',
+    'Manual run',
+    'Agent handoff',
+  ])
+  // Enter after the press on "Trigger" presses no offer and makes nothing.
+  await page.keyboard.press('Enter')
+  expect(await labels(page)).toEqual(['Ali'])
+
+  for (const trigger of ['Schedule', 'Chat message', 'Webhook']) {
+    if (!(await page.getByRole('menu').count())) await offer(page, 'trigger').click()
+    await page.getByRole('menuitem', { name: trigger, exact: true }).click()
+    await expect.poll(() => labels(page)).toEqual(['Ali', trigger])
+    const made = await drawing(page)
+    expect(made.connectors).toEqual([`${trigger} > Ali`])
+    expect(made.selected).toEqual(['Ali'])
+    await expect(page.getByText(`Added “${trigger}” in front of “Ali”: work starts there now.`)).toBeVisible()
+    expect((await onPage(page, trigger)).x).toBeLessThan((await onPage(page, 'Ali')).x)
+    // "Trigger" no longer stands beside the agent; the menu still has it, with that trigger greyed.
+    await pointerAway(page)
+    await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'trigger'))
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => labels(page)).toEqual(['Ali'])
+    await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+  }
+})
+
+test('a shape of a drawing that was opened is offered nothing by itself: the key opens the menu; Basic has neither', async ({ page }) => {
+  await openApp(page, 'app=factory&view=build&sample=ticket-to-pull-request&mode=2d')
+  const agent = await page.evaluate(() => {
+    const { useDoc, useUI } = window.__arch3d
+    const nodes = Object.values(useDoc.getState().doc.nodes as Record<string, any>)
+    const one = nodes.find((node) => node.concept === 'ephemeral-agent')
+    ;(useUI.getState() as { select: (selection: { nodeIds: string[] }) => void }).select({ nodeIds: [one.id] })
+    return one.label as string
+  })
+  expect((await drawing(page)).selected).toEqual([agent])
+  await page.waitForTimeout(600)
+  expect(await offered(page)).toEqual([])
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(10)
+  await page.keyboard.press('Escape')
+
+  await openApp(page, 'app=basic&sample=tiny&mode=2d')
+  expect(await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string }>).some((command) => command.id.startsWith('suggest.')))).toBe(false)
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Alt+r')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.locator('.offers')).toHaveCount(0)
+})
+
+/** The box of the first thing on the page that answers `selector`. */
+const boxOn = (page: Page, selector: string) =>
+  page.evaluate((what) => {
+    const box = document.querySelector(what)?.getBoundingClientRect()
+    return box ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom } : null
+  }, selector)
+
+test('in a line of shapes in 3D the offers stand on no layer\'s name tag, and after one press the others still stand', async ({ page }) => {
+  await newDrawing(page, '3d')
+  await put(page, 'ai agent')
+  await page.keyboard.type('Ali')
+  await page.keyboard.press('Enter')
+  await put(page, 'queue')
+  await page.keyboard.press('Enter')
+  const ali = await onPage(page, 'Ali')
+  await page.mouse.click(ali.x, ali.y)
+  await pointerAway(page)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+
+  // The tag's middle, read from the scene: a press there is the stage's, as with no shape in hand.
+  const underTag = () =>
+    page.evaluate(() => {
+      const { scene, camera, gl } = window.__arch3d.bridge.root!
+      const rect = gl.domElement.getBoundingClientRect()
+      let tag: any = null
+      scene.traverse((object: any) => {
+        if (object.name === 'sheet-tab') tag = object
+      })
+      const middle = tag.position.clone().set(tag.userData.width / 2, tag.userData.height / 2, 0).applyMatrix4(tag.matrixWorld).project(camera)
+      return document.elementFromPoint(rect.left + ((middle.x + 1) / 2) * rect.width, rect.top + ((1 - middle.y) / 2) * rect.height)?.tagName
+    })
+  await expect.poll(underTag).toBe('CANVAS')
+
+  await offer(page, 'memory').click()
+  await pointerAway(page)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+  await expect.poll(underTag).toBe('CANVAS')
+})
+
+test('after "Memory" in the flat view the offers are as wide as with the name open, and the list at "Trigger" stands in the stage', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'ai agent')
+  await page.keyboard.type('Ali')
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+  const before = (await boxOn(page, '.offers[data-shown]'))!
+
+  await offer(page, 'memory').click()
+  await pointerAway(page)
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
+  const after = (await boxOn(page, '.offers[data-shown]'))!
+  expect([after.left, after.right]).toEqual([before.left, before.right])
+
+  await offer(page, 'trigger').click()
+  await expect(rows(page)).toHaveCount(15)
+  const list = (await boxOn(page, '[role="menu"]'))!
+  const stage = await page.evaluate(() => {
+    const box = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    return { top: box.top, bottom: box.bottom }
+  })
+  expect(list.top).toBeGreaterThanOrEqual(stage.top)
+  expect(list.bottom).toBeLessThanOrEqual(stage.bottom)
+})
+
+type Edges = { left: number; top: number; right: number; bottom: number }
+const apart = (a: Edges, b: Edges): boolean => a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right
+
+/** Takes the first shape of the left bar in hand (an agent) and puts it by a click at a point of the stage: its name's field is open afterwards. */
+async function putByPointer(page: Page, x: number, y: number): Promise<void> {
+  const before = (await labels(page)).length
+  await page.locator('button.rail__group').first().click({ position: { x: 18, y: 18 } })
+  await expect(page.getByText('to drop the shape')).toBeVisible()
+  // The stage drops a shape in hand where its ghost stands, and the ghost comes with the frame after the pointer: a
+  // press that is quicker than a person's finds none, so the pointer comes again until the shape stands.
+  await expect(async () => {
+    await page.mouse.move(x, y - 4)
+    await page.mouse.move(x, y, { steps: 4 })
+    await page.mouse.click(x, y)
+    expect((await labels(page)).length).toBe(before + 1)
+  }).toPass()
+}
+
+/** The stage as the page shows it. */
+const stageOnPage = (page: Page): Promise<Edges> =>
+  page.evaluate(() => {
+    const box = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    return { left: box.left, top: box.top, right: box.right, bottom: box.bottom }
+  })
+
+for (const mode of ['2d', '3d'] as const) {
+  test(`the app's message lies on neither the offers nor the item a press made (${mode}): an agent put at the stage's middle, then "Memory"`, async ({ page }) => {
+    await newDrawing(page, mode)
+    const stage = await stageOnPage(page)
+    await putByPointer(page, (stage.left + stage.right) / 2, (stage.top + stage.bottom) / 2)
+    await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+    await offer(page, 'memory').click()
+    await pointerAway(page)
+    await expect(page.getByText('Added “Long-term memory”')).toBeVisible()
+
+    // Where a message usually stands (the stage's foot, in the middle) the new memory or the offers' last rows
+    // stand now: `.offers` in `NEVER_UNDER` of src/ui/Toasts.tsx lifts it clear of both, and without that word it lies on one.
+    const lies = async () => {
+      const [message, offers, made] = await Promise.all(['.chrome-toast', '.offers[data-shown]', '.offers--made'].map((selector) => boxOn(page, selector)))
+      if (!message || !offers || !made) return { drawn: { message: message !== null, offers: offers !== null, made: made !== null } }
+      return { onTheOffers: !apart(message, offers), onWhatWasMade: !apart(message, made) }
+    }
+    // Within the message's own time on the page: it is lifted in the frame after it is drawn.
+    await expect.poll(lies, { timeout: 2_000 }).toEqual({ onTheOffers: false, onWhatWasMade: false })
+  })
+}
+
+/** The middles of the nine parts of a stage cut in three across and three down. */
+const NINTHS = [1 / 6, 1 / 2, 5 / 6].flatMap((down) => [1 / 6, 1 / 2, 5 / 6].map((across) => ({ across, down })))
+
+/**
+ * The point of the stage at or straight over `y`, down to the stage's `top`, that a press reaches: the legend and
+ * the stage's bars lie on the middles of some ninths. Looked for by steps of 16 px, then px by px: over the card
+ * "Start a factory" the free stage may be a band lower than a step.
+ */
+async function reachedOver(page: Page, x: number, y: number, top: number): Promise<number> {
+  const at = await page.evaluate(
+    ([px, from, to]) => {
+      const isStage = (py: number) => document.elementFromPoint(px, py)?.tagName === 'CANVAS'
+      for (const step of [16, 1]) for (let py = from; py >= to; py -= step) if (isStage(py)) return py
+      return null
+    },
+    [x, y, top],
+  )
+  expect(at, `no point of the stage straight over ${x}, ${y} takes a press`).not.toBeNull()
+  return at!
+}
+
+/** The offers, the shape in hand with its name (the app's own answer, served by the page's dev server) and the stage, read in one frame. */
+const stood = (page: Page) =>
+  page.evaluate(async (onStage) => {
+    const { shapeOnScreen } = await import(/* @vite-ignore */ onStage)
+    const edges = (box: { left: number; top: number; width: number; height: number }) => ({ left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height })
+    const { bridge, useUI } = window.__arch3d
+    return {
+      offers: edges(document.querySelector('.offers[data-shown]')!.getBoundingClientRect()),
+      shape: edges(shapeOnScreen((useUI.getState() as { selection: { nodeIds: string[] } }).selection.nodeIds[0])),
+      stage: edges(bridge.root!.gl.domElement.getBoundingClientRect()),
+    }
+  }, '/src/ui/whatIs/onStage.ts')
+
+for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+  for (const mode of ['2d', '3d'] as const) {
+    for (const [where, query] of [['alone on a new drawing', ''], ['on "Agent platform 2027"', '&sample=agent-platform-2027']] as const) {
+      test(`an agent put at every ninth of the stage is offered what goes with it, whole on the stage and never on itself (${size.width} x ${size.height}, ${mode}, ${where})`, async ({ page }) => {
+        await page.setViewportSize(size)
+        await openApp(page, `app=factory&view=build&mode=${mode}${query}`)
+        if (query === '') await page.keyboard.press('Alt+ControlOrMeta+n')
+        await expect.poll(async () => (await drawing(page)).steps).toBe(0)
+        const shapes = (await labels(page)).length
+        const stage = await stageOnPage(page)
+
+        for (const { across, down } of NINTHS) {
+          // An empty drawing wears the card "Start a factory" over its first ninths, and a press there is the card's: the
+          // point to press is asked for once the card stands (drawn in software at 1920 x 1080 it comes a frame after the drawing is empty).
+          if (shapes === 0) await expect(page.getByTestId('build-start')).toBeVisible()
+          const x = stage.left + (stage.right - stage.left) * across
+          await putByPointer(page, x, await reachedOver(page, x, stage.top + (stage.bottom - stage.top) * down, stage.top))
+          const said = `the agent put at ${across * 6}/6 across, ${down * 6}/6 down`
+          await expect.poll(async () => (await offered(page)).at(-1), { message: `${said} is offered nothing` }).toBe('more')
+          const now = await stood(page)
+          expect([now.offers.left >= now.stage.left, now.offers.top >= now.stage.top, now.offers.right <= now.stage.right, now.offers.bottom <= now.stage.bottom], `${said}: the offers stand whole on the stage`).toEqual([true, true, true, true])
+          expect(apart(now.offers, now.shape), `${said}: the offers stand off their shape and its name`).toBe(true)
+
+          // The put and its name are one step: taken back, the next agent comes to a drawing as it was.
+          await page.keyboard.press('Escape')
+          await page.keyboard.press('Escape')
+          await page.keyboard.press('ControlOrMeta+z')
+          await expect.poll(async () => (await labels(page)).length).toBe(shapes)
+        }
+      })
+    }
+  }
+}

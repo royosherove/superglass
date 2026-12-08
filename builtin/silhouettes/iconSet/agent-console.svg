@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 121" data-height="16" data-label="face">
+  <path d="M1 86L1 10A9 9 0 0 1 10 1L160 1A9 9 0 0 1 169 10L169 86A17 17 0 0 1 152 103L148.71 103A1 1 0 0 0 147.8 104.39L153.86 118.55L128.18 103.14A1 1 0 0 0 127.67 103L18 103A17 17 0 0 1 1 86Z" fill="#5b6478" stroke="#353a46" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="0"/>
+  <path d="M1.25 21L1.25 10A8.75 8.75 0 0 1 10 1.25L160 1.25A8.75 8.75 0 0 1 168.75 10L168.75 21Z" fill="#3f4656" stroke="#888c96" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="1"/>
+  <path d="M30.5 11A5.5 5.5 0 1 1 19.5 11A5.5 5.5 0 1 1 30.5 11ZM54.5 11A5.5 5.5 0 1 1 43.5 11A5.5 5.5 0 1 1 54.5 11ZM78.5 11A5.5 5.5 0 1 1 67.5 11A5.5 5.5 0 1 1 78.5 11ZM102.5 11A5.5 5.5 0 1 1 91.5 11A5.5 5.5 0 1 1 102.5 11ZM150.5 11A5.5 5.5 0 1 1 139.5 11A5.5 5.5 0 1 1 150.5 11Z" fill="#2fc55e" stroke="#1b7237" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="2"/>
+  <path d="M126.5 11A5.5 5.5 0 1 1 115.5 11A5.5 5.5 0 1 1 126.5 11Z" fill="#ffb627" stroke="#946a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="2"/>
+</svg>

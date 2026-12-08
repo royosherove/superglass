@@ -1,0 +1,189 @@
+/* The dock "Tried" (ai-factory-toc.md, T3.5): one table of runs. Tokens only. */
+
+.bn-dock {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The head keeps the room of "Close", which stands at its right and comes after the table in the document. */
+.bn-dock__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: calc(var(--control-h-sm) + 2 * var(--sp-1) + 1px);
+  padding: var(--sp-1) calc(var(--sp-2) + var(--control-h-sm) + var(--sp-3)) var(--sp-1) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.bn-dock__close {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--sp-2);
+}
+
+.bn-dock__title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.bn-dock__count {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.bn-dock__compared {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.bn-dock__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.bn-dock__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.bn-dock__col {
+  position: sticky;
+  top: 0;
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bn-dock__col:first-child,
+.bn-dock__name {
+  padding-left: var(--sp-3);
+}
+
+.bn-dock__col.is-number,
+.bn-dock__number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bn-dock__row > th,
+.bn-dock__row > td {
+  padding: 2px var(--sp-2);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.bn-dock__row > .bn-dock__number {
+  text-align: right;
+}
+
+.bn-dock__row > .bn-dock__name {
+  padding-left: var(--sp-3);
+}
+
+.bn-dock__row.is-pressable {
+  cursor: pointer;
+}
+
+.bn-dock__row.is-pressable:hover {
+  background: var(--bg-hover);
+}
+
+/* The run on the stage: a lit row, as the playbook's row in hand. */
+.bn-dock__row.is-staged {
+  background: var(--bg-inset);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.bn-dock__row.is-muted > th,
+.bn-dock__row.is-muted > td {
+  color: var(--text-faint);
+}
+
+.bn-dock__row > .bn-dock__none {
+  color: var(--text-muted);
+}
+
+.bn-dock__name-button {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bn-dock__name-button:focus-visible,
+.bn-dock__fold:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.bn-dock__agent {
+  margin-left: var(--sp-1);
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.bn-dock__group > th {
+  padding: var(--sp-2) var(--sp-2) 2px var(--sp-3);
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: left;
+}
+
+.bn-dock__fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The triangle's own place at the right of a number, as wide in every row of its column and under the column's
+   heading, with a triangle in it or not: the digits of a column end on one line. */
+.bn-dock__mark {
+  display: inline-block;
+  width: 1.25em;
+  margin-left: var(--sp-1);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.bn-dock__triangle[data-gain='more'] {
+  color: var(--ok);
+}
+
+.bn-dock__triangle[data-gain='less'] {
+  color: var(--danger);
+}

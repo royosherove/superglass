@@ -1,0 +1,12 @@
+{
+  "name": "Embedding model",
+  "label": "Embeddings",
+  "hint": "Turns text into vectors for search",
+  "group": "Models",
+  "kind": "roundedBox",
+  "style": { "fill": "#c9b6ff" },
+  "size": { "width": 130, "depth": 64 },
+  "words": "embeddings embed",
+  "run": { "takes": 0.2, "tokens": 500, "cost": 0.0001 },
+  "order": 1010
+}

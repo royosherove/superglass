@@ -1,0 +1,392 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CLASSIC_THEME } from '../../art'
+import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById } from '../../model/defaults'
+import { useUI } from '../../store/uiStore'
+import { quickestOf } from '../../testing/time'
+import {
+  AWS_FIRST_CATEGORY,
+  AWS_SECTION,
+  awsAbout,
+  awsCategory,
+  awsCategoryOf,
+  awsEntries,
+  awsForLibrary,
+  awsIndex,
+  awsListed,
+  awsPick,
+  awsStartCategory,
+  isAwsEntry,
+  isAwsOnly,
+  saysMore,
+  searchAws,
+  searchWithAws,
+  typedWhole,
+} from './aws'
+import type { AwsEntry } from './aws'
+import { armConcept } from './arm'
+import { armAws } from './awsArm'
+import { familyOfConcept } from './families'
+import { forgetLastUsed, lastUsed } from './lastUsed'
+import { groupsOf, hasArtwork, libraryEntries, searchLibrary, sections } from './library'
+import type { LibraryEntry } from './library'
+import { forgetRecentConcepts, recentConcepts } from './recent'
+
+const TILES = 'tiles'
+const all = awsEntries(TILES)
+const catalogue = libraryEntries(CONCEPTS, CONCEPT_GROUPS, TILES)
+const forLibrary = awsForLibrary(TILES)
+
+const lead = (result: { entries: LibraryEntry[]; best: number }) => result.entries[result.best]?.id
+const inDoor = (query: string) => lead(searchAws(all, query))
+const inLibrary = (query: string) => lead(searchWithAws(catalogue, forLibrary, query))
+const today = (query: string) => lead(searchLibrary(catalogue, query))
+
+describe('the AWS part of the library', () => {
+  it('lists every AWS concept and the three of today once, in AWS’s categories', () => {
+    expect(awsListed()).toHaveLength(AWS_CONCEPTS.length + 3)
+    expect(all).toHaveLength(340)
+    expect(new Set(all.map((entry) => entry.id)).size).toBe(all.length)
+    expect(groupsOf(all)).toEqual(AWS_CATEGORIES.map((category) => category.name))
+    for (const id of ['bedrock', 'codepipeline', 'sagemaker-endpoint']) expect(all.some((entry) => entry.id === id), id).toBe(true)
+  })
+
+  it('has an index of 24 categories whose counts are the whole set', () => {
+    const index = awsIndex(all)
+    expect(index).toHaveLength(24)
+    expect(index[0]).toEqual({ group: 'Artificial Intelligence', count: 79 })
+    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(340)
+    expect(index.find((entry) => entry.group === 'Storage')?.count).toBe(16)
+    for (const entry of index) expect(entry.count, entry.group).toBeGreaterThan(0)
+    // While searching it counts the matches, and a category with none stays.
+    const searched = awsIndex(searchAws(all, 's3').entries)
+    expect(searched).toHaveLength(24)
+    expect(searched.find((entry) => entry.group === 'Storage')?.count).toBeGreaterThan(0)
+    expect(searched.find((entry) => entry.group === 'Satellite')?.count).toBe(0)
+  })
+
+  it('shows one category at a time, 90 tiles at the most', () => {
+    for (const { name } of AWS_CATEGORIES) {
+      const shown = awsCategory(all, name)
+      expect(shown.length, name).toBeGreaterThan(0)
+      expect(shown.length, name).toBeLessThanOrEqual(90)
+      for (const entry of shown) expect(entry.category, entry.id).toBe(name)
+    }
+  })
+
+  it('cuts Artificial Intelligence by its services, AWS Bedrock first', () => {
+    const shown = sections(awsCategory(all, AWS_FIRST_CATEGORY))
+    expect(shown.map((section) => section.group)).toEqual([
+      'AWS Bedrock',
+      'Models in AWS Bedrock',
+      'AWS Bedrock AgentCore',
+      'AWS Nova',
+      'AWS Q',
+      'AWS SageMaker AI',
+      'More AI services',
+    ])
+    const ids = (heading: string) => shown.find((section) => section.group === heading)?.rows.map((row) => row.entry.id) ?? []
+    expect(ids('AWS Bedrock')[0]).toBe('bedrock')
+    expect(ids('AWS Bedrock')).toContain('aws-bedrock-knowledge-bases')
+    expect(ids('Models in AWS Bedrock')).toEqual([
+      'aws-bedrock-anthropic-claude',
+      'aws-bedrock-meta-llama',
+      'aws-bedrock-mistral-ai',
+      'aws-bedrock-cohere',
+      'aws-bedrock-ai21-labs',
+      'aws-bedrock-deepseek',
+      'aws-bedrock-openai',
+      'aws-bedrock-stability-ai',
+      'aws-bedrock-titan-text-embeddings',
+    ])
+    expect(ids('AWS Bedrock AgentCore')[0]).toBe('aws-bedrock-agentcore')
+    expect(ids('AWS Bedrock AgentCore')).toEqual(expect.arrayContaining(['aws-bedrock-agentcore-runtime', 'aws-bedrock-agentcore-memory', 'aws-bedrock-agentcore-gateway']))
+    expect(ids('AWS Nova')[0]).toBe('aws-nova')
+    expect(ids('AWS SageMaker AI').slice(0, 2)).toEqual(['aws-sagemaker-ai', 'sagemaker-endpoint'])
+    // A model family carries Bedrock's picture and is told apart by its short word.
+    const llama = all.find((entry) => entry.id === 'aws-bedrock-meta-llama')
+    expect(llama).toMatchObject({ name: 'Llama', full: 'Meta Llama in AWS Bedrock', heading: 'Models in AWS Bedrock', art: 'tiles/aws-bedrock-meta-llama' })
+  })
+
+  it('leads every other category with its everyday services', () => {
+    expect(awsCategory(all, 'Storage')[0].id).toBe('aws-simple-storage-service')
+    expect(awsCategory(all, 'Compute').slice(0, 2).map((entry) => entry.id)).toEqual(['aws-lambda', 'aws-ec2'])
+    expect(sections(awsCategory(all, 'Storage')).map((section) => section.group)).toEqual(['Storage'])
+  })
+
+  it('shows the short word on a tile, with the name and what it is for to be read', () => {
+    const s3 = all.find((entry) => entry.id === 'aws-simple-storage-service') as AwsEntry
+    expect(s3).toMatchObject({ name: 'S3', full: 'AWS Simple Storage Service', category: 'Storage', kind: 'art', art: 'tiles/aws-simple-storage-service' })
+    expect(awsPick(s3)).toMatchObject({ id: 'aws-simple-storage-service', name: 'S3', hint: 'AWS Simple Storage Service. Object storage: buckets of files of any size' })
+    // Where nobody has written what it is for, the category is said.
+    const bare = all.find((entry) => entry.hint === '') as AwsEntry
+    expect(awsAbout(bare)).toBe(bare.category)
+    expect(awsPick(bare).hint).toBe(`${bare.full}. ${bare.category}`)
+    expect(isAwsEntry(s3)).toBe(true)
+    expect(isAwsEntry(catalogue[0])).toBe(false)
+  })
+
+  it('is tiles in a theme with pictures and lines in Classic', () => {
+    expect(hasArtwork(all)).toBe(true)
+    expect(hasArtwork(awsEntries(CLASSIC_THEME))).toBe(false)
+    expect(awsEntries(CLASSIC_THEME).find((entry) => entry.id === 'aws-simple-storage-service')).toMatchObject({ kind: 'box', fill: '#7aa116' })
+    // Made once for a theme.
+    expect(awsEntries(TILES)).toBe(all)
+  })
+})
+
+describe('the door’s search', () => {
+  it('leads to the service that was typed', () => {
+    expect(inDoor('bedrock')).toBe('bedrock')
+    expect(inDoor('agentcore')).toBe('aws-bedrock-agentcore')
+    expect(inDoor('s3')).toBe('aws-simple-storage-service')
+    expect(inDoor('sqs')).toBe('aws-simple-queue-service')
+    expect(inDoor('queue')).toBe('aws-simple-queue-service')
+    expect(inDoor('lambda')).toBe('aws-lambda')
+    expect(inDoor('nova')).toBe('aws-nova')
+    expect(inDoor('claude')).toBe('aws-bedrock-anthropic-claude')
+    expect(inDoor('agentcore runtime')).toBe('aws-bedrock-agentcore-runtime')
+    expect(inDoor('amazon s3')).toBe('aws-simple-storage-service')
+    expect(inDoor('simple storage')).toBe('aws-simple-storage-service')
+    expect(inDoor('ec2')).toBe('aws-ec2')
+    expect(inDoor('dynamo')).toBe('aws-dynamodb')
+  })
+
+  it('lists a service’s parts after it, under their categories', () => {
+    const bedrock = searchAws(all, 'bedrock').entries.map((entry) => entry.id)
+    expect(bedrock).toEqual(expect.arrayContaining(['bedrock', 'aws-bedrock-agents', 'aws-bedrock-agentcore', 'aws-bedrock-agentcore-runtime']))
+    const agentcore = searchAws(all, 'agentcore').entries.map((entry) => entry.id)
+    expect(agentcore[0]).toBe('aws-bedrock-agentcore')
+    expect(agentcore).toHaveLength(8)
+    const nova = searchAws(all, 'nova').entries.map((entry) => entry.id)
+    expect(nova[0]).toBe('aws-nova')
+    expect(nova).toEqual(expect.arrayContaining(['aws-nova-pro', 'aws-nova-lite', 'aws-nova-act']))
+    expect(sections(searchAws(all, 'gateway').entries).map((section) => section.group)).toEqual(
+      AWS_CATEGORIES.map((category) => category.name).filter((name) => searchAws(all, 'gateway').entries.some((entry) => entry.category === name)),
+    )
+  })
+
+  it('finds no entry by the words Amazon and AWS, so one letter lists far fewer than everything', () => {
+    // Not even the two whose own short word carries one: "Oracle Database at AWS" and "AWS Q".
+    for (const vendor of ['aws', 'amazon', 'AWS', ' Amazon ', 'amazon aws', 'Amazon’s']) {
+      expect(searchAws(all, vendor), vendor).toEqual({ entries: [], best: -1 })
+      expect(saysMore(vendor), vendor).toBe(false)
+    }
+    // With more typed the word is passed over, and the two are found by the rest of their short word.
+    expect(inDoor('amazon q')).toBe('aws-q')
+    expect(inDoor('oracle database at aws')).toBe('aws-oracle-database-at-aws')
+    for (const more of ['amazon q', 'aws l', 'a', 'aw', 'amazo', 's3']) expect(saysMore(more), more).toBe(true)
+    expect(saysMore('')).toBe(false)
+    // A section that is called so is another matter: in the Library "aws" lists its last section, as "tests" lists Tests.
+    expect(searchAws(forLibrary, 'aws').entries).toHaveLength(all.length)
+    expect(searchAws(forLibrary, 'amazon').entries).toEqual([])
+    for (const letter of ['a', 's', 'c', 'm']) expect(searchAws(all, letter).entries.length, letter).toBeLessThan(all.length / 3)
+    expect(searchAws(all, 'a').entries.length).toBeGreaterThan(0)
+    expect(searchAws(all, '').entries).toHaveLength(all.length)
+  })
+
+  it('leads to every service whose short word, label or name is typed whole, wherever the vendor’s word stands in it', () => {
+    // The vendor's word in the middle or at the end is passed over as the one at the head is.
+    expect(inDoor('Anthropic Claude in AWS Bedrock')).toBe('aws-bedrock-anthropic-claude')
+    expect(inDoor('claude in amazon bedrock')).toBe('aws-bedrock-anthropic-claude')
+    expect(inDoor('OpenAI in AWS Bedrock')).toBe('aws-bedrock-openai')
+    expect(inDoor('PyTorch on AWS')).toBe('aws-pytorch-on-aws')
+    expect(inDoor('Red Hat OpenShift Service on AWS')).toBe('aws-red-hat-openshift-service-on-aws')
+    expect(searchAws(all, 'Meta Llama in Amazon Bedrock').entries.map((entry) => entry.id)).toEqual(['aws-bedrock-meta-llama'])
+    // Every one of the set: as it is written, and without a vendor's word at its head.
+    const lost: string[] = []
+    let asked = 0
+    for (const concept of awsListed()) {
+      const texts = [concept.aws?.short ?? '', concept.label, concept.name].flatMap((text) => [text, text.replace(/^(Amazon|AWS) /, '')])
+      for (const text of new Set(texts)) {
+        if (text === '') continue
+        asked++
+        if (inDoor(text) !== concept.id) lost.push(`the door, “${text}”: ${inDoor(text)}`)
+        // In the Library a concept of the catalogue that the words name keeps its lead (rule 1).
+        const terms = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+        const named = searchLibrary(catalogue, text).entries.some((entry) => {
+          const name = entry.name.toLowerCase().split(/[^a-z0-9]+/)
+          return terms.every((term) => name.some((word) => word.startsWith(term)))
+        })
+        const led = inLibrary(text)
+        if (led !== (named ? today(text) : concept.id)) lost.push(`the Library, “${text}”: ${led}`)
+      }
+    }
+    expect(asked).toBeGreaterThan(700)
+    expect(lost).toEqual([])
+  })
+
+  it('knows what was typed whole, without a leading Amazon or AWS', () => {
+    const at = (query: string) => all[typedWhole(all, query)]?.id
+    expect(at('S3')).toBe('aws-simple-storage-service')
+    expect(at('amazon s3')).toBe('aws-simple-storage-service')
+    expect(at('AWS Simple Storage Service')).toBe('aws-simple-storage-service')
+    expect(at('aws lambda')).toBe('aws-lambda')
+    expect(at('lambd')).toBeUndefined()
+    expect(at('')).toBeUndefined()
+    expect(at('amazon')).toBeUndefined()
+  })
+})
+
+describe('who leads the library’s search with the set in', () => {
+  it('keeps the catalogue’s lead where the words name a concept of the catalogue', () => {
+    expect(inLibrary('bedrock')).toBe('bedrock')
+    expect(inLibrary('batch')).toBe('batch')
+    expect(inLibrary('sagemaker')).toBe('sagemaker-endpoint')
+    expect(inLibrary('claude')).toBe('claude-code')
+    expect(inLibrary('queue')).toBe('queue')
+  })
+
+  it('lets an AWS concept lead when its short word, label or name was typed whole', () => {
+    expect(inLibrary('lambda')).toBe('aws-lambda')
+    expect(inLibrary('s3')).toBe('aws-simple-storage-service')
+    expect(inLibrary('sqs')).toBe('aws-simple-queue-service')
+    expect(inLibrary('agentcore runtime')).toBe('aws-bedrock-agentcore-runtime')
+    expect(inLibrary('agentcore')).toBe('aws-bedrock-agentcore')
+    expect(inLibrary('amazon s3')).toBe('aws-simple-storage-service')
+    // What it is found by in the catalogue is still listed.
+    expect(searchWithAws(catalogue, forLibrary, 'lambda').entries.map((entry) => entry.id)).toContain('function')
+  })
+
+  it('else leaves the lead where it was, with the AWS matches in one last section', () => {
+    expect(inLibrary('knowledge')).toBe(today('knowledge'))
+    const found = searchWithAws(catalogue, forLibrary, 'knowledge')
+    const shown = sections(found.entries)
+    expect(shown[shown.length - 1].group).toBe(AWS_SECTION)
+    expect(shown[shown.length - 1].rows.map((row) => row.entry.id)).toContain('aws-bedrock-knowledge-bases')
+    expect(shown.filter((section) => section.group === AWS_SECTION)).toHaveLength(1)
+  })
+
+  it('lets the best AWS match lead where nothing of the catalogue fits, also for a word still being typed', () => {
+    expect(today('agentc')).toBeUndefined()
+    expect(inLibrary('agentc')).toBe('aws-bedrock-agentcore')
+    expect(inLibrary('textr')).toBe('aws-textract')
+    expect(sections(searchWithAws(catalogue, forLibrary, 'agentcore').entries).map((section) => section.group)).toEqual([AWS_SECTION])
+  })
+
+  it('is the catalogue alone until something is typed', () => {
+    const empty = searchWithAws(catalogue, forLibrary, '')
+    expect(empty.entries).toHaveLength(217)
+    expect(empty.entries.some(isAwsEntry)).toBe(false)
+    expect(searchWithAws(catalogue, forLibrary, '   ').entries).toHaveLength(217)
+  })
+
+  it('gives every word the library’s own tests pin the answer it has today', () => {
+    // The words are read from the library's test file, so a pin added there is held here too.
+    const text = readFileSync(new URL('./library.test.ts', import.meta.url), 'utf8')
+    const pinned = new Set<string>()
+    for (const match of text.matchAll(/\b(?:best|found)\('([^']+)'\)/g)) pinned.add(match[1])
+    const led = /const led: Record<string, string> = \{([^}]*)\}/.exec(text)?.[1] ?? ''
+    for (const match of led.matchAll(/^\s*([a-z]+):/gm)) pinned.add(match[1])
+    for (const word of ['ag', 'age', 'agen', 'agent', 'runtime', 'store', 'workspace', 'firewall', 'batch', 'vm', 'dashboard', 'permissions']) pinned.add(word)
+    expect(pinned.size).toBeGreaterThanOrEqual(42)
+    const moved = [...pinned].filter((word) => inLibrary(word) !== today(word))
+    expect(moved.map((word) => `"${word}": ${today(word)} -> ${inLibrary(word)}`)).toEqual([])
+    // And every concept of the catalogue is still what its own name leads to.
+    const lost = catalogue.filter((entry) => inLibrary(entry.name) !== today(entry.name))
+    expect(lost.map((entry) => entry.id)).toEqual([])
+  })
+
+  it('takes no longer than the library’s own search by much', () => {
+    const words = ['lambda', 'knowledge', 'a', 'agentcore runtime', 'queue']
+    // Both searches are timed in this run, so a machine that is busy with other work slows them alike: what is
+    // held is how many times the library's own search this one costs. It looks through AWS's part as well, so it
+    // may cost as many times more as there are entries to look through, and for each entry five times what the
+    // library's own search takes, where it takes under twice. Each word is timed by itself, sixty times: a search
+    // of one word is over before the machine hands its core to other work, and the first dozens of runs are
+    // slower than the code can be (src/testing/time.ts).
+    const quickest = (search: (word: string) => unknown): number => words.reduce((ms, word) => ms + quickestOf(60, () => search(word)), 0)
+    const own = quickest((word) => searchLibrary(catalogue, word))
+    const withAws = quickest((word) => searchWithAws(catalogue, forLibrary, word))
+    const timesTheEntries = (catalogue.length + forLibrary.length) / catalogue.length
+    expect(withAws / own, `${withAws.toFixed(2)} ms with AWS’s part, ${own.toFixed(2)} ms without`).toBeLessThan(5 * timesTheEntries)
+  })
+})
+
+describe('what an armed AWS concept lights, and what is remembered', () => {
+  afterEach(() => {
+    useUI.getState().setTool('select')
+    forgetLastUsed()
+    forgetRecentConcepts()
+  })
+
+  it('answers for a service of AWS at the door, and leaves the three of today to their families', () => {
+    expect(isAwsOnly('aws-nova-pro')).toBe(true)
+    expect(familyOfConcept('aws-nova-pro')).toBeNull()
+    for (const id of ['bedrock', 'codepipeline', 'sagemaker-endpoint']) {
+      expect(isAwsOnly(id), id).toBe(false)
+      expect(familyOfConcept(id), id).not.toBeNull()
+    }
+    expect(isAwsOnly('queue')).toBe(false)
+    expect(isAwsOnly(null)).toBe(false)
+    // A resource type of CloudFormation is the door's too, by AWS's own name of it; a name the list of types does not hold is nobody's.
+    expect(isAwsOnly('AWS::Lambda::Function')).toBe(true)
+    expect(familyOfConcept('AWS::Lambda::Function')).toBeNull()
+    expect(awsCategoryOf('AWS::Lambda::Function')).toBe('Compute')
+    expect(isAwsOnly('AWS::Lambda::Functoin')).toBe(false)
+    expect(awsCategoryOf('aws-nova-pro')).toBe('Artificial Intelligence')
+    expect(awsCategoryOf('bedrock')).toBe('Artificial Intelligence')
+    expect(awsCategoryOf('queue')).toBeNull()
+  })
+
+  it('remembers an AWS concept under the slot AWS and never under a family, nor among the recent ones', () => {
+    forgetLastUsed()
+    forgetRecentConcepts()
+    useUI.getState().startPlacing({ concept: 'aws-nova-pro' })
+    expect(lastUsed()).toEqual({ [AWS_SECTION]: 'aws-nova-pro' })
+    expect(recentConcepts()).toEqual([])
+    useUI.getState().startPlacing({ concept: 'aws-simple-storage-service' })
+    expect(lastUsed()[AWS_SECTION]).toBe('aws-simple-storage-service')
+    expect(lastUsed().Models).toBeUndefined()
+    // One of today's is its family's, as before.
+    useUI.getState().startPlacing({ concept: 'bedrock' })
+    expect(lastUsed().Models).toBe('bedrock')
+    expect(lastUsed()[AWS_SECTION]).toBe('aws-simple-storage-service')
+    expect(recentConcepts()).toEqual(['bedrock'])
+  })
+
+  it('keeps every pick made in the door out of the recent ones, also one of the three of today', () => {
+    forgetLastUsed()
+    forgetRecentConcepts()
+    for (const id of ['bedrock', 'codepipeline', 'sagemaker-endpoint', 'aws-nova-pro']) {
+      armAws(id)
+      expect(useUI.getState().placing?.concept, id).toBe(id)
+      expect(recentConcepts(), id).toEqual([])
+      expect(lastUsed()[AWS_SECTION], id).toBe(id)
+      // The three of today are remembered by their family as before, and under "AWS" as well.
+      const family = familyOfConcept(id)
+      if (family) expect(lastUsed()[family], id).toBe(id)
+    }
+    expect(Object.keys(lastUsed()).length).toBeGreaterThan(2)
+    // Armed to stay (Shift), the shape in hand is still the door's pick, drop after drop.
+    armAws('bedrock', true)
+    expect(useUI.getState().placing).toMatchObject({ concept: 'bedrock', keep: true })
+    useUI.getState().startPlacing({ concept: 'bedrock', keep: true })
+    expect(recentConcepts()).toEqual([])
+    // Put down and picked anywhere else (the library, a family's button, the palette), it is one of the recent ones.
+    useUI.getState().setTool('select')
+    armConcept('bedrock')
+    expect(recentConcepts()).toEqual(['bedrock'])
+    // And a pick in the door does not take it out again, nor move it.
+    armConcept('queue')
+    armAws('bedrock')
+    expect(recentConcepts()).toEqual(['queue', 'bedrock'])
+    // The door holds on to nothing once another concept is armed: the next pick elsewhere counts.
+    armConcept('codepipeline')
+    expect(recentConcepts()).toEqual(['codepipeline', 'queue', 'bedrock'])
+    // Put down by a hand that leaves what was being placed as it is, the door's pick is put down all the same.
+    forgetRecentConcepts()
+    armAws('sagemaker-endpoint')
+    useUI.setState({ tool: 'select' })
+    armConcept('sagemaker-endpoint')
+    expect(recentConcepts()).toEqual(['sagemaker-endpoint'])
+  })
+
+  it('opens the door at the category of what was used last, else at Artificial Intelligence', () => {
+    expect(awsStartCategory(undefined)).toBe('Artificial Intelligence')
+    expect(awsStartCategory('aws-simple-storage-service')).toBe('Storage')
+    expect(awsStartCategory('codepipeline')).toBe('Developer Tools')
+    expect(awsStartCategory('gone-since')).toBe('Artificial Intelligence')
+    expect(conceptById('aws-simple-storage-service')?.aws?.category).toBe('Storage')
+  })
+})

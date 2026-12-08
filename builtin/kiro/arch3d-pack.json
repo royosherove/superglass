@@ -1,0 +1,8 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Kiro",
+  "about": "Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

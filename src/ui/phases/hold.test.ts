@@ -1,0 +1,322 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { keepShown } from '../../commands/context'
+import { resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { phasesOf } from '../../model/phases'
+import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import { useDoc } from '../../store/docStore'
+import { isEdgeShown, isNodeShown } from '../../store/selectors'
+import { useUI } from '../../store/uiStore'
+import { arrived, firstNotThere, holdsFor, nearestWith, phaseOnStage, startHolding, whereItIs } from './hold'
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+/*
+ * What holds the stage to the phase in hand, case by case on the model's fixture: "Ticket, Build, Review,
+ * Deploy" in the phases Today, Pilot, Scale. The reviewer agent (with a diagram inside) comes in with Pilot
+ * and the connector Build to Review is gone from Pilot; the manual deploy is gone from Scale, where the deploy
+ * pipeline comes in.
+ */
+
+const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
+const EVERY_SHAPE = ['n_ticket', 'n_build', 'n_reviewer_agent', 'n_review', 'n_manual_deploy', 'n_deploy_pipeline', 'n_production']
+const OF_TODAY = ['n_ticket', 'n_build', 'n_review', 'n_manual_deploy', 'n_production']
+const doc = () => useDoc.getState().doc
+const sorted = (ids: readonly string[] | null | undefined): string[] | null => (ids ? [...ids].sort() : null)
+
+beforeEach(() => {
+  resetApp(phasesFixture())
+  useUI.setState({ appMode: 'factory', factoryView: 'phases', phaseAt: null, phaseHolds: null, shownNodeIds: null, shownBy: null, toasts: [] })
+  useDoc.getState().setPhaseForNew(null)
+  startHolding()
+})
+
+describe('what arrives on the stage', () => {
+  const before = { of: 'd1/', ids: new Set(['a', 'b']) }
+
+  it('is what is on the stage now and was not at the last look', () => {
+    expect(arrived(before, 'd1/', ['a', 'b', 'c', 'd'])).toEqual(['c', 'd'])
+    expect(arrived(before, 'd1/', ['a'])).toEqual([])
+  })
+
+  it('is nothing at the first look, and nothing when another diagram or drawing came onto the stage', () => {
+    expect(arrived(null, 'd1/', ['a', 'c'])).toEqual([])
+    expect(arrived(before, 'd1/inside', ['a', 'c'])).toEqual([])
+    expect(arrived(before, 'd2/', ['c'])).toEqual([])
+  })
+})
+
+describe('a row of a list for a shape the phase on the stage leaves out', () => {
+  it('says the phase it comes in with, or the phase it is gone from', () => {
+    useUI.getState().showPhase(TODAY)
+    expect(whereItIs(doc(), 'n_reviewer_agent')).toBe('Comes in with “Pilot”')
+    expect(whereItIs(doc(), 'n_deploy_pipeline')).toBe('Comes in with “Scale”')
+    useUI.getState().showPhase(SCALE)
+    expect(whereItIs(doc(), 'n_manual_deploy')).toBe('Gone from “Scale”')
+  })
+
+  it('says nothing where no phase holds the stage', () => {
+    expect(whereItIs(doc(), 'n_reviewer_agent')).toBeUndefined()
+  })
+})
+
+describe('where a phase holds the stage', () => {
+  it('holds nothing while no phase is in hand: the drawing is as the file has it', () => {
+    expect(ui().phaseHolds).toBeNull()
+    expect(ui().shownNodeIds).toBeNull()
+    expect(EVERY_SHAPE.every(isNodeShown)).toBe(true)
+  })
+
+  it('shows, in the view Phases, the shapes that are there as of the phase in hand and none that comes later', () => {
+    ui().showPhase(TODAY)
+    expect(ui().phaseHolds?.phase).toBe(TODAY)
+    expect(sorted(ui().shownNodeIds)).toEqual(sorted(OF_TODAY))
+    expect(ui().shownBy).toBe('phase')
+    expect(isNodeShown('n_reviewer_agent')).toBe(false)
+    expect(phaseOnStage()?.name).toBe('Today')
+  })
+
+  it('takes away a connector that is gone from the phase though both its ends stay', () => {
+    ui().showPhase(PILOT)
+    expect(ui().phaseHolds?.gone).toEqual(['e_build_review'])
+    expect(isEdgeShown(doc().edges.e_build_review)).toBe(false)
+    expect(isEdgeShown(doc().edges.e_ticket_build)).toBe(true)
+    ui().showPhase(TODAY)
+    expect(isEdgeShown(doc().edges.e_build_review)).toBe(true)
+  })
+
+  it.each(['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'x-added'] as const)(
+    'shows every phase in the view %s, where what is drawn is there from the first, and the phase in hand is as it was back in the view Phases, with no message',
+    (view) => {
+      ui().showPhase(PILOT)
+      ui().setFactoryView(view)
+      expect(ui().phaseHolds).toBeNull()
+      expect(ui().shownNodeIds).toBeNull()
+      expect(useDoc.getState().phaseForNew).toBeNull()
+      ui().setFactoryView('phases')
+      expect(ui().phaseAt).toBe(PILOT)
+      expect(ui().phaseHolds?.phase).toBe(PILOT)
+      expect(useDoc.getState().phaseForNew).toBe(PILOT)
+      expect(ui().toasts).toEqual([])
+    },
+  )
+
+  it('is the ONE place of the phases’ and the roadmap’s folders that names a view', async () => {
+    const sources = import.meta.glob(['./*.{ts,tsx}', '../roadmap/*.{ts,tsx}', '!./*.test.{ts,tsx}', '!../roadmap/*.test.{ts,tsx}'], { query: '?raw', import: 'default' })
+    const naming: string[] = []
+    for (const [path, read] of Object.entries(sources)) if (/factoryView\s*[!=]==\s*'|setFactoryView\(|FACTORY_VIEW_INFO\.\w/.test((await read()) as string)) naming.push(path)
+    expect(naming).toEqual([])
+    expect((await sources['./hold.ts']()) as string).toContain("const HOLDS_IN: readonly AnyView[] = ['phases']")
+  })
+
+  it('holds nothing in Basic: the whole drawing shows', () => {
+    ui().showPhase(TODAY)
+    useUI.setState({ appMode: 'basic' })
+    expect(ui().phaseHolds).toBeNull()
+    expect(ui().shownNodeIds).toBeNull()
+  })
+
+  it('answers null for a phase the drawing has not', () => {
+    expect(holdsFor(doc(), { appMode: 'factory', factoryView: 'phases', phaseAt: 'p_none' })).toBeNull()
+  })
+})
+
+describe('an empty set is nothing, not everything', () => {
+  it('shows no shape as of a first phase in which nothing is there, and keeps it so through "Show all"', () => {
+    useDoc.getState().setPhaseOf({ nodes: EVERY_SHAPE, edges: [] }, { phase: PILOT, until: null })
+    ui().showPhase(TODAY)
+    expect(ui().shownNodeIds).toEqual([])
+    expect(ui().shownBy).toBe('phase')
+    expect(EVERY_SHAPE.some(isNodeShown)).toBe(false)
+    ui().showOnly(null)
+    expect(ui().shownNodeIds).toEqual([])
+    ui().showOnly([])
+    expect(ui().shownNodeIds).toEqual([])
+  })
+
+  it('shows nothing of the diagram inside a later shape as of Today', () => {
+    useDoc.getState().enterDiagram('n_reviewer_agent')
+    expect(doc().openDiagramId).toBe(FIXTURE_INSIDE)
+    ui().showPhase(TODAY)
+    expect(ui().shownNodeIds).toEqual([])
+    ui().showPhase(PILOT)
+    expect(ui().shownNodeIds?.length).toBeGreaterThan(0)
+  })
+
+  it('keeps the empty set when a shape drawn elsewhere joins the drawing', () => {
+    useDoc.getState().setPhaseOf({ nodes: EVERY_SHAPE, edges: [] }, { phase: SCALE, until: null })
+    ui().showPhase(TODAY)
+    useDoc.getState().addNode({ kind: 'box', label: 'Later', layerId: 'l_line', phase: SCALE })
+    expect(ui().shownNodeIds).toEqual([])
+    expect(ui().shownBy).toBe('phase')
+  })
+})
+
+describe('who holds the shown set while a phase holds the stage', () => {
+  it('lets a person show only some of what is there, and gives the set back to the phase on "Show all"', () => {
+    ui().showPhase(TODAY)
+    ui().showOnly(['n_ticket', 'n_build'])
+    expect(ui().shownNodeIds).toEqual(['n_ticket', 'n_build'])
+    expect(ui().shownBy).toBe('person')
+    ui().showOnly(null)
+    expect(sorted(ui().shownNodeIds)).toEqual(sorted(OF_TODAY))
+    expect(ui().shownBy).toBe('phase')
+  })
+
+  it('never lets a caller widen the set past the phase, whoever holds it', () => {
+    ui().showPhase(TODAY)
+    keepShown(['n_deploy_pipeline'])
+    expect(sorted(ui().shownNodeIds)).toEqual(sorted(OF_TODAY))
+    ui().showOnly(['n_ticket'])
+    keepShown(['n_deploy_pipeline', 'n_build'])
+    expect(ui().shownNodeIds).toEqual(['n_ticket', 'n_build'])
+    ui().showOnly(['n_ticket', 'n_reviewer_agent'], 'story')
+    expect(ui().shownNodeIds).toEqual(['n_ticket'])
+    expect(ui().shownBy).toBe('story')
+  })
+
+  it('gives a person’s own "Show only" up when the phase moves, and says so', () => {
+    ui().showPhase(TODAY)
+    ui().showOnly(['n_ticket', 'n_build'])
+    ui().showPhase(PILOT)
+    expect(ui().shownBy).toBe('phase')
+    expect(ui().shownNodeIds).toContain('n_reviewer_agent')
+    expect(toasts()).toContain('Showing everything of “Pilot”.')
+  })
+
+  it('gives up a set that says a phase holds it where no phase holds (a window that closed put it back)', () => {
+    useUI.setState({ shownNodeIds: ['n_ticket'], shownBy: 'phase' })
+    expect(ui().shownNodeIds).toBeNull()
+    expect(ui().shownBy).toBeNull()
+  })
+
+  it('puts the phase’s own set back when another hand wrote the set while the phase held it alone', () => {
+    ui().showPhase(TODAY)
+    useUI.setState({ shownNodeIds: null, shownBy: null })
+    expect(sorted(ui().shownNodeIds)).toEqual(sorted(OF_TODAY))
+    expect(ui().shownBy).toBe('phase')
+  })
+
+  it('keeps a person’s own set through a change of the drawing in the same phase', () => {
+    ui().showPhase(TODAY)
+    ui().showOnly(['n_ticket', 'n_build'])
+    useDoc.getState().updateNode('n_ticket', { label: 'Ticket board' })
+    expect(ui().shownNodeIds).toEqual(['n_ticket', 'n_build'])
+    expect(ui().shownBy).toBe('person')
+  })
+})
+
+describe('what is drawn while a phase is in hand', () => {
+  it('comes in with the phase, is gone as of the phase before and arrives again', () => {
+    ui().showPhase(PILOT)
+    expect(useDoc.getState().phaseForNew).toBe(PILOT)
+    const id = useDoc.getState().addNode({ kind: 'box', label: 'Drawn in Pilot', layerId: 'l_line' })
+    expect(doc().nodes[id].phase).toBe(PILOT)
+    expect(isNodeShown(id)).toBe(true)
+    ui().showPhase(TODAY)
+    expect(isNodeShown(id)).toBe(false)
+    ui().showPhase(PILOT)
+    expect(isNodeShown(id)).toBe(true)
+  })
+
+  it('is there from the first when no phase is in hand', () => {
+    ui().showPhase(PILOT)
+    ui().showPhase(null)
+    expect(useDoc.getState().phaseForNew).toBeNull()
+  })
+})
+
+describe('the phase in hand', () => {
+  it('goes back to all phases at once when its phase is removed', () => {
+    ui().showPhase(PILOT)
+    useDoc.getState().removePhase(PILOT)
+    expect(phasesOf(doc()).map((phase) => phase.name)).toEqual(['Today', 'Scale'])
+    expect(ui().phaseAt).toBeNull()
+    expect(ui().phaseHolds).toBeNull()
+    expect(ui().shownNodeIds).toBeNull()
+  })
+
+  it('is all phases at once after another drawing is opened', () => {
+    ui().showPhase(PILOT)
+    useDoc.getState().setDocument(phasesFixture())
+    expect(ui().phaseAt).toBeNull()
+  })
+
+  it('is not in the document: a save holds no trace of it', () => {
+    const before = doc()
+    ui().showPhase(SCALE)
+    expect(doc()).toBe(before)
+  })
+})
+
+describe('a pick of a thing that is not there', () => {
+  it('finds the first selected thing that is not there, a connector the phase took away too', () => {
+    ui().showPhase(PILOT)
+    const holds = ui().phaseHolds!
+    expect(firstNotThere(doc(), holds, { nodeIds: ['n_ticket'], edgeIds: [] })).toBeUndefined()
+    expect(firstNotThere(doc(), holds, { nodeIds: ['n_ticket', 'n_deploy_pipeline'], edgeIds: [] })).toEqual({ kind: 'shape', id: 'n_deploy_pipeline' })
+    expect(firstNotThere(doc(), holds, { nodeIds: [], edgeIds: ['e_build_review'] })).toEqual({ kind: 'connector', id: 'e_build_review' })
+  })
+
+  it('names the phase a later thing comes in with, and the last phase that had a thing that is gone', () => {
+    expect(nearestWith(doc(), TODAY, { kind: 'shape', id: 'n_deploy_pipeline' })).toMatchObject({ phase: { id: SCALE }, comes: true })
+    expect(nearestWith(doc(), SCALE, { kind: 'shape', id: 'n_manual_deploy' })).toMatchObject({ phase: { id: PILOT }, comes: false })
+    expect(nearestWith(doc(), SCALE, { kind: 'connector', id: 'e_build_review' })).toMatchObject({ phase: { id: TODAY }, comes: false })
+  })
+
+  it('moves the phase in hand to where a later shape comes in, and says its name', () => {
+    ui().showPhase(TODAY)
+    select(['n_deploy_pipeline'])
+    expect(ui().phaseAt).toBe(SCALE)
+    expect(ui().selection.nodeIds).toEqual(['n_deploy_pipeline'])
+    expect(toasts()).toContain('Showing “Scale”, where Deploy pipeline comes in.')
+  })
+
+  it('moves the phase in hand back to the last phase that had a shape that is gone', () => {
+    ui().showPhase(SCALE)
+    select(['n_manual_deploy'])
+    expect(ui().phaseAt).toBe(PILOT)
+    expect(toasts()).toContain('Showing “Pilot”, the last phase with Manual deploy.')
+  })
+
+  it('leaves the phase where it is when shapes are given a later phase: they leave the stage and the selection', () => {
+    ui().showPhase(TODAY)
+    select(['n_build', 'n_review'])
+    useDoc.getState().setPhaseOf({ nodes: ['n_review'], edges: [] }, { phase: SCALE })
+    expect(ui().phaseAt).toBe(TODAY)
+    expect(ui().selection.nodeIds).toEqual(['n_build'])
+    expect(isNodeShown('n_review')).toBe(false)
+  })
+
+  it('takes the story that can be told as of the phase with the press that moves the phase', () => {
+    ui().setScenario('s_ticket')
+    for (const [phase, story] of [[PILOT, 's_ticket_pilot'], [SCALE, 's_ticket_scale'], [TODAY, 's_ticket']]) {
+      ui().showPhase(phase)
+      expect(ui().scenarioId).toBe(story)
+    }
+  })
+
+  it('leaves the story a person chooses while the phase stays, and takes none where no phase holds the stage', () => {
+    ui().showPhase(PILOT)
+    ui().setScenario('s_ticket')
+    expect(ui().scenarioId).toBe('s_ticket')
+    useUI.setState({ factoryView: 'simulate' })
+    ui().showPhase(SCALE)
+    expect(ui().scenarioId).toBe('s_ticket')
+  })
+
+  it('takes a connector the phase took away out of the selection', () => {
+    ui().showPhase(TODAY)
+    select([], ['e_ticket_build'])
+    useDoc.getState().setPhaseOf({ nodes: [], edges: ['e_ticket_build'] }, { until: PILOT })
+    ui().showPhase(PILOT)
+    select([], [])
+    useDoc.getState().setPhaseOf({ nodes: [], edges: ['e_ticket_build'] }, { until: null })
+    select([], ['e_ticket_build'])
+    useDoc.getState().setPhaseOf({ nodes: [], edges: ['e_ticket_build'] }, { until: PILOT })
+    expect(ui().selection.edgeIds).toEqual([])
+    expect(ui().phaseAt).toBe(PILOT)
+  })
+})

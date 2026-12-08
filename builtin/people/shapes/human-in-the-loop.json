@@ -1,0 +1,10 @@
+{
+  "name": "Human in the loop",
+  "hint": "A person who approves, corrects or unblocks the work of agents",
+  "group": "People",
+  "kind": "person",
+  "style": { "fill": "#ff6b63", "fontSize": 13, "bold": false },
+  "words": "hitl approval review",
+  "run": { "takes": 300, "outcomes": { "approved": 0.85, "changed": 0.1, "rejected": 0.05 }, "catches": 0.7 },
+  "order": 310
+}

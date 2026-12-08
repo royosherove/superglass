@@ -1,0 +1,586 @@
+import { loopPlaces } from '../geometry/loops'
+import { getRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
+import { planLength, runsRound, selfCrossings, turningCorners, turnsBack } from '../geometry/selfCross'
+import { KINDS, nodeLabelPlacement } from '../model/defaults'
+import { allNodes, flattenToRoot } from '../model/diagrams'
+import { footprintBounds, pointInFootprint } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
+import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
+import { takesFont } from '../look/fields'
+import { monoCovers, monoText } from '../look/mono'
+import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
+import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
+import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
+import type { CheckAsked } from './asked'
+import { LONGEST_SHOWN, show } from './fields'
+import { opened, PICTURE_SIZE, smallNames, smallWords } from './pictureNames'
+
+/**
+ * A check of the picture, in words: the things a person would see at once and a program cannot see at all
+ * without looking. Shapes on top of each other, a connector that runs through a shape or along another
+ * connector (which makes the picture state a relationship that is not in the diagram), a connector that loops
+ * over itself, a connector label that lands on a shape, a zone with nothing in it, a label the app cannot fit
+ * on its shape.
+ *
+ * It measures the routes the app itself draws (`geometry/routing.ts`), so what it reports is what the 2D view,
+ * the exports and the 3D view show. Pure: nothing is changed.
+ */
+
+export type FindingKind =
+  /** Two shapes of one layer overlap. */
+  | 'overlap'
+  /** Shapes of different layers overlap when the layers are overlaid (the 2D view and the flat exports). */
+  | 'stacked'
+  /** A connector runs through a shape it is not attached to. */
+  | 'through'
+  /** Two connectors that share no shape run along the same line. */
+  | 'shared'
+  /** A connector's label lies on a shape. */
+  | 'label'
+  /** A zone has no shape inside it. */
+  | 'empty-zone'
+  /** A shape's label does not fit on its face at the smallest letters the app draws. */
+  | 'tight-label'
+  /** A connector doubles back on itself, crosses or meets itself, or goes round its own end. */
+  | 'loop'
+
+export interface Finding {
+  kind: FindingKind
+  /** One sentence, naming the shapes and connectors by label and id. */
+  message: string
+  shapes: ID[]
+  connectors: ID[]
+  /** The sub-diagram it is in; absent for the main diagram. */
+  diagram?: ID
+}
+
+/** Shapes closer than this are not "overlapping": touching outlines are fine. */
+export const SLACK = 2
+/** Connectors must share at least this much of a line to be reported. */
+export const SHARED_MIN = 24
+/** How close two parallel legs must be to read as one line. */
+const SAME_LINE = 3
+/** Connector labels: height of the text and width of an average character, in world units. */
+const EDGE_LABEL = { height: 16, character: 6.2, padding: 6 }
+
+/**
+ * The part of the picture a shape takes up: its footprint, and for a shape whose name is a caption underneath
+ * it (artwork, a person) the caption too. A connector through the caption makes the name unreadable.
+ */
+export function bodyOf(node: NodeItem): Rect2 {
+  const r = footprintBounds(node)
+  const label = node.label.trim()
+  if (label === '' || KINDS[node.kind].labelPlacement !== 'below') return r
+  const longest = Math.max(...label.split('\n').map((line) => line.length))
+  const half = Math.max((r.maxX - r.minX) / 2, (longest * node.style.fontSize * 0.5) / 2)
+  const centre = (r.minX + r.maxX) / 2
+  return { minX: centre - half, maxX: centre + half, minZ: r.minZ, maxZ: r.maxZ + node.style.fontSize * 1.6 + 4 }
+}
+
+/** True when the name of the shape is a caption underneath it. */
+export function hasCaption(node: NodeItem): boolean {
+  return node.label.trim() !== '' && KINDS[node.kind].labelPlacement === 'below'
+}
+
+export function shrink(r: Rect2, by: number): Rect2 {
+  return { minX: r.minX + by, maxX: r.maxX - by, minZ: r.minZ + by, maxZ: r.maxZ - by }
+}
+
+function intersects(a: Rect2, b: Rect2): boolean {
+  return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
+}
+
+/** True when the segment from p to q passes through the rectangle (Liang-Barsky). */
+export function segmentHits(p: Vec3, q: Vec3, r: Rect2): boolean {
+  let t0 = 0
+  let t1 = 1
+  const dx = q.x - p.x
+  const dz = q.z - p.z
+  const clip = (denominator: number, numerator: number): boolean => {
+    if (denominator === 0) return numerator >= 0
+    const t = numerator / denominator
+    if (denominator < 0) {
+      if (t > t1) return false
+      if (t > t0) t0 = t
+    } else {
+      if (t < t0) return false
+      if (t < t1) t1 = t
+    }
+    return true
+  }
+  return clip(-dx, p.x - r.minX) && clip(dx, r.maxX - p.x) && clip(-dz, p.z - r.minZ) && clip(dz, r.maxZ - p.z) && t1 - t0 > 1e-6
+}
+
+function name(node: NodeItem): string {
+  const label = node.label.replace(/\s+/g, ' ').trim()
+  return label ? `${show(label.length > 40 ? `${label.slice(0, 40)}…` : label)} (${node.id})` : node.id
+}
+
+function nameConnector(content: DiagramContent, edge: EdgeItem): string {
+  const from = content.nodes[edge.source.nodeId]
+  const to = content.nodes[edge.target.nodeId]
+  const label = edge.label.replace(/\s+/g, ' ').trim()
+  return `${edge.id}${label ? ` "${label}"` : ''} (${from ? name(from) : edge.source.nodeId} to ${to ? name(to) : edge.target.nodeId})`
+}
+
+export interface Leg {
+  /** True for a leg that runs along x. */
+  horizontal: boolean
+  /** The coordinate that stays the same along the leg. */
+  line: number
+  from: number
+  to: number
+}
+
+export function legsOf(points: readonly Vec3[]): Leg[] {
+  const legs: Leg[] = []
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const dx = Math.abs(b.x - a.x)
+    const dz = Math.abs(b.z - a.z)
+    if (dz < 0.5 && dx > 1) legs.push({ horizontal: true, line: a.z, from: Math.min(a.x, b.x), to: Math.max(a.x, b.x) })
+    else if (dx < 0.5 && dz > 1) legs.push({ horizontal: false, line: a.x, from: Math.min(a.z, b.z), to: Math.max(a.z, b.z) })
+  }
+  return legs
+}
+
+/** How much of a line two routes share, in world units. */
+export function sharedLength(a: readonly Leg[], b: readonly Leg[]): number {
+  let total = 0
+  for (const p of a) {
+    for (const q of b) {
+      if (p.horizontal !== q.horizontal || Math.abs(p.line - q.line) > SAME_LINE) continue
+      total += Math.max(0, Math.min(p.to, q.to) - Math.max(p.from, q.from))
+    }
+  }
+  return total
+}
+
+/** Where a connector's label is drawn, as a rectangle on the page; null for a connector without one. */
+export function labelBox(text: string, at: Vec3): Rect2 | null {
+  const label = text.trim()
+  if (label === '') return null
+  const half = (label.length * EDGE_LABEL.character) / 2 + EDGE_LABEL.padding
+  return { minX: at.x - half, maxX: at.x + half, minZ: at.z - EDGE_LABEL.height / 2, maxZ: at.z + EDGE_LABEL.height / 2 }
+}
+
+/** How a name on a shape's face still does not fit at the smallest letters the app draws. */
+interface TightLabel {
+  lines: number
+  /** How much taller than the shape's room the block is; 0 where it is no taller. */
+  over: number
+  /** How many words are still broken across lines. */
+  broken: number
+}
+
+/**
+ * The drawing's own rule of a name on a shape's face (`FaceLabel`: it wraps at the face's room and shrinks the
+ * letters down to `MIN_FIT`): null where the app fits the name, else how it still fails at the smallest letters.
+ * Not judged: a name on artwork's own face, a caption under a shape, a zone's title.
+ */
+function tightLabel(node: NodeItem): TightLabel | null {
+  if (node.label.trim() === '' || node.kind === 'art' || nodeLabelPlacement(node) !== 'face') return null
+  const room = faceLabelBox(node.kind, node.size, node.style.fontSize)
+  if (!Number.isFinite(room.maxHeight)) return null
+  const block = layoutText(node.label, node.style.fontSize * MIN_FIT, room.maxWidth, fontVariant(node.style.bold, node.style.italic), node.style.font)
+  const over = block.height - room.maxHeight
+  if (over <= 1e-6 && block.brokenWords === 0) return null
+  return { lines: block.lines, over: Math.max(0, over), broken: block.brokenWords }
+}
+
+function tightLabelWords(node: NodeItem, tight: TightLabel): string {
+  const how =
+    tight.over > 0
+      ? `it is ${tight.lines} ${tight.lines === 1 ? 'line' : 'lines'}, ${Math.max(1, Math.round(tight.over))} px taller than the shape's room`
+      : `${tight.broken === 1 ? 'a word is' : `${tight.broken} words are`} still broken across lines`
+  return `The label of ${name(node)} does not fit its shape: at the smallest letters the app draws (${Math.round(MIN_FIT * 100)} per cent of style.fontSize ${node.style.fontSize}) ${how}. Shorten it, lower style.fontSize or widen the shape.`
+}
+
+/**
+ * The drawing's own rule of words in the monospace font on a text shape or a note (`FaceLabel`: they wrap at the
+ * face's room, and a wrapped line leaves its columns): null where every line stands whole, else the least width
+ * of the shape that holds them, by the font's own advance. Not judged: words the font does not draw itself.
+ */
+export function columnsWidth(node: NodeItem): number | null {
+  const { style } = node
+  if (style.font !== 'mono' || !takesFont(node)) return null
+  const words = monoText(node.label)
+  if (!monoCovers(words)) return null
+  const variant = fontVariant(style.bold, style.italic)
+  const room = faceLabelBox(node.kind, node.size, style.fontSize)
+  const drawnAt = style.fontSize * fitScale(words, style.fontSize, room.maxWidth, room.maxHeight, variant, style.font)
+  if (layoutText(words, drawnAt, room.maxWidth, variant, style.font).lines === words.split('\n').length) return null
+  return Math.ceil(layoutText(words, style.fontSize, Infinity, variant, style.font).width) + FACE_INSET * 2
+}
+
+/** A side of a connector that is held: a person or an operation chose it, the router does not. (Up and down are the layers' and stay.) */
+const held = (side: AnchorSide): boolean => side === 'n' || side === 's' || side === 'e' || side === 'w'
+
+/** How a connector loops over itself. */
+type LoopWay = 'round' | 'back' | 'cross'
+
+/**
+ * How a connector's route loops over itself, or null. It doubles back (a leg runs against the one before it, as
+ * the handles ask it) or cuts or meets itself; or it GOES ROUND ITS OWN END: the route turns back twice along
+ * one axis (east, west and east again), and the app's own way between the two shapes (the sides free, no bend
+ * points) does not and is shorter. What makes it go round is a side that is held (it would without its bend
+ * points too), or, with both sides free, bend points that lead it past one of its own two shapes on both sides
+ * (`ringedEnd`: an end shape was moved to the far side of them). One wide turn back (a U) is ordinary. So is
+ * any other way that bend points a person laid make, and one laid out corner by corner (`laidOut`: the
+ * samples' two arcs that leave east and come in from the west).
+ */
+function loopWay(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): LoopWay | null {
+  if (loopPlaces(points, ROUTE_METRICS.stub).length > 0) return 'back'
+  if (selfCrossings(points) > 0) return 'cross'
+  if (turnsBack(points) < 2 || laidOut(edge, points)) return null
+  if (!(sideHeld(edge) ? heldSideTurnsIt(doc, edge, points) : ringedEnd(doc, edge, points) !== undefined)) return null
+  const own = appsOwnWay(doc, edge)
+  return own && turnsBack(own) < 2 && planLength(own) < planLength(points) ? 'round' : null
+}
+
+const bent = (edge: EdgeItem): boolean => (edge.waypoints ?? []).length > 0
+
+const sideHeld = (edge: EdgeItem): boolean => held(edge.source.side) || held(edge.target.side)
+
+/** True when the route would turn back twice without its bend points too: the held side makes the turn, not a way a person laid. */
+function heldSideTurnsIt(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): boolean {
+  const unbent = bent(edge) ? routeEdge(doc, { ...edge, waypoints: [] })?.points : points
+  return unbent !== undefined && turnsBack(unbent) >= 2
+}
+
+/** The one of a connector's own two shapes that its route runs past on both sides, the start first. */
+function ringedEnd(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): NodeItem | undefined {
+  return [doc.nodes[edge.source.nodeId], doc.nodes[edge.target.nodeId]].find((node) => node !== undefined && runsRound(points, footprintBounds(node)))
+}
+
+/** True when every corner the route turns at is a bend point of the connector: a person laid the whole way out, and the router made none of it. */
+function laidOut(edge: EdgeItem, points: readonly Vec3[]): boolean {
+  const bends = edge.waypoints ?? []
+  return bends.length > 0 && turningCorners(points).every((corner) => bends.some((bend) => Math.hypot(bend.x - corner.x, bend.z - corner.z) < SLACK))
+}
+
+/** The corner points of the way the app itself would take between a connector's two shapes: its sides free, no bend points. */
+function appsOwnWay(doc: ArchDocument, edge: EdgeItem): readonly Vec3[] | undefined {
+  return routeEdge(doc, { ...sidesFree(edge), waypoints: [] })?.points
+}
+
+function sidesFree(edge: EdgeItem): EdgeItem {
+  const free = (end: EdgeItem['source']): EdgeItem['source'] => (held(end.side) ? { nodeId: end.nodeId, side: 'auto', ...(end.inside === undefined ? {} : { inside: end.inside }) } : end)
+  return { ...edge, source: free(edge.source), target: free(edge.target) }
+}
+
+/** What an operation can do to a connector that loops, the least first: each with the fields `updateConnector` takes for it. */
+const LOOP_CURES: ReadonlyArray<{ say: string; fields: string; applies: (edge: EdgeItem) => boolean; make: (edge: EdgeItem) => EdgeItem }> = [
+  { say: 'Let the app choose its sides', fields: '"fromSide": "auto", "toSide": "auto"', applies: sideHeld, make: sidesFree },
+  { say: 'Take its bend points out', fields: '"waypoints": []', applies: bent, make: (edge) => ({ ...edge, waypoints: [] }) },
+  {
+    say: 'Take its bend points out and let the app choose its sides',
+    fields: '"fromSide": "auto", "toSide": "auto", "waypoints": []',
+    applies: (edge) => sideHeld(edge) && bent(edge),
+    make: (edge) => ({ ...sidesFree(edge), waypoints: [] }),
+  },
+]
+
+/** The sentence for a connector that loops over itself, ending in the operation that was tried and straightens it; null for one that does not loop. */
+function loopWords(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[], diagram: ID | undefined): string | null {
+  const way = loopWay(doc, edge, points)
+  if (way === null) return null
+  const cure = LOOP_CURES.find((one) => {
+    if (!one.applies(edge)) return false
+    const tried = one.make(edge)
+    const route = routeEdge(doc, tried)
+    return route !== null && loopWay(doc, tried, route.points) === null
+  })
+  const what =
+    way === 'back'
+      ? 'doubles back on itself'
+      : way === 'cross'
+        ? 'crosses itself'
+        : `goes round its own end: ${roundWords(doc, edge, points)}, and the line is ${Math.round(planLength(points) - planLength(appsOwnWay(doc, edge) ?? points))} units longer than the app's own way between the two shapes`
+  const op = cure ? `${cure.say}: { "op": "updateConnector", ${diagram === undefined ? '' : `"diagram": "${diagram}", `}"connector": "${edge.id}", ${cure.fields} }` : 'Move a shape or its bend points ("waypoints"): no change of its sides or bend points alone straightens it.'
+  return `Connector ${nameConnector(doc, edge)} ${what}. ${op}`
+}
+
+/** What leads a connector round its own end: `"fromSide" is held at "e" and "toSide" at "w"`, or `its bend points lead it past "P" (n1) on both sides`. */
+function roundWords(doc: ArchDocument, edge: EdgeItem, points: readonly Vec3[]): string {
+  if (sideHeld(edge)) return heldWords(edge)
+  const ringed = ringedEnd(doc, edge, points)
+  return `its bend points lead it past ${ringed ? name(ringed) : 'its own shape'} on both sides`
+}
+
+/** `"fromSide" is held at "e" and "toSide" at "w"` */
+function heldWords(edge: EdgeItem): string {
+  const sides = [held(edge.source.side) ? `"fromSide" is held at "${edge.source.side}"` : '', held(edge.target.side) ? `"toSide" ${held(edge.source.side) ? '' : 'is held '}at "${edge.target.side}"` : ''].filter((words) => words !== '')
+  return sides.join(' and ')
+}
+
+/** The findings of one diagram. `doc` must have that diagram as its open (top-level) content. */
+function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
+  const findings: Finding[] = []
+  const add = (kind: FindingKind, message: string, shapes: ID[], connectors: ID[] = []): void => {
+    findings.push(diagram === undefined ? { kind, message, shapes, connectors } : { kind, message, shapes, connectors, diagram })
+  }
+  const hidden = new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
+  const nodes = Object.values(doc.nodes).filter((node) => !hidden.has(node.layerId))
+  const solid = nodes.filter((node) => node.kind !== 'zone' && node.kind !== 'text')
+  const zones = nodes.filter((node) => node.kind === 'zone')
+  const rect = new Map(nodes.map((node) => [node.id, footprintBounds(node)]))
+  const layerName = (id: ID): string => doc.layers.find((layer) => layer.id === id)?.name ?? id
+
+  for (let i = 0; i < solid.length; i++) {
+    for (let j = i + 1; j < solid.length; j++) {
+      const a = solid[i]
+      const b = solid[j]
+      if (!intersects(shrink(rect.get(a.id) as Rect2, SLACK), shrink(rect.get(b.id) as Rect2, SLACK))) continue
+      if (a.layerId === b.layerId) add('overlap', `${name(a)} and ${name(b)} overlap on layer "${layerName(a.layerId)}".`, [a.id, b.id])
+      else add('stacked', `${name(a)} on "${layerName(a.layerId)}" and ${name(b)} on "${layerName(b.layerId)}" are on top of each other in the 2D view and the flat exports.`, [a.id, b.id])
+    }
+  }
+
+  for (const zone of zones) {
+    const inside = nodes.filter((node) => node !== zone && node.layerId === zone.layerId && pointInFootprint(zone, node.position))
+    if (inside.length === 0) {
+      // A line to copy: the label where a sentence says it whole, else the id, which names the zone as well.
+      const label = zone.label.trim()
+      add('empty-zone', `Zone ${name(zone)} has nothing inside it: put shapes in it with "in": ${show(label !== '' && label.length <= LONGEST_SHOWN ? label : zone.id)}, or remove it.`, [zone.id])
+      continue
+    }
+    // A shape that straddles the edge of a zone reads as neither in nor out.
+    const frame = rect.get(zone.id) as Rect2
+    for (const node of solid) {
+      if (node.layerId !== zone.layerId) continue
+      const r = rect.get(node.id) as Rect2
+      const within = r.minX >= frame.minX - SLACK && r.maxX <= frame.maxX + SLACK && r.minZ >= frame.minZ - SLACK && r.maxZ <= frame.maxZ + SLACK
+      if (!within && intersects(shrink(r, SLACK), frame)) add('overlap', `${name(node)} straddles the edge of zone ${name(zone)}.`, [node.id, zone.id])
+    }
+  }
+
+  for (const node of solid) {
+    const tight = tightLabel(node)
+    if (tight) add('tight-label', tightLabelWords(node, tight), [node.id])
+  }
+
+  const routes = getRoutes(doc)
+  const edges = Object.values(doc.edges).filter((edge) => {
+    const a = doc.nodes[edge.source.nodeId]
+    const b = doc.nodes[edge.target.nodeId]
+    return a && b && !hidden.has(a.layerId) && !hidden.has(b.layerId) && routes.has(edge.id)
+  })
+  const legs = new Map<ID, Leg[]>()
+  for (const edge of edges) {
+    const route = routes.get(edge.id)
+    if (!route) continue
+    const from = doc.nodes[edge.source.nodeId]
+    const to = doc.nodes[edge.target.nodeId]
+    // The drawn path for curves, the corner points otherwise: straight legs are exact and far fewer.
+    const path = edge.routing === 'curved' ? route.samples : route.points
+    legs.set(edge.id, legsOf(route.points))
+    const crossed = solid.filter((node) => {
+      if (node.id === from.id || node.id === to.id) return false
+      const body = shrink(bodyOf(node), SLACK + 2)
+      for (let i = 1; i < path.length; i++) if (segmentHits(path[i - 1], path[i], body)) return true
+      return false
+    })
+    if (crossed.length > 0) {
+      const sameLayer = crossed.filter((node) => node.layerId === from.layerId || node.layerId === to.layerId)
+      const where = sameLayer.length === crossed.length ? '' : ' (in the 2D view and the flat exports, where the layers are overlaid)'
+      add(
+        'through',
+        `Connector ${nameConnector(doc, edge)} runs through ${crossed.map(name).join(', ')}${where}. Move a shape, or route it round with "fromSide" / "toSide" or "waypoints".`,
+        crossed.map((node) => node.id),
+        [edge.id],
+      )
+    }
+    const loop = loopWords(doc, edge, route.points, diagram)
+    if (loop) add('loop', loop, [], [edge.id])
+    const box = labelBox(edge.label, route.labelAt)
+    const label = edge.label.trim()
+    if (box) {
+      const under = solid.filter((node) => intersects(box, shrink(rect.get(node.id) as Rect2, SLACK)))
+      if (under.length > 0) {
+        add('label', `The label ${show(label)} of connector ${edge.id} lies on ${under.map(name).join(', ')}: the connector is too short or hidden there. Route it another way, or make room.`, under.map((node) => node.id), [edge.id])
+      }
+    }
+  }
+
+  for (let i = 0; i < edges.length; i++) {
+    for (let j = i + 1; j < edges.length; j++) {
+      const a = edges[i]
+      const b = edges[j]
+      const ends = new Set([a.source.nodeId, a.target.nodeId])
+      // Connectors that share a shape may share a line on their way to it: that is a bracket, and reads as one.
+      if (ends.has(b.source.nodeId) || ends.has(b.target.nodeId)) continue
+      const shared = sharedLength(legs.get(a.id) ?? [], legs.get(b.id) ?? [])
+      if (shared < SHARED_MIN) continue
+      add(
+        'shared',
+        `Connectors ${nameConnector(doc, a)} and ${nameConnector(doc, b)} run along the same line for ${Math.round(shared)} units, so they read as one connector. Give one of them other sides ("fromSide" / "toSide") or "waypoints".`,
+        [],
+        [a.id, b.id],
+      )
+    }
+  }
+  return findings
+}
+
+/**
+ * The findings of a diagram that is being worked on: `content` is the root of `doc` or one of its sub-diagrams,
+ * as it stands (the operations change shapes in place, and routes are remembered per object, so it is measured
+ * on a copy).
+ */
+export function checkContent(doc: ArchDocument, content: DiagramContent, diagramId: ID | null): Finding[] {
+  const view: ArchDocument = {
+    ...doc,
+    layers: content.layers,
+    groundLayerId: content.groundLayerId,
+    nodes: content.nodes,
+    edges: content.edges,
+    views: content.views,
+    diagrams: undefined,
+    openDiagramId: null,
+    trail: [],
+  }
+  return checkOpen(structuredClone(view), diagramId ?? undefined)
+}
+
+/** The findings of one diagram of a document: the main one (`null`) or a sub-diagram by id. */
+export function checkDiagram(doc: ArchDocument, diagramId: ID | null = null): Finding[] {
+  const view = opened(doc, diagramId)
+  return view ? checkOpen(view, diagramId ?? undefined) : []
+}
+
+/** The findings of a whole document: the main diagram first, then every sub-diagram. */
+export function checkDocument(doc: ArchDocument): Finding[] {
+  const flat = flattenToRoot(doc)
+  return [...checkDiagram(flat, null), ...Object.keys(flat.diagrams ?? {}).flatMap((id) => checkDiagram(flat, id))]
+}
+
+const TITLES: Record<FindingKind, [one: string, many: string]> = {
+  overlap: ['shape overlaps another', 'shapes overlap'],
+  stacked: ['pair of shapes is stacked across layers', 'pairs of shapes are stacked across layers'],
+  through: ['connector runs through a shape', 'connectors run through shapes'],
+  shared: ['pair of connectors shares a line', 'pairs of connectors share a line'],
+  label: ['connector label lies on a shape', 'connector labels lie on shapes'],
+  'empty-zone': ['zone is empty', 'zones are empty'],
+  'tight-label': ['label does not fit its shape', 'labels do not fit their shapes'],
+  loop: ['connector loops over itself', 'connectors loop over themselves'],
+}
+
+/**
+ * True for a finding that arranging the shapes can cure. A connector that loops over itself is not one (its
+ * held side or its bend points make the loop, wherever its shapes stand), so `layout` neither counts it among
+ * what there is to fix nor among what the arrangement leaves: an agent told of a loop that reaches for `layout`
+ * does not have its drawing moved for it.
+ */
+export function arrangingCures(finding: Finding): boolean {
+  return finding.kind !== 'loop'
+}
+
+/**
+ * What `layout` says of the connectors that loop over themselves, which it does not cure; null where none does.
+ * They are those of the WHOLE drawing, whichever diagram is arranged (`arranged`: null for the main one): where
+ * one stands in another diagram the clause says in which, since the arranged one may have nothing to fix.
+ */
+export function loopsLeft(doc: ArchDocument, arranged: ID | null): string | null {
+  const loops = checkDocument(doc).filter((finding) => !arrangingCures(finding))
+  if (loops.length === 0) return null
+  const places = [...new Set(loops.map((finding) => finding.diagram ?? MAIN_DIAGRAM))]
+  const elsewhere = places.length === 1 && places[0] === (arranged ?? MAIN_DIAGRAM) ? '' : ` (${places.length === 1 ? `in ${places[0]}` : places.map((place) => `${loops.filter((finding) => (finding.diagram ?? MAIN_DIAGRAM) === place).length} in ${place}`).join(', ')})`
+  return `arranging does not straighten ${loops.length === 1 ? 'the connector that loops over itself' : `the ${loops.length} connectors that loop over themselves`}${elsewhere}: check_diagram names the operation that does, for each.`
+}
+
+/** `2 connectors run through shapes, 1 zone is empty` */
+export function summarizeFindings(findings: readonly Finding[]): string {
+  const counts = new Map<FindingKind, number>()
+  for (const finding of findings) counts.set(finding.kind, (counts.get(finding.kind) ?? 0) + 1)
+  return [...counts].map(([kind, count]) => `${count} ${TITLES[kind][count === 1 ? 0 : 1]}`).join(', ')
+}
+
+/** The clean answer: it lists what was looked for. */
+const NOTHING_TO_FIX = 'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.'
+
+/** The findings as text: a line that counts them, then one line each. */
+export function describeFindings(findings: readonly Finding[], limit = 40): string {
+  if (findings.length === 0) return `${NOTHING_TO_FIX}\n`
+  const lines = [`${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to look at: ${summarizeFindings(findings)}.`]
+  for (const finding of findings.slice(0, limit)) lines.push(`- ${finding.diagram ? `[${finding.diagram}] ` : ''}${finding.message}`)
+  if (findings.length > limit) lines.push(`- and ${findings.length - limit} more.`)
+  return `${lines.join('\n')}\n`
+}
+
+/** One diagram of a document as the check counts it. */
+export interface DiagramChecked {
+  /** The diagram: null for the main one, else the id of a diagram inside a shape. */
+  diagram: ID | null
+  /** Of a diagram inside: its name. */
+  name?: string
+  /** Of a diagram inside: the label of the shape it is inside. */
+  inside?: string
+  shapes: number
+  connectors: number
+  /** How many of the findings are in it; absent for a diagram that was not checked. */
+  findings?: number
+  /** How many names a picture of the whole diagram, at the usual size, draws again beside their shapes (`smallNames`); absent where none. */
+  smallNames?: number
+}
+
+/** What the check found, and what it looked at. */
+export interface CheckReport {
+  findings: Finding[]
+  /** Every diagram that was checked, the main one first. */
+  checked: DiagramChecked[]
+  /** With `diagram` asked: the diagrams that were not checked. */
+  notChecked: DiagramChecked[]
+}
+
+/**
+ * The check of a document as every door gives it: the findings, and which diagrams they were looked for in.
+ * With nothing asked, every diagram: the main one, then each diagram inside a shape.
+ * @throws AskedError for a `diagram` that names none
+ */
+export function checkReport(doc: ArchDocument, asked: CheckAsked = {}): CheckReport {
+  const flat = flattenToRoot(doc)
+  const only = diagramAsked(flat, asked)
+  const hosts = allNodes(flat)
+  const rows: DiagramChecked[] = [
+    { diagram: null, shapes: Object.keys(flat.nodes).length, connectors: Object.keys(flat.edges).length },
+    ...Object.values(flat.diagrams ?? {}).map((sub) => {
+      const host = hosts.find((placed) => placed.node.explodesTo === sub.id)?.node.label.replace(/\s+/g, ' ').trim()
+      return { diagram: sub.id, name: sub.name, ...(host ? { inside: host } : {}), shapes: Object.keys(sub.nodes).length, connectors: Object.keys(sub.edges).length }
+    }),
+  ]
+  const findings: Finding[] = []
+  const checked: DiagramChecked[] = []
+  const notChecked: DiagramChecked[] = []
+  for (const row of rows) {
+    if (only !== undefined && row.diagram !== only) {
+      notChecked.push(row)
+      continue
+    }
+    const found = checkDiagram(flat, row.diagram)
+    findings.push(...found)
+    const small = smallNames(flat, row.diagram, PICTURE_SIZE).length
+    checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}) })
+  }
+  return { findings, checked, notChecked }
+}
+
+const counted = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
+
+/** `g2 "Inside Back"`, or `main`. */
+const diagramNamed = (row: DiagramChecked): string => (row.diagram === null ? MAIN_DIAGRAM : insideNamed({ id: row.diagram, name: row.name ?? '' }))
+
+/** The check as text: the findings, then every diagram that was looked at with what was found in it, and with `diagram` asked the ones that were not. */
+export function describeCheck(report: CheckReport, limit?: number): string {
+  const all = report.checked.length + report.notChecked.length
+  const lines = [describeFindings(report.findings, limit).trimEnd(), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
+  for (const row of report.checked) {
+    const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
+    // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.
+    const names = row.smallNames ? `. In a picture of the whole diagram ${smallWords(row.smallNames)} Take the picture in parts or shorten the names.` : ''
+    lines.push(`- ${diagramNamed(row)}${inside}: ${counted(row.shapes, 'shape')}, ${counted(row.connectors, 'connector')}: ${row.findings ? `${row.findings} to look at` : 'nothing to fix'}${names}`)
+  }
+  if (report.notChecked.length > 0) lines.push(`Not checked: ${report.notChecked.map(diagramNamed).join(', ')}. Leave "diagram" out to check them all.`)
+  return `${lines.join('\n')}\n`
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Release",
+  "hint": "The change is live for users",
+  "group": "CI/CD",
+  "kind": "parallelogram",
+  "style": { "fill": "#1d1f24" },
+  "size": { "width": 150, "depth": 70 },
+  "words": "launch ship",
+  "run": { "makes": "release" },
+  "order": 1580
+}

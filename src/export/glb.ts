@@ -1,0 +1,1090 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { paintedArtwork } from '../art'
+import { drawnApart, drawnHere, SHARP_BOX } from '../art/drawn'
+import { NAME } from '../name.mjs'
+import { decodedPicture } from './decodedPicture'
+import { modelMesh, solidMesh } from './glbModel'
+import { modelsInHand } from './modelsInHand'
+import type { ModelsInHand } from './modelsInHand'
+import type { Artwork } from '../art'
+import { getRoutes } from '../geometry/routing'
+import type { RoutedEdge } from '../geometry/routeTypes'
+import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
+import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
+import { ZONE_WALL, zoneWallStrength } from '../geometry/zoneWall'
+import { inkFor, isDark, mix, resolveStroke, resolveTextColor } from '../model/colors'
+import { KINDS } from '../model/defaults'
+import { openDiagramName } from '../model/diagrams'
+import { nodeRotationY, sheetRect } from '../model/geometry'
+import { layerElevation, visibleEdges } from '../model/layers'
+import type { ArchDocument, EdgeItem, ID, Layer, NodeItem } from '../model/types'
+import { layoutEdge } from '../scene/edges/layout'
+import type { HeadPlacement } from '../scene/edges/layout'
+import { EDGE_LABEL, edgeLook, strokeWidth } from '../scene/edges/look'
+import { LABEL_FONTS } from '../scene/fonts'
+import {
+  artFaceSpot,
+  CAPTION_GAP,
+  captionWidth,
+  CORNER_INSET,
+  cornerLabelWidth,
+  faceLabelBox,
+  FLOAT_GAP,
+  floatingLabelWidth,
+} from '../scene/nodes/labelLayout'
+import { STACK_STEP, stackRank } from '../scene/nodes/stacking'
+import { fitScale, fontVariant, LINE_HEIGHT, MIN_FIT } from '../scene/nodes/textFit'
+import { barSeat } from '../ui/connectors/look/barFacing'
+
+/**
+ * 3D model export (binary glTF).
+ *
+ * The model is built from the document, not copied from the live scene, so it is clean and self-contained:
+ * named nodes grouped by layer, shared materials, no editor helpers, no camera-facing tricks. It is a model of
+ * the diagram that is open on the stage (the document's top-level layers, shapes and connectors); layers that
+ * are dimmed or ghosted on the stage, or not yet revealed, are a matter of where the camera is, and are solid in
+ * the model. Every shape is the same body the stage draws (`geometry/shapes3d.ts`; for a shape made of artwork,
+ * the relief of its picture), every connector follows the same route
+ * (`geometry/routing.ts`) and is laid out the same way (`scene/edges/layout.ts`), and labels are placed by the
+ * stage's own rules (`scene/nodes/labelLayout.ts`).
+ *
+ * Units: one diagram unit becomes one centimetre (a 160-unit box is 1.6 m wide), which is a sane size when
+ * the file is dropped into PowerPoint, Keynote or Blender. The scale is baked into the geometry, so every
+ * node in the file has a scale of 1.
+ *
+ * Size: shapes that look alike share one geometry (the stage's own cache of bodies says which do), and labels
+ * that read alike share one picture, so the file grows with the variety in a diagram rather than with the
+ * number of shapes in it. Colours are materials, which stay each shape's own.
+ */
+
+export interface GlbOptions {
+  /** Include the translucent sheet of every visible layer. Default: as shown on the stage. */
+  sheets?: boolean
+  /** Include text: shape labels, connector labels and layer names. Default true. */
+  labels?: boolean
+  /**
+   * Include a base plate in the diagram's background colour under the lowest layer. A model has no background
+   * of its own, and "automatic" ink was picked to read against the diagram's: the plate brings it along, so
+   * white connectors on the lowest layer do not vanish on a white slide. Default true.
+   */
+  base?: boolean
+  /**
+   * "Show only" (docs/ARCHITECTURE.md §4.17): the shapes to include, with the connectors whose two ends are both
+   * among them. Null, absent or empty: every shape on a visible layer.
+   */
+  shownNodeIds?: readonly ID[] | null
+}
+
+/** Metres per diagram unit. */
+export const GLB_SCALE = 0.01
+
+/** Height above a surface at which flat things (labels, pictures) lie, so they never fight it for depth. */
+const LIFT = 0.6
+const SHEET_THICKNESS = 1
+/**
+ * A sheet is a hint of its layer's colour, as on the stage: a pane of glass. Anything stronger tints and dims
+ * every layer seen through it, which from above is most of the model.
+ */
+const SHEET_OPACITY = 0.1
+const BASE_THICKNESS = 6
+const BASE_MARGIN = 40
+/** Sides of a connector's cross-section. */
+const TUBE_SIDES = 8
+const MIN_TUBE_RADIUS = 0.9
+
+/* ------------------------------------------------------------------ labels */
+
+export interface LabelSpec {
+  text: string
+  /** World units. */
+  fontSize: number
+  bold: boolean
+  italic: boolean
+  color: string
+  /** World units; the text wraps to stay within it. */
+  maxWidth: number
+  align: 'center' | 'left'
+  /** Colour of a rounded plate behind the text, for labels that do not lie on a face of their own. */
+  plate?: string
+  /** Colour and width (world units) of a line around the plate. */
+  plateEdge?: { color: string; width: number }
+  /** Margins and corner radius of the plate in world units, when they are not to follow the font size. */
+  plateShape?: { padX: number; padY: number; radius: number }
+}
+
+export interface PaintedLabel {
+  /** The picture of the text. */
+  image: HTMLCanvasElement
+  /** Size of the picture in world units. */
+  width: number
+  height: number
+  /** Space between the picture's edge and the block of text, in world units. */
+  padX: number
+  padY: number
+  /** Height of the block of text itself, in world units. */
+  textHeight: number
+}
+
+/** Draws a label to a picture, or returns null where pictures cannot be drawn (no DOM). */
+export type LabelPainter = (spec: LabelSpec) => PaintedLabel | null
+
+const LABEL_FAMILY = `${NAME.display} Label`
+/** Cap height of the label font as a fraction of the font size: lines are centred on their capitals. */
+const LABEL_CAP_HEIGHT = 0.7
+/** Texture pixels per world unit: a 15-unit label gets 60-pixel letters, sharp at any sensible zoom. */
+const LABEL_RESOLUTION = 4
+const LABEL_MAX_SIDE = 2048
+
+let labelFonts: Promise<void> | null = null
+
+/** Registers the scene's own label font files for canvas drawing, so exported text matches the stage. */
+function loadLabelFonts(): Promise<void> {
+  labelFonts ??= (async () => {
+    const cuts: Array<[string, string, string]> = [
+      ['500', 'normal', LABEL_FONTS.regular],
+      ['700', 'normal', LABEL_FONTS.bold],
+      ['500', 'italic', LABEL_FONTS.italic],
+      ['700', 'italic', LABEL_FONTS.boldItalic],
+    ]
+    await Promise.all(
+      cuts.map(async ([weight, style, url]) => {
+        const face = new FontFace(LABEL_FAMILY, `url("${url}")`, { weight, style })
+        await face.load()
+        document.fonts.add(face)
+      }),
+    )
+  })().catch((error) => {
+    // Labels are still drawn, in the fallback font; a later export tries again.
+    labelFonts = null
+    console.error('The label font could not be loaded for the 3D model', error)
+  })
+  return labelFonts
+}
+
+function labelFont(spec: LabelSpec, pixels: number): string {
+  return `${spec.italic ? 'italic ' : ''}${spec.bold ? 700 : 500} ${pixels}px "${LABEL_FAMILY}", "Arial Narrow", Arial, sans-serif`
+}
+
+/** Greedy word wrap; explicit line breaks are kept and a word wider than the line is split between characters. */
+function wrapLines(text: string, fits: (line: string) => boolean): string[] {
+  const lines: string[] = []
+  for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
+    let line = ''
+    for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
+      const candidate = line ? `${line} ${word}` : word
+      if (fits(candidate)) {
+        line = candidate
+        continue
+      }
+      if (line) lines.push(line)
+      let rest = Array.from(word)
+      while (rest.length > 1 && !fits(rest.join(''))) {
+        let count = 1
+        while (count < rest.length - 1 && fits(rest.slice(0, count + 1).join(''))) count++
+        lines.push(rest.slice(0, count).join(''))
+        rest = rest.slice(count)
+      }
+      line = rest.join('')
+    }
+    lines.push(line)
+  }
+  return lines
+}
+
+function createLabelPainter(): LabelPainter {
+  const measuring = document.createElement('canvas').getContext('2d')
+  return (spec) => {
+    const text = spec.text.trim()
+    if (!measuring || !text || !(spec.fontSize > 0)) return null
+    let resolution = LABEL_RESOLUTION
+    const layout = () => {
+      const fontPixels = spec.fontSize * resolution
+      measuring.font = labelFont(spec, fontPixels)
+      const limit = Math.max(fontPixels, spec.maxWidth * resolution)
+      const lines = wrapLines(text, (line) => measuring.measureText(line).width <= limit)
+      const widest = Math.max(1, ...lines.map((line) => measuring.measureText(line).width))
+      const lineHeight = fontPixels * LINE_HEIGHT
+      // Room for italic overhang and antialiasing; a plate has the margins of the stage's floating labels.
+      const edge = (spec.plateEdge?.width ?? 0) * resolution
+      const shape = spec.plate ? spec.plateShape : undefined
+      const padX = (shape ? shape.padX * resolution : spec.plate ? fontPixels * 0.5 : fontPixels * 0.12) + edge
+      const padY = (shape ? shape.padY * resolution : spec.plate ? fontPixels * 0.16 : fontPixels * 0.06) + edge
+      return {
+        edge,
+        radius: (shape ? shape.radius * resolution : fontPixels * 0.42) + edge,
+        fontPixels,
+        lines,
+        lineHeight,
+        padX,
+        padY,
+        width: Math.ceil(widest + padX * 2),
+        height: Math.ceil(lines.length * lineHeight + padY * 2),
+      }
+    }
+    let box = layout()
+    const longest = Math.max(box.width, box.height)
+    if (longest > LABEL_MAX_SIDE) {
+      resolution *= LABEL_MAX_SIDE / longest
+      box = layout()
+    }
+
+    const image = document.createElement('canvas')
+    image.width = box.width
+    image.height = box.height
+    const context = image.getContext('2d')
+    if (!context) return null
+    if (spec.plate) {
+      const radius = Math.min(box.height / 2, box.radius)
+      if (spec.plateEdge && box.edge > 0) {
+        context.fillStyle = spec.plateEdge.color
+        context.beginPath()
+        context.roundRect(0, 0, box.width, box.height, radius)
+        context.fill()
+      }
+      context.fillStyle = spec.plate
+      context.beginPath()
+      context.roundRect(box.edge, box.edge, box.width - box.edge * 2, box.height - box.edge * 2, Math.max(0, radius - box.edge))
+      context.fill()
+    }
+    context.font = labelFont(spec, box.fontPixels)
+    context.fillStyle = spec.color
+    context.textAlign = spec.align
+    context.textBaseline = 'alphabetic'
+    const x = spec.align === 'center' ? box.width / 2 : box.padX
+    box.lines.forEach((line, index) => {
+      const middle = box.padY + (index + 0.5) * box.lineHeight
+      context.fillText(line, x, middle + (LABEL_CAP_HEIGHT * box.fontPixels) / 2)
+    })
+    return {
+      image,
+      width: box.width / resolution,
+      height: box.height / resolution,
+      padX: box.padX / resolution,
+      padY: box.padY / resolution,
+      textHeight: (box.lines.length * box.lineHeight) / resolution,
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ geometry helpers */
+
+function scaled(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  return geometry.scale(GLB_SCALE, GLB_SCALE, GLB_SCALE)
+}
+
+/** A rectangle lying flat, facing up, its texture reading the way the diagram reads from above. */
+function flatQuad(width: number, depth: number): THREE.BufferGeometry {
+  return new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2)
+}
+
+function withoutUv(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  geometry.deleteAttribute('uv')
+  return geometry
+}
+
+/**
+ * A closed tube of constant radius along a polyline (position and normal only).
+ * The cross-section is carried along the path without twisting, so vertical risers and flat runs both stay clean.
+ */
+export function sweepTube(path: readonly THREE.Vector3[], radius: number, sides = TUBE_SIDES): THREE.BufferGeometry | null {
+  const points = path.filter((p, i) => i === 0 || p.distanceToSquared(path[i - 1]) > 1e-8)
+  if (points.length < 2) return null
+
+  const positions: number[] = []
+  const normals: number[] = []
+  const indices: number[] = []
+  const tangent = new THREE.Vector3()
+  const previous = new THREE.Vector3()
+  const normal = new THREE.Vector3()
+  const binormal = new THREE.Vector3()
+  const axis = new THREE.Vector3()
+  const direction = new THREE.Vector3()
+
+  const tangentAt = (i: number, target: THREE.Vector3) =>
+    target.subVectors(points[Math.min(points.length - 1, i + 1)], points[Math.max(0, i - 1)]).normalize()
+
+  tangentAt(0, tangent)
+  // Any vector not parallel to the first tangent will do as a starting "up" for the cross-section.
+  normal.set(0, 1, 0)
+  if (Math.abs(tangent.y) > 0.9) normal.set(1, 0, 0)
+  normal.crossVectors(normal, tangent).normalize()
+
+  const ring = (centre: THREE.Vector3) => {
+    binormal.crossVectors(tangent, normal)
+    for (let j = 0; j < sides; j++) {
+      const angle = (j / sides) * Math.PI * 2
+      direction.copy(normal).multiplyScalar(Math.cos(angle)).addScaledVector(binormal, Math.sin(angle))
+      positions.push(centre.x + direction.x * radius, centre.y + direction.y * radius, centre.z + direction.z * radius)
+      normals.push(direction.x, direction.y, direction.z)
+    }
+  }
+  const cap = (centre: THREE.Vector3, sign: 1 | -1) => {
+    const first = positions.length / 3
+    binormal.crossVectors(tangent, normal)
+    positions.push(centre.x, centre.y, centre.z)
+    normals.push(tangent.x * sign, tangent.y * sign, tangent.z * sign)
+    for (let j = 0; j < sides; j++) {
+      const angle = (j / sides) * Math.PI * 2
+      direction.copy(normal).multiplyScalar(Math.cos(angle)).addScaledVector(binormal, Math.sin(angle))
+      positions.push(centre.x + direction.x * radius, centre.y + direction.y * radius, centre.z + direction.z * radius)
+      normals.push(tangent.x * sign, tangent.y * sign, tangent.z * sign)
+    }
+    for (let j = 0; j < sides; j++) {
+      const a = first + 1 + j
+      const b = first + 1 + ((j + 1) % sides)
+      if (sign === 1) indices.push(first, a, b)
+      else indices.push(first, b, a)
+    }
+  }
+
+  cap(points[0], -1)
+  const wall = positions.length / 3
+  for (let i = 0; i < points.length; i++) {
+    if (i > 0) {
+      previous.copy(tangent)
+      tangentAt(i, tangent)
+      // Parallel transport: turn the cross-section by exactly the turn the path makes here.
+      axis.crossVectors(previous, tangent)
+      const sine = axis.length()
+      if (sine > 1e-9) normal.applyAxisAngle(axis.divideScalar(sine), Math.atan2(sine, previous.dot(tangent)))
+      normal.addScaledVector(tangent, -normal.dot(tangent)).normalize()
+    }
+    ring(points[i])
+  }
+  for (let i = 0; i + 1 < points.length; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = wall + i * sides + j
+      const b = wall + i * sides + ((j + 1) % sides)
+      const c = wall + (i + 1) * sides + ((j + 1) % sides)
+      const d = wall + (i + 1) * sides + j
+      indices.push(a, b, c, a, c, d)
+    }
+  }
+  cap(points[points.length - 1], 1)
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  geometry.setIndex(indices)
+  return geometry
+}
+
+/** The stretch of a polyline between two distances along it. */
+export function slicePath(points: readonly THREE.Vector3[], from: number, to: number): THREE.Vector3[] {
+  const out: THREE.Vector3[] = []
+  let travelled = 0
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i]
+    const b = points[i + 1]
+    const length = a.distanceTo(b)
+    const start = travelled
+    const end = travelled + length
+    travelled = end
+    if (length <= 0 || end < from) continue
+    if (start > to) break
+    if (out.length === 0) out.push(a.clone().lerp(b, Math.max(0, (from - start) / length)))
+    out.push(a.clone().lerp(b, Math.min(1, (to - start) / length)))
+  }
+  return out
+}
+
+function pathLength(points: readonly THREE.Vector3[]): number {
+  let total = 0
+  for (let i = 0; i + 1 < points.length; i++) total += points[i].distanceTo(points[i + 1])
+  return total
+}
+
+/* ------------------------------------------------------------------ the model */
+
+/** A label as it was first painted: what every other label with the same words and look is made from. */
+interface SharedLabel {
+  geometry: THREE.BufferGeometry
+  material: THREE.Material
+  width: number
+  depth: number
+  padX: number
+  padY: number
+  textHeight: number
+}
+
+/** The relief of an artwork shape, sorted by colour: one geometry and the material of each of its primitives. */
+interface SharedRelief {
+  geometry: THREE.BufferGeometry
+  materials: THREE.Material[]
+}
+
+interface Kit {
+  doc: ArchDocument
+  background: string
+  paint: LabelPainter | null
+  images: ReadonlyMap<string, TexImageSource & { width: number; height: number }>
+  /** One material for each colour, strength and sidedness. `bothSides`: for a see-through wall, which the stage draws from within as well. */
+  solid: (color: string, opacity?: number, bothSides?: boolean) => THREE.MeshStandardMaterial
+  /** One material for each strength, for every 3D model that brings its own colours: they are on the model's corners. */
+  painted: (opacity: number) => THREE.MeshStandardMaterial
+  /** The 3D models that the page has in hand, by the shape that stands by each, and their geometries built for this file (glbModel.ts). */
+  models: ModelsInHand
+  modelGeometries: Map<string, THREE.BufferGeometry>
+  /**
+   * Bodies already built for this model, by the parts they were built from. The stage hands out the same parts
+   * for the same kind, size and border width, so their identity says "these shapes look alike": such shapes
+   * share one geometry, and the file holds it once. Null: a kind with nothing to draw.
+   */
+  bodies: Map<NodeParts, THREE.BufferGeometry | null>
+  /** The same for artwork: by the stage's parts (one per picture, size and body colour), then by the shape's opacity. */
+  reliefs: Map<ArtworkParts, Map<number, SharedRelief | null>>
+  /** Labels already painted, by everything that decides how one looks. Null: nothing to show. */
+  labels: Map<string, SharedLabel | null>
+  /** Everything created along the way, so it can be freed once the file is written. */
+  owned: Array<{ dispose: () => void }>
+}
+
+function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['images'], models: ModelsInHand): Kit {
+  const materials = new Map<string, THREE.MeshStandardMaterial>()
+  const owned: Kit['owned'] = []
+  /** One material a key, named as what it shows, at a strength of 0 to 1. */
+  const matte = (key: string, name: string, opacity: number, look: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => {
+    const alpha = Math.max(0, Math.min(1, opacity))
+    const known = `${key}|${alpha.toFixed(3)}`
+    let material = materials.get(known)
+    if (!material) {
+      // Matte, like the stage: colours stay close to the ones that were picked under any viewer's lights.
+      material = new THREE.MeshStandardMaterial({ ...look, roughness: 0.9, metalness: 0, transparent: alpha < 1, opacity: alpha })
+      material.name = alpha < 1 ? `${name} ${Math.round(alpha * 100)}%` : name
+      materials.set(known, material)
+      owned.push(material)
+    }
+    return material
+  }
+  return {
+    doc,
+    background: doc.settings.background,
+    paint,
+    images,
+    bodies: new Map(),
+    reliefs: new Map(),
+    labels: new Map(),
+    owned,
+    solid: (color, opacity = 1, bothSides = false) => matte(`${color.toLowerCase()}|${bothSides}`, color, opacity, { color, side: bothSides ? THREE.DoubleSide : THREE.FrontSide }),
+    painted: (opacity) => matte('corners', 'Model colours', opacity, { vertexColors: true }),
+    models,
+    modelGeometries: new Map(),
+  }
+}
+
+interface BuiltLabel {
+  mesh: THREE.Mesh
+  /** Size of the quad, and how far the text block is in from its edges, in world units. */
+  width: number
+  depth: number
+  padX: number
+  padY: number
+  textHeight: number
+}
+
+/**
+ * An unlit quad carrying a painted label, centred on the origin: lying flat and facing up, or standing and
+ * facing south. Null when there is nothing to show (no text, or nowhere to paint).
+ */
+function labelMesh(kit: Kit, spec: LabelSpec, name: string, standing = false): BuiltLabel | null {
+  if (!kit.paint) return null
+  // Labels with the same words and the same look are one picture in the file, however many shapes carry them.
+  const key = JSON.stringify([spec.text, spec.fontSize, spec.bold, spec.italic, spec.color, String(spec.maxWidth), spec.align, spec.plate, spec.plateEdge, spec.plateShape, standing])
+  let shared = kit.labels.get(key)
+  if (shared === undefined) {
+    const painted = kit.paint(spec)
+    shared = null
+    if (painted) {
+      const texture = new THREE.CanvasTexture(painted.image)
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.name = name
+      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true })
+      material.name = name
+      const geometry = scaled(standing ? new THREE.PlaneGeometry(painted.width, painted.height) : flatQuad(painted.width, painted.height))
+      kit.owned.push(texture, material, geometry)
+      shared = { geometry, material, width: painted.width, depth: painted.height, padX: painted.padX, padY: painted.padY, textHeight: painted.textHeight }
+    }
+    kit.labels.set(key, shared)
+  }
+  if (!shared) return null
+  const mesh = new THREE.Mesh(shared.geometry, shared.material)
+  mesh.name = name
+  return { mesh, width: shared.width, depth: shared.depth, padX: shared.padX, padY: shared.padY, textHeight: shared.textHeight }
+}
+
+function plainName(text: string, fallback: string): string {
+  const name = text.replace(/\s+/g, ' ').trim()
+  return name ? name.slice(0, 60) : fallback
+}
+
+function at(object: THREE.Object3D, x: number, y: number, z: number): void {
+  object.position.set(x * GLB_SCALE, y * GLB_SCALE, z * GLB_SCALE)
+}
+
+/**
+ * One geometry out of pieces that will each have a material of their own: a primitive for each, in the order
+ * given. The pieces are used up. Null when there is nothing to draw.
+ */
+function mergeBody(kit: Kit, pieces: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
+  if (pieces.length === 0) return null
+  const body = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces, true)
+  if (body !== pieces[0]) for (const piece of pieces) piece.dispose()
+  if (!body) return null
+  kit.owned.push(scaled(body))
+  return body
+}
+
+function bodyMesh(body: THREE.BufferGeometry, materials: THREE.Material[], name: string): THREE.Mesh {
+  const mesh = new THREE.Mesh(body, materials.length === 1 ? materials[0] : materials)
+  mesh.name = `${name} shape`
+  return mesh
+}
+
+function hasTriangles(geometry: THREE.BufferGeometry | null): geometry is THREE.BufferGeometry {
+  return !!geometry && (geometry.getAttribute('position')?.count ?? 0) > 0
+}
+
+/** The body of a shape: one mesh whose primitives are the fill, the border and the details, as the stage paints them. */
+function buildBody(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null {
+  const parts = nodeParts(node.kind, node.size, Math.max(0, node.style.strokeWidth))
+  const stroke = resolveStroke(node, kit.background)
+  // Border and details keep their full strength on a see-through shape. A zone's are the line on its wall's top
+  // and the wall itself, in the zone's own colour: see-through, at the stage's strengths (zoneWall.ts), the wall
+  // from both sides as on the stage (a viewer that leaves out back faces would show a wall seen from within as gone).
+  const zone = node.kind === 'zone'
+  const painted: Array<[THREE.BufferGeometry | null, THREE.Material]> = [
+    [parts.fill, kit.solid(node.style.fill, node.style.opacity)],
+    [parts.rim, kit.solid(stroke, zone ? ZONE_WALL.line : 1)],
+    [parts.trim, zone ? kit.solid(node.style.fill, zoneWallStrength(node.style.opacity), true) : kit.solid(stroke)],
+  ]
+  const present = painted.filter(([geometry]) => hasTriangles(geometry))
+  let body = kit.bodies.get(parts)
+  if (body === undefined) {
+    // Cached geometry belongs to the scene: the model is made from a copy. No material here has a texture, so
+    // the copy leaves the texture coordinates behind.
+    body = mergeBody(kit, present.map(([geometry]) => withoutUv((geometry as THREE.BufferGeometry).clone())))
+    kit.bodies.set(parts, body)
+  }
+  return body ? bodyMesh(body, present.map(([, material]) => material), name) : null
+}
+
+/* ------------------------------------------------------------------ artwork */
+
+/**
+ * On the stage, the outlines and marks of an artwork lie a hair above their slabs and a depth offset keeps
+ * them in front. A file has no such offset, so here they lie this much higher (world units): clear of the
+ * slab in any program, still far less than the step up to the next slab.
+ */
+const INK_LIFT = 0.25
+
+/** The triangles collected for one material. */
+interface Surface {
+  positions: number[]
+  normals: number[]
+  indices: number[]
+}
+
+/**
+ * The body of a shape made of artwork: its relief, exactly the geometry the stage draws (`artworkParts` in
+ * geometry/shapes3d.ts). Every filled element of the picture is a slab standing on the shape's base, later
+ * ones taller; outlines and marks are ink lying on the slabs; seen from above it is the picture itself.
+ *
+ * The stage keeps the colours in the geometry, a colour for each vertex. Programs differ in what they make of
+ * vertex colours, and every one of them understands a material, so the triangles are sorted by colour instead:
+ * one mesh with a primitive for each colour, in the model's ordinary shared materials. An element with an
+ * opacity of its own gets a see-through material.
+ */
+function buildArtwork(kit: Kit, node: NodeItem, parts: ArtworkParts, name: string): THREE.Mesh | null {
+  // The same picture at the same size, colour and opacity is the same relief: built once, used by every such shape.
+  let byOpacity = kit.reliefs.get(parts)
+  if (!byOpacity) kit.reliefs.set(parts, (byOpacity = new Map()))
+  let relief = byOpacity.get(node.style.opacity)
+  if (relief === undefined) {
+    relief = sortRelief(kit, parts, node.style.opacity)
+    byOpacity.set(node.style.opacity, relief)
+  }
+  return relief ? bodyMesh(relief.geometry, relief.materials, name) : null
+}
+
+function sortRelief(kit: Kit, parts: ArtworkParts, shapeOpacity: number): SharedRelief | null {
+  const surfaces = new Map<THREE.Material, Surface>()
+  const shade = new THREE.Color()
+  const sort = (geometry: THREE.BufferGeometry | null, lift: number) => {
+    const position = geometry?.getAttribute('position')
+    const normal = geometry?.getAttribute('normal')
+    const color = geometry?.getAttribute('color')
+    if (!geometry || !position || !normal || !color) return
+    const index = geometry.getIndex()
+    const corner = (i: number) => (index ? index.getX(i) : i)
+    // Where each vertex went. A vertex belongs to one element, so to one colour; one that does not is copied.
+    const placed = new Map<number, { surface: Surface; at: number }>()
+    for (let i = 0; i + 2 < (index ? index.count : position.count); i += 3) {
+      // An element is one colour all over: the first corner speaks for the triangle.
+      const first = corner(i)
+      shade.setRGB(color.getX(first), color.getY(first), color.getZ(first))
+      const opacity = color.itemSize === 4 ? color.getW(first) : 1
+      const material = kit.solid(`#${shade.getHexString()}`, opacity * shapeOpacity)
+      let surface = surfaces.get(material)
+      if (!surface) {
+        surface = { positions: [], normals: [], indices: [] }
+        surfaces.set(material, surface)
+      }
+      for (let k = 0; k < 3; k++) {
+        const vertex = corner(i + k)
+        let spot = placed.get(vertex)
+        if (!spot || spot.surface !== surface) {
+          surface.positions.push(position.getX(vertex), position.getY(vertex) + lift, position.getZ(vertex))
+          surface.normals.push(normal.getX(vertex), normal.getY(vertex), normal.getZ(vertex))
+          spot = { surface, at: surface.positions.length / 3 - 1 }
+          placed.set(vertex, spot)
+        }
+        surface.indices.push(spot.at)
+      }
+    }
+  }
+  sort(parts.solid, 0)
+  sort(parts.ink, INK_LIFT)
+  sort(parts.glass, 0)
+
+  const pieces: THREE.BufferGeometry[] = []
+  const materials: THREE.Material[] = []
+  for (const [material, surface] of surfaces) {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(surface.positions, 3))
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(surface.normals, 3))
+    geometry.setIndex(surface.indices)
+    pieces.push(geometry)
+    materials.push(material)
+  }
+  const geometry = mergeBody(kit, pieces)
+  return geometry ? { geometry, materials } : null
+}
+
+/** The picture of an image shape, lying on its slab: whole and at its own proportions, as on the stage. */
+function buildPicture(kit: Kit, node: NodeItem, name: string): THREE.Mesh | null {
+  const picture = node.kind === 'image' && node.imageSrc ? kit.images.get(node.imageSrc) : undefined
+  if (!picture || !(picture.width > 0) || !(picture.height > 0)) return null
+  const inset = topFaceInset(node.size) + 0.6
+  const roomWidth = Math.max(1, node.size.width - inset * 2)
+  const roomDepth = Math.max(1, node.size.depth - inset * 2)
+  const aspect = picture.width / picture.height
+  const depth = Math.min(roomDepth, roomWidth / aspect)
+  const jpeg = /^data:image\/jpe?g/i.test(node.imageSrc ?? '')
+  const texture = new THREE.Texture(picture)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  texture.name = `${name} picture`
+  // Photographs stay JPEG in the file; everything else is written as PNG and may be see-through.
+  if (jpeg) texture.userData.mimeType = 'image/jpeg'
+  const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.8, metalness: 0, transparent: !jpeg })
+  material.name = `${name} picture`
+  const geometry = scaled(flatQuad(depth * aspect, depth))
+  kit.owned.push(texture, material, geometry)
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.name = `${name} picture`
+  at(mesh, 0, node.size.height + LIFT, 0)
+  return mesh
+}
+
+/**
+ * A shape's label, placed, wrapped and sized by the rules the stage uses (scene/nodes/labelLayout.ts).
+ * `artwork` is the picture and relief of a shape made of artwork: its name is a caption below it, unless the
+ * picture asks for the name on its face (`data-label="face"`), where the stage's `artFaceSpot` says it lies.
+ */
+function buildLabel(
+  kit: Kit,
+  node: NodeItem,
+  name: string,
+  artwork: { art: Artwork; parts: ArtworkParts } | null,
+): THREE.Object3D[] {
+  if (!kit.paint || node.label.trim() === '') return []
+  const { kind, size, style } = node
+  const { width, depth, height } = size
+  const { fontSize, bold, italic } = style
+  const face = artwork?.art.label === 'face' ? artFaceSpot(artwork.parts.relief, size, fontSize) : null
+  // A name on the face of a picture is read against the picture's body, not against the diagram's background.
+  const color = face && style.textColor === 'auto' ? inkFor(style.fill) : resolveTextColor(node, kit.background)
+  const text = { text: node.label, bold, italic, color }
+  const labelName = `${name} label`
+  const placement = kind === 'text' || face ? 'face' : KINDS[kind].labelPlacement
+
+  if (placement === 'below') {
+    const label = labelMesh(kit, { ...text, fontSize, maxWidth: captionWidth(size), align: 'center' }, labelName)
+    if (!label) return []
+    at(label.mesh, 0, LIFT, depth / 2 + CAPTION_GAP - label.padY + label.depth / 2)
+    return [label.mesh]
+  }
+  if (placement === 'corner') {
+    const label = labelMesh(kit, { ...text, fontSize, maxWidth: cornerLabelWidth(size, fontSize), align: 'left' }, labelName)
+    if (!label) return []
+    at(
+      label.mesh,
+      -width / 2 + CORNER_INSET - label.padX + label.width / 2,
+      height + LIFT,
+      -depth / 2 + CORNER_INSET - label.padY + label.depth / 2,
+    )
+    return [label.mesh]
+  }
+  if (kit.doc.settings.labelMode === 'billboard' && kind !== 'text') {
+    // "Face the camera" has no camera here: the tag stands above the shape and can be read from front and back.
+    const edge = style.strokeWidth > 0 ? Math.max(1, Math.min(style.strokeWidth, 2)) * 0.6 : 0
+    const spec: LabelSpec = {
+      ...text,
+      fontSize,
+      maxWidth: floatingLabelWidth(size, fontSize),
+      align: 'center',
+      plate: style.fill,
+      plateEdge: edge > 0 ? { color: resolveStroke(node, kit.background), width: edge } : undefined,
+    }
+    const front = labelMesh(kit, spec, labelName, true)
+    if (!front) return []
+    // Above the top of the body: for artwork that is the tallest slab of its relief.
+    at(front.mesh, face?.x ?? 0, (face?.top ?? height) + FLOAT_GAP - front.padY + front.depth / 2, face?.z ?? 0)
+    const back = new THREE.Mesh(front.mesh.geometry, front.mesh.material)
+    back.name = `${labelName} (back)`
+    back.position.copy(front.mesh.position)
+    back.rotation.y = Math.PI
+    return [front.mesh, back]
+  }
+
+  // On the top face (free text: on the sheet), shrunk to fit the room the shape leaves, never below 60%.
+  const box = face ?? faceLabelBox(kind, size, fontSize)
+  const paint = (scale: number) =>
+    labelMesh(kit, { ...text, fontSize: fontSize * scale, maxWidth: box.maxWidth, align: 'center' }, labelName)
+  let scale = fitScale(node.label, fontSize, box.maxWidth, box.maxHeight, fontVariant(bold, italic))
+  let label = paint(scale)
+  // The estimate does not know the real letter widths; when the painted text still comes out too tall, step down once more.
+  if (label && Number.isFinite(box.maxHeight) && label.textHeight > box.maxHeight + 0.5 && scale > MIN_FIT + 1e-3) {
+    scale = Math.max(MIN_FIT, scale * Math.min(0.96, box.maxHeight / label.textHeight))
+    label = paint(scale)
+  }
+  if (!label) return []
+  // On artwork the name rests on the slab under it, above that slab's own ink.
+  if (face) at(label.mesh, face.x, face.y + INK_LIFT + LIFT, face.z)
+  else at(label.mesh, 0, (kind === 'text' ? 0 : height) + LIFT, 0)
+  return [label.mesh]
+}
+
+/** A solid stands at the scale the stage draws it, in the diagram's units: the file is in metres. */
+function inMetres(solid: THREE.Mesh): THREE.Mesh {
+  solid.scale.multiplyScalar(GLB_SCALE)
+  return solid
+}
+
+function buildNode(kit: Kit, node: NodeItem): THREE.Group {
+  const name = plainName(node.label, KINDS[node.kind].name)
+  const group = new THREE.Group()
+  group.name = name
+  // Overlapping shapes of the same height are stepped apart a hair, exactly as on the stage, so their tops never tie.
+  at(group, node.position.x, node.lift + stackRank(kit.doc, node.id) * STACK_STEP, node.position.z)
+  group.rotation.y = nodeRotationY(node)
+  // A shape made of artwork is the relief of its picture, in the shape's own colour. One whose picture cannot
+  // be found (a theme this copy of the app does not have) is the plain block of its footprint, as on the stage.
+  const art = node.kind === 'art' ? paintedArtwork(node) : null
+  const artwork = art ? { art, parts: artworkParts(art, node.size, node.style.fill) } : null
+  // A shape with a solid of its own is that solid: a figure of parts, and a 3D model that the page has in hand.
+  const model = kit.models.get(node.id)
+  const solid = solidMesh(node, name, kit.solid) ?? (model ? modelMesh(node, name, model, kit) : null)
+  const body = solid ? inMetres(solid) : artwork ? buildArtwork(kit, node, artwork.parts, name) : kindHasBody(node.kind) ? buildBody(kit, node, name) : null
+  if (body) group.add(body)
+  const picture = buildPicture(kit, node, name)
+  if (picture) group.add(picture)
+  // (A shape without a name, or a model without text, has none: `add()` with nothing to add is an error to three.)
+  for (const label of buildLabel(kit, node, name, artwork)) group.add(label)
+  return group
+}
+
+const UP = new THREE.Vector3(0, 1, 0)
+
+/**
+ * An arrowhead (a cone flattened the way the stage flattens it), an end dot or a bar, in place. A bar lies against
+ * the shape it touches (`node`) as on the stage (`barSeat`): along its outline where square to its line some of it
+ * would be inside the shape, and across a dent the end stands in. The other ends face the way their line arrives.
+ */
+function headGeometry(head: HeadPlacement, node?: NodeItem): THREE.BufferGeometry {
+  if (head.kind === 'dot') {
+    return withoutUv(new THREE.SphereGeometry(head.length / 2, 16, 12)).translate(head.at.x, head.at.y, head.at.z)
+  }
+  const seat = node && head.kind === 'bar' ? barSeat(node, head.at, head.direction, head.width / 2, head.length) : null
+  const facing = seat?.facing ?? head.direction
+  const at = seat?.at ?? head.at
+  const along = new THREE.Vector3(facing.x, facing.y, facing.z).normalize()
+  // Across the line on the layer plane; any level direction will do for an arrow that stands on end.
+  const across = new THREE.Vector3().crossVectors(along, UP)
+  if (across.lengthSq() < 1e-8) across.set(1, 0, 0)
+  across.normalize()
+  const through = new THREE.Vector3().crossVectors(across, along)
+  const place = new THREE.Matrix4()
+    .makeBasis(across.multiplyScalar(head.width), along.clone().multiplyScalar(head.length), through.multiplyScalar(head.thickness))
+    .setPosition(at.x - (along.x * head.length) / 2, at.y - (along.y * head.length) / 2, at.z - (along.z * head.length) / 2)
+  // A unit cone: its tip half a unit up the axis, so the tip lands on `head.at`. A bar is a unit box set the
+  // same way: the face that lies against the shape lands there.
+  return withoutUv(head.kind === 'bar' ? new THREE.BoxGeometry(1, 1, 1) : new THREE.ConeGeometry(0.5, 1, 18)).applyMatrix4(place)
+}
+
+/**
+ * A connector: its line as a tube (cut into dashes or beads for the dashed styles), its arrowheads and its
+ * label, laid out exactly as the stage lays them out.
+ */
+function buildEdge(kit: Kit, edge: EdgeItem, route: RoutedEdge, sheets: readonly number[]): THREE.Group | null {
+  const source = kit.doc.nodes[edge.source.nodeId]
+  const target = kit.doc.nodes[edge.target.nodeId]
+  const name = `${plainName(source?.label ?? '', 'Shape')} to ${plainName(target?.label ?? '', 'Shape')}`
+  const look = edgeLook(edge, kit.background, { selected: false, hovered: false })
+
+  // The label first: the line leaves a gap for its plate.
+  const label = edge.label.trim()
+    ? labelMesh(
+        kit,
+        {
+          text: edge.label,
+          fontSize: EDGE_LABEL.fontSize,
+          bold: false,
+          italic: false,
+          color: look.label,
+          maxWidth: Infinity,
+          align: 'center',
+          plate: kit.background,
+          plateShape: { padX: EDGE_LABEL.padX, padY: EDGE_LABEL.padY, radius: EDGE_LABEL.cornerRadius },
+        },
+        `${name} label`,
+      )
+    : null
+  const layout = layoutEdge(route, edge.style, {
+    sheets,
+    label: label ? { halfWidth: label.width / 2, halfHeight: label.depth / 2 } : null,
+  })
+
+  // The visible line arrives as pairs of points; join the pairs that follow on into runs.
+  const runs: THREE.Vector3[][] = []
+  for (let i = 0; i + 1 < layout.segments.length; i += 2) {
+    const from = layout.segments[i]
+    const to = layout.segments[i + 1]
+    const run = runs[runs.length - 1]
+    const last = run?.[run.length - 1]
+    if (last && Math.abs(last.x - from.x) + Math.abs(last.y - from.y) + Math.abs(last.z - from.z) < 1e-6) {
+      run.push(new THREE.Vector3(to.x, to.y, to.z))
+    } else {
+      runs.push([new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(to.x, to.y, to.z)])
+    }
+  }
+
+  const pieces: THREE.BufferGeometry[] = []
+  const radius = Math.max(MIN_TUBE_RADIUS, strokeWidth(edge.style.dash, look.width) / 2)
+  const tube = (path: THREE.Vector3[]) => {
+    const swept = sweepTube(path, radius)
+    if (swept) pieces.push(swept)
+  }
+  const dash = layout.dash
+  const period = dash ? dash.dash + dash.gap : 0
+  // The pattern is counted along the visible line and carries on across the gap the label leaves, as on the stage.
+  let travelled = 0
+  for (const run of runs) {
+    const length = pathLength(run)
+    if (!dash || !(period > 1e-6)) {
+      tube(run)
+    } else {
+      for (let k = Math.max(0, Math.floor((travelled - dash.dash) / period)); k * period - travelled < length; k++) {
+        const from = k * period - travelled
+        const to = from + dash.dash
+        if (to <= 0) continue
+        if (dash.round) {
+          const centre = from + dash.dash / 2
+          if (centre < 0 || centre > length) continue
+          const at = slicePath(run, centre, centre)[0]
+          if (at) pieces.push(withoutUv(new THREE.SphereGeometry(Math.max(MIN_TUBE_RADIUS, dash.dash / 2), 8, 6)).translate(at.x, at.y, at.z))
+        } else {
+          tube(slicePath(run, Math.max(0, from), Math.min(length, to)))
+        }
+      }
+    }
+    travelled += length
+  }
+  for (const head of layout.heads) pieces.push(headGeometry(head, head.of?.end === 'source' ? source : target))
+
+  const group = new THREE.Group()
+  group.name = name
+  if (pieces.length > 0) {
+    const merged = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces, false)
+    if (merged) {
+      if (merged !== pieces[0]) for (const piece of pieces) piece.dispose()
+      kit.owned.push(scaled(merged))
+      // Like the stage, a faint connector is a paler colour rather than a see-through one: its pieces overlap.
+      const mesh = new THREE.Mesh(merged, kit.solid(look.line))
+      mesh.name = `${name} line`
+      group.add(mesh)
+    }
+  }
+  if (label) {
+    at(label.mesh, layout.labelAt.x, layout.labelAt.y, layout.labelAt.z)
+    group.add(label.mesh)
+  }
+  return group.children.length > 0 ? group : null
+}
+
+/** A layer's sheet: a thin pane of tinted glass under the layer's plane, with the layer's name on a tab at its north-west corner. */
+function buildSheet(kit: Kit, layer: Layer, withName: boolean): THREE.Object3D[] {
+  const rect = sheetRect(kit.doc)
+  const width = rect.maxX - rect.minX
+  const depth = rect.maxZ - rect.minZ
+  const out: THREE.Object3D[] = []
+
+  const geometry = scaled(new THREE.BoxGeometry(width, SHEET_THICKNESS, depth))
+  kit.owned.push(geometry)
+  const sheet = new THREE.Mesh(geometry, kit.solid(layer.color, SHEET_OPACITY))
+  sheet.name = `${layer.name} sheet`
+  // Just under the layer plane, so shapes rest on it instead of sinking into it.
+  at(sheet, (rect.minX + rect.maxX) / 2, -SHEET_THICKNESS / 2 - 0.5, (rect.minZ + rect.maxZ) / 2)
+  out.push(sheet)
+
+  if (withName) {
+    const ink = inkFor(kit.background)
+    const line = mix(layer.color, ink, isDark(kit.background) ? 0.12 : 0.22)
+    const label = labelMesh(
+      kit,
+      {
+        text: layer.name.trim() || 'Layer',
+        fontSize: 14,
+        bold: true,
+        italic: false,
+        color: mix(ink, kit.background, 0.22),
+        maxWidth: Math.max(120, width * 0.6),
+        align: 'left',
+        plate: mix(kit.background, line, 0.3),
+      },
+      `${layer.name} name`,
+    )
+    if (label) {
+      // Like the tab of a folder: it sticks out past the sheet's north edge.
+      at(label.mesh, rect.minX + label.width / 2, LIFT, rect.minZ - label.depth / 2)
+      out.push(label.mesh)
+    }
+  }
+  return out
+}
+
+/**
+ * Builds the model as a three.js object: one group per visible layer holding its shapes (and sheet), plus a
+ * group of connectors. Pure three.js: with no `paint` the model simply has no text, which is what runs in Node.
+ * Meshes of shapes that look alike share their geometry: do not edit one in place.
+ * `models`: the 3D models that the page has in hand (`modelsInHand`). A shape that stands by a model which is
+ * not among them is the block of its base.
+ */
+export function buildModel(
+  doc: ArchDocument,
+  options: GlbOptions = {},
+  paint: LabelPainter | null = null,
+  images: Kit['images'] = new Map(),
+  models: ModelsInHand = new Map(),
+): { root: THREE.Group; dispose: () => void } {
+  const withBase = options.base !== false
+  const kit = createKit(doc, options.labels !== false ? paint : null, images, models)
+  const withSheets = options.sheets ?? doc.settings.showLayerPlanes
+  // "Show only": what is out of sight on the stage is left out of the model. The sheets and the base keep the
+  // size they have on the stage, which is the size of the whole diagram.
+  const shown = options.shownNodeIds && options.shownNodeIds.length > 0 ? new Set(options.shownNodeIds) : null
+  const isShown = (nodeId: ID) => shown === null || shown.has(nodeId)
+  const root = new THREE.Group()
+  // The model is of the diagram that is open on the stage, so it carries that diagram's name.
+  root.name = plainName(openDiagramName(doc), 'Diagram')
+
+  const layers = doc.layers.filter((layer) => layer.visible)
+  if (withBase && layers.length > 0) {
+    const rect = sheetRect(doc)
+    const lowest = Math.min(...layers.map((layer) => layerElevation(doc, layer.id)))
+    const geometry = scaled(
+      new THREE.BoxGeometry(rect.maxX - rect.minX + BASE_MARGIN * 2, BASE_THICKNESS, rect.maxZ - rect.minZ + BASE_MARGIN * 2),
+    )
+    kit.owned.push(geometry)
+    const base = new THREE.Mesh(geometry, kit.solid(doc.settings.background))
+    base.name = 'Base'
+    at(base, (rect.minX + rect.maxX) / 2, lowest - SHEET_THICKNESS - BASE_THICKNESS / 2 - 0.6, (rect.minZ + rect.maxZ) / 2)
+    root.add(base)
+  }
+
+  for (const layer of layers) {
+    const group = new THREE.Group()
+    group.name = `Layer ${layer.name}`
+    at(group, 0, layerElevation(doc, layer.id), 0)
+    if (withSheets) for (const part of buildSheet(kit, layer, layers.length > 1)) group.add(part)
+    for (const node of Object.values(doc.nodes)) {
+      if (node.layerId === layer.id && isShown(node.id)) group.add(buildNode(kit, node))
+    }
+    root.add(group)
+  }
+
+  const routes = getRoutes(doc)
+  const sheetHeights = layers.map((layer) => layerElevation(doc, layer.id))
+  const connectors = new THREE.Group()
+  connectors.name = 'Connectors'
+  for (const edge of visibleEdges(doc)) {
+    if (!isShown(edge.source.nodeId) || !isShown(edge.target.nodeId)) continue
+    const route = routes.get(edge.id)
+    const built = route ? buildEdge(kit, edge, route, sheetHeights) : null
+    if (built) connectors.add(built)
+  }
+  if (connectors.children.length > 0) root.add(connectors)
+
+  return {
+    root,
+    dispose: () => {
+      for (const resource of kit.owned) resource.dispose()
+    },
+  }
+}
+
+/**
+ * The pictures that the model shows: those of the image shapes on its visible layers, of the shown shapes where
+ * some are named. One that is not handed to a browser (src/art/imageText.ts) is left out like one that will not decode.
+ */
+export function picturesToLoad(doc: ArchDocument, shownNodeIds?: readonly ID[] | null): Set<string> {
+  const sources = new Set<string>()
+  const visible = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+  const shown = shownNodeIds && shownNodeIds.length > 0 ? new Set(shownNodeIds) : null
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind !== 'image' || !visible.has(node.layerId) || (shown !== null && !shown.has(node.id))) continue
+    // Asked last: a picture that is not handed on is said of the file, and the file was never to hold the others.
+    const picture = drawnHere(node.imageSrc)
+    if (picture) sources.add(picture)
+  }
+  return sources
+}
+
+/** The pictures of `picturesToLoad`, each decoded, by its address. */
+export async function loadPictures(doc: ArchDocument, shownNodeIds?: readonly ID[] | null): Promise<Map<string, HTMLImageElement>> {
+  const sources = [...picturesToLoad(doc, shownNodeIds)]
+  // The place is asked first (src/art/drawn.ts): where a room stands apart an SVG picture is decoded from the one
+  // drawing that a room made of it, no longer than a deck shows it. Asked together, the pictures that no room drew
+  // yet are drawn in a row by one room.
+  const shown = await Promise.all(sources.map((source) => drawnApart(source, SHARP_BOX)))
+  const pictures = new Map<string, HTMLImageElement>()
+  // The page reads each written picture on its own thread: one after the other, with its turn between two. A picture
+  // that is left out or will not decode is left out; its slab and caption are still exported.
+  for (const [at, source] of sources.entries()) {
+    const address = shown[at]
+    const picture = address === undefined ? null : await decodedPicture(address)
+    if (picture) pictures.set(source, picture)
+  }
+  return pictures
+}
+
+/** The diagram as a binary glTF file (`.glb`): shapes, labels, connectors and, if wanted, layer sheets. */
+export async function buildGlb(doc: ArchDocument, options: GlbOptions = {}): Promise<Blob> {
+  const inBrowser = typeof document !== 'undefined'
+  if (inBrowser && options.labels !== false) await loadLabelFonts()
+  const pictures = inBrowser ? await loadPictures(doc, options.shownNodeIds) : new Map<string, HTMLImageElement>()
+  const models = await modelsInHand(Object.values(doc.nodes), doc.files)
+  const { root, dispose } = buildModel(doc, options, inBrowser ? createLabelPainter() : null, pictures, models)
+  try {
+    const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
+    const scene = new THREE.Scene()
+    scene.name = root.name
+    scene.add(root)
+    const file = await new GLTFExporter().parseAsync(scene, { binary: true, trs: true, maxTextureSize: 2048 })
+    if (!(file instanceof ArrayBuffer)) throw new Error('The 3D model could not be written.')
+    return new Blob([file], { type: 'model/gltf-binary' })
+  } finally {
+    dispose()
+  }
+}

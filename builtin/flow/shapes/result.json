@@ -1,0 +1,10 @@
+{
+  "name": "Result",
+  "hint": "An outcome of the flow",
+  "group": "Flow",
+  "kind": "parallelogram",
+  "style": { "fill": "#1d1f24" },
+  "words": "output outcome end done",
+  "run": { "makes": "result" },
+  "order": 2010
+}

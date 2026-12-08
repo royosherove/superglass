@@ -1,0 +1,49 @@
+import type { ID } from '../../model/types'
+import { useLayerInert, useLayerOutOfFocus } from '../../store/selectors'
+import { useUI } from '../../store/uiStore'
+
+/**
+ * The editor state of one shape, read so that a shape re-renders only when its own state changes:
+ * every value is a boolean about this shape, not the list it was derived from.
+ */
+
+export interface NodeFlags {
+  hovered: boolean
+  selected: boolean
+  /** Other layers are in focus and this shape's layer is not: it is drawn faint. */
+  outOfFocus: boolean
+  /** Its layer is out of focus or ghosted by the dive: the shape ignores the pointer and casts no shadow. */
+  inert: boolean
+  /** Its label is being edited inline (the editor is drawn over it, so the label itself is hidden). */
+  editing: boolean
+}
+
+/** A shape nobody is pointing at, selecting or editing: what a shape that has just been removed is drawn as. */
+export const IDLE_FLAGS: Omit<NodeFlags, 'outOfFocus'> = { hovered: false, selected: false, inert: true, editing: false }
+
+/** Membership test for the selection that does not scan the whole list for every shape. */
+const selectedSets = new WeakMap<readonly ID[], Set<ID>>()
+
+function isSelected(ids: readonly ID[], id: ID): boolean {
+  if (ids.length < 8) return ids.includes(id)
+  let set = selectedSets.get(ids)
+  if (!set) {
+    set = new Set(ids)
+    selectedSets.set(ids, set)
+  }
+  return set.has(id)
+}
+
+/**
+ * Hover and selection belong to the editor, so during a capture (`exporting`) no shape is either. That is
+ * decided inside the selectors: a capture starting or ending re-renders the shapes that were hovered or
+ * selected, not every shape of the diagram.
+ */
+export function useNodeFlags(id: ID, layerId: ID): NodeFlags {
+  const hovered = useUI((s) => !s.exporting && s.hoveredNodeId === id)
+  const selected = useUI((s) => !s.exporting && isSelected(s.selection.nodeIds, id))
+  const outOfFocus = useLayerOutOfFocus(layerId)
+  const inert = useLayerInert(layerId)
+  const editing = useUI((s) => s.editing?.type === 'node' && s.editing.id === id)
+  return { hovered, selected, outOfFocus, inert, editing }
+}

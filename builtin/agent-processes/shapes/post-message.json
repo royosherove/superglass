@@ -1,0 +1,13 @@
+{
+  "name": "Post to conversation",
+  "hint": "The agent tells people something, through a tool call",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "glyph": "send",
+  "style": { "fill": "#9fd8ff" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.2 },
+  "words": "reply say announce",
+  "run": { "takes": 2, "tokens": 500, "cost": 0.01 },
+  "order": 230
+}

@@ -1,0 +1,85 @@
+/*
+ * The menu "Set the team…" (TeamMenu.tsx) and the row "Team" of the Design panel (TeamRow.tsx). The rows of
+ * the menu are the kit's menu rows (`.k-menu__item`), so they read as every menu of the app does.
+ */
+.team-menu {
+  width: 280px;
+  padding: 0;
+}
+
+/* The menu's whole ground, to its edges: a key pressed anywhere on it is the menu's (`ownKeys` of TeamMenu.tsx). */
+.team-menu__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+}
+
+.team-menu__rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.team-menu__row {
+  cursor: default;
+}
+
+.team-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.team-menu__tick {
+  flex: none;
+  color: var(--accent);
+}
+
+.team-menu__count {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.team-menu__keys {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/*
+ * One line, as high as its button: in a short panel (3D at 1280 x 720) the panel's foot would cut a row of two
+ * lines between them. Words that do not fit end in an ellipsis and stand whole in the tooltip.
+ */
+.k-field.team-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: var(--control-h-sm);
+}
+
+.team-row .k-field__control {
+  min-height: var(--control-h-sm);
+}
+
+.team-row__value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.team-row__words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* With no words in the row (no selected shape has a team) the button keeps the row's right end. */
+.team-row__value > .k-btn {
+  margin-left: auto;
+}

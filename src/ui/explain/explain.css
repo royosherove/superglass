@@ -1,0 +1,352 @@
+/*
+ * An explanation on the page (./Explanation.tsx), wherever it is drawn: the side panel's section, the dialog's
+ * look, the card. Its words take the size of what holds them; a heading is that size, heavier.
+ */
+.explain,
+.explain-dialog {
+  /* The chat's face for code, said a second time (the first: `--agent-mono` of src/styles/agent.css, the chat's alone). */
+  --explain-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+}
+
+.explain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.explain p,
+.explain ul,
+.explain ol {
+  margin: 0;
+}
+
+/* A line a person began with Enter is a line of its paragraph: the run keeps the break, and here it breaks. */
+.explain p {
+  white-space: pre-line;
+}
+
+.explain ul,
+.explain ol {
+  padding-inline-start: 1.4em;
+}
+
+.explain li + li {
+  margin-top: 0.15em;
+}
+
+.explain__heading {
+  font-weight: 600;
+}
+
+.explain code {
+  padding: 0 0.3em;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-family: var(--explain-mono);
+  font-size: 0.92em;
+}
+
+.explain a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.explain a:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+
+/* Where the link goes, beside its words: read with them, quieter than them. */
+.explain__host {
+  color: var(--text-muted);
+}
+
+/*
+ * A picture: as wide as the words at the most and 12 times their size high (`--explain-picture-high`: what holds
+ * it may say less), never stretched. Where it can be pressed the button is the picture and has no face of its own.
+ */
+.explain img,
+.explain__picture {
+  display: block;
+  align-self: flex-start;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/*
+ * A PICTURE TAKES ITS ROOM BEFORE ITS BYTES ARE DRAWN, so that what holds it (a card at a resting pointer) is
+ * laid once, at the size it will have. The renderer says the picture's own measure (`--explain-picture-w`,
+ * `--explain-picture-h`: ./Explanation.tsx); the width is the least of that measure, of what the height leaves
+ * through the picture's proportion, and of the words' width (`max-width`, above), and the height follows the
+ * width. A picture that says no measure, or one that stands where no height is said (the open card), has no such
+ * width: the two declarations fall away and it takes its room as it is drawn.
+ */
+.explain img {
+  --explain-picture-high: 12em;
+  max-height: var(--explain-picture-high);
+  width: min(calc(var(--explain-picture-w) * 1px), calc(var(--explain-picture-high) * var(--explain-picture-w) / var(--explain-picture-h)));
+  aspect-ratio: auto var(--explain-picture-w) / var(--explain-picture-h);
+  /* A measure that is not the drawn picture's (a camera's picture that its own notes turn) never stretches it. */
+  object-fit: contain;
+}
+
+.explain__picture {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.explain__picture:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* In the place of a picture that is not there: what it showed, and that it is missing. */
+.explain__missing {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4em 0.6em;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+/*
+ * THE CUT, for the dialog's look and for the card alike: an explanation is 18 times its words' size high at the
+ * most, or as high as what holds it allows where that is less (`--explain-cut-at`: the card in front of an
+ * audience), and what is cut fades out.
+ */
+.explain-cut {
+  max-height: var(--explain-cut-at, 18em);
+  overflow: hidden;
+}
+
+/* A picture is never higher than the cut itself: where the cut is low (in front of an audience) it is drawn smaller, whole. */
+.explain-cut img {
+  --explain-picture-high: min(12em, var(--explain-cut-at, 18em));
+}
+
+.explain-cut[data-cut='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5em), transparent);
+}
+
+/* ------------------------------------------------------------ the dialog */
+
+.explain-dialog {
+  display: grid;
+  /* The look takes the card's width; the field takes the rest. */
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+/* No wider than the look it holds: the sentences over and under the look break at its edge. */
+.explain-dialog__see {
+  width: min-content;
+}
+
+.explain-dialog__write,
+.explain-dialog__see {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* The six buttons keep their whole names: where the field is narrow they go on to a second line. */
+.explain-dialog__tools {
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.explain-dialog__tools .k-btn {
+  flex: none;
+}
+
+.explain-dialog__label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.explain-dialog__help,
+.explain-dialog__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* What was left out, and what is shared: said where the eye is, in the colour of a thing to mind. */
+.explain-dialog__mind {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  /* The host of a new link may be longer than the column: its end, which says where it leads, stays in sight. */
+  overflow-wrap: anywhere;
+}
+
+.explain-dialog__field textarea {
+  min-height: 9.5em;
+  font-family: var(--explain-mono);
+}
+
+/*
+ * The look wears the card's own face (`.whatis-face` of src/ui/whatIs/whatIs.css) and is as wide as the card at
+ * its widest, so that a line breaks in the look where it breaks in the card.
+ */
+.explain-look {
+  width: var(--whatis-width);
+  max-width: 100%;
+  min-height: 5em;
+}
+
+.explain-look__empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/*
+ * What is there now, where another wrote while the dialog was open: the card's face with the words whole
+ * (`--explain-cut-at: none`, as the open card has them), 14 times their size high at the most and scrolled
+ * inside, so that the dialog's buttons stay in the window.
+ */
+.explain-there {
+  --explain-cut-at: none;
+  flex: none;
+  max-height: 14em;
+  overflow-y: auto;
+}
+
+.explain-there > .whatis__words {
+  flex: none;
+}
+
+.explain-there:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.explain-dialog__ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* ----------------------------------------------------------- the section */
+
+.explain-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* The buttons of the section, side by side where the panel is wide enough. */
+.explain-section__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.explain-section__words {
+  font-size: var(--text-sm);
+}
+
+/*
+ * At rest the section shows three lines of an explanation, so that the fields under it stay in the panel: the
+ * blocks stand line under line with nothing between them, so that the cut never falls through a line.
+ */
+.explain-section__words[data-whole='false'] {
+  max-height: calc(3 * 1.4em);
+  overflow: hidden;
+  /* Clipped, not scrolled: nothing (a key, a selection dragged down) may move the three lines away. */
+  overflow: clip;
+}
+
+.explain-section__words[data-whole='false'] .explain {
+  gap: 0;
+}
+
+.explain-section__words[data-whole='false'] .explain li + li {
+  margin-top: 0;
+}
+
+/* A picture among the three lines is as high as they are: small, whole, and pressed to be shown large. */
+.explain-section__words[data-whole='false'] img {
+  --explain-picture-high: calc(3 * 1.4em);
+}
+
+/* ------------------------------------------------------------ the viewer */
+
+/*
+ * What is shown large over the stage (./Viewer.tsx): a dialog as wide as what it shows. The picture takes four
+ * fifths of the stage each way at the most (`--explain-large-w`, `--explain-large-h`: the viewer measures the
+ * stage) and is never drawn larger than its own pixels; where the window leaves the dialog less, it is drawn
+ * smaller, whole.
+ */
+.k-dialog.explain-viewer {
+  width: fit-content;
+  /* The picture's own pixels would make the dialog as wide as the window before the picture is held to its room. */
+  max-width: min(100%, var(--k-dialog-w));
+}
+
+/* A picture is for a room: the viewer keeps less of the window for itself than a dialog of the app does. */
+.k-scrim:has(> .explain-viewer) {
+  padding: var(--sp-2);
+}
+
+.explain-viewer .k-dialog__body {
+  align-items: center;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.explain-viewer__picture {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: min(100%, var(--explain-large-w));
+  max-height: var(--explain-large-h);
+  object-fit: contain;
+}
+
+/* "Close" is the one way out a room must find: larger than a button of the app, in the middle under the picture. */
+.explain-viewer .k-dialog__foot {
+  justify-content: center;
+}
+
+.explain-viewer__close {
+  min-width: 12em;
+  min-height: 2.75em;
+  font-size: var(--text-lg);
+}
+
+.explain-section__same {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.explain-section__same .k-btn {
+  justify-content: flex-start;
+}
+
+@media (max-width: 720px) {
+  .explain-dialog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .explain-dialog__see {
+    width: auto;
+  }
+}

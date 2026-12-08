@@ -1,0 +1,291 @@
+import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
+import { saidInUse } from '../../ui/chrome/leanPlace'
+import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
+import { commandHint, commandMeta, commandUnavailable } from '../meta'
+import { COMMAND_GROUPS, isEnabled, isHeldBack } from '../registry'
+import type { Command } from '../registry'
+import { aDebuggersWordLeads, aNameAfter, foundHow, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
+import type { Known } from './order'
+import { isCopiedShapeId } from '../../packs/id'
+
+/**
+ * What the command palette lists for a query. Pure apart from asking each command whether it is enabled and
+ * checked, and the UI store which interface is in use, so the ranking can be tested without a browser. The
+ * order of the rows for what was typed is ./order.ts: every rule stands there, once.
+ */
+
+export interface PaletteHeading {
+  type: 'heading'
+  key: string
+  title: string
+}
+
+export interface PaletteItem {
+  type: 'command'
+  /** Unique among the rows (a command can appear twice: under Recent and in its group). */
+  key: string
+  command: Command
+  enabled: boolean
+  /** True for a toggle that is on right now. */
+  checked: boolean
+  hint?: string
+  /** True when `hint` says why the command cannot run right now. */
+  blocked?: boolean
+  swatch?: string
+  /** Indices of the characters of the title that matched the query. */
+  positions: number[]
+  /** The other name or everyday word that found the command, where its title does not show why it is listed ("S3"). */
+  also?: string
+  /** The name typed after the row's words, where its command asks for one (“reviewer” of “arrow to the reviewer”): the dialog it opens begins with it. */
+  name?: string
+  /** True where the typed letters stand only scattered through the row's words: a likeness that may be a coincidence, and no reason to stand above what the drawing holds. */
+  scattered?: boolean
+  /** Whose the row's shape is where it is not the app's ("Copied pack"): said right after the title, and never the part of a row that gives way. */
+  whose?: string
+  /** True when rows of several groups are mixed, so the row names its own group. */
+  showGroup: boolean
+  /**
+   * What the row calls its group: the command's group, or for an AI factory view's own command the name of that
+   * view ("Story"), which is where the command runs.
+   */
+  groupName: string
+  /**
+   * True for an own command of an AI factory view that is not the open one. Its chord is one of the six the
+   * views share, so here it is another command's key or nobody's: the row prints none.
+   */
+  otherView?: boolean
+}
+
+export type PaletteRow = PaletteHeading | PaletteItem
+
+/** With a query, only the best matches are listed. */
+export const MAX_RESULTS = 60
+/** How many recent commands lead the list while nothing has been typed. */
+export const RECENT_SHOWN = 5
+
+/**
+ * True in Basic for an own command of an AI factory view. Basic has no views: such a command is two steps away
+ * (the interface, then its view), and its row could say only the first. The palette leaves it out there, as
+ * the cheat sheet does, so a word such as "what-if" finds in Basic what it found before there were views. The
+ * commands every view shares are still found, greyed and saying whose they are, with the ones that go there.
+ */
+function isOutOfReach(command: Command): boolean {
+  return useUI.getState().appMode === 'basic' && commandMeta(command.id)?.view !== undefined
+}
+
+/**
+ * "Story" for a command of the Story view: the word on the view's tab, from the one table of names
+ * (`FACTORY_VIEW_INFO`), never the view's id with a capital, so a view that is renamed is renamed here and its
+ * id stays. The command's group for every other command.
+ */
+function groupNameOf(command: Command): string {
+  const view = commandMeta(command.id)?.view
+  return view ? FACTORY_VIEW_INFO[view].name : command.group
+}
+
+function isChecked(command: Command): boolean {
+  try {
+    return command.checked?.() === true
+  } catch {
+    return false
+  }
+}
+
+/** What every editing command waits for while the stage cannot be seen (the registry holds them all back). */
+export const HELD_BACK = 'Not while the stage is being brought back'
+
+/**
+ * Why a command cannot run right now. While the input is held the command's own reason is beside the point,
+ * and often untrue ("The diagram has no shapes yet" over a diagram of twenty): the hold is the reason.
+ */
+function whyNot(command: Command): string | undefined {
+  return isHeldBack(command) ? HELD_BACK : commandUnavailable(command.id)
+}
+
+function item(command: Command, key: string, positions: number[], showGroup: boolean): PaletteItem {
+  const row: PaletteItem = {
+    type: 'command',
+    key,
+    command,
+    enabled: isEnabled(command),
+    checked: isChecked(command),
+    positions,
+    // A view's own command always says whose it is: every view's commands share the Factory group.
+    showGroup: showGroup || commandMeta(command.id)?.view !== undefined,
+    groupName: groupNameOf(command),
+  }
+  // A row that cannot run says what it is waiting for, in place of what it would do.
+  const waitingFor = row.enabled ? undefined : whyNot(command)
+  const hint = saidInUse(waitingFor ?? commandHint(command.id))
+  if (hint) row.hint = hint
+  if (waitingFor) row.blocked = true
+  const meta = commandMeta(command.id)
+  if (meta?.swatch) row.swatch = meta.swatch
+  if (meta?.view !== undefined && meta.view !== useUI.getState().factoryView) row.otherView = true
+  return row
+}
+
+/** The mark a sentence ends in. */
+const ENDS = /[.!?…]$/
+
+/** With a full stop, unless it ends in a mark of its own. */
+function asSentence(text: string): string {
+  return ENDS.test(text) ? text : `${text}.`
+}
+
+/**
+ * What the line under the list says of a row, in full. A row that can run: its second line, as on the row. A
+ * greyed row has room for its reason alone, and a person who looks a command up wants to know what it is: here
+ * stand both, what the command does and then what it waits for. A greyed row of a command with no second line:
+ * the reason, as on the row. A command that works its second line out anew may say in it what it waits for
+ * ("Select a connector first"): that line then stands alone, so that no sentence is said twice.
+ */
+export function aboutRow(row: PaletteItem): string | undefined {
+  const does = row.blocked ? saidInUse(commandHint(row.command.id)) : undefined
+  if (!does || !row.hint) return row.hint
+  return does.includes(row.hint.replace(ENDS, '')) ? does : `${asSentence(does)} ${asSentence(row.hint)}`
+}
+
+/** Everything, for browsing: recent commands first, then every group under its name, in registry order, the concept library last. */
+function browseRows(commands: readonly Command[], recent: readonly string[]): PaletteRow[] {
+  const rows: PaletteRow[] = []
+  const byId = new Map(commands.map((c) => [c.id, c]))
+  const recents = recent
+    .map((id) => byId.get(id))
+    .filter((c): c is Command => !!c)
+    .slice(0, RECENT_SHOWN)
+  // THE EMPTY LIST NEVER LEADS WITH A ROW THAT CANNOT RUN: what ran last and cannot run now ("Larger interface text" at its largest
+  // size) gives way to the next that can: the recent commands that can run stand first, in the order they ran, those that cannot after them. Where none of
+  // them can run the list leads with its groups, as with nothing run: the recent ones stand there, each in its own group.
+  const ready = recents.filter(isEnabled)
+  if (ready.length > 0) {
+    rows.push({ type: 'heading', key: 'heading:recent', title: 'Recent' })
+    for (const command of [...ready, ...recents.filter((one) => !ready.includes(one))]) rows.push(item(command, `recent:${command.id}`, [], true))
+  }
+  for (const group of COMMAND_GROUPS) {
+    const members = openViewFirst(commands.filter((c) => c.group === group && !isConcept(c)))
+    if (members.length === 0) continue
+    rows.push({ type: 'heading', key: `heading:${group}`, title: group })
+    for (const command of members) rows.push(item(command, command.id, [], false))
+  }
+  // The concept library is long (one command a concept). Inside Insert it stood between the first group and
+  // every other one; here it is still browsable, and the groups are a few page keys apart again.
+  const concepts = commands.filter(isConcept)
+  if (concepts.length > 0) {
+    rows.push({ type: 'heading', key: 'heading:concepts', title: 'Insert a concept' })
+    for (const command of concepts) rows.push(item(command, command.id, [], false))
+  }
+  return rows
+}
+
+/**
+ * A group's commands as they are browsed: in registry order, but the open AI factory view's own commands before
+ * those of the views that are not open (which cannot run until their view is). Those stand in the
+ * order of the views, wherever the registry has them: the list is the same from one load to the next.
+ */
+function openViewFirst(members: Command[]): Command[] {
+  const { appMode, factoryView } = useUI.getState()
+  const rank = (command: Command): number => {
+    const view = commandMeta(command.id)?.view
+    if (view === undefined) return 0
+    return appMode === 'factory' && view === factoryView ? 1 : 2 + FACTORY_VIEWS.indexOf(view)
+  }
+  const ranks = members.map(rank)
+  if (ranks.every((r) => r === 0)) return members
+  return members
+    .map((command, index) => ({ command, index }))
+    .sort((a, b) => ranks[a.index] - ranks[b.index] || a.index - b.index)
+    .map((entry) => entry.command)
+}
+
+/** True for the commands that arm a concept of the library. */
+function isConcept(command: Command): boolean {
+  return whatRowIs(command.id).concept !== undefined
+}
+
+/**
+ * The best matches for what was typed, best first: the rules of ./order.ts, in the order they apply. What the
+ * list knows of each command is gathered once. The opening words of a question and its end marks are passed over
+ * first, so that every rule after it reads the rest (`withoutQuestion`). What was typed finds a command by its own words, or last by an
+ * everyday word of its shape; scattered letters give way to a real match; the rows stand by their shelf, their
+ * score and the tie-breaks; a command of the open view keeps the first row from a word that is also said; the
+ * first row steps aside where it is said to; a debugger's word typed whole leads with the first command of its row that can run and takes nothing away; in the simple UI a row that cannot run stands after those that can; a command
+ * that takes something away gives the first row away unless what was typed asks for it; the icon set in use takes the first row from another set where what was typed names no set, read last
+ * of the rules of one search; what follows "go to" is a name where no row is found that those
+ * words are the own words of; and "a" or "an" before a name is left out. A row says the word it was found by, as
+ * the last rule left it, carries the name that was typed after its words, and says where only scattered letters found it.
+ */
+function searchRows(commands: readonly Command[], query: string): PaletteRow[] {
+  const all = commands.map((command) => known(command))
+  const foundAs = (one: Known, typed: string) => {
+    const how = foundHow(one, typed)
+    return how ? [{ ...how, row: item(one.command, one.command.id, how.match.positions, true) }] : []
+  }
+  const find = (id: string, typed: string) => all.filter((one) => one.command.id === id).flatMap((one) => foundAs(one, typed)).at(0)
+  const search = (typed: string) => {
+    const found = all.flatMap((one) => foundAs(one, typed))
+    const led = takesAwayOnlyWhereAsked(whatCanRunFirst(aDebuggersWordLeads(steppedAside(theViewsOwnFirst(inOrder(solidOnly(found), typed), found, typed), typed, find), typed), typed), typed)
+    return theSetInUseLeads(led, all)
+  }
+  // The opening words of a question are not part of what is sought (`withoutQuestion` of ./order.ts): read here, once, before every other rule.
+  return withoutArticle(withoutQuestion(query), all, (typed) => aNameAfter(typed, search, find))
+    .slice(0, MAX_RESULTS)
+    .map(({ row, match, also, name }) => ({ ...row, ...(match.loose ? { scattered: true } : {}), ...(also ? { also } : {}), ...(name ? { name } : {}) }))
+}
+
+/** True for a command that adds a shape of a pack a person copied into their workspace (../defs/packs.ts). */
+function addsCopiedShape(command: Command): boolean {
+  return isCopiedShapeId(whatRowIs(command.id).concept)
+}
+
+/** How many shapes of copied packs one search lists. */
+const COPIED_SHOWN = 8
+/** What a row of a copied pack's shape says of whose the shape is: the app's own words, where no word of a pack stands. */
+const FROM_A_COPIED_PACK = 'Copied pack'
+
+/**
+ * The shapes of copied packs that what was typed finds by a real match, the best first, `COPIED_SHOWN` at the
+ * most. They stand behind every row of the list's own, so no row of the list turns for a pack, whatever its
+ * shapes are called; each says that it comes from a copied pack.
+ */
+function copiedShapeRows(commands: readonly Command[], query: string): PaletteRow[] {
+  const typed = withoutQuestion(query)
+  return commands
+    .flatMap((command) => {
+      const how = foundHow(known(command), typed)
+      return how && !how.match.loose ? [{ command, how }] : []
+    })
+    .sort((a, b) => b.how.match.score - a.how.match.score)
+    .slice(0, COPIED_SHOWN)
+    .map(({ command, how }) => ({ ...item(command, command.id, how.match.positions, false), whose: FROM_A_COPIED_PACK }))
+}
+
+/**
+ * The rows of the palette.
+ * @param commands every registered command, in registry order
+ * @param recent ids of recently run commands, newest first
+ */
+export function paletteRows(commands: readonly Command[], query: string, recent: readonly string[] = []): PaletteRow[] {
+  const listed = commands.filter((c) => !c.hidden && !isOutOfReach(c))
+  // The list's own rows are made without the shapes of copied packs, as if no pack were there: no rule of ./order.ts reads one.
+  const own = listed.filter((c) => !addsCopiedShape(c))
+  return query.trim() === '' ? browseRows(own, recent) : [...searchRows(own, query), ...copiedShapeRows(listed.filter(addsCopiedShape), query)]
+}
+
+/**
+ * The index of the command row to highlight after moving `step` rows from `from` (headings cannot be
+ * highlighted, so the move carries on past them), or -1 when the list has no command.
+ */
+export function nextCommandIndex<Row extends { type: string }>(rows: readonly Row[], from: number, step: number): number {
+  if (rows.length === 0) return -1
+  const direction = step >= 0 ? 1 : -1
+  const start = Math.max(0, Math.min(rows.length - 1, from + step))
+  // Carry on in the direction of travel; at the end of the list, turn back to the last command before it.
+  for (let i = start; i >= 0 && i < rows.length; i += direction) {
+    if (rows[i].type !== 'heading') return i
+  }
+  for (let i = start; i >= 0 && i < rows.length; i -= direction) {
+    if (rows[i].type !== 'heading') return i
+  }
+  return -1
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 92" data-height="16">
+  <path d="M4 28L32 28A3 3 0 0 1 35 31L35 61A3 3 0 0 1 32 64L4 64A3 3 0 0 1 1 61L1 31A3 3 0 0 1 4 28Z" fill="#2b303b" stroke="#c6ccd8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M9 40L15 46L9 52" fill="none" stroke="#f5f7fb" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30.374 16.988Q30 11 36 11L110 11Q116 11 115.626 16.988L111.374 85.012Q111 91 105 91L41 91Q35 91 34.626 85.012Z" fill="#454e5a" stroke="#c6ccd8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <rect x="25" y="1" width="92" height="16" rx="4" fill="#454e5a" stroke="#c6ccd8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="2"/>
+  <rect x="51" y="30" width="44" height="46" rx="6" fill="#ffffff" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M61 54L69.5 62.5L85 44" fill="none" stroke="#1fa64a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

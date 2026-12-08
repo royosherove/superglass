@@ -1,0 +1,591 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerShapeTheme } from '../art/registry'
+import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { TECH } from '../name.mjs'
+import { useDoc } from '../store/docStore'
+import { STRANGERS_NAME_ALONE, strangersName } from '../testing/strangersName'
+import { keeping } from '../ui/chrome/keeping'
+import { keepingFacts } from '../ui/chrome/useKeeping'
+import { openDocumentFromText } from './documents'
+import { openDocumentFromFile, saveDocumentToFile } from './files'
+import { initPersistence, openFromFile, reopenPrevious, saveToFile, shutdownPersistence, startNewDocument, useKeeping } from './index'
+import { repairList } from './notify'
+import { noteFile } from './opened'
+import {
+  answerFileInput,
+  catchDownloads,
+  diagram,
+  diskFile,
+  edit,
+  installPickers,
+  jsonFile,
+  labels,
+  latestKept,
+  leavePage,
+  openDocument,
+  recordToasts,
+  removePickers,
+  showPage,
+  storedRecent,
+  visit,
+} from './testing/app'
+import type { Download } from './testing/app'
+import { ARTWORK, SMALL_ARTWORK } from './testing/documents'
+
+vi.mock('../samples', async () => (await import('./testing/app')).fakeSamplesModule())
+
+/** The ending that a new file of a drawing gets, and the one that only a file that is there can have. */
+const WRITTEN = TECH.drawing.written
+const OTHER = TECH.drawing.read.find((end) => end !== WRITTEN) ?? WRITTEN
+
+let toasts: ReturnType<typeof recordToasts>
+let downloads: Download[]
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  localStorage.clear()
+  // What a tab remembers for itself: the diagram it has open and where it was looking.
+  sessionStorage.clear()
+  visit()
+  // Every test starts as a first visit does: the "Welcome example" open, nothing stored.
+  initPersistence()
+  toasts = recordToasts()
+  downloads = catchDownloads()
+})
+
+afterEach(() => {
+  shutdownPersistence()
+  toasts.stop()
+  removePickers()
+  Object.defineProperty(navigator, 'webdriver', { value: undefined, configurable: true })
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+  showPage()
+})
+
+describe('saving where the browser can only download', () => {
+  it('downloads <name>.arch3d.json holding the whole diagram, and marks it saved', async () => {
+    useDoc.getState().renameDocument('Payments platform')
+    edit('Ledger')
+    const doc = openDocument()
+    expect(useDoc.getState().dirty).toBe(true)
+
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(downloads).toHaveLength(1)
+    expect(downloads[0].name).toBe('Payments platform.arch3d.json')
+    const text = await downloads[0].text()
+    expect(text).toBe(serializeDocument(doc))
+    expect(parseDocument(text)).toEqual({ doc, warnings: [], repairs: 0 })
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(toasts.all).toEqual([expect.objectContaining({ message: 'Downloaded “Payments platform.arch3d.json”.', tone: 'success' })])
+  })
+
+  it('proposes for a drawing that is known to live in a file the ending of that file: by the tab’s memory, then by the list of opened files', async () => {
+    const doc = diagram('Checkout')
+    answerFileInput(jsonFile(`Checkout${OTHER}`, serializeDocument(doc)))
+    expect(await openDocumentFromFile()).toBe(true)
+    // The list is told of another file of the same drawing, of the ending that is written: the tab's memory goes before it.
+    noteFile(doc.id, doc.name, `Elsewhere${WRITTEN}`, false)
+    edit('Ledger')
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(downloads.map((download) => download.name)).toEqual([`Checkout${OTHER}`])
+
+    // A new tab of the browser shows the same drawing and remembers no file: the list alone knows where it lives.
+    leavePage()
+    shutdownPersistence()
+    sessionStorage.clear()
+    initPersistence()
+    expect([openDocument().id, useKeeping.getState().fileName]).toEqual([doc.id, null])
+    edit('Journal')
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(downloads.map((download) => download.name)).toEqual([`Checkout${OTHER}`, `Checkout${OTHER}`])
+  })
+
+  it('says the name of the download between marks that the name cannot close: it is made of the drawing’s name, which may be a stranger’s words', async () => {
+    useDoc.getState().renameDocument('Plan. A sentence ”of its own“')
+    edit('Ledger')
+    await saveDocumentToFile()
+    expect(toasts.messages()).toEqual(['Downloaded “Plan. A sentence ’of its own‘.arch3d.json”.'])
+  })
+
+  it('names the download in the sentence of where the work is kept between marks that the name cannot close: it is made of the drawing’s own name', async () => {
+    useDoc.getState().renameDocument('Plan. A sentence ”of its own“')
+    edit('Ledger')
+    await saveDocumentToFile()
+    expect(keeping(keepingFacts()).detail).toBe('Everything in this diagram is in “Plan. A sentence ’of its own‘.arch3d.json”.')
+  })
+
+  it('saves a themed diagram and its artwork, and opens the file as the same diagram', async () => {
+    registerShapeTheme({ id: 'toys', name: 'Toys', description: 'For tests.' }, { service: ARTWORK })
+    const store = () => useDoc.getState()
+    const layerId = store().doc.layers[0].id
+    store().setShapeTheme('toys')
+    const themed = store().addNode({ layerId, concept: 'service' })
+    const own = store().addNode({ layerId, artSvg: SMALL_ARTWORK, label: 'Drawn' })
+    const doc = openDocument()
+    expect(doc.nodes[themed]).toMatchObject({ kind: 'art', art: 'toys/service' })
+
+    await saveDocumentToFile()
+    const text = await downloads[0].text()
+    expect(JSON.parse(text).settings.shapeTheme).toBe('toys')
+
+    startNewDocument()
+    toasts.clear()
+    expect(await openDocumentFromFile(jsonFile('Themed.arch3d.json', text))).toBe(true)
+    expect(openDocument()).toEqual(doc)
+    expect(openDocument().nodes[own].artSvg).toBe(SMALL_ARTWORK)
+    // Nothing was repaired, so nothing is said beyond what opening a file always says.
+    expect(toasts.messages().join(' ')).not.toMatch(/repair|problem/i)
+  })
+
+  it('gives the file a name any file system accepts', async () => {
+    useDoc.getState().renameDocument('Q3/Q4: "Payments" <v2>?')
+    await saveDocumentToFile()
+    expect(downloads[0].name).toBe('Q3 Q4 Payments v2.arch3d.json')
+  })
+
+  it('leaves no link behind in the page', async () => {
+    await saveDocumentToFile()
+    expect(document.querySelectorAll('a[download]')).toHaveLength(0)
+  })
+
+  it('saveToFile() does the same without anything to wait for', async () => {
+    edit()
+    expect(saveToFile()).toBeUndefined()
+    await vi.waitFor(() => expect(downloads).toHaveLength(1))
+    expect(downloads[0].name).toBe('Welcome example.arch3d.json')
+    expect(useDoc.getState().dirty).toBe(false)
+  })
+
+  it('saveToFile() reports a failure instead of leaving a promise to reject', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('Out of memory')
+    })
+    edit()
+    saveToFile()
+    await vi.waitFor(() => expect(toasts.all).toHaveLength(1))
+    expect(toasts.all[0]).toMatchObject({ message: 'The diagram could not be saved. Out of memory.', tone: 'error' })
+    expect(useDoc.getState().dirty).toBe(true)
+    expect(logged).toHaveBeenCalled()
+  })
+})
+
+describe('saving where the browser can write files in place', () => {
+  it('asks where to save the first time, then writes straight back to that file', async () => {
+    const file = diskFile('Welcome example.arch3d.json')
+    const { save } = installPickers({ save: file.handle })
+
+    edit('First')
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(save.mock.calls[0][0]).toMatchObject({ suggestedName: 'Welcome example.arch3d.json' })
+    expect(file.contents).toBe(serializeDocument(openDocument()))
+    expect(useDoc.getState().dirty).toBe(false)
+
+    edit('Second')
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(file.writes).toHaveLength(2)
+    expect(labels(parseDocument(file.contents).doc)).toEqual(expect.arrayContaining(['First', 'Second']))
+    expect(downloads).toEqual([])
+    expect(toasts.messages()).toEqual(['Saved “Welcome example.arch3d.json”.', 'Saved “Welcome example.arch3d.json”.'])
+  })
+
+  it('does nothing at all when the dialog is dismissed', async () => {
+    installPickers({ save: null })
+    edit()
+    expect(await saveDocumentToFile()).toBe('cancelled')
+    expect(downloads).toEqual([])
+    expect(toasts.all).toEqual([])
+    expect(useDoc.getState().dirty).toBe(true)
+  })
+
+  it('downloads when the dialog may not be shown', async () => {
+    installPickers({ save: 'SecurityError' })
+    edit()
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(downloads).toHaveLength(1)
+    expect(useDoc.getState().dirty).toBe(false)
+  })
+
+  it('downloads in a scripted browser, where the dialog rejects as if it had been dismissed', async () => {
+    const { save } = installPickers({ save: null })
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true })
+    edit()
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(save).not.toHaveBeenCalled()
+    expect(downloads).toHaveLength(1)
+  })
+
+  describe('never writes a diagram into the file of another', () => {
+    /** Saves the open diagram to a file of its own, then returns that file and a way to tell where the next save went. */
+    async function savedToItsOwnFile() {
+      const mine = diskFile('Mine.arch3d.json')
+      const pickers = installPickers({ save: mine.handle })
+      edit('Mine')
+      await saveDocumentToFile()
+      const elsewhere = diskFile('Elsewhere.arch3d.json')
+      pickers.save.mockImplementation(async () => elsewhere.handle)
+      pickers.save.mockClear()
+      return { mine, saved: mine.contents, elsewhere, asked: () => pickers.save.mock.calls.length }
+    }
+
+    const replacements: Array<[how: string, replace: (saved: string) => unknown]> = [
+      ['New', () => startNewDocument()],
+      ['an example opened by another part of the app', () => useDoc.getState().setDocument(diagram('Example'))],
+      // Same diagram id as the saved one: it is the replacement, not the id, that cuts the link to the file.
+      ['a copy of the same diagram dropped on the stage', (saved) => openDocumentFromFile(jsonFile('Copy.arch3d.json', saved))],
+      ['the same diagram opened from pasted text', (saved) => openDocumentFromText(saved)],
+      ['Reopen previous, twice, which brings the saved diagram back from the browser', () => {
+        startNewDocument()
+        reopenPrevious()
+      }],
+      // Not something the app does, and not recognisable as a replacement: the diagram id is the last line of defence.
+      ['a diagram put straight into the store, past every action', () => useDoc.setState({ doc: diagram('Sneaked in'), dirty: true })],
+    ]
+    it.each(replacements)('after %s', async (_how, replace) => {
+      const { mine, saved, elsewhere, asked } = await savedToItsOwnFile()
+      await replace(saved)
+      edit('Something else entirely')
+      expect(await saveDocumentToFile()).toBe('saved')
+      expect(asked()).toBe(1)
+      expect(mine.contents).toBe(saved)
+      expect(mine.writes).toHaveLength(1)
+      expect(labels(parseDocument(elsewhere.contents).doc)).toContain('Something else entirely')
+    })
+  })
+
+  it('downloads the diagram when its file cannot be written, and asks afresh next time', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const file = diskFile('On a full disk.arch3d.json')
+    const { save } = installPickers({ save: file.handle })
+    await saveDocumentToFile()
+    toasts.clear()
+
+    file.failWith = 'NoModificationAllowedError'
+    edit('Must not be lost')
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(downloads).toHaveLength(1)
+    expect(labels(parseDocument(await downloads[0].text()).doc)).toContain('Must not be lost')
+    expect(toasts.all).toEqual([
+      expect.objectContaining({
+        message: '“On a full disk.arch3d.json” could not be written, so the diagram was downloaded as “Welcome example.arch3d.json” instead.',
+        // Not a success, not a loss either.
+        tone: 'info',
+      }),
+    ])
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(logged).toHaveBeenCalled()
+
+    file.failWith = null
+    await saveDocumentToFile()
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes no for an answer when the browser asks whether the file may be changed', async () => {
+    const file = diskFile('Read only.arch3d.json', serializeDocument(diagram('Read only')))
+    installPickers({ open: file.handle, save: null })
+    await openDocumentFromFile()
+    toasts.clear()
+
+    file.failWith = 'NotAllowedError'
+    edit('Changed')
+    expect(await saveDocumentToFile()).toBe('cancelled')
+    expect(downloads).toEqual([])
+    expect(file.writes).toEqual([])
+    expect(useDoc.getState().dirty).toBe(true)
+    expect(toasts.all).toEqual([
+      expect.objectContaining({ message: '“Read only.arch3d.json” was not changed. Save again to choose where the diagram goes.', tone: 'info' }),
+    ])
+  })
+
+  it('names the file in each of its three sentences by its name cut, on one line and between quotation marks, where a stranger laid marks that turn the words and break the line in a name of the greatest length', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const file = diskFile(strangersName('.arch3d.json'))
+    installPickers({ save: file.handle })
+    edit('First')
+    await saveDocumentToFile()
+    file.failWith = 'NotAllowedError'
+    edit('Second')
+    await saveDocumentToFile()
+    file.failWith = 'NoModificationAllowedError'
+    await saveDocumentToFile()
+    expect(toasts.messages()).toEqual([
+      `Saved ${STRANGERS_NAME_ALONE}.`,
+      `${STRANGERS_NAME_ALONE} was not changed. Save again to choose where the diagram goes.`,
+      `${STRANGERS_NAME_ALONE} could not be written, so the diagram was downloaded as “Welcome example.arch3d.json” instead.`,
+    ])
+  })
+
+  it('says “the file” where nothing of the name of the file that it wrote shows', async () => {
+    installPickers({ save: diskFile('\u202e\u2028').handle })
+    edit('First')
+    await saveDocumentToFile()
+    expect(toasts.messages()).toEqual(['Saved the file.'])
+  })
+
+  it('does not call the diagram saved if it changed while the file was being written', async () => {
+    const file = diskFile('Slow disk.arch3d.json')
+    installPickers({ save: file.handle })
+    const slow = file.handle.createWritable.bind(file.handle)
+    vi.spyOn(file.handle, 'createWritable').mockImplementation(async () => {
+      const stream = await slow()
+      // The person keeps working while the disk is busy.
+      edit('Added during the save')
+      return stream
+    })
+    edit('Before the save')
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(labels(parseDocument(file.contents).doc)).not.toContain('Added during the save')
+    expect(useDoc.getState().dirty).toBe(true)
+  })
+})
+
+describe('opening a file', () => {
+  it('opens the given file and says which', async () => {
+    const payments = diagram('Payments')
+    await openFromFile(jsonFile('Payments.arch3d.json', serializeDocument(payments)))
+    expect(openDocument()).toEqual(payments)
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(toasts.all).toEqual([expect.objectContaining({ message: 'Opened “Payments.arch3d.json”.', tone: 'success' })])
+  })
+
+  it('reads a file saved by Windows tools: a byte-order mark and CRLF line ends', async () => {
+    const text = `\ufeff${serializeDocument(diagram('From Windows')).replace(/\n/g, '\r\n')}`
+    await openFromFile(jsonFile('From Windows.arch3d.json', text))
+    expect(openDocument().name).toBe('From Windows')
+    expect(toasts.messages()).toEqual(['Opened “From Windows.arch3d.json”.'])
+  })
+
+  it('repairs what it can, says how much, and treats the result as changed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const broken = JSON.parse(serializeDocument(diagram('Payments')))
+    broken.nodes.n_api.kind = 'starburst'
+    broken.nodes.n_db.layerId = 'l_nowhere'
+    await openFromFile(jsonFile('Payments.arch3d.json', JSON.stringify(broken)))
+    expect(openDocument().nodes.n_api.kind).toBe('roundedBox')
+    expect(openDocument().nodes.n_db.layerId).toBe(openDocument().groundLayerId)
+    expect(toasts.all).toEqual([
+      expect.objectContaining({
+        message:
+          'Opened “Payments.arch3d.json”. 2 problems were repaired. The first: Shape "n_api": "kind" was "starburst", which is not allowed; used "roundedBox".',
+        tone: 'info',
+      }),
+    ])
+    expect(useDoc.getState().dirty).toBe(true)
+  })
+
+  it('says so when image shapes in the file have no picture, and drops a picture that is not an embedded image', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const doc = JSON.parse(serializeDocument(diagram('Screens')))
+    const image = { ...doc.nodes.n_api, kind: 'image' }
+    doc.nodes.n_bare = { ...image, id: 'n_bare' }
+    doc.nodes.n_ok = { ...image, id: 'n_ok', imageSrc: 'data:image/png;base64,iVBORw0KGgo=' }
+    await openFromFile(jsonFile('Screens.arch3d.json', JSON.stringify(doc)))
+    expect(toasts.all).toEqual([expect.objectContaining({ message: 'Opened “Screens.arch3d.json”. 1 image shape in it has no picture.', tone: 'info' })])
+
+    doc.nodes.n_remote = { ...image, id: 'n_remote', imageSrc: 'https://example.com/shot.png' }
+    toasts.clear()
+    await openFromFile(jsonFile('Screens.arch3d.json', JSON.stringify(doc)))
+    expect(toasts.messages()).toEqual([
+      'Opened “Screens.arch3d.json”. 1 problem was repaired: Shape "n_remote": "imageSrc" was not an embedded picture (a base64 "data:image/…" URL); ignored. ' +
+        '2 image shapes in it have no picture.',
+    ])
+  })
+
+  const OPEN_INSTEAD = 'Open a file saved from Superglass (its name ends in .arch3d.json).'
+  const half = (): string => {
+    const text = serializeDocument(diagram('Cut short'))
+    return text.slice(0, Math.floor(text.length / 2))
+  }
+
+  it.each<[what: string, name: string, text: string | (() => string), message: string | RegExp]>([
+    ['a text file', 'notes.txt', 'just some text', `“notes.txt” is not a Superglass diagram. ${OPEN_INSTEAD}`],
+    ['other JSON', 'package.json', '{"name":"superglass","version":"0.1.0"}', `“package.json” is not a Superglass diagram. ${OPEN_INSTEAD}`],
+    ['JSON that is a list', 'list.json', '[1, 2, 3]', `“list.json” is not a Superglass diagram. ${OPEN_INSTEAD}`],
+    [
+      'a picture',
+      'holiday.png',
+      '\u0089PNG\r\n\u001a\n',
+      '“holiday.png” is a picture, not a Superglass diagram. To add it to the diagram, drop it on the stage or use Insert, Image.',
+    ],
+    [
+      'an SVG picture',
+      'logo.SVG',
+      '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      '“logo.SVG” is a picture, not a Superglass diagram. To add it to the diagram, drop it on the stage or use Insert, Image.',
+    ],
+    ['an empty file', 'notes.txt', '', `“notes.txt” is empty, so there is no diagram in it. ${OPEN_INSTEAD}`],
+    ['an empty diagram file', 'empty.arch3d.json', '', '“empty.arch3d.json” is empty, so there is no diagram in it. Try another copy of it.'],
+    ['an empty diagram file under the ending of today’s word', `empty${TECH.drawing.read[0]}`, '', `“empty${TECH.drawing.read[0]}” is empty, so there is no diagram in it. Try another copy of it.`],
+    [
+      'a diagram cut in half',
+      'Checkout.arch3d.json',
+      half,
+      '“Checkout.arch3d.json” is a Superglass diagram, but the file is damaged or incomplete. Try another copy of it.',
+    ],
+    [
+      'a diagram cut short under another name',
+      'backup.json',
+      () => `\ufeff${half()}`,
+      '“backup.json” is a Superglass diagram, but the file is damaged or incomplete. Try another copy of it.',
+    ],
+    ['something else under a diagram\'s name', 'Renamed.arch3d.json', '{"hello":"world"}', '“Renamed.arch3d.json” is not a Superglass diagram. Try another copy of it.'],
+    ['something else under the name of a second copy of a diagram', 'package.arch3d copy 2.json', '{"hello":"world"}', '“package.arch3d copy 2.json” is not a Superglass diagram. Try another copy of it.'],
+    ['a newer diagram', 'future.arch3d.json', '{"format":"arch3d","version":4}', /^Could not open “future\.arch3d\.json”\. This diagram was saved by a newer version of Superglass .* Update Superglass to open it\.$/],
+  ])('refuses %s in plain words that say what to do, and leaves the open diagram untouched', async (_what, name, text, message) => {
+    const logged = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    edit('Unsaved work')
+    const before = useDoc.getState()
+    // Resolves: the failure is reported to the person, not thrown at the caller.
+    await expect(openFromFile(jsonFile(name, typeof text === 'string' ? text : text()))).resolves.toBeUndefined()
+    expect(useDoc.getState().doc).toBe(before.doc)
+    expect(useDoc.getState().past).toBe(before.past)
+    expect(useDoc.getState().dirty).toBe(true)
+    expect(storedRecent()).toEqual([])
+    expect(toasts.all).toHaveLength(1)
+    expect(toasts.all[0].tone).toBe('error')
+    if (typeof message === 'string') expect(toasts.all[0].message).toBe(message)
+    else expect(toasts.all[0].message).toMatch(message)
+    // Nothing of the parser's own words, and nothing quoted from the file, reaches the person…
+    expect(toasts.all[0].message).not.toMatch(/JSON|marker|token|position \d|PNG\r|just some text/)
+    // …they are in the console for whoever wants them (a newer diagram's message is plain already, and is shown).
+    if (typeof message === 'string') {
+      expect(logged).toHaveBeenCalledTimes(1)
+      expect(logged.mock.calls[0][0]).toMatch(new RegExp(`^Superglass could not open ${name.replace(/\./g, '\\.')}: This is not a Superglass diagram: `))
+    } else {
+      expect(logged).not.toHaveBeenCalled()
+    }
+  })
+
+  it('names a picture by its type as well as by its name, and cuts a very long file name', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await openFromFile(new File(['\u0089PNG'], 'holiday', { type: 'image/png' }))
+    expect(toasts.messages()).toEqual([
+      '“holiday” is a picture, not a Superglass diagram. To add it to the diagram, drop it on the stage or use Insert, Image.',
+    ])
+    toasts.clear()
+    await openFromFile(jsonFile(`${'x'.repeat(300)}.txt`, 'nothing to see'))
+    expect(toasts.messages()).toEqual([`“${'x'.repeat(79)}…” is not a Superglass diagram. ${OPEN_INSTEAD}`])
+  })
+
+  it('says a file’s name on one line and without the marks that turn the direction of the words after it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await openFromFile(jsonFile(`invoice\u202egpj.exe\u202c\u2028${'a'.repeat(300)}.txt`, 'nothing to see'))
+    expect(toasts.messages()).toEqual([`“invoicegpj.exe ${'a'.repeat(64)}…” is not a Superglass diagram. ${OPEN_INSTEAD}`])
+  })
+
+  it('says the file of a drawing that is opened by its name cut, on one line and between quotation marks, where a stranger laid marks that turn the words and break the line in a name of the greatest length', async () => {
+    await openFromFile(jsonFile(strangersName('.arch3d.json'), serializeDocument(diagram('Payments'))))
+    expect(toasts.messages()).toEqual([`Opened ${STRANGERS_NAME_ALONE}.`])
+  })
+
+  it('names the file in the list of repairs as the sentence of the opened drawing names it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const broken = JSON.parse(serializeDocument(diagram('Payments')))
+    broken.nodes.n_api.kind = 'starburst'
+    await openFromFile(jsonFile(strangersName('.arch3d.json'), JSON.stringify(broken)))
+    expect(repairList().split('\n')[0]).toBe(`1 problem was repaired when ${STRANGERS_NAME_ALONE} was opened:`)
+  })
+
+  it('says “the file” of a drawing that is opened where nothing of its file’s name shows', async () => {
+    await openFromFile(jsonFile('\u202e\u2028', serializeDocument(diagram('Payments'))))
+    expect(toasts.messages()).toEqual(['Opened the file.'])
+  })
+
+  it('refuses a file too large to be a diagram without reading it', async () => {
+    const huge = jsonFile('huge.json', '{}')
+    Object.defineProperty(huge, 'size', { value: LIMITS.text + 1 })
+    const read = vi.spyOn(huge, 'text')
+    expect(await openDocumentFromFile(huge)).toBe(false)
+    expect(read).not.toHaveBeenCalled()
+    expect(toasts.messages()).toEqual(['Could not open “huge.json”. This is too large to be a Superglass diagram.'])
+  })
+
+  it('reports a file that cannot be read', async () => {
+    const unreadable = jsonFile('locked.arch3d.json', '{}')
+    vi.spyOn(unreadable, 'text').mockRejectedValue(new DOMException('The file could not be read', 'NotReadableError'))
+    expect(await openDocumentFromFile(unreadable)).toBe(false)
+    expect(toasts.messages()).toEqual(['Could not open “locked.arch3d.json”. The file could not be read.'])
+  })
+
+  it('with no file given, lets the person pick one through a file input', async () => {
+    const click = answerFileInput(jsonFile('Picked.arch3d.json', serializeDocument(diagram('Picked'))))
+    expect(await openDocumentFromFile()).toBe(true)
+    expect(click).toHaveBeenCalledTimes(1)
+    const input = click.mock.contexts[0] as HTMLInputElement
+    expect(input.accept).toBe(['.json', ...TECH.drawing.read, 'application/json'].join(','))
+    expect(openDocument().name).toBe('Picked')
+    // The input was only there for the dialog.
+    expect(document.querySelectorAll('input[type=file]')).toHaveLength(0)
+  })
+
+  it('does nothing when the file dialog is dismissed', async () => {
+    answerFileInput(null)
+    const before = openDocument()
+    expect(await openDocumentFromFile()).toBe(false)
+    expect(openDocument()).toBe(before)
+    expect(toasts.all).toEqual([])
+    expect(document.querySelectorAll('input[type=file]')).toHaveLength(0)
+  })
+
+  it('gives up at once when the browser would not show a dialog: not in answer to a click or a key', async () => {
+    Object.defineProperty(navigator, 'userActivation', { value: { isActive: false }, configurable: true })
+    try {
+      installPickers({ open: 'NotAllowedError' })
+      const click = answerFileInput(jsonFile('Never offered.arch3d.json', serializeDocument(diagram('Never'))))
+      expect(await openDocumentFromFile()).toBe(false)
+      expect(click).not.toHaveBeenCalled()
+      expect(document.querySelectorAll('input[type=file]')).toHaveLength(0)
+      expect(toasts.all).toEqual([])
+    } finally {
+      Object.defineProperty(navigator, 'userActivation', { value: undefined, configurable: true })
+    }
+  })
+
+  it('saves a file opened through the system dialog back to where it came from', async () => {
+    const file = diskFile('Payments.arch3d.json', serializeDocument(diagram('Payments')))
+    const pickers = installPickers({ open: file.handle, save: null })
+    expect(await openDocumentFromFile()).toBe(true)
+    expect(pickers.open).toHaveBeenCalledTimes(1)
+    expect(openDocument().name).toBe('Payments')
+
+    edit('Fraud check')
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(pickers.save).not.toHaveBeenCalled()
+    expect(labels(parseDocument(file.contents).doc)).toContain('Fraud check')
+    expect(downloads).toEqual([])
+  })
+
+  it('does nothing when the system dialog is dismissed', async () => {
+    installPickers({ open: null })
+    const click = answerFileInput(null)
+    expect(await openDocumentFromFile()).toBe(false)
+    expect(click).not.toHaveBeenCalled()
+    expect(toasts.all).toEqual([])
+  })
+
+  it('falls back to the file input when the system dialog may not be shown, or in a scripted browser', async () => {
+    const pickers = installPickers({ open: 'SecurityError' })
+    const click = answerFileInput(jsonFile('Picked.arch3d.json', serializeDocument(diagram('Picked'))))
+    expect(await openDocumentFromFile()).toBe(true)
+    expect(click).toHaveBeenCalledTimes(1)
+
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true })
+    expect(await openDocumentFromFile()).toBe(true)
+    expect(pickers.open).toHaveBeenCalledTimes(1)
+    expect(click).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the diagram it replaces', async () => {
+    edit('Unsaved work')
+    const mine = openDocument()
+    await openFromFile(jsonFile('Payments.arch3d.json', serializeDocument(diagram('Payments'))))
+    expect(latestKept()).toEqual(mine)
+    expect(toasts.messages()).toEqual([
+      'Opened “Payments.arch3d.json”. The diagram you were working on is kept: File, Reopen previous.',
+    ])
+  })
+})

@@ -1,0 +1,23 @@
+/**
+ * The words of Story's tab that are no command's, in their one place (the pattern of ../whatIfWords.ts). The
+ * tab reads them here; src/commands/oldTitles.test.ts holds that the app spells each of them once. No import:
+ * the file is words.
+ */
+
+/** The heading of the fold at the foot of the tab, over the switches of how a story is told (until 24 November 2026 "Telling"). */
+export const HOW_IT_IS_TOLD = 'How it is told'
+
+/** The line of the step in hand that names the shapes `story.shows` makes appear with it (until 25 November 2026 "Brings onto the stage"). */
+export const APPEAR_AT_STEP = 'Shapes that appear at this step'
+
+/** What a story is and what a scenario is, in the one sentence the window says: under the scenario's name in the tab, where nothing is drawn yet, and in the storyboard's empty line. */
+export const STORY_IS = 'A story is a scenario told step by step. The scenario says what work arrives; each step is one move of it, or words alone, with a caption.'
+
+/** What a scenario with no steps plays: the fold under the tab's doors, and the stage card's line. */
+export const OWN_PATH = 'The path the work takes by itself'
+
+/** Over the rows under "Add a step" that a plain press does not take. */
+export const ALSO_CHOOSE = 'You can also choose:'
+
+/** What the empty box of a scenario's opening words asks for: in the head's fold, and at the start of the step part. */
+export const ABOUT_ASKS = 'One or two sentences: what the story shows and why it matters'

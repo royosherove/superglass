@@ -1,0 +1,41 @@
+{
+  "asks": "Which connectors carry the most work?",
+  "can": false,
+  "says": "A view cannot list connectors: its rows are shapes. The nearest view I can make lists the shapes by how much work came to each.",
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-arrivals",
+    "kind": "view",
+    "contract": 1,
+    "name": "Arrivals",
+    "about": "How much work came to each shape.",
+    "content": {
+      "icon": "inbox",
+      "lens": "load",
+      "card": {
+        "say": "Most work came to {top.name}: {top.arrived} arrivals."
+      },
+      "dock": {
+        "title": "Arrivals",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "arrived",
+              "finished",
+              "longestLine"
+            ],
+            "sort": "arrived"
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "shape": "AWS Bedrock",
+    "field": "arrived"
+  }
+}

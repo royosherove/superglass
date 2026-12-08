@@ -1,0 +1,659 @@
+/*
+ * The small map of a shape's neighbours (./NeighbourMap.tsx), the last part of the card that says what a shape
+ * is: what comes in on the left, the shape in the middle, what goes out on the right. Every length is in the
+ * card's own letters, so that the map grows as the card does for a room. The tiles are joined to the middle by
+ * lines of this sheet: nothing is measured by script.
+ */
+.neighbours {
+  --neighbours-side: 9em;
+  --neighbours-stroke: 1em;
+  --neighbours-self: 5.3em;
+  --neighbours-picture: 1.33em;
+  --neighbours-self-picture: 2.33em;
+  /* Between a tile's picture and its name. */
+  --neighbours-gap: 0.35em;
+  /* A tile's small line, in the tile's letters. */
+  --neighbours-small: 0.92;
+  /* A row's own air over and under its tile, and a tile's padding over and under what it holds. */
+  --neighbours-row-air: 0.05em;
+  --neighbours-tile-pad: 0.1em;
+  /*
+   * THE LEVEL of a row: how far under the row's top its stroke runs, which is the middle of its tile's picture
+   * (under the row's air, the tile's line and its padding). It is the same for every row whatever the row's
+   * height, so the first row's stroke, the rule of its side and the stroke to the shape's picture are one
+   * straight line, and the other rows hang from it.
+   */
+  --neighbours-level: calc(var(--neighbours-row-air) + 1px + var(--neighbours-tile-pad) + var(--neighbours-picture) / 2);
+  /* The air between the hairline over the map and the map. */
+  --neighbours-air-over: 0.5em;
+  /*
+   * The rows are counted for the room a card has (`rowsFor` of ./map.ts); this holds what a count misses:
+   * nothing of the map is ever drawn under the card's plate. `--neighbours-beside` is what the card holds beside
+   * this box, which the component sets from the count's own numbers (`besideTheMap`), and on a card that gave
+   * way in height from what the page measured.
+   */
+  max-height: calc(var(--whatis-most) - var(--neighbours-beside));
+  margin-top: 0.3em;
+  padding-top: var(--neighbours-air-over);
+  border-top: 1px solid var(--line);
+  overflow: hidden;
+}
+
+/*
+ * The hairline over the map parts it from what the card says above it. Where the map is the card's first part
+ * (the card that comes under a wait's card for a shape that has nothing else of its own) there is none.
+ */
+.neighbours:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The one line the map folds to is never cut: a person's words give way to it (the card's own sheet). */
+.neighbours[data-folded] {
+  max-height: none;
+}
+
+/*
+ * In the card that is open every neighbour is listed, and the map's own box scrolls. The line over each side
+ * and the shape itself stay in sight over the rows that scroll (`position: sticky`, below): a room that reads
+ * a tile still reads which side it stands on, and of which shape.
+ */
+.neighbours[data-open] {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/*
+ * A tile that is brought into view (Tab) stands clear of the line that stays over its side: by that line's
+ * height and the pixel a scroll is rounded to. Said of the tile and not of the box: what a box keeps free at
+ * its top (`scroll-padding`) is kept free of what stays there too.
+ */
+.neighbours[data-open] .neighbours__tile {
+  scroll-margin-top: calc(1lh + 1px);
+}
+
+/* The line over a side has a row of one line there: it no longer makes that row itself (the next rule). */
+.neighbours[data-open] > .neighbours__sides {
+  grid-template-rows: 1lh;
+}
+
+/*
+ * A part of a grid stays only within its own cell, so the line over a side spans the rows under it: it has the
+ * whole height of the map to stay in. The rows scroll under it. It stays at the box's very top, in the air
+ * over the map: a box that scrolls keeps what stays in it out of its own padding, and the rows would show there.
+ */
+.neighbours[data-open] .neighbours__head {
+  position: sticky;
+  top: calc(-1 * var(--neighbours-air-over));
+  z-index: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
+  background: var(--bg-raised);
+}
+
+.neighbours[data-open] .neighbours__self {
+  position: sticky;
+  top: 0;
+}
+
+/*
+ * Three columns in the card's inner width: a side, its strokes, the shape, its strokes, a side. Over each side
+ * how many neighbours it has; what leads there from outside the open diagram is the side's last rows. THE SIDES HANG FROM
+ * THEIR FIRST ROW: both begin at one height, and the shape's picture stands level with the first tiles
+ * (`--neighbours-level`), with no room above it: a map of one neighbour is no higher than the shape with its
+ * name under it.
+ */
+.neighbours__sides {
+  display: grid;
+  grid-template-columns: var(--neighbours-side) var(--neighbours-stroke) var(--neighbours-self) var(--neighbours-stroke) var(--neighbours-side);
+  align-items: start;
+  row-gap: 0.25em;
+}
+
+.neighbours__sides > [data-side='in'] {
+  grid-column: 1;
+}
+
+.neighbours__sides > [data-side='out'] {
+  grid-column: 5;
+}
+
+.neighbours__head,
+.neighbours__subhead,
+.neighbours__keys,
+span.neighbours__fold,
+span.neighbours__more {
+  color: var(--text-muted);
+}
+
+.neighbours__head {
+  grid-row: 1;
+  align-self: end;
+}
+
+.neighbours__tiles {
+  display: flex;
+  grid-row: 2;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row's air is its own padding and no gap of the list, so that the upright rule beside the rows is one line. */
+.neighbours__tiles > li {
+  position: relative;
+  padding-block: var(--neighbours-row-air);
+}
+
+/*
+ * One neighbour: its picture, beside it its name on up to two lines and under that one small line. A tile that
+ * is a button is a plate, so that a room sees it can be pressed; one that is to read has none.
+ */
+.neighbours__tile {
+  display: grid;
+  grid-template-columns: var(--neighbours-picture) minmax(0, 1fr);
+  column-gap: var(--neighbours-gap);
+  align-items: start;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--neighbours-tile-pad) 0.3em;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+
+button.neighbours__tile {
+  border-color: var(--line);
+  background: var(--bg-inset);
+  cursor: pointer;
+}
+
+button.neighbours__tile:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+/*
+ * The keyboard's ring stands INSIDE a button of the map, in the place of the page's own ring round it: the
+ * map's own box cuts what is drawn outside it.
+ */
+button.neighbours__tile:focus-visible,
+button.neighbours__more:focus-visible,
+button.neighbours__fold:focus-visible,
+button.neighbours__subhead:focus-visible,
+.neighbours__back:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/*
+ * The way back along the hops (./trail.ts), the map's first row in a card a hop arrived at: a plate like a
+ * tile's, as wide as its words, with the key that goes back on a cap at its end. Its name is cut on one line.
+ */
+.neighbours__back {
+  display: flex;
+  align-items: center;
+  gap: var(--neighbours-gap);
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-bottom: 0.45em;
+  padding: var(--neighbours-tile-pad) 0.4em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.neighbours__back:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+.neighbours__back > svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.neighbours__back-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.neighbours__back > kbd {
+  flex: none;
+  margin-inline-start: 0.3em;
+}
+
+/* A neighbour that is not on the stage: a dashed tile, its picture at half strength. */
+.neighbours__tile[data-not-shown] {
+  border: 1px dashed var(--line-strong);
+}
+
+.neighbours__tile[data-not-shown] > .neighbours__picture {
+  opacity: 0.5;
+}
+
+/*
+ * THE SHAPES OUTSIDE THE OPEN DIAGRAM that lead to the shape, or that it leads to (./OutsideTile.tsx), are the
+ * last rows of their side, under a line of their own that counts them. That line and a slim tile under it are
+ * each one line high and take, with the air over the line, what the card keeps free for them (`TAKES.within`
+ * of ./map.ts): a card grows by nothing where its side is full.
+ */
+.neighbours__subhead {
+  display: block;
+}
+
+.neighbours__tiles > li.neighbours__sub {
+  margin-top: 0.25em;
+  padding-block: 0;
+}
+
+/*
+ * A shape outside is told from a shape of this diagram by its OUTER edge, a double line like a doorway: the
+ * left one for what comes in, the right one for what goes out. Never a dashed edge: a dashed tile is a
+ * neighbour of this diagram that is not shown, whose press shows it.
+ */
+.neighbours__tile[data-outside='in'] {
+  border-inline-start: 3px double var(--line-strong);
+}
+
+.neighbours__tile[data-outside='out'] {
+  border-inline-end: 3px double var(--line-strong);
+}
+
+/* In front of a room the tile of a shape outside is to read: no press leaves the diagram there. */
+button.neighbours__tile[aria-disabled='true'] {
+  cursor: default;
+}
+
+/* Its name with, directly after it and at the name's size, the arrow that says a press leaves this diagram. */
+.neighbours__leaves {
+  display: flex;
+  grid-column: 2;
+  align-items: start;
+  column-gap: 0.2em;
+  min-width: 0;
+}
+
+.neighbours__leaves > svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-top: calc((1lh - 1em) / 2);
+}
+
+/*
+ * THE SLIM TILE, where the side has no row free: the name and the arrow on one line, as high as a line of the
+ * card's letters, with its stroke through its middle.
+ */
+.neighbours__tiles > li[data-slim] {
+  --neighbours-level: 0.5lh;
+  padding-block: 0;
+}
+
+.neighbours__tile[data-slim] {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  padding-block: 0;
+}
+
+.neighbours__tile[data-slim] .neighbours__name {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * THE MAP'S ONE LINE (./PeekSays.tsx) lies over the map's last rows, and a shape outside is the last row of its
+ * side: the line would hide the very tile it speaks of. So while the pointer or the keyboard is on such a tile,
+ * the line stands over the map's FIRST line instead (the lines that count the sides), where no tile is. In the
+ * card that is open the map scrolls and the line stays at the foot of what is seen: there the line has a room
+ * of its own BETWEEN the last row and the foot it holds (a room under the foot is under the line too, and the
+ * line lay over the last rows), and a tile outside that the keyboard brings into view stands clear of the foot
+ * by that room.
+ */
+.neighbours:not([data-open]):has(button[data-outside]:hover),
+.neighbours:not([data-open]):has(button[data-outside]:focus) {
+  position: relative;
+}
+
+.neighbours:not([data-open]):has(button[data-outside]:hover) > .peek-says,
+.neighbours:not([data-open]):has(button[data-outside]:focus) > .peek-says {
+  position: static;
+}
+
+.neighbours:not([data-open]):has(button[data-outside]:hover) > .peek-says > .peek-says__line,
+.neighbours:not([data-open]):has(button[data-outside]:focus) > .peek-says > .peek-says__line {
+  top: 0;
+  bottom: auto;
+}
+
+.neighbours[data-open]:has([data-outside]) > .peek-says {
+  margin-top: 2.2em;
+}
+
+.neighbours[data-open] .neighbours__tile[data-outside] {
+  scroll-margin-bottom: 2.2em;
+}
+
+/*
+ * The picture of one shape, on the drawing's canvas colour (the component sets it), as large as a line of the
+ * card's letters; the shape's own in the middle is larger. What draws it is handed pixels: here it fills its box.
+ */
+.neighbours__picture,
+.neighbours__self-picture {
+  position: relative;
+  display: block;
+  flex: none;
+  border-radius: 2px;
+}
+
+.neighbours__picture {
+  width: var(--neighbours-picture);
+  height: var(--neighbours-picture);
+}
+
+.neighbours__self-picture {
+  width: var(--neighbours-self-picture);
+  height: var(--neighbours-self-picture);
+}
+
+.neighbours__picture > *,
+.neighbours__self-picture > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* A neighbour on another layer than the shape wears a dot of its layer's colour (the component sets it), at its picture's corner. */
+.neighbours__tile[data-layer] > .neighbours__picture::after {
+  content: '';
+  position: absolute;
+  right: -0.2em;
+  bottom: -0.2em;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--neighbours-layer);
+  box-shadow: 0 0 0 1px var(--bg-raised);
+}
+
+/* A name wraps at its spaces and is never broken inside a word; past two lines it ends in an ellipsis. */
+.neighbours__name {
+  display: -webkit-box;
+  grid-column: 2;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/*
+ * What the line says, or where the neighbour is: one line, cut with an ellipsis, that may take the tile's whole
+ * width, under its picture too (a line says two things; a layer's name is a person's own and may be long).
+ */
+.neighbours__says,
+.neighbours__where {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: calc(var(--neighbours-small) * 1em);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * What the line says begins under the name where it is short, and grows under the picture where it is longer:
+ * its box stands at the tile's far edge, as wide as the name over it at the least. The picture and the gap are
+ * measured in the tile's letters; this line's are smaller.
+ */
+.neighbours__says {
+  justify-self: end;
+  min-width: calc(100% - (var(--neighbours-picture) + var(--neighbours-gap)) / var(--neighbours-small));
+  max-width: 100%;
+}
+
+.neighbours__where > svg {
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.12em;
+}
+
+/* The tone of the outcome a hand-off waits for, in the page's tokens (as a chip of the factory's bar wears it). */
+.neighbours__says > [data-tone='bad'] {
+  color: var(--danger);
+}
+
+.neighbours__says > [data-tone='warn'] {
+  color: var(--warn);
+}
+
+.neighbours__says > [data-tone='good'] {
+  color: var(--ok);
+}
+
+/*
+ * The stroke of a row, from its tile to the upright rule of its side, at the row's level: drawn as the row's
+ * first connector is (the component sets its colour, its dashes and its heads), in the page's quiet ink where
+ * the connector's colour is automatic. Its box is 3 to 2, as it is drawn.
+ */
+.neighbours__stroke {
+  position: absolute;
+  top: var(--neighbours-level);
+  width: var(--neighbours-stroke);
+  height: calc(var(--neighbours-stroke) * 2 / 3);
+  overflow: visible;
+  color: var(--text-muted);
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1;
+  transform: translateY(-50%);
+}
+
+.neighbours__tiles[data-side='in'] > li > .neighbours__stroke {
+  left: 100%;
+}
+
+.neighbours__tiles[data-side='out'] > li > .neighbours__stroke {
+  right: 100%;
+}
+
+.neighbours__stroke[data-dash='dashed'] > .neighbours__line {
+  stroke-dasharray: 3 2;
+}
+
+.neighbours__stroke[data-dash='dotted'] > .neighbours__line {
+  stroke-dasharray: 1 2;
+}
+
+/*
+ * The upright rule of a side, where its strokes end: each row draws its own stretch of it, the first from its
+ * level down and the last down to its level, so that the rule runs from the first stroke to the last whatever
+ * the rows' heights. A side of one row has none.
+ */
+.neighbours__tiles > li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-inline-start: 1px solid var(--line-strong);
+}
+
+.neighbours__tiles[data-side='in'] > li::after {
+  left: calc(100% + var(--neighbours-stroke));
+}
+
+.neighbours__tiles[data-side='out'] > li::after {
+  right: calc(100% + var(--neighbours-stroke));
+}
+
+.neighbours__tiles > li:first-child::after {
+  top: var(--neighbours-level);
+}
+
+.neighbours__tiles > li:last-child::after {
+  bottom: calc(100% - var(--neighbours-level));
+}
+
+/*
+ * The shape itself: the middle of its picture stands at the level of the first row of each side, which is
+ * where the strokes of both sides arrive; its name hangs under it.
+ */
+.neighbours__self {
+  display: flex;
+  grid-row: 2;
+  grid-column: 3;
+  flex-direction: column;
+  align-items: center;
+  row-gap: 0.15em;
+  margin-top: calc(var(--neighbours-level) - var(--neighbours-self-picture) / 2);
+}
+
+/*
+ * Its own name, under its picture: in AI factory the card's head says its kind. It wraps at its spaces in its
+ * column; a word that is wider than the column ("conversation") runs under the two strokes beside it, a
+ * stroke's width on each side, and is broken only past that. Where a line of the map runs through such a name,
+ * the letters stand over it with the plate's colour round them.
+ */
+.neighbours__self-name {
+  position: relative;
+  display: -webkit-box;
+  width: min-content;
+  min-width: 100%;
+  max-width: calc(100% + 2 * var(--neighbours-stroke));
+  margin-inline: calc(-1 * var(--neighbours-stroke));
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  text-align: center;
+  text-shadow: 1px 0 var(--bg-raised), -1px 0 var(--bg-raised), 0 1px var(--bg-raised), 0 -1px var(--bg-raised);
+}
+
+/* One stroke from the rule of each side that has a neighbour to the shape's picture. */
+.neighbours__sides[data-joined~='in'] .neighbours__self-picture::before,
+.neighbours__sides[data-joined~='out'] .neighbours__self-picture::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: calc((var(--neighbours-self) - var(--neighbours-self-picture)) / 2);
+  border-top: 1px solid var(--line-strong);
+}
+
+.neighbours__self-picture::before {
+  right: 100%;
+}
+
+.neighbours__self-picture::after {
+  left: 100%;
+}
+
+/*
+ * "And 4 more" and the one line the map folds to: where a press opens the card of the same shape they are
+ * drawn as the card's own "More" is, so that a room sees they can be pressed; on a card that is to read they
+ * are quiet words.
+ */
+.neighbours__more {
+  display: block;
+  padding-block: calc(1px + var(--neighbours-tile-pad));
+  padding-inline-start: calc(var(--neighbours-picture) + 0.65em);
+  text-wrap: balance;
+}
+
+button.neighbours__more,
+button.neighbours__fold,
+button.neighbours__subhead {
+  padding-inline-end: 0.3em;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+button.neighbours__fold {
+  padding-block: 0;
+  padding-inline-start: 0.3em;
+}
+
+button.neighbours__subhead {
+  padding-block: 0;
+  padding-inline-start: 0;
+}
+
+button.neighbours__more:hover,
+button.neighbours__fold:hover,
+button.neighbours__subhead:hover {
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+}
+
+/*
+ * The keys' way to a neighbour is said once on a card: where the card says "More" under a person's words, that
+ * line names the same command and the same key, and this one is not drawn.
+ */
+.whatis:has(.whatis__more) .neighbours__keys {
+  display: none;
+}
+
+/*
+ * THE TWO ENDS OF A CONNECTOR, the last part of a connector's card (./LineEnds.tsx): the shape it leaves, a
+ * stroke drawn as the connector is, the shape it arrives at, in one row under a hairline. Each end is a tile of
+ * the map. The map's sizes are declared on `.neighbours`, which this part never wears (the card would count it
+ * as a map that gives way in height): those a tile and a stroke read are said again here, each held equal to
+ * the map's by ./lineEnds.css.test.ts.
+ */
+.line-ends {
+  --neighbours-stroke: 1em;
+  --neighbours-picture: 1.33em;
+  --neighbours-gap: 0.35em;
+  --neighbours-small: 0.92;
+  --neighbours-tile-pad: 0.1em;
+  display: flex;
+  align-items: start;
+  gap: 0.4em;
+  box-sizing: border-box;
+  /* As wide as the map of a shape's card: the card's inner width, so that a connector's card is a shape's card's size whatever its words. */
+  width: calc(var(--whatis-width) - 2 * var(--whatis-pad));
+  max-width: 100%;
+  margin-top: 0.3em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--line);
+}
+
+/* The two tiles share the row; with one shape at both ends it has one. */
+.line-ends > .neighbours__tile {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+/* The stroke stands in the row, at the middle of the tiles' pictures: under a tile's line and its padding. */
+.line-ends > .neighbours__stroke {
+  position: static;
+  flex: none;
+  margin-top: calc(1px + var(--neighbours-tile-pad) + var(--neighbours-picture) / 2);
+}

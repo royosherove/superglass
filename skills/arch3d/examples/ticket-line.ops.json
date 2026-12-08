@@ -1,0 +1,14 @@
+[
+  { "op": "addShape", "concept": "new-ticket", "label": "Ticket" },
+  { "op": "addShape", "concept": "claude-code", "label": "Coding agent", "factory": { "workers": 2, "laps": 3 } },
+  { "op": "addShape", "concept": "ci-pipeline", "label": "CI" },
+  { "op": "addShape", "concept": "reviewer", "label": "Reviewer", "factory": { "takes": 1800 } },
+  { "op": "addShape", "concept": "pull-request", "label": "Merged" },
+  { "op": "connect", "from": "Ticket", "to": "Coding agent" },
+  { "op": "connect", "from": "Coding agent", "to": "CI" },
+  { "op": "connect", "from": "CI", "to": "Reviewer", "label": "green", "factory": { "on": "passed" } },
+  { "op": "connect", "from": "CI", "to": "Coding agent", "label": "red", "factory": { "on": "failed" } },
+  { "op": "connect", "from": "Reviewer", "to": "Merged", "label": "approved", "factory": { "on": "approved" } },
+  { "op": "connect", "from": "Reviewer", "to": "Coding agent", "label": "changes", "factory": { "on": "changed" } },
+  { "op": "layout" }
+]

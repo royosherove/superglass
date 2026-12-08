@@ -1,0 +1,11 @@
+/*
+ * The mark of a source in a list of sources (SourceTile.tsx). Its box is as wide as the tile of a kind in the
+ * same list (8 px), so that the names of marked and unmarked sources begin on one line; the picture of the mark
+ * is wider and reaches evenly past it, into the room the list has on both sides.
+ */
+.source-tile {
+  display: grid;
+  place-items: center;
+  width: 8px;
+  height: 16px;
+}

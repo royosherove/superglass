@@ -1,0 +1,75 @@
+import { areDefaults } from '../../pointer/gestures'
+import { DEFAULT_SCROLL } from '../../pointer/scroll'
+import { isDefaultChoice } from '../../startEnd/flag/choice'
+import { AGENT_STYLE_PART } from './AgentStylePart'
+import { CARD_STAY_PART } from './CardStayPart'
+import { CONNECTIONS_PART } from './ConnectionsPart'
+import { gesturesInUse, onGesturesChange, resetGestures } from './choices'
+import type { SettingsPart } from './part'
+import { MARKER_PART } from './MarkerPart'
+import { PointerPart } from './PointerPart'
+import { onScrollChange, resetScroll, scrollInUse } from './scrollChoices'
+import { flagChoice, onFlagChoiceChange, resetFlagChoice } from './startEndChoices'
+import { START_END_TITLE, StartEndPart } from './StartEndPart'
+import { TEXT_SIZE_PART } from './TextSizePart'
+import { isDefaultWalls } from './zoneWallChoice'
+import { onZoneWallsChange, resetZoneWalls, zoneWalls } from './zoneWallChoices'
+import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart } from './ZoneWallPart'
+
+/**
+ * The parts of the dialog "Settings", in the order they stand in it. A new part is one file, its rows, and one
+ * row here: its heading, and how the dialog's foot asks it and resets it.
+ */
+export const SETTINGS_PARTS: readonly SettingsPart[] = [
+  {
+    id: 'pointer',
+    title: 'Mouse and track pad',
+    Body: PointerPart,
+    atDefaults: () => areDefaults(gesturesInUse()) && scrollInUse() === DEFAULT_SCROLL,
+    reset: () => {
+      resetGestures()
+      resetScroll()
+    },
+    onChange: (reader) => {
+      const stops = [onGesturesChange(reader), onScrollChange(reader)]
+      return () => stops.forEach((stop) => stop())
+    },
+  },
+  MARKER_PART,
+  {
+    id: ZONE_WALLS_PART,
+    title: ZONE_WALLS_TITLE,
+    Body: ZoneWallPart,
+    atDefaults: () => isDefaultWalls(zoneWalls()),
+    reset: resetZoneWalls,
+    onChange: onZoneWallsChange,
+  },
+  {
+    id: 'startEnd',
+    title: START_END_TITLE,
+    Body: StartEndPart,
+    atDefaults: () => isDefaultChoice(flagChoice()),
+    reset: resetFlagChoice,
+    onChange: onFlagChoiceChange,
+  },
+  CARD_STAY_PART,
+  TEXT_SIZE_PART,
+  CONNECTIONS_PART,
+  AGENT_STYLE_PART,
+]
+
+/** Whether nothing in Settings differs from its defaults. */
+export function allAtDefaults(): boolean {
+  return SETTINGS_PARTS.every((part) => part.atDefaults())
+}
+
+/** Brings every part's defaults back. */
+export function resetAll(): void {
+  for (const part of SETTINGS_PARTS) part.reset()
+}
+
+/** Tells a reader whenever a choice of any part changes; the answer ends the telling. */
+export function onAnyChange(reader: () => void): () => void {
+  const ends = SETTINGS_PARTS.map((part) => part.onChange(reader))
+  return () => ends.forEach((end) => end())
+}

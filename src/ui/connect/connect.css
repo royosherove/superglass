@@ -1,0 +1,156 @@
+/*
+ * The dialog "Connect your own agent" and the status on the top bar that opens it. Sizes are for a room: the
+ * two lines it reads first are the kit's large size; the prompt and every line to copy, which a room reads
+ * along, are its body size; only what stands under them (a step's title, a note, the line of keys) is its
+ * small size.
+ */
+.connect__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.connect__part p {
+  margin: 0;
+}
+
+/* The two lines a room reads first: whether an agent can connect, and which diagram it will draw in. */
+.connect__state,
+.connect__open {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.connect__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.connect__head > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* A sentence and the button that answers it, on one line where they fit. */
+.connect__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.connect__row > p,
+.connect__row > .k-copyline {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.connect__prompt {
+  max-height: 208px;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* A person takes one line of it by hand: the page's own text is not selectable (styles/base.css), this box is. */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* A line to copy is read along with the prompt: the kit draws it a size smaller where nobody reads along. */
+.connect__part .k-copyline__text {
+  font-size: var(--text-md);
+}
+
+.connect__prompt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.connect__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.connect__step-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.connect__untried {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.connect__quiet {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/*
+ * The status on the top bar. A status, not an action: no outline until the pointer is on it. Its picture says
+ * the state (a plug, a pulled plug); the plug that is in wears the bar's own colour, as its words do, and the
+ * pulled plug is quieter. It stands in the room the bar leaves free, and which of its three forms that room
+ * holds is the bar's to say: the room is marked with it (ui/chrome/freeRoom.ts).
+ */
+button.chrome-connect {
+  flex: none;
+  padding-inline: 6px;
+  color: var(--text);
+}
+
+/* The long words in the form "long", the short ones in "short": every wording of a form in one cell (chrome-swap). */
+.chrome-top__room:not([data-form='long']) .chrome-connect__label,
+.chrome-top__room:not([data-form='short']) .chrome-connect__short {
+  display: none;
+}
+
+/*
+ * The plug alone, which is never left out. In a room that holds it, it is as wide as the picture of an action
+ * (the bar's control height). In a bar with nothing to spare it stands in the gap before the diagram's name,
+ * which is the bar's own (--sp-3): its box is never wider than the room and that gap together, so it lies on
+ * no control, and the plug itself is drawn whole, over the empty edges of the gap's two neighbours.
+ */
+.chrome-top__room[data-form='picture'] > button.chrome-connect {
+  width: calc(100% + var(--sp-3));
+  min-width: var(--sp-3);
+  max-width: var(--control-h);
+  padding-inline: 0;
+}
+
+.chrome-top__room[data-form='picture'] > button.chrome-connect > [aria-hidden='true'] {
+  margin: 0;
+}
+
+.chrome-top__room[data-form='picture'] > button.chrome-connect > :not([aria-hidden='true']) {
+  display: none;
+}
+
+button.chrome-connect[data-state='cannot'] > [aria-hidden='true']:first-child {
+  color: var(--text-muted);
+}
+
+/* Before the first answer: the place is kept and nothing is said yet. */
+button.chrome-connect[data-state='unknown'] > [aria-hidden='true']:first-child {
+  opacity: 0.4;
+}

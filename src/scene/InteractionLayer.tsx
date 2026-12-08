@@ -1,0 +1,56 @@
+import { useThree } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { useUI } from '../store/uiStore'
+import { Handles } from './handles/Handles'
+import { attachInteraction } from './interaction/controller'
+import { AlignmentGuides } from './interaction/view/AlignmentGuides'
+import { ConnectionDots } from './interaction/view/ConnectionDots'
+import { ConnectionPreview } from './interaction/view/ConnectionPreview'
+import { DropSpot } from './interaction/view/DropSpot'
+import { EndHint } from './interaction/view/EndHint'
+import { PlacementGhost } from './interaction/view/PlacementGhost'
+import { useCameraWatch } from './interaction/view/useCameraWatch'
+import { useStageCursor } from './interaction/view/useStageCursor'
+import { DropIntoPlate } from './dropInto/DropIntoPlate'
+import { CarryPlate } from './layerCarry/CarryPlate'
+
+/**
+ * In-scene editor visuals owned by the interaction module (alignment guides, placement ghost, connection dots,
+ * connection preview with its drop-target ring, the ring on a connector's end that can be grabbed), plus the
+ * selection handles, which belong to the handles module.
+ *
+ * Mounting this is also what switches pointer interaction on: it connects the interaction controller to the
+ * stage element the canvas lives in.
+ */
+export function InteractionLayer() {
+  const canvas = useThree((s) => s.gl.domElement)
+  const exporting = useUI((s) => s.exporting)
+  const stage = useMemo(
+    () => canvas.closest<HTMLElement>('[data-testid="stage"]') ?? canvas.parentElement,
+    [canvas],
+  )
+
+  // Declared before the cursor hook: effects run in order, and the cursor needs the stage the controller holds.
+  useEffect(() => (stage ? attachInteraction(stage) : undefined), [stage])
+  useStageCursor()
+  useCameraWatch()
+
+  return (
+    <>
+      <Handles />
+      {/* Editor-only visuals stay out of anything that is being captured. */}
+      {!exporting && (
+        <>
+          <AlignmentGuides />
+          <PlacementGhost />
+          <DropSpot />
+          <ConnectionPreview />
+          <ConnectionDots />
+          <EndHint />
+          <CarryPlate />
+          <DropIntoPlate />
+        </>
+      )}
+    </>
+  )
+}

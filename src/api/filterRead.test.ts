@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest'
+import { DASHES, ROUTINGS } from '../model/choices'
+import { swatch } from '../model/defaults'
+import { SHAPE_KINDS } from '../model/shapeFilter'
+import type { ConnectorFilter, ShapeFilter } from '../model/shapeFilter'
+import { Fields } from './fields'
+import { readConnectorFilter, readShapeFilter } from './filterRead'
+import * as api from './ops'
+
+/**
+ * The reader of the filter "which shapes" (src/api/filterRead.ts): the filter it answers for what somebody
+ * wrote, which is read as itself after JSON, the sentences it refuses in, and the lists a filter is held to.
+ * What a filter as read matches in a diagram is the model's to hold (src/model/shapeFilter.test.ts).
+ */
+
+describe('the filter as read', () => {
+  const fail = (sentence: string): never => {
+    throw new Error(sentence)
+  }
+  const readShapes = (written: object): ShapeFilter => readShapeFilter(new Fields(written as Record<string, unknown>, fail, 'shapes.'), fail, 'shapes.')
+  const readConnectors = (written: object): ConnectorFilter => readConnectorFilter(new Fields(written as Record<string, unknown>, fail, 'connectors.'), fail, 'connectors.')
+  const throughJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+  const WRITTEN_SHAPES: object[] = [
+    { concept: 'Database' },
+    { kind: ['BOX', 'zone'], connected: false },
+    { family: 'agents', not: { label: 'coder' } },
+    { label: '*db', labelMatches: '^users' },
+    { layer: 'services', fill: 'Teal' },
+    { in: 'Vault', locked: false, hasSubDiagram: false, among: ['Orders DB', 'jobs'] },
+  ]
+  const WRITTEN_CONNECTORS: object[] = [
+    { from: 'Coder', dash: 'Dashed' },
+    { to: { concept: 'Database', not: { fill: 'teal' } }, routing: ['curved', 'orthogonal'] },
+    { touches: { family: 'Agents' }, color: 'Red', crossLayer: true, not: { label: 'assign*' } },
+    { labelMatches: 'queue', color: 'auto' },
+  ]
+
+  it('is a filter again: a concept by its id, a kind and a family as the catalogue spells them, a colour as a document stores it, lists', () => {
+    expect(readShapes({ concept: 'DATABASE', kind: 'BOX', family: 'agents', layer: 'Services', fill: 'Teal', among: ['Jobs'], not: { concept: ['queue', ' cache'] } })).toStrictEqual({
+      concept: ['database'],
+      kind: ['box'],
+      family: ['Agents'],
+      layer: ['Services'],
+      fill: swatch('teal'),
+      among: ['Jobs'],
+      not: { concept: ['queue', 'cache'] },
+    })
+    expect(readConnectors({ from: 'Coder', to: { kind: 'Zone' }, routing: 'CURVED', dash: ['dashed', 'Dotted'], color: 'AUTO' })).toStrictEqual({
+      from: 'Coder',
+      to: { kind: ['zone'] },
+      routing: ['curved'],
+      dash: ['dashed', 'dotted'],
+      color: 'auto',
+    })
+  })
+
+  it('holds the fields somebody wrote and no other, in the order the reader reads them', () => {
+    expect(Object.keys(readShapes({}))).toEqual([])
+    expect(Object.keys(readShapes({ not: {}, locked: false, label: '' }))).toEqual(['label', 'locked', 'not'])
+    expect(Object.keys(readConnectors({}))).toEqual([])
+    expect(Object.keys(readConnectors({ crossLayer: false, from: 'Coder', labelMatches: 'queue' }))).toEqual(['labelMatches', 'from', 'crossLayer'])
+  })
+
+  it('holds once what was written twice, where the catalogue spells it', () => {
+    expect(readShapes({ concept: ['database', 'Database'], kind: ['box', 'BOX'], family: ['Agents', 'agents'] })).toStrictEqual({ concept: ['database'], kind: ['box'], family: ['Agents'] })
+    expect(readConnectors({ routing: ['curved', 'Curved'], dash: ['dotted', 'solid', 'DOTTED'] })).toStrictEqual({ routing: ['curved'], dash: ['dotted', 'solid'] })
+  })
+
+  it('keeps the names of layers and of shapes as they were written, a repeat too: a name is refused by its place in its list', () => {
+    const written = { layer: ['Agents', 'agents', 'Agents'], among: ['Jobs', 'Jobs'] }
+    expect(readShapes(written)).toStrictEqual(written)
+  })
+
+  it('holds a colour as a document stores it: a named colour as its digits, digits in lower case, three as three', () => {
+    expect(readShapes({ fill: 'Teal' }).fill).toBe(swatch('teal'))
+    expect(readShapes({ fill: '#A8ECC0' }).fill).toBe('#a8ecc0')
+    expect(readShapes({ fill: '#ABC' }).fill).toBe('#abc')
+  })
+
+  it.each(WRITTEN_SHAPES)('is read as itself, a shape filter: %j', (written) => {
+    const read = readShapes(written)
+    expect(readShapes(throughJson(read))).toEqual(read)
+  })
+
+  it.each(WRITTEN_CONNECTORS)('is read as itself, a connector filter: %j', (written) => {
+    const read = readConnectors(written)
+    expect(readConnectors(throughJson(read))).toEqual(read)
+  })
+
+  it.each<[string, object, string]>([
+    ['a label of more than 400 characters', { label: 'a'.repeat(401) }, '"shapes.label" is too long (401 characters; the limit is 400).'],
+    ['a regular expression of more than 200', { labelMatches: 'a'.repeat(201) }, '"shapes.labelMatches" is too long (201 characters; the limit is 200).'],
+    ['a regular expression that is empty', { labelMatches: ' ' }, '"shapes.labelMatches" must not be empty.'],
+    ['a regular expression that cannot be read', { labelMatches: '(' }, '"shapes.labelMatches" "(" is not a regular expression ('],
+    [
+      'a regular expression that cannot be read, with why and the simpler way',
+      { labelMatches: 'a**' },
+      '"shapes.labelMatches" "a**" is not a regular expression (nothing stands before "*" to repeat). For simple cases use "label" with * wildcards: "*queue*".',
+    ],
+    [
+      'a look ahead, with what a pattern may hold',
+      { labelMatches: '(?=a)b' },
+      '"shapes.labelMatches" "(?=a)b" holds a look ahead ("(?="), which a pattern here does not take. A pattern may hold letters, ".", classes such as [a-z] and \\d \\w \\s, groups ( ) with "|", the repeats * + ? and {2,5} (a count of 100 at the most), ^ $ and \\b. For simple cases use "label" with * wildcards: "*queue*".',
+    ],
+    ['a reference back to a group', { labelMatches: '(a)\\1' }, '"shapes.labelMatches" "(a)\\\\1" holds a reference back to a group ("\\1"), which a pattern here does not take.'],
+    ['a named group, in a filter inside "not"', { not: { labelMatches: '(?<n>a)' } }, '"shapes.not.labelMatches" "(?<n>a)" holds a named group ("(?<"), which a pattern here does not take.'],
+    ['a count past 100', { labelMatches: 'a{101}' }, '"shapes.labelMatches" "a{101}" holds a count past 100 ({101}), which a pattern here does not take.'],
+    ['repeats that multiply to more states than a pattern may make', { labelMatches: '(a{50}){40}' }, '"shapes.labelMatches" "(a{50}){40}" holds repeats that multiply to more than 2000 states, which a pattern here does not take.'],
+    ['a concept that is not in the catalogue, with the one that was meant', { concept: 'databse' }, '"concept" "databse" is not in the catalogue. Did you mean "database"?'],
+    ['a kind inside "not" inside "not", with its path', { not: { not: { kind: 'blob' } } }, '"shapes.not.not.kind" "blob" is not one of "roundedBox", '],
+    ['a filter four deep in "not", before the fourth is read', { not: { not: { not: { not: { kind: 'blob' } } } } }, '"shapes.not.not.not.not" nests too deep: a filter holds filters 3 deep and no deeper.'],
+    [
+      'a field that a shape filter does not have, with the fields it has',
+      { colour: 'red' },
+      'unknown field "shapes.colour". Fields here: "label", "labelMatches", "concept", "kind", "family", "does", "layer", "fill", "in", "connected", "hasSubDiagram", "locked", "among", "not".',
+    ],
+  ])('refuses in the sentence of the API: %s', (_what, written, sentence) => {
+    expect(() => readShapes(written)).toThrow(sentence)
+  })
+
+  it('reads a filter three deep in "not", and a connector filter three deep through an end', () => {
+    expect(readShapes({ not: { not: { not: { locked: true } } } })).toEqual({ not: { not: { not: { locked: true } } } })
+    expect(readConnectors({ not: { to: { not: { locked: true } } } })).toEqual({ not: { to: { not: { locked: true } } } })
+  })
+
+  it('refuses a filter nested thousands deep by a count, and reads nothing of what stands too deep', () => {
+    let read = 0
+    /** A filter that stands too deep: it counts each reading of its concept. */
+    const tooDeep = (holds: object): object => ({
+      get concept(): string {
+        read++
+        return 'database'
+      },
+      not: holds,
+    })
+    let written: object = {}
+    for (let depth = 0; depth < 20_000; depth++) written = depth < 19_996 ? tooDeep(written) : { not: written }
+    expect(() => readShapes(written)).toThrow('"shapes.not.not.not.not" nests too deep: a filter holds filters 3 deep and no deeper.')
+    expect(read).toBe(0)
+  })
+
+  it.each<[string, object, string]>([
+    ['an end that is an empty text', { from: '' }, '"connectors.from" must be a shape (its id or label) or a shape filter such as { "concept": "queue" }, not "".'],
+    ['a kind inside an end, with its path', { to: { kind: 'blob' } }, '"connectors.to.kind" "blob" is not one of "roundedBox", '],
+    [
+      'a filter four deep through an end and its "not", before the fourth is read',
+      { not: { from: { not: { not: { kind: 'blob' } } } } },
+      '"connectors.not.from.not.not" nests too deep: a filter holds filters 3 deep and no deeper.',
+    ],
+    ['a dash that is not one, with the dashes there are', { dash: 'wavy' }, '"connectors.dash" "wavy" is not one of "solid", "dashed", "dotted".'],
+    [
+      'a field that a connector filter does not have, with the fields it has',
+      { concept: 'queue' },
+      'unknown field "connectors.concept". Fields here: "label", "labelMatches", "from", "to", "touches", "routing", "dash", "color", "crossLayer", "not".',
+    ],
+  ])('refuses a connector filter in the sentence of the API: %s', (_what, written, sentence) => {
+    expect(() => readConnectors(written)).toThrow(sentence)
+  })
+
+  it('says the path it was handed, whatever that is', () => {
+    expect(() => readShapeFilter(new Fields({ family: 'Robots' }, fail, 'rule.'), fail, 'rule.')).toThrow('"rule.family" "Robots" is not one of "Agents", ')
+  })
+})
+
+describe('the lists a filter is held to', () => {
+  it('the kinds are the list the API publishes', () => {
+    expect(api.SHAPE_KINDS).toBe(SHAPE_KINDS)
+  })
+
+  it("the model's routings and dashes are the API's own two, value for value and in their order", () => {
+    expect(ROUTINGS).toEqual(api.ROUTINGS)
+    expect(DASHES).toEqual(api.DASHES)
+  })
+})

@@ -1,0 +1,710 @@
+import { describe, expect, it } from 'vitest'
+import type { Gestures } from '../../pointer/gestures'
+import type { GestureKind, Tool } from '../../store/uiStore'
+import { contextHint, keyNames, statusHint } from './hints'
+import type { HintContext } from './hints'
+import { connectorHandle } from './useStatus'
+
+function ctx(patch: Partial<HintContext> = {}): HintContext {
+  return {
+    tool: 'select',
+    gesture: null,
+    viewMode: '2d',
+    editing: false,
+    panHeld: false,
+    placing: null,
+    selection: { nodes: 0, edges: 0 },
+    empty: false,
+    isMac: true,
+    ...patch,
+  }
+}
+
+describe('keyNames', () => {
+  it('names the modifiers the way the keyboard does', () => {
+    expect(keyNames(true)).toEqual({ mod: 'Cmd', alt: 'Option' })
+    expect(keyNames(false)).toEqual({ mod: 'Ctrl', alt: 'Alt' })
+  })
+})
+
+describe('contextHint', () => {
+  it('invites selecting and adding when the Select tool has nothing selected', () => {
+    expect(contextHint(ctx())).toBe(
+      'Cmd-drag on empty space to select several. Double-click to add a box.',
+    )
+    expect(contextHint(ctx({ isMac: false }))).toBe('Ctrl-drag on empty space to select several. Double-click to add a box.')
+  })
+
+  it('explains the camera when idle in the 3D view, by the gestures that move it', () => {
+    expect(contextHint(ctx({ viewMode: '3d' }))).toBe('Drag on empty space to pan, right-drag to orbit, scroll to zoom.')
+  })
+
+  describe('reads the person’s table of gestures, in each of the four arrangements', () => {
+    const ARRANGEMENTS: Array<{ gestures: Gestures; rest3d: string; restFlat: string; panning: string; orbiting: string }> = [
+      {
+        gestures: { pan: 'drag', orbit: 'rightDrag', box: 'modDrag' },
+        rest3d: 'Drag on empty space to pan, right-drag to orbit, scroll to zoom.',
+        restFlat: 'Ctrl-drag on empty space to select several. Double-click to add a box.',
+        panning: 'Drag to pan the view. Ctrl-drag on empty space selects with a box.',
+        orbiting: 'Drag to orbit around the diagram. Drag on empty space pans.',
+      },
+      {
+        gestures: { pan: 'modDrag', orbit: 'rightDrag', box: 'drag' },
+        rest3d: 'Ctrl-drag on empty space to pan, right-drag to orbit, scroll to zoom.',
+        restFlat: 'Drag on empty space to select several. Double-click to add a box.',
+        panning: 'Panning the view. Drag on empty space selects with a box.',
+        orbiting: 'Drag to orbit around the diagram. Ctrl-drag on empty space pans.',
+      },
+      {
+        gestures: { pan: 'rightDrag', orbit: 'drag', box: 'modDrag' },
+        rest3d: 'Right-drag to pan, drag on empty space to orbit, scroll to zoom.',
+        restFlat: 'Ctrl-drag on empty space to select several. Double-click to add a box.',
+        panning: 'Drag to pan the view. Ctrl-drag on empty space selects with a box.',
+        orbiting: 'Drag to orbit around the diagram. Right-drag pans.',
+      },
+      {
+        gestures: { pan: 'rightDrag', orbit: 'modDrag', box: 'drag' },
+        rest3d: 'Right-drag to pan, Ctrl-drag on empty space to orbit, scroll to zoom.',
+        restFlat: 'Drag on empty space to select several. Double-click to add a box.',
+        panning: 'Panning the view. Drag on empty space selects with a box.',
+        orbiting: 'Drag to orbit around the diagram. Right-drag pans.',
+      },
+    ]
+
+    it.each(ARRANGEMENTS)('$gestures', ({ gestures, rest3d, restFlat, panning, orbiting }) => {
+      const with_ = (patch: Partial<HintContext>) => contextHint(ctx({ gestures, isMac: false, ...patch }))
+      expect(with_({ viewMode: '3d' })).toBe(rest3d)
+      expect(with_({})).toBe(restFlat)
+      expect(with_({ gesture: 'pan' })).toBe(panning)
+      expect(with_({ gesture: 'orbit', viewMode: '3d' })).toBe(orbiting)
+    })
+
+    it('says no more than that the view pans where the Hand tool or Space pans it: no box is drawn there', () => {
+      expect(contextHint(ctx({ gesture: 'pan', tool: 'hand' }))).toBe('Drag to pan the view.')
+      expect(contextHint(ctx({ gesture: 'pan', panHeld: true }))).toBe('Drag to pan the view.')
+    })
+  })
+
+  it('invites the first shape on an empty diagram, in either view', () => {
+    const expected = 'Double-click anywhere to add a box. Pick other shapes from the rail on the left.'
+    expect(contextHint(ctx({ empty: true }))).toBe(expected)
+    expect(contextHint(ctx({ empty: true, viewMode: '3d' }))).toBe(expected)
+  })
+
+  it('names the move modifiers for the platform', () => {
+    expect(contextHint(ctx({ gesture: 'move', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
+      'Hold Shift to stay on one axis, Option to duplicate, Cmd to move freely.',
+    )
+    expect(contextHint(ctx({ gesture: 'move', isMac: false, selection: { nodes: 2, edges: 0 } }))).toBe(
+      'Hold Shift to stay on one axis, Alt to duplicate, Ctrl to move freely.',
+    )
+  })
+
+  it('says what Alt does for a zone, where it does not duplicate', () => {
+    const moving = contextHint(ctx({ gesture: 'move', isMac: false, selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
+    expect(moving).toContain('Hold Alt to move the zone alone')
+    expect(moving).not.toContain('duplicate')
+    const idle = contextHint(ctx({ isMac: false, selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
+    expect(idle).toContain('Hold Alt while dragging to move the zone alone')
+  })
+
+  it('names the modifiers of the handles, which differ between the views, for pictures and for artwork', () => {
+    expect(contextHint(ctx({ gesture: 'resize', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
+      'Hold Shift to keep its proportions, Option to resize from the centre, Cmd to ignore the grid.',
+    )
+    expect(contextHint(ctx({ gesture: 'resize', isMac: false, selection: { nodes: 1, edges: 0, onlyKind: 'image' } }))).toBe(
+      'Hold Shift to change its proportions, Alt to resize from the centre, Ctrl to ignore the grid.',
+    )
+    // Artwork keeps its proportions by itself, like a picture, and Shift frees them (the handles module, wave 4).
+    expect(contextHint(ctx({ gesture: 'resize', selection: { nodes: 1, edges: 0, onlyKind: 'art' } }))).toBe(
+      'Hold Shift to change its proportions, Option to resize from the centre, Cmd to ignore the grid.',
+    )
+    // In 3D the same gesture kind covers the height handle, so only what holds for both is promised.
+    expect(contextHint(ctx({ gesture: 'resize', viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
+      'Drag to resize. Hold Cmd to ignore the grid. Esc cancels.',
+    )
+    expect(contextHint(ctx({ gesture: 'rotate' }))).toBe('It turns in 15° steps. Hold Shift to turn it freely. Esc cancels.')
+    expect(contextHint(ctx({ gesture: 'lift', isMac: false }))).toBe(
+      'Drag up or down to lift it off its layer. Hold Ctrl to ignore the grid. Esc cancels.',
+    )
+  })
+
+  it('talks about the end, not about duplicating, while a connector end is dragged', () => {
+    const hint = contextHint(ctx({ gesture: 'move', handle: 'end', selection: { nodes: 0, edges: 1 } }))
+    expect(hint).toBe(
+      "Drag along a shape's edge to choose where the end attaches, or to its middle to attach automatically. Hold Cmd to place it freely. Esc cancels.",
+    )
+    // What matters most comes first: a narrow status bar cuts the sentence from the end.
+    expect(hint.indexOf('attach automatically')).toBeLessThan(110)
+    expect(contextHint(ctx({ gesture: 'move', handle: 'end', selection: { nodes: 0, edges: 1 }, isMac: false }))).toContain(
+      'Hold Ctrl to place it freely',
+    )
+  })
+
+  it('says nothing about where an end attaches while a bend of the route is dragged', () => {
+    const hint = contextHint(ctx({ gesture: 'move', handle: 'bend', selection: { nodes: 0, edges: 1 } }))
+    expect(hint).toBe("Drag the bend to shape the connector's route. Hold Cmd to ignore the grid. Esc cancels.")
+    expect(hint).not.toMatch(/attach|\bend\b/)
+    expect(contextHint(ctx({ gesture: 'move', handle: 'bend', selection: { nodes: 0, edges: 1 }, isMac: false }))).toContain(
+      'Hold Ctrl to ignore the grid',
+    )
+  })
+
+  it('says what each of a connector\'s handles does when it is not known which one is dragged', () => {
+    const hint = contextHint(ctx({ gesture: 'move', selection: { nodes: 0, edges: 2 } }))
+    expect(hint).toBe('Drop an end on a shape to attach it there. Drag a bend to shape the route. Esc cancels.')
+    expect(hint).not.toContain('duplicate')
+  })
+
+  it('tells which of a connector\'s handles is pressed from the name the handles module gives it', () => {
+    expect(connectorHandle('end:source')).toBe('end')
+    expect(connectorHandle('end:target')).toBe('end')
+    expect(connectorHandle('waypoint:2')).toBe('bend')
+    expect(connectorHandle('mid:0')).toBe('bend')
+    // A shape's handles are not a connector's, and nothing pressed is nothing known.
+    expect(connectorHandle('resize:ne')).toBeNull()
+    expect(connectorHandle('axis:x')).toBeNull()
+    expect(connectorHandle(null)).toBeNull()
+  })
+
+  it('keeps the move hint for a shape whatever handle was last pressed', () => {
+    expect(contextHint(ctx({ gesture: 'move', handle: 'bend', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
+      'Hold Shift to stay on one axis, Option to duplicate, Cmd to move freely.',
+    )
+  })
+
+  it('says what a carry to another layer would do, in place of what Shift means in a move', () => {
+    const says = 'Moves to “Experience”. Let go to do it. Esc puts it back.'
+    for (const onlyKind of ['box', 'zone'] as const) {
+      const carried = ctx({ gesture: 'move', viewMode: '3d', layerCarry: says, selection: { nodes: 1, edges: 0, onlyKind } })
+      expect(contextHint(carried)).toBe(says)
+      expect(statusHint(carried, { view: 'The view speaks.' })).toBe(says)
+    }
+  })
+
+  it('says what letting go would do while a dragged shape rests over another, in place of the move\'s own sentence', () => {
+    const says = 'Let go to put Evals inside CI pipeline. Move away to keep moving it, hold Ctrl to lay it on top. Esc cancels.'
+    const held = ctx({ gesture: 'move', dropInto: says, selection: { nodes: 1, edges: 0, onlyKind: 'box' } })
+    expect(contextHint(held)).toBe(says)
+    expect(statusHint(held, { view: 'The view speaks.' })).toBe(says)
+    expect(contextHint(ctx({ gesture: 'move', dropInto: null, selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe('Hold Shift to stay on one axis, Option to duplicate, Cmd to move freely.')
+  })
+
+  it('says how a connector end is moved (section 4.14) while one connector is selected', () => {
+    const hint = contextHint(ctx({ selection: { nodes: 0, edges: 1 } }))
+    expect(hint).toBe(
+      "Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. Double-click or press Enter for its options.",
+    )
+    // A connector follows a shape's rule: its options as a shape's, its label in place on the rename's chord.
+    expect(contextHint(ctx({ selection: { nodes: 0, edges: 1 }, commandKeys: { rename: '⇧⏎' } }))).toBe(`${hint} ⇧⏎ labels it.`)
+  })
+
+  it('describes placing and connecting as in the pointer map', () => {
+    expect(contextHint(ctx({ tool: 'place', placing: { kind: 'cylinder' } }))).toBe(
+      'Click, or press Enter, to drop the shape. Hold Shift to drop several. Esc cancels.',
+    )
+    expect(contextHint(ctx({ tool: 'place', placing: { kind: 'image', imageSrc: 'data:,' } }))).toBe(
+      'Click to drop the image. Esc cancels.',
+    )
+    expect(contextHint(ctx({ gesture: 'connect' }))).toBe(
+      'Release on a shape to connect. Release on empty space to choose a shape to connect to.',
+    )
+    expect(contextHint(ctx({ tool: 'connect' }))).toBe(
+      'Drag from one shape to another, or click one and then the other. Esc goes back to selecting.',
+    )
+  })
+
+  it('promises a new shape on empty space only for a drag from a connection dot, never for the Connect tool', () => {
+    // The Connect tool joins shapes that exist; its gesture also covers the wait for the second click.
+    const withTool = contextHint(ctx({ tool: 'connect', gesture: 'connect' }))
+    expect(withTool).toBe('Release on, or click, the shape to connect to. Click the same shape again to connect it to itself. Esc cancels.')
+    expect(withTool).not.toContain('empty space')
+    expect(contextHint(ctx({ tool: 'select', gesture: 'connect' }))).toContain('Release on empty space to choose a shape to connect to')
+  })
+
+  describe('the Connect tool after its first click', () => {
+    const waits = (firstTakesLoop?: boolean) => contextHint(ctx({ tool: 'connect', gesture: 'connect', firstTakesLoop }))
+    const WITH_THE_LOOP = 'Release on, or click, the shape to connect to. Click the same shape again to connect it to itself. Esc cancels.'
+
+    it('on a zone, which takes no loop, promises none', () => {
+      expect(waits(false)).toBe('Release on, or click, the shape to connect to. Esc cancels.')
+    })
+
+    it('on a shape that takes a loop says how one is made, as it always did', () => {
+      expect(waits(true)).toBe(WITH_THE_LOOP)
+    })
+
+    it('where the first shape is not known says the loop too', () => {
+      expect(waits()).toBe(WITH_THE_LOOP)
+    })
+  })
+
+  describe('while only some shapes are shown', () => {
+    const showing = { shown: 12, total: 41 }
+
+    it('says how many are on the stage and how to get the rest back, in the keys of the platform', () => {
+      expect(contextHint(ctx({ showing }))).toBe('Showing only 12 of 41 shapes. Press Esc or Shift+Option+Q to show everything.')
+      expect(contextHint(ctx({ showing, isMac: false }))).toBe(
+        'Showing only 12 of 41 shapes. Press Esc or Shift+Alt+Q to show everything.',
+      )
+      expect(contextHint(ctx({ showing: { shown: 1, total: 1 } }))).toContain('1 of 1 shape.')
+    })
+
+    it('a layer an agent set aside is said after it and before the cut, with the way back that works', () => {
+      const aside = ['People and surfaces']
+      expect(contextHint(ctx({ aside }))).toBe('People and surfaces is hidden here by an agent. Show everything brings it back.')
+      expect(contextHint(ctx({ aside, showing }))).toContain('Showing only 12 of 41 shapes')
+      expect(contextHint(ctx({ aside: [] }))).toBe(contextHint(ctx({})))
+    })
+
+    it('comes before "where you are" inside a shape, because Esc brings the shapes back first', () => {
+      expect(contextHint(ctx({ showing, inside: 'Checkout' }))).toContain('Showing only 12 of 41 shapes')
+    })
+
+    it('gives way to a selection, a tool, a drag and typing, and says nothing while everything is shown', () => {
+      expect(contextHint(ctx({ showing, selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain('Drag to move it')
+      expect(contextHint(ctx({ showing, tool: 'hand' }))).toBe('Drag to pan. Scroll to zoom.')
+      expect(contextHint(ctx({ showing, gesture: 'marquee' }))).toContain('Drag across the shapes')
+      expect(contextHint(ctx({ showing, editing: true }))).toContain('Type the text')
+      expect(contextHint(ctx({ showing: null }))).toBe('Cmd-drag on empty space to select several. Double-click to add a box.')
+    })
+  })
+
+  it('lets a drag in progress win over the tool, the selection and text editing', () => {
+    const busy = ctx({ tool: 'place', placing: { kind: 'box' }, editing: true, panHeld: true, gesture: 'orbit' })
+    expect(contextHint(busy)).toBe('Drag to orbit around the diagram. Drag on empty space pans.')
+  })
+
+  it('puts text editing ahead of the tool, and held Space ahead of the tool', () => {
+    expect(contextHint(ctx({ editing: true, selection: { nodes: 1, edges: 0 } }))).toBe(
+      'Type the text. Enter finishes, Shift+Enter starts a new line.',
+    )
+    expect(contextHint(ctx({ panHeld: true, tool: 'connect' }))).toBe(
+      'Drag to pan. Let go of Space to get your tool back.',
+    )
+  })
+
+  it('adapts the Hand tool to the view', () => {
+    expect(contextHint(ctx({ tool: 'hand' }))).toBe('Drag to pan. Scroll to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', viewMode: '3d' }))).toBe('Drag to pan, Option-drag to orbit, scroll to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', isMac: false }))).toBe(
+      'Drag to pan, Alt-drag to orbit, scroll to zoom.',
+    )
+  })
+
+  it('says how the view zooms by the choice of scrolling, at rest in 3D and with the Hand tool: a plain scroll only where it zooms', () => {
+    expect(contextHint(ctx({ viewMode: '3d', scroll: 'zoom' }))).toBe('Drag on empty space to pan, right-drag to orbit, scroll to zoom.')
+    expect(contextHint(ctx({ viewMode: '3d', scroll: 'pan' }))).toBe('Drag on empty space to pan, right-drag to orbit, pinch or Cmd-scroll to zoom.')
+    expect(contextHint(ctx({ viewMode: '3d', scroll: 'byDevice' }))).toBe('Drag on empty space to pan, right-drag to orbit, mouse wheel or pinch to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', scroll: 'pan' }))).toBe('Drag to pan. Pinch or Cmd-scroll to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', scroll: 'pan', isMac: false }))).toBe('Drag to pan. Pinch or Ctrl-scroll to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', scroll: 'byDevice' }))).toBe('Drag to pan. Mouse wheel or pinch to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', scroll: 'pan' }))).toBe('Drag to pan, Option-drag to orbit, pinch or Cmd-scroll to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', scroll: 'byDevice' }))).toBe('Drag to pan, Option-drag to orbit, mouse wheel or pinch to zoom.')
+  })
+
+  it('talks about what is selected', () => {
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain('Drag a dot on its side')
+    expect(contextHint(ctx({ viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain(
+      'Drag the upright arrow to lift it',
+    )
+    expect(contextHint(ctx({ selection: { nodes: 0, edges: 1 } }))).toContain('press Enter for its options')
+    expect(contextHint(ctx({ selection: { nodes: 0, edges: 3 } }))).toContain('Restyle them together')
+    expect(contextHint(ctx({ selection: { nodes: 3, edges: 2 } }))).toContain('Arrange menu')
+  })
+
+  it('says in the 3D view how the pointer takes the one selected shape to another layer', () => {
+    expect(contextHint(ctx({ viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
+      'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Enter for its options.',
+    )
+  })
+
+  it('explains why a locked selection will not move', () => {
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box', locked: true } }))).toBe(
+      // Its text can still be edited (section 4.2), so "to change it" would promise too little.
+      'This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.',
+    )
+    expect(contextHint(ctx({ selection: { nodes: 4, edges: 1, locked: true } }))).toBe(
+      'These shapes are locked. Unlock them from the Edit menu to change them.',
+    )
+  })
+
+  describe('inside the diagram of a shape', () => {
+    it('says where you are and how to get back when nothing else is going on, in either view', () => {
+      expect(contextHint(ctx({ inside: 'Checkout' }))).toBe('Inside Checkout. Press Esc to go back.')
+      expect(contextHint(ctx({ inside: 'Checkout', viewMode: '3d' }))).toBe('Inside Checkout. Press Esc to go back.')
+    })
+
+    it('does not say "Inside" twice for a diagram that is still named after its shape', () => {
+      expect(contextHint(ctx({ inside: 'Inside Payment service' }))).toBe('Inside Payment service. Press Esc to go back.')
+      expect(contextHint(ctx({ inside: 'Inside this shape' }))).toBe('Inside this shape. Press Esc to go back.')
+      // Only as a word of its own: "Insider trading" is a name like any other.
+      expect(contextHint(ctx({ inside: 'Insider trading' }))).toBe('Inside Insider trading. Press Esc to go back.')
+    })
+
+    it('invites the first shape of an empty diagram and still shows the way back', () => {
+      expect(contextHint(ctx({ inside: 'Checkout', empty: true }))).toBe(
+        'Inside Checkout. Double-click anywhere to add a box, or press Esc to go back.',
+      )
+    })
+
+    it('gives way to anything more specific: a selection, a tool, a drag, typing', () => {
+      const inside = { inside: 'Checkout' }
+      expect(contextHint(ctx({ ...inside, selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain('Drag to move it')
+      expect(contextHint(ctx({ ...inside, tool: 'connect' }))).toContain('Drag from one shape to another')
+      expect(contextHint(ctx({ ...inside, tool: 'hand' }))).toBe('Drag to pan. Scroll to zoom.')
+      expect(contextHint(ctx({ ...inside, gesture: 'marquee' }))).toContain('Drag across the shapes')
+      expect(contextHint(ctx({ ...inside, editing: true }))).toContain('Type the text')
+      expect(contextHint(ctx({ ...inside, panHeld: true }))).toContain('Let go of Space')
+    })
+
+    it('says nothing of the kind while the root diagram is open', () => {
+      expect(contextHint(ctx({ inside: null }))).toBe('Cmd-drag on empty space to select several. Double-click to add a box.')
+      expect(contextHint(ctx({ inside: undefined, empty: true }))).toContain('Double-click anywhere to add a box. Pick')
+    })
+
+    it('cuts a long name short, so the way back still fits on the line', () => {
+      const long = 'What happens to an order between the moment it is placed and the moment it ships'
+      const hint = contextHint(ctx({ inside: long, empty: true }))
+      expect(hint).toBe('Inside What happens to an order between the mo… Double-click anywhere to add a box, or press Esc to go back.')
+      expect(hint.length).toBeLessThanOrEqual(120)
+    })
+
+    it('copes with a name that ends its own sentence, spans lines or is missing', () => {
+      expect(contextHint(ctx({ inside: 'What happens next?' }))).toBe('Inside What happens next? Press Esc to go back.')
+      expect(contextHint(ctx({ inside: 'Order\n  service' }))).toBe('Inside Order service. Press Esc to go back.')
+      expect(contextHint(ctx({ inside: '' }))).toBe('Inside this shape. Press Esc to go back.')
+    })
+  })
+
+  it('has a sentence for every gesture and every tool, with no symbols or shouting', () => {
+    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'resize', 'rotate', 'lift', 'pan', 'orbit']
+    const tools: Tool[] = ['select', 'hand', 'connect', 'place']
+    const sentences = [
+      ...gestures.map((gesture) => contextHint(ctx({ gesture }))),
+      contextHint(ctx({ tool: 'connect', gesture: 'connect' })),
+      contextHint(ctx({ showing: { shown: 120, total: 1410 } })),
+      ...tools.flatMap((tool) => [contextHint(ctx({ tool })), contextHint(ctx({ tool, viewMode: '3d' }))]),
+    ]
+    for (const sentence of sentences) {
+      expect(sentence).toMatch(/^[A-Z].*\.$/)
+      // Interface language rules: no middle dots, no arrows, no all-caps words (Esc and 3D-style tokens are fine).
+      expect(sentence).not.toMatch(/[·→]/)
+      expect(sentence).not.toMatch(/\b[A-Z]{4,}\b/)
+      expect(sentence.length).toBeLessThanOrEqual(120)
+    }
+  })
+})
+
+describe('the rule of the keys on the status line: Enter or a double click for the options, the rename’s chord to rename', () => {
+  const one = { nodes: 1, edges: 0, onlyKind: 'box' as const }
+
+  it('names the chord it is handed for the rename, and is whole without it where the command has no key', () => {
+    expect(contextHint(ctx({ selection: one, commandKeys: { rename: '⇧⏎' } }))).toBe(
+      'Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.',
+    )
+    expect(contextHint(ctx({ selection: one }))).toBe('Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.')
+  })
+
+  it.each(['text', 'note'] as const)('says of a %s that a double click types in it: its words are all it is', (onlyKind) => {
+    const selection = { nodes: 1, edges: 0, onlyKind }
+    expect(contextHint(ctx({ selection, commandKeys: { rename: '⇧⏎' } }))).toBe(
+      'Drag to move it. Double-click or press ⇧⏎ to type in it, Enter for its options. Drag a dot on its side to connect it.',
+    )
+    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to type in it, Enter for its options. Drag a dot on its side to connect it.')
+  })
+
+  it('says of a file shape that a double click gives its file back: its options are on Enter', () => {
+    const selection = { nodes: 1, edges: 0, onlyKind: 'image' as const, givesFile: true }
+    expect(contextHint(ctx({ selection, commandKeys: { rename: '⇧⏎' } }))).toBe(
+      'Drag to move it. Double-click to get its file back, press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.',
+    )
+    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to get its file back, press Enter for its options. Drag a dot on its side to connect it.')
+  })
+
+  it('says in no sentence that Enter or a double click edits a text, and types no function key', () => {
+    const said = [
+      contextHint(ctx({ selection: one, commandKeys: { rename: '⇧⏎' } })),
+      contextHint(ctx({ viewMode: '3d', selection: one, commandKeys: { rename: '⇧⏎' } })),
+      contextHint(ctx({ selection: { ...one, hasDiagram: true }, commandKeys: { rename: '⇧⏎' } })),
+      contextHint(ctx({ selection: { nodes: 0, edges: 1 }, commandKeys: { rename: '⇧⏎' } })),
+    ].join(' ')
+    expect(said).not.toMatch(/edit its text|Enter labels|F2/)
+  })
+})
+
+describe('a shape with a diagram inside (exploding-13)', () => {
+  const selection = { nodes: 1, edges: 0, onlyKind: 'roundedBox' as const, hasDiagram: true }
+
+  it('says how to open the diagram, with the key the registry gives, in both views', () => {
+    for (const viewMode of ['2d', '3d'] as const) {
+      const hint = contextHint(ctx({ viewMode, selection, commandKeys: { open: '⌘⏎' } }))
+      expect(hint).toBe('Press ⌘⏎ to open the diagram inside it. Drag to move it, press Enter for its options.')
+    }
+  })
+
+  it('points at the menu when the command has no key', () => {
+    expect(contextHint(ctx({ selection }))).toBe('Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.')
+  })
+
+  it('fits the bar: no longer than the sentence for a plain shape', () => {
+    const plain = contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'roundedBox' } }))
+    expect(contextHint(ctx({ selection, commandKeys: { open: 'Ctrl+Enter' } })).length).toBeLessThanOrEqual(plain.length)
+  })
+
+  it('still says a locked shape is locked', () => {
+    expect(contextHint(ctx({ selection: { ...selection, locked: true } }))).toContain('locked')
+  })
+})
+
+describe('adding to the selection from the keyboard (keyboard-6)', () => {
+  it('says what the walking keys do now and how to stop', () => {
+    const hint = contextHint(ctx({ adding: true, selection: { nodes: 2, edges: 0 }, commandKeys: { add: 'K' } }))
+    expect(hint).toBe('Adding to the selection. Tab or Option+arrows walk to another shape, K keeps it, Esc stops.')
+    expect(contextHint(ctx({ adding: true, isMac: false, commandKeys: { add: 'K' } }))).toContain('Tab or Alt+arrows')
+  })
+
+  it('names the command when its key is switched off', () => {
+    expect(contextHint(ctx({ adding: true }))).toContain('Add to the selection keeps it')
+  })
+
+  it('gives way to a drag, to typing, and to another tool', () => {
+    expect(contextHint(ctx({ adding: true, gesture: 'move', selection: { nodes: 1, edges: 0 } }))).not.toContain('Adding')
+    expect(contextHint(ctx({ adding: true, editing: true }))).not.toContain('Adding')
+    expect(contextHint(ctx({ adding: true, tool: 'hand' }))).not.toContain('Adding')
+  })
+})
+
+describe('a shape that stays armed (section 4.18)', () => {
+  const placing = { kind: 'roundedBox' } as HintContext['placing']
+
+  it('says the next click drops another and that Esc ends it, not that Shift is needed', () => {
+    const hint = contextHint(ctx({ tool: 'place', placing, staysArmed: true }))
+    expect(hint).toBe('Click to drop another. Esc when you are done.')
+    expect(hint).not.toContain('Shift')
+  })
+
+  it('keeps the usual sentence for a shape armed once', () => {
+    expect(contextHint(ctx({ tool: 'place', placing }))).toBe('Click, or press Enter, to drop the shape. Hold Shift to drop several. Esc cancels.')
+  })
+})
+
+describe('an armed shape that Enter joins to the one in hand', () => {
+  const armed = { tool: 'place', placing: { concept: 'queue' } } as const
+
+  it('says where Enter puts it, how to drop it on its own, and that a click is free', () => {
+    expect(contextHint(ctx({ ...armed, joinsAfter: 'Customer' }))).toBe(
+      'Enter puts it after Customer, joined to it. Esc, then Enter, drops it on its own. A click drops it anywhere.',
+    )
+  })
+
+  it('speaks first in AI factory too, before a view or a wait', () => {
+    expect(statusHint(ctx({ ...armed, joinsAfter: 'Customer', selection: { nodes: 1, edges: 0 } }), { view: 'A view', wait: 'A wait' })).toMatch(/^Enter puts it after Customer, joined to it\./)
+  })
+
+  it('cuts a long name to 24 characters and writes it on one line', () => {
+    const hint = contextHint(ctx({ ...armed, joinsAfter: 'Reviewer of every pull\nrequest that touches billing' }))
+    expect(hint).toMatch(/^Enter puts it after Reviewer of every pull…, joined to it\./)
+    expect(contextHint(ctx({ ...armed, joinsAfter: 'A name of 24 characters!' }))).toContain('after A name of 24 characters!, joined')
+  })
+
+  it('is the sentence of today where Enter drops the shape on its own, and gives way to a picture and to a shape armed to stay', () => {
+    for (const joinsAfter of [null, undefined, '']) {
+      expect(contextHint(ctx({ ...armed, joinsAfter }))).toBe('Click, or press Enter, to drop the shape. Hold Shift to drop several. Esc cancels.')
+    }
+    expect(contextHint(ctx({ tool: 'place', placing: { imageSrc: 'data:,' }, joinsAfter: 'Customer' }))).toBe('Click to drop the image. Esc cancels.')
+    expect(contextHint(ctx({ ...armed, staysArmed: true, joinsAfter: 'Customer' }))).toBe('Click to drop another. Esc when you are done.')
+  })
+})
+
+describe('statusHint: who speaks in the status bar of the AI factory interface', () => {
+  const NOTICE = 'Live events light the drawing here. Basic (⇧0) plays them as packets.'
+  const FOCUS = 'Enter shows it on the diagram. Right arrow opens it.'
+  const VIEW = 'Click a piece of work to follow it, a shape to see what happened there.'
+  const all = { notice: NOTICE, focus: FOCUS, view: VIEW }
+  const selected = { nodes: 1, edges: 0, onlyKind: 'box' as const }
+
+  it('is the sentence the bar always had when nobody else has one', () => {
+    for (const patch of [{}, { viewMode: '3d' as const }, { empty: true }, { selection: selected }, { inside: 'Checkout' }, { gesture: 'move' as const, selection: selected }]) {
+      expect(statusHint(ctx(patch))).toBe(contextHint(ctx(patch)))
+      expect(statusHint(ctx(patch), { notice: null, focus: null, view: null })).toBe(contextHint(ctx(patch)))
+      expect(statusHint(ctx(patch), { notice: '', focus: '   ', view: undefined })).toBe(contextHint(ctx(patch)))
+    }
+  })
+
+  it('rung 1: what the hands are doing wins over every voice', () => {
+    const busy: Array<Partial<HintContext>> = [
+      { gesture: 'move', selection: selected },
+      { gesture: 'marquee' },
+      { gesture: 'pan' },
+      { editing: true },
+      { panHeld: true },
+      { adding: true, selection: selected },
+      { tool: 'place', placing: { kind: 'box' } },
+      { tool: 'connect' },
+      { tool: 'hand' },
+    ]
+    for (const patch of busy) expect(statusHint(ctx(patch), all), JSON.stringify(patch)).toBe(contextHint(ctx(patch)))
+    // Typing a label is a busy hand too: "A drag or typing still wins over it."
+    expect(statusHint(ctx({ editing: true }), all)).toBe('Type the text. Enter finishes, Shift+Enter starts a new line.')
+  })
+
+  it('rung 2: the notice that stands for a few seconds comes next, selection or not', () => {
+    expect(statusHint(ctx(), all)).toBe(NOTICE)
+    expect(statusHint(ctx({ selection: selected }), all)).toBe(NOTICE)
+    expect(statusHint(ctx({ showing: { shown: 2, total: 9 } }), all)).toBe(NOTICE)
+  })
+
+  it('rung 3: then what the keys do where the keyboard is', () => {
+    const voices = { focus: FOCUS, view: VIEW }
+    expect(statusHint(ctx(), voices)).toBe(FOCUS)
+    expect(statusHint(ctx({ selection: selected }), voices)).toBe(FOCUS)
+    expect(statusHint(ctx({ inside: 'Checkout' }), voices)).toBe(FOCUS)
+    expect(statusHint(ctx({ showing: { shown: 2, total: 9 } }), voices)).toBe(FOCUS)
+  })
+
+  it('the sentence of a selected shape that carries a sign is said also while the keyboard is in a dock', () => {
+    const WAIT = 'Reviewers holds up 403: closed until Mon 09:00.'
+    const TIE = 'Lead agent waits for Reviewer: by way of Ask a person and Inbox. Until Mon 09:00, then Reviewer.'
+    const inDock = { focus: FOCUS, wait: WAIT, view: VIEW }
+    // Observe opens with the keyboard in its dock: Alt+G from there selects the shape, and the bar says its wait.
+    expect(statusHint(ctx({ selection: selected }), inDock)).toBe(WAIT)
+    expect(statusHint(ctx({ selection: selected, viewMode: '3d' }), inDock)).toBe(WAIT)
+    // A selected connector that carries a tie: the same.
+    expect(statusHint(ctx({ selection: { nodes: 0, edges: 1 } }), { ...inDock, wait: TIE })).toBe(TIE)
+    // What the selection does not wait for: the dock says what its keys do, as it did.
+    expect(statusHint(ctx({ selection: selected }), { ...inDock, wait: null })).toBe(FOCUS)
+    expect(statusHint(ctx({ selection: selected }), { ...inDock, wait: '  ' })).toBe(FOCUS)
+    // With nothing selected the wait is the resting step's, and the dock that has the keyboard still speaks first.
+    expect(statusHint(ctx(), inDock)).toBe(FOCUS)
+    expect(statusHint(ctx({ inside: 'Checkout' }), inDock)).toBe(FOCUS)
+    // What the hands are doing and a notice still come before it.
+    expect(statusHint(ctx({ gesture: 'move', selection: selected }), inDock)).toBe(contextHint(ctx({ gesture: 'move', selection: selected })))
+    expect(statusHint(ctx({ selection: selected }), { ...inDock, drag: 'Let go to say where this goes in.' })).toBe('Let go to say where this goes in.')
+    expect(statusHint(ctx({ selection: selected }), { ...inDock, notice: NOTICE })).toBe(NOTICE)
+  })
+
+  it('rung 4: with nothing selected, "show only" held by a person, then the diagram inside a shape', () => {
+    const voices = { view: VIEW }
+    expect(statusHint(ctx({ showing: { shown: 9, total: 51 } }), voices)).toBe('Showing only 9 of 51 shapes. Press Esc or Shift+Option+Q to show everything.')
+    expect(statusHint(ctx({ inside: 'Checkout' }), voices)).toBe('Inside Checkout. Press Esc to go back.')
+    // "Show only" first: there Esc brings the hidden shapes back before it goes back up.
+    expect(statusHint(ctx({ inside: 'Checkout', showing: { shown: 1, total: 4 } }), voices)).toMatch(/^Showing only 1 of 4 shapes/)
+    // With something selected neither is said: Esc clears the selection first, and the view speaks.
+    expect(statusHint(ctx({ inside: 'Checkout', showing: { shown: 1, total: 4 }, selection: selected }), voices)).toBe(VIEW)
+  })
+
+  it('then what work waits for where the person is: before the open view, after what changes Esc', () => {
+    const WAIT = 'Reviewers holds up 403: closed until Mon 09:00.'
+    const voices = { wait: WAIT, view: VIEW }
+    // A selected shape that carries a sign: its sentence, in place of the view's and of the bar's own.
+    expect(statusHint(ctx({ selection: selected }), voices)).toBe(WAIT)
+    expect(statusHint(ctx({ selection: selected, viewMode: '3d' }), { wait: WAIT })).toBe(WAIT)
+    // The step that rests in Build, with nothing selected.
+    expect(statusHint(ctx(), voices)).toBe(WAIT)
+    // What the hands are doing and a notice still come first; so do the keys where the keyboard is, for the step that rests.
+    expect(statusHint(ctx({ gesture: 'move', selection: selected }), voices)).toBe(contextHint(ctx({ gesture: 'move', selection: selected })))
+    expect(statusHint(ctx({ selection: selected }), { ...all, wait: WAIT })).toBe(NOTICE)
+    expect(statusHint(ctx(), { focus: FOCUS, wait: WAIT, view: VIEW })).toBe(FOCUS)
+    // With nothing selected, what changes Esc is still said first: "show only", the diagram inside a shape.
+    expect(statusHint(ctx({ inside: 'Checkout' }), voices)).toBe('Inside Checkout. Press Esc to go back.')
+    expect(statusHint(ctx({ showing: { shown: 9, total: 51 } }), voices)).toMatch(/^Showing only 9 of 51 shapes/)
+    expect(statusHint(ctx({ inside: 'Checkout', selection: selected }), voices)).toBe(WAIT)
+    // Nothing waits there: the view speaks, as it did.
+    expect(statusHint(ctx({ selection: selected }), { wait: null, view: VIEW })).toBe(VIEW)
+    expect(statusHint(ctx({ selection: selected }), { wait: '  ', view: VIEW })).toBe(VIEW)
+  })
+
+  it('last but one, with nothing selected, that zooming in brings the dots the shape under the pointer holds back: in place of the bar’s own sentence of rest, and of nothing else', () => {
+    const DOTS = 'Zoom in to connect from the other sides.'
+    const WAIT = 'Reviewers holds up 403: closed until Mon 09:00.'
+    const INSIDE = 'It goes into the diagram inside Checkout.'
+    expect(statusHint(ctx(), { dots: DOTS })).toBe(DOTS)
+    expect(statusHint(ctx({ viewMode: '3d' }), { dots: DOTS })).toBe(DOTS)
+    // The open view's hint stands, and so does what the bar says of a selection: a shape, a connector, several.
+    expect(statusHint(ctx(), { dots: DOTS, view: VIEW })).toBe(VIEW)
+    expect(statusHint(ctx({ selection: selected }), { dots: DOTS, view: VIEW })).toBe(VIEW)
+    // A view's sentence of rest gives way as the bar's own does: with nothing selected, and to the dots alone.
+    expect(statusHint(ctx(), { dots: DOTS, view: VIEW, viewRests: true })).toBe(DOTS)
+    expect(statusHint(ctx(), { dots: null, view: VIEW, viewRests: true })).toBe(VIEW)
+    expect(statusHint(ctx({ selection: selected }), { dots: DOTS, view: VIEW, viewRests: true })).toBe(VIEW)
+    for (const selection of [selected, { nodes: 0, edges: 1 }, { nodes: 3, edges: 0 }]) {
+      expect(statusHint(ctx({ selection }), { dots: DOTS }), JSON.stringify(selection)).toBe(contextHint(ctx({ selection })))
+    }
+    // What the hands are doing, a notice, what work waits for, the keys where the keyboard is, what changes Esc
+    // and where a connector goes in all matter more.
+    expect(statusHint(ctx({ gesture: 'move', selection: selected }), { dots: DOTS })).toBe(contextHint(ctx({ gesture: 'move', selection: selected })))
+    expect(statusHint(ctx({ tool: 'connect' }), { dots: DOTS })).toBe(contextHint(ctx({ tool: 'connect' })))
+    expect(statusHint(ctx(), { ...all, dots: DOTS })).toBe(NOTICE)
+    expect(statusHint(ctx({ selection: selected }), { wait: WAIT, dots: DOTS })).toBe(WAIT)
+    expect(statusHint(ctx(), { wait: WAIT, dots: DOTS })).toBe(WAIT)
+    expect(statusHint(ctx(), { focus: FOCUS, dots: DOTS })).toBe(FOCUS)
+    expect(statusHint(ctx({ inside: 'Checkout' }), { dots: DOTS })).toBe('Inside Checkout. Press Esc to go back.')
+    expect(statusHint(ctx({ selection: { nodes: 0, edges: 1 } }), { inside: INSIDE, dots: DOTS })).toBe(INSIDE)
+    // Where the pointer rests on no such shape the view and the bar speak as they did.
+    expect(statusHint(ctx(), { dots: null, view: VIEW })).toBe(VIEW)
+    expect(statusHint(ctx({ selection: selected }), { dots: null })).toBe(contextHint(ctx({ selection: selected })))
+  })
+
+  it('while a run stands at a stop, how the values of the stop are found: in the place of a sentence of rest alone, after the dots, and never of a selection’s sentence, a notice, the keys’ or a view’s own hint', () => {
+    const WATCH = 'Rest the pointer on the red stop sign or on the shape to see what the run has here.'
+    const DOTS = 'Zoom in to connect from the other sides.'
+    // In the place of the bar's own sentence of rest, and of a view's (Build's), flat and in 3D.
+    expect(statusHint(ctx(), { watch: WATCH })).toBe(WATCH)
+    expect(statusHint(ctx({ viewMode: '3d' }), { watch: WATCH })).toBe(WATCH)
+    expect(statusHint(ctx(), { watch: WATCH, view: VIEW, viewRests: true })).toBe(WATCH)
+    // The dots' voice answers what the pointer rests on now: it speaks first.
+    expect(statusHint(ctx(), { watch: WATCH, dots: DOTS })).toBe(DOTS)
+    expect(statusHint(ctx(), { watch: WATCH, dots: DOTS, view: VIEW, viewRests: true })).toBe(DOTS)
+    // NEVER of a selection's sentence.
+    for (const selection of [selected, { nodes: 0, edges: 1 }, { nodes: 3, edges: 0 }]) {
+      expect(statusHint(ctx({ selection }), { watch: WATCH }), JSON.stringify(selection)).toBe(contextHint(ctx({ selection })))
+      expect(statusHint(ctx({ selection }), { watch: WATCH, view: VIEW, viewRests: true }), JSON.stringify(selection)).toBe(VIEW)
+    }
+    // NEVER of a notice, of the keys where the keyboard is, of a view's own hint, of what the hands do or of what changes Esc.
+    expect(statusHint(ctx(), { ...all, watch: WATCH })).toBe(NOTICE)
+    expect(statusHint(ctx(), { focus: FOCUS, watch: WATCH })).toBe(FOCUS)
+    expect(statusHint(ctx(), { view: VIEW, watch: WATCH })).toBe(VIEW)
+    expect(statusHint(ctx({ tool: 'connect' }), { watch: WATCH })).toBe(contextHint(ctx({ tool: 'connect' })))
+    expect(statusHint(ctx({ inside: 'Checkout' }), { watch: WATCH })).toBe('Inside Checkout. Press Esc to go back.')
+    // With no run at a stop, or the values seen once, the bar is what it was.
+    expect(statusHint(ctx(), { watch: null })).toBe(contextHint(ctx()))
+    expect(statusHint(ctx(), { watch: null, view: VIEW })).toBe(VIEW)
+  })
+
+  it('Basic hears the dots’ voice alone: its bar is to the letter what it was wherever every dot of the shape under the pointer is offered', () => {
+    const DOTS = 'Zoom in to connect from this shape.'
+    const rests = [{}, { viewMode: '3d' as const }]
+    const chosen = [{ selection: selected }, { selection: { nodes: 0, edges: 1 } }, { selection: { nodes: 3, edges: 0 } }]
+    const esc = [{ inside: 'Checkout' }, { showing: { shown: 2, total: 9 } }]
+    const busy = [{ gesture: 'move' as const, selection: selected }, { editing: true }, { panHeld: true }, { tool: 'connect' as const }, { tool: 'hand' as const }]
+    for (const patch of [...rests, ...chosen, ...esc, ...busy, { empty: true }]) expect(statusHint(ctx(patch), { dots: null }), JSON.stringify(patch)).toBe(contextHint(ctx(patch)))
+    // Where a dot is held back the sentence takes the place of the bar's sentence of rest, and of nothing that is selected, that a hand is doing or that changes Esc.
+    for (const patch of rests) expect(statusHint(ctx(patch), { dots: DOTS }), JSON.stringify(patch)).toBe(DOTS)
+    for (const patch of [...chosen, ...esc, ...busy]) expect(statusHint(ctx(patch), { dots: DOTS }), JSON.stringify(patch)).toBe(contextHint(ctx(patch)))
+  })
+
+  it('rung 5: then the open view, in place of the sentence about the selection', () => {
+    expect(statusHint(ctx(), { view: VIEW })).toBe(VIEW)
+    expect(statusHint(ctx({ viewMode: '3d' }), { view: VIEW })).toBe(VIEW)
+    expect(statusHint(ctx({ empty: true }), { view: VIEW })).toBe(VIEW)
+    expect(statusHint(ctx({ selection: selected }), { view: 'Shift+Q edits what it does in a run.' })).toBe('Shift+Q edits what it does in a run.')
+    expect(statusHint(ctx({ selection: { nodes: 0, edges: 2 } }), { view: VIEW })).toBe(VIEW)
+  })
+
+  it('rung 6: a view that has nothing to say leaves the bar its own sentence', () => {
+    expect(statusHint(ctx({ selection: selected }), { view: null })).toBe(
+      'Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.',
+    )
+    expect(statusHint(ctx({ empty: true }), { view: '' })).toBe('Double-click anywhere to add a box. Pick other shapes from the rail on the left.')
+  })
+
+  it('a set a story holds is not "show only": the caller passes none, and the view speaks', () => {
+    expect(statusHint(ctx({ showing: null }), { view: VIEW })).toBe(VIEW)
+  })
+
+  it('puts a voice on one line', () => {
+    expect(statusHint(ctx(), { view: '  Click a shape\n  to try a change on it.  ' })).toBe('Click a shape to try a change on it.')
+  })
+})
+

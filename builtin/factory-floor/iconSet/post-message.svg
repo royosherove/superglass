@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 96" data-height="14">
+  <path d="M8 95L13 81L53 81L58 95Z" fill="#5d6778" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <polygon points="53.61,48.98 77.61,21.98 66.39,12.02 42.39,39.02" fill="#9fd8ff" stroke="#5c7d94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <polygon points="66.5,19.4 80.5,51.4 91.5,46.6 77.5,14.6" fill="#9fd8ff" stroke="#5c7d94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="2"/>
+  <path d="M76 75L96 75Q99 75 99 78L99 87Q99 90 96 90L84.5 90L77.5 94.8L78.6 90L76 90Q73 90 73 87L73 78Q73 75 76 75Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M78 80.5L94 80.5M78 85.5L89 85.5" fill="none" stroke="#16181d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M75 55L97 55L97 77L91.5 77L91.5 63L80.5 63L80.5 77L75 77Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <circle cx="33" cy="58" r="25" fill="#9fd8ff" stroke="#5c7d94" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="4"/>
+  <circle cx="72" cy="17" r="10.5" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <circle cx="86" cy="49" r="7" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <circle cx="72" cy="17" r="3.5" fill="#b4bac6" data-role="accent" data-raise="5"/>
+  <circle cx="86" cy="49" r="2.5" fill="#b4bac6" data-role="accent" data-raise="5"/>
+  <path d="M46.06 44.94L36.44 71.06L31.35 59.65L19.94 54.56ZM46.06 44.94L31.35 59.65" fill="none" stroke="#16181d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

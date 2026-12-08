@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { LAYER_NOT_SHOWN, LAYER_SHOWN_ALONE } from '../../factory/words/leanLines'
+import { createLayer } from '../../model/defaults'
+import type { Layer } from '../../model/types'
+import { labelInParts, layerRows, notShownNow } from './layerRows'
+
+/*
+ * The rows of the list of layers that the layer's button of the simple UI's (UI-v2's) foot line opens, and the
+ * button's own name in the parts that the line's forms draw. Pure: the layers and what the window knows of
+ * them are handed in.
+ */
+
+const BASE = createLayer('Delivery', 0, 'base')
+const MID = createLayer('Agents', 1, 'mid')
+const TOP = createLayer('  ', 2, 'top')
+const on = (layerId: string) => ({ layerId })
+const NODES = { a: on('base'), b: on('base'), c: on('base'), m: on('mid') }
+const rows = (layers: Layer[], notShown: string[] = [], inHand = 'mid', alone: string | null = null) => layerRows({ layers, nodes: NODES, inHand, notShown: new Set(notShown), alone })
+
+describe('the rows of the list of layers', () => {
+  it('makes every layer a row, the top one first, with its name, its colour, the count of its shapes in words and whether it is in hand', () => {
+    expect(rows([BASE, MID, TOP])).toEqual([
+      { id: 'top', name: 'Unnamed layer', color: TOP.color, inHand: false, says: 'no shapes', hidden: false, locked: false, alone: false },
+      { id: 'mid', name: 'Agents', color: MID.color, inHand: true, says: '1 shape', hidden: false, locked: false, alone: false },
+      { id: 'base', name: 'Delivery', color: BASE.color, inHand: false, says: '3 shapes', hidden: false, locked: false, alone: false },
+    ])
+  })
+
+  it('says of each row whether its eye is closed and whether it is locked, for the words of its two buttons; and of the one layer that is shown alone “(shown alone)”, whatever else is so of it', () => {
+    const read = rows([{ ...BASE, visible: false }, { ...MID, locked: true }, { ...TOP, visible: false }], ['mid'], 'mid', 'mid')
+    expect(read.map((row) => [row.id, row.hidden, row.locked, row.alone, row.says])).toEqual([
+      ['top', true, false, false, 'no shapes (hidden)'],
+      ['mid', false, true, true, `1 shape ${LAYER_SHOWN_ALONE}`],
+      ['base', true, false, false, '3 shapes (hidden)'],
+    ])
+  })
+
+  it('says “(not shown)” after the count of a layer that stands above a pinned cut or that an agent set aside; a closed eye and a lock are said in the house’s own words, and a closed eye is said before anything else', () => {
+    const said = (layers: Layer[], notShown: string[] = []) => rows(layers, notShown).map((row) => row.says)
+    expect(said([BASE, MID, TOP], ['top', 'mid'])).toEqual([`no shapes ${LAYER_NOT_SHOWN}`, `1 shape ${LAYER_NOT_SHOWN}`, '3 shapes'])
+    expect(said([{ ...BASE, visible: false }, { ...MID, locked: true }, TOP])).toEqual(['no shapes', '1 shape (locked)', '3 shapes (hidden)'])
+    expect(said([{ ...BASE, locked: true }, { ...MID, visible: false }], ['base', 'mid'])).toEqual(['1 shape (hidden)', `3 shapes ${LAYER_NOT_SHOWN}`])
+  })
+})
+
+describe('what the chip of shapes that are not shown counts', () => {
+  const now = (layers: Layer[], shownIds: string[] | null = null, aside: string[] = [], eyes = true) => notShownNow({ layers, nodes: NODES, shownIds, aside, eyes })
+
+  it('counts the shapes of the layers whose eye is closed and names those layers, the lowest first; a closed eye over no shape counts for nothing and is not named; with every eye open and no “show only” all are shown', () => {
+    expect(now([BASE, MID, TOP])).toEqual({ shown: null, hidden: [], aside: 0 })
+    expect(now([BASE, { ...MID, visible: false }, TOP])).toEqual({ shown: 3, hidden: ['Agents'], aside: 0 })
+    expect(now([{ ...BASE, visible: false }, { ...MID, visible: false }, TOP])).toEqual({ shown: 0, hidden: ['Delivery', 'Agents'], aside: 0 })
+    expect(now([BASE, MID, { ...TOP, visible: false }])).toEqual({ shown: null, hidden: [], aside: 0 })
+  })
+
+  it('counts a shape once where a person shows only some and a layer’s eye is closed too; a shape that is no longer in the drawing is not counted', () => {
+    expect(now([BASE, { ...MID, visible: false }, TOP], ['a', 'm'])).toEqual({ shown: 1, hidden: ['Agents'], aside: 0 })
+    expect(now([BASE, MID, TOP], ['a', 'b', 'gone'])).toEqual({ shown: 2, hidden: [], aside: 0 })
+  })
+
+  it('counts the layers an agent set aside, but not one that the sentence already names as hidden, nor one that is no longer in the drawing; and counts no closed eye where it is told not to (a phase holds the stage)', () => {
+    expect(now([BASE, { ...MID, visible: false }, TOP], null, ['mid', 'top', 'gone'])).toEqual({ shown: 3, hidden: ['Agents'], aside: 1 })
+    expect(now([BASE, { ...MID, visible: false }, TOP], ['a'], ['mid'], false)).toEqual({ shown: 1, hidden: [], aside: 1 })
+  })
+})
+
+describe('the name of the layer in hand, in the parts the foot line draws', () => {
+  it('cuts a name to six letters, with no space left before the “…” that the line draws for the rest; a name of seven letters or fewer is whole; what the house says after a name is never cut, and the three parts together are the house’s label', () => {
+    expect(labelInParts(BASE)).toEqual({ head: 'Delive', rest: 'ry', state: '' })
+    expect(labelInParts(MID)).toEqual({ head: 'Agents', rest: '', state: '' })
+    expect(labelInParts(createLayer('Storage', 0))).toEqual({ head: 'Storage', rest: '', state: '' })
+    expect(labelInParts(createLayer('Layer 12', 0))).toEqual({ head: 'Layer', rest: ' 12', state: '' })
+    expect(labelInParts({ ...BASE, visible: false })).toEqual({ head: 'Delive', rest: 'ry', state: ' (hidden)' })
+    expect(labelInParts({ ...MID, locked: true })).toEqual({ head: 'Agents', rest: '', state: ' (locked)' })
+    expect(labelInParts(TOP)).toEqual({ head: 'Unname', rest: 'd layer', state: '' })
+  })
+})

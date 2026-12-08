@@ -1,0 +1,11 @@
+{
+  "name": "Performance tests",
+  "hint": "Load, stress and latency checks",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#7fd6e8" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.7 },
+  "words": "benchmark",
+  "order": 1680
+}

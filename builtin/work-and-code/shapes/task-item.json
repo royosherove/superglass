@@ -1,0 +1,11 @@
+{
+  "name": "Task item",
+  "label": "Task",
+  "hint": "A ticket in Jira, Linear, GitHub Issues or similar",
+  "group": "Work and code",
+  "kind": "roundedBox",
+  "style": { "fill": "#2684ff" },
+  "words": "story issue backlog",
+  "run": { "makes": "task" },
+  "order": 1330
+}

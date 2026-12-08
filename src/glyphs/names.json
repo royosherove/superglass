@@ -1,0 +1,21 @@
+[
+  "bot", "bot-message-square", "brain", "brain-circuit", "brain-cog", "cpu", "microchip", "circuit-board", "sparkles", "sparkle", "wand-sparkles", "zap",
+  "workflow", "network", "waypoints", "route", "split", "merge", "shuffle", "funnel", "git-branch", "git-pull-request", "git-pull-request-arrow", "git-merge",
+  "git-commit-horizontal", "git-fork", "git-compare", "folder-git-2", "ticket", "ticket-check", "list-todo", "list-checks", "clipboard-list", "clipboard-check",
+  "square-check", "check", "check-check", "circle-check", "badge-check", "shield", "shield-check", "shield-alert", "lock", "key-round", "scale", "gavel", "stamp",
+  "flag", "flag-triangle-right", "rocket", "package", "package-check", "box", "boxes", "container", "archive", "database", "database-zap", "hard-drive", "server",
+  "server-cog", "cloud", "cloud-cog", "cloud-upload", "cloud-download", "layers", "layers-2", "folder", "folder-open", "file", "file-text", "file-code",
+  "file-check", "file-search", "file-diff", "book", "book-open", "book-marked", "library", "notebook-pen", "scroll-text", "puzzle", "plug", "plug-zap", "cable",
+  "wrench", "hammer", "settings", "cog", "sliders-horizontal", "terminal", "square-terminal", "code", "code-xml", "braces", "monitor", "laptop", "app-window",
+  "panels-top-left", "globe", "webhook", "clock", "alarm-clock", "calendar-clock", "timer", "hourglass", "history", "repeat", "repeat-2", "refresh-cw",
+  "rotate-ccw", "undo-2", "iteration-cw", "infinity", "moon", "moon-star", "cloud-moon", "lightbulb", "graduation-cap", "target", "search", "scan-search",
+  "text-search", "telescope", "eye", "radar", "activity", "chart-line", "chart-bar", "gauge", "siren", "bell", "bell-ring", "triangle-alert", "octagon-alert",
+  "bug", "flask-conical", "test-tube", "test-tubes", "microscope", "flame", "handshake", "thumbs-up", "users", "user", "user-round", "user-check", "user-cog",
+  "hand", "mic", "phone", "mail", "inbox", "send", "message-square", "message-circle", "messages-square", "message-square-text", "message-square-code",
+  "at-sign", "hash", "megaphone", "radio", "rss", "share-2", "arrow-right", "arrow-right-left", "chevrons-right", "milestone", "compass", "play", "circle-play",
+  "power", "toggle-right", "upload", "download", "truck", "factory", "warehouse", "building-2", "construction", "pickaxe", "drill", "pencil", "pen-tool",
+  "image", "presentation", "table", "square-kanban", "tag", "bookmark", "star", "award", "crown", "gem", "fingerprint", "id-card", "atom", "orbit",
+  "satellite-dish", "router", "wifi", "memory-stick", "binary", "variable", "sigma", "link", "external-link", "scan", "layout-dashboard", "component", "blocks",
+  "shapes", "group", "combine", "diff", "replace", "save", "life-buoy", "speech", "languages", "ear", "glasses", "hand-helping", "contact", "store", "landmark",
+  "ship", "anchor", "recycle", "leaf", "sprout", "trees", "mountain", "sun", "cloud-sun", "snowflake", "droplet", "waves", "wind", "tornado", "thermometer"
+]

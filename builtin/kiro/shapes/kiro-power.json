@@ -1,0 +1,10 @@
+{
+  "name": "Kiro Power",
+  "hint": "A Kiro Power: tools and know-how packaged together and loaded on demand",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#b48cff" },
+  "size": { "width": 124, "depth": 60 },
+  "run": { "takes": 0.1 },
+  "order": 1220
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Risk router",
+  "hint": "Classes each change by risk and sends it to merge by itself or to the right gate",
+  "group": "Decisions",
+  "kind": "diamond",
+  "glyph": "split",
+  "style": { "fill": "#f2a100" },
+  "sim": { "delay": 0.2, "routing": "random" },
+  "words": "tier classify auto",
+  "run": { "outcomes": { "routine": 0.6, "risky": 0.4 } },
+  "order": 1080
+}

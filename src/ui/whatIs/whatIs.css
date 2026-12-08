@@ -1,0 +1,301 @@
+/*
+ * The card that says what a shape is (./WhatIsCard.tsx): a floating thing of the page, beside the pointer or
+ * under the shape a walk by keys arrived at. Its two sizes are the interface's at rest and a caption's while
+ * someone presents (the component sets them then); its width, its padding, its lines and the small picture of a
+ * diagram inside follow the sentence's size, so that it grows as a whole. A card of words alone never takes the
+ * pointer: what is under it is what is pointed at.
+ *
+ * THE CARD'S FACE (its width, its padding, its colours, its two sizes) is also worn by the look of the card in
+ * the dialog of "Add an explanation…" (`.whatis-face`: src/ui/explain/ExplainBody.tsx), so that the look is the
+ * card. What floats is the card alone.
+ */
+.whatis,
+.whatis-face {
+  --whatis-name: var(--text-md);
+  --whatis-sentence: var(--text-sm);
+  --whatis-width: 27em;
+  --whatis-pad: 0.85em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  box-sizing: border-box;
+  max-width: var(--whatis-width);
+  padding: 0.55em var(--whatis-pad) 0.65em;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--whatis-sentence);
+  line-height: 1.35;
+}
+
+/*
+ * Never more than 60 per cent of the stage's height (`--whatis-most`, set by the component): the person's words
+ * give way first, cut with a fade (`.explain-cut` shrinks with what holds it), and the head and the row of the
+ * diagram inside are always whole.
+ */
+.whatis {
+  position: fixed;
+  z-index: var(--z-popover);
+  max-height: var(--whatis-most);
+  pointer-events: none;
+}
+
+.whatis > * {
+  flex: none;
+}
+
+.whatis > .whatis__words {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A card with something to press is one a person can go into: it takes the pointer, whole. */
+.whatis[data-pressable] {
+  pointer-events: auto;
+}
+
+.whatis__name {
+  font-size: var(--whatis-name);
+  font-weight: 600;
+}
+
+/*
+ * A name is any text a person typed (Basic's head is the shape's own name; the row says the diagram's): a word
+ * longer than the card is broken at the card's edge, never drawn on over the stage.
+ */
+.whatis__name,
+.whatis__inside-words {
+  overflow-wrap: anywhere;
+}
+
+/* Three lines at the most: a longer sentence ends in an ellipsis. */
+.whatis__sentence {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/*
+ * A person's own words about the item (src/ui/explain/CardWords.tsx), under a hairline where the card's head
+ * stands above them. At rest they are as large as the sentence; for an audience as large as a caption's words,
+ * which the room came to read: a heading in them is that size, heavier. How high they may be is the
+ * explanation's own rule (`.explain-cut` of src/ui/explain/explain.css), which reads what the card allows.
+ */
+.whatis__words:not(:first-child),
+.whatis__all:not(:first-child) {
+  margin-top: 0.3em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--line);
+}
+
+/*
+ * For an audience the words take 9 times their own size at the most: a quarter of the stage's height (a
+ * caption's words are a 36th of it: `audienceSizes`). The card with its head and the small picture is then half
+ * the stage high, as it is at rest on a laptop, and still finds a place under, above or beside its shape
+ * (./place.ts); with the explanation's own 18 it was three quarters of the stage and lay on the shape.
+ */
+[data-audience] > .whatis__words {
+  --explain-cut-at: 9em;
+  font-size: var(--whatis-name);
+}
+
+/* The words of the card that is open are whole, and as large for a room as the words "More" was pressed under. */
+[data-audience] > .whatis__all {
+  font-size: var(--whatis-name);
+}
+
+/*
+ * The diagram inside the shape (./InsideRow.tsx): one row, which is one button where the diagram can be gone
+ * into: the small picture and its words beside it.
+ */
+.whatis__inside {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin: 0.35em 0 0;
+  color: var(--text-muted);
+}
+
+button.whatis__inside {
+  padding: 0.35em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/*
+ * The row is the way in: it lights under the pointer, so that a room sees what a click will do. Nowhere else
+ * on the card is the pointer a hand: a press on the card's plate is the stage's (./stageButtons.ts).
+ */
+button.whatis__inside:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+/*
+ * Every part that is pressed lights itself and nothing else: a link under the pointer
+ * does not light the row, and a click on it follows the link.
+ */
+.whatis a:hover,
+button.whatis__more:hover {
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 0.15em var(--bg-hover);
+}
+
+/*
+ * "More", under words that are cut: the pointer's card has a button, drawn as a link is, so that a room sees it
+ * can be pressed; a card that keys brought says the keys' way in quiet words.
+ */
+.whatis__more {
+  align-self: flex-start;
+  color: var(--text-muted);
+}
+
+button.whatis__more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+button.whatis__more:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+
+/*
+ * THE CARD THAT IS OPEN (./OpenCard.tsx): the kit's popover wears the card's face, so the panel itself has
+ * none. Its words are whole (`--explain-cut-at: none` takes the explanation's cut off) and scroll inside the
+ * card; the sentence is whole too. It is held to 60 per cent of the stage as every card is, NOT COUNTING ITS OWN
+ * FOOT (the door to the explanation's dialog and what the keys do: two lines, `--whatis-foot`): a press on
+ * "More" never shows fewer words than the card it was pressed on.
+ */
+.whatis-open {
+  padding: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+
+.whatis-open__card {
+  --whatis-foot: 4em;
+  max-height: calc(var(--whatis-most) + var(--whatis-foot));
+}
+
+.whatis-open__card > * {
+  flex: none;
+}
+
+.whatis-open__card > .whatis__sentence {
+  display: block;
+}
+
+.whatis-open__card > .whatis__all {
+  --explain-cut-at: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.whatis__all:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+
+.whatis__all > .whatis__words {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/*
+ * The open card's own foot, under everything else: the door to the explanation's dialog and, quiet beside it
+ * (under it where the card is too narrow for both), what the keys do.
+ */
+.whatis__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3em 0.8em;
+  margin-top: 0.5em;
+}
+
+.whatis__keys,
+.whatis__dots {
+  color: var(--text-muted);
+}
+
+/*
+ * The line of the dots never makes the card wider: it takes the width the card's own
+ * words gave the card, and wraps there.
+ */
+.whatis__dots {
+  contain: inline-size;
+}
+
+/*
+ * Twice as wide as it is high, as the picture is drawn (src/ui/diagramPicture): two fifths of the widest card's
+ * inner width, each side to the whole pixel, so that the picture's hairlines are not blurred: 122 by 61 px at
+ * rest. A line round it: the picture stands on the drawing's canvas colour, which may be the card's own.
+ */
+.whatis__picture {
+  --whatis-picture: round(up, calc((var(--whatis-width) - 2 * var(--whatis-pad)) * 0.4), 1px);
+  flex: none;
+  width: var(--whatis-picture);
+  height: round(down, calc(var(--whatis-picture) / 2), 1px);
+  border-radius: 2px;
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+/* A browser that cannot round a length shows the picture a part of a pixel off. */
+@supports not (width: round(up, 1.5px, 1px)) {
+  .whatis__picture {
+    width: calc((var(--whatis-width) - 2 * var(--whatis-pad)) * 0.4);
+    height: calc((var(--whatis-width) - 2 * var(--whatis-pad)) * 0.2);
+  }
+}
+
+.whatis__inside-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.whatis__inside-words > strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The key that opens the diagram inside the selected shape, as a key cap of the card's own size. */
+.whatis__key {
+  margin-inline-start: 0.2em;
+  padding: 0 0.35em;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.3em;
+  font: inherit;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .whatis {
+    border: 1px solid CanvasText;
+  }
+}

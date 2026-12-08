@@ -1,0 +1,50 @@
+/*
+ * DejaVu Sans Mono for HTML that must line up with words the scene sets in the monospace font (the inline
+ * label editor). The scene itself reads the same two files (src/scene/fonts.ts); the licence lies beside them.
+ * A browser fetches a face only when words use it.
+ */
+@font-face {
+  font-family: 'DejaVu Sans Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./DejaVuSansMono.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'DejaVu Sans Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('./DejaVuSansMono-Bold.ttf') format('truetype');
+}
+
+/*
+ * The field one types such words in (scene/overlay/LabelEditor.tsx says the font in `data-font`). It sets every
+ * character as wide as the scene does, to a part of a pixel: a browser that rounds a character's width to whole
+ * pixels would let the caret leave the columns. The field itself is told too: a form control takes this from no
+ * box around it.
+ */
+.so-editor[data-font='mono'],
+.so-editor[data-font='mono'] .so-editor__input {
+  text-rendering: geometricPrecision;
+}
+
+/*
+ * Such words are set from the left in a field that is placed by its middle: the field must be exactly as wide as
+ * the words, or they stand to the left of where the scene draws them. So its unseen copy of the words, which
+ * sizes it, ends in a space of no width (the usual one, which gives a last, empty line its height, is a whole
+ * character wide here), and the field has no least width of its own: while it is empty the copy is four
+ * characters wide, enough to see and click into.
+ */
+.so-editor[data-font='mono'] {
+  min-width: 0;
+}
+
+.so-editor[data-font='mono']::after {
+  content: attr(data-value) '\200b';
+}
+
+.so-editor[data-font='mono'][data-value='']::after {
+  content: '\a0\a0\a0\a0';
+}

@@ -1,0 +1,125 @@
+import type { ArchDocument, ID } from '../model/types'
+import { show } from './fields'
+
+/**
+ * THE ONE READER of what a read was asked: the words that go with a question that changes nothing (the check of
+ * a drawing, how it reads as a factory), as a query of the API, the arguments of a tool or the flags of the command line hand them over.
+ * A word it does not know is refused with the read, the word and what is accepted, by every door alike: a
+ * misspelt word that is passed over in silence gives the whole answer where a part was asked.
+ */
+
+/** A read that cannot be answered as it was asked, with a sentence for whoever asked. */
+export class AskedError extends Error {
+  /** The HTTP status it maps to. */
+  readonly status = 400
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'AskedError'
+  }
+}
+
+/** What the check was asked. */
+export interface CheckAsked {
+  /** Which diagram alone: "main", or a diagram inside a shape by its id ("g1") or its name. Absent: every diagram. */
+  diagram?: string
+}
+
+/** The parts of the factory's answer that can be asked alone. */
+export const FACTORY_PARTS = ['findings', 'scenarios', 'movies'] as const
+
+/** What the factory's answer was asked. */
+export interface FactoryAsked {
+  /** The part alone: "findings" (what is left to fix, the ideas, what was marked as intended), "scenarios" or "movies" (each movie told whole, with its camera marks). Absent: the whole answer. */
+  only?: (typeof FACTORY_PARTS)[number]
+  /** One scenario, by its id or its name: it is told whole, and the findings of the other scenarios are left out. */
+  scenario?: string
+}
+
+/** How the check's one word names the main diagram. */
+export const MAIN_DIAGRAM = 'main'
+
+/** A read by the name its refusals say, the words it takes, and what leaving a word out gives. */
+interface Read {
+  name: string
+  words: readonly string[]
+  without: string
+}
+
+const CHECK: Read = { name: 'The check', words: ['diagram'], without: 'Leave it out to check every diagram.' }
+const FACTORY: Read = { name: "The factory's answer", words: ['only', 'scenario'], without: 'Leave it out for the whole answer.' }
+
+const quoted = (words: readonly string[]): string => words.map((word) => `"${word}"`).join(', ')
+
+/**
+ * The words a read was asked with, each once and each one of the read's own. They come as a tool's arguments or
+ * a flag (a map), or as a query of the API as it was sent.
+ * @throws AskedError for a word that is not one of them, or a query word given more than once: which of the two was meant cannot be known, and the last would win in silence
+ */
+function wordsOf(read: Read, asked: Readonly<Record<string, unknown>> | URLSearchParams): Readonly<Record<string, unknown>> {
+  if (asked instanceof URLSearchParams) {
+    const twice = [...new Set([...asked.keys()].filter((word, place, all) => all.indexOf(word) !== place))]
+    if (twice.length > 0) throw new AskedError(`${read.name} takes ${quoted(read.words)} once: ${quoted(twice)} ${twice.length === 1 ? 'is' : 'are'} given more than once.`)
+  }
+  const words: Readonly<Record<string, unknown>> = asked instanceof URLSearchParams ? Object.fromEntries(asked) : asked
+  const unknown = Object.keys(words).filter((word) => !read.words.includes(word))
+  if (unknown.length > 0) throw new AskedError(`${read.name} takes ${quoted(read.words)} and nothing else: ${quoted(unknown)} ${unknown.length === 1 ? 'is' : 'are'} not known. ${read.without}`)
+  return words
+}
+
+/**
+ * The words the check was asked with, read: `{ diagram: "g2" }`.
+ * @throws AskedError for a word that is not one of them, one that says nothing, or a query word given twice
+ */
+export function readCheckAsked(asked: Readonly<Record<string, unknown>> | URLSearchParams): CheckAsked {
+  const diagram = wordsOf(CHECK, asked).diagram
+  if (diagram === undefined) return {}
+  if (typeof diagram !== 'string' || diagram.trim() === '') throw new AskedError(`The check's "diagram" must be "${MAIN_DIAGRAM}", or the id or the name of a diagram inside a shape, not ${JSON.stringify(diagram) ?? 'nothing'}.`)
+  return { diagram: diagram.trim() }
+}
+
+/**
+ * The words the factory's answer was asked with, read: `{ only: "findings", scenario: "s3" }`. Which scenario
+ * the word names is the document's to say (`scenarioNamed`).
+ * @throws AskedError for a word that is not one of them, a part that is none, a scenario that says nothing, or a query word given twice
+ */
+export function readFactoryAsked(asked: Readonly<Record<string, unknown>> | URLSearchParams): FactoryAsked {
+  const { only, scenario } = wordsOf(FACTORY, asked)
+  const read: FactoryAsked = {}
+  if (only !== undefined) {
+    const part = FACTORY_PARTS.find((one) => one === only)
+    if (part === undefined) throw new AskedError(`The factory's "only" must be ${quoted(FACTORY_PARTS.slice(0, -1))} or "${FACTORY_PARTS[FACTORY_PARTS.length - 1]}", not ${show(only)}. ${FACTORY.without}`)
+    read.only = part
+  }
+  if (scenario !== undefined) {
+    if (typeof scenario !== 'string' || scenario.trim() === '') throw new AskedError(`The factory's "scenario" must be the id or the name of a scenario, not ${JSON.stringify(scenario) ?? 'nothing'}.`)
+    read.scenario = scenario.trim()
+  }
+  return read
+}
+
+/** `g1 "Inside Front"`: a diagram inside a shape as an answer names it. */
+export function insideNamed(sub: { id: ID; name: string }): string {
+  return `${sub.id} ${show(sub.name)}`
+}
+
+const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * Which diagram the check was asked for: `undefined` for every diagram, `null` for the main one, else the id of
+ * a diagram inside. "main" is ALWAYS the main diagram: a diagram inside that is itself named "main" is asked by its id.
+ * @throws AskedError for a word that names no diagram, with every diagram there is
+ */
+export function diagramAsked(doc: ArchDocument, asked: CheckAsked): ID | null | undefined {
+  const word = asked.diagram
+  if (word === undefined) return undefined
+  if (word === MAIN_DIAGRAM) return null
+  const subs = Object.values(doc.diagrams ?? {})
+  const byId = subs.find((sub) => sub.id === word)
+  if (byId) return byId.id
+  const named = subs.filter((sub) => same(sub.name, word))
+  if (named.length === 1) return named[0].id
+  if (named.length > 1) throw new AskedError(`The check's "diagram" "${word}" is the name of ${named.length} diagrams inside shapes (${named.map((sub) => sub.id).join(', ')}): use the id.`)
+  const there = subs.length === 0 ? 'This drawing has no diagram inside a shape' : `The diagrams inside shapes: ${subs.map(insideNamed).join(', ')}`
+  throw new AskedError(`The check's "diagram" ${show(word)} is no diagram of this drawing. It takes "${MAIN_DIAGRAM}", or a diagram inside a shape by its id or its name. ${there}. Leave "diagram" out to check them all.`)
+}

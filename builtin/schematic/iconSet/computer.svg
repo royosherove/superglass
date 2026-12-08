@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 80" data-height="16">
+  <path d="M0.95 10.36L10.36 0.95A2.9 2.9 0 0 1 12.41 0.1L137 0.1A2.9 2.9 0 0 1 139.9 3L139.9 67.59A2.9 2.9 0 0 1 139.05 69.64L129.64 79.05A2.9 2.9 0 0 1 127.59 79.9L3 79.9A2.9 2.9 0 0 1 0.1 77L0.1 12.41A2.9 2.9 0 0 1 0.95 10.36Z" fill="#788496" data-raise="0"/>
+  <path d="M2.29 11.71L11.71 2.29A1 1 0 0 1 12.41 2L137 2A1 1 0 0 1 138 3L138 67.59A1 1 0 0 1 137.71 68.29L128.29 77.71A1 1 0 0 1 127.59 78L3 78A1 1 0 0 1 2 77L2 12.41A1 1 0 0 1 2.29 11.71Z" fill="#ecf0f7" stroke="#788496" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M2 12H128V78M128 12L138 2" fill="none" stroke="#788496" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M47.67 23.33H82.33A4.33 4.33 0 0 1 86.67 27.67V36.33A4.33 4.33 0 0 1 82.33 40.67H47.67A4.33 4.33 0 0 1 43.33 36.33V27.67A4.33 4.33 0 0 1 47.67 23.33ZM47.67 49.33H82.33A4.33 4.33 0 0 1 86.67 53.67V62.33A4.33 4.33 0 0 1 82.33 66.67H47.67A4.33 4.33 0 0 1 43.33 62.33V53.67A4.33 4.33 0 0 1 47.67 49.33ZM52 32L52.02 32M52 58L52.02 58" fill="none" stroke="#10233f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,10 @@
+{
+  "name": "Discord",
+  "hint": "People talk to agents on a Discord server",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#5865f2" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "order": 360
+}

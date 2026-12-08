@@ -1,0 +1,152 @@
+/*
+ * The dialog "Settings". Sizes are for a room: a part's heading and each row's name are the kit's large size
+ * and so is the choice beside it, so that who sits at the back reads which gesture does what; the line that
+ * names what a choice moved is the body size in the accent; only what never changes, under the rows, and the
+ * line of keys are the small size.
+ */
+.settings__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.settings__part + .settings__part {
+  margin-top: var(--sp-5);
+}
+
+.settings__part-head {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.settings__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* The row's name is what a room reads first: the text's own colour and size, never cut short. */
+.settings__row .k-field__label,
+.settings__flag-row .k-field__label {
+  overflow: visible;
+  color: var(--text);
+  font-size: var(--text-lg);
+}
+
+/* The choice beside it is what a room reads next: the same size, in a taller control. */
+.settings__row .k-select,
+.settings__flag-row .k-select,
+.settings__flag-row .k-colorfield {
+  min-height: 36px;
+  font-size: var(--text-lg);
+}
+
+/* The line that names what a choice moved keeps its room while it is empty, so no row jumps when it speaks. */
+.settings__moved {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.settings__fixed-head {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.settings__fixed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.settings__defaults {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* "Reset to defaults" while there is nothing to bring back: greyed, and it keeps the keyboard. */
+.settings .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The button that leads here from the shortcuts sheet: a line of its own under the heading it stands with. */
+.settings-door {
+  display: flex;
+  margin: var(--sp-1) 0 var(--sp-2);
+}
+
+/*
+ * The part "Start and end flags": whose its choices are, in the body size a room reads. The part "Connections"
+ * lays the server's own words into such lines (an agent's name, its model, its note): a word of theirs that is
+ * longer than the line breaks, or the dialog would grow with it and stand out of the window.
+ */
+.settings__flag-whose {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* The sentence under a greyed list names the agent too: the same word breaks there. */
+.settings__flag-row .k-field__hint {
+  overflow-wrap: anywhere;
+}
+
+/* The part's rows in one column, and beside the two that choose a picture, that flag as the stage draws it. */
+.settings__flag-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2) var(--sp-3);
+  align-items: center;
+}
+
+.settings__flag-row {
+  grid-column: 1;
+}
+
+/* The picture of a marker's form in the list of "Shape" keeps the size it is drawn at: the kit's icon is 16 px, too small for a room to tell a drop from a pin. */
+.k-icon:has(> .settings__marker) {
+  width: auto;
+  height: auto;
+}
+
+.k-icon > .settings__marker {
+  width: auto;
+  height: auto;
+}
+
+/* The part's own reset, under its rows, at their left edge. */
+.settings__flag-reset {
+  align-self: flex-start;
+  margin-top: var(--sp-2);
+}
+
+/* The picture stands on a drawing's own canvas colour, whatever the theme (./StartEndPicture.tsx says which). */
+.settings__flag {
+  grid-column: 2;
+  box-sizing: content-box;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+}
+
+/* The part "Zone walls": its picture stands beside both rows, on a drawing's own canvas colour (./zoneWallSketch.ts says which). */
+.settings__walls {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  border-radius: var(--radius-sm);
+}

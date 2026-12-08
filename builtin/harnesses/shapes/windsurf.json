@@ -1,0 +1,9 @@
+{
+  "name": "Windsurf",
+  "hint": "Agentic coding in the Windsurf editor",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#0ea5a3" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 880
+}

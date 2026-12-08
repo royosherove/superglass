@@ -1,0 +1,58 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-blocks",
+  "kind": "view",
+  "contract": 1,
+  "name": "Five blocks",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "What the run cost: {measure.cost}."
+    },
+    "dock": {
+      "blocks": [
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "cost"
+          ]
+        },
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "cost"
+          ]
+        },
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "cost"
+          ]
+        },
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "cost"
+          ]
+        },
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "cost"
+          ]
+        }
+      ]
+    }
+  }
+}

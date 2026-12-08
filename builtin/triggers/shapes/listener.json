@@ -1,0 +1,12 @@
+{
+  "name": "Listener",
+  "hint": "Subscribes to a stream and turns events into signals; an agent can write one on the spot",
+  "group": "Triggers",
+  "kind": "hexagon",
+  "glyph": "ear",
+  "style": { "fill": "#ffd23f" },
+  "sim": { "delay": 0.1 },
+  "words": "subscriber consumer watcher",
+  "run": { "role": "work", "by": "code", "takes": 0.1, "makes": "signal" },
+  "order": 650
+}

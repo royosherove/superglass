@@ -1,0 +1,81 @@
+/*
+ * The legend's marks where the card holds more than its room (LegendMarks.tsx): rows
+ * of their own between what the lens lists and the block of what work waits for, outside what scrolls. Each
+ * mark is whole or not seen, and the rest is counted at the end of the last row.
+ */
+.factory-legend__kinds.legend-marks--close {
+  position: relative;
+  flex: none;
+  /* No air between the rows: a tile's picture has its own round it. Two classes, to outrank the kinds' own gap. */
+  gap: 0 var(--sp-2);
+  margin: 0 var(--sp-1);
+  overflow: hidden;
+}
+
+/* The one word before the first mark. */
+.legend-marks__from {
+  flex: none;
+  height: 16px;
+  color: var(--text-muted);
+  line-height: 16px;
+}
+
+/* A row is as tall as a tile's small picture (`MARK_ROW_HEIGHT`): two of them stand under Simulate's card at 1280 by 720. */
+.legend-marks--close > .factory-legend__kind {
+  flex: none;
+  height: 16px;
+  min-height: 0;
+  line-height: 16px;
+}
+
+/* Laid out, so that the card knows where it would stand, and neither seen nor reached. */
+.legend-marks--close [data-unseen] {
+  visibility: hidden;
+}
+
+/* The count of the rest keeps the end of the last row. */
+.legend-marks__rest {
+  position: absolute;
+  right: 0;
+  height: 16px;
+  line-height: 16px;
+}
+
+.legend-marks__count {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.legend-marks__twin::before {
+  content: attr(data-says);
+}
+
+.legend-marks__count:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: var(--radius-sm);
+}
+
+/* On the title's line, after the kinds: whole, as every tile before it. */
+.legend-marks__top {
+  flex: none;
+  padding: 0 2px;
+  font-size: var(--text-xs);
+  line-height: var(--control-h-sm);
+}
+
+/* The whole list, in the count's tooltip: one mark a line. */
+.legend-marks__all {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legend-marks__one {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}

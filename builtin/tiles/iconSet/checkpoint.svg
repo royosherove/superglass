@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 88" data-height="14">
+  <path d="M9.17 74.08L19.37 16.43A9 9 0 0 1 28.23 9L127.77 9A9 9 0 0 1 136.63 16.43L146.83 74.08A11 11 0 0 1 136 87L20 87A11 11 0 0 1 9.17 74.08Z" fill="#7a8296" stroke="#31343c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M1.17 66.08L11.37 8.43A9 9 0 0 1 20.23 1L119.77 1A9 9 0 0 1 128.63 8.43L138.83 66.08A11 11 0 0 1 128 79L12 79A11 11 0 0 1 1.17 66.08Z" fill="#7a8296" stroke="#373b44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="2"/>
+  <path d="M9.46 65.13L18.81 12.3A4 4 0 0 1 22.75 9L117.25 9A4 4 0 0 1 121.19 12.3L130.54 65.13A5 5 0 0 1 125.61 71L14.39 71A5 5 0 0 1 9.46 65.13Z" fill="#7a8296" stroke="#474b57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="4"/>
+  <path d="M75.87 23.5A3.67 3.67 0 0 1 78.43 24.6L85.4 31.57A3.67 3.67 0 0 1 86.5 34.13V52.83A3.67 3.67 0 0 1 82.83 56.5H57.17A3.67 3.67 0 0 1 53.5 52.83V27.17A3.67 3.67 0 0 1 57.17 23.5ZM79.17 56.5V43.67A1.83 1.83 0 0 0 77.33 41.83H62.67A1.83 1.83 0 0 0 60.83 43.67V56.5M60.83 23.5V30.83A1.83 1.83 0 0 0 62.67 32.67H75.5" fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

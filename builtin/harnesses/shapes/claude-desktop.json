@@ -1,0 +1,10 @@
+{
+  "name": "Claude Desktop",
+  "hint": "The Claude desktop app",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#e6a68f" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "anthropic",
+  "order": 810
+}

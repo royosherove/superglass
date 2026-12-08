@@ -1,0 +1,391 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { drag, openApp, ui } from './helpers.ts'
+
+/*
+ * "Present" in both interfaces, on slides: a button "Present" stands in AI factory and in Basic alike, and
+ * while presenting a click of the right mouse button goes on to the next slide.
+ * A slide is a saved view of the drawing in Basic and a step of the run in AI factory
+ * (src/commands/slides.ts); the line at the top right has "Back", "Next" and "End presenting", for a person
+ * with only a mouse in hand (src/ui/modes/ModeNote.tsx). The right mouse button is the next slide, and no
+ * press of the left one changes the drawing (src/commands/presentPointer.ts). Real keys and a real pointer,
+ * Basic first.
+ */
+
+const PRESENT = '.chrome-top button[data-command="factory.present"]'
+const LINE = '.modes-note'
+const SAYS = `${LINE} .modes-note__line`
+
+/** The word on the top bar's button: what a person who knows no key looks for. */
+const WORD = `${PRESENT} .chrome-top__word`
+
+const presenting = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().presenting)
+/** The drawing as it would be saved, and how many things are selected in it. */
+const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const selected = (page: Page) =>
+  page.evaluate(() => {
+    const { nodeIds, edgeIds } = window.__arch3d.useUI.getState().selection
+    return nodeIds.length + edgeIds.length
+  })
+const interfaceShown = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().showUI)
+
+/** Whether the camera stands on the saved view of that name, as "Go to saved view" leaves it. */
+const standsOn = (page: Page, name: string) =>
+  page.evaluate((view) => {
+    const { useDoc, bridge } = window.__arch3d
+    const saved = useDoc.getState().doc.views.find((one: { name: string }) => one.name === view)
+    const pose = bridge.camera?.getPose()
+    if (!saved || !pose) return false
+    const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    return apart(pose.position, saved.pose.position) < 0.5 && apart(pose.target, saved.pose.target) < 0.5 && Math.abs(pose.zoom - saved.pose.zoom) < 0.01
+  }, name)
+
+const arrivesAt = (page: Page, name: string) => expect.poll(() => standsOn(page, name), { message: `the camera goes to the saved view “${name}”`, timeout: 10_000 }).toBe(true)
+
+/** A point of the stage where the pointer is on a shape, found as a hand finds one: by moving until the scene says so. */
+async function pointOnAShape(page: Page): Promise<{ x: number; y: number }> {
+  for (let y = 150; y <= 570; y += 20) {
+    for (let x = 80; x <= 1200; x += 20) {
+      await page.mouse.move(x, y)
+      if (await page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId !== null)) return { x, y }
+    }
+  }
+  throw new Error('the pointer found no shape anywhere on the stage')
+}
+
+/** Starts presenting by the top bar's button, as a person who knows no key does. */
+async function pressPresent(page: Page): Promise<void> {
+  await page.locator(PRESENT).click()
+  await expect.poll(() => presenting(page)).toBe(true)
+}
+
+/**
+ * Moves the pointer over the stage until the line stands: it comes with a move, and never beside the keys'
+ * sentence, which is on the page for the first three seconds.
+ */
+async function lineComes(page: Page): Promise<void> {
+  let x = 400
+  const movedAndShown = async () => {
+    await page.mouse.move((x += 3), 400)
+    return page.locator(`${LINE}[data-shown]`).count()
+  }
+  await expect.poll(movedAndShown, { message: 'the line comes with a move of the pointer, once the keys’ sentence has gone', timeout: 12_000 }).toBe(1)
+}
+
+/** Presses a control of the line with the pointer, by its words. */
+async function pressOnLine(page: Page, words: string): Promise<void> {
+  await lineComes(page)
+  await page.locator(`${LINE} button`, { hasText: words }).first().click()
+}
+
+test('Basic: the button "Present" starts on the first saved view, the keys and the line turn the views, the last one holds, and Esc ends', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'app=basic&sample=layered-system&theme=dark')
+  await expect(page.locator(PRESENT), '"Present" is in Basic’s top bar at 1280 px').toBeVisible()
+  await pressPresent(page)
+  expect(await interfaceShown(page)).toBe(false)
+  await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next view, ← to go back, Esc ends.' })).toBeVisible()
+  await arrivesAt(page, 'Overview')
+
+  await page.keyboard.press('ArrowRight')
+  await arrivesAt(page, 'Services close-up')
+  await lineComes(page)
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Layered system”, view 2 of 3: “Services close-up”.')
+  await page.keyboard.press('ArrowRight')
+  await arrivesAt(page, 'From above')
+  // The last view holds: → goes nowhere and the line says so.
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Layered system”, view 3 of 3, the last: “From above”. Home goes back to the start.')
+  await expect(page.locator(`${LINE} button`, { hasText: 'Next' })).toBeDisabled()
+  expect(await standsOn(page, 'From above')).toBe(true)
+
+  await page.keyboard.press('ArrowLeft')
+  await arrivesAt(page, 'Services close-up')
+  await page.keyboard.press('PageUp')
+  await arrivesAt(page, 'Overview')
+  await pressOnLine(page, 'Next')
+  await arrivesAt(page, 'Services close-up')
+  await pressOnLine(page, 'Back')
+  await arrivesAt(page, 'Overview')
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await arrivesAt(page, 'From above')
+  await page.keyboard.press('Home')
+  await arrivesAt(page, 'Overview')
+
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  expect(await interfaceShown(page)).toBe(true)
+  await expect(page.locator(PRESENT)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('Basic, by the pointer alone: a drawing with no saved view says so, "Save this view" makes slides before a room, "Back" is the first, "End presenting" ends', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'app=basic&sample=tiny&theme=dark')
+  await pressPresent(page)
+  await lineComes(page)
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Tiny example”. No saved view yet: place the view and press “Save this view”. Each one is a slide.')
+
+  // A right drag moves the view, and opens no menu.
+  await page.mouse.move(600, 400)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(700, 440, { steps: 6 })
+  await page.mouse.up({ button: 'right' })
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
+  await pressOnLine(page, 'Save this view')
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Tiny example”, view 1 of 1, the last: “View 1”.')
+
+  await page.mouse.move(600, 420)
+  await page.mouse.wheel(0, -400)
+  await page.waitForTimeout(700)
+  await pressOnLine(page, 'Save this view')
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Tiny example”, view 2 of 2, the last: “View 2”. Home goes back to the start.')
+
+  await pressOnLine(page, 'Back')
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Tiny example”, view 1 of 2: “View 1”.')
+  await arrivesAt(page, 'View 1')
+
+  await pressOnLine(page, 'End presenting')
+  await expect.poll(() => presenting(page)).toBe(false)
+  expect(await interfaceShown(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('AI factory, then the switch to Basic: each presents its own slides, steps there and saved views here', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const errors = await openApp(page, 'sample=ticket-to-pull-request&view=story&theme=dark')
+  const beat = () => page.evaluate(() => window.__arch3d.factory.useRun.getState().beat)
+
+  await pressPresent(page)
+  await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next step, ← to go back, P plays by itself, Esc ends.' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(beat).toBe(0)
+  await lineComes(page)
+  await expect(page.locator(SAYS)).toHaveText(/, step 1 of 10\.$/)
+  await expect(page.locator(`${LINE} [role="checkbox"]`, { hasText: 'Spotlight' })).toHaveAttribute('aria-checked', 'true')
+  // The last step holds, where the run's own key would turn to the first.
+  for (let press = 0; press < 12; press++) await page.keyboard.press('ArrowRight')
+  await expect.poll(beat).toBe(9)
+  await expect(page.locator(SAYS)).toHaveText(/, step 10 of 10, the last\. Home goes back to the start\.$/)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+
+  // One way through it: the switch to Basic, "Present", →, Esc.
+  await page.locator('.chrome-top .factory-interface [role="radio"]').nth(1).click()
+  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'basic')
+  const stood = await beat()
+  await pressPresent(page)
+  await arrivesAt(page, 'Overview')
+  await page.keyboard.press('ArrowRight')
+  await arrivesAt(page, 'Along the line')
+  expect(await beat(), 'no step of the run moved').toBe(stood)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  expect(await interfaceShown(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('Basic: the button says "Present" at 1280 px; a right click is the next view and opens no menu, the left button changes nothing, and after Esc the menu is back', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'app=basic&sample=layered-system&theme=dark')
+  await expect(page.locator(WORD), 'the word "Present" is on the button at 1280 px').toBeVisible()
+  await pressPresent(page)
+  await arrivesAt(page, 'Overview')
+  const before = await drawing(page)
+
+  // On a shape, where the menu would offer "Delete": the next view, no menu, nothing selected.
+  let shape = await pointOnAShape(page)
+  await page.mouse.click(shape.x, shape.y, { button: 'right' })
+  await arrivesAt(page, 'Services close-up')
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
+  expect(await selected(page)).toBe(0)
+
+  // The left button points: a drag on a shape moves nothing, a double click opens no text.
+  shape = await pointOnAShape(page)
+  await drag(page, shape, { x: shape.x + 60, y: shape.y + 20 })
+  await page.mouse.dblclick(shape.x, shape.y)
+  expect(await drawing(page), 'the drawing after a left drag and a double click on a shape').toBe(before)
+  expect(await selected(page)).toBe(0)
+  expect(await ui(page, 'editing')).toBeNull()
+  expect(await ui(page, 'dialog'), 'no options before a room').toBeNull()
+
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  shape = await pointOnAShape(page)
+  await page.mouse.click(shape.x, shape.y, { button: 'right' })
+  await expect(page.locator('[role="menu"]'), 'after Esc a right click opens the menu again').toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('AI factory: the button says "Present" at 1280 px beside a long name; a right click tells the next step, whose shapes are lit, and the left button changes nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'sample=ticket-to-pull-request&view=story&theme=dark')
+  const beat = () => page.evaluate(() => window.__arch3d.factory.useRun.getState().beat)
+  /** How many shapes the stage has lit as the step in hand ("Spotlight while presenting"). */
+  const lit = () =>
+    page.evaluate(() => {
+      const { useDoc, factory } = window.__arch3d
+      return Object.keys(useDoc.getState().doc.nodes).filter((id) => (factory.stage.stationLook(id)?.lit ?? 0) > 0).length
+    })
+  await expect(page.locator(WORD), 'the word "Present" is on the button at 1280 px, on “Ticket to merged pull request”').toBeVisible()
+  await pressPresent(page)
+  const before = await drawing(page)
+
+  const shape = await pointOnAShape(page)
+  await page.mouse.click(shape.x, shape.y, { button: 'right' })
+  await expect.poll(beat, { message: 'a right click on a shape is step 1' }).toBe(0)
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
+  expect(await selected(page)).toBe(0)
+  await expect.poll(lit, { message: 'the shapes of step 1 are lit' }).toBeGreaterThan(0)
+
+  await drag(page, shape, { x: shape.x + 60, y: shape.y + 20 })
+  expect(await drawing(page), 'the drawing after a left drag on a shape').toBe(before)
+  expect(await selected(page)).toBe(0)
+  expect(await beat(), 'a left press is never "next"').toBe(0)
+
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  expect(errors).toEqual([])
+})
+
+// A clicker's keys alone, with the pointer at rest.
+test('Basic, by a clicker’s keys with the pointer at rest: the count is seen with every view, a stray key changes nothing, a view saved on view 2 stands third, Tab reaches the line, and Esc gives the view and the flow back', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d&theme=dark')
+  const flowPlays = () => page.evaluate(() => window.__arch3d.sim.useSim.getState().playing as boolean)
+  const stageShows = () => page.evaluate(() => ({ pose: window.__arch3d.bridge.camera!.getPose(), mode: window.__arch3d.useUI.getState().viewMode as string }))
+  const shown = page.locator(`${LINE}[data-shown]`)
+  const hasKeyboard = page.locator(`${LINE} button:focus`)
+
+  // A view of the person's own, flat and saved nowhere; the data flow plays.
+  await page.mouse.move(640, 400)
+  await page.keyboard.press('p')
+  await expect.poll(flowPlays).toBe(true)
+  const before = await stageShows()
+  const start = await drawing(page)
+
+  await page.keyboard.press('Shift+5')
+  await expect.poll(() => presenting(page)).toBe(true)
+  await expect.poll(flowPlays, { message: 'the data flow pauses as presenting begins' }).toBe(false)
+  // The pointer rests from here on.
+  await expect(shown, 'the line comes by itself when the keys’ sentence has gone').toHaveCount(1, { timeout: 15_000 })
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Layered system”, view 1 of 3: “Overview”.')
+  await expect(shown, 'and goes again after its three seconds').toHaveCount(0, { timeout: 8_000 })
+  await page.keyboard.press('PageDown')
+  await expect(shown, 'the line comes by itself with the view').toHaveCount(1)
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Layered system”, view 2 of 3: “Services close-up”.')
+
+  // A clicker's blank-screen keys and a stray hand: the drawing is what it was, and presenting goes on.
+  for (const key of ['.', 'b', 'a', 'l', 'Delete', 'g', 'F2', 'Shift+Enter', 'j', 'Control+Backslash', 'Shift+0']) await page.keyboard.press(key)
+  expect([await ui(page, 'dialog'), await ui(page, 'editing'), await ui(page, 'renamingLayerId')], 'no dialog and no name before a room').toEqual([null, null, null])
+  await page.mouse.click(640, 420)
+  expect(await drawing(page), 'the drawing after the stray keys and a click').toBe(start)
+  expect(await presenting(page)).toBe(true)
+  expect(await ui<string>(page, 'tool')).toBe('select')
+  expect(await ui<string>(page, 'appMode')).toBe('basic')
+  expect(await flowPlays()).toBe(false)
+
+  // Alt+3 goes to the third view, and the line names the view that is on the stage.
+  await page.keyboard.press('Alt+3')
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Layered system”, view 3 of 3, the last: “From above”. Home goes back to the start.')
+  await page.keyboard.press('ArrowLeft')
+  await arrivesAt(page, 'Services close-up')
+  // "Save this view" on view 2 makes the third, not the last, and says the key of its place.
+  await page.keyboard.press('Alt+Shift+s')
+  await expect(page.locator(SAYS)).toHaveText('Presenting “Layered system”, view 3 of 4: “View 4”.')
+  await expect(page.locator('.chrome-toast', { hasText: 'Saved this view as “View 4”. Press Alt+3 to come back to it.' })).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => drawing(page), { message: 'Undo takes the view back: the drawing is what it was' }).toBe(start)
+
+  // Tab brings the keyboard to the line; Enter presses the control in hand; an arrow is the slides' again.
+  await page.keyboard.press('Tab')
+  await expect(hasKeyboard).toHaveCount(1)
+  await expect(shown).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await arrivesAt(page, 'Overview')
+  await page.keyboard.press('ArrowRight')
+  await arrivesAt(page, 'Services close-up')
+  await expect(hasKeyboard, 'the keyboard is the page’s again').toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  const givenBack = async () => {
+    const now = await stageShows()
+    const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    return now.mode === before.mode && apart(now.pose.position, before.pose.position) < 0.5 && apart(now.pose.target, before.pose.target) < 0.5 && Math.abs(now.pose.zoom - before.pose.zoom) < 0.01
+  }
+  await expect.poll(givenBack, { message: 'the view that was on the stage before presenting is given back, flat as it was', timeout: 10_000 }).toBe(true)
+  await expect.poll(flowPlays, { message: 'the data flow plays again' }).toBe(true)
+  await page.keyboard.press('p')
+  expect(errors).toEqual([])
+})
+
+// Three things more: what the browser lays on the drawing by itself, the presenter's own P,
+// and Esc while a control of the line has the keyboard.
+test('Basic, before a room: Shift+Insert pastes nothing of what is on the clipboard, the presenter’s own P plays and pauses the data flow and it is left so, and the first Esc ends presenting from a control of the line', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d&theme=dark')
+  const flowPlays = () => page.evaluate(() => window.__arch3d.sim.useSim.getState().playing as boolean)
+  const shapes = () => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+  await page.evaluate(() => navigator.clipboard.writeText('Salaries 2026, draft: do not show'))
+  await page.mouse.move(640, 400)
+  const start = await drawing(page)
+  const count = await shapes()
+
+  await page.keyboard.press('Shift+5')
+  await expect.poll(() => presenting(page)).toBe(true)
+  // The browser's other paste chord is no key of the app's: its own event would lay the words on the drawing.
+  await page.keyboard.press('Shift+Insert')
+  await page.keyboard.press('ArrowRight')
+  await arrivesAt(page, 'Services close-up')
+  expect(await drawing(page), 'the drawing after Shift+Insert').toBe(start)
+
+  await page.keyboard.press('p')
+  await expect.poll(flowPlays, { message: 'P plays the data flow before the room' }).toBe(true)
+  await page.keyboard.press('p')
+  await expect.poll(flowPlays, { message: 'and P again pauses it' }).toBe(false)
+
+  // Esc ends presenting before it does anything else, also where the kit would have it only leave a control.
+  await page.keyboard.press('Tab')
+  await expect(page.locator(`${LINE} button:focus`)).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page), { message: 'the first Esc ends presenting' }).toBe(false)
+  expect(await flowPlays(), 'the data flow is left as the presenter left it').toBe(false)
+
+  // At rest the same chord pastes as it did: the words were on the clipboard all along.
+  await page.keyboard.press('Shift+Insert')
+  await expect.poll(shapes, { message: 'at rest Shift+Insert lays the words as a shape' }).toBe(count + 1)
+  expect(errors).toEqual([])
+})
+
+// A computer must not go to sleep in the middle of a presentation. So the page holds the browser's
+// screen wake lock while presenting (src/commands/presentAwake.ts) and gives it back when presenting ends. The
+// browser's lock is stood in for, so that what was asked for and given back can be counted.
+test('Basic: presenting keeps the screen awake with the browser’s wake lock, and Esc lets it sleep again', async ({ page }) => {
+  await page.addInitScript(() => {
+    const said: string[] = []
+    ;(window as unknown as { __wake: string[] }).__wake = said
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: (type: string) => {
+          said.push(`request:${type}`)
+          const lock = { released: false, release: () => ((lock.released = true), said.push('release'), Promise.resolve()) }
+          return Promise.resolve(lock)
+        },
+      },
+    })
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'app=basic&sample=tiny&theme=dark')
+  const wake = () => page.evaluate(() => (window as unknown as { __wake: string[] }).__wake.join(','))
+  expect(await wake(), 'no lock before presenting').toBe('')
+  await pressPresent(page)
+  await expect.poll(wake, { message: 'presenting asks for the screen lock' }).toBe('request:screen')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  await expect.poll(wake, { message: 'ending presenting gives the lock back' }).toBe('request:screen,release')
+  expect(errors).toEqual([])
+})

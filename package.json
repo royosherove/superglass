@@ -1,0 +1,93 @@
+{
+  "name": "superglass",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && npm run build:server",
+    "build:server": "vite build --config server/vite.config.ts",
+    "serve": "node dist-server/server.js",
+    "start": "node cli/bin.js start",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "test:server": "vitest run --config server/vitest.config.ts",
+    "test:mcp": "node mcp/smoke.mjs && node mcp/built.mjs",
+    "e2e": "playwright test",
+    "clips": "node scripts/record-tutorial-clips.mjs",
+    "shot": "node scripts/shot.mjs",
+    "release": "node scripts/pack-release.mjs",
+    "guard": "node scripts/public-guard.mjs && node scripts/name-guard.mjs",
+    "name": "node scripts/name-write.mjs",
+    "check": "npm run typecheck && npm run lint && npm run guard && npm run test && npm run test:server"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "superglass": "cli/bin.js",
+    "arch3d": "cli/bin.js"
+  },
+  "files": [
+    "dist",
+    "dist-server",
+    "cli/bin.js",
+    "skills",
+    "builtin",
+    "docs/api.md",
+    "docs/cli.md",
+    "docs/mcp.md",
+    "docs/agent.md",
+    "docs/extensions.md",
+    "docs/running.md",
+    "docs/changelog.md",
+    "docs/agent-platform-2027-in-3d.png"
+  ],
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-semi-condensed": "^5.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "gifenc": "^1.0.3",
+    "immer": "^11.2.10",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.77.0",
+    "mediabunny": "^1.66.2",
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "svg2pdf.js": "^2.9.0",
+    "three": "^0.187.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "jsdom": "^31.0.1",
+    "jszip": "^3.10.2",
+    "oxlint": "^1.90.0",
+    "playwright-core": "^1.65.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.1"
+  },
+  "description": "Draw software architecture as on a whiteboard, walk around it in 3D, and let agents work it by command line and MCP.",
+  "author": "Roy Osherove",
+  "homepage": "https://github.com/royosherove/superglass#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/royosherove/superglass.git"
+  },
+  "bugs": {
+    "url": "https://github.com/royosherove/superglass/issues"
+  }
+}

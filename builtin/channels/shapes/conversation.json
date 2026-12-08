@@ -1,0 +1,11 @@
+{
+  "name": "Conversation",
+  "hint": "The thread people see, kept apart from the session behind it",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "glyph": "messages-square",
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "words": "chat messages",
+  "order": 430
+}

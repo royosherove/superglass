@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 124 106" data-height="20">
+  <rect x="1" y="95" width="122" height="10" rx="3" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="12" y="12" width="20" height="12" rx="2" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M54 21.5A7.5 7.5 0 1 1 55.33 6.62A9.5 9.5 0 0 1 73.1 7.76A7 7 0 1 1 75 21.5Z" fill="#ffffff" stroke="#949494" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <rect x="80" y="46" width="40" height="51" rx="2" fill="#dfe5ee" stroke="#81858a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <rect x="4" y="22" width="82" height="75" rx="2" fill="#dfe5ee" stroke="#81858a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="2"/>
+  <path d="M5.5 28L84.5 28" fill="none" stroke="#81858a" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M14 32L26 32A2 2 0 0 1 28 34L28 42A2 2 0 0 1 26 44L14 44A2 2 0 0 1 12 42L12 34A2 2 0 0 1 14 32ZM38 32L50 32A2 2 0 0 1 52 34L52 42A2 2 0 0 1 50 44L38 44A2 2 0 0 1 36 42L36 34A2 2 0 0 1 38 32ZM62 32L74 32A2 2 0 0 1 76 34L76 42A2 2 0 0 1 74 44L62 44A2 2 0 0 1 60 42L60 34A2 2 0 0 1 62 32ZM14 52L26 52A2 2 0 0 1 28 54L28 62A2 2 0 0 1 26 64L14 64A2 2 0 0 1 12 62L12 54A2 2 0 0 1 14 52ZM38 52L50 52A2 2 0 0 1 52 54L52 62A2 2 0 0 1 50 64L38 64A2 2 0 0 1 36 62L36 54A2 2 0 0 1 38 52ZM62 52L74 52A2 2 0 0 1 76 54L76 62A2 2 0 0 1 74 64L62 64A2 2 0 0 1 60 62L60 54A2 2 0 0 1 62 52ZM90 56L110 56A2 2 0 0 1 112 58L112 66A2 2 0 0 1 110 68L90 68A2 2 0 0 1 88 66L88 58A2 2 0 0 1 90 56Z" fill="#2b303b" stroke="#b4bac6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <rect x="34" y="74" width="22" height="23" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <rect x="30" y="70" width="30" height="6" rx="2" fill="#8a94a6" stroke="#4b5362" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <rect x="90" y="76" width="20" height="21" fill="#aeb6c4" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M92 83L108 83M92 90L108 90" fill="none" stroke="#4b5362" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round"/>
+</svg>

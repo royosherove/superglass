@@ -1,0 +1,667 @@
+/*
+ * The side column under its tabs (Design and Agent, and in the AI factory interface the open view's own tab
+ * in front of them), and the chat with an agent (docs/ARCHITECTURE.md §4.16).
+ * The controls are the kit's (tabs, message list, status lines, buttons, the message box); this file lays
+ * them out and styles the conversation with the same tokens. Made for the side column at any width it can
+ * have: 296px as it comes, up to 640px when its edge is dragged (src/app/sidePanelWidth.ts).
+ */
+
+/* --------------------------------------------------------- the side column */
+
+.side {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Each tab's view is a column of its own, exactly as the side column was before it had tabs. */
+.side__panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.side__panel[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- the chat */
+
+.agent {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  --agent-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  /* Two lines of an answer: what stays in view of the conversation whatever hangs over it. */
+  --agent-two-lines: calc(2 * 1.45 * var(--text-md));
+  /*
+   * A thumbnail that waits over the message box, the gap between the pieces of the foot, and what the two make:
+   * the room a row of pasted pictures takes above the box.
+   */
+  --agent-waiting-side: calc(8 * var(--sp-1));
+  --agent-composer-gap: 6px;
+  --agent-pictures-row: calc(var(--agent-waiting-side) + var(--agent-composer-gap));
+}
+
+/* For screen readers only: who is speaking, and the answers as they finish. Never part of what is copied. */
+.agent__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/*
+ * The agent in use with its model and its effort, New chat, and which diagram the agent is working on. What
+ * there is to know about the agent in use hangs from it (settings.css), so it is that note's frame of reference.
+ */
+.agent__head {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.agent__head-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.agent__harness {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.agent__diagram {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent__diagram strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* A chat about a tutorial says what it is about in that place: two sentences, which wrap. */
+.agent__diagram[data-agent-tutorial] {
+  overflow: visible;
+  white-space: normal;
+}
+
+/* A line of the app's own between two messages: quiet, with the accent beside it, plainly nobody's message. */
+.agent__app-line {
+  margin: var(--sp-2) 0;
+  padding: 2px var(--sp-2);
+  border-left: 2px solid var(--accent);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ------------------------------------------------------- the conversation */
+
+/*
+ * A note can hang over the top of the conversation and a notice over its foot (settings.css, and the notice
+ * below); neither pushes anything. So that every line can still be scrolled into view, the conversation keeps a
+ * head as high as the note and a foot as high as the notice: room before its first message and after its last.
+ * The two heights are the panel's (--agent-head, --agent-foot; States.tsx, "what hangs over the conversation"): each comes with the
+ * person's own next scroll of the conversation, never at the moment of a choice, so that choosing moves
+ * nothing and nothing scrolls by itself; with nothing hanging both are nothing.
+ */
+.agent__log .k-msglist__scroll::before,
+.agent__log .k-msglist__scroll::after {
+  display: block;
+  content: '';
+}
+
+/*
+ * However long it is, the conversation takes what the header and the foot leave, and asks for one room of its own:
+ * that of a row of pasted pictures, which it gives up while pictures wait. So a row always takes its room from
+ * above the foot, and the message box, its hint and Send stand where they stood: at a large text too, where the
+ * things to ask would otherwise have left nothing to give. The empty chat's block keeps the same room (below).
+ */
+.agent .agent__log {
+  flex-basis: 0;
+  min-height: var(--agent-pictures-row);
+}
+
+.agent:has(.agent__pictures) .agent__log,
+.agent:has(.agent__pictures) .agent__start {
+  min-height: 0;
+}
+
+.agent__log .k-msglist__scroll::before {
+  height: var(--agent-head, 0px);
+}
+
+.agent__log .k-msglist__scroll::after {
+  height: var(--agent-foot, 0px);
+}
+
+/* "Jump to latest" stands above a notice that hangs over the foot of the conversation (--agent-jump: its height). */
+.agent__log .k-msglist__jump {
+  margin-bottom: var(--agent-jump, 0px);
+}
+
+/*
+ * Every text of the conversation can be selected with the mouse and copied: what the person asked, what the
+ * agent wrote, the lines of what it did and how a turn ended. (The page as a whole selects nothing: base.css.)
+ */
+.agent__log .k-status__text {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.agent__turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.agent__turn + .agent__turn {
+  margin-top: var(--sp-2);
+}
+
+/* What the person asked: set apart on the right, like a note handed over. */
+.agent__said {
+  position: relative;
+  align-self: flex-end;
+  max-width: 90%;
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+/*
+ * The message itself is the bubble, border and padding included, so that a drag with the mouse that starts
+ * anywhere on the bubble starts in the message (the words for a screen reader before it cannot be selected).
+ */
+.agent__said-text {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.agent__answer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* A message the keyboard is on (Tab, then the arrows): Mod+C copies it. */
+.agent__said:focus-visible,
+.agent__answer:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* An answer's own controls (Copy), under it: there while the pointer or the keyboard is on the answer. */
+.agent__tools {
+  display: flex;
+  margin: -2px 0 0 -6px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.agent__answer:hover > .agent__tools,
+.agent__answer:focus-within > .agent__tools,
+.agent__tools[data-copied] {
+  opacity: 1;
+}
+
+/* A screen that is touched has no pointer to hover with. */
+@media (hover: none) {
+  .agent__tools {
+    opacity: 1;
+  }
+}
+
+.agent__tools .k-btn {
+  color: var(--text-muted);
+}
+
+.agent__tools .k-btn:hover,
+.agent__tools .k-btn:focus-visible {
+  color: var(--text);
+}
+
+/* What the agent wrote: paragraphs, simple lists, code in monospace. */
+.agent__text {
+  font-size: var(--text-md);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.agent__text > * {
+  margin: 0;
+}
+
+.agent__text > * + * {
+  margin-top: 6px;
+}
+
+.agent__text ul,
+.agent__text ol {
+  padding-left: 20px;
+}
+
+.agent__text li + li {
+  margin-top: 2px;
+}
+
+.agent__text li::marker {
+  color: var(--text-muted);
+}
+
+.agent__heading {
+  font-weight: 600;
+}
+
+.agent__heading:not(:first-child) {
+  margin-top: var(--sp-2);
+}
+
+.agent__code {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--bg-inset);
+  font-family: var(--agent-mono);
+  font-size: 0.9em;
+}
+
+.agent__pre {
+  padding: var(--sp-2);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-family: var(--agent-mono);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+/* The element inside brings the browser's own monospace face; the block's is the one to use. */
+.agent__pre > code {
+  font: inherit;
+}
+
+.agent__pre:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* The things the agent did: quiet lines between the paragraphs. */
+.agent__activity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.agent__steps {
+  margin: 2px 0 0;
+  padding: 0 0 0 34px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.agent__steps li + li {
+  margin-top: 1px;
+}
+
+/* ----------------------------------------------------------- an empty chat */
+
+.agent__start {
+  display: flex;
+  /* It takes the room the header and the foot leave and keeps that of a row of pasted pictures, as the conversation does. */
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: var(--agent-pictures-row);
+  padding: 0 var(--sp-3);
+  overflow-y: auto;
+}
+
+/*
+ * The air over its first line and under its last, with the head and the foot the conversation keeps for what
+ * hangs over it: inside what scrolls, as the conversation's own are. As the block's padding they were 28 px it
+ * could never give, and a foot that needed them (three pasted pictures at a large text size) stepped down.
+ */
+.agent__start > :first-child {
+  margin-top: calc(var(--sp-4) + var(--agent-head, 0px));
+}
+
+.agent__start > :last-child {
+  margin-bottom: calc(var(--sp-3) + var(--agent-foot, 0px));
+}
+
+.agent__start-title {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.agent__start-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.agent__ideas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent__idea {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-align: left;
+  cursor: default;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.agent__idea:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+/* ------------------------------------------------- states and their way out */
+
+/* A state on its own fills the panel; under a conversation it sits where the message box would be. */
+.agent__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--sp-3);
+  overflow-y: auto;
+}
+
+/*
+ * The foot never leaves the panel. Where the header and the foot together are taller than the panel (a long note
+ * in the header of a narrow panel in a low window) the foot is as high as the room that is left: the message box
+ * and its row stay whole, and the suggestions under them scroll (.agent__asks, below). The foot itself scrolls
+ * nothing: a notice hangs out of it, over the conversation.
+ */
+.agent__foot {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+/* A wait holds the keyboard for the message box that follows it, and is no control: it shows no ring. */
+.agent__state[data-agent-wait]:focus-visible {
+  outline: none;
+}
+
+.agent__state .k-empty__hint {
+  max-width: 42ch;
+}
+
+.agent__state .k-empty__action {
+  max-width: 100%;
+}
+
+.agent__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.agent__actions > .k-status {
+  text-align: left;
+}
+
+/* A command to run in a terminal, with its copy button. */
+.agent__command {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  max-width: 100%;
+  padding: 1px 1px 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.agent__command-text {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--agent-mono);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.agent__notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/*
+ * Above the message box it stands over the foot of the conversation, out of the foot's flow: choosing an agent
+ * that is not installed (or leaving one) moves neither the conversation nor the message box. It is as high as
+ * its words, and it never reaches the header: at least two lines of the conversation stay in view above it
+ * (--agent-room is the height between the header and the foot, measured in States.tsx), and beyond that it
+ * scrolls in itself. The conversation keeps a foot of its height, so its last line can be scrolled above it.
+ * The padding under it is its row of buttons' (below).
+ */
+.agent__foot > .agent__notice {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 1;
+  max-height: max(min(var(--agent-room, 100vh), 44px), min(30vh, 280px, var(--agent-room, 100vh) - var(--agent-two-lines)));
+  padding: var(--sp-2) var(--sp-3) 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+/* Lined up with the text of the line above, past its icon. */
+.agent__notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding-left: 19px;
+}
+
+/*
+ * The way out is in view whenever the notice is. Where the notice scrolls in itself only its words scroll: the
+ * row of buttons keeps to the notice's foot, on the panel's background, and the words pass under it. The row
+ * covers the gap above it and the notice's padding under it (the margin takes back what the padding adds), so a
+ * notice that shows all its words is to the pixel as high as it was.
+ */
+.agent__foot > .agent__notice > .agent__notice-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: -6px;
+  padding-top: 6px;
+  padding-bottom: var(--sp-2);
+  background: var(--bg-panel);
+}
+
+/* The keyboard brings the notice's link into view clear of that row, not under it. */
+.agent__foot > .agent__notice a {
+  scroll-margin-bottom: 44px;
+}
+
+/* --------------------------------------------------------- the message box */
+
+.agent__composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--agent-composer-gap);
+  /* It may be lower than what it holds: its suggestions then scroll, and nothing else of it gives way. */
+  min-height: 0;
+}
+
+.agent__composer > :not(.agent__asks) {
+  flex: none;
+}
+
+.agent__composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-2);
+}
+
+.agent__composer-row > .k-btn {
+  flex: none;
+}
+
+/*
+ * As high as two of its lines whether it takes one or two, so that neither it nor the message box above moves
+ * when what it says changes ("Enter sends…", or why nothing can be sent).
+ */
+.agent__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: calc(2 * 1.35em);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+/* Why nothing can be sent names the agent, and a name can be long: two lines, the rest cut with an ellipsis. */
+.agent__hint[data-agent-blocked] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/*
+ * What the open view offers to ask: quiet buttons under the box, in one row that wraps. Where the foot has too
+ * little room they scroll in what is left. A list that scrolls cuts what reaches past its edge, so it keeps room
+ * of its own for a button's focus ring (4px) and its margins take that room back: the buttons stand where they
+ * would without it, 2px under the row.
+ */
+.agent__asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-height: 0;
+  margin: -2px -4px -4px;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/*
+ * Once a message went, what is said matters more than what could be asked. Where the text is larger than usual
+ * (the page's root says so) the things to ask then take the height of one of them at two lines at the most, with
+ * its padding and border and the list's own room for a focus ring, and scroll in it: the conversation has the
+ * room they give. In an empty chat, and at the usual text, they stand whole.
+ */
+:root[data-text-size] .agent__log ~ .agent__foot .agent__asks {
+  max-height: calc(2 * 1.3 * var(--text-sm) + 16px);
+}
+
+.agent__asks > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A sentence, not a word: it may take two lines in a narrow panel, and starts at the left. */
+.agent__ask.k-btn {
+  justify-content: flex-start;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-h-sm);
+  padding: 3px 8px;
+  border-color: var(--line);
+  color: var(--text-muted);
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+}
+
+.agent__ask.k-btn:enabled:hover,
+.agent__ask.k-btn:focus-visible {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.agent__ask .k-btn__label {
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A button that is busy with what it was pressed for ("Checking"): it looks switched off and takes no press,
+   but keeps the keyboard, which a disabled button would drop to the page. */
+.agent .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
+}

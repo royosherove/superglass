@@ -1,0 +1,260 @@
+/**
+ * The one door to what the browser remembers between visits (its local storage) and for one tab (its session
+ * storage), and the typed readers over it. Every file of the page that keeps something in the browser asks this
+ * file: none names the browser's storage itself. Persistence passes the door on beside its keys
+ * (src/persistence/storage.ts).
+ *
+ * A key is declared in the file that keeps something under it, and made here (`browserKey`): no file types what
+ * a key begins with. The door says whose key a stored key is: a listener of the storage's event and a row that
+ * names a key ask it, and compare no key by its letters.
+ *
+ * Storage can be blocked for the site, full, or missing altogether, and every one of those shows up as an
+ * exception from a different call. Nothing in this file throws: reads come back empty and writes say how they went.
+ * The browser's storage is asked for anew at every call and never kept: a test puts its own in its place, and a
+ * practice session answers for it.
+ *
+ * It imports the name's declaration and nothing else, so that anything may read it: the stores, which lie under
+ * persistence, as well.
+ */
+import { TECH } from '../name.mjs'
+
+/* ------------------------------------- a key of the app, and whose key a stored key is */
+
+/** What every key of the app begins with: the name's declaration writes it. */
+const APP_PREFIX = TECH.browserPrefix.written
+
+/**
+ * A key of what the browser keeps for the app: the prefix that the name's declaration writes, and the key's own
+ * part. Every key is made here. It asks nothing of the storage.
+ */
+export const browserKey = (rest: string): string => `${APP_PREFIX}${rest}`
+
+/**
+ * The key, as the app declares it, of a key as the browser stores it; null for a key that is not the app's, and
+ * for no key. A key is stored under the letters that it is declared with. It asks nothing of the storage: a
+ * practice session asks it from inside the storage's own functions.
+ */
+export function declaredKey(stored: string | null): string | null {
+  return stored !== null && stored.startsWith(APP_PREFIX) ? stored : null
+}
+
+/* -------------------------------------------------------------- local storage */
+
+/** `full`: the value does not fit in what the browser allows this site. `unavailable`: storage cannot be used at all. */
+export type WriteResult = 'ok' | 'full' | 'unavailable'
+
+function storage(): Storage | null {
+  try {
+    // Merely touching `localStorage` throws when the browser blocks storage for this site.
+    return globalThis.localStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+function isQuotaError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const { name, code } = error as { name?: unknown; code?: unknown }
+  // Firefox has its own name for it; the numeric codes are what older engines set.
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014
+}
+
+/**
+ * Whether the browser has a storage for this site at all: false where merely touching it throws, or where there
+ * is none; true wherever it can be touched, also where it is full or refuses every call. It asks nothing of the
+ * storage.
+ */
+export function storageIsThere(): boolean {
+  return storage() !== null
+}
+
+/*
+ * By a key as it is stored: for a value that names a key (a row of the recent diagrams names the key of its
+ * text). Each answers as its sister by a declared key does.
+ */
+
+export function readStoredItem(stored: string): string | null {
+  try {
+    return storage()?.getItem(stored) ?? null
+  } catch {
+    return null
+  }
+}
+
+export function writeStoredItem(stored: string, value: string): WriteResult {
+  const store = storage()
+  if (!store) return 'unavailable'
+  try {
+    store.setItem(stored, value)
+    return 'ok'
+  } catch (error) {
+    return isQuotaError(error) ? 'full' : 'unavailable'
+  }
+}
+
+export function removeStoredItem(stored: string): void {
+  try {
+    storage()?.removeItem(stored)
+  } catch {
+    // Nothing to do: what cannot be reached cannot be removed, and reads of it come back empty anyway.
+  }
+}
+
+/* By a key as it is declared: a key is stored under the letters that it is declared with. */
+
+export function readItem(key: string): string | null {
+  return readStoredItem(key)
+}
+
+export function writeItem(key: string, value: string): WriteResult {
+  return writeStoredItem(key, value)
+}
+
+export function removeItem(key: string): void {
+  removeStoredItem(key)
+}
+
+const PROBE_KEY = browserKey('probe')
+
+/**
+ * Whether anything at all can be stored right now. Tells a store that is blocked or full to the brim (some
+ * private modes report a quota of nothing) from a value that is merely too big for it.
+ */
+export function canStoreAnything(): boolean {
+  const ok = writeItem(PROBE_KEY, '1') === 'ok'
+  removeItem(PROBE_KEY)
+  return ok
+}
+
+/* ------------------------------------------------------------ session storage */
+
+function session(): Storage | null {
+  try {
+    return globalThis.sessionStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+/** A value kept for this tab only (it survives a reload, not the tab). Null when there is none or it cannot be read. */
+export function readTabItem(key: string): string | null {
+  try {
+    return session()?.getItem(key) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Keeps a value for this tab; null removes it. Says nothing when it cannot: the tab then simply has no memory. */
+export function writeTabItem(key: string, value: string | null): void {
+  try {
+    if (value === null) session()?.removeItem(key)
+    else session()?.setItem(key, value)
+  } catch {
+    // Session storage blocked or full: a reload falls back to what every tab shares.
+  }
+}
+
+/* ------------------------------------------------- the two storages, in a storage's shape */
+
+/** What a store that takes a storage is handed. */
+type Memory = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+/** What the browser remembers between visits, through this door: nothing in it throws. */
+export const localMemory: Memory = {
+  getItem: readItem,
+  setItem: (key, value) => void writeItem(key, value),
+  removeItem,
+}
+
+/** What one tab remembers, through this door: nothing in it throws. */
+export const tabMemory: Memory = {
+  getItem: readTabItem,
+  setItem: writeTabItem,
+  removeItem: (key) => writeTabItem(key, null),
+}
+
+/* ------------------------------------------------------- what a choice is kept as */
+
+/*
+ * A choice of the interface is kept as a word, a number or JSON. A read answers the fallback when nothing is
+ * kept, storage cannot be read, or what is kept is not what was asked for; a write that cannot be made is
+ * silent: the choice then lasts until the page is closed.
+ */
+
+/** A switch, kept as 'on' or 'off'. */
+export function savedSwitch(key: string, fallback: boolean): boolean {
+  const saved = readItem(key)
+  if (saved === 'on') return true
+  if (saved === 'off') return false
+  return fallback
+}
+
+export function saveSwitch(key: string, on: boolean): void {
+  saveText(key, on ? 'on' : 'off')
+}
+
+/** One of a list of words, kept as that word. */
+export function savedChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  const saved = readItem(key)
+  return saved !== null && (allowed as readonly string[]).includes(saved) ? (saved as T) : fallback
+}
+
+export function saveText(key: string, value: string): void {
+  writeItem(key, value)
+}
+
+/** A number, kept as text and read by its leading digits ('420px' is 420); what is not finite is the fallback. */
+export function savedNumber(key: string, fallback: number): number {
+  const saved = Number.parseFloat(readItem(key) ?? '')
+  return Number.isFinite(saved) ? saved : fallback
+}
+
+/** Text that was kept, read as JSON; null when there is none or it is not JSON. */
+function asJson(text: string | null): unknown {
+  try {
+    return JSON.parse(text ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+/** A value as the JSON text it is kept as; null for one JSON has no text for. */
+function asText(value: unknown): string | null {
+  try {
+    // JSON refuses a ring, and answers nothing at all for a function, a symbol or `undefined`, whatever its typing says.
+    const text: string | undefined = JSON.stringify(value)
+    return text ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The fields kept under a key as one JSON object, as they were kept: each reader takes the ones it knows, one by
+ * one. Null when nothing is kept, it cannot be read, or it is no object (a list is one, as JSON has it).
+ */
+export function savedFields(key: string): Record<string, unknown> | null {
+  const saved = asJson(readItem(key))
+  return typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : null
+}
+
+/**
+ * Keeps a value as JSON. One that JSON cannot write is not kept, as silently as one the browser refuses: what
+ * was kept before it stays.
+ */
+export function saveJson(key: string, value: unknown): void {
+  const text = asText(value)
+  if (text !== null) writeItem(key, text)
+}
+
+/** What this tab keeps under a key, read as JSON, whatever JSON it is; null when there is none, it cannot be read, or it is not JSON. */
+export function savedTabJson(key: string): unknown {
+  return asJson(readTabItem(key))
+}
+
+/** `saveJson` for this tab only. */
+export function saveTabJson(key: string, value: unknown): void {
+  const text = asText(value)
+  if (text !== null) writeTabItem(key, text)
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Budget",
+  "hint": "A limit on what everything in its zone may spend",
+  "group": "Access and safety",
+  "kind": "box",
+  "glyph": "scale",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 130, "depth": 70, "height": 36 },
+  "words": "cost tokens money",
+  "run": { "role": "none", "budget": 500 },
+  "order": 1880
+}

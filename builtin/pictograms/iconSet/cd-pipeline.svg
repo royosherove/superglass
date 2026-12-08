@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 82" data-height="20">
+  <path d="M110 81L106 81A3 3 0 0 1 103 78L103 67 31 67 31 78A3 3 0 0 1 28 81L24 81A3 3 0 0 1 21 78L21 67 16 67A15 15 0 0 1 1 52 15 15 0 0 1 16 37L118 37A15 15 0 0 1 133 52 15 15 0 0 1 118 67L113 67 113 78A3 3 0 0 1 110 81ZM74 52A7 7 0 0 1 67 59 7 7 0 0 1 60 52 7 7 0 0 1 67 45 7 7 0 0 1 74 52ZM25 52A7 7 0 0 1 18 59 7 7 0 0 1 11 52 7 7 0 0 1 18 45 7 7 0 0 1 25 52ZM123 52A7 7 0 0 1 116 59 7 7 0 0 1 109 52 7 7 0 0 1 116 45 7 7 0 0 1 123 52Z" fill="#7f72f7" stroke="#4a428f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="0"/>
+  <path d="M27 39L27 5A4 4 0 0 1 31 1L61 1A4 4 0 0 1 65 5L65 39Z" fill="#a79cfa" stroke="#615a91" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-raise="3"/>
+  <path d="M77 39L77 18A3 3 0 0 1 80 15L98 15A3 3 0 0 1 101 18L101 39Z" fill="#a79cfa" stroke="#615a91" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-raise="2"/>
+  <line x1="46" y1="6" x2="46" y2="14" fill="none" stroke="#4f42c8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="89" y1="19.5" x2="89" y2="24" fill="none" stroke="#4f42c8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+</svg>

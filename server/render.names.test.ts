@@ -1,0 +1,138 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocument, createNode } from '../src/model/defaults'
+import type { ArchDocument, SavedView } from '../src/model/types'
+import { cameraStandsNamesUp, namesShownLying } from './pictureNames'
+import { Exporter } from './render'
+import type { ExportRequestOptions } from './render'
+
+/**
+ * A picture asked with "shapes" and labels "document" drew some names lying and some facing the camera. On a
+ * drawing whose labels lie, the names that faced the camera were the readable names: a switch of the page that is on in every
+ * new browser and that no request reached. Held here without Chromium: the browser is a stand-in that keeps the
+ * job it was handed AND RUNS the exporter's own function against a stand-in of the app's window, which says in
+ * which order it was called.
+ */
+
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, calls: [] as string[] }))
+
+vi.mock('playwright-core', () => {
+  // The slice of the app's window the function reaches first. It has no stage, so the function ends at the camera, after the document is laid.
+  const app = {
+    useDoc: { getState: () => ({ setDocument: () => void page.calls.push('setDocument') }) },
+    useUI: { getState: () => ({ setNames: (on: boolean) => void page.calls.push(`setNames(${on})`) }) },
+  }
+  const standIn = {
+    on: () => undefined,
+    goto: async () => undefined,
+    waitForFunction: async () => undefined,
+    // A page is asked twice: for its fonts, and then, with the job, for the picture.
+    evaluate: async (inPage: (job: unknown) => Promise<unknown>, job?: Record<string, unknown>) => {
+      if (job === undefined) return undefined
+      page.jobs.push(job)
+      vi.stubGlobal('window', { __arch3d: app })
+      await inPage(job).catch(() => undefined)
+      vi.unstubAllGlobals()
+      return { base64: '', filename: 'picture' }
+    },
+  }
+  const context = { newPage: async () => standIn, close: async () => undefined }
+  return { chromium: { launch: async () => ({ newContext: async () => context, close: async () => undefined }) } }
+})
+
+/** What a plain job holds: a job that says nothing of the names has these keys and no other. */
+const PLAIN_JOB = ['doc', 'focus', 'format', 'options', 'run', 'settle', 'view']
+
+/** A drawing of one shape whose labels lie (the default of every document), or face the camera. */
+function drawing(labelMode: 'flat' | 'billboard' = 'flat'): ArchDocument {
+  const doc = createDocument('Pictured')
+  doc.settings.labelMode = labelMode
+  doc.nodes.n_a = createNode({ id: 'n_a', layerId: doc.layers[0].id })
+  return doc
+}
+
+/** A picture through the exporter's own door: the job the page was handed, and what the function did with the app, in order. */
+async function pictured(doc: ArchDocument, options: ExportRequestOptions): Promise<{ job: Record<string, unknown>; calls: string[] }> {
+  const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+  try {
+    await exporter.export(doc, 'png', options)
+  } finally {
+    await exporter.close()
+  }
+  expect(page.jobs).toHaveLength(1)
+  return { job: page.jobs[0], calls: [...page.calls] }
+}
+
+const LYING: Array<[string, ArchDocument, ExportRequestOptions]> = [
+  ['"flat" was asked', drawing(), { labelMode: 'flat' }],
+  ['"flat" was asked of a drawing whose labels face the camera', drawing('billboard'), { labelMode: 'flat' }],
+  ['"document" was asked and the document says flat', drawing(), { labelMode: 'document' }],
+  ['"document" was asked, closed in on shapes', drawing(), { labelMode: 'document', shapes: ['n_a'], width: 1280, height: 800 }],
+]
+
+const AS_BEFORE: Array<[string, ArchDocument, ExportRequestOptions]> = [
+  ['no word on labels (the route, export_diagram, a film, the PowerPoint)', drawing(), {}],
+  ['"billboard" was asked', drawing(), { labelMode: 'billboard' }],
+  ['"document" was asked and the document\'s labels face the camera', drawing('billboard'), { labelMode: 'document' }],
+  ['a flat picture, with "flat" asked', drawing(), { mode: '2d', labelMode: 'flat' }],
+  ['a flat picture, with "document" asked', drawing(), { mode: '2d', labelMode: 'document' }],
+]
+
+beforeEach(() => {
+  page.jobs.length = 0
+  page.calls.length = 0
+})
+
+describe('a 3D picture whose labels lie, because the caller wrote so, has every name as the document has it', () => {
+  it.each(LYING)('%s: the job handed to the page says the names are the document\'s', async (_asked, doc, options) => {
+    const { job } = await pictured(doc, options)
+    expect(job.names).toBe('document')
+    expect((job.doc as ArchDocument).settings.labelMode).toBe('flat')
+  })
+
+  it.each(LYING)('%s: the page switches the readable names off BEFORE the document is laid', async (_asked, doc, options) => {
+    expect((await pictured(doc, options)).calls).toEqual(['setNames(false)', 'setDocument'])
+  })
+})
+
+describe('a picture nobody asked to lie is as it was: the page\'s switch is not touched', () => {
+  it.each(AS_BEFORE)('%s: the plain job, and the document is laid with no word on the names', async (_asked, doc, options) => {
+    const { job, calls } = await pictured(doc, options)
+    expect(Object.keys(job).sort()).toEqual(PLAIN_JOB)
+    expect(calls).toEqual(['setDocument'])
+  })
+
+  it('a film of a flat document hands the plain job too', async () => {
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    await exporter.export(drawing(), 'mp4', {}).finally(() => exporter.close())
+    expect(Object.keys(page.jobs[0]).sort()).toEqual(PLAIN_JOB)
+    expect(page.calls).toEqual(['setDocument'])
+  })
+})
+
+describe('the answer says that names lie only where the picture shows them lying', () => {
+  /** A saved view that looks at the middle from 1000 units away and this high: 300 is under 17 degrees, 600 is 31. */
+  const from = (name: string, height: number): SavedView => ({ id: `v-${name}`, name, pose: { position: [0, height, 1000], target: [0, 0, 0], projection: 'perspective', zoom: 1 } })
+  const views = [from('Low', 300), from('High', 600)]
+
+  it.each(['front', 'side', 'Front', 'low', 'v-Low'])('the camera "%s" stands every name up', (camera) => {
+    expect(cameraStandsNamesUp(camera, views)).toBe(true)
+  })
+
+  it.each([undefined, 'iso', 'top', 'High', 'nowhere'])('the camera "%s" leaves names as they were asked', (camera) => {
+    expect(cameraStandsNamesUp(camera, views)).toBe(false)
+  })
+
+  it('names asked to lie are shown lying from above, and not from a camera that stands them up', () => {
+    const shown = (asked: 'flat' | 'billboard' | 'document', camera?: string): boolean => namesShownLying(asked, { mode: '3d', camera, views }, drawing())
+    expect([shown('flat'), shown('flat', 'top'), shown('document', 'High')]).toEqual([true, true, true])
+    expect([shown('flat', 'front'), shown('document', 'Low'), shown('billboard', 'top')]).toEqual([false, false, false])
+  })
+})
+
+describe('"options.labelMode" takes three values', () => {
+  it('anything else is refused before a page is opened, with the three', async () => {
+    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    await expect(exporter.export(drawing(), 'png', { labelMode: 'upright' as ExportRequestOptions['labelMode'] })).rejects.toThrow('"options.labelMode" must be "flat", "billboard" or "document".')
+    expect(page.jobs).toEqual([])
+  })
+})

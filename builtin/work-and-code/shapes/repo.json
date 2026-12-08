@@ -1,0 +1,11 @@
+{
+  "name": "Repository",
+  "label": "Repo",
+  "hint": "One repository the factory works on",
+  "group": "Work and code",
+  "kind": "box",
+  "style": { "fill": "#1d1f24" },
+  "size": { "width": 130, "depth": 70, "height": 36 },
+  "words": "git code source",
+  "order": 1400
+}

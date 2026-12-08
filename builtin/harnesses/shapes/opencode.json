@@ -1,0 +1,9 @@
+{
+  "name": "OpenCode",
+  "hint": "An open-source coding agent for the terminal",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#3b4252" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "order": 890
+}

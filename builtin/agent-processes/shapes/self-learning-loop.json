@@ -1,0 +1,11 @@
+{
+  "name": "Self-learning loop",
+  "hint": "Studies its own results and updates its skills, rules or memory",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#b9a4ff" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.8 },
+  "run": { "takes": 300, "tokens": 40000, "cost": 0.6 },
+  "order": 160
+}

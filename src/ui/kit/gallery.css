@@ -1,0 +1,403 @@
+/*
+ * Layout of the UI kit gallery only (class prefix `g-`). The components themselves are styled in
+ * src/styles/kit.css. The top half copies the app shell's regions; the bottom half is a board of states.
+ */
+
+.g-root {
+  height: 100%;
+  overflow: auto;
+  background: var(--bg-panel);
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------ app mock-up */
+
+.g-app {
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--panel-w);
+  grid-template-rows: var(--topbar-h) auto var(--statusbar-h);
+  min-width: 1180px;
+  border-bottom: 1px solid var(--line);
+}
+
+.g-top {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2) 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.g-logo {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: var(--sp-1);
+  border-radius: 5px;
+  background: url('/favicon.svg') center / cover no-repeat;
+}
+
+.g-doc-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g-rail {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-2) 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.g-side {
+  border-left: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.g-status {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: 0 var(--sp-3);
+  border-top: 1px solid var(--line);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.g-status__hint,
+.g-status__saving {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.g-status__last {
+  margin-left: auto;
+}
+
+/* The stage: a stand-in for the 3D canvas, with a few shapes so the floating bars have something to float over. */
+.g-stage {
+  position: relative;
+  min-height: 640px;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--line) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--line) 60%, transparent) 1px, transparent 1px);
+  background-position: 7px 25px;
+  background-size: 32px 32px;
+}
+
+.g-stage__hint {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-4);
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.g-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.g-wires path {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.g-wires path.is-dashed {
+  stroke-dasharray: 5 4;
+}
+
+.g-wires marker path {
+  fill: var(--text-muted);
+  stroke: none;
+}
+
+/* Diagram content keeps its own colours in both themes, like shapes on the real stage. */
+.g-node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 160px;
+  height: 72px;
+  border: 2px solid rgba(22, 24, 29, 0.5);
+  border-radius: 10px;
+  color: #16181d;
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.g-node.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.g-float {
+  position: absolute;
+}
+
+.g-float--selection {
+  top: 222px;
+  left: 416px;
+  transform: translateX(-50%);
+}
+
+.g-float--view {
+  bottom: var(--sp-4);
+  left: var(--sp-4);
+}
+
+.g-float--flow {
+  bottom: var(--sp-4);
+  left: 50%;
+  margin-left: 60px;
+}
+
+/* Widths pinned on kit controls. The parent class makes these win over kit.css regardless of load order. */
+.g-stage .g-fontsize {
+  flex: none;
+  width: 44px;
+}
+
+.g-stage .g-fontsize > input {
+  text-align: center;
+}
+
+.g-stage .g-zoom {
+  justify-content: center;
+  min-width: 50px;
+  font-variant-numeric: tabular-nums;
+}
+
+.g-stage .g-speed {
+  flex: none;
+  width: 168px;
+  padding: 0 var(--sp-1);
+}
+
+.g-side .g-narrow {
+  flex: 0 0 62px;
+  width: 62px;
+}
+
+.g-flow-settings,
+.g-grid-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 264px;
+}
+
+/* Layer rows: not a kit component, but built from kit parts the way the layers panel will be. */
+.g-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 -4px;
+}
+
+.g-layer {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--control-h);
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+}
+
+.g-layer:hover {
+  background: var(--bg-hover);
+}
+
+.g-layer.is-active {
+  background: var(--accent-soft);
+}
+
+.g-layer__name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.g-layer.is-hidden .g-layer__name {
+  color: var(--text-faint);
+}
+
+/* ------------------------------------------------------------ states board */
+
+.g-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 1180px;
+  padding-bottom: var(--sp-6);
+}
+
+.g-board__head {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.g-board__head h2 {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.g-board__head p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.g-col {
+  padding: var(--sp-2) var(--sp-5) var(--sp-4);
+  border-right: 1px solid var(--line);
+}
+
+.g-col:last-of-type {
+  border-right: 0;
+}
+
+.g-group {
+  padding: var(--sp-3) 0 var(--sp-2);
+}
+
+.g-group + .g-group {
+  border-top: 1px solid var(--line);
+}
+
+.g-group__title {
+  margin: 0 0 var(--sp-1);
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.g-spec {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+}
+
+.g-spec__label {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.g-spec__body {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-1) 0;
+}
+
+
+/* ------------------------------------------------- panels, chat and flyouts */
+
+/* A side panel in miniature: the tab strip, then whichever panel is showing, filling the rest. */
+.g-chat {
+  display: flex;
+  flex-direction: column;
+  width: var(--panel-w);
+  height: 360px;
+  margin: var(--sp-2) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+.g-chat__panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.g-chat__panel > .k-empty {
+  margin: var(--sp-3);
+}
+
+.g-chat__turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.g-chat__asked,
+.g-chat__answer {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.g-chat__asked {
+  align-self: flex-end;
+  max-width: 86%;
+  padding: 6px var(--sp-2);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.g-chat__box {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+.g-chat__harness {
+  flex: none;
+  width: 132px;
+}
+
+.g-flyout {
+  width: 252px;
+}
+
+/* A side panel in miniature for a pair of sections: the hairline between them and their inset need a box. */
+.g-fold {
+  width: var(--panel-w);
+  margin: var(--sp-2) 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+.g-tiles {
+  width: 100%;
+}

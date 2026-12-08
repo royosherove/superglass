@@ -1,0 +1,532 @@
+// @vitest-environment jsdom
+import { createRoot, extend } from '@react-three/fiber'
+import type { ReconcilerRoot, RootStore } from '@react-three/fiber'
+import { act } from 'react'
+import * as THREE from 'three'
+import type { Object3D, WebGLRenderer } from 'three'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { driveByMovie } from '../factory/movie/driving'
+import { layerElevation } from '../model/layers'
+import { useDoc } from '../store/docStore'
+import { useUI } from '../store/uiStore'
+import { OUTLINE_POSITION, slideSheets } from '../ui/layers/sheetSolid'
+import { resetDive } from './layerDive'
+import { LayerSheets } from './LayerSheets'
+import { OUTLINE } from './stage/sheets/palette'
+import { goTo } from './stage/sheets/pulseTesting'
+import { endStepBack, isSteppingBack, STEP_BACK, stepBackShare } from './stage/sheets/stepBack'
+import { stageView } from './stage/viewState'
+
+/**
+ * Which sheets are on the stage: in 3D one sheet for each visible layer, the active
+ * layer's told from the others; in the flat view NO sheet, the active layer's neither, so that the flat view of
+ * every diagram is what it was before the active sheet was made plain. The real component on a stage with no
+ * graphics card behind it; the name tabs (text, a font) are left out.
+ */
+
+vi.mock('./stage/sheets/NameTab', () => ({ NameTab: () => null }))
+
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean | undefined
+}
+
+extend(THREE as unknown as Parameters<typeof extend>[0])
+
+let root: ReconcilerRoot<HTMLCanvasElement>
+let store: RootStore
+
+/** Draws one frame: every sheet sets what shows of it. */
+function frame(): void {
+  act(() => {
+    store.getState().advance(performance.now())
+  })
+}
+
+/** The groups of the scene with this name, and whether each is drawn. */
+function groups(name: string): { layerId: string; active: boolean; drawn: boolean }[] {
+  const found: { layerId: string; active: boolean; drawn: boolean }[] = []
+  store.getState().scene.traverse((o: Object3D) => {
+    if (o.name === name) found.push({ layerId: String(o.userData.layerId), active: o.userData.active === true, drawn: o.visible })
+  })
+  return found
+}
+
+beforeEach(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  useDoc.getState().newDocument('sheets')
+  const first = useDoc.getState().doc.layers[0].id
+  useDoc.getState().addLayer({ relativeTo: first, where: 'above' })
+  useUI.getState().setActiveLayer(first)
+  useUI.setState({ exporting: false, presenting: false })
+  resetDive()
+  root = createRoot(document.createElement('canvas'))
+  const renderer = {
+    render: () => {},
+    setSize: () => {},
+    setPixelRatio: () => {},
+    getPixelRatio: () => 1,
+    dispose: () => {},
+    domElement: document.createElement('canvas'),
+    shadowMap: { enabled: false, type: 1, needsUpdate: false },
+    xr: { enabled: false, isPresenting: false, addEventListener: () => {}, removeEventListener: () => {}, setAnimationLoop: () => {} },
+  } as unknown as WebGLRenderer
+  void root.configure({ gl: renderer, frameloop: 'never', dpr: 1, size: { width: 800, height: 600, top: 0, left: 0 }, orthographic: true })
+  act(() => {
+    store = root.render(<LayerSheets />)
+  })
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  stageView.flat = 1
+  globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
+})
+
+describe('the sheets on the stage', () => {
+  it('in 3D: one sheet for each visible layer, and the active layer\'s is the one told from the others', () => {
+    // From the flat view, where a frame has taken every sheet off, so that what is drawn is this frame's doing.
+    stageView.flat = 1
+    frame()
+    expect(groups('layer-sheet').filter((s) => s.drawn)).toEqual([])
+    stageView.flat = 0
+    frame()
+    const sheets = groups('layer-sheet')
+    const [first, second] = useDoc.getState().doc.layers
+    expect(sheets.map((s) => s.layerId).sort()).toEqual([first.id, second.id].sort())
+    expect(sheets.every((s) => s.drawn)).toBe(true)
+    expect(sheets.filter((s) => s.active).map((s) => s.layerId)).toEqual([first.id])
+    // another layer becomes the active one: its sheet is the one, and only it
+    act(() => useUI.getState().setActiveLayer(second.id))
+    frame()
+    expect(groups('layer-sheet').filter((s) => s.active).map((s) => s.layerId)).toEqual([second.id])
+  })
+
+  it('in the flat view: no sheet is drawn, the active layer\'s neither, whichever layer is the active one', () => {
+    stageView.flat = 1
+    frame()
+    expect(groups('layer-sheet')).toHaveLength(2)
+    expect(groups('layer-sheet').filter((s) => s.drawn)).toEqual([])
+    // nothing stands in for a sheet there: the scene holds no other group of a sheet's kind
+    expect(groups('layer-sheet-flat')).toEqual([])
+    const drawnMeshes = () => {
+      let n = 0
+      store.getState().scene.traverse((o: Object3D) => {
+        if (!(o as THREE.Mesh).isMesh) return
+        for (let up: Object3D | null = o; up; up = up.parent) if (!up.visible) return
+        n++
+      })
+      return n
+    }
+    const before = drawnMeshes()
+    act(() => useUI.getState().setActiveLayer(useDoc.getState().doc.layers[1].id))
+    frame()
+    expect(groups('layer-sheet').filter((s) => s.drawn)).toEqual([])
+    expect(groups('layer-sheet-flat')).toEqual([])
+    // making another layer the active one adds nothing to what the flat stage draws
+    expect(drawnMeshes()).toBe(before)
+  })
+
+  it('in a picture or a clip, and while presenting: no sheet is drawn as the active one', () => {
+    stageView.flat = 0
+    act(() => useUI.setState({ exporting: true }))
+    frame()
+    expect(groups('layer-sheet').filter((s) => s.active)).toEqual([])
+    act(() => useUI.setState({ exporting: false, presenting: true }))
+    frame()
+    expect(groups('layer-sheet').filter((s) => s.active)).toEqual([])
+    act(() => useUI.setState({ presenting: false }))
+  })
+
+  it('while a movie plays with the interface hidden: no sheet is drawn as the active one, as in the movie\'s file; it is back with the interface', () => {
+    stageView.flat = 0
+    driveByMovie(true)
+    try {
+      act(() => useUI.setState({ showUI: false }))
+      frame()
+      expect(groups('layer-sheet').filter((s) => s.active)).toEqual([])
+      act(() => useUI.setState({ showUI: true }))
+      frame()
+      expect(groups('layer-sheet').filter((s) => s.active)).toHaveLength(1)
+    } finally {
+      driveByMovie(false)
+      useUI.setState({ showUI: true })
+    }
+  })
+
+  /** The parts of one layer's sheet as the scene holds them. */
+  function partsOf(layerId: string): { fill: THREE.Mesh; mask: THREE.Mesh | undefined } {
+    let fill: THREE.Mesh | undefined
+    let mask: THREE.Mesh | undefined
+    store.getState().scene.traverse((o: Object3D) => {
+      if (o.name !== 'layer-sheet' || o.userData.layerId !== layerId) return
+      fill = o.children.find((c) => c.name === 'sheet-fill') as THREE.Mesh | undefined
+      mask = o.children.find((c) => c.name === 'sheet-mask') as THREE.Mesh | undefined
+    })
+    if (!fill) throw new Error('no sheet')
+    return { fill, mask }
+  }
+  const materialOf = (mesh: THREE.Mesh) => mesh.material as THREE.MeshBasicMaterial
+  /** A ray straight down onto the sheets, as the pointer casts one. */
+  function hits(mesh: THREE.Mesh): number {
+    store.getState().scene.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(mesh)
+    // Off the middle, where the two triangles of the sheet meet and both would answer.
+    const at = box.min.clone().lerp(box.max, 0.3)
+    const found: THREE.Intersection[] = []
+    mesh.raycast(new THREE.Raycaster(new THREE.Vector3(at.x, box.max.y + 500, at.z + (box.max.z - box.min.z) * 0.2), new THREE.Vector3(0, -1, 0)), found)
+    return found.length
+  }
+
+  it('a see-through sheet is the sheet of before: one wash, nothing written into the depth buffer, no hold on the pointer', () => {
+    stageView.flat = 0
+    frame()
+    const [first, second] = useDoc.getState().doc.layers
+    for (const layer of [first, second]) {
+      const { fill, mask } = partsOf(layer.id)
+      expect(mask).toBeUndefined()
+      expect(materialOf(fill).depthWrite).toBe(false)
+      expect(materialOf(fill).transparent).toBe(true)
+      expect(hits(fill)).toBe(0)
+    }
+    // The wash of today: 0.24 of the active layer's colour on a dark diagram, 0.07 of every other's.
+    expect(materialOf(partsOf(first.id).fill).opacity).toBeCloseTo(0.24, 6)
+    expect(materialOf(partsOf(second.id).fill).opacity).toBeCloseTo(0.07, 6)
+  })
+
+  it('a layer made solid has a floor: the wash at full strength, what is under it kept out, and the pointer held', () => {
+    stageView.flat = 0
+    const [, second] = useDoc.getState().doc.layers
+    act(() => useDoc.getState().updateLayer(second.id, { solid: 1 }))
+    frame()
+    const { fill, mask } = partsOf(second.id)
+    expect(materialOf(fill).opacity).toBe(1)
+    expect(mask).toBeDefined()
+    const cover = materialOf(mask as THREE.Mesh)
+    expect(cover.colorWrite).toBe(false)
+    expect(cover.depthWrite).toBe(true)
+    expect(cover.alphaHash).toBe(false)
+    expect(cover.opacity).toBe(1)
+    // After everything of its own sheet, before the next sheet up.
+    expect((mask as THREE.Mesh).renderOrder).toBeGreaterThan(fill.renderOrder + 5)
+    expect((mask as THREE.Mesh).renderOrder).toBeLessThan(fill.renderOrder + 6)
+    expect(hits(fill)).toBe(1)
+    // The mask itself never answers a ray: the floor does.
+    expect(hits(mask as THREE.Mesh)).toBe(0)
+  })
+
+  it('in between it is a mix: the wash and the share that is kept out grow together, and the pointer goes through', () => {
+    stageView.flat = 0
+    const [, second] = useDoc.getState().doc.layers
+    const washes: number[] = []
+    for (const solid of [0.25, 0.5, 0.75]) {
+      act(() => useDoc.getState().updateLayer(second.id, { solid }))
+      frame()
+      const { fill, mask } = partsOf(second.id)
+      const cover = materialOf(mask as THREE.Mesh)
+      expect(cover.opacity).toBeCloseTo(solid, 6)
+      expect(cover.alphaHash).toBe(true)
+      expect(hits(fill)).toBe(0)
+      washes.push(materialOf(fill).opacity)
+    }
+    expect(washes[0]).toBeCloseTo(0.07 + 0.25 * 0.93, 6)
+    expect(washes[1] - washes[0]).toBeCloseTo(washes[2] - washes[1], 6)
+  })
+
+  it('a layer that is outline only has nothing of its surface: no wash, no mask, nothing that catches a shadow, and a striped border; one notch right it is the sheet of before', () => {
+    stageView.flat = 0
+    act(() => useDoc.getState().apply((d) => void (d.settings.showShadows = true)))
+    frame()
+    const [first, second] = useDoc.getState().doc.layers
+    /** How many surfaces one layer's sheet has, whether it has the line of light, and its border's line. */
+    const sheetOf = (layerId: string) => {
+      const parts: Object3D[] = []
+      store.getState().scene.traverse((o: Object3D) => {
+        if (o.name === 'layer-sheet' && o.userData.layerId === layerId) parts.push(...o.children)
+      })
+      const border = parts.find((part) => part.name === 'sheet-border') as unknown as { material: { dashed: boolean; dashSize: number; gapSize: number; linewidth: number } }
+      const { dashed, dashSize, gapSize, linewidth } = border.material
+      return { surfaces: parts.filter((part) => (part as THREE.Mesh).geometry?.type === 'PlaneGeometry').length, glow: parts.some((part) => part.name === 'sheet-glow'), dashed, dashSize, gapSize, linewidth }
+    }
+    // The sheets of before, with shadows on: the wash and what catches the shadows; the layer in hand has its line of light.
+    const before = [sheetOf(first.id), sheetOf(second.id)]
+    expect(before[0]).toMatchObject({ surfaces: 2, glow: true, dashed: false, linewidth: 4 })
+    expect(before[1]).toMatchObject({ surfaces: 2, glow: false, dashed: false, linewidth: 1 })
+    act(() => slideSheets([first.id, second.id], OUTLINE_POSITION))
+    frame()
+    expect(sheetOf(first.id)).toEqual({ surfaces: 0, glow: false, dashed: true, dashSize: OUTLINE.dash, gapSize: OUTLINE.gap, linewidth: 4 })
+    expect(sheetOf(second.id)).toEqual({ surfaces: 0, glow: false, dashed: true, dashSize: OUTLINE.dash, gapSize: OUTLINE.gap, linewidth: OUTLINE.borderWidth })
+    act(() => slideSheets([first.id, second.id], 0))
+    frame()
+    expect(sheetOf(first.id)).toMatchObject({ surfaces: 2, glow: true, dashed: false, linewidth: 4 })
+    expect(sheetOf(second.id)).toMatchObject({ surfaces: 2, glow: false, dashed: false, linewidth: 1 })
+  })
+
+  it('a floor that is not drawn holds nothing: in the flat view, and with "Show sheets" off', () => {
+    const [, second] = useDoc.getState().doc.layers
+    act(() => useDoc.getState().updateLayer(second.id, { solid: 1 }))
+    stageView.flat = 1
+    frame()
+    expect(groups('layer-sheet').filter((s) => s.drawn)).toEqual([])
+    expect(hits(partsOf(second.id).fill)).toBe(0)
+    stageView.flat = 0
+    frame()
+    expect(hits(partsOf(second.id).fill)).toBe(1)
+    act(() => useDoc.getState().updateSettings({ showLayerPlanes: false }))
+    frame()
+    expect(groups('layer-sheet')).toEqual([])
+  })
+})
+
+describe('the grid lies on the sheet of the layer in hand, and with "Show sheets" off no ghost of a grid is left', () => {
+  /** The grids on the stage: whether each is drawn, and the height it lies at. */
+  function grids(): { drawn: boolean; height: number }[] {
+    const found: { drawn: boolean; height: number }[] = []
+    store.getState().scene.traverse((o: Object3D) => {
+      const material = (o as THREE.Mesh).material
+      if (!(material instanceof THREE.ShaderMaterial) || !('uConfine' in material.uniforms)) return
+      let drawn = o.visible
+      o.traverseAncestors((above) => {
+        drawn = drawn && above.visible
+      })
+      found.push({ drawn, height: o.position.y })
+    })
+    return found
+  }
+  const heightOf = (layerId: string) => layerElevation(useDoc.getState().doc, layerId)
+  const showSheets = (on: boolean) => act(() => useDoc.getState().updateSettings({ showLayerPlanes: on }))
+
+  it('in 3D with the sheets shown: one grid, on the sheet of the layer in hand, and it goes with that layer', () => {
+    const [first, second] = useDoc.getState().doc.layers
+    stageView.flat = 0
+    frame()
+    expect(grids().map((g) => g.drawn)).toEqual([true])
+    expect(grids()[0].height).toBeCloseTo(heightOf(first.id), 0)
+    act(() => useUI.getState().setActiveLayer(second.id))
+    frame()
+    expect(grids().map((g) => g.drawn)).toEqual([true])
+    expect(grids()[0].height).toBeCloseTo(heightOf(second.id), 0)
+  })
+
+  it('in 3D with "Show sheets" off: no grid is drawn, and it is back with the sheets', () => {
+    stageView.flat = 0
+    showSheets(false)
+    frame()
+    expect(grids().filter((g) => g.drawn)).toEqual([])
+    showSheets(true)
+    frame()
+    expect(grids().map((g) => g.drawn)).toEqual([true])
+  })
+
+  it('"Show sheets" changes nothing of the document\'s grid: shown and snapped to as before', () => {
+    const { showGrid, snapToGrid, gridSize } = useDoc.getState().doc.settings
+    showSheets(false)
+    expect(useDoc.getState().doc.settings).toMatchObject({ showGrid, snapToGrid, gridSize })
+  })
+
+  it('in the flat view the grid is the whiteboard, with "Show sheets" on or off: no sheet is drawn there either way', () => {
+    stageView.flat = 1
+    frame()
+    expect(grids().map((g) => g.drawn)).toEqual([true])
+    showSheets(false)
+    frame()
+    expect(grids().map((g) => g.drawn)).toEqual([true])
+  })
+
+  it('while a movie plays with the interface hidden no grid is drawn, in 3D or flat, as in the movie\'s file; it is back with the interface', () => {
+    driveByMovie(true)
+    try {
+      for (const flat of [0, 1]) {
+        stageView.flat = flat
+        act(() => useUI.setState({ showUI: false }))
+        frame()
+        expect(grids().filter((g) => g.drawn), `flat ${flat}`).toEqual([])
+        act(() => useUI.setState({ showUI: true }))
+        frame()
+        expect(grids().map((g) => g.drawn), `flat ${flat}`).toEqual([true])
+      }
+    } finally {
+      driveByMovie(false)
+      useUI.setState({ showUI: true })
+    }
+  })
+
+  it('with the grid switched off none is mounted, whatever the sheets do', () => {
+    stageView.flat = 0
+    act(() => useDoc.getState().updateSettings({ showGrid: false }))
+    frame()
+    expect(grids()).toEqual([])
+    showSheets(false)
+    frame()
+    expect(grids()).toEqual([])
+  })
+})
+
+describe('the other layers step back when a layer is asked for (stage/sheets/stepBack.ts)', () => {
+  afterEach(() => {
+    endStepBack()
+    useUI.setState({ appMode: 'factory', viewMode: '2d', exporting: false, presenting: false })
+    useUI.getState().clearSelection()
+  })
+
+  const lower = () => useDoc.getState().doc.layers[0].id
+  const upper = () => useDoc.getState().doc.layers[1].id
+  /** A time at which a step that has just begun holds the others all the way back. */
+  const allTheWayBack = () => performance.now() + STEP_BACK.goes
+
+  it('begins when another layer becomes the one in hand by an act about layers', async () => {
+    expect(isSteppingBack()).toBe(false)
+    await goTo(upper())
+    expect(isSteppingBack()).toBe(true)
+  })
+
+  it('ends at once when the layer in hand then follows the selection to a layer that stepped back: the one in hand is never drawn stepped back', async () => {
+    const id = useDoc.getState().addNode({ layerId: lower() })
+    await goTo(upper())
+    expect(stepBackShare(lower(), allTheWayBack())).toBeLessThan(1)
+    await act(async () => {
+      useUI.getState().select({ nodeIds: [id] })
+      useUI.getState().setActiveLayer(lower())
+    })
+    expect(isSteppingBack()).toBe(false)
+    expect(stepBackShare(lower(), allTheWayBack())).toBe(1)
+  })
+
+  it('ends at once when the layer the others stepped back for is taken back: no layer of the stack would be spared', async () => {
+    await act(async () => {
+      const made = useDoc.getState().addLayer({ relativeTo: upper(), where: 'above' })
+      useUI.getState().setActiveLayer(made)
+    })
+    expect(isSteppingBack()).toBe(true)
+    await act(async () => {
+      useDoc.getState().undo()
+      useUI.getState().setActiveLayer(upper())
+    })
+    expect(isSteppingBack()).toBe(false)
+  })
+
+  it('goes on for the layer in hand when a second act about layers asks for another: the step is that layer\'s now', async () => {
+    await goTo(upper())
+    await goTo(lower())
+    expect(stepBackShare(lower(), allTheWayBack())).toBe(1)
+    expect(stepBackShare(upper(), allTheWayBack())).toBeLessThan(1)
+  })
+
+  it('does not begin when the layer in hand only followed the selection: a drawing does not blink when it is clicked', async () => {
+    const id = useDoc.getState().addNode({ layerId: upper() })
+    await act(async () => {
+      useUI.getState().select({ nodeIds: [id] })
+      useUI.getState().setActiveLayer(upper())
+    })
+    expect(isSteppingBack()).toBe(false)
+  })
+
+  it('does not begin when the act made the layer the one in hand first and selected its shape after: a shape added on another layer', async () => {
+    const id = useDoc.getState().addNode({ layerId: upper() })
+    await act(async () => {
+      useUI.getState().setActiveLayer(upper())
+      useUI.getState().select({ nodeIds: [id] })
+    })
+    expect(isSteppingBack()).toBe(false)
+  })
+
+  it('begins for the keys after "Select all": a selection across the layers is not what the layer followed', async () => {
+    const ids = [useDoc.getState().addNode({ layerId: lower() }), useDoc.getState().addNode({ layerId: upper() })]
+    await act(async () => useUI.getState().select({ nodeIds: ids }))
+    await goTo(upper())
+    expect(isSteppingBack()).toBe(true)
+  })
+
+  it('is AI factory\'s alone: nothing steps back in Basic', async () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    await goTo(upper())
+    expect(isSteppingBack()).toBe(false)
+  })
+
+  it('is the flat stage\'s alone, as the layer\'s words are: nothing begins in 3D, nor while the view turns', async () => {
+    stageView.flat = 0
+    act(() => useUI.setState({ viewMode: '3d' }))
+    await goTo(upper())
+    expect(isSteppingBack()).toBe(false)
+    // the flat view was asked for and the stage has not turned yet
+    act(() => useUI.setState({ viewMode: '2d' }))
+    await goTo(lower())
+    expect(isSteppingBack()).toBe(false)
+    // 3D was asked for and the stage is still drawn flat
+    stageView.flat = 1
+    act(() => useUI.setState({ viewMode: '3d' }))
+    await goTo(upper())
+    expect(isSteppingBack()).toBe(false)
+  })
+
+  it('ends at once when a picture or a clip is made, and when the stage is presented', async () => {
+    await goTo(upper())
+    act(() => useUI.setState({ exporting: true }))
+    expect(isSteppingBack()).toBe(false)
+    act(() => useUI.setState({ exporting: false }))
+    await goTo(lower())
+    expect(isSteppingBack()).toBe(true)
+    act(() => useUI.setState({ presenting: true }))
+    expect(isSteppingBack()).toBe(false)
+  })
+})
+
+describe('a hidden layer keeps its name tag in the 3D view, so that the layer can still be found and shown again', () => {
+  /** The top layer, hidden, with the stage drawn once in 3D. */
+  function hideUpper(): string {
+    const id = useDoc.getState().doc.layers[1].id
+    act(() => useDoc.getState().updateLayer(id, { visible: false }))
+    stageView.flat = 0
+    frame()
+    return id
+  }
+  /** What the scene holds for one layer: the names of its group and of that group's parts. */
+  function held(layerId: string): { group: string; parts: string[] }[] {
+    const found: { group: string; parts: string[] }[] = []
+    store.getState().scene.traverse((o: Object3D) => {
+      if ((o.name === 'layer-sheet' || o.name === 'layer-tag') && o.userData.layerId === layerId) found.push({ group: o.name, parts: o.children.map((c) => c.name).filter(Boolean) })
+    })
+    return found
+  }
+
+  it('its tag is drawn and nothing of its sheet: no wash, no border, nothing that could take the pointer', () => {
+    const id = hideUpper()
+    expect(held(id)).toEqual([{ group: 'layer-tag', parts: [] }])
+    expect(groups('layer-tag')).toEqual([{ layerId: id, active: false, drawn: true }])
+    expect(groups('layer-sheet').map((s) => s.layerId)).toEqual([useDoc.getState().doc.layers[0].id])
+  })
+
+  it('also when it is the layer in hand: the tag stays, and no sheet lights up for it', () => {
+    const id = hideUpper()
+    act(() => useUI.getState().setActiveLayer(id))
+    frame()
+    expect(held(id)).toEqual([{ group: 'layer-tag', parts: [] }])
+  })
+
+  it('shown again it has its sheet back', () => {
+    const id = hideUpper()
+    act(() => useDoc.getState().updateLayer(id, { visible: true }))
+    frame()
+    expect(held(id).map((h) => h.group)).toEqual(['layer-sheet'])
+    expect(held(id)[0].parts).toContain('sheet-fill')
+  })
+
+  it('not in a picture or a clip, and not while presenting: the tag is the editor\'s own', () => {
+    const id = hideUpper()
+    act(() => useUI.setState({ exporting: true }))
+    frame()
+    expect(held(id)).toEqual([])
+    act(() => useUI.setState({ exporting: false, presenting: true }))
+    frame()
+    expect(held(id)).toEqual([])
+    act(() => useUI.setState({ presenting: false }))
+    frame()
+    expect(held(id).map((h) => h.group)).toEqual(['layer-tag'])
+  })
+
+  it('not in the flat view: nothing changes there', () => {
+    hideUpper()
+    stageView.flat = 1
+    frame()
+    expect(groups('layer-tag').filter((tag) => tag.drawn)).toEqual([])
+  })
+})

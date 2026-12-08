@@ -1,0 +1,237 @@
+{
+ "1 bar on a link (3D)": [
+  "breadcrumb",
+  "here-marker",
+  "layer-eyes",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "rim-plate",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "1 bar on a link (laptop, flat)": [
+  "breadcrumb",
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "rim-plate",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "2 link under the camera bar": [
+  "breadcrumb",
+  "layer-eyes",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "rim-plate",
+  "shape-names",
+  "view-bar"
+ ],
+ "3 bar and pin chase": [
+  "breadcrumb",
+  "here-marker",
+  "layer-eyes",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "rim-plate",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "4 card over Ticket": [
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ],
+ "4 phases bar over a shape": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ],
+ "5 bar on the row (1280, panel hidden)": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "side-door",
+  "view-bar",
+  "view-card"
+ ],
+ "5 bar on the row (1366)": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ],
+ "5 bar on the row (1440)": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ],
+ "5 bar on the row (1512)": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ],
+ "5 shape under the camera row (3D)": [
+  "layer-eyes",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ],
+ "6 sign on the bar": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar",
+  "voice-sign"
+ ],
+ "7 bar under the foot bars": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "messages",
+  "phases-bar",
+  "playback-bar",
+  "shape-names",
+  "view-bar",
+  "view-card",
+  "voice-sign"
+ ],
+ "8 message on the marked shape": [
+  "breadcrumb",
+  "here-marker",
+  "legend",
+  "line-sign",
+  "messages",
+  "playback-bar",
+  "rim-plate",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "8 message on the presenting bar": [
+  "line-sign",
+  "messages",
+  "mode-note",
+  "shape-names"
+ ],
+ "main: Build with the dock open": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "main: the tools with the dock open (Agent platform 2027, 1280 x 720)": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "main: the tools with the dock open (Agent platform 2027, 1366 x 768)": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "main: the tools with the dock open (AI software factory, 1280 x 720; the first six shapes)": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "main: the tools with the dock open (AI software factory, 1280 x 720; the shapes after the sixth)": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "main: the tools with the dock open (AI software factory, 1366 x 768; the first six shapes)": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "main: the tools with the dock open (AI software factory, 1366 x 768; the shapes after the sixth)": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "the bar arrives under a resting pointer": [
+  "here-marker",
+  "legend",
+  "line-sign",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar"
+ ],
+ "the bar beside the pin (1512, \"Production\")": [
+  "here-marker",
+  "legend",
+  "phases-bar",
+  "playback-bar",
+  "selection-bar",
+  "shape-names",
+  "view-bar",
+  "view-card"
+ ]
+}

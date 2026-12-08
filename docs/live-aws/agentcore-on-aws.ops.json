@@ -1,0 +1,26 @@
+[
+  { "op": "updateLayer", "layer": "Layer 1", "name": "The agent" },
+  { "op": "addLayer", "name": "Who calls", "where": "above" },
+  { "op": "addLayer", "name": "What the agent calls", "where": "below" },
+  { "op": "addShape", "concept": "user", "label": "Client", "layer": "Who calls", "position": { "x": -480, "z": -240 }, "factory": { "facts": { "Stands for": "client" } } },
+  { "op": "addShape", "concept": "aws-bedrock-agentcore-runtime", "label": "Agent runtime", "layer": "The agent", "position": { "x": 0, "z": 0 }, "factory": { "facts": { "Stands for": "stack:superglass-demo-agent/AgentRuntime" } } },
+  { "op": "addShape", "concept": "aws-api-gateway", "label": "Orders API", "layer": "What the agent calls", "position": { "x": -240, "z": 240 }, "factory": { "facts": { "Stands for": "stack:superglass-demo-agent/OrdersApi" } } },
+  { "op": "addShape", "concept": "aws-bedrock-agentcore-gateway", "label": "Tools gateway", "layer": "What the agent calls", "position": { "x": 240, "z": 240 }, "factory": { "facts": { "Stands for": "stack:superglass-demo-agent/ToolsGateway" } } },
+  { "op": "addShape", "concept": "aws-lambda", "label": "Orders tool", "layer": "What the agent calls", "position": { "x": 480, "z": 240 }, "factory": { "facts": { "Stands for": "tool:orders" } } },
+  { "op": "connect", "from": "Client", "to": "Agent runtime", "fromSide": "e", "toSide": "n", "waypoints": [{ "x": 0, "z": -240 }], "factory": { "role": "flow" } },
+  { "op": "connect", "from": "Agent runtime", "to": "Orders API", "fromSide": "w", "toSide": "n", "waypoints": [{ "x": -240, "z": 0 }], "factory": { "role": "call" } },
+  { "op": "connect", "from": "Agent runtime", "to": "Tools gateway", "fromSide": "e", "toSide": "n", "waypoints": [{ "x": 240, "z": 0 }], "factory": { "role": "call" } },
+  { "op": "connect", "from": "Tools gateway", "to": "Orders tool", "fromSide": "e", "toSide": "w", "factory": { "role": "call" } },
+  {
+    "op": "setScenario",
+    "scenario": "One request for an order",
+    "about": "A client asks the agent where an order is: the agent reads the order from the API and asks a tool behind the gateway.",
+    "starts": [{ "at": "Client", "label": "Where is order 1042?" }],
+    "steps": [
+      { "hop": { "from": "Client", "to": "Agent runtime" }, "title": "A client calls", "say": "A client calls the agent on AgentCore Runtime." },
+      { "hop": { "from": "Agent runtime", "to": "Orders API" }, "title": "Read the order", "say": "The agent reads the order from the orders API." },
+      { "hop": { "from": "Agent runtime", "to": "Tools gateway" }, "title": "Ask for a tool", "say": "The agent asks the tools gateway for a tool." },
+      { "hop": { "from": "Tools gateway", "to": "Orders tool" }, "title": "The tool answers", "say": "The gateway calls the orders tool and hands its answer back." }
+    ]
+  }
+]

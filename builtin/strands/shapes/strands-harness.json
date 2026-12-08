@@ -1,0 +1,9 @@
+{
+  "name": "Strands Harness",
+  "hint": "A ready-made agent harness from Strands, with tested defaults",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#0f766e" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "order": 900
+}

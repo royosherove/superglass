@@ -1,0 +1,201 @@
+import { FILE_LIMITS } from '../files/limits'
+import { HANDED_MOST } from './bounds'
+
+/**
+ * Whether a file seems to hold a secret, by its name and by marks in its text. A help and no promise. It stops
+ * harmless files too: a test database's password, an address with a placeholder for one, a prompt that asks for
+ * a password. And a secret of a form it does not know passes: a key under a name that ends in none of its
+ * words (`SMTP_PASS`, `STRIPE_KEY`), a password joined to a command's option (`-pSECRET`), a key of a provider
+ * whose shape it does not know. It answers the line and what the thing looks like, NEVER the value.
+ *
+ * The name and the text are a stranger's. Both are cut to a bound before a pattern is asked of them, and no
+ * pattern of this file can be made to read a long line again from each of its letters: every count in one is
+ * bound, or its one open repeat ends the pattern (it gives no letter back), or the repeat holds no letter that
+ * can begin the pattern. What is not a pattern is a walk that reads each letter of a line a fixed few times.
+ */
+export interface Seems {
+  /** The line of the text, counted from 1; null where the file's name says it. */
+  line: number | null
+  /** What it looks like, as the end of a sentence: "an access key", "a password set to a plain value". */
+  looks: string
+  /** Whether the way on ("Send it anyway") may be offered. Never for a Terraform state and for a private key's file: all that they hold is secret. */
+  mayBeSent: boolean
+}
+
+type Found = Pick<Seems, 'line' | 'looks'>
+
+/** A name in the table of files has 120 characters at the most, each of two units at the most: no more of a name is read. */
+const NAME_MOST = 2 * FILE_LIMITS.name
+
+const STATE = 'a Terraform state, which holds every secret of what it built'
+const STATE_NAME = /\.tfstate(\.backup)?$/i
+
+const NAMES: readonly { name: RegExp; looks: string }[] = [
+  { name: STATE_NAME, looks: STATE },
+  { name: /\.tfvars(\.json)?$/i, looks: 'a file of Terraform variables' },
+  { name: /(^|[.\-_])env($|\.)/i, looks: 'a file of settings for a program' },
+  { name: /\.(pem|key|p12|pfx)$/i, looks: 'a key file' },
+  { name: /^id_(rsa|dsa|ecdsa|ed25519)/i, looks: 'a private key' },
+  { name: /credentials/i, looks: 'a file of credentials' },
+  { name: /^\.npmrc$/i, looks: 'a file that holds the token of a package registry' },
+  { name: /kubeconfig/i, looks: 'the settings of a cluster with its keys' },
+]
+
+const PRIVATE_KEY = 'a private key'
+
+const MARKS: readonly { mark: RegExp; looks: string }[] = [
+  { mark: /-----BEGIN [A-Z ]*PRIVATE KEY-----/, looks: PRIVATE_KEY },
+  { mark: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/, looks: 'an access key' },
+  { mark: /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/, looks: 'a GitHub token' },
+  { mark: /\bxox[abprs]-[A-Za-z0-9-]{10,}/, looks: 'a Slack token' },
+  { mark: /\bsk-[A-Za-z0-9_-]{20,}/, looks: "a model provider's key" },
+  // "://name:password@": both counts are bound, and neither run can hold "/", so no second "://" falls inside what a first start read.
+  { mark: /:\/\/[^\s:@/]{0,64}:[^\s@/$<{][^\s@/]{0,127}@/, looks: 'a password inside an address' },
+  // No open repeat: a start reads 27 units at the most.
+  { mark: /\b(?:Bearer|Basic) [A-Za-z0-9._~+/=-]{20}/, looks: 'a token sent with a request' },
+]
+
+/** A setting's name. Asked of a line from where the name before it ended, so it reads each letter of the line once. */
+const NAME = /[A-Za-z0-9_.-]+/g
+
+/**
+ * What makes a name a secret's, where the name ENDS in it: `POSTGRES_PASSWORD`, `client_secret`, `_authToken`.
+ * A word inside a name names something else (`secretName`, `tokenUrl`, `token_format`, `password_hash`), so it
+ * does not count there; `secret_key` and a cluster's `client-key-data` are named whole.
+ */
+const ENDINGS: readonly { end: string; looks: string }[] = [
+  { end: 'password', looks: 'a password' },
+  { end: 'passwd', looks: 'a password' },
+  { end: 'secret', looks: 'a secret' },
+  { end: 'token', looks: 'a token' },
+  ...['secret_key', 'secret-key', 'secretkey'].map((end) => ({ end, looks: 'a secret' })),
+  ...['access_key', 'access-key', 'accesskey', 'api_key', 'api-key', 'apikey', 'client-key-data'].map((end) => ({ end, looks: 'a key' })),
+]
+
+const ENDING_MOST = Math.max(...ENDINGS.map(({ end }) => end.length))
+
+/** What a name is a secret's by: the ending it has, read in its last units alone, whatever its capitals. */
+function secretBy(name: string): string | undefined {
+  const last = name.slice(-ENDING_MOST).toLowerCase()
+  return ENDINGS.find(({ end }) => last.endsWith(end))?.looks
+}
+
+/** A value that only points at where the secret is kept, or is a workflow's own word (`id-token: write`, `secrets: inherit`), or says nothing: never a secret itself. */
+const REFERENCE = /^(\$\{|\$\(|\$[A-Za-z_]|\{\{|<|var\.|local\.|data\.|module\.|aws_|!Ref\b|!Sub\b|!GetAtt\b|!ImportValue\b|Ref:|Fn::|null\b|true\b|false\b|inherit\b|write\b|read\b|none\b|\[|\{|$)/
+
+/** What follows the ":" or "=" after a name, or null where the name is not set: a quote may close the name, and white space may stand before the mark. */
+function setTo(after: string): string | null {
+  const mark = (after.startsWith('"') || after.startsWith("'") ? after.slice(1) : after).trimStart()
+  return mark.startsWith(':') || mark.startsWith('=') ? mark.slice(1) : null
+}
+
+/** A value without the white space and the quotes around it, and without the comma after them. */
+const bare = (value: string): string => value.trim().replace(/^["']/, '').replace(/["'],?$/, '').trim()
+
+const isPlain = (value: string): boolean => !REFERENCE.test(bare(value))
+
+/** What a line says of a secret's name: what the name is one by, and whether the line sets it to a plain value. */
+interface Named {
+  looks: string
+  plain: boolean
+}
+
+/**
+ * The first name of a line that ends as a secret's does and is set speaks for the line: `password: hunter2`
+ * sets one plainly, `password: ${{ secrets.DB }}` does not. Where none is set, the first that ends so names
+ * one: `variable "db_password" {`. A carriage return at the line's end is white space like any other.
+ */
+function namedOn(line: string): Named | null {
+  let first: string | undefined
+  for (const name of line.matchAll(NAME)) {
+    const looks = secretBy(name[0])
+    if (looks === undefined) continue
+    first ??= looks
+    const value = setTo(line.slice(name.index + name[0].length))
+    if (value !== null) return { looks, plain: isPlain(value) }
+  }
+  return first === undefined ? null : { looks: first, plain: false }
+}
+
+/** The names a value stands under on a line of its own, below the name of what it is: `default` in a template, `value` in a cluster's list. */
+const VALUE_NAMES: readonly string[] = ['default', 'value']
+
+/** How many lines under a secret's name its value is looked for, and how much of each such line is read. */
+const VALUE_WITHIN = 3
+const VALUE_LINE_MOST = 400
+
+/** Whether a line's first name is `default` or `value`, set to a plain value. A list's dash is no name. */
+function setsPlainValue(line: string): boolean {
+  const read = line.slice(0, VALUE_LINE_MOST)
+  for (const name of read.matchAll(NAME)) {
+    if (name[0] === '-') continue
+    const value = VALUE_NAMES.includes(name[0].toLowerCase()) ? setTo(read.slice(name.index + name[0].length)) : null
+    return value !== null && isPlain(value)
+  }
+  return false
+}
+
+/** How much is read of what follows a command's option. */
+const OPTION_WORD_MOST = 200
+
+/** The commands that are handed a password on their own line, the options it follows, and where in the option's word it stands. */
+const COMMANDS: readonly { command: string; options: readonly string[]; password: (word: string) => string | null }[] = [
+  { command: 'login', options: [' -p ', ' --password ', ' --password='], password: (word) => word },
+  { command: 'curl', options: [' -u ', ' --user '], password: (word) => (word.includes(':') ? word.slice(word.indexOf(':') + 1) : null) },
+]
+
+/** Whether a line hands a plain password to a command: `docker login -p hunter2`, `curl -u admin:hunter2`. No pattern but the one of a reference is asked. */
+function handsPassword(line: string): boolean {
+  return COMMANDS.some(({ command, options, password }) => {
+    const from = line.indexOf(command)
+    return (
+      from >= 0 &&
+      options.some((option) => {
+        const at = line.indexOf(option, from)
+        const handed = at < 0 ? null : password(line.slice(at + option.length, at + option.length + OPTION_WORD_MOST).trimStart().split(' ')[0])
+        return handed !== null && isPlain(handed)
+      })
+    )
+  })
+}
+
+/** What in the lines seems a secret, by the first line that holds one. */
+function firstInText(lines: readonly string[]): Found | null {
+  let named: { at: number; looks: string } | null = null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const mark = MARKS.find((known) => known.mark.test(line))?.looks
+    const on = mark === undefined ? namedOn(line) : null
+    const looks =
+      mark ??
+      (on?.plain ? `${on.looks} set to a plain value` : undefined) ??
+      (named !== null && i - named.at <= VALUE_WITHIN && setsPlainValue(line) ? `${named.looks} set to a plain value under its name` : undefined) ??
+      (handsPassword(line) ? 'a password handed to a command' : undefined)
+    if (looks !== undefined) return { line: i + 1, looks }
+    if (on) named = { at: i, looks: on.looks }
+  }
+  return null
+}
+
+/** A Terraform state by its form, whatever it is named: the line that says which Terraform wrote it. */
+const isStateLine = (line: string): boolean => line.trimStart().startsWith('"terraform_version"')
+
+/**
+ * What in `text` seems a secret, by the first line that holds one; else that it is a Terraform state by its
+ * form; else what the name says; else null. No more of the text is read than an agent is handed, and no more of
+ * the name than a name may be.
+ */
+export function seemsSecret(name: string, text: string): Seems | null {
+  const lines = text.slice(0, HANDED_MOST).split('\n')
+  const called = name.slice(0, NAME_MOST)
+  const state = lines.findIndex(isStateLine)
+  const byForm = state < 0 ? null : { line: state + 1, looks: STATE }
+  const byName = (): Found | null => {
+    const known = NAMES.find((one) => one.name.test(called))
+    return known ? { line: null, looks: known.looks } : null
+  }
+  const found = firstInText(lines) ?? byForm ?? byName()
+  if (found === null) return null
+  const keyFile = found.line === 1 && found.looks === PRIVATE_KEY
+  return { ...found, mayBeSent: !(keyFile || byForm !== null || STATE_NAME.test(called)) }
+}

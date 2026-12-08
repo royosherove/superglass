@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { splitDefs } from '../../commands/meta'
+import { aboutRow, paletteRows } from '../../commands/palette/model'
+import type { PaletteItem } from '../../commands/palette/model'
+import { registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import type { Command } from '../../commands/registry'
+import { closedWithChanges, notOpenAgain } from '../../docTabs/words'
+import { bringsItBack, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME } from '../../factory/words/leanLines'
+import { ACTIONS, offered, read } from '../../pointer/gestures'
+import type { Gestures } from '../../pointer/gestures'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { layRewording, saidInUse } from '../chrome/leanPlace'
+import { asWhereNoFolderCame, toolLineFailed } from '../chrome/leanStands'
+import { dragsInSimpleWords, footInSimpleWords, inSimpleWords, startSimpleWords } from './simpleWords'
+
+/*
+ * The one way from the simple UI's lines to the table of rewordings: the words it hands the table, as they
+ * stand at the moment a sentence is said. The table's own cases hold every row (src/factory/words/reworded.test.ts).
+ */
+
+/** The words that the tool line holds for what is pressed, as a case says them, and what the rule was asked: the rule has its own rows (./pressed.test.ts). */
+const onLine = vi.hoisted(() => ({ words: [] as string[], asked: [] as unknown[][] }))
+vi.mock('./pressed', () => ({
+  pressedWords: (...asked: unknown[]) => {
+    onLine.asked.push(asked)
+    return onLine.words
+  },
+}))
+
+const REOPEN = 'file.reopenPrevious'
+const KEPT = 'The previous one is kept: File, Reopen previous.'
+/** The Hand tool's command as the app has it, and two sentences of the status bar that the tool line turns. */
+const HAND = 'tool.hand'
+const AT_REST = 'Press / to add a shape by its name, or double-click the stage and type.'
+const HAND_SAYS = 'Drag to pan. Scroll to zoom.'
+
+/** Two commands as the app has them, by their second lines to the letter: one that can run, and one that waits and says why. */
+const CHAT = 'agent.chat'
+const CANVAS = 'view.canvas'
+const CHAT_DOES = 'Opens the Agent tab, ready to type. Again for Design'
+const CANVAS_DOES = 'Grid size, shadows, labels and the icon set, in the Design tab'
+const WAITS = 'Press More on the card or open the Simulate tab first'
+const stoodIn = (): Command[] =>
+  splitDefs([
+    { id: CHAT, title: 'Chat with an agent', group: 'Agent', run: () => {}, meta: { hint: CHAT_DOES } },
+    { id: CANVAS, title: 'More canvas properties…', group: 'View', run: () => {}, enabled: () => false, meta: { hint: CANVAS_DOES, unavailable: () => WAITS } },
+  ])
+/** The row of the list of commands for a command, found by its whole title. */
+const rowOf = (commands: readonly Command[], id: string): PaletteItem => paletteRows(commands, commands.find((one) => one.id === id)!.title).find((row): row is PaletteItem => row.type === 'command' && row.command.id === id)!
+
+afterEach(() => {
+  onLine.words = []
+  onLine.asked = []
+  unregisterCommands([REOPEN, CHAT, CANVAS, HAND])
+  layRewording(null)
+  startShell('full')
+  useUI.setState({ showUI: true })
+  asWhereNoFolderCame()
+})
+
+describe('a sentence of the classic UI in the simple UI’s words', () => {
+  it('is handed the word of “Menu”, the drawing’s name and its row “Recent”; and the key of “Reopen previous diagram” as the registry prints it, while that command has one', () => {
+    expect(inSimpleWords('Unlock it from the Edit menu.')).toBe(`Unlock it from ${MENU}, Edit.`)
+    expect(inSimpleWords(KEPT)).toBe(`The previous one is kept: ${THE_NAME}, ${NAME_LIST.recent}.`)
+    registerCommands([{ id: REOPEN, title: 'Reopen previous diagram', group: 'File', keys: ['Alt+Mod+Z'], run: () => {} }])
+    const key = shortcutLabel(REOPEN)
+    expect(key).toBeDefined()
+    expect(inSimpleWords(KEPT)).toBe(`The previous one is kept: ${THE_NAME}, ${NAME_LIST.recent}. ${bringsItBack(key!)}`)
+  })
+
+  it('says a drawing’s name as the person gave it, whatever words of the classic UI it holds: the tabs that did not open again, each by its name', () => {
+    const said = notOpenAgain(['browser', 'browser'], ['All tabs are open', 'The Edit menu'])
+    expect(said).toContain('“All tabs are open”, “The Edit menu”')
+    expect(inSimpleWords(said)).toBe(said)
+  })
+
+  it('says a closed drawing’s name whole between its marks, though the name holds a closing mark and words of the classic UI behind it; the road to its changes is the simple UI’s', () => {
+    expect(inSimpleWords(closedWithChanges('Plan” tabs are open “B'))).toBe(`“Plan’ tabs are open ‘B” is closed. Its changes are kept: ${THE_NAME}, ${NAME_LIST.recent}.`)
+  })
+
+  it('hands the foot line’s sentence the same words', () => {
+    expect(footInSimpleWords('Showing only 30 of 42 shapes. Unlock it from the Edit menu.')).toBe(`Unlock it from ${MENU}, Edit.`)
+  })
+
+  it('is handed the word of “Shape…” and the Hand tool’s own title where the tool line stands, and neither where it does not: in the classic UI, with the interface hidden, and where the tool line failed, the two sentences are the classic ones', () => {
+    registerCommands([{ id: HAND, title: 'Hand tool', group: 'Tools', keys: ['H'], run: () => {} }])
+    const both = () => [inSimpleWords(AT_REST), inSimpleWords(HAND_SAYS)]
+    const byToolLine = [`Press “${SHAPE}” or / to add a shape by its name, or double-click the stage and type.`, 'Hand tool: drag to pan. Scroll to zoom. Esc goes back to selecting.']
+    expect(both(), 'the classic UI').toEqual([AT_REST, HAND_SAYS])
+    startShell('lean')
+    expect(both(), 'the simple UI, its tool line standing').toEqual(byToolLine)
+    expect(footInSimpleWords(AT_REST), 'the foot’s sentence').toBe(byToolLine[0])
+    useUI.setState({ showUI: false })
+    expect(both(), 'the interface hidden').toEqual([AT_REST, HAND_SAYS])
+    useUI.setState({ showUI: true })
+    expect(both(), 'shown again').toEqual(byToolLine)
+    toolLineFailed()
+    expect(both(), 'the tool line failed').toEqual([AT_REST, HAND_SAYS])
+  })
+
+  it('is handed “Return”, the key that opens a name in place, where names lead: in the simple UI in Build and on a plain diagram, whatever is selected; in a place where a run is read, and in the classic UI, the sentence of Enter and the options is as it is written', () => {
+    const OPENS = 'Enter opens its options.'
+    const says = () => [inSimpleWords(OPENS), footInSimpleWords(OPENS)]
+    const place = useUI.getState()
+    try {
+      expect(says(), 'the classic UI').toEqual([OPENS, OPENS])
+      startShell('lean')
+      useUI.setState({ appMode: 'factory', factoryView: 'build', selection: { nodeIds: [], edgeIds: [] } })
+      expect(says(), 'Build, nothing selected').toEqual(['Return opens its name.', 'Return opens its name.'])
+      useUI.setState({ selection: { nodeIds: ['a', 'b'], edgeIds: [] } })
+      expect(says(), 'Build, two shapes selected').toEqual(['Return opens its name.', 'Return opens its name.'])
+      useUI.setState({ appMode: 'basic' })
+      expect(says(), 'a plain diagram').toEqual(['Return opens its name.', 'Return opens its name.'])
+      useUI.setState({ appMode: 'factory', factoryView: 'observe' })
+      expect(says(), 'Observe').toEqual([OPENS, OPENS])
+    } finally {
+      useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
+    }
+  })
+
+  it('hands the foot line that the tool line holds the word which opens what the pressed shape does in a run, by the rule of that line’s words, asked for the open place and what is selected: the foot’s sentence then ends before the key that edits it; a message keeps the key; and with no such word on the line the foot’s sentence is whole', () => {
+    const BUILD_SAYS = '/ adds the next shape, joined to this one. Enter opens its options. Shift+Q edits what it does in a run.'
+    const WHOLE = `Return opens its name. “${SHAPE}” or / adds the next shape, joined to this one. Shift+Q edits what it does in a run.`
+    const place = useUI.getState()
+    try {
+      startShell('lean')
+      const selection = { nodeIds: ['a'], edgeIds: [] }
+      useUI.setState({ appMode: 'factory', factoryView: 'build', selection })
+      onLine.words = ['rename', 'delete', 'more']
+      expect(footInSimpleWords(BUILD_SAYS), 'no such word on the line').toBe(WHOLE)
+      expect(onLine.asked.at(-1)).toEqual(['build', selection])
+      onLine.words = ['rename', 'does', 'delete', 'more']
+      expect([footInSimpleWords(BUILD_SAYS), inSimpleWords(BUILD_SAYS)], 'the word on the line').toEqual([`Return opens its name. “${SHAPE}” or / adds the next shape, joined to this one.`, WHOLE])
+    } finally {
+      useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
+    }
+  })
+
+  it('names the Hand by whatever title its command has, and leaves the Hand’s sentence as it is where that command is not registered', () => {
+    startShell('lean')
+    expect(inSimpleWords(HAND_SAYS)).toBe(HAND_SAYS)
+    registerCommands([{ id: HAND, title: 'Pan tool', group: 'Tools', keys: ['H'], run: () => {} }])
+    expect(inSimpleWords(HAND_SAYS)).toBe('Pan tool: drag to pan. Scroll to zoom. Esc goes back to selecting.')
+  })
+
+  it('is handed the simple UI’s own names of what stands where the two tabs stood: the chat, the page “Properties”, and “More”, which brings it', () => {
+    expect(inSimpleWords('Say "add a lego figure" in the Agent tab: it stands up')).toBe(`Say "add a lego figure" in ${THE_CHAT}: it stands up`)
+    expect(inSimpleWords('Turn it back with "Run", in the Design tab or the list of commands.')).toBe(`Turn it back with "Run", in ${SHEET_NAMES.properties}, by ${MORE}, or the list of commands.`)
+  })
+})
+
+describe('a sentence that is read outside the two lines, through the door the folder lays as it starts', () => {
+  it('reads in the simple UI as the table says it, and in the classic UI as it is written, to the letter: Story’s note, the Settings dialog’s sentence, the tip of Simulate’s line', () => {
+    const three: [string, string][] = [
+      ['Opens the Agent tab, where you say what the story should tell.', 'Opens the chat, where you say what the story should tell.'],
+      ['Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in the Design tab, with nothing selected.', 'Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in Properties, with nothing selected.'],
+      ['In the Simulate tab, under Expect', 'On the page “Simulate”, under Expect'],
+    ]
+    startSimpleWords()
+    for (const [classic] of three) expect(saidInUse(classic), 'the classic UI').toBe(classic)
+    startShell('lean')
+    for (const [classic, simple] of three) expect(saidInUse(classic), 'the simple UI').toBe(simple)
+    startShell('full')
+    for (const [classic] of three) expect(saidInUse(classic), 'back in the classic UI').toBe(classic)
+  })
+
+  it('the list of commands: in the simple UI a command’s second line says “the chat” and “Properties”, and a greyed row says what it does and what it waits for in the simple UI’s words; in the classic UI both rows read as they are written', () => {
+    const commands = stoodIn()
+    registerCommands(commands)
+    startSimpleWords()
+    const classic = [rowOf(commands, CHAT), rowOf(commands, CANVAS)]
+    expect(classic.map((row) => [row.hint, aboutRow(row)])).toEqual([
+      [CHAT_DOES, CHAT_DOES],
+      [WAITS, `${CANVAS_DOES}. ${WAITS}.`],
+    ])
+    startShell('lean')
+    const simple = [rowOf(commands, CHAT), rowOf(commands, CANVAS)]
+    expect(simple.map((row) => [row.hint, aboutRow(row)])).toEqual([
+      ['Opens the chat, ready to type. Again puts it away', 'Opens the chat, ready to type. Again puts it away'],
+      ['Press More on the card or open the page “Simulate” first', 'Grid size, shadows, labels and the icon set, in Properties. Press More on the card or open the page “Simulate” first.'],
+    ])
+  })
+})
+
+describe('the foot line’s sentence of the two drags, by a person’s own arrangement of the pointer', () => {
+  /** Every arrangement that the pointer’s own table accepts (src/pointer/gestures.ts): what is kept and read back as itself. */
+  const ARRANGEMENTS: Gestures[] = offered('pan')
+    .flatMap((pan) => offered('orbit').flatMap((orbit) => offered('box').map((box) => ({ pan, orbit, box }))))
+    .filter((one) => ACTIONS.every((action) => read(one)[action] === one[action]))
+  /** The sentence on a Mac, by the gesture that selects and the gesture that moves the view. */
+  const ON_A_MAC: Record<string, string> = {
+    'modDrag selects, drag moves': 'Cmd-drag on empty space selects several; drag on empty space moves the view.',
+    'modDrag selects, rightDrag moves': 'Cmd-drag on empty space selects several; right-drag moves the view.',
+    'drag selects, modDrag moves': 'Drag on empty space selects several; Cmd-drag on empty space moves the view.',
+    'drag selects, rightDrag moves': 'Drag on empty space selects several; right-drag moves the view.',
+  }
+  const selectsAndMoves = ({ box, pan }: Gestures): string => `${box} selects, ${pan} moves`
+
+  it('names the drag that selects several first and then the drag that moves the view, under each arrangement that the table accepts, with Cmd on a Mac and Ctrl elsewhere', () => {
+    expect(ARRANGEMENTS.map(selectsAndMoves).sort()).toEqual(Object.keys(ON_A_MAC).sort())
+    for (const gestures of ARRANGEMENTS) {
+      expect(dragsInSimpleWords(gestures, 'Cmd')).toBe(ON_A_MAC[selectsAndMoves(gestures)])
+      expect(dragsInSimpleWords(gestures, 'Ctrl')).toBe(ON_A_MAC[selectsAndMoves(gestures)].replaceAll('Cmd', 'Ctrl'))
+    }
+  })
+
+  it('holds no phrase of the table of rewordings: the table would leave each of them to the letter (a guard)', () => {
+    for (const gestures of ARRANGEMENTS) {
+      for (const mod of ['Cmd', 'Ctrl']) {
+        const says = dragsInSimpleWords(gestures, mod)
+        expect([inSimpleWords(says), footInSimpleWords(says)]).toEqual([says, says])
+      }
+    }
+  })
+})

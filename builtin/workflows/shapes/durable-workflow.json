@@ -1,0 +1,11 @@
+{
+  "name": "Durable workflow",
+  "hint": "Steps written as code that survive crashes and long waits",
+  "group": "Workflows",
+  "kind": "zone",
+  "style": { "fill": "#8f7df2" },
+  "size": { "width": 520, "depth": 300 },
+  "words": "temporal saga orchestration",
+  "run": { "role": "none" },
+  "order": 720
+}

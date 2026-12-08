@@ -1,0 +1,112 @@
+import { readFile } from 'node:fs/promises'
+import { describe, expect, it } from 'vitest'
+import { NAME } from '../../src/name.mjs'
+import { doctorWords, startAgain, startWords } from './words'
+
+const page = (file: string): Promise<string> => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')
+
+/** Every sentence of the two commands, with made-up values where a sentence takes some. */
+const EVERY_SENTENCE: string[] = [...Object.values(doctorWords), ...Object.values(startWords)].map((sentence) =>
+  typeof sentence === 'string' ? sentence : (sentence as (...values: unknown[]) => string)(2, 'b', 'c', 'd'),
+)
+
+describe('the sentences of start and doctor', () => {
+  it('say who can reach the app word for word', () => {
+    expect(doctorWords.reachedHere).toBe('Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.')
+  })
+
+  it('say the two cases of another folder word for word', () => {
+    // The line is said only where the app that shows now is on another folder: typed as it stands, it must open those.
+    expect(startWords.ownDiagrams(2)).toBe('This folder has 2 diagrams of its own in ./diagrams. To run the app on those: npx superglass stop, then npx superglass start --dir ./diagrams. Then a diagram is shown by: npx superglass open <diagram>')
+    expect(startWords.ownDiagrams(1)).toBe('This folder has 1 diagram of its own in ./diagrams. To run the app on it: npx superglass stop, then npx superglass start --dir ./diagrams. Then a diagram is shown by: npx superglass open <diagram>')
+    expect(startWords.otherFolder('http://127.0.0.1:4317', '/work/diagrams', '/home/ada/superglass-diagrams', startAgain(undefined))).toBe(
+      'Superglass is already running at http://127.0.0.1:4317 with the diagrams of /work/diagrams: that is the app that opens now.\nTo run /home/ada/superglass-diagrams instead: npx superglass stop, then npx superglass start',
+    )
+  })
+
+  it('give the line that runs the folder a person named', () => {
+    expect(startAgain('./diagrams')).toBe('npx superglass start --dir ./diagrams')
+    expect(startAgain(undefined)).toBe('npx superglass start')
+  })
+
+  it('quote a folder so that the shell leaves it as the person wrote it', () => {
+    expect(startAgain('My diagrams', false)).toBe("npx superglass start --dir 'My diagrams'")
+    expect(startAgain('my $HOME dir', false)).toBe("npx superglass start --dir 'my $HOME dir'")
+    expect(startAgain("ada's diagrams", false)).toBe("npx superglass start --dir 'ada'\\''s diagrams'")
+    expect(startAgain('C:\\Users\\a b', true)).toBe('npx superglass start --dir "C:\\Users\\a b"')
+    expect(startAgain('C:\\Users\\ada', true)).toBe('npx superglass start --dir C:\\Users\\ada')
+  })
+
+  it('say a signed-out agent once, whichever way the server words it', () => {
+    const own = doctorWords.agentSignedOut('Kiro CLI', '3.5.0', undefined)
+    expect(own).toBe('Agent: Kiro CLI is installed, version 3.5.0, and nobody is signed in.')
+    expect(doctorWords.agentSignedOut('Kiro CLI', '3.5.0', 'Not signed in yet: run "kiro-cli login" in a terminal, then try again.')).toBe('Agent: Kiro CLI is installed, version 3.5.0. Not signed in yet: run "kiro-cli login" in a terminal, then try again.')
+    expect(doctorWords.agentSignedOut('Kiro CLI', '3.5.0', 'Run "kiro-cli login".')).toBe(`${own} Run "kiro-cli login".`)
+  })
+
+  it('end the line of a missing agent with what to do, also for the one the chat starts with', () => {
+    expect(doctorWords.agentMissing('Claude Code', true, 'Install it with: npm install -g @anthropic-ai/claude-code')).toBe(
+      'Agent (the chat starts with this one): Claude Code is not installed. Install it with: npm install -g @anthropic-ai/claude-code',
+    )
+  })
+
+  it('give for a folder beside an agent session’s server the line that starts beside it', () => {
+    expect(startWords.ownDiagrams(2, true)).toBe('This folder has 2 diagrams of its own in ./diagrams. To run the app on those: npx superglass start --dir ./diagrams --port 0')
+  })
+
+  it('send a person whose server is an agent session’s to a free port, since "stop" leaves that server alone', () => {
+    const said = startWords.otherFolderOfASession('http://127.0.0.1:4317', '/work/diagrams', '/home/ada/superglass-diagrams', startAgain(undefined))
+    expect(said).toContain('npx superglass start --port 0')
+    expect(said).not.toContain('stop,')
+  })
+
+  it('never call the app on a person’s own machine an instance, a daemon, a backend or a deploy', () => {
+    for (const sentence of EVERY_SENTENCE) expect(sentence).not.toMatch(/\b(instance|daemon|backend|deploy)/i)
+  })
+
+  it('print no secret’s place: no variable’s value and no login folder', () => {
+    for (const sentence of EVERY_SENTENCE) expect(sentence).not.toMatch(/API_KEY|TOKEN|\.claude|\.kiro|\.codex/)
+  })
+
+  it.each(['docs/running.md', 'docs/cli.md'])('are quoted by %s as the commands say them', async (file) => {
+    const text = await page(file)
+    const address = 'http://127.0.0.1:4317'
+    const quoted = [doctorWords.answers(address), doctorWords.page, doctorWords.workspace('/home/ada/superglass-diagrams', 3), doctorWords.writable, doctorWords.tools, doctorWords.pictures, doctorWords.reachedHere]
+    for (const sentence of quoted) expect(text).toContain(sentence)
+  })
+
+  it('are quoted by the page of running the app, the two cases of another folder too', async () => {
+    // A sample under a bullet is indented with it: the sentences are held without that indent.
+    const text = (await page('docs/running.md')).replace(/^ +/gm, '')
+    const address = 'http://127.0.0.1:4317'
+    // The page shows what `start` says in a project's own folder as it is printed there after `npm link`: the command by its name.
+    const byItsName = (sentence: string): string => sentence.replaceAll(NAME.npx, NAME.command)
+    const quoted = [
+      doctorWords.noServer(address),
+      byItsName(startWords.ownDiagrams(2)),
+      byItsName(startWords.otherFolder(address, '/home/ada/project/diagrams', '/home/ada/superglass-diagrams', startAgain(undefined))),
+      startWords.opening(address),
+      doctorWords.asksOnce('Claude Code'),
+      `ok   ${doctorWords.agentAnswers('Claude Code')}`,
+      `no   ${doctorWords.agentDoesNotAnswer('Claude Code', 'signed-out', '', { login: 'claude' })}`,
+      `?    ${doctorWords.cannotTry}`,
+    ]
+    for (const sentence of quoted) expect(text).toContain(sentence)
+  })
+
+  it('say that the agent answers word for word, and before the trial that it asks one short question', () => {
+    expect(`ok   ${doctorWords.agentAnswers('Claude Code')}`).toBe('ok   Claude Code answers')
+    expect(doctorWords.asksOnce('Claude Code')).toMatch(/^This asks your agent, Claude Code, one short question/)
+    expect(doctorWords.cannotTry).toBe('This server cannot try an agent yet.')
+  })
+
+  it('stand in the README where it says who can reach the app and that there is no licence question left', async () => {
+    const text = await page('README.md')
+    expect(text).toContain('Only programs and pages of this computer.')
+    expect(text).toContain('npx superglass start')
+    expect(text).toContain('npx superglass doctor')
+    expect(text).toContain('npx superglass doctor --try-agent')
+    expect(text).toContain('./superglass start')
+    expect(text).not.toMatch(/Vite|Oxlint|React Compiler/)
+  })
+})

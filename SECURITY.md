@@ -1,0 +1,332 @@
+# Security
+
+Superglass runs on your own computer, for you alone.
+
+## Reporting a fault
+
+Superglass is built for one person on their own computer. That a program on that computer can use the API is
+how it is built: [Who can reach it](#who-can-reach-it). A fault is anything that lets a web page, another
+computer or a file from somebody else read or change your diagrams, your chats or your files, start a
+program, or reach a network through Superglass.
+
+- Do not open a public issue for such a fault.
+- Report it in private: on this repository's page on GitHub, open **Security** and choose **Report a
+  vulnerability**. No mailbox is needed.
+- Say which version you ran (the commit or the release), what you did, what happened and what you expected.
+  The request or the short script that shows it helps most.
+- If that button is not there, open an issue that says only that you have a security report, with no
+  details, and wait for a private channel.
+- Only the newest version gets fixes, and no time is promised for an answer.
+
+## Where it listens
+
+- The server listens on `127.0.0.1:4317`. `--port` or `ARCH3D_PORT` names another port. The development
+  server (`npm run dev`) listens on `127.0.0.1` too.
+- It answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`. Any other name gets `403`, so a
+  web page cannot reach it through a name of its own (DNS rebinding).
+- The API refuses a request whose `Origin` header names a page that was not served from this computer.
+- The agent chat is stricter. Of web pages it answers only the app's own page, because it starts programs
+  and spends your tokens.
+- So is the list of your packs, which names a folder of your home: of web pages it answers only the app's own,
+  where the browser says which page asks, as every browser since 2023 does. An older one's request for a picture
+  or a frame is answered as a program's, and the browser keeps the answer from that page.
+- Nothing asks who you are.
+
+## Who can reach it
+
+Every program on this computer can use the API, whichever user runs it. It can read, change and delete every
+diagram and every kept chat. It can start your agent on your login with a message of its choosing. By
+writing the headers a browser sends, it can have the server download a diagram from any public `https`
+address, with no question: six times a minute and sixty an hour at the most. It learns from each answer
+whether a host's name leads to a private address. Those limits are the server's, for everybody: a program
+that spends them leaves none for your own downloads. That is right for a computer that is yours alone, and
+wrong for anything else.
+
+Do not open the port to a network. A server started with `--host 0.0.0.0` or `--host ::` answers under any
+name, and one started with any other address but `127.0.0.1` answers under that address: every program on
+that network can then do the same. To use Superglass from another computer of
+yours, bring the port to it: `ssh -L 4317:127.0.0.1:4317 <the computer that runs Superglass>`.
+[docs/running.md](docs/running.md) says more under "Who can reach it".
+
+## Programs it starts
+
+Every program that Superglass starts runs as you: the same user, with the same rights. Superglass asks for
+no more, and it starts no other program.
+
+| When | What is started |
+| --- | --- |
+| `superglass start` | The server, as a background process of its own. |
+| A command that opens the app (`superglass start`, `superglass open`, `superglass serve --open`), and the MCP tool `open_in_browser` | Your system's opener for the browser (`open`, `xdg-open` or `cmd /c start`), with a web address and nothing else. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists. |
+| The page, or `superglass doctor`, asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it, and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
+| Each chat message, the one short question of `superglass doctor --try-agent`, and the questions of `superglass agent bench` | The agent program you chose: Claude Code, unless you chose another. |
+| While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
+| The folder button of the chat ("Choose a folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
+| An export of a picture, a film or a 3D model | A headless Chromium through `playwright-core`, if you installed it. It opens the app's own page, and is handed the server's environment without the variables that end as a key does or that a built-in agent's recipe lists. |
+
+### What the agent in the chat may do
+
+The agent's program gets the server's environment without the keys in it. A variable whose name ends in
+`_API_KEY`, `_TOKEN` or `_SECRET`, or that an agent's recipe lists as its own, is handed only to the program
+of a recipe that lists it: `ANTHROPIC_API_KEY`, set in the terminal that started Superglass, is handed to Claude
+Code's program and to no other agent's (docs/agent.md, "Adding a harness", has each built-in agent's list).
+A program that the server starts runs as you and can still read what the server itself was started with:
+this keeps a key out of another agent's hands by accident, not from a recipe that means harm. What that
+program prints is scrubbed of the key before the chat shows or keeps it: a key of eight characters or more
+as it was handed, not a shorter key, another writing of it or a part of it (docs/agent.md says each). A cloud
+role's variables (`AWS_SESSION_TOKEN` and `AWS_CONTAINER_AUTHORIZATION_TOKEN` among them, which end as a key
+does) and everything under another name, a secret too, reach every agent's program, and the
+list's checks, the opener, `taskkill`, the folder dialog and an export's browser as well. It works in a scratch folder of its own in the system's temporary folder, outside every
+repository. A request never carries a command: it names an agent by its id, and the program and its
+arguments are the server's own.
+
+**Claude Code** is started with `-p` and these limits:
+
+- Only the Superglass MCP server is loaded (`--strict-mcp-config`).
+- Of its own tools it has the sub-agent tool (`--tools Task`): no shell and no file tool. Of the web it has
+  none unless the message's request asks for some. The app's page asks, at each message about a diagram,
+  for what the chat's row "Web" says, which is "Links I paste" until you change it: `WebFetch` then joins
+  `--tools` and is allowed for the hosts whose addresses stand in your message. "The whole web" gives
+  `WebFetch` and `WebSearch` for every site. A message with no address, and "No web", give neither. A
+  program on this computer can ask for the same in a request of its own; a server that other computers can
+  reach gives none. With `WebFetch` Claude Code also reads, by a rule of its own, a list of documentation
+  sites that it keeps. With any of the web, a fetch of this computer's own names (`localhost`, `127.0.0.1`,
+  `[::1]`) is denied. [docs/agent.md](docs/agent.md) says under "The web" what a page from the web can then
+  do. These flags are not tried with a whole message.
+- The chat's Superglass tools are allowed by name. Four are denied: `export_diagram`, `delete_diagram`,
+  `open_in_browser` and `send_live_events`. One of the allowed, `run_scenario`, reads a file at a path that
+  the agent names, anywhere on this computer that you can read: only a file whose name ends in `.json`,
+  `.jsonl` or `.ndjson`, and of one that is no trace it says that it is none, and no character of it.
+- Nobody is asked (`--permission-prompts none`), and what is not allowed by name is denied
+  (`--permission-mode dontAsk`).
+- No slash commands. Your own login and user settings are used (`--setting-sources user`), and no project
+  settings.
+
+**If you name a folder in the chat**, Claude Code is started in that folder with three tools that read:
+`Read`, `Glob` and `Grep`. Reads outside the folder are blocked, but for Claude Code's own files under
+`~/.claude`. Every tool that writes a file or runs a command is denied by name, and so is every tool of the
+web but the one that the row "Web" gives for that message (`WebFetch`; at "The whole web" `WebSearch` too).
+Your own hooks are off; hooks that an administrator manages are not. Some folders are always refused: your home folder
+and the folders above it, the places where programs keep keys and settings, and the system's own places. A
+server that other computers can reach refuses every folder. This road is not tried with a whole message.
+
+**Kiro CLI, Codex CLI and Gemini CLI** have recipes of their own. Kiro CLI trusts the chat's Superglass tools
+alone (`--trust-tools`). Codex CLI keeps its shell, in a read-only sandbox (`--sandbox read-only`), and is
+never started in a folder of yours. Gemini CLI is allowed the Superglass MCP server alone
+(`--allowed-mcp-server-names arch3d`), and a settings file in the scratch folder excludes its own tools.
+None of the three has been tried with a whole message.
+
+[docs/agent.md](docs/agent.md) says more under "Safety rules".
+
+### An `agent.json` starts any program it names
+
+The chat's list of agents can be changed by a file: the one `--agent-config` names, else the one
+`ARCH3D_AGENT_CONFIG` names, else `agent.json` in the workspace folder. Such a file names a program and its
+arguments. The server starts that program to ask its version and, where the file says how (`signedOut`), who
+is signed in, when the page asks which agents are installed, and again at each chat message. So whoever can
+write into your workspace folder can make Superglass start a
+program as you. Keep the workspace folder yours alone, and read the `agent.json` of a workspace that came
+from somebody else before you start Superglass on it. Superglass writes no such file itself, and its shelf of
+extensions never takes a file's name from a request.
+
+The workspace's own `agent.json` is not used at all when a recipe in it sets a variable named as a key is (a
+name that ends in `_API_KEY`, `_TOKEN` or `_SECRET`) or says where a key comes from; a secret under another
+name, or written anywhere else in the file, is not found.
+
+## What it writes, and where
+
+**The workspace folder.** With `superglass start` it is `superglass-diagrams` in your home folder. With
+`superglass serve` it is `diagrams` in the folder you run it in. `--dir` or `ARCH3D_DIR` names another. An MCP
+session that starts a server of its own uses `diagrams` in the folder the agent program was started in, or
+`superglass-diagrams` in your home where that folder cannot be written. In it:
+
+| What | What it holds |
+| --- | --- |
+| `<id>.arch3d.json` | One diagram a file. This is your work. |
+| `.history/` | The last 50 states of each diagram. |
+| `.chats/` | What was said in each chat with the agent, as it was typed. The folder is your user's alone (mode `0700`, each file `0600`). A key pasted into a chat stays in its file until the chat is deleted. |
+| `.linked/` | The copies of the linked diagrams you downloaded: each a diagram as the validator understood it, under the SHA-256 of its address, and a small file with its host, the time, the body's weight and SHA-256, the copy's SHA-256 and what the host said of the file's version (its entity tag, a text of the host's choosing in a fixed shape, and its date of change), never the address. After a check found a change, the changed file lies beside the copy until you take it, and after an update the copy from before it; the small file says the same of each. While a file is written or moved it has a temporary name (`.<name>.<12 hex>.tmp`); one is left there only where a step failed and could not be undone, where the server was stopped in the middle of it, or where an update found a file in the place of the previous copy that the small file does not name: that file is moved aside, never removed. 200 addresses and 500 MB at the most. Where Superglass made the folder it is your user's alone (mode `0700`); one that came with the workspace keeps its own modes and is not kept out of git. Each file Superglass writes there is `0600`. An agent that works in the workspace folder can read it. |
+| `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `ARCH3D_MAX_FILES` says otherwise. |
+| `extensions/` | The views and icon sets you added, with their earlier states. |
+| `packs/` | The packs of icons and shapes you copy in, each a folder of its own. Superglass makes the empty folder when it starts and only reads what lies in it. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
+| `.arch3d-started.json` | The address of the app that `start` last started for this folder. |
+| `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
+
+**The system's temporary folder.** The log of `start` (`arch3d-serve-<time>.log`), which Superglass never
+removes and writes with the mode your system gives a new file: another user of this computer may be able to
+read it. Each chat's working folder: the agent's MCP configuration, the agent program's own settings files and the pictures of a message.
+It is your user's alone (mode `0700`) and is removed when the server stops.
+
+**Your browser.** Its storage for the app's address keeps how the window looks (the theme, the recent
+diagrams) and the drawings you have not saved to the workspace. A copy of a linked diagram that you opened
+is such a drawing. The storage also keeps which linked diagrams you had downloaded yourself, by workspace
+folder and address, so that the app can say of a kept copy whether it is your own download: the folder's
+path and each address whole, with its query, as plain text, for the 200 addresses of a folder and the 20
+folders that were written last.
+
+**Your agent's own folder.** The agent program keeps its own record of each chat (Claude Code: under
+`~/.claude/projects/`). Superglass does not write it, and deleting a chat in the app does not remove it.
+
+**Only when you type the command.** A command writes the file or the folder you name in it
+(`superglass export --out <file>`, `superglass scaffold --out <folder>`, `superglass agent bench --out <file>`).
+`superglass skill install` copies the Superglass skill to where an agent program looks for skills:
+`~/.claude/skills/arch3d` by default, or the folder for Kiro or Codex, `~/.agents/skills/arch3d`
+(`--target agents`), or one you name. An export through the MCP server is written into the workspace's
+`exports` folder (into `arch3d/exports` in the system's temporary folder where the workspace is not on this
+computer), or to the path the agent names; the file always gets the extension of the export's own kind.
+
+[docs/running.md](docs/running.md) has this list under "What is kept where".
+
+## What it calls outside your computer
+
+- **No telemetry.** Superglass sends no analytics and no crash reports, and it does not look for updates.
+- **No font host.** The page's own fonts are bundled, and a character they lack (an arrow, Greek, Hebrew,
+  Chinese, an emoji) is painted with your computer's own fonts.
+- **Speech.** When you dictate, the server sends the sound to a Whisper program of your own: at
+  `127.0.0.1:8080`, or at the address `ARCH3D_HEAR_URL` names. Whatever answers on that port gets the sound,
+  so set the variable if another program of yours uses 8080. The server starts no such program and keeps
+  nothing it heard.
+- **The live feed.** The page opens a WebSocket to an address that you type.
+- **Linked diagrams.** The page sends for the diagram that a Diagram shape links to at an `https` address
+  only after you went inside the shape yourself and said yes to a question that shows the host and the
+  whole address: never when a diagram is opened, drawn or changed, by you or by a program. Going inside
+  first asks the server for the copy that the workspace keeps of that address, which reaches no host, and
+  a kept copy opens with no question. The server
+  downloads a diagram from the web only when a request names its address
+  (`POST /api/linked`), and it takes such a request only where it says that it comes from the app's own
+  page, on this computer (a program can say so too: see "Who can reach it"). It refuses an address that is
+  not `https` on port 443, that carries a name or a password, or whose host is a number, this computer, or
+  a private, link-local or carrier network. It tells your network from the web by the address alone: a
+  machine of your network that has a public address can be asked. It looks the name up once and connects
+  to the address it checked. It follows no redirect. It sends the address and that Superglass asks, and nothing
+  else: no cookie, no referrer, nothing of your diagrams. When you ask it to check a kept copy for changes
+  it also sends what the host itself said of that copy's version when it sent it (its entity tag and its
+  date of change): a host can tell by that that the same copy asks again. It sends them only of a copy
+  that this running server downloaded itself. Of a copy that came with the workspace, or that an earlier
+  run of the server kept, it tells the host nothing: it downloads the whole file and holds it against the
+  copy. An address whose check was answered is not asked again within the minute while the copy is the one
+  that was checked (a check whose asker went away, or that failed by the server's own trouble, may go out
+  again sooner), and never more than 6 requests a minute and 60 an hour leave the server in all.
+  A file that has changed is kept beside the copy and offered: the copy is yours
+  to update, and the one before it is kept for one step back. A changed file and an earlier copy are
+  offered only where this running server put them there itself: what a workspace from somebody else brings
+  in their places is never taken as your copy. What comes back is passed on only if it is a
+  diagram the validator takes, written again by the server, and 10 MB at the most both as it comes and as
+  it is written. Where the host sends on to
+  another `https` address, the page is told that address and nothing is asked of it. Of anything else that
+  is no diagram, the page learns the host's status or the kind of fault alone. Nothing in a diagram is run.
+  What the validator understood of a download is kept in the folder `.linked` of the workspace, under a
+  name the address cannot be read from, and is answered again from there with no network. A kept copy goes
+  through the validator again each time it is read, so a workspace that came from somebody else with such
+  a folder in it can make the server answer nothing but a diagram, and the page is told that this server
+  did not download that copy. The server's log gets one line for each download and each check: the host and what came of
+  it, never the rest of the address.
+- **The page's policy.** The server sends the page with a Content-Security-Policy (`server/pagePolicy.ts`):
+  the page loads from and calls its own address alone, may open a WebSocket to any address (the app opens one
+  only to the address you type for the live feed), and cannot be shown in a frame by another site. The policy
+  does not restrict inline scripts or `eval`. The development server (`npm run dev`) sends no such policy.
+- **Your agent.** The agent program talks to its own service with its own login. Superglass sends nothing there
+  itself.
+- **Pages your agent reads.** Claude Code alone is given the web by the app, as far as the chat's row "Web"
+  says: at "Links I paste", which is how the app comes, it fetches pages of the sites that your message
+  names, from this computer; at "The whole web" any page, and it searches the web; at "No web" none.
+- **Installing.** `npm install` fetches the packages from npm's registry, and installing Chromium for
+  pictures downloads it. You run both yourself.
+
+## What Superglass reads from a 3D model file
+
+A 3D model that you drop on a drawing, or choose with Insert › From a file, may come from somebody else. It is
+read as a stranger's file.
+
+- **Which files.** An STL file (binary or text), a 3MF file, a PLY file, a GLB file, a glTF file, with the
+  `.bin` file of its bytes where that comes in the same drop, an OBJ file, with the `.mtl` file of its colours
+  where that comes in the same drop, and an AMF file. Any other model, and a glTF whose `.bin` file
+  did not come with it, is kept as a file and is not read as a model. A name that two files of the same drop
+  have is taken by neither: nothing says which of the two a model means.
+- **Where.** In a worker of the page: never on the page's own thread, and never on the server. The page ends
+  the worker when reading a file takes longer than 10 seconds. The reader's code holds no way to ask the
+  network, and nothing that a model file names is ever fetched.
+- **Within which bounds.** A file of at most 100,000,084 bytes and 2,000,000 triangles. The count that a file
+  claims is held against the file's real length before anything is made from it. A model of more than
+  100,000 triangles is made coarser until it has at most that many.
+- **What is kept.** Never the file. Superglass writes its own small form of the model (at most 100,000 triangles
+  and 2,000,032 bytes) and stores that, in the workspace's store or inside the drawing. The form holds the
+  model's size, its corners and how many triangles the file had, and nothing else: no name, no text, no
+  address.
+- **What a drawing from somebody else can make the page do.** A drawing names its models by the hash of
+  their form. The page takes such a form only where its real length is one that a form can have (the
+  server's answer is held to that length before a byte of it is read), reads it in one pass that is bound by
+  that length, and draws at most 1,000,000 triangles of models in one drawing: a model past that shows a
+  plate that says so. It reads one form in a turn of its thread, asks the store for six at a time, and keeps
+  a flat picture of at most 64 models of a drawing. What a drawing says of a model beside its bytes (how many
+  triangles, how large) sizes nothing that the page makes but the base of the model's shape, which is kept
+  within the bounds of any shape.
+
+## Pictures and drawings from other people
+
+A picture may come from somebody else: one that you insert, drop or paste, one that your agent or another
+program adds through the API, and each picture inside a drawing's file that you open. A picture that is drawn
+from outlines (an SVG file) is a small program for a browser's drawing engine, and one from a stranger can ask
+for a great deal of drawing.
+
+- **Before a browser draws a picture.** An SVG picture of more than 8 MB is refused. Its text is counted
+  before the browser's parser is handed it: a text in which the count finds more than 50,000 elements, or
+  elements more than 500 deep, one in the other, is refused. Then what the picture would ask the browser to
+  paint is reckoned: one that asks for more drawing than 50,000 copies of a shape is refused, and so is one
+  that is written in a way that hides what it draws, or that names an encoding which the count does not
+  read. A photo of more than 120 million pixels is refused when you add it, and one that a shape of a drawing
+  holds is not drawn where its first bytes say such a size. A photo inside an SVG picture is asked in the
+  same way, by its first bytes, wherever the reckoning knows that a browser paints it: an SVG picture whose
+  photos have more than 50 million pixels together, or one photo of more than 120 million, is refused, and
+  so is one that holds a photo whose first bytes say no size. A photo that the picture draws more than once,
+  as copies of one element or under one address, counts as 2 photos of its size, however many the copies: a
+  browser that draws on a graphics card decodes it once (measured in Chromium).
+  That does not hold where an image cuts a
+  part of its own out of the photo, so in a picture whose text may say such a cut a photo counts every time
+  it is named. A photo that a pattern, a mask, a marker or a filter draws counts each time. On the stage a
+  picture is handed to the graphics card at no more than 4,096 pixels a side, whatever size it says of
+  itself.
+- **What a refusal does.** When you add a picture that is refused, it is not added, and a sentence says why
+  and what to do instead. An operation that brings such a picture fails with that sentence. In a drawing
+  that holds one, a plain slab stands in the picture's place and says so, and the picture's data stays in the
+  drawing.
+- **What this does not hold.** The count is a reckoning of what a browser will be asked to draw. It is not
+  the browser, and it does not see every way in which a picture can ask for much. A few kinds of photo do
+  not say their size in their first bytes: one that a shape holds is asked only once the browser has read
+  its size. The pictures of an explanation are not asked. A picture that
+  is made for it can still hold the page for seconds, or end its tab. A drawing's file from a stranger may
+  hold such a picture, and that drawing then cannot be opened in that browser until the picture is taken out
+  of the file.
+- **Where a picture of a drawing is drawn.** The stage draws an SVG picture of a drawing in a hidden frame
+  of the page, and the page is handed the finished pixels. An SVG file that you insert, drop or paste is
+  drawn in such a frame before it is added, and the page makes no image of the file: one that the frame
+  gives up is not added, and a sentence says why and how the picture still comes in. The frame may run
+  its one script and load the
+  picture that it is handed, and nothing else: it has no storage, sends no request and cannot reach the
+  drawing or the page around it. Before a frame is handed a picture, the app proves that it stands apart
+  from the page, in a process of its own: the frame and the page each hold their own thread, and the two
+  holds must stand at the same time. There, a picture that is slow to draw costs the frame and not the
+  page: after 2 seconds the frame is taken out, which ends its work, the picture stands as not drawn and
+  says why, and the page has gone on meanwhile. The time is counted in 20 turns of the page, so a page
+  that is itself at work, as when a heavy drawing opens, does not lose its frame and does not call a
+  picture slow that the frame drew in time. On such a page a picture that is made to be slow stays in its
+  frame for longer: until the first turn of the page that comes 10 seconds after the picture was handed
+  over, and not before the page has come to it 3 times. The frame's process pays for that time, and the
+  page goes on. The picture's data stays in the drawing. Tried in one browser, headless Chromium
+  159 on Linux: when a drawing is opened, the heaviest of them one of 5,005 shapes, and when a picture is
+  added to an open one.
+- **What the frame does not hold**, and what an export does with such a picture:
+  [docs/pictures-from-others.md](docs/pictures-from-others.md).
+- **What such a picture cannot reach.**
+  A picture that is shown as a picture is handed to the browser as an image, when you add it and when the
+  stage draws it (an image element, a texture), and by the browsers' own rule an image runs no script and
+  fetches nothing from the web. A shape's own picture is held in the drawing as its bytes: a web address
+  in their place is refused. So by this road a picture reaches no file of yours, no key and no other site.
+  A shape that is made from an SVG file's outlines, as when you paste one, goes another road: the file's
+  text is counted and parsed into a document that is never put into the page, and the shape is built from
+  numbers and colours that Superglass worked out itself.
+- **Tried in** Chromium on Linux only: not in Firefox or Safari, not on a Mac or on Windows.
+- **What you should do.**
+  Insert pictures and open drawings from people you trust, as you would open a document with macros. If a
+  tab ends when a drawing opens, do not open it there again: look at its file in a text editor, or ask the
+  sender. Report a picture that holds the page or ends its tab in private:
+  [Reporting a fault](#reporting-a-fault).

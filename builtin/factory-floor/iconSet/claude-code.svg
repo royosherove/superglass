@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 110" data-height="20">
+  <path d="M2 104Q2 101 5 101L29 101Q32 101 32 104L32 106Q32 109 29 109L5 109Q2 109 2 106ZM108 104Q108 101 111 101L135 101Q138 101 138 104L138 106Q138 109 135 109L111 109Q108 109 108 106Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M11 92Q11 91 12 91L18 91Q19 91 19 92L19 100Q19 101 18 101L12 101Q11 101 11 100ZM121 92Q121 91 122 91L128 91Q129 91 129 92L129 100Q129 101 128 101L122 101Q121 101 121 100Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M4 10Q4 6 8 6L132 6Q136 6 136 10L136 86Q136 90 132 90L8 90Q4 90 4 86Z" fill="#d97757" stroke="#7e4532" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M25 13L25 85M48 13L48 85M92 13L92 85M114 13L114 85" fill="none" stroke="#7e4532" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M1 4.5Q1 1 4.5 1L135.5 1Q139 1 139 4.5L139 5.5Q139 9 135.5 9L4.5 9Q1 9 1 5.5Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M12 29Q12 19 22 19L28 19Q38 19 38 29L38 38Q38 40 36.94 41.7L32.62 48.61Q30.5 52 26.5 52L23.5 52Q19.5 52 17.38 48.61L13.06 41.7Q12 40 12 38Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M17 29Q17 27.5 18.5 27.5L31.5 27.5Q33 27.5 33 29L33 34.5Q33 36 31.5 36L18.5 36Q17 36 17 34.5Z" fill="#7fe0b0" stroke="#4a8266" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M52 79Q52 76 55 76L85 76Q88 76 88 79L88 106Q88 109 85 109L55 109Q52 109 52 106Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M56.5 89A5.5 5.5 0 1 1 67.5 89A5.5 5.5 0 1 1 56.5 89Z" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M62 89L65 86" fill="none" stroke="#16181d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M73.6 89A3.4 3.4 0 1 1 80.4 89A3.4 3.4 0 1 1 73.6 89Z" fill="#e5484d" stroke="#852a2d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M58 100L82 100" fill="none" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+  <path d="M36 69Q36 68 37 68L43 68Q44 68 44 69L44 102Q44 103 43 103L37 103Q36 103 36 102ZM96 69Q96 68 97 68L103 68Q104 68 104 69L104 102Q104 103 103 103L97 103Q96 103 96 102Z" fill="#8a94a6" stroke="#505660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M28 62Q28 60 30 60L110 60Q112 60 112 62L112 67Q112 69 110 69L30 69Q28 69 28 67Z" fill="#8a94a6" stroke="#505660" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M46 55Q46 54 47 54L89 54Q90 54 90 55L90 59Q90 60 89 60L47 60Q46 60 46 59ZM66 35Q66 34 67 34L71 34Q72 34 72 35L72 53Q72 54 71 54L67 54Q66 54 66 53Z" fill="#c6ccd8" stroke="#6b7688" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M113 21C124 12 133 26 127 46" fill="none" stroke="#16181d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M93.47 35.28L79.47 47.78A2.3 2.3 0 0 0 82.53 51.22L96.53 38.72A2.3 2.3 0 0 0 93.47 35.28Z" fill="#8a94a6" stroke="#505660" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M109.35 19L92.35 34A4 4 0 0 0 97.65 40L114.65 25A4 4 0 0 0 109.35 19Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <path d="M80.71 40.84L79.89 47.61L86.66 46.79L81.3 51L86.66 55.21L79.89 54.39L80.71 61.16L76.5 55.8L72.29 61.16L73.11 54.39L66.34 55.21L71.7 51L66.34 46.79L73.11 47.61L72.29 40.84L76.5 46.2Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <path d="M73.3 51A3.2 3.2 0 1 1 79.7 51A3.2 3.2 0 1 1 73.3 51Z" fill="#ffffff" data-role="accent" data-raise="5"/>
+  <path d="M61 41L56 35M58 50L51 48.5M80 34L82 27" fill="none" stroke="#ffd23f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

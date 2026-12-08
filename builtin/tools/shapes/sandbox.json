@@ -1,0 +1,9 @@
+{
+  "name": "Sandbox",
+  "hint": "An isolated workspace where an agent runs code",
+  "group": "Tools",
+  "kind": "zone",
+  "words": "container vm",
+  "run": { "role": "none" },
+  "order": 1920
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 78 96" data-height="34">
+  <path d="M30 95A15 15 0 0 1 15 80L15 74.87A16 16 0 0 1 1 59L1 47A16 16 0 0 1 9.36 32.94L9 14.56A3 3 0 0 1 11.27 11.59 3 3 0 0 1 14.67 13.14L23.8 31 35 31 35 18.06A9 9 0 0 1 31.99 4.36 9 9 0 0 1 46.01 4.36 9 9 0 0 1 43 18.06L43 31 54.2 31 63.33 13.14A3 3 0 0 1 66.73 11.59 3 3 0 0 1 69 14.56L68.64 32.94A16 16 0 0 1 77 47L77 59A16 16 0 0 1 63 74.87L63 80A15 15 0 0 1 48 95L30 95ZM29 51A8 8 0 0 1 21 59 8 8 0 0 1 13 51 8 8 0 0 1 21 43 8 8 0 0 1 29 51ZM65 51A8 8 0 0 1 57 59 8 8 0 0 1 49 51 8 8 0 0 1 57 43 8 8 0 0 1 65 51Z" fill="#1e9e55" stroke="#115c31" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="0"/>
+  <path d="M47.5 90.5L30.5 90.5A10.5 10.5 0 0 1 20 80L20 72A9 9 0 0 1 29 63L49 63A9 9 0 0 1 58 72L58 80A10.5 10.5 0 0 1 47.5 90.5Z" fill="#fff1e6" fill-rule="evenodd" data-role="accent" data-raise="1"/>
+  <path d="M45.36 10A6.36 6.36 0 1 1 32.64 10 6.36 6.36 0 1 1 45.36 10ZM41.24 10A2.24 2.24 0 1 1 36.76 10 2.24 2.24 0 1 1 41.24 10ZM38.99 10L39.01 10" fill="none" stroke="#ffc533" stroke-width="4.47" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <circle cx="39" cy="10" r="8.9" fill="none" stroke="#94721e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <path d="M34.5 79.5L43.5 79.5L39 83Z" fill="none" stroke="#0d4224" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+</svg>

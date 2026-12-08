@@ -1,0 +1,197 @@
+import { ArrowUp, CircleStop } from 'lucide-react'
+import { Button, TextArea } from '../kit'
+import { runCommand } from '../../commands/registry'
+import { focusAgentChat } from './actions'
+import { agent, useAgent } from './agent'
+import { fromTheBoxItself } from './appsWords'
+import { useKeyboardStays } from './keyboardStays'
+import { leaveOnEsc } from './leaveOnEsc'
+import { PicturesAbove } from './PicturesAbove'
+import { ViewSuggestions } from './States'
+import { TUTORIAL_CHAT } from './store'
+import { TutorialAsks } from './TutorialChat'
+import { NO_PICTURES_HERE, readingPictures, sayWhatToDo, takeOffToSend } from './words'
+import { heardOnAButton } from './wordsIntoBox'
+import { FaultLine, HeardLine, MicButton } from '../voice/MicButton'
+import { useTalking } from '../voice/useTalking'
+
+export interface ComposerProps {
+  /** What the message is about: the workspace diagram's id, or the key of the tutorial's chat. */
+  diagram: string
+  /** The chat is about a tutorial: the box and the row under it say so. */
+  tutorial?: boolean
+  working: boolean
+  /** Why a message cannot be sent right now (the harness is not installed), or null when it can. */
+  blocked: string | null
+}
+
+/**
+ * The message box at the foot of the chat. Enter sends and Shift+Enter makes a new line; the box grows with
+ * the text. While the agent works the button is Stop, and Esc in the box stops it too. Under the box, in the AI
+ * factory interface, is what the open view offers to ask (12.4); not while the agent works. A chat about a
+ * tutorial offers its own three things to ask there, in both interfaces, and says under the box that Esc goes
+ * back to the drawing: a task's key that is typed into the box does no task. Beside Send, in a chat about a
+ * diagram, is the microphone (../voice): what is said is laid in this box and sent by this `send`. A paste that
+ * carries a picture, heard in the box or on a button of the chat's panel, lays the picture above the box
+ * (./PicturesAbove.tsx): it goes with the next message. The conversation above gives the row its room, so nothing
+ * of the composer moves for it wherever the conversation has that much to give. Who has the keyboard on a button
+ * of the chat's panel is writing a message: what is typed or pasted there is laid in this box and the keyboard
+ * goes with it (./wordsIntoBox.ts; the panel's root hears both). Where the panel takes the box off the page with
+ * the keyboard in it (it brings a chat back), the panel keeps the keyboard for the box that follows
+ * (./keyboardStays.ts).
+ */
+export function Composer({ diagram, tutorial = false, working, blocked }: ComposerProps) {
+  useKeyboardStays()
+  const draft = useAgent((s) => s.drafts[diagram] ?? '')
+  const tutorialChat = useAgent((s) => (tutorial ? s.chats[TUTORIAL_CHAT] : undefined))
+  const stopping = useAgent((s) => s.stopping !== null)
+  const waiting = useAgent((s) => s.pictures[diagram]?.length ?? 0)
+  const reading = useAgent((s) => s.readingPictures[diagram] ?? 0)
+  // Pictures that wait for a server that takes none any more (an older one was started behind this page): the
+  // message would be refused, so it is not sent, and neither Send nor the voice says of it that it went.
+  const notTaken = useAgent((s) => !s.takesPictures) && waiting > 0
+  // A message needs words, and nothing is sent while the door still reads a picture that is to go with it.
+  const canSend = !working && blocked === null && draft.trim().length > 0 && reading === 0 && !notTaken
+  // The line under the box says why the waiting pictures cannot go: it wears a refusal's tone then, and a press
+  // that sends nothing for it (Return, or a press where Send stands dead) says the line to a screen reader.
+  const refusing = !working && blocked === null && reading === 0 && notTaken
+  // Why they cannot go, and the way out that is the person's own at the page: taken off, the words go.
+  const refusal = `${NO_PICTURES_HERE} ${takeOffToSend(waiting)}`
+  // A paste that was refused for it says the same refusal above the box: the line under the box then leaves the
+  // why to the strip, so that one sentence does not stand twice around the box, and says the way out alone.
+  const saidAbove = useAgent((s) => s.pictureTrouble[diagram] === NO_PICTURES_HERE)
+
+  const send = () => {
+    if (canSend) void agent.send(draft)
+    else if (refusing) agent.say(refusal)
+  }
+  const stop = () => runCommand('agent.stop')
+
+  let hint = tutorial ? 'Enter sends. Esc goes back to the drawing.' : 'Enter sends. Shift+Enter makes a new line.'
+  // A chat about a tutorial is about no diagram: its agent answers in words and edits nothing.
+  if (working) hint = tutorial ? 'The agent is working. Esc stops it.' : 'The agent is working; the diagram stays yours to edit. Esc stops it.'
+  else if (blocked) hint = blocked
+  else if (reading > 0) hint = readingPictures(reading)
+  else if (refusing) hint = saidAbove ? takeOffToSend(waiting) : refusal
+  else if (waiting > 0 && draft.trim() === '') hint = sayWhatToDo(waiting)
+  // A spoken message goes where Enter goes, and is refused where Enter is, in the same words.
+  const talking = useTalking({ send, canSend, whyNot: refusing ? refusal : working || blocked || notTaken ? hint : null }, !tutorial)
+  // Why a message cannot go is said before the listening hint: a typed Return that is refused is not refused without
+  // a word. The hint gives way to those two sentences alone: while the agent works or a picture is still read, the
+  // line says that the microphone listens, also where pictures wait for a server that takes none.
+  if (talking !== null && !blocked && !refusing) hint = talking
+
+  return (
+    <div
+      className="agent__composer"
+      // Esc on a button of the foot only leaves the button, and for the box: who leaves one is writing a message,
+      // and what is typed or pasted next stays the chat's. (In the box itself Esc is the box's: it stops a working
+      // agent, else it hands the keyboard to the stage.)
+      onKeyDown={(key) => {
+        if (heardOnAButton(key.currentTarget, key.target)) leaveOnEsc(key, focusAgentChat)
+      }}
+    >
+      <PicturesAbove diagram={diagram} />
+      <TextArea
+        className="agent__box"
+        data-agent-message=""
+        rows={1}
+        maxRows={8}
+        value={draft}
+        // Heard before the text is handed on below: what the box's own undo, redo or yank put back, nobody typed.
+        onInput={(input) => {
+          if (fromTheBoxItself((input.nativeEvent as InputEvent).inputType)) agent.broughtBack(input.currentTarget.value)
+        }}
+        // The text alone: whatever else the box may hand on is no stretch that the app wrote.
+        onChange={(text) => agent.setDraft(text)}
+        onSubmit={send}
+        placeholder={tutorial ? 'Ask about this tutorial' : 'Ask the agent to build, change or explain'}
+        aria-label="Message to the agent"
+        aria-describedby="agent-composer-hint"
+        spellCheck
+        onKeyDown={(e) => {
+          // A held key repeats, and an Enter that repeats here was already down as the box took the keyboard: it
+          // pressed "Ask the agent" on a tutorial's card, a row of the list of commands or a thing to ask under
+          // the box, each of which sends nothing. So it sends nothing and makes no new line; the next Enter a
+          // person presses sends. (Shift+Enter held goes on making its lines.)
+          if (e.key === 'Enter' && e.repeat && !e.shiftKey) {
+            e.preventDefault()
+            return
+          }
+          if (e.key !== 'Escape' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return
+          // While an input method is putting a word together, Esc is its key (it takes the word back): the
+          // agent works on and the cursor stays in the box. (229 is how Safari marks the key that ends one.)
+          if (e.nativeEvent.isComposing || e.keyCode === 229) {
+            e.preventDefault()
+            e.stopPropagation()
+            return
+          }
+          // Esc stops a working agent; with nothing to stop the kit lets it leave the box for the stage.
+          if (working) {
+            e.preventDefault()
+            e.stopPropagation()
+            stop()
+          }
+        }}
+      />
+      {!tutorial && <HeardLine />}
+      {!tutorial && <FaultLine />}
+      {/*
+        A dead button takes no click: the press itself is heard here, on the row it stands in. The browser would hand
+        the keyboard to the page at such a press: it is prevented and the cursor left in the box, so that what is
+        typed next is the message's.
+      */}
+      <div
+        className="agent__composer-row"
+        onPointerDown={(e) => {
+          if (canSend || !(e.target instanceof Element) || e.target.closest('[data-agent-send]') === null) return
+          e.preventDefault()
+          send()
+          focusAgentChat()
+        }}
+      >
+        {/* Why nothing can be sent names the agent: two lines at the most, the whole of it for a resting pointer. */}
+        <p
+          id="agent-composer-hint"
+          className="agent__hint"
+          data-agent-blocked={!working && blocked ? '' : undefined}
+          data-agent-refused={refusing && !saidAbove ? '' : undefined}
+          title={!working && blocked ? blocked : undefined}
+        >
+          {hint}
+        </p>
+        {!tutorial && <MicButton />}
+        {working ? (
+          <Button
+            icon={<CircleStop />}
+            shortcut="Escape"
+            disabled={stopping}
+            onClick={() => {
+              stop()
+              // The button is about to go: the keyboard moves to the box, where the next message starts.
+              focusAgentChat()
+            }}
+          >
+            {stopping ? 'Stopping' : 'Stop'}
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            icon={<ArrowUp />}
+            shortcut="Enter"
+            data-agent-send=""
+            disabled={!canSend}
+            onClick={() => {
+              send()
+              // The click took the cursor out of the box; the next message starts there.
+              focusAgentChat()
+            }}
+          >
+            Send
+          </Button>
+        )}
+      </div>
+      {!working && (tutorial ? <TutorialAsks chat={tutorialChat} /> : <ViewSuggestions />)}
+    </div>
+  )
+}

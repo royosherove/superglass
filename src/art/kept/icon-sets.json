@@ -1,0 +1,42 @@
+[
+  {
+    "id": "tiles",
+    "name": "Icon tiles",
+    "description": "Coloured tiles with a bold symbol, in the manner of cloud architecture icons."
+  },
+  {
+    "id": "notation",
+    "name": "Notation",
+    "description": "The outline says who or what, the colour which side of the factory, a white sign which one."
+  },
+  {
+    "id": "schematic",
+    "name": "Schematic",
+    "description": "Outlined frames and line symbols in one pen weight; the pen's colour says who does the work."
+  },
+  {
+    "id": "slate",
+    "name": "Slate",
+    "description": "Slate tiles. Corners: thing, activity, rule. Band colour: whose work; its cut: piece, queue, store."
+  },
+  {
+    "id": "pictograms",
+    "name": "Pictograms",
+    "description": "Every concept is its own bold little picture."
+  },
+  {
+    "id": "factory-floor",
+    "name": "Factory floor",
+    "description": "The concepts as equipment on a factory floor: robots, operators, machines and stations."
+  },
+  {
+    "id": "silhouettes",
+    "name": "Silhouettes",
+    "description": "Each family has an outline of its own; the name sits on the shape."
+  },
+  {
+    "id": "classic",
+    "name": "Classic shapes",
+    "description": "Plain boxes, diamonds, clouds and cylinders."
+  }
+]

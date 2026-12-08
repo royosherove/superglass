@@ -1,0 +1,12 @@
+{
+  "name": "Text message",
+  "label": "SMS",
+  "hint": "People reach agents by text message",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#2fc55e" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "words": "phone",
+  "order": 400
+}

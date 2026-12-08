@@ -1,0 +1,89 @@
+import { useFrame } from '@react-three/fiber'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import type { Rect2 } from '../../../model/geometry'
+import type { Color, ID } from '../../../model/types'
+import { useUI } from '../../../store/uiStore'
+import { presenceOpacity } from '../../layerDive'
+import { stageView } from '../viewState'
+import { gridShader, gridUniforms } from './gridMaterial'
+import { noRaycast } from './noRaycast'
+import { gridColors } from './palette'
+
+/** How far under its layer's plane the grid lies, in world units: above the sheet, below everything else. */
+const GRID_DROP = 0.3
+/** Sheets and grid draw before the rest of the scene's see-through things, in a fixed order, so nothing flickers. */
+export const GRID_RENDER_ORDER = -5
+
+export interface GridPlaneProps {
+  /** The active layer: the one the grid belongs to. */
+  layerId: ID
+  /** The sheet rectangle: the grid's extent in the 3D view. */
+  rect: Rect2
+  /** Grid step in world units. */
+  step: number
+  background: Color
+  /** Height of the active layer: where the grid lies in the 3D view. */
+  elevation: number
+  /** Height of the lowest visible layer: in the 2D view the grid lies under everything, like a whiteboard. */
+  floor: number
+  /**
+   * Whether the active layer has a sheet in the 3D view: the layer is visible and "Show sheets" is on. The grid
+   * lies on that sheet, so where no sheet is drawn there is no grid either; the flat view's whiteboard has no
+   * sheet and asks for none.
+   */
+  hasSheet: boolean
+}
+
+/**
+ * The active layer's grid: confined to the layer's sheet in the 3D view, endless in the 2D view, and something in
+ * between while the view is switching. It fades to a ghost with its layer when the camera dives through it.
+ */
+export function GridPlane({ layerId, rect, step, background, elevation, floor, hasSheet }: GridPlaneProps) {
+  const mesh = useRef<THREE.Mesh>(null)
+  const material = useRef<THREE.ShaderMaterial>(null)
+  const shader = useMemo(() => gridShader(), [])
+
+  useLayoutEffect(() => {
+    if (!material.current) return
+    const colors = gridColors(background)
+    const u = gridUniforms(material.current)
+    u.uColor.value.set(colors.ink)
+    u.uMinor.value = colors.minor
+    u.uMajor.value = colors.major
+    u.uStep.value = Math.max(step, 1)
+    u.uRect.value.set(rect.minX, rect.minZ, rect.maxX, rect.maxZ)
+  }, [background, step, rect])
+
+  useFrame(() => {
+    const plane = mesh.current
+    if (!plane || !material.current) return
+    const flat = stageView.flat
+    // Read straight from the store: a capture may render before React has re-rendered for `exporting`.
+    const opacity = useUI.getState().exporting ? 0 : (hasSheet ? 1 : flat) * presenceOpacity(layerId)
+    plane.visible = opacity > 0.003
+    if (!plane.visible) return
+    const u = gridUniforms(material.current)
+    u.uOpacity.value = opacity
+    u.uConfine.value = 1 - flat
+
+    let { minX, maxX, minZ, maxZ } = rect
+    if (flat > 0) {
+      // Cover whatever the straight-down view can see, with room to spare for the frame the camera is ahead by.
+      const reach = (0.75 * Math.hypot(stageView.width, stageView.height)) / Math.max(stageView.scale, 1e-6)
+      minX = Math.min(minX, stageView.targetX - reach)
+      maxX = Math.max(maxX, stageView.targetX + reach)
+      minZ = Math.min(minZ, stageView.targetZ - reach)
+      maxZ = Math.max(maxZ, stageView.targetZ + reach)
+    }
+    plane.position.set((minX + maxX) / 2, elevation + (floor - elevation) * flat - GRID_DROP, (minZ + maxZ) / 2)
+    plane.scale.set(maxX - minX, maxZ - minZ, 1)
+  })
+
+  return (
+    <mesh ref={mesh} rotation-x={-Math.PI / 2} raycast={noRaycast} renderOrder={GRID_RENDER_ORDER}>
+      <planeGeometry />
+      <shaderMaterial ref={material} args={[shader]} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+    </mesh>
+  )
+}

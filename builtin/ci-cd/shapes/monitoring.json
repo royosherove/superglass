@@ -1,0 +1,10 @@
+{
+  "name": "Monitoring",
+  "hint": "Metrics, logs and alarms watching what runs",
+  "group": "CI/CD",
+  "kind": "box",
+  "style": { "fill": "#dfe5ee" },
+  "size": { "height": 36 },
+  "words": "observability dashboards alerts",
+  "order": 1610
+}

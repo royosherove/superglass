@@ -1,0 +1,12 @@
+{
+  "name": "Local computer",
+  "hint": "A person's own machine that an agent may use. It works only while it is on",
+  "group": "Environments",
+  "kind": "box",
+  "glyph": "laptop",
+  "style": { "fill": "#5b6478" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "laptop desktop",
+  "run": { "workers": 1, "hours": "office" },
+  "order": 1820
+}

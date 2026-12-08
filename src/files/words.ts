@@ -1,0 +1,189 @@
+/** Every sentence said of a file a diagram uses, in one place: the page, the server and the command line read them here. */
+
+import { show } from '../api/fields'
+import { firstFewSaid, nameOnOneLine } from '../drop/words'
+import { NAME } from '../name.mjs'
+import type { FileType } from './kinds'
+import { FILE_LIMITS } from './limits'
+
+const KB = 1024
+const MB = KB * KB
+const GB = MB * KB
+
+/** A number with one decimal place, and none where it is whole. */
+const short = (value: number): string => String(Math.round(value * 10) / 10)
+
+/** A size as a person says it: "41.2 MB", "48 kB", "2 GB". */
+export function sizeWords(bytes: number): string {
+  if (bytes >= GB) return `${short(bytes / GB)} GB`
+  if (bytes >= MB) return `${short(bytes / MB)} MB`
+  if (bytes >= KB) return `${Math.round(bytes / KB)} kB`
+  return bytes === 1 ? '1 byte' : `${bytes} bytes`
+}
+
+/**
+ * The size of a file that is over a bound, as its sentence says it before that bound: "larger than" the bound
+ * where the size's own words are the bound's (a file a few bytes over 2 MB is "2 MB" too), and where the size
+ * was never said.
+ */
+function overWords(bytes: number | null, bound: number): string {
+  const most = sizeWords(bound)
+  const size = bytes === null ? most : sizeWords(bytes)
+  return size === most ? `larger than ${most}` : size
+}
+
+/** Where the line that starts the server is typed: in any other folder npx asks its registry for a package of that name, which is not this app. */
+export const IN_THE_ARCH3D_FOLDER = `in the folder where ${NAME.display} is installed`
+const START_THE_SERVER = `${NAME.npx} start, ${IN_THE_ARCH3D_FOLDER}`
+
+/** The option of megabytes of the commands that start the server, and the variable that sets the store's bound where no option does. */
+const STORE_OPTION = '--max-files'
+const STORE_VARIABLE = 'ARCH3D_MAX_FILES'
+
+/**
+ * Where a full store gets more room, said to whoever runs the server and as no order to the reader: an agent of
+ * the app's chat reads the server's answer too, and that server started it. The server's own answer to every
+ * client names its option; the command line also stores with no server, where the variable alone sets the bound.
+ */
+const MORE_ROOM = {
+  page: `Whoever runs the server can start it with more room: ${STORE_OPTION} <MB>.`,
+  commandLine: `More room: ${STORE_VARIABLE} or the server's ${STORE_OPTION}, in MB.`,
+} as const
+
+/** Why a full table takes no file more: the clause that each of its sentences begins with. */
+const TABLE_FULL = `This drawing already holds ${FILE_LIMITS.entries.toLocaleString('en-US')} files, the most one drawing can hold`
+
+/** Why a drawing takes no bytes more inside itself: the clause that each of its sentences begins with. */
+const INSIDE_MOST = `A drawing keeps at most ${sizeWords(FILE_LIMITS.insideAll)} of files inside itself`
+
+/** The way on where the server would take the file. */
+const START_FOR_MORE = `Start the server to add more: ${START_THE_SERVER}`
+
+/** The files of one drop past the first that were said by their names, as a sentence counts them: "1 more file was", "4 more files were". */
+const moreWere = (count: number): string => (count === 1 ? '1 more file was' : `${count.toLocaleString('en-US')} more files were`)
+
+/** What a paste says of the `count` files that did not come along, after why: the shapes came, those files did not. */
+const pastedWithout = (why: string, count: number): string =>
+  `${why}, so ${count === 1 ? '1 file' : `${count} files`} of what was pasted did not come along. Paste into another drawing to keep ${count === 1 ? 'it' : 'them'}.`
+
+/**
+ * A file's name in a sentence that has its own quotation marks, or none: on one line and without the marks that
+ * turn the direction of the text after them; "file", as the table names a file that has no name, where nothing
+ * of it is left.
+ */
+const plain = (name: string): string => nameOnOneLine(name) || 'file'
+
+/** That name between straight quotation marks that no mark of its own closes: a straight mark in it is said as the single one. */
+const inStraightMarks = (name: string): string => `"${plain(name).replaceAll('"', "'")}"`
+
+/** What a file that is no picture is called on the picture shape that names it; any other is a "file". */
+const KIND: Partial<Record<FileType, string>> = {
+  'application/pdf': 'PDF',
+  'application/zip': 'zip',
+  'text/plain': 'text',
+  'model/gltf-binary': '3D model',
+}
+
+/** What a file that is no picture is called: "PDF", "text"; any other is a "file". */
+export const kindOf = (type: FileType): string => KIND[type] ?? 'file'
+
+export const fileWords = {
+  /** On a picture shape whose file's bytes are not in this workspace's store, nor inside the document. */
+  notHere: 'File not here',
+
+  /** On a picture shape while its picture is on its way from the store. */
+  loading: 'Loading picture…',
+
+  /** On a picture shape that names a file that is no picture: "spec.pdf (PDF)". */
+  shownAsFile: (name: string, type: FileType): string => `${plain(name)} (${kindOf(type)})`,
+
+  /** `bytes` is null where the size was never said and the file was cut off at the bound. */
+  tooLarge: (name: string, bytes: number | null): string =>
+    `${show(name)} is ${overWords(bytes, FILE_LIMITS.file)}. ${NAME.display} takes files up to ${sizeWords(FILE_LIMITS.file)}.`,
+
+  tooLargeInside: (name: string, bytes: number): string =>
+    `${show(name)} is ${overWords(bytes, FILE_LIMITS.inside)}. Without the ${NAME.display} server a drawing keeps files up to ${sizeWords(FILE_LIMITS.inside)} inside itself. Start the server to add larger ones: ${START_THE_SERVER}`,
+
+  /** A file whose bytes would be more than a drawing keeps inside itself, by its name, at a door where the server would take it: a drop, a chosen file, an operation's card. */
+  insideFullNamed: (name: string): string => `${INSIDE_MOST}, so ${show(name)} was not added. ${START_FOR_MORE}`,
+
+  /** Of one drop's files past the first that were refused so by their names: how many more were not added. */
+  insideFullMore: (count: number): string => `${INSIDE_MOST}, so ${moreWere(count)} not added. ${START_FOR_MORE}`,
+
+  /** The same of a file that comes with its bytes inside whatever the server: a shape of one's own that holds its file. */
+  insideFullKept: (name: string): string => `${INSIDE_MOST}, so ${show(name)} was not added. Add it to another drawing.`,
+
+  /**
+   * A drawing's table takes no entry more, so the file of this name was not added: the file of an operation's
+   * card, of a shape of one's own, and a dropped file by the name under which it was let go; a drop of several
+   * says it of each file that was not added. A full table lets go of the entries that nothing of the drawing
+   * names (src/files/refs.ts `withRoom`); this is said where every entry is named, so the way on is another
+   * drawing.
+   */
+  tableFullNamed: (name: string): string => `${TABLE_FULL}, so ${show(name)} was not added. Add it to another drawing.`,
+
+  /** Of one drop's files past the first that the full table refused by their names: how many more were not added. */
+  tableFullMore: (count: number): string => `${TABLE_FULL}, so ${moreWere(count)} not added. Add ${count === 1 ? 'it' : 'them'} to another drawing.`,
+
+  /** A paste whose shapes name `count` files that the full table could not take. */
+  pastedWithoutFiles: (count: number): string => pastedWithout(TABLE_FULL, count),
+
+  /** A paste whose shapes name `count` files whose bytes, inside their entries, would be more than the drawing keeps inside itself. */
+  pastedPastInside: (count: number): string => pastedWithout(INSIDE_MOST, count),
+
+  /** In the answer of an operation whose card took the room of `count` files that nothing of the drawing names: their count, and nothing else of them. */
+  madeRoom: (count: number): string =>
+    `To make room for this file, ${count === 1 ? '1 file' : `${count.toLocaleString('en-US')} files`} that no shape names any more left the drawing's files. Undo brings ${count === 1 ? 'it' : 'them'} back.`,
+
+  storeFull: (limit: number, where: keyof typeof MORE_ROOM): string => `This workspace's files are full (${sizeWords(limit)}). ${MORE_ROOM[where]}`,
+
+  /**
+   * What an export says of the pictures it could not find: the first few by their names, and how many more.
+   * `withSmall` is how many of them have a small picture, which then stands in; one that has none is drawn
+   * without a picture.
+   */
+  notHereUsed: (names: readonly string[], withSmall: number): string => {
+    const quoted = firstFewSaid(names, inStraightMarks)
+    const one = names.length === 1
+    const said = one ? `1 file is not here: ${quoted}.` : `${names.length.toLocaleString('en-US')} files are not here: ${quoted}.`
+    if (withSmall === names.length) return `${said} ${one ? 'Its small picture was used' : 'Their small pictures were used'}.`
+    if (withSmall === 0) return `${said} ${one ? 'Its shape is' : 'Their shapes are'} drawn without a picture.`
+    return `${said} Their small pictures were used where they have one.`
+  },
+
+  pictureTooWide: (name: string, pixels: number, side: 'wide' | 'tall'): string =>
+    `${show(name)} is ${pixels} px ${side}. A picture is at most ${FILE_LIMITS.pictureSide} px on a side.`,
+
+  pictureTooLarge: (name: string, bytes: number): string => `${show(name)} is ${overWords(bytes, FILE_LIMITS.pictureBytes)}. A picture is at most ${sizeWords(FILE_LIMITS.pictureBytes)}.`,
+
+  tooMany: 'Too many files at once. Wait a moment and send it again.',
+
+  /** Of one drop's files that the server did not take at its bound of uploads a minute: how many, and when to add them again. */
+  tooManyOf: (count: number): string =>
+    `${count === 1 ? '1 file was' : `${count.toLocaleString('en-US')} files were`} not added: the ${NAME.display} server takes only so many in a minute. Add ${count === 1 ? 'it' : 'them'} again in a minute.`,
+
+  notSent: (name: string): string => `${inStraightMarks(name)} was not added: the ${NAME.display} server did not take it. Try again.`,
+
+  noSuchFile: (hash: string): string => `This workspace has no file ${hash.slice(0, 8)}….`,
+
+  notAHash: 'A file is named by its hash: 64 characters, each a digit or a letter from a to f.',
+
+  /** What an operation is told of a `file` it sent, where the file cannot be the shape's. */
+  sentForPicture: '"file" is shown by a picture shape: give "kind": "image" with it.',
+
+  sentTwice: '"file" and "image" are two pictures for one shape: send one of them.',
+
+  sentNoSuchEntry: (id: string, ids: readonly string[]): string =>
+    `"file" names ${show(id)}, which is not among this document's files${ids.length > 0 ? ` (${ids.join(', ')})` : ' (it has none)'}. Send the card an upload answered instead: { "hash", "bytes", "type", "name" }.`,
+
+  sentNoCard: '"file" must be an id of this document\'s files, or the card an upload answered: { "hash" (64 hex characters), "bytes", "type", "name" }.',
+
+  /** What a document's reader says of a shape whose `file` names no entry of the table. */
+  noSuchEntry: (id: string): string => `"file" names ${JSON.stringify(id)}, which is not in the document's files; ignored.`,
+
+  wrongKindForFile: '"file" is for picture shapes and for artwork shapes that stand as a model, and this is neither; ignored.',
+
+  noPicture: (id: string): string => `"file" names ${JSON.stringify(id)}, which is no picture (PNG, JPEG, GIF or WebP); ignored.`,
+
+  noModel: (id: string): string => `"file" names ${JSON.stringify(id)}, which is no 3D model, and an artwork shape stands only as one; ignored.`,
+} as const

@@ -1,0 +1,9 @@
+{
+  "name": "Kiro CLI",
+  "hint": "Kiro agents in the terminal",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#6a2fd6" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "order": 740
+}

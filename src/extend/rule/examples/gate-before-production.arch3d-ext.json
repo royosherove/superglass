@@ -1,0 +1,16 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-gate-before-prod",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Gate before production",
+  "about": "An agent should not write to production with no gate before it.",
+  "content": {
+    "level": "warning",
+    "shapes": { "does": "agent", "not": { "family": "Agent processes" } },
+    "reaches": { "concept": ["production", "deploy", "release"] },
+    "without": { "concept": "approval-gate" },
+    "say": "{name} can write to {to} with no gate before it."
+  }
+}

@@ -1,0 +1,121 @@
+import { create } from 'zustand'
+import type { RoutedEdge } from '../../geometry/routeTypes'
+import type { EdgeItem, ID, Vec2, Vec3 } from '../../model/types'
+import type { DotSide } from './dots'
+import type { GuideLine } from './snapping'
+
+/**
+ * What the interaction controller wants drawn right now. The controller writes it; the in-scene visuals
+ * (InteractionLayer) and the HTML overlay (InteractionOverlay) read it. Kept apart from `useUI` because nothing
+ * outside this module needs it and it changes on every pointer move during a gesture.
+ */
+
+/** The marquee rectangle in pixels relative to the stage element. */
+export interface MarqueeBox {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+/** The line shown while a connection is being drawn. */
+export interface ConnectionPreview {
+  sourceId: ID
+  /** The shape the connection will land on if released now. */
+  targetId: ID | null
+  /** True when it would attach at the very point `to` on that shape's edge, rather than automatically. */
+  onEdge?: boolean
+  from: Vec3
+  to: Vec3
+}
+
+/** A connector that is not in the document, as it is drawn: the one a pull out of a dot would make. */
+export interface PulledConnector {
+  edge: EdgeItem
+  route: RoutedEdge
+}
+
+export interface InteractionVisuals {
+  marquee: MarqueeBox | null
+  guides: readonly GuideLine[]
+  /** World Y of the plane the guides are drawn on. */
+  guidesY: number
+  /** Where the armed shape would be dropped on the active layer, or null when the pointer is off the stage. */
+  ghost: Vec2 | null
+  connection: ConnectionPreview | null
+  /**
+   * While a connector is pulled out of a dot: the connector it would be if it were let go now, routed as it
+   * will be, which is drawn in place of the plain line of `connection`. Null with the Connect tool, and where no
+   * route leads to the pointer (gestures/pulled.ts).
+   */
+  pulled: PulledConnector | null
+  /** The shape whose connection dots are shown because the pointer is on it or still close to it. */
+  dotHostId: ID | null
+  /** The connection dot under the pointer. */
+  hotDot: { nodeId: ID; side: DotSide } | null
+  /**
+   * While a connector's end is carried (a moved end, a new connector pulled out of a dot): the shape whose four
+   * dots are up for it, and the dot whose point the end stands on, which is drawn larger. Written by
+   * `landCarried` (carry.ts) alone; null while nothing is carried, and while the end has found no shape.
+   */
+  carriedTo: { nodeId: ID; dot: DotSide | null } | null
+  /** The end of an unselected connector that a press would take hold of: the pointer is on its last few pixels. */
+  hotEnd: { edgeId: ID; end: 'source' | 'target' } | null
+  /**
+   * The cursor that says what a pull on the hovered connector's line would do where the pointer is: the two-way
+   * arrow square to a leg that would slide, `move` where a bend point would be made. Null off a connector and
+   * where nothing can be pulled.
+   */
+  pullCursor: string | null
+  /** True while a pointer is held down on the stage (the Hand tool shows a closed hand). */
+  stagePressed: boolean
+  /**
+   * True while the pointer is on a piece of work of a run, as far as whoever draws the work has said
+   * (`setWorkProbe`): the work is what is pointed at. No connection dot is taken hold of there, a connector
+   * counts only where it is drawn, and the stage cursor says the work takes a click.
+   */
+  onWork: boolean
+  /**
+   * True while the pointer is on the line of an arrow that reaches an open diagram from outside, as far as
+   * whoever draws those arrows has said (`setOnRimArrow`): the arrow is what is pointed at, and a press there
+   * takes it. No connection dot is offered or taken hold of there.
+   */
+  onRimArrow: boolean
+}
+
+/**
+ * True while the connection dots step aside: what the pointer is on stands where a dot does and takes the press
+ * there itself (a piece of work of a run, an arrow that reaches an open diagram from outside).
+ */
+export function dotsStepAside(visuals: Pick<InteractionVisuals, 'onWork' | 'onRimArrow'>): boolean {
+  return visuals.onWork || visuals.onRimArrow
+}
+
+const NO_GUIDES: readonly GuideLine[] = []
+
+export const useVisuals = create<InteractionVisuals>()(() => ({
+  marquee: null,
+  guides: NO_GUIDES,
+  guidesY: 0,
+  ghost: null,
+  connection: null,
+  pulled: null,
+  dotHostId: null,
+  hotDot: null,
+  carriedTo: null,
+  hotEnd: null,
+  pullCursor: null,
+  stagePressed: false,
+  onWork: false,
+  onRimArrow: false,
+}))
+
+export function showGuides(guides: readonly GuideLine[], y: number): void {
+  const current = useVisuals.getState()
+  if (guides.length === 0 && current.guides.length === 0) return
+  useVisuals.setState({ guides: guides.length === 0 ? NO_GUIDES : guides, guidesY: y })
+}
+
+export function clearGuides(): void {
+  if (useVisuals.getState().guides.length > 0) useVisuals.setState({ guides: NO_GUIDES })
+}

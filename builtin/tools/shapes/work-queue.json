@@ -1,0 +1,10 @@
+{
+  "name": "Work queue",
+  "hint": "Tickets or tasks waiting for an agent",
+  "group": "Tools",
+  "kind": "pipe",
+  "style": { "fill": "#ff9a3d" },
+  "words": "backlog jobs issues",
+  "run": { "role": "wait", "takes": 0, "varies": 0 },
+  "order": 1900
+}

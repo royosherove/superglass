@@ -1,0 +1,11 @@
+{
+  "name": "Inbox",
+  "hint": "Everything waiting for a person: approvals, questions, finished work",
+  "group": "Channels",
+  "kind": "pipe",
+  "glyph": "inbox",
+  "style": { "fill": "#ffb627" },
+  "words": "notifications pending todo",
+  "run": { "role": "wait", "takes": 0, "varies": 0, "call": "approval" },
+  "order": 440
+}

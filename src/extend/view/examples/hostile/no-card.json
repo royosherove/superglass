@@ -1,0 +1,24 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-no-card",
+  "kind": "view",
+  "contract": 1,
+  "name": "No card",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "icon": "coins",
+    "dock": {
+      "blocks": [
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "cost"
+          ]
+        }
+      ]
+    }
+  }
+}

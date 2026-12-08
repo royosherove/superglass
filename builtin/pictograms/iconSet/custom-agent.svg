@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 78 106" data-height="18">
+  <path d="M11 105A10 10 0 0 1 1 95L1 25A10 10 0 0 1 11 15L27 15 27 6A5 5 0 0 1 32 1L46 1A5 5 0 0 1 51 6L51 15 67 15A10 10 0 0 1 77 25L77 95A10 10 0 0 1 67 105L11 105ZM35.5 13A3.5 3.5 0 0 1 32 9.5 3.5 3.5 0 0 1 35.5 6L42.5 6A3.5 3.5 0 0 1 46 9.5 3.5 3.5 0 0 1 42.5 13L35.5 13Z" fill="#25c2dd" stroke="#157180" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="0"/>
+  <path d="M28 69A9 9 0 0 1 19 60L19 50A9 9 0 0 1 28 41L50 41A9 9 0 0 1 59 50L59 60A9 9 0 0 1 50 69L28 69ZM34.2 55A4.2 4.2 0 0 1 30 59.2 4.2 4.2 0 0 1 25.8 55 4.2 4.2 0 0 1 30 50.8 4.2 4.2 0 0 1 34.2 55ZM52.2 55A4.2 4.2 0 0 1 48 59.2 4.2 4.2 0 0 1 43.8 55 4.2 4.2 0 0 1 48 50.8 4.2 4.2 0 0 1 52.2 55Z" fill="#0b3c47" fill-rule="evenodd" data-role="accent" data-raise="1"/>
+  <line x1="39" y1="35" x2="39" y2="40" fill="none" stroke="#0b3c47" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <path d="M42.7 31A3.7 3.7 0 1 1 35.3 31 3.7 3.7 0 1 1 42.7 31ZM40.3 31A1.3 1.3 0 1 1 37.7 31 1.3 1.3 0 1 1 40.3 31ZM38.99 31L39.01 31" fill="none" stroke="#0b3c47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="23" y1="87" x2="55" y2="87" fill="none" stroke="#0b3c47" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+</svg>

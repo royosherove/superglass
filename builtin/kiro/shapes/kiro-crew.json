@@ -1,0 +1,9 @@
+{
+  "name": "Kiro Crew",
+  "hint": "A standing team of Kiro agents that watches for work and acts on it",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#7c3aed" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 770
+}

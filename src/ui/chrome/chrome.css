@@ -1,0 +1,1045 @@
+/*
+ * The frame of the app: top bar, floating view controls, breadcrumb, status bar, toasts.
+ * Controls come from the UI kit (k-*); this file only lays them out and styles the few things that are
+ * particular to the chrome (the app mark, the document title, the 2D / 3D switch, hints, toasts).
+ *
+ * Where a rule here adjusts a kit control it is written to outrank the kit's own rule (an element name or a
+ * second class in the selector), so nothing depends on which stylesheet happens to load first.
+ */
+
+/* ----------------------------------------------------------------- top bar */
+
+.chrome-top {
+  /*
+   * The bar adapts to its own width (the @container rules below), not to the window's, and by its own letters:
+   * each step is the bar's width in px at the usual text size over the usual letter of 13 px, in em of the bar,
+   * as ONE number of six digits rounded up (104.616em is 1360 px): the build works a sum such as
+   * calc(1360em / 13) out to six digits, rounded to the nearest, and that came out a hair under its px.
+   * So with a larger interface text the bar gives way as a narrower bar does, and the diagram's name stays.
+   */
+  container: chrome-top / inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 100%;
+  /* Equal on both sides, so the name is centred on the window; 12px also puts the mark on the rail's axis. */
+  padding: 0 var(--sp-3);
+}
+
+/*
+ * Both sides take an equal share of the spare width, which holds the name in the middle of the window, and
+ * neither is ever squeezed below its content: when room runs out the bar gives up its own words (the steps
+ * further down), and only after that does the name give way.
+ */
+.chrome-top__side {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: max-content;
+}
+
+.chrome-top__side--left {
+  gap: var(--sp-1);
+}
+
+.chrome-top__side--right {
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.chrome-top__centre {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: center;
+  min-width: 0;
+}
+
+/*
+ * THE ROOM THE BAR LEAVES FREE, at the end of its left side: what the left side has to spare between the menus
+ * and the name, wherever the right side is the wider of the two. The cell adds nothing to the bar's sums
+ * (the steps further down are what they were): its width is said by the room and never by what stands in it,
+ * and it takes back the gap it would add after the menus. So nothing of the bar moves for it, at any width.
+ * What stands in it is the first thing of the bar to give way: ./freeRoom.ts marks the room with the form of
+ * it that the room holds, and its last form may stand in the gap before the name (--sp-3, the bar's own gap).
+ */
+.chrome-top__free {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: calc(-1 * var(--sp-1));
+  contain: inline-size;
+}
+
+.chrome-top__room {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+}
+
+.chrome-top .chrome-top__rule {
+  align-self: center;
+  height: 18px;
+}
+
+/* App mark */
+
+.chrome-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+}
+
+.chrome-mark__sheet {
+  fill: var(--bg-hover);
+  stroke: var(--text-muted);
+}
+
+.chrome-mark__top {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.chrome-mark__edge {
+  stroke: var(--text-muted);
+}
+
+.chrome-mark__edge--far {
+  stroke: var(--text-faint);
+}
+
+/* Menus: the full bar, or one folded menu when the top bar is narrow */
+
+.chrome-menu-area {
+  display: flex;
+  align-items: center;
+}
+
+.chrome-menus-folded {
+  display: none;
+}
+
+/* Diagram name */
+
+.chrome-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+button.chrome-title__name,
+.chrome-title__field {
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/*
+ * A long name ends in an ellipsis (the kit button sees to that) instead of pushing the bar apart. It never
+ * gives way altogether: however little room is left, a few letters stay to read and to press.
+ */
+button.chrome-title__name {
+  min-width: 72px;
+  max-width: 100%;
+  cursor: text;
+}
+
+/*
+ * Where the diagram is kept, beside its name: a quiet line of text with a picture of the place in front. Only
+ * a state that would lose work takes a colour, and it keeps it for as long as that is true.
+ */
+button.chrome-keeping {
+  /* When the two do not fit, these words give way before the name does. */
+  flex: 0 100000 auto;
+  min-width: var(--control-h-sm);
+  margin-left: var(--sp-1);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/*
+ * Whole or not at all: the title is marked while the words do not fit beside the name (wholeWords.ts asks the
+ * browser, since only it knows how wide a name is), and then the picture stands alone. Never a stub such as
+ * "Ke…". The words are in the tooltip and the accessible name. A warning comes to this much later (below), and
+ * its picture keeps the warning colour.
+ */
+.chrome-title[data-compact] button.chrome-keeping {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.chrome-title[data-compact] button.chrome-keeping > :not([aria-hidden='true']) {
+  display: none;
+}
+
+/* For the moment of measuring: the words at their full width, to learn how wide that is. */
+.chrome-title[data-measuring] button.chrome-keeping {
+  flex-shrink: 0;
+}
+
+/*
+ * And the name at its own: whether it is whole says whether the bar is short of room while a warning shows,
+ * whose words do not give way. (The class is doubled to outrank the rule that lets the name shrink then.)
+ */
+.chrome-title.chrome-title[data-measuring] button.chrome-title__name {
+  flex-shrink: 0;
+  max-width: none;
+}
+
+/* The full name in the tooltip of a name that is cut short: on a line of its own, and it wraps wherever it must. */
+.chrome-tip__lead {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+/*
+ * A warning is the one thing here that outranks the name: its words stay whole while the name is cut short.
+ * Only when the name is down to its last few letters does the warning give way too, so that it never runs
+ * under the 2D / 3D switch beside it: it may shrink, wholeWords.ts sees that its words no longer get their
+ * full width, and from there it is its picture (the rule for `data-compact` above), not a stub.
+ */
+button.chrome-keeping[data-tone='risk'] {
+  flex-shrink: 1;
+}
+
+.chrome-title:has(.chrome-keeping[data-tone='risk']) :is(.chrome-title__name, .chrome-title__field) {
+  flex-shrink: 100000;
+}
+
+button.chrome-keeping:enabled:hover {
+  color: var(--text);
+}
+
+button.chrome-keeping[data-tone='risk'],
+button.chrome-keeping[data-tone='risk']:enabled:hover {
+  color: var(--danger);
+}
+
+/* The agent button while the chat is open: lit the way an active tool is. */
+button.chrome-agent[aria-pressed='true'],
+button.chrome-agent[aria-pressed='true']:enabled:hover {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/*
+ * A name being edited where it stands (NameField: the diagram's name here, the open diagram's name in the
+ * breadcrumb). The ::after holds a hidden copy of the text in the same cell as the field, and it alone sizes
+ * the cell: the field is exactly as wide as what has been typed (plus the same side padding as the name
+ * button, so the text does not jump when editing starts). The type comes from whoever places the field.
+ */
+.chrome-namefield {
+  display: inline-grid;
+  align-items: center;
+  min-width: 96px;
+  max-width: 100%;
+}
+
+.chrome-namefield::after {
+  content: attr(data-value);
+  grid-area: 1 / 1;
+  height: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  white-space: pre;
+  visibility: hidden;
+}
+
+/* Zero width with a 100% minimum: the field fills the cell without its own preferred width stretching it. */
+.chrome-namefield .chrome-namefield__input {
+  grid-area: 1 / 1;
+  width: 0;
+  min-width: 100%;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* Browsers reset letter-spacing on inputs; the hidden copy has it, so the field must too or the two drift. */
+.chrome-namefield__input input {
+  letter-spacing: inherit;
+}
+
+/*
+ * 2D / 3D switch: the kit's segmented control, turned up. It is the signature control of the app, so the side
+ * you are on is a solid block rather than a tint, and the type is the condensed signage face.
+ * (Selectors go through the ARIA roles the kit renders, not its class names. The hover variant is spelled out
+ * so the solid block survives the kit's own hover rule.)
+ */
+.chrome-mode [role='radio'] {
+  min-width: 58px;
+  padding: 0 11px;
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.chrome-mode [role='radio'][aria-checked='true'],
+.chrome-mode [role='radio'][aria-checked='true']:enabled:hover {
+  background: var(--text);
+  color: var(--bg-panel);
+}
+
+/* With forced colours the side you are on takes the system's own "chosen" pair, like every other control. */
+@media (forced-colors: active) {
+  .chrome-mode [role='radio'][aria-checked='true'],
+  .chrome-mode [role='radio'][aria-checked='true']:enabled:hover {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/*
+ * Two wordings in one cell: the box is as wide as the longer, and only the current one shows. The shorter one
+ * keeps to the start of the cell, so it stays the same distance from the icon before it.
+ */
+.chrome-swap {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.chrome-swap > * {
+  grid-area: 1 / 1;
+}
+
+.chrome-swap > :not([data-current]) {
+  visibility: hidden;
+}
+
+/* Data flow button: takes the flow colour while packets are moving */
+
+.chrome-flow.is-playing {
+  border-color: color-mix(in srgb, var(--flow) 70%, transparent);
+}
+
+/* Only the icon is tinted: on the light theme the flow colour is too pale to carry the word. */
+.chrome-flow.is-playing > [aria-hidden='true'] {
+  color: var(--flow);
+}
+
+/* A little narrower than roomy: the buttons on the right close up, so the name and where it is kept still fit whole. */
+@container chrome-top (max-width: 104.616em) {
+  .chrome-top__side--right {
+    gap: 6px;
+  }
+}
+
+/*
+ * Narrower: the bar gives up its own words before the diagram's name is cut. Each step is set where a name of
+ * about thirty letters (200px) would otherwise start to give way; a longer name is cut a little sooner.
+ *
+ * The sums, in px of the bar's own width (the window's, less the bar's padding of 24): the mark and the nine
+ * menus take 456 in Basic and 472 in AI factory, where "Factory" stands for "Flow" (60 folded); the two
+ * switches and the actions 629, which is 510 with the interface switch down to its icons, and 361 with the
+ * actions down to theirs as well; the gaps beside the name 24; the name and where it is kept get the rest.
+ * Where it is kept is 28 as a picture and up to 190 in words, and a warning, which keeps its words, 157 to 210.
+ *
+ * What the right of the bar gives up, it gives up at the same widths in both interfaces, so that going from
+ * one to the other moves nothing there: the switch that was pressed stays under the pointer. Those steps are
+ * set for AI factory, the wider. The menus are on the left, where nothing is under the pointer when the
+ * interface changes, so each interface folds them where its own bar runs out: Basic 16px later.
+ *
+ * First to go are the two words of the interface switch: it keeps its icons, and the words stay its buttons'
+ * names. In a bar of 1400 or less it has none (that rule is with the switch, in the factory shell's stylesheet,
+ * ui/factory/factory.css). In a wider one it has them for as long as the name and where the diagram is kept
+ * fit whole beside them, which only the browser can say (wholeWords.ts marks the bar while they do not): the
+ * switch's words never cost the diagram a word of its own. A warning's words and a long name are counted
+ * like any others, so the switch gives way to them too.
+ */
+.chrome-top[data-crowded] .factory-interface [role='radio'] > span:not([aria-hidden='true']) {
+  /* Out of sight and not out of the page (the way the factory shell's own rule does it): each button keeps its name. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* And as narrow as it is whenever it is down to its icons: the kit's icon-only option. */
+.chrome-top[data-crowded] .factory-interface [role='radio'] {
+  min-width: 28px;
+  padding: 0 5px;
+}
+
+/*
+ * The question is asked the same in both interfaces. Basic's menus are narrower than AI factory's by what
+ * "Flow" is shorter than "Factory"; for the moment of asking they are taken to be as wide, so the switch has
+ * the same form on both sides of a press.
+ */
+.chrome-top[data-asking][data-interface='basic'] .chrome-menu-area {
+  margin-right: 16.5px;
+}
+
+/*
+ * In a bar of any width, where the diagram is kept goes down to its picture as soon as its words do not fit
+ * whole beside the name, and shows them wherever they do (the rule for `data-compact` above). That includes
+ * the room the actions' words leave behind at the step below: a name of ordinary length has a hundred px and
+ * more to spare there, and where the work is kept is worth reading in words whenever there is room to say it.
+ *
+ * The words on the actions: their icons and tooltips say the same. They are still there in a window of 1280.
+ */
+@container chrome-top (max-width: 96.1539em) {
+  button.chrome-top__action {
+    justify-content: center;
+    min-width: var(--control-h);
+    padding-inline: 0;
+  }
+
+  /* Everything in the button except its icon (the kit marks icons aria-hidden). */
+  button.chrome-top__action > :not([aria-hidden='true']) {
+    display: none;
+  }
+}
+
+/* Narrower still: the nine menus fold into one. In AI factory first, where they are the wider. */
+@container chrome-top (max-width: 85.3847em) {
+  .chrome-top[data-interface='factory'] .chrome-menus {
+    display: none;
+  }
+
+  .chrome-top[data-interface='factory'] .chrome-menus-folded {
+    display: inline-flex;
+  }
+}
+
+@container chrome-top (max-width: 84.1539em) {
+  .chrome-menus {
+    display: none;
+  }
+
+  .chrome-menus-folded {
+    display: inline-flex;
+  }
+}
+
+/*
+ * While a warning shows, its words take some hundred and thirty px more than the picture would, so every step
+ * comes sooner: the bar's words go before the warning's or the name's do. They come only as much sooner as a
+ * name of some twenty-five letters (165px) needs beside the usual warning, because folding the menus away is
+ * the greater loss: a longer name is cut for a stretch instead, which a warning is allowed to do to it.
+ *
+ * The interface switch first, as without a warning: as soon as the name would be cut (the rule for
+ * `data-crowded` above).
+ */
+@container chrome-top (max-width: 106.154em) {
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) button.chrome-top__action {
+    justify-content: center;
+    min-width: var(--control-h);
+    padding-inline: 0;
+  }
+
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) button.chrome-top__action > :not([aria-hidden='true']) {
+    display: none;
+  }
+}
+
+@container chrome-top (max-width: 93.077em) {
+  .chrome-top[data-interface='factory']:has(.chrome-keeping[data-tone='risk']) .chrome-menus {
+    display: none;
+  }
+
+  .chrome-top[data-interface='factory']:has(.chrome-keeping[data-tone='risk']) .chrome-menus-folded {
+    display: inline-flex;
+  }
+}
+
+@container chrome-top (max-width: 91.8462em) {
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) .chrome-menus {
+    display: none;
+  }
+
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) .chrome-menus-folded {
+    display: inline-flex;
+  }
+}
+
+/*
+ * At the narrowest a desktop window gets, a warning is its picture whatever was measured (it usually is one
+ * well before this: the rule for `data-compact`). The picture keeps the warning colour, and the room goes back
+ * to the name.
+ */
+@container chrome-top (max-width: 46.1539em) {
+  button.chrome-keeping[data-tone='risk'] {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  button.chrome-keeping[data-tone='risk'] > :not([aria-hidden='true']) {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- view bar */
+
+/*
+ * A strip along the bottom of the stage with the bars stacked at its right end. It spans the stage so that it
+ * can be a size container: the bars then adapt to the width of the stage itself, whichever panels are open.
+ *
+ * The overlay it sits in gives its direct children pointer events; the class is doubled so that this rule
+ * wins over that one whatever order the stylesheets load in. Only the bars take the pointer, never the strip.
+ */
+.chrome-viewbar.chrome-viewbar {
+  container: chrome-viewbar / inline-size;
+  position: absolute;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  left: var(--sp-3);
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* Both bars take the width of the wider one. */
+.chrome-viewbar__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chrome-viewbar__bar {
+  pointer-events: auto;
+}
+
+/*
+ * Whichever bar is narrower takes up the slack without squeezing a word: in the camera bar the four
+ * viewpoints share it out, in the lower bar the zoom readout does.
+ */
+.chrome-viewbar__presets,
+.chrome-viewbar__zooms {
+  flex: 1 0 auto;
+}
+
+button.chrome-viewbar__preset {
+  flex: 1 0 auto;
+  height: var(--control-h);
+  padding-inline: 6px;
+}
+
+/* A floor on the width and tabular figures: the bar must not twitch while zooming. */
+button.chrome-viewbar__zoom {
+  flex: 1 0 auto;
+  justify-content: center;
+  min-width: 50px;
+  padding-inline: var(--sp-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A stage this narrow also has the flow bar docked at its left. Rather than run into it, the lower bar gives
+ * up what has another home: grid and snap (View menu, G and Shift+G), then the fit buttons (the percentage
+ * still zooms to fit). From there on each bar keeps its own width.
+ */
+@container chrome-viewbar (max-width: 38.4616em) {
+  .chrome-viewbar__grid {
+    display: none;
+  }
+
+  /* The fit group is now first in the bar: it must not keep the hairline that set it off from the grid group. */
+  .chrome-viewbar__bar .chrome-viewbar__fit.chrome-viewbar__fit {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@container chrome-viewbar (max-width: 32.3077em) {
+  .chrome-viewbar__fit {
+    display: none;
+  }
+
+  .chrome-viewbar__bar .chrome-viewbar__zooms.chrome-viewbar__zooms {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .chrome-viewbar__stack {
+    align-items: flex-end;
+  }
+}
+
+/* -------------------------------------------------------------- breadcrumb */
+
+/*
+ * Top-left corner of the stage, while the diagram inside a shape is open. The class is doubled so that this
+ * rule wins over the overlay's rule for its children whatever order the stylesheets load in.
+ *
+ * It never reaches the view cube, which keeps the top-right corner of the 3D view (its centre sits 68px in
+ * from that corner and, turned, its own corners reach about 52px further). The names give way instead, each
+ * ending in an ellipsis, and a deep trail folds its middle into a menu (breadcrumbTrail.ts).
+ */
+.chrome-crumbs.chrome-crumbs {
+  --cube-reach: 132px;
+  position: absolute;
+  top: var(--sp-3);
+  left: calc(var(--sp-3) + var(--visited-corner, 0px));
+  max-width: calc(100% - 2 * var(--sp-3) - var(--cube-reach) - var(--visited-corner, 0px));
+  animation: chrome-crumbs-in var(--dur) var(--ease) both;
+}
+
+/* The group of names is what shrinks; a flex item does not go below its content unless told it may. */
+.chrome-crumbs__trail {
+  min-width: 0;
+}
+
+/* The kit's text button with only an icon in it, squared up to match the icon buttons of the other bars. */
+button.chrome-crumbs__back {
+  flex: none;
+  width: var(--control-h);
+  padding: 0;
+  color: var(--text-muted);
+}
+
+button.chrome-crumbs__back > :first-child {
+  margin-left: 0;
+}
+
+/*
+ * The diagrams on the way are quieter than the one that is open, and they are the first to give up width:
+ * the name of where you are is the last to be cut short.
+ */
+button.chrome-crumbs__crumb {
+  flex-shrink: 4;
+  min-width: 40px;
+  max-width: 200px;
+  padding-inline: 6px;
+  color: var(--text-muted);
+}
+
+button.chrome-crumbs__back:enabled:hover,
+button.chrome-crumbs__crumb:enabled:hover {
+  color: var(--text);
+}
+
+/* Pressing the open diagram's name edits it, so it takes the text cursor, like the name in the top bar. */
+button.chrome-crumbs__crumb--open {
+  flex-shrink: 1;
+  color: var(--text);
+  font-weight: 600;
+  cursor: text;
+}
+
+.chrome-crumbs__sep {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+  stroke-width: 1.75;
+}
+
+/* The name while it is edited: the same type as the button it replaces. */
+.chrome-crumbs .chrome-crumbs__field {
+  min-width: 72px;
+  max-width: 280px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+@keyframes chrome-crumbs-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* -------------------------------------------------------------- status bar */
+
+.chrome-status {
+  container: chrome-status / inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  height: 100%;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  /* 16 px at the usual letter of 12, written as the bars' steps are. */
+  line-height: 1.33334;
+}
+
+.chrome-status__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chrome-status__facts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.chrome-status__fact {
+  white-space: nowrap;
+}
+
+.chrome-status__layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+}
+
+.chrome-status__chip {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.chrome-status__layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Layer focus changes what the pointer can reach: worth a second look. */
+.chrome-status__focus {
+  color: var(--text);
+}
+
+/*
+ * How far the run on the stage has played (AI factory): its digits change as it plays, so they all take the
+ * same width and the words beside them hold still.
+ */
+.chrome-status__playhead {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read out, never seen: what just happened on the stage, for a screen reader (the StageStatus region). */
+.chrome-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+button.chrome-status__palette {
+  color: inherit;
+  font-size: inherit;
+}
+
+/* The button sits flush with the bottom of the window, which would cut an outer focus ring: it goes inside. */
+button.chrome-status__palette:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/*
+ * The corner says the key of the list of commands in a long wording, "Press / for commands" (in AI factory
+ * "and shapes"), or, in AI factory, a short one, "/ commands". Which of the two, or neither, is not this
+ * sheet's to say: the sentence at the bar's left comes first, and cornerFit.ts shows the longest wording that
+ * leaves the sentence every word, by asking the browser. It hides the rest with `hidden`, which the button's
+ * own `display` (the kit's) would undo. So no step below names the corner, and no rule but this one may.
+ */
+button.chrome-status__palette[hidden] {
+  display: none;
+}
+
+/*
+ * The least important fact goes first as the bar narrows; the hint stays to the end. The steps are written as
+ * the top bar's are, over this bar's own usual letter of 12 px.
+ */
+@container chrome-status (max-width: 76.6667em) {
+  .chrome-status__counts {
+    display: none;
+  }
+}
+
+@container chrome-status (max-width: 60em) {
+  .chrome-status__layer,
+  .chrome-status__focus {
+    display: none;
+  }
+}
+
+/*
+ * While the bar says how far a run has played (AI factory, with a run on the stage) that takes its own room
+ * beside the hint. The counts give way for it first, in a bar narrower than 1270 px, which leaves the hint room
+ * to be whole beside the corner that names the key of the list of commands: it is the one key a person must
+ * know, and in a window of 1280 px a run would otherwise leave it named nowhere on the screen. The layer goes
+ * that much sooner than without a run. How far the run has played stays to the end, beside the hint: it is the
+ * one fact that is moving.
+ */
+@container chrome-status (max-width: 105.834em) {
+  .chrome-status:has(.chrome-status__playhead) .chrome-status__counts {
+    display: none;
+  }
+}
+
+@container chrome-status (max-width: 72.5em) {
+  .chrome-status:has(.chrome-status__playhead) :is(.chrome-status__layer, .chrome-status__focus) {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ toasts */
+
+/*
+ * Bottom centre of the stage: the container is one more item of the app shell's grid, laid over the stage
+ * cell (its `stage` area), so it follows the stage as panels come and go without measuring anything.
+ * It floats clear of what lives along the stage's bottom edge: two rows of floating bars (the view bars,
+ * the flow bar and its readout) and the gaps around them.
+ */
+.chrome-toasts {
+  --toolbar-h: calc(var(--control-h) + 2 * var(--sp-1) + 2px);
+  grid-area: stage;
+  align-self: end;
+  justify-self: center;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: calc(100% - 2 * var(--sp-4));
+  margin-bottom: calc(var(--sp-3) + 2 * var(--toolbar-h) + 6px + var(--sp-2));
+  /*
+   * Three things are never under a message: an open dialog, the bar over a selection, and in Story the
+   * caption's room. Toasts.tsx reads the page and says how far up the messages go to lie on none of them;
+   * wherever the rules below put them, they are moved by that. Nothing is said, and nothing moves, while they
+   * are clear as they stand.
+   */
+  translate: 0 calc(-1 * var(--chrome-toasts-lift, 0px));
+  pointer-events: none;
+}
+
+/* No bars to float clear of when the interface is hidden. */
+.chrome-toasts[data-stage-only] {
+  margin-bottom: var(--sp-4);
+}
+
+/*
+ * In the AI factory interface the foot of a bare stage is the caption's: it is drawn in the scene 6% above the
+ * bottom edge while the interface is hidden or someone presents, and it never gives way
+ * (docs/design/ai-factory-spec.md, 6.4 and 6.5). A message at the bottom centre lay across its last line: the
+ * keys of presenting for their three seconds, the one about the hidden interface for as long as it is hidden.
+ * So there the messages stand at the top centre, which a bare stage leaves free. Basic has no caption: its
+ * messages stay where they were.
+ */
+.chrome-toasts[data-stage-only][data-interface='factory'] {
+  align-self: start;
+  margin-top: var(--sp-4);
+  margin-bottom: 0;
+}
+
+.chrome-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  max-width: min(520px, 100%);
+  margin: 0;
+  padding: 7px 14px 7px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  /* 18 px at the usual letter of 13, written as the bars' steps are. */
+  line-height: 1.38462;
+  text-align: left;
+  cursor: default;
+  /*
+   * A message only says something: the pointer goes through it to what lies under it, the stage or a dialog (a
+   * double click that falls on a message is the stage's). Only the cross of one that
+   * waits to be dismissed and the button that copies it take a press. A message cannot hear the pointer, so
+   * Toasts.tsx follows the pointer for it: resting on a message holds it there.
+   */
+  pointer-events: none;
+  animation: chrome-toast-in var(--dur) var(--ease) both;
+}
+
+.chrome-toast[data-leaving] {
+  animation: chrome-toast-out var(--dur) var(--ease) both;
+}
+
+/*
+ * A menu is the one thing that goes on top of the messages: it was opened a moment ago, the pointer is on its
+ * way down its rows, and a message lying across them would hide their words and take the press (on a window
+ * 720px tall one message is enough to cover the last rows of the View menu). The messages are whole again as
+ * soon as the menu closes. Not while a dialog is open: there the messages stay above its scrim.
+ */
+body:has([role='menu']) .chrome-toasts:not([data-dialog-open]) {
+  z-index: calc(var(--z-popover) - 1);
+}
+
+/*
+ * In the AI factory interface the same holds for a popover: what the playback bar opens ("Make a scenario",
+ * a view's own popovers) stands just above that bar, which is where the messages are, and a message across
+ * it would hide its fields and take the press meant for them. Basic is left as it was: its popovers open
+ * away from the messages.
+ */
+body:has(.k-popover) .chrome-toasts[data-interface='factory']:not([data-dialog-open]) {
+  z-index: calc(var(--z-popover) - 1);
+}
+
+.chrome-toast__icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+
+.chrome-toast[data-tone='success'] .chrome-toast__icon {
+  color: var(--ok);
+}
+
+.chrome-toast[data-tone='error'] .chrome-toast__icon {
+  color: var(--danger);
+}
+
+/* An error is the one message that must not be missed: it keeps a hairline in its own colour. */
+.chrome-toast[data-tone='error'] {
+  box-shadow:
+    var(--shadow-pop),
+    inset 0 0 0 1px var(--danger);
+}
+
+/*
+ * With forced colours a message loses its shadow and its raised background, which is all that set it off from
+ * the stage it floats on: it gets an edge, as the kit gives its own floating surfaces, and an error (whose
+ * hairline is a shadow too) a heavier one.
+ */
+@media (forced-colors: active) {
+  .chrome-toast {
+    border: 1px solid CanvasText;
+  }
+
+  .chrome-toast[data-tone='error'] {
+    border-width: 2px;
+  }
+}
+
+/* The wrapper that makes an error an alert takes no part in the layout. */
+.chrome-toast-alert {
+  display: contents;
+}
+
+/*
+ * A message that stays, and the button that copies its words beside it. The message stands where it would
+ * without the button: this takes the message's own rule of width (a width left to the message inside is not
+ * known while this one's is found, and it grew to the words on one line), and the button hangs at its right,
+ * out of the flow, so that it takes no room from the words and moves nothing.
+ */
+.chrome-toast-kept {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  max-width: min(520px, 100%);
+}
+
+.chrome-toast-kept .chrome-toast {
+  max-width: 100%;
+}
+
+/*
+ * As high and as wide as a message of one line is high. What is seen is its face, on the same surface as the
+ * message: the face grows to the right for the moment it says "Copied", and the button's box does not, so the
+ * messages stand where they stood.
+ */
+.chrome-toast-copy {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--sp-1));
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  /* 18 px at the usual letter of 12. */
+  line-height: 1.5;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: chrome-toast-in var(--dur) var(--ease) both;
+}
+
+.chrome-toast-copy__face {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-width: 100%;
+  padding: 0 9px;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+}
+
+.chrome-toast-copy:hover {
+  color: var(--text);
+}
+
+.chrome-toast-copy:focus-visible {
+  box-shadow: none;
+}
+
+.chrome-toast-copy:focus-visible .chrome-toast-copy__face {
+  box-shadow:
+    var(--shadow-pop),
+    var(--focus-ring);
+}
+
+@media (forced-colors: active) {
+  .chrome-toast-copy__face {
+    border: 1px solid CanvasText;
+  }
+}
+
+/*
+ * The cross on a message that waits to be dismissed: the one part of a message that takes a press. It is drawn
+ * where it stood, with 4px around it to press (22px across).
+ */
+.chrome-toast__close {
+  flex: none;
+  box-sizing: content-box;
+  margin: -2px -8px -4px calc(var(--sp-1) - 4px);
+  padding: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.chrome-toast:hover .chrome-toast__close {
+  color: var(--text);
+}
+
+.chrome-toast__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  /* A long message breaks into even lines rather than leaving one word on the last. */
+  text-wrap: pretty;
+}
+
+@keyframes chrome-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes chrome-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

@@ -1,0 +1,170 @@
+/**
+ * A pack's icons in "My shapes…": each a shape of one's own that HOLDS its picture, so the drawing it is placed
+ * in needs the pack no more.
+ *
+ * THE ONE PLACE WHERE A PACK'S SVG MEETS THE PAGE. Its text goes into the importer (`importSvgArtwork`: read in a
+ * detached document and drawn again from numbers and colours) and only the artwork the importer wrote is ever
+ * drawn or placed. Nothing of a pack is given to the browser as a picture's address or as markup.
+ */
+import { importSvgArtwork } from '../../art/importSvg'
+import { shapeNameOf } from '../../drop/words'
+import { askIcons, ICONS_A_REQUEST } from '../../extend/packs/client'
+import type { Pack } from '../../extend/packs/client'
+import { seenLine } from '../../extend/packs/manifest'
+import { boundedTo } from '../../extend/packs/sentence'
+import { cutTo } from '../../factory/traces/names'
+import type { OwnShape } from './bodies'
+
+/** How many characters of a pack's own name are shown. */
+const NAME_MOST = 40
+
+/** What a pack is called: its own name as one line of text, 40 characters at the most. */
+export const packNameOf = (pack: Pack): string => cutTo(seenLine(pack.name), NAME_MOST) || 'Unnamed pack'
+
+/**
+ * What a pack's group is called: its name, and where it came from. The name is the pack's own word; where it
+ * came from is the app's.
+ */
+export function packTitle(pack: Pack): string {
+  const name = packNameOf(pack)
+  return pack.byHand ? `${name} · copied by hand` : name
+}
+
+/** "1 icon", "2,000 shapes". */
+const counted = (count: number, one: string): string => `${count.toLocaleString('en-US')} ${one}${count === 1 ? '' : 's'}`
+
+export const iconCount = (count: number): string => counted(count, 'icon')
+
+/** How many characters of a reason a pack's row shows. */
+const WHY_MOST = 80
+
+/** A sentence's first clause: up to the first comma, semicolon, colon or full stop that ends a word. What stands in quotation marks is one word. */
+const FIRST_CLAUSE = /^(?:"[^"]*"|[^",;:.]|[,;:.](?=\S))+/
+
+/** The head of one of the server's sentences, short enough for a row: one that is cut says so. */
+const clauseOf = (sentence: string): string => boundedTo(FIRST_CLAUSE.exec(sentence)?.[0] ?? sentence, WHY_MOST)
+
+/**
+ * What a pack's row says after its name, open or closed: how many icons and shapes it brings, or in one short
+ * clause why nothing of it is read, or why it brings nothing where the server left something of it. The clause
+ * is the head of the server's own first sentence, which the open group says whole.
+ */
+export function packBrings(pack: Pack): string {
+  const [fault] = pack.faults
+  if (fault !== undefined) return `not read: ${clauseOf(fault)}`
+  const icons = pack.icons.length
+  const shapes = pack.shapes.length
+  if (shapes > 0) return icons > 0 ? `${iconCount(icons)}, ${counted(shapes, 'shape')}` : counted(shapes, 'shape')
+  const [left] = pack.left
+  return icons === 0 && left !== undefined ? `nothing taken: ${clauseOf(left)}` : iconCount(icons)
+}
+
+/** Said in place of the packs where a server that reads packs did not answer the list, or refused it. */
+export const PACKS_NOT_ANSWERED = 'The packs of this workspace could not be read: the server did not answer. Close this list and open it again.'
+
+/** Said in place of the packs while the workspace has none: `folder` is where the server reads them. */
+export const noPackYet = (folder: string): string => `No pack of icons here yet. Copy a folder of SVG pictures into ${folder} and open this list again: its icons stand here.`
+
+/** Said under the packs while the workspace has some, so that where the next one goes stays in sight. */
+export const packsAreReadFrom = (folder: string): string => `Packs are read from ${folder}: copy a folder of SVG pictures there and open this list again.`
+
+/** Said in an open group of a pack that brings no icon, where the server says no reason of its own. */
+const NO_ICONS = 'This pack has no icons.'
+
+/** Said in an open group of a pack that brings shapes: where they are found, by the key that adds a shape by its name. */
+const shapesAreListed = (count: number): string =>
+  count === 1
+    ? 'The shape of this pack is in the list of commands: press / and type its name.'
+    : `The ${count.toLocaleString('en-US')} shapes of this pack are in the list of commands: press / and type a shape's name.`
+
+/**
+ * What an open group says of the pack itself, a sentence each: why nothing of it is read; else where its shapes
+ * are found, and what of it the server left; else that it has no icons. Nothing where it brings icons alone and
+ * all of it was taken.
+ */
+export function packSays(pack: Pack): string[] {
+  if (pack.faults.length > 0) return pack.faults.slice(0, 1)
+  if (pack.shapes.length > 0) return [shapesAreListed(pack.shapes.length), ...pack.left]
+  if (pack.left.length > 0) return pack.left
+  return pack.icons.length === 0 ? [NO_ICONS] : []
+}
+
+/** What a pack's open group has read so far. */
+export interface PackTiles {
+  shapes: OwnShape[]
+  /** How many of the pack's names were asked for. */
+  asked: number
+  /** How many of those are no tile: the server had no file for the name, or the importer made no shape of it. */
+  unread: number
+  /** The last request brought no answer. */
+  failed: boolean
+}
+
+export const NO_TILES: PackTiles = { shapes: [], asked: 0, unread: 0, failed: false }
+
+/** What an open group says under its tiles: nothing where every picture asked for stands as one. */
+export function tilesSay(tiles: PackTiles, reading: boolean): string {
+  if (reading) return 'Reading the pictures…'
+  if (tiles.failed) return 'The pictures of this pack could not be read: the server did not answer.'
+  if (tiles.unread === 0) return ''
+  return tiles.unread === 1 ? '1 picture of this pack is left out: no shape could be made of it.' : `${tiles.unread} pictures of this pack are left out: no shape could be made of them.`
+}
+
+/** The two roads an icon takes from the server to a tile, and the clock that a reading's pictures are timed by, in ms. */
+export interface IconRoads {
+  ask: typeof askIcons
+  read: typeof importSvgArtwork
+  now: () => number
+}
+
+const ROADS: IconRoads = { ask: askIcons, read: importSvgArtwork, now: () => performance.now() }
+
+/**
+ * How long the pictures of one reading may take together, in ms. Reading a picture holds the page, so what is not
+ * reached by then waits for "Show more", or for the next opening of the list.
+ */
+const READING_TAKES_MOST = 2_000
+
+/** Gives the page a turn: a key, a press or a frame that waits is served before the next picture is read. */
+const aTurn = (): Promise<void> => new Promise((done) => setTimeout(done))
+
+/** What the shape of an icon is called: as a dropped file's shape is, by its file's name (the server hands it without its ".svg"). */
+const shapeName = (icon: string): string => shapeNameOf(`${icon}.svg`)
+
+/** The artwork the importer makes of a stranger's text, or null: nothing a shape could be made of, or a text it broke on. */
+export async function artworkOf(text: string, read: IconRoads['read']): Promise<string | null> {
+  try {
+    return (await read(text))?.svg ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * `tiles` with the pack's next icons: one request for `ICONS_A_REQUEST` names at the most, then one import after
+ * another (an import holds the page's one thread, so two at once would be no sooner done and the page would
+ * stand still for both), the page given a turn before each. Once the imports of this reading took
+ * `READING_TAKES_MOST` together, the pictures it did not reach are left as not asked for: the next reading begins
+ * with them.
+ */
+export async function withMoreIcons(pack: Pack, tiles: PackTiles, roads: IconRoads = ROADS): Promise<PackTiles> {
+  const names = pack.icons.slice(tiles.asked, tiles.asked + ICONS_A_REQUEST)
+  const icons = await roads.ask(pack.id, names)
+  if (!icons) return { ...tiles, failed: true }
+  const shapes: OwnShape[] = []
+  let reached = 0
+  let took = 0
+  for (const icon of icons) {
+    await aTurn()
+    const from = roads.now()
+    const artSvg = await artworkOf(icon.svg, roads.read)
+    took += roads.now() - from
+    if (artSvg !== null) shapes.push({ name: shapeName(icon.name), body: { artSvg } })
+    reached += 1
+    if (took > READING_TAKES_MOST) break
+  }
+  // The names this reading is done with: all of them, or those before the first picture it did not reach; never
+  // fewer than the pictures it read, so that the next reading always begins further on.
+  const done = reached === icons.length ? names.length : Math.max(reached, names.indexOf(icons[reached].name))
+  return { shapes: [...tiles.shapes, ...shapes], asked: tiles.asked + done, unread: tiles.unread + done - shapes.length, failed: false }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Service twin",
+  "hint": "A behavioural copy of an outside service, to test against safely",
+  "group": "Tests",
+  "kind": "cloud",
+  "glyph": "replace",
+  "style": { "fill": "#b7d7f7" },
+  "words": "mock fake stub simulator digital",
+  "run": { "by": "system", "takes": 0.2, "outcomes": {} },
+  "order": 1740
+}

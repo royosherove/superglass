@@ -1,0 +1,10 @@
+{
+  "name": "Strands Decider",
+  "hint": "A Strands decision model that routes, classifies and scores without writing text",
+  "group": "Decisions",
+  "kind": "diamond",
+  "style": { "fill": "#14b8a6" },
+  "sim": { "delay": 0.2, "routing": "random" },
+  "run": { "by": "agent", "takes": 1, "tokens": 300, "cost": 0.001 },
+  "order": 1030
+}

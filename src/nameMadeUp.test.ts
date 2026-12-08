@@ -1,0 +1,158 @@
+import { readFileSync } from 'node:fs'
+import { JSDOM } from 'jsdom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Command } from '../cli/command'
+import { NAME, nameForms, TECH, techForms, type NameWords } from './name.mjs'
+
+import { commandWords, placesOf } from '../scripts/name-guard.mjs'
+
+/** The tab's title, as the page sets it for a drawing: read in a page of this case's own, so that the other rows stay in Node. */
+async function tabTitle(): Promise<string[]> {
+  const { window } = new JSDOM('<!doctype html><title></title>')
+  Object.assign(globalThis, { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true })
+  try {
+    const [{ act, createElement }, { createRoot }, { DocumentTitle }] = await Promise.all([import('react'), import('react-dom/client'), import('./ui/chrome/DocumentTitle')])
+    const root = createRoot(window.document.createElement('div'))
+    await act(async () => root.render(createElement(DocumentTitle)))
+    const title = window.document.title
+    await act(async () => root.unmount())
+    return [title]
+  } finally {
+    for (const key of ['window', 'document', 'IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis, key)
+  }
+}
+
+/** The help of a module's commands, as `--help` prints each: asked of the command line once the made-up name stands. */
+const helps = (commands: () => Promise<Command | readonly Command[]>) => async (): Promise<string[]> => {
+  const { commandHelp } = await import('../cli/run')
+  return [await commands()].flat().map(commandHelp)
+}
+
+/** What `start` and `doctor` say: every sentence of theirs, with made-up values where a sentence takes some, and the two lines to copy that they hand on. */
+async function startAndDoctor(): Promise<string[]> {
+  const { doctorWords, startAgain, startWords, stopLine } = await import('../cli/host/words')
+  const sentences = [...Object.values(doctorWords), ...Object.values(startWords)].map((sentence) =>
+    typeof sentence === 'string' ? sentence : (sentence as (...values: unknown[]) => string)(2, 'b', 'c', 'd'),
+  )
+  return [...sentences, startAgain('/work/diagrams'), stopLine('http://127.0.0.1:4318', {})]
+}
+
+/**
+ * Each module that takes the name from the declaration, with the texts of it that a person reads. The cases
+ * below put a made-up name in the declaration's place and ask each row for its texts: the made-up name stands in
+ * them, and no letter of today's name outside a spelling that outlives the name.
+ *
+ * To add a module: one row. Its `texts` imports the module inside the function, so that the module is loaded
+ * after the made-up name stands, and returns what the module says to a person: a help text, the sentences of a
+ * words file, what a function answers.
+ */
+const READERS: { module: string; texts: () => Promise<string[]> }[] = [
+  // The command line: its whole top help, then the help of each command, a row for each module that holds some.
+  { module: 'cli/run.ts', texts: async () => [(await import('../cli/run')).topHelp()] },
+  { module: 'cli/commands/agentBench.ts', texts: helps(async () => (await import('../cli/commands/agentBench')).agentCommand) },
+  { module: 'cli/commands/catalogue.ts', texts: helps(async () => (await import('../cli/commands/catalogue')).catalogueCommand) },
+  { module: 'cli/commands/connectAgent.ts', texts: helps(async () => (await import('../cli/commands/connectAgent')).connectAgentCommand) },
+  { module: 'cli/commands/diagrams.ts', texts: helps(async () => (await import('../cli/commands/diagrams')).diagramCommands) },
+  { module: 'cli/commands/drawFrom.ts', texts: helps(async () => (await import('../cli/commands/drawFrom')).drawFromCommand) },
+  // cli/commands/drawing.ts is no row: its help shows the mark that begins a shape's file, a spelling that outlives the name and stands there
+  // as the small word alone, which this reading takes for the command.
+  { module: 'cli/commands/extend.ts', texts: helps(async () => (await import('../cli/commands/extend')).extendCommands) },
+  { module: 'cli/commands/factory.ts', texts: helps(async () => (await import('../cli/commands/factory')).factoryCommands) },
+  { module: 'cli/commands/files.ts', texts: helps(async () => (await import('../cli/commands/files')).fileCommands) },
+  { module: 'cli/commands/host.ts', texts: helps(async () => (await import('../cli/commands/host')).hostCommands) },
+  { module: 'cli/commands/live.ts', texts: helps(async () => (await import('../cli/commands/live')).liveCommand) },
+  { module: 'cli/commands/output.ts', texts: helps(async () => (await import('../cli/commands/output')).outputCommands) },
+  { module: 'cli/commands/patterns.ts', texts: helps(async () => (await import('../cli/commands/patterns')).patternCommand) },
+  { module: 'cli/commands/running.ts', texts: helps(async () => (await import('../cli/commands/running')).runningCommands) },
+  { module: 'cli/commands/scaffold.ts', texts: helps(async () => (await import('../cli/commands/scaffold')).scaffoldCommand) },
+  { module: 'cli/commands/view.ts', texts: helps(async () => (await import('../cli/commands/view')).viewCommand) },
+  { module: 'cli/host/words.ts', texts: startAndDoctor },
+  { module: 'src/ui/chrome/DocumentTitle.tsx', texts: tabTitle },
+]
+
+const WORDS = commandWords()
+
+/** Where today's name stands in some texts outside a spelling that outlives it: each place with what stands around it. */
+const todayIn = (texts: string[]) =>
+  texts.flatMap((text) =>
+    placesOf('what a person reads', text, WORDS)
+      .filter((place) => place.shape !== 'a kept shape')
+      .map((place) => text.slice(Math.max(0, place.index - 20), place.index + place.word.length + 20)),
+  )
+
+describe('a made-up name in the declaration’s place', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
+  afterEach(() => {
+    vi.doUnmock('./name.mjs')
+  })
+
+  it('is told from today’s name by the guard’s own reading: a kept spelling stands, the name and the command do not', () => {
+    expect(todayIn([`Set ARCH3D_PORT, then start ${NAME.display} with ${NAME.npx} serve.`])).toEqual([expect.stringContaining(NAME.display), expect.stringContaining(`${NAME.npx} serve`)])
+  })
+
+  describe.each<[what: string, words: NameWords]>([
+    ['a short name', { display: 'Orb', article: 'an', command: 'orb' }],
+    ['a long name with a space', { display: 'Blue Print Works', article: 'a', command: 'blue-print-works' }],
+    ['a name in small letters that is its own command', { display: 'zorb', article: 'a', command: 'zorb' }],
+    ['a name written all in capitals', { display: 'MADEUP', article: 'a', command: 'madeup' }],
+  ])('%s', (_what, words) => {
+    const madeUp = nameForms(words)
+
+    it.each(READERS)('is what $module says, with no letter of today’s name', async ({ texts }) => {
+      vi.doMock('./name.mjs', () => ({ NAME: madeUp, EARLIER: [], nameForms, TECH, techForms }))
+      const said = await texts()
+      expect(said.filter((text) => text.includes(madeUp.display) || text.includes(madeUp.command))).not.toEqual([])
+      expect(todayIn(said)).toEqual([])
+    })
+  })
+})
+
+/** The lines of some texts that hold one of some endings. */
+const linesWith = (endings: readonly string[], texts: readonly string[]) =>
+  texts.flatMap((text) => text.split('\n')).filter((line) => endings.some((ending) => line.includes(ending)))
+
+/**
+ * What the command line says with made-up technical words in the declaration's place: its top help, what it
+ * answers an empty diagram argument, and the help of each command. The made-up words lie over the declaration's
+ * own, so every spelling that is read today is still read, and `notYet` names the forms that wait.
+ */
+async function commandLineSays(notYet: readonly string[]) {
+  vi.resetModules()
+  const tech = techForms({ word: 'kit', earlier: ['quib', TECH.word, ...TECH.earlier], notYet })
+  vi.doMock('./name.mjs', () => ({ NAME, EARLIER: [], nameForms, TECH: tech, techForms }))
+  const { COMMANDS, commandHelp, topHelp } = await import('../cli/run')
+  const { parseDiagramRef } = await import('../cli/where')
+  let refusal = ''
+  try {
+    parseDiagramRef('', '/work', '/home/ada')
+  } catch (error) {
+    refusal = error instanceof Error ? error.message : String(error)
+  }
+  const top = topHelp()
+  const helps = new Map(COMMANDS.map((command) => [command.name, commandHelp(command)]))
+  return { ending: tech.drawing.written, top, refusal, show: helps.get('show') ?? '', texts: [top, refusal, ...helps.values()] }
+}
+
+describe('made-up technical words in the declaration’s place', () => {
+  afterEach(() => {
+    vi.doUnmock('./name.mjs')
+    vi.resetModules()
+  })
+
+  it('the helps of the command line and its refusal of an empty diagram say a drawing’s ending as the declaration writes it: the earlier one while the form waits, the new one once it has turned, and no other letter turns with it; the server’s own help types none', async () => {
+    const waiting = await commandLineSays(['drawing'])
+    const turned = await commandLineSays([])
+    // A text that types an ending by its letters says that ending under any declaration.
+    expect(linesWith(TECH.drawing.read, [...waiting.texts, ...turned.texts])).toEqual([])
+    expect(waiting.top).toContain(waiting.ending)
+    expect(waiting.refusal).toContain(waiting.ending)
+    expect(waiting.show).toContain(waiting.ending)
+    expect(linesWith([turned.ending], waiting.texts)).toEqual([])
+    expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.ending, turned.ending)))
+    // The server's own program starts a server where it is loaded, so its help is held by the text of its file.
+    expect(linesWith(TECH.drawing.read, [readFileSync(new URL('../server/main.ts', import.meta.url), 'utf8')])).toEqual([])
+  })
+})

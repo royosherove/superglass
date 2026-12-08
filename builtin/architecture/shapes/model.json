@@ -1,0 +1,11 @@
+{
+  "name": "AI model",
+  "label": "Model",
+  "hint": "A hosted AI model",
+  "group": "Architecture",
+  "kind": "cloud",
+  "style": { "fill": "#8f7df2" },
+  "words": "llm ml inference",
+  "run": { "as": "Models" },
+  "order": 2110
+}

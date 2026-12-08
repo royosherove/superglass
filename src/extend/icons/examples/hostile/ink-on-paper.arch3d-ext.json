@@ -1,0 +1,27 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "icons",
+  "contract": 1,
+  "name": "Ink on paper",
+  "about": "A set that must be refused.",
+  "content": {
+    "grammar": {
+      "paper": "#808080",
+      "ink": "#777777",
+      "pen": 2,
+      "dash": true,
+      "corner": 4,
+      "frames": {
+        "Agents": "hexagon",
+        "People": "person",
+        "Context": "cylinder",
+        "Access and safety": "shield",
+        "Work and code": "tab",
+        "else": "square"
+      },
+      "sign": "glyph"
+    }
+  }
+}

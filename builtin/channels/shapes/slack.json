@@ -1,0 +1,10 @@
+{
+  "name": "Slack",
+  "hint": "People talk to agents in Slack channels and threads",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#4a154b" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "order": 340
+}

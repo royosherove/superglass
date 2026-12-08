@@ -1,0 +1,13 @@
+{
+  "name": "Batch",
+  "hint": "Collects items and passes them on together",
+  "group": "Workflows",
+  "kind": "roundedBox",
+  "glyph": "package",
+  "style": { "fill": "#ffc27a" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.6 },
+  "words": "buffer",
+  "run": { "role": "wait", "takes": 0, "varies": 0, "gathers": 20, "patience": 3600 },
+  "order": 700
+}

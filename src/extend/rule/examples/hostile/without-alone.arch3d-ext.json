@@ -1,0 +1,22 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Without alone",
+  "about": "What a way must not pass, with no way said.",
+  "content": {
+    "level": "warning",
+    "shapes": {
+      "does": "agent",
+      "not": {
+        "family": "Agent processes"
+      }
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} has no gate before it."
+  }
+}

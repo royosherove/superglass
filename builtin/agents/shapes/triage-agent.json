@@ -1,0 +1,12 @@
+{
+  "name": "Triage agent",
+  "hint": "Sorts incoming work: removes duplicates, reproduces, labels, routes or parks",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "list-checks",
+  "style": { "fill": "#ffd98a" },
+  "sim": { "delay": 0.3 },
+  "words": "intake dedupe sorter",
+  "run": { "takes": 60, "tokens": 8000, "cost": 0.12, "flaws": 0 },
+  "order": 80
+}

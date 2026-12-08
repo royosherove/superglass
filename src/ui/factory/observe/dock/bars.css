@@ -1,0 +1,282 @@
+/*
+ * The bars and the ruler of the Trace dock (docs/design/ai-factory-observe.md, 3.4). Tokens only: what the
+ * canvas draws in besides the colours of the kinds of work and of the tones is read from `color` here.
+ */
+
+/* ------------------------------------------------------------------- the bars */
+
+/* Fills its parent, behind the rows, and takes no pointer events: the rows above it do. */
+.observe-bars {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* The ink of the canvas: a reason's glyph and the hairline round a bar. In forced colours, everything. */
+  color: var(--text);
+}
+
+/* The canvas has a few rows more on it than are in view: the bars place it (its top and its height) so that the rows in view are where they belong. */
+.observe-bars__canvas {
+  position: absolute;
+  left: 0;
+  display: block;
+  width: 100%;
+}
+
+/*
+ * A row that has stepped back (the run is old, its shape is not on the stage: 60%; a piece of work that has not
+ * entered yet: 40%) has its bar step back with it, under a veil of the dock's own colour, so the canvas is not
+ * painted again when a row does.
+ */
+.observe-bars__faint {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background: color-mix(in srgb, var(--bg-panel) 40%, transparent);
+}
+
+.observe-bars__faint[data-faint='40'] {
+  background: color-mix(in srgb, var(--bg-panel) 60%, transparent);
+}
+
+/* While the run plays, work that has not entered yet is to the right of the playhead, under the veil there: that is its 40%. */
+.observe-bars[data-playing] .observe-bars__faint[data-faint='40'] {
+  display: none;
+}
+
+/* The playhead: one line down all rows, moved with a transform so that the canvas is not painted again. */
+.observe-bars__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--accent);
+  will-change: transform;
+}
+
+/*
+ * While the run plays, what has not happened yet is at 40%: a veil of the dock's own colour from the playhead
+ * to the right edge, moved with the line.
+ */
+.observe-bars__veil {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: color-mix(in srgb, var(--bg-panel) 60%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  will-change: transform;
+}
+
+.observe-bars__veil[data-on],
+.observe-bars__ends[data-on] {
+  opacity: 1;
+}
+
+/*
+ * While the run plays, a bar the playhead is inside ends at the line: the rest of its row is under a cover of
+ * the dock's own colour that begins at the line and moves with it. One cover a row in view; the bars turn on
+ * those of the rows the playhead is inside.
+ */
+.observe-bars__ends {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  will-change: transform;
+}
+
+.observe-bars__end {
+  position: absolute;
+  left: 0;
+  display: none;
+  width: 100%;
+  background: var(--bg-panel);
+}
+
+/* ------------------------------------------------------------------ the ruler */
+
+/* As wide as the bars and as tall as the header (22 px): the ticks, the marks of the run and the playhead's handle. */
+.observe-bars-ruler {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 22px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.observe-bars-ruler[role='slider'] {
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.observe-bars-ruler[role='slider']:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: var(--radius-sm);
+}
+
+/* A tick: a short line up from the bars, and its clock time or its sum of money beside it. */
+.observe-bars-ruler__tick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  padding: 1px 0 0 4px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.observe-bars-ruler__tick::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 6px;
+  background: var(--line-strong);
+}
+
+/* A label that would cross the right edge stands to the left of its line; where there is no room for it there either, the line stands alone. */
+.observe-bars-ruler__tick[data-side='before'] {
+  padding: 1px 4px 0 0;
+}
+
+.observe-bars-ruler__tick[data-side='before']::before {
+  right: 0;
+  left: auto;
+}
+
+/* In a told scenario the ruler has two lines of 11 px: the clock in the upper one, the numbers of the steps in the lower. */
+.observe-bars-ruler[data-told] .observe-bars-ruler__tick {
+  padding-top: 0;
+  line-height: 11px;
+}
+
+/*
+ * In a told scenario: where a step begins, with its number, in the lower half. It is above the marks of the
+ * run, with a rim of the dock's colour, so that a mark at the same moment does not make it unreadable.
+ */
+.observe-bars-ruler__step {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  height: 11px;
+  padding-left: 4px;
+  border-left: 1px solid var(--accent);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 11px;
+  text-shadow:
+    1px 0 0 var(--bg-panel),
+    -1px 0 0 var(--bg-panel),
+    0 1px 0 var(--bg-panel),
+    0 -1px 0 var(--bg-panel);
+}
+
+.observe-bars-ruler__step[data-side='before'] {
+  padding: 0 4px 0 0;
+  border-right: 1px solid var(--accent);
+  border-left: 0;
+}
+
+/* A mark of the run: a small triangle that points down at its moment, in its tone. The tone's colour is the model's (TONE_COLORS), handed in by the ruler: the same red, amber and green as the caps. */
+.observe-bars-ruler__mark {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 7px;
+  height: 5px;
+  transform: translateX(calc(var(--observe-bars-x) - 50%));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: var(--observe-bars-tone, var(--text-faint));
+}
+
+/* The playhead's handle: a larger triangle on the line the bars carry on below, moved with a transform. */
+.observe-bars-ruler__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.observe-bars-ruler__handle::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: -4px;
+  width: 9px;
+  height: 7px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: var(--accent);
+}
+
+/* The playhead is outside what is in view: its handle waits, fainter, at the edge it left by. */
+.observe-bars-ruler__handle[data-edge] {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .observe-bars__veil,
+  .observe-bars__ends {
+    transition: none;
+  }
+}
+
+/* Forced colours drop backgrounds: the line, the handle and the marks are drawn in the system's text colour. */
+@media (forced-colors: active) {
+  .observe-bars__playhead,
+  .observe-bars-ruler__handle,
+  .observe-bars-ruler__handle::after,
+  .observe-bars-ruler__mark,
+  .observe-bars-ruler__tick::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .observe-bars-ruler__mark[data-tone='bad'] {
+    background: Highlight;
+  }
+
+  .observe-bars__veil,
+  .observe-bars__faint[data-faint='40'] {
+    forced-color-adjust: none;
+    background: color-mix(in srgb, Canvas 60%, transparent);
+  }
+
+  .observe-bars__faint {
+    forced-color-adjust: none;
+    background: color-mix(in srgb, Canvas 40%, transparent);
+  }
+
+  .observe-bars__end {
+    forced-color-adjust: none;
+    background: Canvas;
+  }
+
+  .observe-bars-ruler__step {
+    text-shadow: none;
+  }
+
+  .observe-bars-ruler[role='slider']:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

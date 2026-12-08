@@ -1,0 +1,90 @@
+/* The dialog "Insert a block…": a search over the list of blocks, the rows that ask where, and one sentence of what will happen. */
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+.blocks__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Every block is seen at 1280 x 720; a lower window scrolls the list and keeps the sentence and the buttons on the page. */
+  max-height: max(132px, calc(100vh - 340px));
+  overflow-y: auto;
+}
+
+.blocks__row {
+  display: grid;
+  grid-template-columns: 9em 1fr;
+  column-gap: var(--sp-3);
+  align-items: baseline;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.blocks__row[aria-selected='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.blocks__row[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.blocks__name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.blocks__about {
+  font-size: var(--text-md);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.blocks__none {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.blocks__ask {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  align-items: center;
+}
+
+.blocks__label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* What will happen: the thing to read before Enter, so it stands out from the rows above it. */
+.blocks__says {
+  margin: 0;
+  padding: var(--sp-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: 1.45;
+}
+
+.blocks__keys {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

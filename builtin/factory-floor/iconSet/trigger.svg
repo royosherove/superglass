@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 104" data-height="22">
+  <rect x="3" y="47" width="90" height="55" rx="9" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M10 55A1 1 0 1 1 12 55A1 1 0 1 1 10 55ZM84 55A1 1 0 1 1 86 55A1 1 0 1 1 84 55ZM10 94A1 1 0 1 1 12 94A1 1 0 1 1 10 94ZM84 94A1 1 0 1 1 86 94A1 1 0 1 1 84 94Z" fill="none" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M9 87A24 24 0 0 1 57 87Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M20.01 77.5L16.11 75.25M25.5 72.01L23.25 68.11M33 70L33 65.5" fill="none" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+  <polygon points="36.77,86.33 60.77,18.33 53.23,15.67 29.23,83.67" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <circle cx="33" cy="85" r="8" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <circle cx="33" cy="85" r="2.6" fill="#b4bac6" data-role="accent" data-raise="4"/>
+  <circle cx="57" cy="17" r="13" fill="#e5484d" stroke="#852a2d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M49.27 14.93A8 8 0 0 1 53.62 9.75" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+  <circle cx="76" cy="63" r="6" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <rect x="63" y="79" width="24" height="13" rx="3" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M68.5 85.5L81.5 85.5" fill="none" stroke="#16181d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

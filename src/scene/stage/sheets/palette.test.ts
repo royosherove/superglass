@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest'
+import { luminance } from '../../../model/colors'
+import { BACKGROUNDS, LAYER_COLORS } from '../../../model/defaults'
+import { ACTIVE, ACTIVE_BEFORE, INACTIVE, OUTLINE, sheetColors } from './palette'
+
+/** WCAG contrast ratio of two colours. */
+function contrast(a: string, b: string): number {
+  const la = luminance(a)
+  const lb = luminance(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+const backgrounds = [...BACKGROUNDS.map((preset) => preset.color), '#ffffff', '#000000']
+
+describe('the colours of a layer sheet', () => {
+  it('a layer name reads on its tab on every background and tint: the active one at least as well as the others', () => {
+    for (const background of backgrounds) {
+      for (const tint of LAYER_COLORS) {
+        const active = sheetColors(background, tint, true, false)
+        const idle = sheetColors(background, tint, false, false)
+        const onActive = contrast(active.tabText, active.tab)
+        const onIdle = contrast(idle.tabText, idle.tab)
+        expect(onActive, `active name on ${background} with tint ${tint}`).toBeGreaterThanOrEqual(4.5)
+        expect(onIdle, `name on ${background} with tint ${tint}`).toBeGreaterThanOrEqual(4.5)
+        expect(onActive, `active against the others on ${background} with tint ${tint}`).toBeGreaterThanOrEqual(onIdle * 0.9)
+        // and still on the tab while the pointer is on it
+        expect(contrast(active.tabText, active.tabHover)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('the active layer stands out by its sheet, not by the colour of its name', () => {
+    for (const background of backgrounds) {
+      const active = sheetColors(background, LAYER_COLORS[0], true, false)
+      const idle = sheetColors(background, LAYER_COLORS[0], false, false)
+      expect(active.fillOpacity).toBeGreaterThan(idle.fillOpacity)
+      expect(active.borderWidth).toBeGreaterThan(idle.borderWidth)
+      // a stronger plate: further from the background than an idle tab is
+      expect(contrast(active.tab, background)).toBeGreaterThan(contrast(idle.tab, background))
+      expect(contrast(active.border, background)).toBeGreaterThan(contrast(idle.border, background))
+    }
+  })
+
+  it('a layer out of focus steps back: fainter sheet, fainter name', () => {
+    const background = BACKGROUNDS[0].color
+    const plain = sheetColors(background, LAYER_COLORS[1], false, false)
+    const dimmed = sheetColors(background, LAYER_COLORS[1], false, true)
+    expect(dimmed.fillOpacity).toBeLessThan(plain.fillOpacity)
+    expect(contrast(dimmed.tabText, dimmed.tab)).toBeLessThan(contrast(plain.tabText, plain.tab))
+  })
+
+  it('tells the active sheet from its neighbours by more than twice what it did: the wash and the border, on dark and on light', () => {
+    for (const [background, theme] of [['#0f2440', 'dark'], ['#f3f5f9', 'light']] as const) {
+      for (const tint of LAYER_COLORS) {
+        const active = sheetColors(background, tint, true, false)
+        const idle = sheetColors(background, tint, false, false)
+        // The wash: how much more of the layer's colour lies over the active sheet than over another.
+        const washBefore = ACTIVE_BEFORE.fill[theme] - INACTIVE.fill[theme]
+        expect(active.fillOpacity - idle.fillOpacity, `wash on ${background}`).toBeGreaterThanOrEqual(2 * washBefore)
+        // The border: how much line there is, its strength times its width in pixels, against a neighbour's.
+        const lineBefore = ACTIVE_BEFORE.borderStrength * ACTIVE_BEFORE.borderWidth - INACTIVE.borderStrength * INACTIVE.borderWidth
+        const lineNow = 1 * active.borderWidth - INACTIVE.borderStrength * idle.borderWidth
+        expect(lineNow, `border on ${background}`).toBeGreaterThanOrEqual(2 * lineBefore)
+        // And in colour: the border is the layer's line at full strength, further from the background than a neighbour's.
+        expect(contrast(active.border, background)).toBeGreaterThan(contrast(idle.border, background))
+        // The line of light along it is wider than the border and belongs to the active sheet alone.
+        expect(active.glow).not.toBeNull()
+        expect(active.glowWidth).toBeGreaterThan(active.borderWidth)
+        expect(idle.glow).toBeNull()
+        expect(idle.glowWidth).toBe(0)
+      }
+    }
+  })
+
+  it('pins the numbers of the active sheet, and leaves every other sheet exactly as it was', () => {
+    expect(ACTIVE.fill).toEqual({ dark: 0.24, light: 0.22 })
+    expect(ACTIVE.borderWidth).toBe(4)
+    expect(ACTIVE.glowWidth).toBe(13)
+    // What a sheet that is not the active one was drawn with before, and what an exported picture is drawn with.
+    expect(sheetColors('#0f2440', '#5b8cff', false, false)).toMatchObject({ fillOpacity: 0.07, borderWidth: 1, glow: null, shadowOpacity: 0.34 })
+    expect(sheetColors('#f3f5f9', '#5b8cff', false, false)).toMatchObject({ fillOpacity: 0.06, borderWidth: 1, glow: null, shadowOpacity: 0.17 })
+    expect(sheetColors('#0f2440', '#5b8cff', false, true).fillOpacity).toBeCloseTo(0.035, 6)
+  })
+
+  it('draws every sheet with a surface with a full line and no pulse on it, whatever its number', () => {
+    for (const solid of [0, 0.6, 1]) {
+      for (const active of [true, false]) {
+        expect(sheetColors('#0f2440', '#5b8cff', active, false, solid)).toMatchObject({ stripes: null, borderPulse: 0 })
+        // Saying "not outline only" changes nothing of it.
+        expect(sheetColors('#0f2440', '#5b8cff', active, false, solid, false)).toEqual(sheetColors('#0f2440', '#5b8cff', active, false, solid))
+      }
+    }
+  })
+
+  it('fills the active tab with the layer\'s colour: nearer to the tint than to the background', () => {
+    for (const background of ['#0f2440', '#f3f5f9']) {
+      for (const tint of LAYER_COLORS) {
+        const active = sheetColors(background, tint, true, false)
+        const idle = sheetColors(background, tint, false, false)
+        expect(contrast(active.tab, background), `${tint} on ${background}`).toBeGreaterThan(contrast(idle.tab, background))
+      }
+    }
+  })
+})
+
+describe('a sheet that is outline only', () => {
+  const each = (check: (background: string, tint: string, active: boolean, dimmed: boolean) => void) => {
+    for (const background of backgrounds) for (const tint of LAYER_COLORS) for (const active of [true, false]) for (const dimmed of [true, false]) check(background, tint, active, dimmed)
+  }
+
+  it('has no surface, no shadow on it and no line of light: nothing but a striped edge', () => {
+    each((background, tint, active, dimmed) => {
+      expect(sheetColors(background, tint, active, dimmed, 0, true)).toMatchObject({
+        fillOpacity: 0,
+        cover: 0,
+        shadowOpacity: 0,
+        glow: null,
+        glowWidth: 0,
+        stripes: { dash: OUTLINE.dash, gap: OUTLINE.gap },
+      })
+    })
+  })
+
+  it('keeps the name tab exactly as the sheet with its surface has it', () => {
+    each((background, tint, active, dimmed) => {
+      const { tab, tabHover, tabText } = sheetColors(background, tint, active, dimmed)
+      expect(sheetColors(background, tint, active, dimmed, 0, true)).toMatchObject({ tab, tabHover, tabText })
+    })
+  })
+
+  it('tells the layer in hand by its line: the wide border at full strength, more than twice a neighbour’s line', () => {
+    for (const [background, theme] of [['#0f2440', 'dark'], ['#f3f5f9', 'light']] as const) {
+      for (const tint of LAYER_COLORS) {
+        const inHand = sheetColors(background, tint, true, false, 0, true)
+        const idle = sheetColors(background, tint, false, false, 0, true)
+        // The layer in hand: the very border a sheet with its surface has, striped.
+        expect(inHand.border).toBe(sheetColors(background, tint, true, false).border)
+        expect(inHand.borderWidth).toBe(ACTIVE.borderWidth)
+        // How much line there is, its strength times its width in pixels, against a neighbour's. On a light
+        // diagram a neighbour's line is the stronger one, so that it reads there as it does on a dark one.
+        expect(1 * inHand.borderWidth, `line on ${background}`).toBeGreaterThan(2 * OUTLINE.borderStrength[theme] * idle.borderWidth)
+        expect(contrast(inHand.border, background), `${tint} on ${background}`).toBeGreaterThan(contrast(idle.border, background))
+        // The pulse of a layer that has just come in hand is on the line: there is nothing else to carry it.
+        expect(inHand.borderPulse).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('a neighbour’s line stands alone, so it is wider and stronger than a glass sheet’s border, and steps back out of focus', () => {
+    for (const background of ['#0f2440', '#f3f5f9']) {
+      const glass = sheetColors(background, '#5b8cff', false, false)
+      const edge = sheetColors(background, '#5b8cff', false, false, 0, true)
+      const outOfFocus = sheetColors(background, '#5b8cff', false, true, 0, true)
+      expect(edge.borderWidth).toBeGreaterThan(glass.borderWidth)
+      expect(contrast(edge.border, background)).toBeGreaterThan(contrast(glass.border, background))
+      expect(contrast(outOfFocus.border, background)).toBeLessThan(contrast(edge.border, background))
+    }
+  })
+
+  it('a neighbour’s line reads on a light diagram as it does on a dark one, in every layer colour', () => {
+    for (const background of ['#0f2440', '#f3f5f9']) {
+      for (const tint of LAYER_COLORS) expect(contrast(sheetColors(background, tint, false, false, 0, true).border, background), `${tint} on ${background}`).toBeGreaterThan(2.2)
+    }
+  })
+
+  it('wins over a number: a layer that is outline only has no floor, whatever number comes with it', () => {
+    expect(sheetColors('#0f2440', '#5b8cff', false, false, 1, true)).toEqual(sheetColors('#0f2440', '#5b8cff', false, false, 0, true))
+  })
+
+  it('has stripes a room can tell from a full line at the zoom the first visit’s example opens at', () => {
+    // 15%: a stripe of at least 10 px and a gap of at least 6, the stripe the longer of the two.
+    expect(OUTLINE.dash * 0.15).toBeGreaterThanOrEqual(10)
+    expect(OUTLINE.gap * 0.15).toBeGreaterThanOrEqual(6)
+    expect(OUTLINE.dash).toBeGreaterThan(OUTLINE.gap)
+  })
+})

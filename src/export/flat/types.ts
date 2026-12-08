@@ -1,0 +1,258 @@
+import type { Artwork } from '../../art'
+import type { LoopLogic } from '../../model/loopLogic'
+import type { ArrowHead, Color, DashStyle, ID, ShapeFont, ShapeKind } from '../../model/types'
+import type { PathCommand, Pt } from './path'
+
+/**
+ * The "flat diagram": the document as seen from straight above, with every colour, outline, text line and
+ * connector path resolved. SVG, PowerPoint and PDF are all drawn from this one description, so they agree.
+ *
+ * Plan coordinates: x = world X (to the right), y = world Z (down the page). One unit is one diagram unit.
+ */
+
+export interface FlatBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface FlatDiagram {
+  name: string
+  /** The page colour, or null for a transparent export. */
+  background: Color | null
+  /** The colour `'auto'` inks were resolved against: the background, or white when it is transparent. */
+  inkBackground: Color
+  /** Readable ink on `inkBackground` (titles, connector labels). */
+  ink: Color
+  /** Everything that is drawn, plus the padding. */
+  bounds: FlatBounds
+  /** The included layers, bottom to top. */
+  layers: FlatLayer[]
+}
+
+export interface FlatLayer {
+  id: ID
+  name: string
+  color: Color
+  /** Position in the document's layer stack, 0 = bottom. */
+  index: number
+  /** Zones first, then the other shapes in document order. */
+  shapes: FlatShape[]
+  /**
+   * Connectors drawn with this layer, in document order. A connector between two layers is drawn with the
+   * upper one, so it passes over the lower layer's shapes and under the upper layer's.
+   */
+  connectors: FlatConnector[]
+}
+
+/** One filled and / or stroked outline, in the owning shape's local coordinates. */
+export interface FlatPart {
+  /** What the part is ("body", "cap", "fold", "head", "frame"): for readable output and for tests. */
+  role: string
+  path: PathCommand[]
+  fill: Color | null
+  stroke: Color | null
+  strokeWidth: number
+  /** Dash pattern for the outline, or null for a solid line (every shape's, as on the stage: zones too). */
+  dash: number[] | null
+  /** How strong this part's fill is, where it is not the shape's `fillOpacity`: a zone's wall alone has one. */
+  fillOpacity?: number
+}
+
+/**
+ * The picture of an image shape, lying on the shape's card (its `frame` part, drawn first): the whole picture
+ * at its own proportions, as large as fits the room the stage gives it, and centred. Never stretched.
+ */
+export interface FlatImage {
+  /** Data URL of the picture. */
+  href: string
+  /** The box the picture is drawn in, in the shape's local coordinates. */
+  x: number
+  y: number
+  width: number
+  height: number
+  /**
+   * True when the picture's own size could be read, so the box has the picture's proportions. False when it
+   * could not: the box is then the whole room, and whatever draws the picture fits it into that box itself.
+   */
+  fitted: boolean
+}
+
+/** A picture of a label, for output formats whose font cannot draw the label's characters. */
+export interface FlatRaster {
+  href: string
+  /** Top-left corner and size, in the same coordinates as the label. */
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface FlatPlate {
+  color: Color
+  opacity: number
+  /** Space between the text block and the plate's edge. */
+  padX: number
+  padY: number
+  radius: number
+}
+
+export interface FlatLabel {
+  /** The text as typed, with its explicit line breaks (PowerPoint wraps it natively). */
+  text: string
+  /** The text wrapped to `maxWidth` in the label font. */
+  lines: string[]
+  /** Anchor: the block's centre (`align: 'middle'`) or left edge (`'start'`). Shape labels: local coordinates. */
+  x: number
+  /** Anchor: the block's centre (`valign: 'middle'`) or top edge (`'top'`). */
+  y: number
+  align: 'start' | 'middle'
+  valign: 'top' | 'middle'
+  maxWidth: number
+  fontSize: number
+  /** Set on a shape's name that is smaller than the document sets it: it was shrunk to stay on its shape. */
+  shrunk?: true
+  /** Distance between baselines, in units. */
+  lineHeight: number
+  bold: boolean
+  italic: boolean
+  /**
+   * Set where the words stand in the monospace font: every line is as wide as its characters times the font's
+   * advance, and `align` is `'start'`: the block is placed as a whole and its lines begin at its left edge.
+   */
+  font?: ShapeFont
+  color: Color
+  /** Width of the widest line and height of all lines, as measured when the label was wrapped. */
+  width: number
+  height: number
+  /**
+   * Degrees, clockwise, by which the label is turned about its shape's centre on top of the shape's own
+   * rotation. Set on the name of a turned shape whose symbol stays upright (a cylinder's can, a standing
+   * figure): there the name alone shows which way the shape faces, as on the stage.
+   */
+  turn?: number
+  /** A small background behind the text (connector labels). */
+  plate?: FlatPlate
+  raster?: FlatRaster
+}
+
+/**
+ * What a shape with a diagram inside carries: which diagram it explodes into, and the mark that tells readers
+ * there is more (a small round plate with three stacked sheets, at the shape's top-right corner).
+ */
+export interface FlatInside {
+  /** The sub-diagram the shape explodes into. */
+  diagramId: ID
+  /** That diagram's name, on one line. */
+  diagramName: string
+  /** Centre and radius of the mark, in the shape's local coordinates. */
+  x: number
+  y: number
+  radius: number
+  /** The mark, back to front: the `plate`, then the `sheets` on it. It turns with the shape. */
+  parts: FlatPart[]
+}
+
+export interface FlatShape {
+  id: ID
+  kind: ShapeKind
+  /** Name for selection panes and element ids: the label on one line, or the kind's name. */
+  name: string
+  layerId: ID
+  /** Centre of the footprint. */
+  cx: number
+  cy: number
+  /**
+   * Footprint size: width along x, height along y (the document's depth). For a turned symbol that stands
+   * upright it is the room the turned footprint takes on the page: the symbol is drawn at that size.
+   */
+  width: number
+  height: number
+  /**
+   * Degrees, clockwise on the page. Parts, picture, artwork and label all turn with the shape. Always 0 for a
+   * symbol that stands upright (a cylinder's can, a standing figure): its name carries the turn (`label.turn`).
+   */
+  rotation: number
+  /**
+   * The shape's own colours, resolved (the parts may use lighter / darker tones of the fill). For a shape made
+   * of artwork the fill is the colour of the artwork's body elements, and there is no outline.
+   */
+  fill: Color
+  stroke: Color | null
+  strokeWidth: number
+  /** 0..1, for the whole body: outline, fill, picture and artwork (not the label). Zones keep 1 and fade their fill instead. */
+  opacity: number
+  /** 0..1, for the fill alone: a zone's translucency. 1 for every other kind. */
+  fillOpacity: number
+  parts: FlatPart[]
+  image: FlatImage | null
+  /**
+   * The artwork a shape of kind 'art' is made of: drawn exactly as its SVG, with its body elements in `fill`.
+   * It is fitted into `width` by `height` and centred, never stretched (`artFit` in src/art; `artBox` in
+   * flat/build.ts gives the box it is drawn in), so a shape of other proportions has room to spare around it.
+   * The shape then has no parts. Its name is a caption under it (a label with `valign: 'top'`) or lies on
+   * its face (`'middle'`), as the artwork asks. Null for every other kind, and for an artwork shape whose
+   * artwork cannot be found: that one is drawn as a plain block in its colour.
+   */
+  art: Artwork | null
+  label: FlatLabel | null
+  /** Set when the shape has a diagram inside (`node.explodesTo` names an existing sub-diagram). */
+  inside: FlatInside | null
+}
+
+/**
+ * The sign a loop wears for the logic it says: a ring with the drawing of its kind inside, standing on the
+ * loop's line where the stage shows it (./loopSign.ts).
+ */
+export interface FlatSign {
+  /** The kind, as a file keeps it. */
+  logic: LoopLogic
+  /** The kind in a person's words ("While … is true"): what a reader of the screen is told. */
+  words: string
+  /** Plan coordinates of its middle. */
+  x: number
+  y: number
+  /** How far it reaches from its middle, its paper included. */
+  radius: number
+  /** Back to front: the `paper` it stands on, its `ring`, then the `drawing` inside. */
+  parts: FlatPart[]
+}
+
+export interface FlatConnector {
+  id: ID
+  /** "Source label to target label". */
+  name: string
+  sourceId: ID
+  targetId: ID
+  /** True when the two ends sit on different layers. */
+  crossLayer: boolean
+  /**
+   * The path as drawn, tip to tip (at least two points): the route seen from above, cut where it meets the
+   * two shapes' outlines. Corners are rounded the way the router rounded them.
+   */
+  points: Pt[]
+  color: Color
+  width: number
+  dash: DashStyle
+  /** 0..1 */
+  opacity: number
+  startHead: ArrowHead
+  endHead: ArrowHead
+  /**
+   * A bar only: the way it faces on the plan, into the shape it lies against, along whose outline it lies
+   * (`barFacings`, connectors.ts). Absent: the way the line arrives, which is what every other end faces.
+   */
+  startFacing?: Pt
+  endFacing?: Pt
+  /** Plan coordinates; anchored at the block's centre. */
+  label: FlatLabel | null
+  /** A loop that says its logic only: the sign it wears. It is as faint as its connector. */
+  sign?: FlatSign
+  /**
+   * Only one end of the connector is on the page (the other shape stands on a layer that is not): `points` is
+   * the stretch that is drawn, from the shape on the page, and these are the connectors an exporter draws in
+   * its place, each a piece of that stretch at one strength (./halfShown.ts). Absent: both ends are on the page.
+   */
+  pieces?: FlatConnector[]
+}

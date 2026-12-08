@@ -1,0 +1,187 @@
+import { createLayer } from './defaults'
+import { newId } from './ids'
+import type { ArchDocument, DiagramContent, DiagramFrame, ID, NodeItem, SubDiagram } from './types'
+
+/**
+ * Sub-diagrams ("exploding" a shape into a diagram of its own). Pure helpers; the store actions that use them
+ * live in store/docStore.ts. Read the comment on `ArchDocument` in types.ts first: the top-level content of a
+ * document is always the diagram that is open, and `trail` holds the diagrams underneath it.
+ */
+
+const NO_DIAGRAMS: Readonly<Record<ID, SubDiagram>> = Object.freeze({})
+const NO_TRAIL: readonly DiagramFrame[] = Object.freeze([])
+
+/** The document's sub-diagrams (never undefined). The entry of the open one is out of date while it is open. */
+export function subDiagramsOf(doc: ArchDocument): Readonly<Record<ID, SubDiagram>> {
+  return doc.diagrams ?? NO_DIAGRAMS
+}
+
+/** The diagrams underneath the open one, the root first (never undefined; empty at the root). */
+export function trailOf(doc: ArchDocument): readonly DiagramFrame[] {
+  return doc.trail ?? NO_TRAIL
+}
+
+/** True while a sub-diagram is open on the stage. */
+export function isInsideSubDiagram(doc: ArchDocument): boolean {
+  return !!doc.openDiagramId
+}
+
+/** How many levels below the root the open diagram is (0 at the root). */
+export function diagramDepth(doc: ArchDocument): number {
+  return trailOf(doc).length
+}
+
+/** Just the five content fields of a diagram, sharing the same objects (no copying). */
+export function contentOf(d: DiagramContent): DiagramContent {
+  return { layers: d.layers, groundLayerId: d.groundLayerId, nodes: d.nodes, edges: d.edges, views: d.views }
+}
+
+/** A new, empty sub-diagram with a single layer. */
+export function newSubDiagram(name: string, id: ID = newId('g')): SubDiagram {
+  const layer = createLayer('Layer 1', 0)
+  return { id, name: name.trim() || 'Diagram', layers: [layer], groundLayerId: layer.id, nodes: {}, edges: {}, views: [] }
+}
+
+/** A good default name for the diagram inside a shape: its label on one line, or its kind. */
+export function subDiagramNameFor(node: NodeItem): string {
+  const label = node.label.replace(/\s+/g, ' ').trim()
+  return label ? `Inside ${label}` : 'Inside this shape'
+}
+
+export interface Crumb {
+  /** null for the root diagram. */
+  diagramId: ID | null
+  name: string
+}
+
+/** The path from the root to the open diagram, root first, open diagram last. One entry at the root. */
+export function breadcrumbs(doc: ArchDocument): Crumb[] {
+  const diagrams = subDiagramsOf(doc)
+  const nameOf = (id: ID | null): string => (id === null ? doc.name : (diagrams[id]?.name ?? 'Diagram'))
+  const crumbs: Crumb[] = trailOf(doc).map((frame) => ({ diagramId: frame.diagramId, name: nameOf(frame.diagramId) }))
+  const open = doc.openDiagramId ?? null
+  crumbs.push({ diagramId: open, name: nameOf(open) })
+  return crumbs
+}
+
+/** Name of the diagram that is open on the stage (the document's name at the root). */
+export function openDiagramName(doc: ArchDocument): string {
+  const crumbs = breadcrumbs(doc)
+  return crumbs[crumbs.length - 1].name
+}
+
+/**
+ * True when the shape can be exploded right now: it links to an existing sub-diagram which is not already open
+ * somewhere on the trail (a diagram cannot be opened inside itself).
+ */
+export function canEnter(doc: ArchDocument, nodeId: ID): boolean {
+  const target = doc.nodes[nodeId]?.explodesTo
+  if (!target || !subDiagramsOf(doc)[target]) return false
+  if (doc.openDiagramId === target) return false
+  return !trailOf(doc).some((frame) => frame.diagramId === target)
+}
+
+/**
+ * The document with the root diagram open: what gets written to files and what a fresh load starts from.
+ * The open sub-diagram's live content is stored back into `diagrams`, the root content returns to the top level,
+ * and the navigation fields are cleared. Returns the same object when the root is already open.
+ */
+export function flattenToRoot(doc: ArchDocument): ArchDocument {
+  const trail = trailOf(doc)
+  if (!doc.openDiagramId && trail.length === 0) return doc
+  const diagrams: Record<ID, SubDiagram> = { ...subDiagramsOf(doc) }
+  // Walk up the trail, storing each level's live content back where it belongs.
+  let live: DiagramContent = contentOf(doc)
+  let liveId: ID | null = doc.openDiagramId ?? null
+  for (let i = trail.length - 1; i >= 0; i--) {
+    if (liveId !== null && diagrams[liveId]) diagrams[liveId] = { ...diagrams[liveId], ...live }
+    live = contentOf(trail[i])
+    liveId = trail[i].diagramId
+  }
+  const { trail: _trail, openDiagramId: _open, ...rest } = doc
+  const out: ArchDocument = { ...rest, ...live }
+  if (Object.keys(diagrams).length > 0) out.diagrams = diagrams
+  else delete out.diagrams
+  return out
+}
+
+/**
+ * A stand-alone document that shows one sub-diagram as if it were the root (for exporters and thumbnails).
+ * Uses the live content when that sub-diagram is the open one. Null when the id is unknown.
+ */
+export function diagramAsDocument(doc: ArchDocument, diagramId: ID): ArchDocument | null {
+  const flat = flattenToRoot(doc)
+  const sub = subDiagramsOf(flat)[diagramId]
+  if (!sub) return null
+  return { ...flat, ...contentOf(sub), id: sub.id, name: sub.name }
+}
+
+export interface PlacedNode {
+  /** The diagram the shape lives in: null for the root. */
+  diagramId: ID | null
+  node: NodeItem
+}
+
+/** Every shape in the document: the root's and every sub-diagram's. */
+export function allNodes(doc: ArchDocument): PlacedNode[] {
+  const flat = flattenToRoot(doc)
+  const out: PlacedNode[] = Object.values(flat.nodes).map((node) => ({ diagramId: null, node }))
+  for (const sub of Object.values(subDiagramsOf(flat))) {
+    for (const node of Object.values(sub.nodes)) out.push({ diagramId: sub.id, node })
+  }
+  return out
+}
+
+/** How many shapes anywhere in the document explode into the given sub-diagram. */
+export function countLinks(doc: ArchDocument, diagramId: ID): number {
+  return allNodes(doc).filter((p) => p.node.explodesTo === diagramId).length
+}
+
+/** What "the same" means when a shape's diagram is applied to similar shapes. */
+export type SimilarBy = 'type' | 'shape' | 'text' | 'colour'
+
+function sameText(a: string, b: string): boolean {
+  return a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/**
+ * Other shapes in the OPEN diagram that are "the same" as the given one:
+ * - type:   created from the same concept (falls back to the same shape kind when it has no concept)
+ * - shape:  the same shape kind
+ * - text:   the same label, ignoring case and spacing (never matches an empty label)
+ * - colour: the same fill colour
+ */
+export function similarNodes(doc: ArchDocument, node: NodeItem, by: SimilarBy): NodeItem[] {
+  const others = Object.values(doc.nodes).filter((n) => n.id !== node.id)
+  switch (by) {
+    case 'type':
+      return node.concept ? others.filter((n) => n.concept === node.concept) : others.filter((n) => !n.concept && n.kind === node.kind)
+    case 'shape':
+      return others.filter((n) => n.kind === node.kind)
+    case 'text':
+      return node.label.trim() ? others.filter((n) => sameText(n.label, node.label)) : []
+    case 'colour':
+      return others.filter((n) => n.style.fill.toLowerCase() === node.style.fill.toLowerCase())
+  }
+}
+
+/**
+ * The diagrams a person can reach, by id: the open one and the ones underneath it, and every diagram that a
+ * shape of a diagram a person can reach opens. A diagram the document keeps after the last shape that opened
+ * it was deleted or cut is not among them, and neither is one that only its shapes open.
+ */
+export function openedDiagrams(doc: ArchDocument): Set<ID> {
+  const trail = trailOf(doc)
+  const subs = subDiagramsOf(doc)
+  const opened = new Set<ID>([doc.openDiagramId, ...trail.map((frame) => frame.diagramId)].filter((id) => typeof id === 'string'))
+  // The entries of the open diagram and of the ones underneath it are out of date: their shapes are the document's and the trail's.
+  const unread: Array<Record<ID, NodeItem>> = [doc.nodes, ...trail.map((frame) => frame.nodes)]
+  for (let nodes = unread.pop(); nodes; nodes = unread.pop()) {
+    for (const { explodesTo } of Object.values(nodes)) {
+      if (explodesTo === undefined || opened.has(explodesTo) || !Object.hasOwn(subs, explodesTo)) continue
+      opened.add(explodesTo)
+      unread.push(subs[explodesTo].nodes)
+    }
+  }
+  return opened
+}

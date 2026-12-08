@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 110" data-height="20">
+  <rect x="9" y="97" width="90" height="11" rx="3" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="46" y="30" width="16" height="13" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M19 95L24.5 47Q25.5 41 31.5 41L76.5 41Q82.5 41 83.5 47L89 95Q89.5 99 85.5 99L22.5 99Q18.5 99 19 95Z" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <rect x="3" y="22" width="102" height="10" rx="4" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <rect x="36" y="3" width="36" height="21" rx="3" fill="#e3b77c" stroke="#846a48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M54 5.5L54 21.5" fill="none" stroke="#967952" stroke-width="5" stroke-linecap="butt" stroke-linejoin="round"/>
+  <circle cx="54" cy="71" r="25" fill="#ffffff" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M38.55 62.78A17.5 17.5 0 0 1 51.56 53.67" fill="none" stroke="#e5484d" stroke-width="6" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M56.44 53.67A17.5 17.5 0 0 1 69.45 62.78" fill="none" stroke="#2fc55e" stroke-width="6" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M57.2 66.9L65.39 56.42" fill="none" stroke="#16181d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="54" cy="71" r="4" fill="#16181d" data-role="accent" data-raise="3"/>
+  <circle cx="29.5" cy="90.5" r="4.5" fill="#b4424a" stroke="#852a2d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <circle cx="78.5" cy="90.5" r="4.5" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+</svg>

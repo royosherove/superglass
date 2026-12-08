@@ -1,0 +1,126 @@
+/*
+ * A task's clip in the tutorial's card (./Clip.tsx): beside the words on the right, from the card's top down to
+ * the foot, which runs under both. Every rule here holds only while the clip's element is in the card: without
+ * it the card is laid out by ./tutorials.css alone.
+ */
+
+.tutorial-card:has(> .tutorial-clip) {
+  /* The film as the card shows it, and its room with the gap to the words. */
+  --clip-w: 192px;
+  --clip-room: calc(var(--clip-w) + var(--sp-3));
+  display: grid;
+  /*
+   * Under 480 px of the card's own width the clip has no room at all, and the card is the card without a clip:
+   * the second column is nothing up to 479 px and the clip's whole room from 480 px on (100% is the card's width
+   * without its padding and its border); only within a fiftieth of a px above 479 is it something between. The
+   * element stays in the card either way, so the card is measured as it is drawn.
+   */
+  grid-template-columns: minmax(0, 1fr) clamp(0px, calc((100% + 2 * var(--sp-3) + 2px - 479px) * 9999), var(--clip-room));
+  /* The words keep to the top; what the clip is taller than they are is room above the foot. */
+  grid-template-rows: repeat(6, auto) 1fr auto;
+}
+
+.tutorial-card:has(> .tutorial-clip) > * {
+  grid-column: 1;
+}
+
+.tutorial-card:has(> .tutorial-clip) > .tutorial-card__foot {
+  grid-area: 8 / 1 / 9 / 3;
+}
+
+/*
+ * The clip's element is asked how wide it is (it is as wide as its column, whatever it holds): in a column of no
+ * width its group is not displayed, so that nothing of the clip is there, for the pointer, for the keyboard and
+ * for a screen reader alike, and nothing of it is fetched or played (./Clip.tsx asks for the group's box).
+ */
+.tutorial-card > .tutorial-clip {
+  position: relative;
+  grid-area: 1 / 2 / 8 / 3;
+  align-self: start;
+  container-type: inline-size;
+}
+
+/* One cell for the picture, the line that says it did not load and the button. */
+.tutorial-clip__group {
+  display: grid;
+}
+
+.tutorial-clip__group > * {
+  grid-area: 1 / 1;
+  justify-self: end;
+}
+
+@container (width < 1px) {
+  .tutorial-clip__group {
+    display: none;
+  }
+}
+
+/* The box is there at its final size from the first paint of a task, with or without a film: its ground until one plays. */
+.tutorial-clip__picture {
+  width: var(--clip-w);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.tutorial-clip__film {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  /* The film takes no press and no hover of its own: the pointer is over the clip only inside the box. */
+  pointer-events: none;
+}
+
+.tutorial-clip__failed {
+  align-self: center;
+  width: var(--clip-w);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/*
+ * Shown only while the pointer is over the clip or the keyboard is in the card: at rest the picture has nothing
+ * on it, and a button that is not shown takes no press.
+ */
+.tutorial-clip__hide {
+  position: relative;
+  z-index: 1;
+  align-self: start;
+  margin: var(--sp-1);
+  background: var(--bg-panel);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tutorial-clip:hover .tutorial-clip__hide,
+.tutorial-card:focus-within .tutorial-clip__hide {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A finger has no hover: what it could not find is shown. */
+@media (hover: none) {
+  .tutorial-clip__hide {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/*
+ * A larger look, while the pointer rests on the clip or the keyboard is on its button: the film at the file's
+ * own size, laid over the words and the stage from the box's top right corner. It leaves the box and takes no
+ * room, so the card's own box does not change and the stage frames nothing anew.
+ */
+.tutorial-clip:has(.tutorial-clip__picture:hover, .tutorial-clip__hide:hover, .tutorial-clip__hide:focus-visible) .tutorial-clip__film {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(2 * var(--clip-w));
+  height: auto;
+  aspect-ratio: 16 / 9;
+  box-shadow: var(--shadow-pop);
+}

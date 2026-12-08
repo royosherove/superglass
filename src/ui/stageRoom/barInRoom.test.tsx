@@ -1,0 +1,381 @@
+// @vitest-environment jsdom
+import type { RootStore } from '@react-three/fiber'
+import { act, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import * as THREE from 'three'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HOP_PX } from '../../hereMarker/place'
+import { createDocument, createNode } from '../../model/defaults'
+import { bridge } from '../../scene/bridge'
+import { setTextBoxes } from '../../scene/factory/stageText'
+import { readPage } from '../../scene/stageRoom/fixedOnPage'
+import { room } from '../../scene/stageRoom/room'
+import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { placeRoom } from '../../stageRoom'
+import type { RoomInput } from '../../stageRoom'
+import { emptyRoom, picturesUnder, plate, SIGN } from '../../stageRoom/testkit'
+import { forgetClassicBars, setClassicBars } from '../chrome/leanPlace'
+import { BAR_STEPS } from '../inspector/barSteps'
+import { TOOLBAR_GAP } from '../inspector/placement'
+import { useFollowSelection } from '../inspector/useFollowSelection'
+import { barSide, barThing, selectionSays, sightSays } from './barInRoom'
+
+/** How far each shape has risen on its way to another layer: 0 at rest, as in the app. */
+const rises = vi.hoisted(() => ({ of: (() => 0) as (id: string) => number }))
+vi.mock('../../scene/layerMotion/motion', async (original) => ({ ...(await original<typeof import('../../scene/layerMotion/motion')>()), nodeRise: (id: string) => rises.of(id) }))
+
+/**
+ * What the drawing says of the selection to the stage's room, and the bar's own words. A stage of 932 by 614
+ * under a camera that looks straight down: a point of the world at x, z is drawn at 466 + x, 307 + z.
+ */
+
+const STAGE = { width: 932, height: 614 }
+
+beforeEach(() => {
+  const camera = new THREE.OrthographicCamera(-STAGE.width / 2, STAGE.width / 2, STAGE.height / 2, -STAGE.height / 2, 0.1, 5000)
+  camera.position.set(0, 1000, 0)
+  camera.up.set(0, 0, -1)
+  camera.lookAt(0, 0, 0)
+  camera.updateMatrixWorld()
+  camera.updateProjectionMatrix()
+  bridge.store = { getState: () => ({ camera, size: STAGE, gl: { domElement: document.createElement('canvas') }, invalidate: () => {} }) } as unknown as RootStore
+
+  const doc = createDocument('The bar in the room')
+  const layerId = doc.layers[0].id
+  doc.nodes.a = createNode({ id: 'a', layerId, kind: 'box', x: 0, z: 0, label: 'Alpha' })
+  doc.nodes.b = createNode({ id: 'b', layerId, kind: 'box', x: 200, z: 100, label: 'Beta' })
+  doc.nodes.far = createNode({ id: 'far', layerId, kind: 'box', x: 5000, z: 0, label: 'Out of sight' })
+  doc.nodes.ground = createNode({ id: 'ground', layerId, kind: 'zone', x: 0, z: 0, label: 'A zone' })
+  useDoc.getState().setDocument(doc)
+  useUI.setState({ appMode: 'factory', viewMode: '2d', gizmo: false, selection: { nodeIds: ['a'], edgeIds: [] } })
+})
+
+afterEach(() => {
+  for (const book of ['here', 'breaks', 'hand', 'handAsDrawn'] as const) setTextBoxes(book, [])
+  rises.of = () => 0
+  bridge.store = null
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('what the drawing says of the selection (selectionSays)', () => {
+  it('says the one selected shape itself, and the same box as what the bar stands at while the shape carries nothing', () => {
+    const { selection } = selectionSays()()
+    const { size } = useDoc.getState().doc.nodes.a
+    expect(selection?.ids).toEqual(['a'])
+    expect(selection?.shape).toEqual(selection?.box)
+    expect(selection?.shape?.x).toBeCloseTo(466 - size.width / 2, 6)
+    expect(selection?.shape?.width).toBeCloseTo(size.width, 6)
+    expect(selection).toMatchObject({ pin: null, marker: null, name: null, own: [], ends: [] })
+  })
+
+  it('says no shape of its own for several shapes', () => {
+    useUI.setState({ selection: { nodeIds: ['a', 'b'], edgeIds: [] } })
+    const { selection } = selectionSays()()
+    expect(selection?.ids).toEqual(['a', 'b'])
+    expect(selection?.shape).toBeNull()
+  })
+
+  it('says each shape of several as it is drawn, for the tools to keep off every one of them; nothing of the kind for one shape', () => {
+    expect(selectionSays()().selection).not.toHaveProperty('several')
+    useUI.setState({ selection: { nodeIds: ['a', 'b'], edgeIds: [] } })
+    const { selection } = selectionSays()()
+    const { a, b } = useDoc.getState().doc.nodes
+    expect(selection?.several).toHaveLength(2)
+    expect(selection?.several?.[0].x).toBeCloseTo(466 - a.size.width / 2, 6)
+    expect(selection?.several?.[0].width).toBeCloseTo(a.size.width, 6)
+    expect(selection?.several?.[1].x).toBeCloseTo(666 - b.size.width / 2, 6)
+  })
+
+  it('says no zone and no shape out of sight among the shapes of several: a zone is ground, as the canvas is', () => {
+    useUI.setState({ selection: { nodeIds: ['a', 'far', 'ground'], edgeIds: [] } })
+    const { selection } = selectionSays()()
+    expect(selection?.several).toHaveLength(1)
+    expect(selection?.several?.[0].x).toBeCloseTo(466 - useDoc.getState().doc.nodes.a.size.width / 2, 6)
+  })
+
+  it('says the other shapes in sight with their middles: not the selected, not a zone, not what is off the stage, and no name', () => {
+    const { drawing } = selectionSays()()
+    const { size } = useDoc.getState().doc.nodes.b
+    expect(drawing.names).toEqual([])
+    expect(drawing.shapes).toHaveLength(1)
+    expect(drawing.shapes[0].x).toBeCloseTo(666 - size.width / 2, 6)
+    expect(drawing.shapes[0].width).toBeCloseTo(size.width, 6)
+    expect(drawing.middles).toHaveLength(1)
+    expect(drawing.middles[0].x).toBeCloseTo(666, 6)
+    expect(drawing.middles[0].y).toBeCloseTo(407, 6)
+  })
+
+  it('says the marker over the selection as its pin and raises the box a hop and the reach of the bar’s shadow over it; a marker elsewhere is no pin', () => {
+    const says = selectionSays()
+    const bare = says().selection!
+    const pin = { x: 450, y: bare.box.y - 50, width: 32, height: 42 }
+    setTextBoxes('here', [pin])
+    const marked = says().selection!
+    expect(marked.pin).toEqual(pin)
+    expect(marked.box.y).toBe(pin.y - HOP_PX - 16 + TOOLBAR_GAP)
+    expect(marked.shape).toEqual(bare.shape)
+    setTextBoxes('here', [{ ...pin, x: 650 }])
+    expect(says().selection).toEqual(bare)
+  })
+
+  it('says the mark of a breakpoint whose foot stands on the selection as its own, and raises the box over it', () => {
+    const says = selectionSays()
+    const bare = says().selection!
+    const mark = { x: 466 - 9, y: bare.box.y - 10, width: 18, height: 18 }
+    setTextBoxes('breaks', [mark, { ...mark, x: 660 }])
+    const marked = says().selection!
+    expect(marked.own).toEqual([mark])
+    expect(marked.box.y).toBe(mark.y - 28 + TOOLBAR_GAP)
+  })
+
+  it('says the name in hand where it is DRAWN, never where the names’ first layout put it', () => {
+    // The first layout stands the name under its shape (the book 'hand': the lines under shapes give way to it); a line as drawn lies
+    // there all the same, so the second layout draws the name over its shape (the book 'handAsDrawn'). The bar keeps off that box.
+    const first = { x: 440, y: 340, width: 52, height: 16 }
+    const drawn = { x: 440, y: 290, width: 52, height: 16 }
+    setTextBoxes('hand', [first])
+    setTextBoxes('handAsDrawn', [drawn])
+    expect(selectionSays()().selection?.name).toEqual(drawn)
+  })
+
+  it('says no name where none is drawn, whatever the first layout said', () => {
+    setTextBoxes('hand', [{ x: 440, y: 340, width: 52, height: 16 }])
+    expect(selectionSays()().selection?.name).toBeNull()
+  })
+
+  it('says nothing in hand where nothing is selected, and still nothing of the page is asked', () => {
+    useUI.setState({ selection: { nodeIds: [], edgeIds: [] } })
+    expect(selectionSays()().selection).toBeNull()
+  })
+
+  it('says every shape in sight with its middle where nothing is selected: the shape let go of is one of them', () => {
+    useUI.setState({ selection: { nodeIds: [], edgeIds: [] } })
+    const { drawing } = selectionSays()()
+    expect(drawing.names).toEqual([])
+    expect(drawing.shapes).toHaveLength(2)
+    expect(drawing.middles.map((middle) => [Math.round(middle.x), Math.round(middle.y)])).toEqual([[466, 307], [666, 407]])
+  })
+
+  it('says every shape in sight while the selected shape is on its way to another layer: nothing is in hand then', () => {
+    rises.of = (id) => (id === 'a' ? 12 : 0)
+    const { selection, drawing } = selectionSays()()
+    expect(selection).toBeNull()
+    expect(drawing.shapes).toHaveLength(2)
+  })
+})
+
+describe('the room with nothing selected is told the shapes in sight', () => {
+  /** Two shapes under the stage's upper left corner, where a sign of that corner first stands, and nothing selected: the room as the drawing says it. */
+  function twoUnderTheCorner(): RoomInput {
+    const { doc } = useDoc.getState()
+    const layerId = doc.layers[0].id
+    const upper = createNode({ id: 'upper', layerId, kind: 'box', x: -366, z: -247, label: 'Upper' })
+    const lower = createNode({ id: 'lower', layerId, kind: 'box', x: -366, z: -137, label: 'Lower' })
+    useDoc.getState().setDocument({ ...doc, nodes: { upper, lower } })
+    useUI.setState({ selection: { nodeIds: [], edgeIds: [] } })
+    return { ...emptyRoom(STAGE), ...sightSays() }
+  }
+
+  it('a sign that keeps off pictures takes the clear place along its edge, whole, off the two shapes under its corner', () => {
+    const input = { ...twoUnderTheCorner(), things: [SIGN] }
+    const corner = { x: SIGN.gap, y: SIGN.gap, ...SIGN.sizes[0] }
+    expect(picturesUnder(corner, input)).toHaveLength(2)
+    const sign = placeRoom(input).places.get('voice-sign')!
+    expect(sign).toMatchObject({ size: 0, gave: 'sent', hidden: false })
+    expect(picturesUnder(sign.box, input)).toEqual([])
+  })
+
+  it('a thing that asks for no picture stands where it stood: a plate at its home, on the shape', () => {
+    const home = { x: 70, y: 40, width: 60, height: 24 }
+    const input = { ...twoUnderTheCorner(), things: [plate('one', home)] }
+    expect(picturesUnder(home, input)).toHaveLength(1)
+    expect(placeRoom(input).places.get('rim-plate:one')).toMatchObject({ box: home, gave: '', hidden: false })
+  })
+})
+
+describe('what the drawing says while no bar over a selection is on the page (sightSays)', () => {
+  it('says nothing in hand and every shape in sight with its middle, a selected one too: not a zone, not what is off the stage, and no name', () => {
+    const { selection, drawing } = sightSays()
+    expect(selection).toBeNull()
+    expect(drawing.names).toEqual([])
+    expect(drawing.shapes).toHaveLength(2)
+    expect(drawing.middles.map((middle) => [Math.round(middle.x), Math.round(middle.y)])).toEqual([[466, 307], [666, 407]])
+  })
+
+  it('says nothing before the stage has a camera', () => {
+    bridge.store = null
+    expect(sightSays()).toEqual({ selection: null, drawing: { names: [], shapes: [], middles: [] } })
+  })
+})
+
+describe('the side of its selection the bar is on (barSide)', () => {
+  const SELECTION = { x: 521, y: 442, width: 58, height: 89 }
+  const at = (y: number, side: 'above' | 'below' | null) => ({ box: { x: 248, y, width: 494, height: 38 }, side, size: 0, gave: 'shrink' as const, hidden: false, said: null, stood: null })
+
+  it('says below for a bar sent under its selection, though it wished to stand above', () => {
+    expect(barSide(at(568, 'above'), SELECTION)).toBe('below')
+  })
+
+  it('says above for a bar that stands over its selection, though it took the other side before', () => {
+    expect(barSide(at(376, 'below'), SELECTION)).toBe('above')
+  })
+
+  it('keeps the room’s word for a bar that stands on its selection, and above where the room says none', () => {
+    expect(barSide(at(450, 'below'), SELECTION)).toBe('below')
+    expect(barSide(at(450, 'above'), SELECTION)).toBe('above')
+    expect(barSide(at(450, null), null)).toBe('above')
+  })
+})
+
+describe('what the bar says of itself (barThing)', () => {
+  it('has one form for the whole bar and one for each of its steps, the fullest first, and is another object at every call', () => {
+    const thing = barThing()
+    const bar = document.createElement('div')
+    expect(thing.forms).toHaveLength(BAR_STEPS.length + 1)
+    thing.forms.forEach((show, taken) => {
+      show(bar)
+      expect(BAR_STEPS.map((step) => bar.dataset[step] === 'true')).toEqual(BAR_STEPS.map((_, at) => at < taken))
+    })
+    expect(barThing()).not.toBe(thing)
+    expect(thing).toMatchObject({ id: 'selection-bar', kind: 'selection', gap: TOOLBAR_GAP, pressable: true, fit: 'over' })
+  })
+})
+
+describe('the bar in the room’s pass', () => {
+  let overlay: HTMLDivElement
+  let root: Root
+
+  function Bar() {
+    const bar = useRef<HTMLDivElement>(null)
+    useFollowSelection(bar)
+    return <div ref={bar} data-testid="bar" />
+  }
+  const bar = (): HTMLElement => overlay.querySelector<HTMLElement>('[data-testid="bar"]')!
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(38)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: STAGE.width, bottom: STAGE.height, x: 0, y: 0, ...STAGE } as DOMRect)
+    vi.stubGlobal('requestAnimationFrame', () => 1)
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    overlay = document.createElement('div')
+    document.body.append(overlay)
+    root = createRoot(overlay)
+    act(() => root.render(<Bar />))
+  })
+  const frame = (): void =>
+    act(() => {
+      readPage()
+      room.pass()
+    })
+  afterEach(() => {
+    act(() => root.unmount())
+    overlay.remove()
+  })
+
+  it('is not on the page until the pass of the second frame after it is mounted: in the first its selection is made, and the selection’s marker has taken its place for good before the next', () => {
+    expect(bar().dataset.placed).toBeUndefined()
+    expect(bar().dataset.room).toBe('selection-bar')
+    frame()
+    expect(bar().dataset.placed).toBeUndefined()
+    frame()
+    expect(bar().dataset.placed).toBe('true')
+  })
+
+  it('stands where the room puts it, on whole pixels, and says what it was given', () => {
+    frame()
+    frame()
+    const { box } = room.last()!.places.get('selection-bar')!
+    expect(bar().dataset.placed).toBe('true')
+    expect(bar().dataset.side).toBe('above')
+    expect(bar().style.transform).toBe(`translate(${box.x}px, ${box.y}px)`)
+    expect(bar().dataset.room).toBe('selection-bar')
+    expect(bar().dataset.roomAt).toBe([box.x, box.y, box.width, box.height].map((px) => px.toFixed(1)).join(','))
+  })
+
+  it('reads nothing of the page inside the pass: the selection is said from the camera and the scene’s books alone', () => {
+    frame()
+    const before = bar().style.transform
+    act(() => useDoc.getState().updateNode('a', { position: { x: 120, z: 40 } }))
+    const never = (what: string) => () => {
+      throw new Error(`${what} was read inside the pass`)
+    }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(never('getBoundingClientRect'))
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(never('offsetWidth'))
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(never('offsetHeight'))
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(never('offsetParent'))
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(never('getComputedStyle'))
+    vi.spyOn(document, 'querySelectorAll').mockImplementation(never('querySelectorAll'))
+    vi.spyOn(document, 'querySelector').mockImplementation(never('querySelector'))
+    act(() => room.pass())
+    expect(bar().style.transform).not.toBe(before)
+    expect(bar().dataset.placed).toBe('true')
+  })
+
+  it('is not on the page for a press while nothing of the selection is on the stage, and back when it is', () => {
+    frame()
+    act(() => useDoc.getState().updateNode('a', { position: { x: 5000, z: 0 } }))
+    act(() => room.pass())
+    expect(bar().dataset.placed).toBe('false')
+    expect(bar().dataset.roomAt).toBeUndefined()
+    act(() => useDoc.getState().updateNode('a', { position: { x: 0, z: 0 } }))
+    frame()
+    expect(bar().dataset.placed).toBe('true')
+  })
+})
+
+describe('what the bar says of itself in the simple UI (UI-v2)', () => {
+  afterEach(() => startShell(null))
+  const marked = (bar: HTMLElement) => BAR_STEPS.map((step) => bar.dataset[step] === 'true')
+
+  it('has one form, its shortest, with every step taken: the wider stage lays no more tools than the classic UI shows', () => {
+    startShell('lean')
+    const { forms, folded } = barThing()
+    const bar = document.createElement('div')
+    expect(forms).toHaveLength(1)
+    forms[0](bar)
+    expect(marked(bar)).toEqual(BAR_STEPS.map(() => true))
+    expect(folded).toBeDefined()
+  })
+
+  it('has its four forms again, the whole bar first, once the classic UI is in use (a guard)', () => {
+    startShell('lean')
+    startShell(null)
+    const { forms } = barThing()
+    const bar = document.createElement('div')
+    expect(forms).toHaveLength(BAR_STEPS.length + 1)
+    forms[0](bar)
+    expect(marked(bar)).toEqual(BAR_STEPS.map(() => false))
+  })
+})
+
+describe('what the bar says of itself in a place of the simple UI that has its classic bars', () => {
+  beforeEach(() => {
+    startShell('lean')
+    useUI.setState({ appMode: 'factory', factoryView: 'build' })
+  })
+
+  afterEach(() => {
+    forgetClassicBars()
+    startShell(null)
+  })
+
+  it('has its four forms again, the whole bar first', () => {
+    setClassicBars('build', true)
+    const { forms } = barThing()
+    const bar = document.createElement('div')
+    expect(forms).toHaveLength(BAR_STEPS.length + 1)
+    forms[0](bar)
+    expect(BAR_STEPS.map((step) => bar.dataset[step] === 'true')).toEqual(BAR_STEPS.map(() => false))
+  })
+
+  it('keeps its one shortest form in a place that has none, though another place has them (a guard)', () => {
+    setClassicBars('story', true)
+    expect(barThing().forms).toHaveLength(1)
+  })
+})

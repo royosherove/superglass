@@ -1,0 +1,8 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Work and code",
+  "about": "The shapes of the Library's section Work and code.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

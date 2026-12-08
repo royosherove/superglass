@@ -1,0 +1,513 @@
+import { artGroup } from '../art'
+import type { Artwork } from '../art'
+import { tellLeftOut, tellNobody } from '../art/drawn'
+import type { Hears } from '../art/drawn'
+import type { ArchDocument, ID } from '../model/types'
+import { artBox, buildFlatDiagram } from './flat/build'
+import { dashPattern, endDirections, headPath, headSize, shortenPolyline } from './flat/connectors'
+import { insideTitle } from './flat/deck'
+import type { PageBackground } from './flat/deck'
+import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
+import type { FontCut } from './flat/fonts'
+import { piecesOf } from './flat/halfShown'
+import { fmt, polygon, toSvgPath } from './flat/path'
+import { artPictureKey } from './flat/pictures'
+import { shownPicture } from './flat/solid'
+
+/** What `SvgOptions.solidPictures` takes, made in a step that is awaited: asked for where the SVG is asked for. */
+export { solidPictures } from './flat/solid'
+/** What `SvgOptions.drawnPictures` takes, made in a step that is awaited: asked for where the page itself shows the SVG. */
+export { drawnPictures } from './flat/pictures'
+import type { FlatConnector, FlatDiagram, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatSign } from './flat/types'
+import { escapeAttribute, escapeText } from './flat/xml'
+import { measureMono, MONO_FONT_FAMILY } from './monoWords'
+import { baselineOf, blockWidth, LABEL_FONT_FAMILY, LABEL_WEIGHT_BOLD, LABEL_WEIGHT_REGULAR, wrapText } from './text'
+import type { TextMeasurer } from './text'
+
+/**
+ * The diagram that is open, as a standalone SVG seen from straight above.
+ *
+ * One `<g>` per layer (bottom layer first), each holding its zones, connectors, shapes, the signs of its loops
+ * and connector labels in that order. A loop that says its logic wears the stage's sign on its line (a group
+ * with `data-loop-sign`), titled with the words of its kind. Shapes are paths in a group that carries the shape's position and rotation; labels are real
+ * `<text>`; arrowheads are plain filled paths rather than markers, so the file survives conversion to PDF and
+ * import into drawing tools unchanged. A shape made of artwork (`data-kind="art"`) holds the artwork's own
+ * elements, in a group that fits them into the shape without stretching them, with its name under it or on it. A shape that has a
+ * diagram inside carries a small mark at its top-right corner (a group with `data-inside`), titled with that
+ * diagram's name.
+ */
+
+export interface SvgOptions {
+  /** Layers to draw. Default: the visible layers. */
+  layerIds?: readonly ID[]
+  /** Show only: the shapes to draw (`useUI`'s `shownNodeIds`). Null or absent: every shape. */
+  shownNodeIds?: readonly ID[] | null
+  /**
+   * Page colour: a `#rgb` / `#rrggbb` colour, or null (or `'transparent'`) for no page at all. Default: the
+   * document's background. `'light'` and `'dark'` work as in the paged exports. `'auto'` inks are resolved
+   * against it, and against white when it is transparent.
+   */
+  background?: PageBackground
+  /** Space around the drawing, in diagram units. Default 40. */
+  padding?: number
+  /** Multiplies the `width` / `height` of the SVG (the viewBox stays in diagram units). Default 1. */
+  scale?: number
+  /**
+   * Put the label font inside the file so it looks the same on machines that do not have it.
+   * The font files are loaded on demand: `await loadSvgFonts()` once before asking for this.
+   */
+  embedFont?: boolean
+  /**
+   * The pictures of the shapes of parts and of the 3D models in hand, by their keys: `await solidPictures(doc)`
+   * (flat/solid.ts) before asking. Without them a shape of parts is drawn as its name alone, and a 3D model as
+   * its base and its name.
+   */
+  solidPictures?: ReadonlyMap<string, string | null>
+  /**
+   * The SVG pictures of the image shapes as a room apart from the page drew them, by their addresses: `await
+   * drawnPictures([doc], tell)` (flat/pictures.ts) before asking, wherever this page itself shows the text (a preview, a
+   * printed page): the text then holds the room's pixels and never a picture's own text. Without them each picture
+   * stands in the text as it came: the file that is written out.
+   */
+  drawnPictures?: ReadonlyMap<string, string | null>
+  /**
+   * The hearer of whoever makes the text, where it has one of its own (a preview, a printed page: the `tell` of their
+   * table): it hears of a picture that the flat drawing leaves out (`FlatOptions.tell`), and of one for which the
+   * text holds no image (`FlatSvgOptions.tell`). Without it whoever makes an export now is told: the file that is
+   * written out.
+   */
+  tell?: Hears
+}
+
+export interface SvgResult {
+  svg: string
+  /** Size of the image in CSS pixels (the padded bounds times `scale`). */
+  width: number
+  height: number
+}
+
+/** Loads the label font so that `renderSvg(doc, { embedFont: true })` can embed it. Safe to call repeatedly. */
+export async function loadSvgFonts(): Promise<void> {
+  await loadLabelFonts()
+}
+
+/** Renders the document's flat view as SVG. Pure and synchronous; works without a DOM. */
+export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
+  const tell = opts.tell ?? tellLeftOut
+  const flat = buildFlatDiagram(doc, {
+    layerIds: Array.isArray(opts.layerIds) ? opts.layerIds : undefined,
+    shownNodeIds: opts.shownNodeIds,
+    background: opts.background,
+    padding: opts.padding,
+    modelPictures: opts.solidPictures,
+    tell,
+  })
+  let fontCss = ''
+  if (opts.embedFont) {
+    const fonts = loadedLabelFonts()
+    if (!fonts) throw new Error('The label font is not loaded yet. Call "await loadSvgFonts()" before renderSvg with embedFont.')
+    fontCss = fontFaceCss(fonts, usedFontCuts(flat))
+  }
+  const pictures = opts.drawnPictures ? new Map([...(opts.solidPictures ?? []), ...opts.drawnPictures]) : opts.solidPictures
+  return renderFlatSvg(flat, { scale: opts.scale, fontCss, artPictures: pictures, tell })
+}
+
+/** The font cuts a diagram's labels use. */
+export function usedFontCuts(flat: FlatDiagram): Set<FontCut> {
+  const cuts = new Set<FontCut>()
+  for (const layer of flat.layers) {
+    // Words in the monospace font ask for no cut of the label font.
+    for (const shape of layer.shapes) if (shape.label && shape.label.font !== 'mono') cuts.add(cutOf(shape.label.bold, shape.label.italic))
+    for (const connector of layer.connectors) if (connector.label) cuts.add(cutOf(connector.label.bold, connector.label.italic))
+  }
+  return cuts
+}
+
+/**
+ * Makes every line of text a separate, start-anchored `<text>` at a position measured here, instead of letting
+ * the viewer centre lines with `text-anchor`. For converters that draw text in a font of their own and cannot
+ * measure it through the DOM (the PDF exporter).
+ */
+export interface MeasuredText {
+  /** Width of a line in the font the converter will draw it with. Labels are re-wrapped with it too. */
+  measure: TextMeasurer
+  /** `font-family` to write for a cut: a single family the converter knows. */
+  fontFamily: (bold: boolean, italic: boolean) => string
+  /**
+   * Whether weight and slant are written as well (`font-weight="bold"`, `font-style="italic"`). False when
+   * every cut has a family name of its own, which already says both.
+   */
+  styled: boolean
+}
+
+export interface FlatSvgOptions {
+  scale?: number
+  /** `@font-face` rules to embed. */
+  fontCss?: string
+  measuredText?: MeasuredText
+  /**
+   * Writes the opacity of a see-through artwork shape onto each element of the artwork instead of onto the
+   * group around them. For converters that do not blend a group as a whole: svg2pdf.js hands a group's opacity
+   * down to its children as a default, so an element with an opacity of its own would lose the shape's.
+   */
+  ungroupedOpacity?: boolean
+  /**
+   * Pictures of see-through artwork shapes, by `artPictureKey` (flat/pictures.ts). A shape that has one is
+   * drawn as that picture, faded as a whole, instead of as the artwork's own elements. For the same
+   * converters: faded one by one, elements that overlap show through each other, which a picture cannot.
+   * Artwork that is not see-through is always drawn as its elements.
+   */
+  artPictures?: ReadonlyMap<string, string | null>
+  /**
+   * The hearer of whoever makes the text: it hears of the picture of an image shape for which the text holds no
+   * image though `artPictures` says nothing of it: an address that the writer would change (flat/solid.ts,
+   * `shownPicture`). Without it nobody is told: a diagram's small picture says nothing of what it leaves out, and
+   * a PDF tells of each such picture itself before its pages are written.
+   */
+  tell?: Hears
+}
+
+/** Renders an already built flat diagram. */
+export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): SvgResult {
+  const scale = typeof options.scale === 'number' && Number.isFinite(options.scale) && options.scale > 0 ? options.scale : 1
+  const { bounds } = flat
+  const width = Number((bounds.width * scale).toFixed(2))
+  const height = Number((bounds.height * scale).toFixed(2))
+  const ctx: Context = {
+    text: options.measuredText ?? null,
+    ungroupedOpacity: options.ungroupedOpacity === true,
+    artPictures: options.artPictures ?? null,
+    tell: options.tell ?? tellNobody,
+    id: idMaker(),
+  }
+  const hasPictures =
+    (ctx.artPictures?.size ?? 0) > 0 || flat.layers.some((l) => l.shapes.some((s) => s.image || s.label?.raster) || l.connectors.some((c) => c.label?.raster))
+
+  const out: string[] = []
+  out.push(
+    `<svg${attrs({
+      xmlns: 'http://www.w3.org/2000/svg',
+      'xmlns:xlink': hasPictures ? 'http://www.w3.org/1999/xlink' : null,
+      width,
+      height,
+      viewBox: `${fmt(bounds.x)} ${fmt(bounds.y)} ${fmt(bounds.width)} ${fmt(bounds.height)}`,
+      'font-family': ctx.text ? ctx.text.fontFamily(false, false) : LABEL_FONT_FAMILY,
+    })}>`,
+  )
+  out.push(`  <title>${escapeText(flat.name)}</title>`)
+  if (options.fontCss) out.push(`  <defs><style>${escapeText(options.fontCss)}</style></defs>`)
+  if (flat.background !== null) {
+    out.push(`  <rect${attrs({ x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, fill: flat.background })}/>`)
+  }
+  for (const layer of flat.layers) out.push(...indent(layerSvg(layer, ctx), 1))
+  out.push('</svg>')
+  return { svg: out.join('\n') + '\n', width, height }
+}
+
+/* ------------------------------------------------------------------ pieces */
+
+interface Context {
+  text: MeasuredText | null
+  ungroupedOpacity: boolean
+  artPictures: ReadonlyMap<string, string | null> | null
+  tell: Hears
+  /** Makes an id that reads well as a layer name in a drawing tool and is unique within this SVG. */
+  id: (prefix: string, name: string, fallback: string) => string
+}
+
+/**
+ * Ids are prefixed ("shape-…", "connector-…") so that they stay clear of a host page's own ids when the SVG
+ * is put inline into a document.
+ */
+function idMaker(): Context['id'] {
+  const used = new Set<string>()
+  // The number to try next for each name: a thousand connectors between two shapes are not counted through again for each.
+  const next = new Map<string, number>()
+  return (prefix, name, fallback) => {
+    const base = `${prefix}-${slug(name) || fallback}`
+    let id = base
+    let n = next.get(base) ?? 2
+    while (used.has(id)) id = `${base}-${n++}`
+    next.set(base, n)
+    used.add(id)
+    return id
+  }
+}
+
+type AttributeValue = string | number | null | undefined | false
+
+function attrs(map: Record<string, AttributeValue>): string {
+  let out = ''
+  for (const [name, value] of Object.entries(map)) {
+    if (value === null || value === undefined || value === false) continue
+    out += ` ${name}="${typeof value === 'number' ? fmt(value) : escapeAttribute(value)}"`
+  }
+  return out
+}
+
+function indent(lines: string[], levels: number): string[] {
+  const pad = '  '.repeat(levels)
+  return lines.map((l) => pad + l)
+}
+
+/** The name in lower-case ASCII letters, digits and dashes ("API gateway" gives "api-gateway"); may be empty. */
+function slug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '')
+}
+
+function layerSvg(layer: FlatLayer, ctx: Context): string[] {
+  const out: string[] = []
+  out.push(`<g${attrs({ id: ctx.id(`layer-${layer.index + 1}`, layer.name, 'layer'), 'data-name': layer.name, 'data-layer-id': layer.id })}>`)
+  const zones = layer.shapes.filter((s) => s.kind === 'zone')
+  const others = layer.shapes.filter((s) => s.kind !== 'zone')
+  for (const shape of zones) out.push(...indent(shapeSvg(shape, ctx), 1))
+  for (const connector of layer.connectors) out.push(...indent(connectorSvg(connector, ctx), 1))
+  for (const shape of others) out.push(...indent(shapeSvg(shape, ctx), 1))
+  // A sign is drawn over every line and shape of its layer and under the words that lie on a line.
+  for (const connector of layer.connectors) {
+    if (connector.sign) out.push(...indent(signSvg(connector, connector.sign, ctx), 1))
+  }
+  for (const connector of layer.connectors) {
+    if (connector.label) out.push(...indent(connectorLabelSvg(connector, connector.label, ctx), 1))
+  }
+  out.push('</g>')
+  return out
+}
+
+function partSvg(part: FlatPart, fillOpacity = 1, opacity = 1): string {
+  return `<path${attrs({
+    d: toSvgPath(part.path),
+    fill: part.fill ?? 'none',
+    'fill-opacity': part.fill && fillOpacity < 1 ? fillOpacity : null,
+    stroke: part.stroke,
+    'stroke-width': part.stroke ? part.strokeWidth : null,
+    'stroke-linejoin': part.stroke ? 'round' : null,
+    'stroke-dasharray': part.stroke && part.dash ? part.dash.map((n) => fmt(n)).join(' ') : null,
+    opacity: opacity < 1 ? opacity : null,
+  })}/>`
+}
+
+/** The artwork with every element faded by `opacity`, on top of whatever opacity the element has itself. */
+function fadedArtwork(art: Artwork, opacity: number): Artwork {
+  return { ...art, elements: art.elements.map((element) => ({ ...element, opacity: element.opacity * opacity })) }
+}
+
+function shapeSvg(shape: FlatShape, ctx: Context): string[] {
+  const transform = `translate(${fmt(shape.cx)} ${fmt(shape.cy)})${shape.rotation ? ` rotate(${fmt(shape.rotation)})` : ''}`
+  const out: string[] = []
+  out.push(`<g${attrs({ id: ctx.id('shape', shape.name, slug(shape.kind) || 'shape'), 'data-id': shape.id, 'data-kind': shape.kind, 'data-name': shape.name, transform })}>`)
+
+  // A see-through picture shape fades its card and its picture each on its own, as the stage, the PDF and a
+  // deck do: the card shows through the picture. Faded together in a group, the picture would hide the card.
+  const apart = shape.image && shape.opacity < 1 ? shape.opacity : 1
+  const body: string[] = []
+  for (const part of shape.parts) body.push(partSvg(part, part.fillOpacity ?? shape.fillOpacity, apart))
+  if (shape.image) {
+    const { x, y, width, height } = shape.image
+    const href = shownPicture(shape.image.href, ctx.artPictures)
+    // The picture lies on its card, whole and at its own proportions, as on the stage: its box already has
+    // them when the picture's size could be read, and a viewer fits the picture into the box when it could not.
+    if (href !== null) body.push(`<image${attrs({ x, y, width, height, preserveAspectRatio: 'xMidYMid meet', opacity: apart < 1 ? apart : null, 'xlink:href': href })}/>`)
+    // No image is written for an address that the writer would change. Of an image shape's own picture the text's
+    // maker is told, unless the table spoke of it: a table tells its own hearer of what it leaves out. A body's
+    // picture goes by a key, which is the app's own making and never written.
+    else if (shape.kind === 'image' && !ctx.artPictures?.has(shape.image.href)) ctx.tell('not-written', shape.image.href)
+  }
+  if (shape.art) {
+    // The artwork exactly as it was drawn, fitted into the footprint; its group carries the opacity itself.
+    const place = { cx: 0, cy: 0, width: shape.width, depth: shape.height, fill: shape.fill }
+    const faded = ctx.ungroupedOpacity && shape.opacity < 1
+    const picture = shape.opacity < 1 ? ctx.artPictures?.get(artPictureKey(shape) ?? '') : null
+    if (picture) {
+      // One picture, faded as a whole: nothing of the artwork shows through anything else of it.
+      const box = artBox(shape)
+      out.push(`  <image${attrs({ x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY, opacity: shape.opacity, 'xlink:href': picture })}/>`)
+    } else out.push(`  ${faded ? artGroup(fadedArtwork(shape.art, shape.opacity), place) : artGroup(shape.art, { ...place, opacity: shape.opacity })}`)
+  } else if (body.length && shape.opacity < 1 && apart === 1) {
+    out.push(`  <g${attrs({ opacity: shape.opacity })}>`, ...indent(body, 2), '  </g>')
+  } else {
+    out.push(...indent(body, 1))
+  }
+
+  if (shape.label) {
+    const name = labelSvg(shape.label, ctx)
+    // The name of a turned shape whose symbol stays upright is turned on its own, about the shape's centre.
+    if (shape.label.turn && name.length) out.push(`  <g${attrs({ transform: `rotate(${fmt(shape.label.turn)})` })}>`, ...indent(name, 2), '  </g>')
+    else out.push(...indent(name, 1))
+  }
+  if (shape.inside) out.push(...indent(insideSvg(shape, shape.inside, ctx), 1))
+  out.push('</g>')
+  return out
+}
+
+/** The mark of a diagram inside the shape. Its title is what a viewer shows when the pointer rests on it. */
+function insideSvg(shape: FlatShape, inside: FlatInside, ctx: Context): string[] {
+  return [
+    `<g${attrs({ id: ctx.id('inside', shape.name, 'diagram'), 'data-inside': inside.diagramId, 'data-inside-name': inside.diagramName })}>`,
+    `  <title>${escapeText(insideTitle(inside.diagramName))}</title>`,
+    ...inside.parts.map((part) => `  ${partSvg(part)}`),
+    '</g>',
+  ]
+}
+
+function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
+  // With one end on the page it is drawn as its pieces, each a connector of one strength (flat/halfShown.ts).
+  if (connector.pieces) return piecesOf(connector).flatMap((piece) => connectorSvg(piece, ctx))
+  const { points, width, color } = connector
+  const directions = endDirections(points)
+  const line = shortenPolyline(points, headSize(connector.startHead, width).inset, headSize(connector.endHead, width).inset)
+  const dash = dashPattern(connector.dash, width)
+  const out: string[] = []
+  out.push(
+    `<g${attrs({
+      id: ctx.id('connector', connector.name, 'connector'),
+      'data-id': connector.id,
+      'data-name': connector.name,
+      opacity: connector.opacity < 1 ? connector.opacity : null,
+    })}>`,
+  )
+  if (line) {
+    out.push(
+      `  <path${attrs({
+        d: toSvgPath(polygon(line, false)),
+        fill: 'none',
+        stroke: color,
+        'stroke-width': width,
+        'stroke-linejoin': 'round',
+        // Round caps turn the near-zero dashes of a dotted line into dots.
+        'stroke-linecap': connector.dash === 'dotted' ? 'round' : null,
+        'stroke-dasharray': dash ? dash.map((n) => fmt(n)).join(' ') : null,
+      })}/>`,
+    )
+  }
+  const start = headPath(connector.startHead, points[0], connector.startFacing ?? directions.start, width)
+  const end = headPath(connector.endHead, points[points.length - 1], connector.endFacing ?? directions.end, width)
+  if (start) out.push(`  <path${attrs({ d: toSvgPath(start), fill: color })}/>`)
+  if (end) out.push(`  <path${attrs({ d: toSvgPath(end), fill: color })}/>`)
+  out.push('</g>')
+  return out
+}
+
+/**
+ * The sign of the logic a loop says. Its title is what a viewer shows when the pointer rests on it and what a
+ * reader of the screen is told. Its strokes end round, as the stage draws them.
+ */
+function signSvg(connector: FlatConnector, sign: FlatSign, ctx: Context): string[] {
+  return [
+    `<g${attrs({
+      id: ctx.id('sign', connector.name, 'sign'),
+      'data-sign-for': connector.id,
+      'data-loop-sign': sign.logic,
+      'stroke-linecap': 'round',
+      opacity: connector.opacity < 1 ? connector.opacity : null,
+    })}>`,
+    `  <title>${escapeText(sign.words)}</title>`,
+    ...sign.parts.map((part) => `  ${partSvg(part)}`),
+    '</g>',
+  ]
+}
+
+interface LabelLayout {
+  lines: string[]
+  width: number
+  height: number
+  left: number
+  top: number
+}
+
+function layoutLabel(label: FlatLabel, ctx: Context): LabelLayout {
+  let lines = label.lines
+  let width = label.width
+  // A label that goes in as a picture keeps the layout it was drawn with.
+  if (ctx.text && !label.raster) {
+    lines = wrapText(label.text, label.maxWidth, label.fontSize, label.bold, { italic: label.italic, measure: ctx.text.measure })
+    width = blockWidth(lines, label.fontSize, label.bold, label.italic, ctx.text.measure)
+  }
+  const height = lines.length * label.lineHeight
+  return {
+    lines,
+    width,
+    height,
+    left: label.align === 'middle' ? label.x - width / 2 : label.x,
+    top: label.valign === 'middle' ? label.y - height / 2 : label.y,
+  }
+}
+
+function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLabel(label, ctx)): string[] {
+  if (label.raster) {
+    const { x, y, width, height, href } = label.raster
+    return [`<image${attrs({ x, y, width, height, 'xlink:href': href })}/>`]
+  }
+  const baseline = (i: number) => baselineOf(i, layout.top, label.fontSize, label.lineHeight)
+
+  if (ctx.text) {
+    const { measure, fontFamily, styled } = ctx.text
+    const font = {
+      'font-family': fontFamily(label.bold, label.italic),
+      'font-size': label.fontSize,
+      'font-weight': styled ? (label.bold ? 'bold' : 'normal') : null,
+      'font-style': styled ? (label.italic ? 'italic' : 'normal') : null,
+      fill: label.color,
+    }
+    const out: string[] = []
+    layout.lines.forEach((line, i) => {
+      if (!line) return
+      const x = label.align === 'middle' ? label.x - measure(line, label.fontSize, label.bold, label.italic) / 2 : label.x
+      out.push(`<text${attrs({ x, y: baseline(i), ...font })}>${escapeText(line)}</text>`)
+    })
+    return out
+  }
+  if (label.font === 'mono') return monoLabelSvg(label, layout.lines, baseline)
+
+  const font = {
+    'font-size': label.fontSize,
+    'font-weight': label.bold ? LABEL_WEIGHT_BOLD : LABEL_WEIGHT_REGULAR,
+    'font-style': label.italic ? 'italic' : null,
+    fill: label.color,
+  }
+  const anchor = label.align === 'middle' ? 'middle' : null
+  const spans = layout.lines
+    .map((line, i) => (line ? `<tspan${attrs({ x: label.x, y: baseline(i) })}>${escapeText(line)}</tspan>` : ''))
+    .join('')
+  return spans ? [`<text${attrs({ 'text-anchor': anchor, ...font })}>${spans}</text>`] : []
+}
+
+/**
+ * Words in the monospace font: one `<text>` a line, from the block's left edge, each with the width the app
+ * reckoned for it. The file carries no font for them: a reader's own monospace font is drawn wider or narrower
+ * to fill that width, so the columns stand and the lines of a frame of box characters still meet.
+ */
+function monoLabelSvg(label: FlatLabel, lines: readonly string[], baseline: (i: number) => number): string[] {
+  const font = { 'font-family': MONO_FONT_FAMILY, 'font-size': label.fontSize, 'font-weight': label.bold ? LABEL_WEIGHT_BOLD : null, fill: label.color }
+  return lines.flatMap((line, i) => {
+    if (!line) return []
+    const textLength = measureMono(line, label.fontSize, label.bold, label.italic)
+    return [`<text${attrs({ x: label.x, y: baseline(i), textLength, lengthAdjust: 'spacingAndGlyphs', ...font })}>${escapeText(line)}</text>`]
+  })
+}
+
+function connectorLabelSvg(connector: FlatConnector, label: FlatLabel, ctx: Context): string[] {
+  const layout = layoutLabel(label, ctx)
+  const out: string[] = [`<g${attrs({ id: ctx.id('label', label.lines[0] ?? '', 'label'), 'data-label-for': connector.id })}>`]
+  if (label.plate) {
+    const { padX, padY, radius, color, opacity } = label.plate
+    out.push(
+      `  <rect${attrs({
+        x: layout.left - padX,
+        y: layout.top - padY,
+        width: layout.width + 2 * padX,
+        height: layout.height + 2 * padY,
+        rx: radius,
+        fill: color,
+        'fill-opacity': opacity < 1 ? opacity : null,
+      })}/>`,
+    )
+  }
+  out.push(...indent(labelSvg(label, ctx, layout), 1), '</g>')
+  return out
+}

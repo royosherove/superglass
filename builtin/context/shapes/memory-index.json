@@ -1,0 +1,11 @@
+{
+  "name": "Memory index",
+  "hint": "The small top layer of memory loaded into every session, pointing at the rest",
+  "group": "Context",
+  "kind": "note",
+  "glyph": "bookmark",
+  "style": { "fill": "#9fd8ff" },
+  "size": { "width": 120, "depth": 120 },
+  "words": "pointer contents",
+  "order": 1160
+}

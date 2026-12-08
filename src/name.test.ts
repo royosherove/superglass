@@ -1,0 +1,258 @@
+import { readFileSync } from 'node:fs'
+import { builtinModules } from 'node:module'
+import { describe, expect, it } from 'vitest'
+import { COMMANDS } from '../cli/run'
+import { EARLIER, NAME, nameForms, TECH, techForms, type NameWords, type TechWords } from './name.mjs'
+
+/** A made-up name that may be held: each case below changes one word of it. */
+const MADE_UP: NameWords = { display: 'Made Up', article: 'a', command: 'made-up' }
+
+/** Each mark that a display name may not hold, with those who read it as more than a letter. */
+const MARKS: [mark: string, readers: string][] = [
+  ['"', "a shell line in double quotes, a line of YAML, HTML and a file's name read"],
+  ['$', 'a shell line in double quotes and a pattern read'],
+  ['`', 'a shell line in double quotes and a line of YAML read'],
+  ['\\', "a shell line in double quotes, a pattern and a file's name read"],
+  ['&', "a .cmd file's echo, a line of YAML and HTML read"],
+  ['|', "a .cmd file's echo, a line of YAML, a pattern and a file's name read"],
+  ['<', "a .cmd file's echo, HTML and a file's name read"],
+  ['>', "a .cmd file's echo, a line of YAML, HTML and a file's name read"],
+  ['^', "a .cmd file's echo and a pattern read"],
+  ['%', "a .cmd file's echo and a line of YAML read"],
+  ['!', "a .cmd file's echo and a line of YAML read"],
+  ['(', "a .cmd file's echo and a pattern read"],
+  [')', "a .cmd file's echo and a pattern read"],
+  [':', "a line of YAML and a file's name read"],
+  ['#', 'a line of YAML reads'],
+  ['*', "a line of YAML, a pattern and a file's name read"],
+  ["'", 'a line of YAML and HTML read'],
+  ['@', 'a line of YAML reads'],
+  ['[', 'a line of YAML and a pattern read'],
+  [']', 'a line of YAML and a pattern read'],
+  ['{', 'a line of YAML and a pattern read'],
+  ['}', 'a line of YAML and a pattern read'],
+  [',', 'a line of YAML reads'],
+  ['.', 'a pattern reads'],
+  ['+', 'a pattern reads'],
+  ['?', "a pattern and a file's name read"],
+  ['/', "a file's name reads"],
+]
+
+describe('what the three words of the name may hold', () => {
+  it('takes the name of today', () => {
+    expect(nameForms({ display: NAME.display, article: NAME.article, command: NAME.command })).toEqual(NAME)
+  })
+
+  it.each(MARKS)('refuses a display name that holds %s, and says who reads it otherwise', (mark, readers) => {
+    expect(() => nameForms({ ...MADE_UP, display: `Made${mark}Up` })).toThrow(`The display name may not hold ${mark} (${readers} it as more than a letter).`)
+  })
+
+  it.each([
+    ['a space at its beginning', ' Made Up'],
+    ['a space at its end', 'Made Up '],
+    ['two spaces together', 'Made  Up'],
+    ['a tab', 'Made\tUp'],
+    ['a line break', 'Made\nUp'],
+    ['no letter', ''],
+  ])('refuses a display name with %s', (_what, display) => {
+    expect(() => nameForms({ ...MADE_UP, display })).toThrow('one line of words with single spaces between them')
+  })
+
+  it.each([
+    ['a tab', 'Made\tUp', 'U+0009, its character 5, behind e'],
+    ['a space that does not break', 'Made\u00a0Up', 'U+00A0, its character 5, behind e'],
+    ['a wide blank', 'Made Up\u3000', 'U+3000, its character 8, behind p'],
+    ['a narrow space that does not break', 'Made\u202fUp', 'U+202F, its character 5, behind e'],
+    ['the mark of a file’s byte order at its beginning', '\ufeffMade', 'U+FEFF, its character 1'],
+  ])('names, by its number and its place, %s: white space that is no plain space, which a person takes for one', (_what, display, where) => {
+    expect(() => nameForms({ ...MADE_UP, display })).toThrow(`The display name is one line of words with single spaces between them, and no space at either end: it holds white space that is no plain space (${where}).`)
+  })
+
+  it.each([
+    ['a zero-width space', '\u200b', 'U+200B'],
+    ['a bell', '\u0007', 'U+0007'],
+    ['a mark of direction', '\u202e', 'U+202E'],
+    ['the control that ends a line, U+0085', '\u0085', 'U+0085'],
+    ['a soft hyphen', '\u00ad', 'U+00AD'],
+    ['a joiner of two letters', '\u200d', 'U+200D'],
+    // What a reader's eye passes over: no control and no format character, and not seen all the same.
+    ['a joiner of graphemes', '\u034f', 'U+034F'],
+    ['the selector that makes a sign a picture', '\ufe0f', 'U+FE0F'],
+    ['a selector of a variant', '\ufe00', 'U+FE00'],
+    ['a selector of a variant beyond the first plane', '\u{e0100}', 'U+E0100'],
+    ['a filler of Hangul, U+115F', '\u115f', 'U+115F'],
+    ['a filler of Hangul, U+1160', '\u1160', 'U+1160'],
+    ['a filler of Hangul, U+3164', '\u3164', 'U+3164'],
+    ['a filler of Hangul at half width', '\uffa0', 'U+FFA0'],
+    ['a vowel of Khmer that is not written', '\u17b5', 'U+17B5'],
+    ['the blank of Braille', '\u2800', 'U+2800'],
+    ['a private-use character', '\ue000', 'U+E000'],
+    ['the mark that stands where an object is missing', '\ufffc', 'U+FFFC'],
+  ])('refuses a display name that holds %s, which is not seen, and says its number, its place and the character before it', (_what, unseen, number) => {
+    expect(() => nameForms({ ...MADE_UP, display: `Made${unseen}Up` })).toThrow(
+      `The display name may not hold a character that is not seen (${number}, its character 5, behind e): a control, a format or a private-use character, or one that a reader's eye passes over, would go unseen into every title, page and file's name that says the name.`,
+    )
+  })
+
+  it('says which sign carries a character that is not seen: a heart as a keyboard gives it holds the selector behind it', () => {
+    expect(() => nameForms({ ...MADE_UP, display: 'Zorb \u2764\ufe0f' })).toThrow('The display name may not hold a character that is not seen (U+FE0F, its character 7, behind \u2764): ')
+    expect(nameForms({ ...MADE_UP, display: 'Zorb \u2764' }).display).toBe('Zorb \u2764')
+  })
+
+  it('refuses a display name that writes a letter and its mark as two characters: a page that writes the one character would not be found', () => {
+    expect(() => nameForms({ ...MADE_UP, display: 'Cafe\u0301' })).toThrow('The display name is written in its composed form, a letter and its mark as one character')
+    expect(nameForms({ ...MADE_UP, display: 'Caf\u00e9' }).display).toBe('Caf\u00e9')
+  })
+
+  it.each(['\u00c9tage', 'Zorb 🚀', 'Made Up 2', 'Made-Up', 'Made \u2013 Up'])('takes the display name "%s": letters of any script, a picture, a digit and a dash are seen', (display) => {
+    expect(nameForms({ ...MADE_UP, display }).display).toBe(display)
+  })
+
+  it('takes a display name that is the command letter for letter, as one that differs by a capital: a name in small letters may be its own command', () => {
+    expect(nameForms({ display: 'made-up', article: 'a', command: 'made-up' })).toMatchObject({ display: 'made-up', command: 'made-up', withArticle: 'a made-up', failure: 'made-up: ' })
+    expect(nameForms({ display: 'Made-up', article: 'a', command: 'made-up' }).display).toBe('Made-up')
+  })
+
+  it.each(['Made-Up', 'made_up', 'made up', 'made.up', '-made', 'made-', 'made--up', ''])('refuses the command "%s": npm takes small letters, digits and single dashes', (command) => {
+    expect(() => nameForms({ ...MADE_UP, command })).toThrow('The command is small letters and digits, with single dashes between them')
+  })
+
+  it('takes a command of 214 letters, npm’s longest name, and none of 215', () => {
+    expect(nameForms({ ...MADE_UP, command: 'm'.repeat(214) }).command).toHaveLength(214)
+    expect(() => nameForms({ ...MADE_UP, command: 'm'.repeat(215) })).toThrow('214 letters at the most')
+  })
+
+  it.each(['con', 'prn', 'aux', 'nul', 'com1', 'lpt9'])('refuses the command "%s": Windows keeps the name for a device', (command) => {
+    expect(() => nameForms({ ...MADE_UP, command })).toThrow(`The command may not be ${command}`)
+  })
+
+  it('has a command that is none of the command line’s own words, and no module of Node', () => {
+    const words = COMMANDS.map((command) => command.name)
+    // Reading no word is no pass.
+    expect(words).toEqual(expect.arrayContaining(['serve', 'new', 'mcp']))
+    expect(words).not.toContain(NAME.command)
+    expect(builtinModules).not.toContain(NAME.command)
+  })
+
+  it.each(['the', 'An', 'a ', ''])('refuses the article "%s": it is "a" or "an"', (article) => {
+    expect(() => nameForms({ ...MADE_UP, article })).toThrow('The article is "a" or "an".')
+  })
+
+  it('refuses a name that lacks one of its three words', () => {
+    expect(() => nameForms({ display: 'Made Up', article: 'a' } as NameWords)).toThrow('A name is three words')
+  })
+
+  it('keeps as earlier names only names that may be held, and never the name of today', () => {
+    expect(EARLIER.map((earlier) => nameForms(earlier).display)).not.toContain(NAME.display)
+  })
+})
+
+describe('the forms of a name', () => {
+  it('makes every form of a short made-up name', () => {
+    expect(nameForms({ display: 'Kit', article: 'a', command: 'kit' })).toEqual({
+      display: 'Kit',
+      article: 'a',
+      withArticle: 'a Kit',
+      withCapitalArticle: 'A Kit',
+      possessive: "Kit's",
+      command: 'kit',
+      npx: 'npx kit',
+      launcher: './kit',
+      launcherCmd: 'kit.cmd',
+      failure: 'kit: ',
+      pattern: { display: 'Kit', command: 'kit' },
+    })
+  })
+
+  it('makes every form of a long made-up name with a space in it', () => {
+    expect(nameForms({ display: 'Open Orchard Studio 9', article: 'an', command: 'open-orchard-studio-9' })).toEqual({
+      display: 'Open Orchard Studio 9',
+      article: 'an',
+      withArticle: 'an Open Orchard Studio 9',
+      withCapitalArticle: 'An Open Orchard Studio 9',
+      possessive: "Open Orchard Studio 9's",
+      command: 'open-orchard-studio-9',
+      npx: 'npx open-orchard-studio-9',
+      launcher: './open-orchard-studio-9',
+      launcherCmd: 'open-orchard-studio-9.cmd',
+      failure: 'open-orchard-studio-9: ',
+      pattern: { display: 'Open Orchard Studio 9', command: 'open-orchard-studio-9' },
+    })
+  })
+
+  it('gives each word as a pattern needs it: a pattern made of it finds the word, whole', () => {
+    for (const forms of [NAME, nameForms(MADE_UP)]) {
+      expect(new RegExp(`^${forms.pattern.display}$`).test(forms.display)).toBe(true)
+      expect(new RegExp(`^${forms.pattern.command}$`).test(forms.command)).toBe(true)
+    }
+  })
+
+  it('lets no form of the name be changed', () => {
+    expect([Object.isFrozen(NAME), Object.isFrozen(NAME.pattern), Object.isFrozen(EARLIER)]).toEqual([true, true, true])
+  })
+})
+
+describe('the forms of the technical word', () => {
+  it('makes every form of a made-up technical word', () => {
+    expect(techForms({ word: 'kit', earlier: [], notYet: [] })).toEqual({
+      word: 'kit',
+      earlier: [],
+      notYet: [],
+      homeFolder: { written: 'kit-diagrams', read: ['kit-diagrams'] },
+      drawing: { written: '.kit.json', read: ['.kit.json'] },
+      healthName: { written: 'kit', read: ['kit'] },
+      header: { written: 'x-kit-', read: ['x-kit-'] },
+      pageMark: { written: 'kit-', read: ['kit-'] },
+      fileMark: { written: 'kit', read: ['kit'] },
+      browserPrefix: { written: 'kit.', read: ['kit.'] },
+      variable: { written: 'KIT_', read: ['KIT_'] },
+    })
+  })
+
+  it('writes a form that is named in notYet with the earlier word, and reads both, today’s first', () => {
+    const read = ['kit-diagrams', 'quib2-diagrams', 'zed-diagrams']
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['homeFolder'] }).homeFolder).toEqual({ written: 'quib2-diagrams', read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).homeFolder).toEqual({ written: 'kit-diagrams', read })
+  })
+
+  it('spells the mark inside a file as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
+    const read = ['kit', 'quib2', 'zed']
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['fileMark'] }).fileMark).toEqual({ written: 'quib2', read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).fileMark).toEqual({ written: 'kit', read })
+    // Today's declaration: the form waits, so a file says the word before today's inside, and both are read.
+    expect(TECH.fileMark).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+  })
+
+  it('spells the head of a variable as the word in capitals and an underscore: written with the earlier word while notYet names it, read with every word, today’s first', () => {
+    const read = ['KIT_', 'QUIB2_', 'ZED_']
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['variable'] }).variable).toEqual({ written: 'QUIB2_', read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).variable).toEqual({ written: 'KIT_', read })
+    // Today's declaration: the form waits, so a variable is said with the word before today's, and both are read.
+    const head = (word: string): string => `${word.toUpperCase()}_`
+    expect(TECH.variable).toEqual({ written: head(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(head) })
+  })
+
+  it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, and a form that waits while there is no earlier word', () => {
+    const made = (words: Partial<TechWords>) => () => techForms({ word: 'kit', earlier: ['quib'], notYet: [], ...words })
+    const NO_WORD = 'is no technical word: such a word is small letters and digits, with a letter first, so that a variable, a scheme and a property can hold it.'
+    expect(made({ word: 'kit-two' })).toThrow(`"kit-two" ${NO_WORD}`)
+    expect(made({ word: '3kit' })).toThrow(`"3kit" ${NO_WORD}`)
+    expect(made({ earlier: ['quib', 'Zed'] })).toThrow(`"Zed" ${NO_WORD}`)
+    expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
+    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix and variable.')
+    expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
+  })
+
+  it('lets no form of the technical word be changed', () => {
+    expect([TECH, TECH.earlier, TECH.notYet, TECH.homeFolder, TECH.homeFolder.read].map(Object.isFrozen)).toEqual([true, true, true, true, true])
+  })
+})
+
+describe('the declaration of the name', () => {
+  it('imports nothing, so that every side can load it as it stands', () => {
+    const text = readFileSync(new URL('./name.mjs', import.meta.url), 'utf8')
+    expect(text.match(/^\s*import\b|\bimport\s*\(|\brequire\s*\(|^\s*export\b[^\n]*\bfrom\s*['"]/gm)).toBeNull()
+    // Reading nothing is no pass: this is the file that declares the name.
+    expect(text).toContain('export const NAME = nameForms(')
+  })
+})

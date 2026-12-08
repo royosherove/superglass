@@ -1,0 +1,932 @@
+/*
+ * The layers panel (top of aside.app__side, 296px wide).
+ * The frame is the kit's Section and the controls are the kit's; this file sizes the panel and styles the
+ * rows with the same tokens (28px rows, --bg-hover, --accent-soft for the current row, hairlines).
+ */
+
+/*
+ * As tall as its rows need, up to about 45% of the column (but never so little that a short window shows
+ * hardly any layers); past that the list scrolls and the header and footer stay put.
+ * The floor is four rows with the footer open, as it is in the 3D view: the header (36px), the line of the box
+ * that ticks all (24px), four rows and the list's padding (121px), the footer (160px) and the hairline. In the
+ * 2D view the footer folds to 58px, so the same floor shows seven rows there.
+ * The line of the box that ticks all is added to the share as well, so the rows have the room they had before
+ * there were boxes; and while the bar of the ticked layers is up, so is the room it takes (two lines at most),
+ * so that ticking a layer does not push the rows out of sight.
+ * The same holds for the two lines that say how solid the sheets are, which the 3D view has: the line "Sheets"
+ * in the open footer and the slider under the row of the layer being worked on. Each is added while it is
+ * there, so the four rows of the floor are still four (with "Sheet sliders" on, every row has its slider and
+ * the list scrolls sooner: that is what was asked for). In the 2D view, with the footer folded, neither is
+ * there and the panel is as tall as it was.
+ * The bottom hairline is pulled under whatever follows, so it never doubles up with that panel's own top line.
+ */
+.k-section.layers {
+  --layers-extra: var(--control-h-sm);
+  --layers-sheets-line: 0px;
+  --layers-row-line: 0px;
+  --layers-room: calc(var(--layers-extra) + var(--layers-sheets-line) + var(--layers-row-line));
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: max(calc(45% + var(--layers-room)), calc(318px + var(--layers-room)));
+  margin-bottom: -1px;
+  border-bottom: 1px solid var(--line);
+}
+
+.k-section.layers:has(.layers__3d-body:not([hidden]) .layers__sheets) {
+  --layers-sheets-line: var(--control-h-sm);
+}
+
+.k-section.layers:has(.layers__sheet) {
+  --layers-row-line: var(--control-h-sm);
+}
+
+.k-section.layers:has(.layers__bar) {
+  --layers-extra: calc(var(--control-h-sm) * 2 + 8px);
+}
+
+.k-section.layers:has(.layers__bar-line + .layers__bar-line) {
+  --layers-extra: calc(var(--control-h-sm) * 3 + 10px);
+}
+
+/*
+ * On a touch screen the kit's controls are taller, and so are the rows and the switches under them: give
+ * the panel the room to show a few layers whole before its list starts to scroll.
+ */
+@media (any-pointer: coarse) {
+  .k-section.layers {
+    max-height: max(calc(58% + var(--layers-room)), calc(420px + var(--layers-room)));
+  }
+}
+
+/*
+ * With the properties panel hidden the layers may have the whole column: the Design tab's panel, which is
+ * where the side column keeps them (or the column itself, where there are no tabs).
+ */
+.side__panel > .k-section.layers:only-child,
+.app__side > .k-section.layers:only-child {
+  max-height: none;
+}
+
+.layers > .k-section__head {
+  flex: none;
+}
+
+.layers > .k-section__body {
+  flex: 1 1 auto;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+/* ------------------------------------------------------------------- ticks */
+
+/*
+ * The box above the list, which ticks all or none: the head of the column of the rows' boxes, in line with
+ * them (the list's padding, then a row's own 2px), with how many are ticked said quietly beside it.
+ */
+.layers__ticks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--control-h-sm);
+  padding: 0 var(--sp-1) 0 calc(var(--sp-1) + 2px);
+}
+
+/* A box and the room round it that takes the click: as wide as the colour chip is from its neighbours. */
+.layers__tickbox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 100%;
+}
+
+.layers__tick.k-check {
+  min-height: 0;
+  height: 100%;
+  padding: 0 3px;
+}
+
+/* The kit sets the real checkbox at the label's left edge; the box is drawn 3px in. */
+.layers__tick > .k-check__input {
+  left: 3px;
+}
+
+.layers__ticks .k-check__label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/*
+ * Under a head that says "Layers" already (the sheet of the simple UI) the panel draws no title row: the word
+ * would stand twice, one directly under the other. Its title stays in the page as the section's name for speech.
+ */
+.layers--headed > .k-section__head {
+  display: none;
+}
+
+/*
+ * The panel's two buttons then end the first row of the list, at the right. Where they do not stand whole
+ * beside "Sheet sliders" (the 3D view at a larger text) they take a row of their own under it, at the right.
+ */
+.layers--headed .layers__ticks {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--sp-1);
+  height: auto;
+  min-height: var(--control-h-sm);
+}
+
+/* The box's room is as high as its line: of a row that may be two lines high a share would be the whole row. */
+.layers--headed .layers__tickbox {
+  align-self: stretch;
+  height: auto;
+}
+
+.layers__ticks-end {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}
+
+.layers__sheet-rows ~ .layers__ticks-end {
+  margin-left: 0;
+}
+
+/* "Sheet sliders", in the 3D view: quiet, at the far end of that line; lit while every row has its slider. */
+.k-btn.layers__sheet-rows {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.k-btn.layers__sheet-rows[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/*
+ * What can be done to the ticked layers, at the foot of the list: it is there from the first tick, and says
+ * so while some layers are shown alone. One line each; a narrow panel or a touch screen lets a line wrap.
+ */
+.layers__bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px var(--sp-1);
+  border-top: 1px solid var(--line);
+}
+
+.layers__bar-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--control-h-sm);
+}
+
+.layers__bar-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 5px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pushes the four small buttons to the far end of the line, away from the two that are spelt out. */
+.layers__bar-gap {
+  flex: 1 1 0;
+}
+
+.k-btn.layers__act {
+  padding: 0 7px;
+}
+
+/* "Show only these" while it is on: pressed, in the kit's way of saying chosen. */
+.k-btn.layers__act.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/*
+ * A button of the bar that cannot run right now stays where the pointer and the keyboard find it, because its
+ * tooltip is where the reason is said: it is greyed, not removed from reach.
+ */
+.layers__bar [aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.layers__bar .k-btn[aria-disabled='true']:hover,
+.layers__bar .k-iconbtn[aria-disabled='true']:hover {
+  background: none;
+}
+
+.layers__bar .layers__act--danger:not([aria-disabled='true']):hover {
+  color: var(--danger);
+}
+
+/* -------------------------------------------------------------------- list */
+
+/* What shows of the list. It is the list's own size, so a row is either in it or cut by its edge. */
+.layers__window {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/*
+ * Where the list goes on past an edge, the edge says so: a wash of the panel's own colour over the row it
+ * cuts, and an arrow on it that points to the rest. So a cut row is not taken for the last one, whatever the
+ * scrollbars of the platform show at rest (review finding visual-chrome-4). It is only paint and lets the
+ * pointer through to the row under it.
+ *
+ * The outer half of the wash is solid and the arrow lies wholly on it, at the edge itself: nothing of a row
+ * shows there, so the arrow is never drawn among the letters of a name, however long the name and wherever
+ * the list is scrolled. The row that has the keyboard's ring or the name field is kept out from under the
+ * mark altogether: LayerList scrolls it clear by the mark's height, which it reads from here.
+ */
+.layers__edge {
+  position: absolute;
+  right: 0;
+  left: 0;
+  /* Over a row in hand as well. */
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  height: 18px;
+  color: var(--text-muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.layers__edge--above {
+  top: 0;
+  align-items: flex-start;
+  background: linear-gradient(to bottom, var(--bg-panel) 9px, transparent);
+}
+
+.layers__edge--below {
+  bottom: 0;
+  align-items: flex-end;
+  background: linear-gradient(to top, var(--bg-panel) 9px, transparent);
+}
+
+/* 14 by 6px a pixel in from the edge: inside the solid 9px. */
+.layers__edge > svg {
+  flex: none;
+  width: 14px;
+  height: 6px;
+  margin-block: 1px;
+}
+
+.layers__window[data-more-above] > .layers__edge--above,
+.layers__window[data-more-below] > .layers__edge--below {
+  opacity: 1;
+}
+
+/* `position: relative` makes the list the rows' offset parent: the reordering maths measures against it. */
+.layers__list {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  /* Room at the top and bottom for the focus ring of a button in the first or last row: the list clips. */
+  padding: 2px var(--sp-1) var(--sp-1);
+  overflow-y: auto;
+  outline: none;
+}
+
+/* The keyboard's place is shown on the active row, not around the whole list. */
+.layers__list:focus-visible {
+  box-shadow: none;
+}
+
+.layers__list:focus-visible:not(.is-reordering) .layers__row.is-active {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.layers__list.is-reordering {
+  cursor: grabbing;
+}
+
+.layers__row {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  height: var(--control-h);
+  padding: 0 2px;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.layers__row:hover {
+  background: var(--bg-hover);
+}
+
+.layers__row.is-active {
+  background: var(--accent-soft);
+}
+
+/*
+ * A marker on the panel's edge, so the layer being worked on is found at a glance. It is in the layer's own
+ * colour (`--layer-color`, set on the row), as the border of its sheet on the stage is: the same layer, the
+ * same colour, in both places.
+ */
+.layers__row.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--sp-1));
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--layer-color, var(--accent));
+}
+
+/* While a row is being carried, nothing else reacts to the pointer; the rows it passes glide out of its way. */
+.layers__list.is-reordering .layers__row {
+  pointer-events: none;
+  transition: transform var(--dur) var(--ease);
+}
+
+.layers__list.is-reordering .layers__row:not(.is-dragging):not(.is-active) {
+  background: none;
+}
+
+/* The row in hand floats above the others and follows the pointer. */
+.layers__list.is-reordering .layers__row.is-dragging {
+  z-index: 2;
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  transition: none;
+}
+
+.layers__list.is-reordering .layers__row.is-dragging.is-active {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-raised);
+}
+
+/* The drop indicator: the place the row in hand will land in, marked out under it. */
+.layers__drop {
+  position: absolute;
+  right: var(--sp-1);
+  left: var(--sp-1);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  pointer-events: none;
+  transition: top var(--dur) var(--ease);
+}
+
+/* Dropped here, the row simply goes back where it was. */
+.layers__drop.is-home {
+  border-color: var(--line-strong);
+  background: none;
+}
+
+/* --------------------------------------------------------------- row parts */
+
+/* A cell of the layers grid, for assistive technology only: it has no box, the row lays out what is in it. */
+.layers__cell {
+  display: contents;
+}
+
+/*
+ * Fingers drag a row to a new place by its grip. A finger anywhere else on the row is left to the browser,
+ * so a long list still scrolls under it; on the grip the browser must not take the drag for a scroll and
+ * cancel it (review finding a11y-13). There is no grip where there is no touch screen: a mouse drags the
+ * row by any part of it.
+ */
+.layers__grip {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .layers__grip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 100%;
+    color: var(--text-muted);
+    touch-action: none;
+  }
+
+  .layers__grip > svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/*
+ * The name and, on the ground layer, its tag. They share one line while both fit, as they always did. Since the
+ * box in front of the colour took 21px of the row, a long name would be cut where it used to fit: then the tag
+ * gives its room to the name. It wraps to a second line, and this is one line tall and shows no more (the row
+ * says "ground layer" when it is read out, and the name's tooltip says what the tag would).
+ */
+.layers__title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  min-width: 0;
+  height: var(--control-h);
+  overflow: hidden;
+}
+
+.layers__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--sp-1) 0 3px;
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 500;
+  /* The full row height takes the double-click that starts a rename. */
+  line-height: var(--control-h);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layers__row.is-active .layers__name {
+  font-weight: 600;
+}
+
+/*
+ * While layers are in focus the others step back: quieter ink, a lighter weight and a faded colour chip.
+ * The words themselves are never faded. An out-of-focus row is still there to be clicked, and a hidden one
+ * is the row you have to find to show the layer again, so both keep a readable name (review finding a11y-9:
+ * fading the row and the hidden name together left the name at 1.6:1).
+ */
+.layers__row.is-unfocused .layers__name {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.layers__row.is-unfocused .k-colorfield {
+  opacity: 0.45;
+}
+
+.layers__row.is-unfocused .layers__count,
+.layers__row.is-unfocused .layers__tag,
+.layers__row.is-unfocused .layers__eye:not(:hover),
+.layers__row.is-unfocused .layers__lock:not(.is-active):not(:hover) {
+  color: var(--text-muted);
+}
+
+/* A hidden layer steps back: its name slants, its colour fades, and its eye is struck through. */
+.layers__row.is-hidden .layers__name {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.layers__row.is-hidden .k-colorfield {
+  opacity: 0.45;
+}
+
+.layers__row.is-hidden .layers__eye:not(:hover) {
+  color: var(--text-muted);
+}
+
+.k-input.layers__rename {
+  margin: 0 2px 0 1px;
+}
+
+/*
+ * A quiet word after the name: "ground" for the layer at height 0, and what the 3D camera's zoom has done
+ * to the layer: "faded" for one it zoomed through, "zoom in" for one it has not reached yet.
+ */
+.layers__tag {
+  flex: none;
+  padding: 0 3px;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.layers__dive {
+  font-style: italic;
+  white-space: nowrap;
+}
+
+/* A layer that is not on the stage yet steps back, though not as far as one that is hidden. */
+.layers__row.is-waiting .layers__name {
+  color: var(--text-muted);
+}
+
+.layers__row.is-waiting .k-colorfield {
+  opacity: 0.6;
+}
+
+/*
+ * The cut (press and hold a layer, or pin it): the rows of the layers above it are not on the stage. They step
+ * back as far as a hidden layer's, keep a readable name (they are still rows to hold, to tick and to drag), and
+ * a thin rule under the last of them parts them from what is shown.
+ */
+.layers__row.is-cut .layers__name {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.layers__row.is-cut .k-colorfield {
+  opacity: 0.35;
+}
+
+.layers__row.is-cut .layers__count,
+.layers__row.is-cut .layers__eye:not(:hover),
+.layers__row.is-cut .layers__lock:not(.is-active):not(:hover) {
+  color: var(--text-faint);
+}
+
+.layers__row.has-cut-rule::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line-strong);
+  pointer-events: none;
+}
+
+/*
+ * The pin of the cut, at the end of the row of the layer the cut is at. While the layer is held it is where to
+ * let go to keep the view, so it stands out; once the cut is pinned it is a pressed button.
+ */
+.k-iconbtn.layers__pin {
+  flex: none;
+}
+
+.k-iconbtn.layers__pin.is-offered {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The same pin beside the layer's name tab on the stage: on a plate of its own, so it reads over any diagram. */
+.k-iconbtn.layers__pin--stage {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.k-iconbtn.layers__pin--stage.is-active {
+  background: var(--bg-raised);
+  color: var(--accent);
+}
+
+/* The mark of a layer in focus: the accent, because focus is something that is switched on. */
+.layers__focus {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: var(--control-h-sm);
+  color: var(--accent);
+}
+
+.layers__focus > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+.layers__count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 18px;
+  white-space: nowrap;
+  padding: 0 4px 0 2px;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/*
+ * On the active row's accent wash and on a hovered row the faint ink falls under 4.5:1 (review finding
+ * a11y-4): the tag and the count take the muted ink there.
+ */
+.layers__row.is-active .layers__tag,
+.layers__row.is-active .layers__count,
+.layers__row:hover .layers__tag,
+.layers__row:hover .layers__count {
+  color: var(--text-muted);
+}
+
+/* Some of what is selected sits on this layer: a dot marks it; the number still counts every shape. */
+.layers__count.has-selection {
+  color: var(--text-muted);
+}
+
+.layers__count.has-selection::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Read out instead of the bare number. */
+.layers__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* An open lock is the normal state: it stays in the background until the row is pointed at. */
+.layers__lock:not(.is-active):not(:hover) {
+  color: var(--text-faint);
+}
+
+.layers__row:hover .layers__lock:not(.is-active):not(:hover) {
+  color: var(--text-muted);
+}
+
+/* The options button appears with the pointer, with the keyboard, and on the active row. */
+.layers__more {
+  opacity: 0;
+}
+
+.layers__row:hover .layers__more,
+.layers__row.is-active .layers__more,
+.layers__more:focus-visible,
+.layers__more.is-open {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.layers__foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+/* Focus does the same in both views: its line is always there, the hint beside it takes what is left. */
+.layers__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: 2px var(--sp-3);
+}
+
+.layers__toggle > .k-switch,
+.layers__3d-body > .k-switch {
+  min-height: var(--control-h-sm);
+}
+
+.layers__hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * What only shows in the 3D view, under a heading that says so. The heading is the fold: one quiet line
+ * across the panel, its arrow in line with the switches.
+ */
+.layers__3d {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.layers__3d-head {
+  display: flex;
+  margin: 0;
+  padding: 2px 6px;
+  font: inherit;
+}
+
+.k-btn.layers__3d-toggle {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0 6px;
+  color: var(--text-muted);
+}
+
+.layers__3d-toggle > .k-icon {
+  color: var(--text-faint);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.layers__3d-toggle[aria-expanded='false'] > .k-icon {
+  transform: rotate(-90deg);
+}
+
+/* One setting to a line. */
+.layers__3d-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0 var(--sp-3) 6px;
+}
+
+.layers__3d-body[hidden] {
+  display: none;
+}
+
+/* Spread: its name, then the track for as far as the line goes, then the distance. As tall as a switch. */
+.layers__spread {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.layers__spread > .k-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  min-height: var(--control-h-sm);
+}
+
+.layers__spread .k-field__control {
+  min-height: var(--control-h-sm);
+}
+
+.layers__spread .k-slider__track {
+  height: var(--control-h-sm);
+}
+
+/*
+ * How solid a sheet is: "See-through", the track, "Solid", the number. One line, under the row of the layer
+ * being worked on and, for every sheet at once, in the foot under "Show sheets".
+ */
+.layers__solid {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.layers__solid > .k-slider {
+  flex: 1 1 auto;
+  min-width: 40px;
+}
+
+.layers__solid .k-slider__track {
+  height: var(--control-h-sm);
+}
+
+.layers__solid-end {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/*
+ * The filled part of the track says how solid the sheet is, so it begins at 0% (`--sheet-zero`, how far along
+ * the track 0% stands: SheetSlider.tsx) and not at the far left, one notch before it: at 0% nothing is filled,
+ * as before the far left was there. 8px is the thumb's width, as in the kit's own rule for the filled part.
+ */
+.layers__solid .k-slider__fill {
+  left: calc(var(--sheet-zero) * (100% - 8px) + 4px);
+  width: max(0px, (var(--k-ratio) - var(--sheet-zero)) * (100% - 8px));
+}
+
+.layers__solid-value {
+  flex: none;
+  min-width: 34px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/*
+ * At the far left the number gives way to words, "outline only". They lean and are as small as the row's tag
+ * that says the same, and stand one under the other: so the two are not read as one with the end beside them,
+ * "Solid outline only", and they need little more room than a number.
+ */
+.layers__solid-value[data-outline],
+.layers__solid-value::after {
+  width: min-content;
+  font-size: var(--text-xs);
+  font-style: italic;
+  line-height: 1;
+  white-space: normal;
+}
+
+/*
+ * The read-out keeps that room whatever it says (`data-room` is the words: SheetSlider.tsx), so that the track
+ * beside it keeps one length while the thumb goes to the far left and back.
+ */
+.layers__solid-value::after {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-room);
+}
+
+/*
+ * Under a row. Under the active row it reads as the lower half of that row (the same ground, the same mark on
+ * the edge); under any other row, while "Sheet sliders" is on, it is plain.
+ */
+.layers__sheet {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--control-h-sm);
+  margin-top: -1px;
+  padding: 0 6px 0 var(--sp-2);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+.layers__sheet.is-active {
+  background: var(--accent-soft);
+}
+
+.layers__sheet.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--sp-1));
+  width: 3px;
+  border-radius: 0 0 2px 0;
+  background: var(--layer-color, var(--accent));
+}
+
+.layers__sheet-cell,
+.layers__sheet-line {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+/*
+ * While a row is carried to a new place. The line of the row in hand goes out of the list the moment the row
+ * is picked up (useRowDrag.ts marks the row before it measures the list), so the rows below close up and the
+ * list is measured as it then stands: the rows step aside and the marker stands as in the flat view, where no
+ * row has a line. A line under any other row ("Sheet sliders", or one that stayed for the pointer) keeps its
+ * room and is not drawn: it steps aside with its row, unseen.
+ */
+.layers__row[data-carried] + .layers__sheet {
+  display: none;
+}
+
+.layers__list.is-reordering .layers__sheet {
+  visibility: hidden;
+}
+
+/* Greyed while "Show sheets" is off: the two ends and the number go quiet with the track. */
+.layers__solid.is-off .layers__solid-end,
+.layers__solid.is-off .layers__solid-value {
+  opacity: 0.5;
+}
+
+/* In the foot: the name ("Sheets", or how many ticked layers it sets), then the same line. */
+.layers__sheets {
+  align-self: stretch;
+  min-width: 0;
+}
+
+.layers__sheets > .k-field {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  min-height: var(--control-h-sm);
+}
+
+.layers__sheets .k-field__control {
+  min-height: var(--control-h-sm);
+}

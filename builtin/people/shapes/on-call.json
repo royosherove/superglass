@@ -1,0 +1,11 @@
+{
+  "name": "On-call engineer",
+  "label": "On call",
+  "hint": "Whoever is paged when production breaks",
+  "group": "People",
+  "kind": "person",
+  "style": { "fill": "#f2a100", "fontSize": 13, "bold": false },
+  "words": "oncall pager sre ops",
+  "run": { "hours": "always", "takes": 300 },
+  "order": 300
+}

@@ -1,0 +1,506 @@
+/* The side tab named Simulate (docs/design/ai-factory-spec.md, 10.4): three sections and a foot. Tokens only. */
+
+/* The tab scrolls as one column. Positioned, so that a section's place in it can be measured. */
+.sim-panel-root {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.sim-panel-load,
+.sim-panel-whatifs,
+.sim-panel-expect,
+.sim-panel-foot {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ shared pieces */
+
+.sim-panel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sim-panel-subhead {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.sim-panel-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.sim-panel-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sim-panel-line {
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Why something cannot be done, or what to do first. */
+.sim-panel-why {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+/* The lists of this tab hold whole phrases ("Only what is listed here") beside short labels: the labels give
+   them the room, so that what is chosen is never cut off. */
+.sim-panel-field {
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+}
+
+/* --------------------------------------------------------------------- Load */
+
+.sim-panel-source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--sp-1);
+  min-height: var(--control-h-sm);
+}
+
+/* The colour of the kind of work the source makes, as the work itself is drawn on the stage. */
+.sim-panel-tile {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--text-faint);
+}
+
+.sim-panel-name {
+  justify-content: flex-start;
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 var(--sp-1);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+.sim-panel-rate {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What is drawn, under the rate the scenario gives the source. */
+.sim-panel-drawn {
+  grid-row: 2;
+  grid-column: 2 / 4;
+  justify-self: end;
+  padding-bottom: 2px;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sim-panel-often {
+  grid-row: 1;
+  grid-column: 4;
+}
+
+/* What the scenario lists: the number, a field, and where and when it arrives. */
+.sim-panel-starts {
+  gap: 2px;
+}
+
+.sim-panel-start {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-height: var(--control-h-sm);
+}
+
+.sim-panel-count {
+  flex: none;
+  width: 64px;
+}
+
+.sim-panel-count > input {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sim-panel-start > .sim-panel-line {
+  flex: 1 1 auto;
+  padding-top: 3px;
+}
+
+/* What the scenario changes by itself, under the sources or what is listed. */
+.sim-panel-own {
+  gap: 2px;
+}
+
+.sim-panel-office {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sim-panel-office > .sim-panel-note {
+  align-self: stretch;
+}
+
+/* ------------------------------------------------------------------ What if */
+
+/* Everything under the header, for following the keyboard: it has no box of its own, so the section lays out
+   what is in it as it does everywhere. */
+.sim-panel-body {
+  display: contents;
+}
+
+.sim-panel-first {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.sim-panel-first > .sim-panel-list {
+  gap: var(--sp-1);
+}
+
+/* A ready-made what-if that does not fit says why beside its button where the reason has 86 px there (what it
+   had beside the longest name that left it room); beside a longer name it goes under the button, whole. A
+   reason that stays beside its button takes the room it took: no wider than its words. */
+.sim-panel-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-2);
+  min-height: var(--control-h-sm);
+}
+
+.sim-panel-offer > .sim-panel-why {
+  flex: 1 1 86px;
+  max-width: max-content;
+}
+
+.sim-panel-pick {
+  flex: none;
+}
+
+.sim-panel-rows {
+  display: flex;
+  flex-direction: column;
+  /* The rows reach a little past the text, so that the one on the stage reads as a band. */
+  margin: 0 calc(-1 * var(--sp-1));
+}
+
+.sim-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--control-h);
+  padding: 0 2px 0 0;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.sim-panel-row:hover {
+  background: var(--bg-hover);
+}
+
+.sim-panel-row.is-on {
+  background: var(--accent-soft);
+}
+
+.sim-panel-radio {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: default;
+}
+
+.sim-panel-radio:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The radio: which what-if is on the stage. */
+.sim-panel-mark {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-control);
+  border-radius: 50%;
+  background: var(--bg-inset);
+}
+
+.sim-panel-mark[data-on] {
+  border-color: var(--accent);
+}
+
+.sim-panel-mark[data-on]::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The mark beside a name that is being typed stands where the radio's does. */
+.sim-panel-row > .sim-panel-mark {
+  margin: 0 var(--sp-2) 0 var(--sp-1);
+}
+
+.sim-panel-whatif {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-panel-row.is-on .sim-panel-whatif {
+  font-weight: 500;
+}
+
+.sim-panel-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* What the what-if on the stage changes: under its row, in line with its name. */
+.sim-panel-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 2px var(--sp-1) calc(var(--sp-1) + 14px + var(--sp-2));
+}
+
+.sim-panel-change {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  min-height: var(--control-h-sm);
+}
+
+.sim-panel-change > .sim-panel-line {
+  flex: 1 1 auto;
+  padding-top: 3px;
+}
+
+.sim-panel-x {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.sim-panel-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  /* The button's text in line with the changes above it. */
+  margin-left: calc(-1 * var(--sp-2));
+}
+
+/* When a change of the scenario's own holds, over what it changes. */
+.sim-panel-when {
+  display: block;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Compared with": the last thing in the section, folded until it is asked for. */
+.sim-panel-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.sim-panel-fold {
+  justify-content: flex-start;
+  min-width: 0;
+  /* The button's text in line with the text of the section, its mark at the section's right edge. */
+  margin: 0 calc(-1 * var(--sp-2));
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* The kit wraps what a button holds in one label: the name, what it is now and the mark share its row. */
+.sim-panel-fold > .k-btn__label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.sim-panel-fold-name {
+  flex: none;
+}
+
+.sim-panel-fold-now {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-panel-fold-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--text-faint);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.sim-panel-fold[aria-expanded='false'] > .sim-panel-fold-mark {
+  transform: rotate(-90deg);
+}
+
+/* ------------------------------------------------------------------- Expect */
+
+.sim-panel-answers {
+  gap: var(--sp-1);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+/* The answers of the last run, while the next one is worked out. */
+.sim-panel-answers.is-waiting {
+  opacity: 0.55;
+}
+
+.sim-panel-answer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-height: var(--control-h-sm);
+}
+
+/* The "x" that takes the expectation away stands at the end of the row, as on a change: the words take the room between. */
+.sim-panel-answer > .sim-panel-line {
+  flex: 1 1 auto;
+  padding-top: 3px;
+}
+
+/* Met, not met, cannot be said: a tick, a cross, a dash. The colour only repeats what the shape says. */
+.sim-panel-tick {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  /* In line with the first line of the words, which the row's button sets 3 px lower. */
+  margin-top: 5px;
+  color: var(--text-faint);
+}
+
+.sim-panel-tick > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.25;
+}
+
+.sim-panel-answer[data-met='met'] > .sim-panel-tick {
+  color: var(--ok);
+}
+
+.sim-panel-answer[data-met='notMet'] > .sim-panel-tick {
+  color: var(--danger);
+}
+
+/* The run's answer is one thing: it goes to the next line whole. */
+.sim-panel-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sim-panel-answer[data-met='unknown'] .sim-panel-value {
+  color: var(--text-muted);
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* ----------------------------------------------------------------- the foot */
+
+/* One line under the sections: no title, never folded. In a tall panel it stands at the foot of the tab. */
+.sim-panel-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+.sim-panel-luck {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--control-h-sm);
+}
+
+.sim-panel-seed {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The button that runs the run again reads as part of the sentence: on its line while it fits, else on the next. */
+.sim-panel-again {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* In forced colours a background is dropped: the one on the stage is said by an outline as well. */
+@media (forced-colors: active) {
+  .sim-panel-row.is-on {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .sim-panel-mark[data-on]::after {
+    background: Highlight;
+  }
+
+  .sim-panel-radio:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-panel-row,
+  .sim-panel-fold-mark,
+  .sim-panel-answers {
+    transition: none;
+  }
+}

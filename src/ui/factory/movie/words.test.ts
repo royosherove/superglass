@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import * as words from './words'
+import { lessMotionAsks, movieLine, movieName, slowWords, viewAddedWords } from './words'
+
+describe('the sentences of the Movie view\'s card', () => {
+  it('says the movie in hand by its name, its steps, its length and its camera marks', () => {
+    const movie = { name: movieName('A chat message becomes a release'), marks: Array.from({ length: 18 }, (_, i) => ({ id: `k${i}`, at: 'start' as const, view: 'whole' as const })) }
+    expect(movieLine(movie, 16, 100.2)).toBe('A chat message becomes a release, movie: 16 steps, about 1 min 40 s, 18 camera marks')
+    expect(movieLine({ name: 'Short, movie', marks: movie.marks.slice(0, 1) }, 1, 9)).toBe('Short, movie: 1 step, about 9 s, 1 camera mark')
+    expect(movieLine({ name: 'Short, movie', marks: movie.marks.slice(0, 1), captions: false }, 1, 9)).toBe('Short, movie: 1 step, about 9 s, 1 camera mark, without captions')
+  })
+
+  it('says what "Add this view" did: a view replaced, or one camera mark more, at a step or at one of the film\'s ends', () => {
+    expect(viewAddedWords({ step: 5 }, true)).toBe('Step 5 now has your view.')
+    expect(viewAddedWords({ step: 5 }, false)).toBe('A camera mark was added at step 5.')
+    expect(viewAddedWords('opening', true)).toBe('The opening now has your view.')
+    expect(viewAddedWords('ending', false)).toBe('A camera mark was added at the ending.')
+  })
+
+  it('asks a person who wants less motion with the film\'s length, and says the page\'s pictures a second whole', () => {
+    expect(lessMotionAsks(100)).toBe('This movie moves the camera for about 1 min 40 s. Play it?')
+    expect(slowWords(21.6)).toBe('This page drew 22 pictures a second. The file is smooth: every frame of it is drawn.')
+  })
+
+  it('never says pin, tab, keyframe, record or render', () => {
+    const said = [...Object.values(words as Record<string, unknown>).filter((one) => typeof one === 'string'), movieLine({ name: movieName('S'), marks: [] }, 2, 70), viewAddedWords({ step: 1 }, true), viewAddedWords('ending', false), lessMotionAsks(70), slowWords(20)]
+    for (const sentence of said) expect(sentence).not.toMatch(/\b(pin|tab|keyframe|record|render)/i)
+  })
+})

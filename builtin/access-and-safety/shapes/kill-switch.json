@@ -1,0 +1,12 @@
+{
+  "name": "Kill switch",
+  "hint": "A way for a person to stop an agent, a branch or the whole line at once",
+  "group": "Access and safety",
+  "kind": "hexagon",
+  "glyph": "power",
+  "style": { "fill": "#e5383b" },
+  "size": { "width": 120, "depth": 90 },
+  "words": "halt abort emergency pause off",
+  "run": { "role": "none" },
+  "order": 1890
+}

@@ -1,0 +1,52 @@
+{
+  "asks": "What does each of my agents cost in a run?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-agent-costs",
+    "kind": "view",
+    "contract": 1,
+    "name": "Agent costs",
+    "about": "What each agent costs in a run.",
+    "content": {
+      "icon": "bot",
+      "lens": "cost",
+      "card": {
+        "say": "The agents of this factory, the dearest first. The whole run cost {measure.cost}.",
+        "facts": [
+          {
+            "name": "Dearest agent",
+            "value": "{top.name}: {top.cost}"
+          }
+        ]
+      },
+      "dock": {
+        "title": "Agent costs",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "kind",
+              "cost",
+              "share",
+              "tokens"
+            ],
+            "sort": "cost",
+            "where": {
+              "field": "by",
+              "is": "is",
+              "value": "agent"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "shape": "Coding agent",
+    "field": "cost"
+  }
+}

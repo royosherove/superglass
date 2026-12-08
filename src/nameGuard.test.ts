@@ -1,0 +1,1010 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it, type TestContext } from 'vitest'
+import { COMMANDS } from '../cli/run'
+import { anchorsOf, besideWord, commandWords, commentsOf, copyFailures, idleAllowed, KEPT_WORD, linksToHeadings, listsOf, nameFailures, placeLine, placesOf, putTogetherIn, recounted, spellingTurns, totals, walkNames, writerTurns, type NamesWalked } from '../scripts/name-guard.mjs'
+import { isNotPublished, type NotWalked } from '../scripts/public-guard.mjs'
+import { EARLIER, NAME, nameForms, TECH, techForms } from './name.mjs'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const GUARD = join(ROOT, 'scripts', 'name-guard.mjs')
+
+/** The comments that the reader finds in a text, as their own words. */
+const comments = (text: string, elements = false) => commentsOf(text, { elements }).comments.map(([start, end]) => text.slice(start, end))
+
+describe('the reader that tells a comment from code', () => {
+  it.each<[what: string, text: string, found: string[]]>([
+    ['a line comment', 'const a = 1 // one\nconst b = 2', ['// one']],
+    ['a block comment over two lines', '/* one\n two */ const a = 1', ['/* one\n two */']],
+    ['`//` inside a string in single quotes', "const a = 'http://x' // real", ['// real']],
+    ['a string in double quotes that holds `/*` and its own quotation mark', 'const a = "say \\"/* no */\\"" /* yes */', ['/* yes */']],
+    ['a string that its line ends', "const a = 'no end\nconst b = 1 // real", ['// real']],
+    ['a template that holds `//`', 'const a = `http://x` // real', ['// real']],
+    ['a comment inside the hole of a template', 'const a = `one ${two /* in the hole */} three // not this`', ['/* in the hole */']],
+    ['a template inside the hole of a template', 'const a = `one ${`two ${three} // not this`} // nor this` // real', ['// real']],
+    ['a hole that holds braces of its own', 'const a = `${{ b: 1 }.b} // not this` // real', ['// real']],
+    ['a pattern that holds a quotation mark', 'const a = /"/.test(b) // real', ['// real']],
+    ['a pattern that holds two slashes', 'const a = /https?:\\/\\//.test(b) // real', ['// real']],
+    ['a pattern with a slash in a class, after `return`', "return /[/]'/g // real", ['// real']],
+    ['a slash that divides', 'const a = b / 2 // half "of" b', ['// half "of" b']],
+    ['two slashes that divide, after a bracket and a name', "const a = (b + c[0]) / d / e // it's real", ["// it's real"]],
+    ['the first line of a script', '#!/usr/bin/env node\n// real\n', ['// real']],
+  ])('%s', (_what, text, found) => {
+    expect(comments(text)).toEqual(found)
+  })
+
+  it.each<[what: string, text: string, found: string[]]>([
+    ['the text of an element', "const a = <p>it's at http://x // not this</p> // real", ['// real']],
+    ['a comment in the hole of an element', 'const a = <p>{/* yes */}text</p>', ['/* yes */']],
+    ['an attribute that holds `//`', "const a = <a href=\"http://x\" title='//'>x</a> // real", ['// real']],
+    ['an element inside an element, and one that closes itself', "const a = <ul><li>one's</li><br /></ul> // real", ['// real']],
+    ['a fragment', "const a = <>it's</> // real", ['// real']],
+    ['an element with type arguments after its name', "const a = <Tabs<View<'x'>> value={b} onPick={(c) => c} /> // it's real", ["// it's real"]],
+    ['an element after an arrow, inside the hole of another', "const a = <ul>{list.map((b) => <li key={b}>{b}'s</li>)}</ul> // real", ['// real']],
+    ['the type parameters of a function', "const a = <T,>(b: T) => b // real\nconst c = <T extends string>(b: T) => b // it's real", ['// real', "// it's real"]],
+    ['a `<` that compares', "const a = b < c // real\nconst d = 'x'", ['// real']],
+  ])('in a file with elements: %s', (_what, text, found) => {
+    expect(comments(text, true)).toEqual(found)
+  })
+
+  it('reads a `<` as no element in a file without elements', () => {
+    expect(comments("const a = <T>b // it's real")).toEqual(["// it's real"])
+  })
+
+  it('says where it lost its place: a text that ends inside a template, a comment or an element', () => {
+    expect(['const a = `one', 'const a = 1 /* one', 'const a = <p>one'].map((text) => commentsOf(text, { elements: true }).open)).toEqual([true, true, true])
+    expect(commentsOf('const a = `one` /* two */ + <p>three</p>', { elements: true }).open).toBe(false)
+  })
+
+  it('says where the first thing that never closed begins', () => {
+    expect(['const a = `one', 'const a = 1 /* one', 'const a = <p>one', 'const a = `${b + `two'].map((text) => commentsOf(text, { elements: true }).openAt)).toEqual([10, 12, 10, 10])
+    expect(commentsOf('const a = `one`', { elements: true }).openAt).toBeUndefined()
+  })
+})
+
+/** The kind and the sort of copy of each place of a text that stands in a file of this path. */
+const kinds = (path: string, text: string) => placesOf(path, text).map(({ kind, of }) => [kind, of])
+
+describe('the kind of a place', () => {
+  it('is the declaration in the two files that declare the name', () => {
+    expect([kinds('src/name.mjs', `// ${NAME.display}`), kinds('src/name.d.mts', `'${NAME.command}'`)]).toEqual([[['the declaration', '']], [['the declaration', '']]])
+  })
+
+  it('is code that runs in a string, a template, a pattern and the text of an element of a source file, and a copy in its comments', () => {
+    const text = [`// ${NAME.display}`, `const a = '${NAME.display}' /* ${NAME.display} */`, `const b = /${NAME.pattern.command}/`, `const c = <p>${NAME.display}</p>`].join('\n')
+    expect(kinds('src/ui/part.tsx', text)).toEqual([
+      ['a copy', 'a comment'],
+      ['code that runs', ''],
+      ['a copy', 'a comment'],
+      ['code that runs', ''],
+      ['code that runs', ''],
+    ])
+  })
+
+  it.each(['src/ui/part.test.tsx', 'e2e/part.spec.ts', 'e2e/helpers.ts', 'src/ui/testing/part.ts', 'cli/host/testing.ts', 'src/commands/presentTestkit.ts', 'src/fromFile/fixtures/notes.txt', 'scripts/walk-factory.mjs', 'mcp/smoke.mjs'])(
+    'is a copy, a test’s own, in %s',
+    (path) => {
+      expect(kinds(path, `const a = '${NAME.display}' // ${NAME.display}`)).toEqual([
+        ['a copy', 'a test'],
+        ['a copy', 'a test'],
+      ])
+    },
+  )
+
+  it.each(['src/aws/fixture/stack.ts', 'src/samples/testing.ts', 'scripts/shot.mjs', 'vite.config.ts'])('is code that runs in a file that the app or a person runs, whatever its name: %s', (path) => {
+    expect(kinds(path, `const a = '${NAME.display}'`)).toEqual([['code that runs', '']])
+  })
+
+  it('is a copy in a page and in every other file', () => {
+    expect([kinds('docs/page.md', NAME.display), kinds('package.json', `"${NAME.command}"`), kinds('index.html', `<title>${NAME.display}</title>`)]).toEqual([[['a copy', 'a page']], [['a copy', 'another file']], [['a copy', 'another file']]])
+  })
+})
+
+/** The shape and the form of each place of a line of a page. */
+const shapes = (text: string, path = 'docs/page.md') => placesOf(path, text, ['serve', 'add-shape']).map(({ shape, form }) => [shape, form])
+
+describe('the shape of a place', () => {
+  it.each([`Start ${NAME.display} now.`, `${NAME.possessive} server`, `<title>${NAME.display}</title>`, `(${NAME.withArticle} diagram)`])('is the display name in: %s', (text) => {
+    expect(shapes(text)).toEqual([['the display name', '']])
+  })
+
+  it.each<[text: string, form: string]>([
+    [`${NAME.npx} serve`, 'after npx'],
+    [`npx --no-install ${NAME.command} serve`, 'after npx'],
+    [`${NAME.command} serve --port 0`, "before a command's word"],
+    [`${NAME.command} add-shape checkout`, "before a command's word"],
+    [`Usage: ${NAME.command} <command> [options]`, "before a command's word"],
+    [`${NAME.command} --help`, "before a command's word"],
+    [`${NAME.launcher} serve`, 'as a launcher'],
+    [`Run ${NAME.launcherCmd} on Windows.`, 'as a launcher'],
+    [`'${NAME.failure}no such diagram'`, "as a failure's prefix"],
+    [`${NAME.failure}no such diagram`, "as a failure's prefix"],
+    [`"${NAME.command}"`, 'bare'],
+  ])('is the command in: %s', (text, form) => {
+    expect(shapes(text)).toEqual([['the command', form]])
+  })
+
+  /** Two made-up names, so that these cases hold whatever today's name is: one that its letters tell from its command, and one that is its own command. */
+  const TOLD = [{ display: 'Blue Print', command: 'blueprint' }]
+  const ONE_WORD = [{ display: 'zorb', command: 'zorb' }]
+  const shapesOf = (names: typeof TOLD, text: string, path = 'docs/page.md') => placesOf(path, text, ['serve'], new Map(), names).map(({ shape, form }) => [shape, form])
+
+  it.each(['the blueprint command', 'blueprint served it'])('is the command, bare, where the command of a name that its letters tell from it stands by itself in a sentence: %s', (text) => {
+    expect(shapesOf(TOLD, text)).toEqual([['the command', 'bare']])
+  })
+
+  it('takes the command before a colon at the start of a line of source for no failure: a key of an object stands so', () => {
+    expect(shapesOf(TOLD, "  blueprint: { command: 'node' },", 'src/api/part.ts')).toEqual([['the command', 'bare']])
+  })
+
+  it('reads a name that is its own command by its shape: a line to type is the command, the word by itself in a sentence the name, and between two marks it is bare', () => {
+    expect(shapesOf(ONE_WORD, 'Start zorb now with `npx zorb serve`, or `zorb serve`: a zorb drawing, the zorb command.')).toEqual([['the display name', ''], ['the command', 'after npx'], ['the command', "before a command's word"], ['the display name', ''], ['the display name', '']])
+    expect(shapesOf(ONE_WORD, 'The `zorb` command, "zorb" and \'zorb\'.')).toEqual(Array.from({ length: 3 }, () => ['the command', 'bare']))
+    expect(shapesOf(ONE_WORD, "  zorb: { command: 'node' },", 'src/api/part.ts')).toEqual([['the display name', '']])
+    expect(shapesOf(ONE_WORD, 'Zorb and ZORB')).toEqual(Array.from({ length: 2 }, () => ['no shape', '']))
+  })
+
+  it.each<[text: string, form: string]>([
+    ['checkout.arch3d.json', "a file's ending or name"],
+    ['monday.arch3d-run.json', "a file's ending or name"],
+    ['costs.arch3d-ext.json', "a file's ending or name"],
+    ['.arch3d-started.json', "a file's ending or name"],
+    ['.arch3d-starter.json', "a file's ending or name"],
+    ['arch3d-pack.json', "a file's ending or name"],
+    ['"arch3d-extension"', 'a format id or mark'],
+    ["'arch3d-pack-origin'", 'a format id or mark'],
+    ['arch3d-model:abc', 'a format id or mark'],
+    ["'arch3d.names'", 'a key of the browser'],
+    ["'arch3d.shape'", 'arch3d.<key>'],
+    ['ARCH3D_PORT', 'ARCH3D_<NAME>'],
+    ['process.env.ARCH3D_DIR', 'ARCH3D_<NAME>'],
+    ['X-Arch3D-Client', 'X-Arch3D-<Word>'],
+    ['x-arch3d-client', 'X-Arch3D-<Word>'],
+    ['mcp__arch3d__add_shape', 'mcp__arch3d__<tool>'],
+    ['arch3d___add_shape', 'mcp__arch3d__<tool>'],
+    ['@arch3d/add_shape', 'mcp__arch3d__<tool>'],
+    ['arch3d://catalogue', 'arch3d://'],
+    ['skills/arch3d/SKILL.md', "the skill's folder"],
+    ['~/superglass-diagrams', 'the home folder'],
+    ['window.arch3d.run()', 'window.arch3d'],
+    ["'arch3d:none'", 'a word of a trace'],
+    ['window.__arch3d.useDoc', 'the debug handle'],
+    ['__arch3dHandles', 'the debug handle'],
+    ['/(\\.arch3d)?\\.json$/i', "a file's ending or name"],
+    ['Payments.ARCH3D.JSON', "a file's ending or name"],
+    ["extension: 'arch3d.json'", "a file's ending or name"],
+    ['<meta name="arch3d-packs" content="1">', 'a format id or mark'],
+    ['{ arch3dChat: 1 }', 'a format id or mark'],
+    ["tools: ['@arch3d']", 'mcp__arch3d__<tool>'],
+    ['/`(ARCH3D_[A-Z_]+)=<address>`/', 'ARCH3D_<NAME>'],
+    ['mcp_servers.arch3d.command', "the MCP server's key"],
+    ['entry.mcpServers.arch3d', "the MCP server's key"],
+    ['gemini --allowed-mcp-server-names arch3d -p <prompt>', "the MCP server's key"],
+    ['.kiro/agents/arch3d.json', "an agent's profile"],
+    ['raw.arch3d !== MARK', "a property's name"],
+    ['the skill goes into <folder>/arch3d', "the skill's folder"],
+    ["const MADE_BY = 'arch3d scaffold'", "a made file's mark"],
+    ['{"madeBy":"arch3d scaffold","files":{}}', "a made file's mark"],
+  ])('is a kept shape in: %s', (text, form) => {
+    expect(shapes(text)).toEqual([['a kept shape', form]])
+  })
+
+  it.each<[text: string, form: string]>([
+    [`node /opt/${NAME.command}/cli/bin.js mcp`, 'in a made-up path of an installation'],
+    [`cd ~/${NAME.command}`, 'in a made-up path of an installation'],
+    [`C:\\tools\\${NAME.command}\\cli\\bin.js`, 'in a made-up path of an installation'],
+    [`tar -xzf ${NAME.command}-0.1.0.tgz`, 'before a version'],
+    [`release/${NAME.command}-<version>.tgz`, 'before a version'],
+    [`${NAME.command} \${WORD} --kind codex`, "before a command's word"],
+    [`started by \`${NAME.command}\nserve\``, "before a command's word"],
+    [`AgentRuntime of the stack ${NAME.command}-demo-agent`, "in an example's made-up stack"],
+    [`"Stands for": "stack:${NAME.command}-demo-agent/AgentRuntime"`, "in an example's made-up stack"],
+  ])('is the command, too, in: %s', (text, form) => {
+    expect(shapes(text)).toEqual([['the command', form]])
+  })
+
+  it('takes the start and the end of a pattern in source for no part of a path', () => {
+    expect(shapes(`const a = /${NAME.display} is running at (\\S+)/`, 'e2e/part.spec.ts')).toEqual([['the display name', '']])
+    expect(shapes(`expect(said).toMatch(/^Simulated in ${NAME.display}/)`, 'e2e/part.spec.ts')).toEqual([['the display name', '']])
+    expect(shapes(`expect(said).toMatch(/${NAME.command} serve --dir/)`, 'e2e/part.spec.ts')).toEqual([['the command', "before a command's word"]])
+  })
+
+  it('takes the command before the word "scaffold" for the command where no quotation marks close around the two', () => {
+    expect(placesOf('docs/page.md', `Run \`${NAME.command} scaffold checkout\`, or \`${NAME.command} scaffold\`.`, ['scaffold']).map(({ shape, form }) => [shape, form])).toEqual(Array.from({ length: 2 }, () => ['the command', "before a command's word"]))
+  })
+
+  it('takes the starter’s mark for kept after its own key alone: the same letters between the quotation marks of a sentence are the command', () => {
+    const shaped = (text: string) => placesOf('src/files/words.ts', text, ['scaffold']).map(({ shape, form }) => [shape, form])
+    expect(shaped('const a = \'Run "arch3d scaffold" again\'')).toEqual([['the command', "before a command's word"]])
+    expect(shaped("describe('arch3d scaffold', () => {})")).toEqual([['the command', "before a command's word"]])
+  })
+
+  it('finds a display name of several words where a page wraps it between two of them, or writes two spaces there', () => {
+    const names = [{ display: 'Blue Print Works', command: 'blueprint' }]
+    expect(placesOf('docs/page.md', 'Open Blue\nPrint  Works, then close Blue Print Works.', [], new Map(), names).map(({ line, word, shape }) => [line, word, shape])).toEqual([
+      [1, 'Blue\nPrint  Works', 'the display name'],
+      [2, 'Blue Print Works', 'the display name'],
+    ])
+  })
+
+  it('finds a display name of several words across the end of a comment’s line and of a quoted line: the mark of the next line stands between two of its words', () => {
+    const names = [{ display: 'Blue Print Works', command: 'blueprint' }]
+    const found = (path: string, text: string) => placesOf(path, text, [], new Map(), names).map(({ word, shape }) => [word, shape])
+    expect(found('src/ui/part.ts', '// Open Blue\n// Print Works.\n')).toEqual([['Blue\n// Print Works', 'the display name']])
+    expect(found('src/ui/part.ts', '/**\n * Open Blue Print\n * Works.\n */\n')).toEqual([['Blue Print\n * Works', 'the display name']])
+    expect(found('docs/page.md', '> Meet Blue\n> Print Works.\n')).toEqual([['Blue\n> Print Works', 'the display name']])
+    expect(found('scripts/run.sh', '# Starts Blue Print\n#   Works.\n')).toEqual([['Blue Print\n#   Works', 'the display name']])
+  })
+
+  it.each<[what: string, path: string, text: string]>([
+    ['a heading', 'docs/page.md', 'Last year they painted for Blue Print\n# Works of the year\n'],
+    ['a quoted line', 'docs/page.md', 'The team of Blue Print\n> Works well, somebody said\n'],
+    ['an item of a list', 'docs/page.md', 'What it does at Blue Print\n* Works\n* Plays\n'],
+    ['a comment of a file of data', 'docs/site.yml', 'title: Blue Print\n# Works only on Linux\n'],
+    ['a comment under a line of code', 'src/ui/part.ts', "const title = 'Blue Print'\n// Works only here.\n"],
+  ])('does not read %s under a line that ends with the first words of a name as the name wrapped: the line above does not begin with that mark', (_what, path, text) => {
+    expect(placesOf(path, text, [], new Map(), [{ display: 'Blue Print Works', command: 'blueprint' }])).toEqual([])
+  })
+
+  it('reads a name wrapped in a block comment whose first line opens the comment', () => {
+    const names = [{ display: 'Blue Print Works', command: 'blueprint' }]
+    expect(placesOf('src/ui/part.ts', '/** Open Blue Print\n * Works. */\n', [], new Map(), names).map(({ word, shape }) => [word, shape])).toEqual([['Blue Print\n * Works', 'the display name']])
+  })
+
+  it('is a heading’s anchor after the # of a link in a page, and not in source', () => {
+    expect(shapes(`[which server](mcp.md#which-${NAME.command}-server-it-uses)`)).toEqual([["a heading's anchor", '']])
+    expect(shapes(`const a = '#which-${NAME.command}-server'`, 'src/part.ts')).toEqual([['no shape', '']])
+  })
+
+  it('is a heading’s anchor wherever it stands in the anchor of a link, whatever the anchor’s length: a command of 30 letters stands twice in one', () => {
+    const command = `blueprint-${'x'.repeat(20)}`
+    const link = `See [how to start it](cli.md#start-it-and-check-it-${command}-start-${command}-doctor).`
+    expect(command).toHaveLength(30)
+    expect(placesOf('docs/page.md', link, ['start', 'doctor'], new Map(), [{ display: 'Blue Print', command }]).map(({ shape }) => shape)).toEqual(["a heading's anchor", "a heading's anchor"])
+  })
+
+  it.each(['ARCH3D', 'Arch3d', 'some-arch3d-thing', 'arch3dfile'])('is none in: %s', (text) => {
+    expect(shapes(text)).toEqual([['no shape', '']])
+  })
+
+  it('names each place by its file, its line, its kind and its shape, in the order it is read', () => {
+    const text = `${NAME.display}\na plain line\n${NAME.npx} serve and ARCH3D_PORT`
+    expect(placesOf('docs/page.md', text, ['serve']).map(placeLine)).toEqual(['docs/page.md:1  a copy, a page  the display name', 'docs/page.md:3  a copy, a page  the command, after npx', 'docs/page.md:3  a copy, a page  a kept shape, ARCH3D_<NAME>'])
+  })
+
+  it('says nothing of a text that does not hold the name', () => {
+    expect(placesOf('docs/page.md', 'Draw software architecture, then walk around it in 3D.\n')).toEqual([])
+  })
+})
+
+/** The row of the allowed list that excuses each place of a text, or nothing where none does. */
+const rows = (text: string, path: string) => placesOf(path, text).map(({ kind, of }) => (kind === 'the allowed list' ? of : ''))
+
+describe('the allowed list', () => {
+  it.each<[row: string, text: string, path: string]>([
+    ['an inner name', 'if (isArch3dRoot(dir)) return dir', 'cli/paths.ts'],
+    ['an inner name', "const STYLE_ID = 'arch3d-handle-cursor'", 'src/scene/handles/cursor.ts'],
+    ["a file's name", "import { words } from './howArch3dIsBuiltWords'", 'src/samples/index.ts'],
+    ['a name in the temporary folder', 'the folder `arch3d-chats-…/<chatId>/`', 'docs/agent.md'],
+    ["the repository's address", 'git clone https://github.com/royosherove/superglass.git', 'README.md'],
+    ["the repository's address", 'git clone https://github.com/royosherove/superglass.git\ncd superglass\nnpm install', 'README.md'],
+    ["the repository's address", '"homepage": "https://github.com/royosherove/superglass#readme",', 'package.json'],
+    ["the repository's address", '"url": "https://github.com/royosherove/superglass/issues"', 'package.json'],
+    ['a made-up value', "const address = 'https://arch3d.example.com'", 'cli/doctor.test.ts'],
+    ['a made-up value', "mkdtempSync(join(tmpdir(), 'arch3d-cli-'))", 'cli/cli.test.ts'],
+    ["the tests' helper", "await arch3d(['list'])", 'cli/cli.test.ts'],
+    ['a drawing of an older build', '{ "format": "arch3d" }', 'src/persistence/testing/old/first.arch3d.json'],
+    ["the guard's own file", "const KEPT_WORD = 'arch3d'", 'scripts/name-guard.mjs'],
+  ])('excuses, as %s: %s', (row, text, path) => {
+    expect([...new Set(rows(text, path))]).toEqual([row])
+  })
+
+  it('excuses a test’s made-up prefix and the tests’ helper in a test’s own file alone', () => {
+    expect(rows("mkdtempSync(join(tmpdir(), 'arch3d-cli-'))", 'cli/part.ts')).toEqual([''])
+    expect(rows("await arch3d(['list'])", 'cli/part.ts')).toEqual([''])
+  })
+
+  it('takes the made-up stack of an example for the command in a test too, where a made-up prefix would excuse it: the command that changes the name turns it', () => {
+    const stack = placesOf('src/aws/part.test.ts', "expect(said).toBe('stack:arch3d-demo-agent/OrdersApi')", [], new Map(), [
+      { display: 'Newer', command: 'newer' },
+      { display: 'Arch3D', command: 'arch3d' },
+    ])
+    expect(stack).toMatchObject([{ kind: 'a copy', of: 'a test', shape: 'the command', form: "in an example's made-up stack", earlier: true }])
+    expect(stack.map(writerTurns)).toEqual([true])
+  })
+
+  it('leaves a kept shape a kept shape in a test', () => {
+    expect(rows("const file = 'arch3d-pack.json'", 'cli/cli.test.ts')).toEqual([''])
+  })
+})
+
+describe('a spelling that follows the technical word', () => {
+  /** A made-up declaration of the technical word, so that these cases hold whatever today's word is: every form follows it. */
+  const FOLLOWS = techForms({ word: 'zorb', earlier: ['quib'], notYet: [] })
+  const read = (text: string, path = 'docs/page.md', tech = FOLLOWS, names?: Parameters<typeof placesOf>[4]) => placesOf(path, text, ['serve'], new Map(), names, tech)
+  const failed = (text: string, path: string, tech = FOLLOWS) => nameFailures({ places: read(text, path, tech), halves: [], lists: listsOf(() => null) }).failures
+  const LEFT = 'an earlier spelling of the home folder: `npm run name` turns it'
+  const TYPED = 'the home folder typed in running code, and no list allows it: take it from src/name.mjs (`TECH.homeFolder`)'
+
+  it('reads the home folder of today’s word and of an earlier one as one shape', () => {
+    expect(read('Diagrams are kept in `~/zorb-diagrams`, or in `~/quib-diagrams`.').map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead }))).toEqual([
+      { shape: 'a kept shape', form: 'the home folder', tech: 'homeFolder', left: false, ahead: false },
+      { shape: 'a kept shape', form: 'the home folder', tech: 'homeFolder', left: true, ahead: false },
+    ])
+    // The declaration's own words, each as the folder is spelled with it.
+    expect(TECH.homeFolder.read.map((folder) => shapes(`~/${folder}`))).toEqual(TECH.homeFolder.read.map(() => [['a kept shape', 'the home folder']]))
+  })
+
+  it('fails a form that follows where running code types it, with either word, and no list allows it', () => {
+    const code = "const folder = 'zorb-diagrams'\nconst before = 'quib-diagrams'\n"
+    expect(failed(code, 'cli/part.ts')).toEqual([`cli/part.ts:1  ${TYPED}`, `cli/part.ts:2  ${TYPED}`])
+    // A row of the list of bare words rules no such place.
+    const lists = listsOf(() => "cli/part.ts\tkept: the home folder\tfolder = 'zorb-diagrams'\n")
+    expect(nameFailures({ places: placesOf('cli/part.ts', code, ['serve'], lists.bare, undefined, FOLLOWS), halves: [], lists }).failures).toEqual([`cli/part.ts:1  ${TYPED}`, `cli/part.ts:2  ${TYPED}`])
+  })
+
+  it('fails an earlier spelling of a form that follows in a page, a comment and a test, and says that the command turns it', () => {
+    const copies: [path: string, line: (folder: string) => string][] = [
+      ['docs/page.md', (folder) => `Diagrams are kept in \`~/${folder}\`.\n`],
+      ['cli/part.ts', (folder) => `// The folder is ~/${folder}.\nexport const one = 1\n`],
+      ['cli/part.test.ts', (folder) => `expect(folder).toBe('/home/ada/${folder}')\n`],
+    ]
+    expect(copies.map(([path, line]) => failed(line('quib-diagrams'), path))).toEqual(copies.map(([path]) => [`${path}:1  ${LEFT}`]))
+    expect(copies.map(([path, line]) => failed(line('zorb-diagrams'), path))).toEqual(copies.map(() => []))
+  })
+
+  it('says that the command turns an earlier spelling in a copy, and none in the allowed list, in running code or in a form that waits', () => {
+    const line = 'Diagrams are kept in `~/zorb-diagrams`, or in `~/quib-diagrams`.\n'
+    expect(read(line).map(spellingTurns)).toEqual([false, true])
+    expect(read(line, 'docs/changelog.md').map(spellingTurns)).toEqual([false, false])
+    expect(read("// The folder is ~/quib-diagrams.\nconst before = 'quib-diagrams'\n", 'cli/part.ts').map(spellingTurns)).toEqual([true, false])
+    expect(read(line, 'docs/page.md', techForms({ word: 'zorb', earlier: ['quib'], notYet: ['homeFolder'] })).map(spellingTurns)).toEqual([false, false])
+    // It is the technical word's rule alone: the rule of the name turns no such place.
+    expect(read(line).map(writerTurns)).toEqual([false, false])
+    // The guard says that the command turns a place exactly where this rule says so.
+    const places = [...read(line), ...read(line, 'docs/changelog.md'), ...read(line, 'cli/part.test.ts')]
+    const saysSo = (place: (typeof places)[number]) => nameFailures({ places: [place], halves: [], lists: listsOf(() => null) }).failures.some((failure) => failure.endsWith(LEFT))
+    expect(places.map(saysSo)).toEqual(places.map(spellingTurns))
+    expect(places.map(spellingTurns)).toEqual([false, true, false, false, false, true])
+  })
+
+  it('lets an earlier spelling stand in the changelog, and in no other page', () => {
+    const line = 'The workspace is `zorb-diagrams`, or `quib-diagrams` where that folder is there.\n'
+    expect(read(line, 'docs/changelog.md').map(({ kind, of }) => [kind, of])).toEqual([['a copy', 'a page'], ['the allowed list', 'an earlier spelling in the changelog']])
+    expect(failed(line, 'docs/changelog.md')).toEqual([])
+    expect(failed(line, 'docs/cli.md')).toEqual([`docs/cli.md:1  ${LEFT}`])
+  })
+
+  it('holds the name and the command in the changelog as in every page', () => {
+    const names = [NAME, { display: 'Orchard', command: 'orchard' }]
+    const line = 'Orchard was started with `npx orchard serve`, and kept its diagrams in `quib-diagrams`.\n'
+    const places = read(line, 'docs/changelog.md', FOLLOWS, names)
+    expect(places.map(({ kind, earlier }) => [kind, Boolean(earlier)])).toEqual([['a copy', true], ['a copy', true], ['the allowed list', false]])
+    const turned = 'docs/changelog.md:1  an earlier name of the product: `npm run name` turns what is left of it'
+    expect(nameFailures({ places, halves: [], lists: listsOf(() => null) }).failures).toEqual([turned, turned])
+    expect(places.map(writerTurns)).toEqual([true, true, false])
+  })
+
+  it('holds a form that is named in notYet to the earlier word in a copy', (context) => {
+    const waits = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['homeFolder'] })
+    const folder = mkdtempSync(join(tmpdir(), 'name-guard-'))
+    try {
+      writeFileSync(join(folder, 'page.md'), 'Diagrams are kept in `~/quib-diagrams`.\nA new person finds them in `~/zorb-diagrams`.\n')
+      writeFileSync(join(folder, 'part.ts'), "export const folder = 'quib-diagrams'\n")
+      const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+      if (!git('init', '--quiet') || !git('add', '.')) context.skip('git made no checkout to walk')
+      const walked = walkNames(folder, waits) as NamesWalked
+      expect(walked.places.map(({ path, line, tech, left, ahead }) => ({ path, line, tech, left, ahead }))).toEqual([
+        { path: 'page.md', line: 1, tech: 'homeFolder', left: false, ahead: false },
+        { path: 'page.md', line: 2, tech: 'homeFolder', left: false, ahead: true },
+        { path: 'part.ts', line: 1, tech: 'homeFolder', left: false, ahead: false },
+      ])
+      expect(nameFailures(walked).failures).toEqual([
+        "page.md:2  the home folder spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written",
+        `part.ts:1  ${TYPED}`,
+      ])
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  /** A made-up declaration in which a key of the browser still waits: it is written with the earlier word. */
+  const KEYS_WAIT = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['browserPrefix'] })
+  /** The same, with the guard's own kept word as the earlier one: the shape that keeps a word, a dot and a letter knows that word alone. */
+  const KEYS_OF_THE_KEPT_WORD = techForms({ word: 'zorb', earlier: [KEPT_WORD], notYet: ['browserPrefix'] })
+  const A_KEY = { shape: 'a kept shape', form: 'a key of the browser', tech: 'browserPrefix' }
+  const TYPED_KEY = 'a key of the browser typed in running code, and no list allows it: take it from src/name.mjs (`TECH.browserPrefix`)'
+  const shaped = (text: string, tech = KEYS_WAIT, path?: string) => read(text, path, tech).map(({ shape, form, tech: key }) => ({ shape, form, tech: key }))
+
+  it('reads a key of the browser of today’s word and of an earlier one as one shape: after a quotation mark or a backtick, in a sentence, and the prefix by itself between two marks', () => {
+    const lines = (word: string) => [
+      `const KEY = '${word}.theme'`,
+      `{ "key": "${word}.dock.2" }`,
+      `The theme is kept under \`${word}.theme\`.`,
+      `an arrangement kept in this browser under ${word}.pointer is honoured`,
+      `local: ${word}.names`,
+      `return key.startsWith('${word}.')`,
+      `Every key that begins \`${word}.\` is the session's own.`,
+    ]
+    for (const word of ['zorb', 'quib']) expect(lines(word).map((line) => shaped(line)), word).toEqual(lines(word).map(() => [A_KEY]))
+    expect(read(lines('zorb')[0]).map(({ left, ahead }) => ({ left, ahead }))).toEqual([{ left: false, ahead: false }])
+    expect(read(lines('quib')[0]).map(({ left, ahead }) => ({ left, ahead }))).toEqual([{ left: true, ahead: false }])
+    // The declaration's own words, each as a key is spelled with it.
+    expect(TECH.browserPrefix.read.map((prefix) => shapes(`'${prefix}theme'`))).toEqual(TECH.browserPrefix.read.map(() => [['a kept shape', 'a key of the browser']]))
+  })
+
+  it.each<[what: string, text: string]>([
+    ['a word of a trace', `attributes['${KEPT_WORD}.shape']`],
+    ['a word of a trace', `/** Why the trace says that it stands there (\`${KEPT_WORD}.why\`). */`],
+    ['a word of a trace', `const COST = '${KEPT_WORD}.cost'`],
+    ['a word of a trace', `{ key: "${KEPT_WORD}.made_up", value: true }`],
+    ['a word of a trace', `scope: { name: '${KEPT_WORD}.made-up' }`],
+    ['the page’s handle', `'${KEPT_WORD}.flow.connect("ws://localhost:8787") for a WebSocket, or ${KEPT_WORD}.flow.emit({ from: "A" })'`],
+    ['a field of a name in code', `const resolved = new Map(Object.entries(${KEPT_WORD}.names))`],
+    ['the name of a database', `const DATABASE = '${KEPT_WORD}.handles'`],
+    ['the name of a channel', `const OPENED = '${KEPT_WORD}.tutorial.opened'`],
+  ])('tells a key of the browser from %s: %s', (_what, text) => {
+    expect(new Set(shaped(text, KEYS_OF_THE_KEPT_WORD, 'src/part.ts').map(({ form, tech }) => `${form}, ${tech}`))).toEqual(new Set(['arch3d.<key>, undefined']))
+    expect(failed(text, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([])
+  })
+
+  it('reads as a key what begins as one of those words and goes on', () => {
+    const keys = ['tutorial.from', 'tutorial.clips', 'tutorials', 'costs', 'shapes.v1', 'handlesShown']
+    expect(keys.map((key) => shaped(`const KEY = '${KEPT_WORD}.${key}'`, KEYS_OF_THE_KEPT_WORD))).toEqual(keys.map(() => [A_KEY]))
+  })
+
+  it('fails a key of the browser that running code types, with either word, and holds a copy to the earlier word while the form waits in notYet', () => {
+    const code = "const KEY = 'zorb.theme'\nconst BEFORE = 'quib.theme'\nconst mine = (key: string) => key.startsWith('quib.')\n"
+    const typed = [1, 2, 3].map((line) => `src/part.ts:${line}  ${TYPED_KEY}`)
+    expect(failed(code, 'src/part.ts', KEYS_WAIT)).toEqual(typed)
+    expect(failed(code, 'src/part.ts')).toEqual(typed)
+    const AHEAD = "a key of the browser spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
+    const copies: [path: string, line: (word: string) => string][] = [
+      ['docs/page.md', (word) => `The theme is kept under \`${word}.theme\`.\n`],
+      ['src/part.ts', (word) => `// Kept in this browser under \`${word}.theme\`.\nexport const one = 1\n`],
+      ['src/part.test.ts', (word) => `expect(storage.getItem('${word}.theme')).toBe('dark')\n`],
+    ]
+    expect(copies.map(([path, line]) => failed(line('quib'), path, KEYS_WAIT))).toEqual(copies.map(() => []))
+    expect(copies.map(([path, line]) => failed(line('zorb'), path, KEYS_WAIT))).toEqual(copies.map(([path]) => [`${path}:1  ${AHEAD}`]))
+  })
+
+  it('takes today’s word before .git, and at a sentence’s end before a closing mark, for no key of the browser', () => {
+    const none: [text: string, path: string][] = [
+      ['git clone https://github.com/ada/zorb.git', 'README.md'],
+      ['"url": "git+https://github.com/ada/zorb.git"', 'package.json'],
+      ["expect(said).toBe('Open http://127.0.0.1:4317/zorb.')", 'src/part.test.ts'],
+      ['On Windows the launcher is `zorb.cmd`.', 'docs/page.md'],
+      ["extension: 'zorb.json'", 'src/part.ts'],
+    ]
+    expect(none.map(([text, path]) => read(text, path, KEYS_WAIT).map(({ tech }) => tech))).toEqual(none.map(() => [undefined]))
+  })
+
+  it('reads the one string that is a key and a trace’s word as the trace’s word', () => {
+    const line = `const KEY = '${KEPT_WORD}.added'\n`
+    expect(shaped(line, KEYS_OF_THE_KEPT_WORD, 'src/part.ts')).toEqual([{ shape: 'a kept shape', form: 'arch3d.<key>', tech: undefined }])
+    expect(failed(line, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([])
+  })
+})
+
+describe('the list of the small word by itself, and running code that types the name', () => {
+  const FILE = 'src/ui/part.ts'
+  const PAGE = 'docs/page.md'
+  const BARE_WORDS = 'scripts/name-bare-words.tsv'
+  /**
+   * The product's first name, whose command is the small word of the spellings that stay: of that word alone a
+   * row may say "the command" or "kept: ". The cases of this list are held for it, whatever today's name is: the
+   * command that changes the name leaves this file, the guard's own, as it is.
+   */
+  const FIRST = nameForms({ display: 'Arch3D', article: 'an', command: 'arch3d' })
+  /** A sentence with the display name and a line to type, as running code types them. */
+  const TYPED = `const a = 'Start ${FIRST.display} now.'\nconst b = '${FIRST.npx} serve'\n`
+  /** What the guard says of the name or the command typed on a line of running code. */
+  const typedOn = (line: number, shape: 'the display name' | 'the command') => `${FILE}:${line}  ${shape} typed in running code, and no list allows it: take it from src/name.mjs (\`NAME\`)`
+  const TYPED_FAILS = [typedOn(1, 'the display name'), typedOn(2, 'the command')]
+  /** A line with the small word by itself, and the letters beside the word, as a row holds them. */
+  const BARE = `const a = { name: '${FIRST.command}' }`
+  const BESIDE = besideWord(BARE, BARE.indexOf(FIRST.command), FIRST.command.length)
+  const KEPT = "kept: the health's name"
+  /** A sentence that says the command by itself, as a page and a comment say it. */
+  const SAID = `The \`${FIRST.command}\` command.`
+
+  /** What the guard says of one file's text, where `read` gives the lists' texts by their paths. */
+  const heldBy = (text: string, read: (path: string) => string | null, path = FILE) => {
+    const lists = listsOf(read)
+    const places = placesOf(path, text, ['serve'], lists.bare, [FIRST])
+    return { places, lists, ...nameFailures({ places, halves: [], lists }) }
+  }
+
+  /** The same, with the list of bare words as its text. */
+  const held = (text: string, bare = '', path = FILE) => heldBy(text, (asked) => (asked === BARE_WORDS ? bare : null), path)
+
+  it('a place in running code that types the name fails: no row allows it', () => {
+    expect(held(TYPED).failures).toEqual(TYPED_FAILS)
+    // The list that once held a count for a file is not read: its row allows nothing.
+    expect(heldBy(TYPED, (asked) => (asked === 'scripts/name-not-turned.tsv' ? `${FILE}\t1\t1\n` : null)).failures).toEqual(TYPED_FAILS)
+    expect(held(`const STACK = '${FIRST.command}-demo-agent'\n`).failures).toEqual([typedOn(1, 'the command')])
+    expect(held(`// ${FIRST.display}\nconst a = 'ARCH3D_PORT'\n`)).toMatchObject({ failures: [], said: [] })
+    expect(held(TYPED, '', 'src/ui/part.test.ts')).toMatchObject({ failures: [], said: [] })
+  })
+
+  it('fails on the small word by itself in running code, in a comment of it, in a page and in a file that is neither, in a place that no row rules', () => {
+    expect(held(`${BARE}\n`).failures).toEqual([expect.stringMatching(/^src\/ui\/part\.ts:1 {2}the small word by itself in running code: /)])
+    expect(held(`// ${SAID}\n`).failures).toEqual([expect.stringMatching(/^src\/ui\/part\.ts:1 {2}the small word by itself in a comment: lay this row in /)])
+    expect(held(`${SAID}\n`, '', PAGE).failures).toEqual([expect.stringMatching(/^docs\/page\.md:1 {2}the small word by itself in a page: lay this row in /)])
+    expect(held(`.mark::after { content: '${FIRST.command}' }\n`, '', 'src/styles/part.css').failures).toEqual([expect.stringMatching(/^src\/styles\/part\.css:1 {2}the small word by itself in another file: lay this row in /)])
+    // A test keeps its own letters, in its comments too.
+    expect(held(`// ${SAID}\n`, '', 'src/ui/part.test.ts')).toMatchObject({ failures: [], said: [] })
+  })
+
+  it('rules the small word by itself in a comment as in a page: the command, or a spelling that stays', () => {
+    const ruledAs = (ruling: string) => held(`// ${SAID}\n`, `${FILE}\t${ruling}\t// ${SAID}\n`)
+    expect(ruledAs('the command')).toMatchObject({ places: [{ of: 'a comment', shape: 'the command', form: 'bare', ruling: 'the command' }], failures: [] })
+    expect(ruledAs(KEPT)).toMatchObject({ places: [{ of: 'a comment', shape: 'a kept shape', form: "the health's name" }], failures: [] })
+  })
+
+  it.each<[ruling: string, shape: string, form: string]>([
+    ['the command', 'the command', 'bare'],
+    ['the name in small letters', 'the display name', 'in small letters'],
+    [KEPT, 'a kept shape', "the health's name"],
+  ])('gives a place of a page that is ruled "%s" its shape', (ruling, shape, form) => {
+    const { places, failures } = held(`${BARE}\n`, `${PAGE}\t${ruling}\t${BARE}\n`, PAGE)
+    expect(places.map((place) => [place.shape, place.form])).toEqual([[shape, form]])
+    expect(failures).toEqual([])
+  })
+
+  it('rules a bare word of running code a spelling that stays, and nothing else: one that a row rules the command or the name is typed', () => {
+    const failures = (ruling: string) => held(`${BARE}\n`, `${FILE}\t${ruling}\t${BARE}\n`).failures
+    expect(failures(KEPT)).toEqual([])
+    expect(failures('the command')).toEqual([typedOn(1, 'the command')])
+    expect(failures('the name in small letters')).toEqual([typedOn(1, 'the display name')])
+  })
+
+  it('writes the list a row a line, by the letters beside the word, and drops a row that rules no line', () => {
+    const { places, lists, said } = held(`${BARE}\n`, `${FILE}\t${KEPT}\t${BARE}\n${FILE}\t${KEPT}\tconst gone = '${FIRST.command}'\n`)
+    expect(said).toEqual([`1 row of ${BARE_WORDS} rules no line any more: write the list anew with \`node scripts/name-guard.mjs --recount\`.`])
+    expect(recounted({ places })).toEqual({ [BARE_WORDS]: `${FILE}\t${KEPT}\t${BESIDE}\n` })
+    expect(lists.bare.get(FILE)?.size).toBe(2)
+  })
+
+  it('writes no row for a new place: the small word by itself fails until a person lays its row by hand, with its family', () => {
+    const { places, failures } = held(`${BARE}\n`)
+    expect(recounted({ places })).toEqual({ [BARE_WORDS]: '' })
+    expect(failures).toEqual([expect.stringMatching(/ with its family in the place of the dots: src\/ui\/part\.ts\tkept: …\t/)])
+    expect(failures[0].endsWith(`\t${BESIDE}`)).toBe(true)
+    expect(held(`${BARE}\n`, `${FILE}\t${KEPT}\t${BESIDE}\n`)).toMatchObject({ failures: [], said: [] })
+  })
+
+  it('asks no row for the names that a manifest holds by their keys, and one for any other bare word of it', () => {
+    const manifest = `{\n  "name": "${FIRST.command}",\n  "bin": {\n    "${FIRST.command}": "cli/bin.js"\n  },\n  "keywords": ["${FIRST.command}"]\n}\n`
+    expect(held(manifest, '', 'package.json').failures).toEqual([expect.stringMatching(/^package\.json:6 {2}the small word by itself in another file: lay this row in /)])
+    expect(held(manifest, '', 'package-lock.json').places.map(({ shape, form, text }) => [shape, form, text === undefined])).toEqual([['the command', 'bare', true], ['the command', 'bare', true], ['the command', 'bare', false]])
+  })
+
+  it('rules the small word after a dot in running code by a row, as the word by itself: a key made of the command and a mark that stays look alike', () => {
+    const line = 'if (raw.arch3d !== MARK) return null'
+    const row = (ruling: string) => `${FILE}\t${ruling}\t${besideWord(line, line.indexOf('arch3d'), 'arch3d'.length)}\n`
+    expect(held(`${line}\n`).failures).toEqual([expect.stringMatching(/^src\/ui\/part\.ts:1 {2}the small word after a dot in running code: .* with its family in the place of the dots: src\/ui\/part\.ts\tkept: …\tif \(raw\.arch3d !== MARK\) r$/)])
+    expect(held(`${line}\n`, row('kept: a format id or mark'))).toMatchObject({ places: [{ shape: 'a kept shape', form: 'a format id or mark' }], failures: [], said: [] })
+    expect(held(`${line}\n`, row('the command')).failures).toEqual([typedOn(1, 'the command')])
+    expect(held(`${line}\n`, row("kept: a property's name")).failures).toEqual([expect.stringContaining('names no family that the guard knows')])
+    expect(held(`${line}\n`, '', 'src/ui/part.test.ts')).toMatchObject({ places: [{ shape: 'a kept shape', form: "a property's name" }], failures: [], said: [] })
+  })
+
+  it('takes after "kept: " a family that the guard knows, and fails by the row that names another', () => {
+    expect(held(`${BARE}\n`, `${FILE}\tkept: whatever I like\t${BESIDE}\n`).failures).toEqual([expect.stringMatching(/^scripts\/name-bare-words\.tsv {2}the row of src\/ui\/part\.ts for ".*": "kept: whatever I like" names no family that the guard knows: after "kept: " write one of: /)])
+  })
+
+  it('offers and takes a row "kept: " for the kept word alone: the command of another word cannot be a spelling that outlives the name', () => {
+    const names = [{ display: 'Newer', command: 'newer' }]
+    const failures = (path: string, line: string, bare = '') => {
+      const lists = listsOf((asked) => (asked === BARE_WORDS ? bare : null))
+      return nameFailures({ places: placesOf(path, `${line}\n`, ['serve'], lists.bare, names), halves: [], lists }).failures
+    }
+    const rowOf = (path: string, line: string) => `${path}\tkept: the skill's name\t${besideWord(line, line.indexOf('newer'), 'newer'.length)}\n`
+    const typed = "const a = { name: 'newer' }"
+    const typedFails = [`${FILE}:1  the small word by itself in running code: take it from src/name.mjs: it is the command, and no spelling that outlives the name`]
+    expect(failures(FILE, typed)).toEqual(typedFails)
+    // A builder who lays the row that an earlier sentence of the guard offered silences nothing.
+    expect(failures(FILE, typed, rowOf(FILE, typed))).toEqual(typedFails)
+    const said = 'The `newer` command.'
+    const saidFails = [`${PAGE}:1  the small word by itself in a page: lay this row in ${BARE_WORDS} with "the command" in the place of the dots: ${PAGE}\t…\t${said}`]
+    expect(failures(PAGE, said)).toEqual(saidFails)
+    expect(failures(PAGE, said, rowOf(PAGE, said))).toEqual(saidFails)
+  })
+
+  it('rules a place by the twelve letters beside its word, so that a turn elsewhere on the line breaks no row', () => {
+    const line = (title: string) => `const a = { name: '${FIRST.command}', api: VERSION, title: ${title} }`
+    const row = `${FILE}\t${KEPT}\t${besideWord(line("'One'"), line("'One'").indexOf(FIRST.command), FIRST.command.length)}\n`
+    expect(row).toBe(`${FILE}\t${KEPT}\t= { name: '${FIRST.command}', api: VERS\n`)
+    expect(held(`${line('FIRST.display')}\n`, row)).toMatchObject({ failures: [], said: [] })
+    expect(held(`const a = { named: '${FIRST.command}', api: VERSION }\n`, row).failures).toEqual([expect.stringContaining(`lay this row in ${BARE_WORDS} with its family in the place of the dots: ${FILE}\tkept: …\t= { named: '${FIRST.command}', api: VERS`)])
+  })
+
+  describe('where the name is its own command, letter for letter', () => {
+    const ONE_WORD = [{ display: 'zorb', command: 'zorb' }]
+    const TEST = 'src/ui/part.test.ts'
+    /** The name in the shape of a line to type (`skill` is one of the command's words here), and the command by itself in a sentence. */
+    const NAMED = 'Install the zorb skill first.'
+    const BY_ITSELF = 'Type zorb and wait.'
+    const rowOf = (path: string, ruling: string, line: string) => `${path}\t${ruling}\t${besideWord(line, line.indexOf('zorb'), 'zorb'.length)}\n`
+    const read = (path: string, line: string, bare = '') => placesOf(path, `${line}\n`, ['skill'], listsOf((asked) => (asked === BARE_WORDS ? bare : null)).bare, ONE_WORD)
+    const shaped = (path: string, line: string, bare = '') => read(path, line, bare).map(({ shape, form }) => [shape, form])
+    const failuresOf = (path: string, line: string, bare = '') => nameFailures({ places: read(path, line, bare), halves: [], lists: listsOf(() => null) }).failures
+
+    it('a row rules any place of it, in a test too, and is read before the shape of the place', () => {
+      expect(shaped(PAGE, NAMED)).toEqual([['the command', "before a command's word"]])
+      expect(shaped(PAGE, NAMED, rowOf(PAGE, 'the name in small letters', NAMED))).toEqual([['the display name', 'in small letters']])
+      expect(shaped(TEST, NAMED, rowOf(TEST, 'the name in small letters', NAMED))).toEqual([['the display name', 'in small letters']])
+      expect(shaped(PAGE, BY_ITSELF)).toEqual([['the display name', '']])
+      expect(shaped(PAGE, BY_ITSELF, rowOf(PAGE, 'the command', BY_ITSELF))).toEqual([['the command', 'bare']])
+      expect(recounted({ places: read(TEST, NAMED, rowOf(TEST, 'the name in small letters', NAMED)) })).toEqual({ [BARE_WORDS]: rowOf(TEST, 'the name in small letters', NAMED) })
+    })
+
+    it('the word between two marks fails outside a test until a row says which of the two it is, or that nothing tells', () => {
+      const marked = 'The `zorb` command.'
+      expect(failuresOf(PAGE, marked)).toEqual([expect.stringMatching(/^docs\/page\.md:1 {2}the small word by itself in a page: lay this row in scripts\/name-bare-words\.tsv with "the command" or "the name in small letters" in the place of the dots /)])
+      expect(failuresOf(TEST, marked)).toEqual([])
+      expect(failuresOf(PAGE, marked, rowOf(PAGE, 'the command', marked))).toEqual([])
+      expect(read(PAGE, marked, rowOf(PAGE, 'the name or the command', marked))).toMatchObject([{ shape: 'the command', form: 'bare', ruling: 'the name or the command' }])
+      expect(failuresOf(PAGE, marked, rowOf(PAGE, 'the name or the command', marked))).toEqual([])
+      expect(failuresOf(PAGE, 'Start zorb now.')).toEqual([])
+    })
+
+    it('running code that types the word fails, in a sentence, in a line to type and between two marks', () => {
+      expect(failuresOf(FILE, "const a = 'Start zorb now.'")).toEqual([typedOn(1, 'the display name')])
+      expect(failuresOf(FILE, "const a = 'npx zorb serve'")).toEqual([typedOn(1, 'the command')])
+      expect(failuresOf(FILE, "const a = { name: 'zorb' }")).toEqual([expect.stringMatching(/^src\/ui\/part\.ts:1 {2}the small word by itself in running code: /)])
+    })
+  })
+})
+
+describe('the name’s two halves side by side', () => {
+  /** A made-up name whose command has four letters: the shortest that can be cut with two letters on each side. */
+  const names = [{ display: 'Quux', command: 'quux' }]
+  const [head, tail] = ['qu', 'ux']
+  const putTogether = (path: string, text: string) => putTogetherIn(path, text, names)
+
+  it.each([`const a = '${head}' + '${tail}'`, `const a = ['${head.toUpperCase()}', '${tail}'].join('')`, `const a = \`${head}\${'${tail}'}\``])('are found in running code: %s', (text) => {
+    expect(putTogether('src/ui/part.ts', `const before = 1\n${text}\n`)).toEqual([2])
+  })
+
+  it('are sought for today’s name where it has four letters or more, cut after two', () => {
+    const typed = `const a = '${NAME.command.slice(0, 2)}' + '${NAME.command.slice(2)}'\n`
+    expect(putTogetherIn('src/ui/part.ts', typed)).toEqual(NAME.command.length > 3 ? [1] : [])
+  })
+
+  it('are not sought for a word of three letters or fewer: no cut leaves two letters on each side', () => {
+    expect(putTogetherIn('src/ui/part.ts', "const a = 'or' + 'b'\nconst b = 'o' + 'rb'\n", [{ display: 'Orb', command: 'orb' }])).toEqual([])
+  })
+
+  it.each<[what: string, path: string, text: string]>([
+    ['in a comment', 'src/ui/part.ts', `// '${head}' + '${tail}'`],
+    ['in a test', 'src/ui/part.test.ts', `const a = '${head}' + '${tail}'`],
+    ['in a page', 'docs/page.md', `'${head}' + '${tail}'`],
+    ['where the first half ends a longer word', 'src/ui/part.ts', `const a = ['se${head}', '${tail}']`],
+    ['where plain words stand between them', 'src/ui/part.ts', `const a = '${head} and ${tail}'`],
+  ])('are not sought %s', (_what, path, text) => {
+    expect(putTogether(path, `${text}\n`)).toEqual([])
+  })
+})
+
+describe('an earlier name of the product', () => {
+  /** A name of today and one that the product had before it, both made up; then the same with today's letters for the earlier one. */
+  const NEWER = { display: 'Newer', command: 'newer' }
+  const names = [NEWER, { display: 'Olden', command: 'olden' }]
+  const said = (text: string, path: string, sought = names) => nameFailures({ places: placesOf(path, text, ['serve'], new Map(), sought), halves: [], lists: listsOf(() => null) })
+
+  it('fails in a copy, with the command that turns it', () => {
+    expect(said('Start Olden with `npx olden serve`, not Newer.', 'docs/page.md')).toEqual({ failures: Array.from({ length: 2 }, () => 'docs/page.md:1  an earlier name of the product: `npm run name` turns what is left of it'), said: [] })
+  })
+
+  it('fails in running code, where the name is taken from the declaration', () => {
+    expect(said("const a = 'Olden'", 'src/ui/part.ts').failures).toContain('src/ui/part.ts:1  an earlier name of the product in running code: take it from src/name.mjs')
+  })
+
+  it('is said, and fails nothing, where the kept word stands by itself in a test: it may be the old command or a spelling that stays; in a file that is no source it is ruled', () => {
+    const afterToday = [NEWER, { display: 'Arch3D', command: 'arch3d' }]
+    expect(said("expect(named()).toBe('arch3d')", 'src/part.test.ts', afterToday)).toEqual({ failures: [], said: [expect.stringMatching(/^1 place of tests holds the small word of an earlier name by itself\. /)] })
+    expect(said('{ "mark": "arch3d" }', 'builtin/flow/shapes/part.json', afterToday)).toEqual({ failures: [expect.stringMatching(/^builtin\/flow\/shapes\/part\.json:1 {2}the small word by itself in another file: lay this row in /)], said: [] })
+    expect(said("expect(named()).toBe('olden')", 'src/part.test.ts').failures).toEqual(['src/part.test.ts:1  an earlier name of the product: `npm run name` turns what is left of it'])
+  })
+
+  it('leaves the word of an earlier name that was its own command between two marks in a test, turns it where a row rules it one of the two, and turns it by its shape elsewhere', () => {
+    const afterOneWord = [NEWER, { display: 'zorb', command: 'zorb' }]
+    const line = "expect(named()).toBe('zorb')"
+    const rowOf = (ruling: string) => `src/part.test.ts\t${ruling}\t${besideWord(line, line.indexOf('zorb'), 'zorb'.length)}\n`
+    const places = (text: string, path: string, bare = '') => placesOf(path, text, ['serve'], listsOf((asked) => (asked === 'scripts/name-bare-words.tsv' ? bare : null)).bare, afterOneWord)
+    expect(places(line, 'src/part.test.ts').map(writerTurns)).toEqual([false])
+    expect(nameFailures({ places: places(line, 'src/part.test.ts'), halves: [], lists: listsOf(() => null) })).toEqual({ failures: [], said: [expect.stringMatching(/^1 place of tests holds the small word of an earlier name by itself\. /)] })
+    expect(places(line, 'src/part.test.ts', rowOf('the command')).map((place) => [place.shape, writerTurns(place)])).toEqual([['the command', true]])
+    expect(places(line, 'src/part.test.ts', rowOf('the name in small letters')).map((place) => [place.shape, writerTurns(place)])).toEqual([['the display name', true]])
+    expect(places(line, 'src/part.test.ts', rowOf('the name or the command')).map(writerTurns)).toEqual([false])
+    expect(places('Start zorb with `zorb serve`.', 'docs/page.md').map((place) => [place.shape, writerTurns(place)])).toEqual([['the display name', true], ['the command', true]])
+  })
+
+  it('asks, of two names with one command, the one that is that word itself first: its shapes and its rows tell the name from the command, where the other would take every place of the small word for its command', () => {
+    // A name lost its capitals, and then the product got another name.
+    const afterLowered = [NEWER, { display: 'Zorb', command: 'zorb' }, { display: 'zorb', command: 'zorb' }]
+    const read = (text: string, path: string, sought: typeof afterLowered, bare = '') =>
+      placesOf(path, text, ['serve'], listsOf((asked) => (asked === 'scripts/name-bare-words.tsv' ? bare : null)).bare, sought).map((place) => [place.shape, Boolean(place.earlier), writerTurns(place)])
+    expect(read('Start zorb with `zorb serve`, as Zorb does.', 'docs/page.md', afterLowered)).toEqual([['the display name', true, true], ['the command', true, true], ['the display name', true, true]])
+  })
+
+  it.each<[what: string, longer: string, text: string]>([
+    ['its last word', 'Zorb Works', 'Zorb works without one, and the page of Zorb\nworks says so.'],
+    ['its first word', 'Local Zorb', 'A local Zorb is enough: start the local\nZorb here.'],
+    ['its first and its last word at once', 'Local Zorb Works', 'A local Zorb works here: start the local\nZorb works there.'],
+  ])('reads a name of several words that lost %s as the shorter name where that word stands beside it as an ordinary word: nothing fails there, and a later change turns the place', (_what, longer, text) => {
+    const shorter = [{ display: 'Zorb', command: 'zorb' }, { display: longer, command: 'zorb' }]
+    const read = (sought: typeof shorter) => placesOf('docs/page.md', text, ['serve'], new Map(), sought)
+    expect(read(shorter).map(({ index, word, shape, earlier }) => [text.slice(index, index + word.length), shape, Boolean(earlier)])).toEqual(Array.from({ length: 2 }, () => ['Zorb', 'the display name', false]))
+    expect(nameFailures({ places: read(shorter), halves: [], lists: listsOf(() => null) })).toEqual({ failures: [], said: [] })
+    expect(read([NEWER, ...shorter]).map((place) => [place.word, writerTurns(place)])).toEqual([['Zorb', true], ['Zorb', true]])
+  })
+
+  it.each<[what: string, display: string]>([
+    ['is a word of the command line', 'Zorb Serve'],
+    ['begins one', 'Zorb Ser'],
+  ])('reads a line to type as the command where the command and the word behind it spell the letters of a name of several words, whose second word %s: nothing fails, and a later change turns the command and leaves the word', (_what, display) => {
+    const names = [{ display, command: 'zorb' }]
+    const text = `Run \`zorb serve --port 0\`, or zorb\n  serve. ${display} draws.`
+    const read = (sought: typeof names) => placesOf('docs/page.md', text, ['serve'], new Map(), sought)
+    expect(read(names).map(({ word, shape, form }) => [word, shape, form])).toEqual([...Array.from({ length: 2 }, () => ['zorb', 'the command', "before a command's word"]), [display, 'the display name', '']])
+    expect(nameFailures({ places: read(names), halves: [], lists: listsOf(() => null) })).toEqual({ failures: [], said: [] })
+    expect(read([NEWER, ...names]).map((place) => [place.word, writerTurns(place)])).toEqual([['zorb', true], ['zorb', true], [display, true]])
+  })
+
+  it('reads the command so in every shape of a line to type: as a launcher, after npx, in a path of an installation, and where a comment’s line ends between the command and its word', () => {
+    const names = [{ display: 'Zorb Serve', command: 'zorb' }]
+    const read = (text: string, path: string) => placesOf(path, text, ['serve'], new Map(), names).map(({ word, shape, form }) => [word, shape, form])
+    expect(read('Run `./zorb serve`, `npx zorb serve` or `/opt/zorb-1.0.0/zorb serve`.', 'docs/page.md')).toEqual([
+      ['zorb', 'the command', 'as a launcher'],
+      ['zorb', 'the command', 'after npx'],
+      ['zorb', 'the command', 'before a version'],
+      ['zorb', 'the command', 'in a made-up path of an installation'],
+    ])
+    expect(read('/**\n * The flags of "zorb\n * serve" give them.\n */\nexport const flags = 1\n', 'src/part.ts')).toEqual([['zorb', 'the command', 'bare']])
+    // A word that is not typed with the command stays the name's: the letters of the name, in no shape.
+    expect(read('Run `./zorb served`.', 'docs/page.md')).toEqual([['zorb', 'the command', 'as a launcher']])
+    expect(placesOf('docs/page.md', 'Open `./zorb works`.', ['serve'], new Map(), [{ display: 'Zorb Works', command: 'zorb' }]).map(({ word, shape }) => [word, shape])).toEqual([['zorb works', 'no shape']])
+  })
+
+  it('reads a sentence that writes such a name in small letters before a word of the command line as a line to type too: nothing around the two words tells the one from the other', () => {
+    expect(placesOf('docs/page.md', 'Then the zorb serve window opens.', ['serve'], new Map(), [{ display: 'Zorb Serve', command: 'zorb' }]).map(({ shape, form }) => [shape, form])).toEqual([['the command', "before a command's word"]])
+  })
+
+  it('finds a name of several words only where its last word ends: before more letters the same letters are not that name', () => {
+    const names = [{ display: 'Zorb Works', command: 'zorb' }]
+    expect(placesOf('docs/page.md', 'A Zorb Workshop, and Zorb Works.', [], new Map(), names).map(({ word, shape }) => [word, shape])).toEqual([['Zorb', 'no shape'], ['Zorb Works', 'the display name']])
+  })
+
+  it('takes for today’s command what an earlier name that was its own command says is the command, where today’s name has that command: the places of the name are the earlier name’s, and are turned', () => {
+    // A name that is its own command was given a capital.
+    const afterCapital = [{ display: 'Zorb', command: 'zorb' }, { display: 'zorb', command: 'zorb' }]
+    const read = (text: string, path: string, bare = '') =>
+      placesOf(path, text, ['serve'], listsOf((asked) => (asked === 'scripts/name-bare-words.tsv' ? bare : null)).bare, afterCapital).map((place) => [place.shape, Boolean(place.earlier), writerTurns(place)])
+    expect(read('Start zorb with `zorb serve`, as Zorb does.', 'docs/page.md')).toEqual([['the display name', true, true], ['the command', false, false], ['the display name', false, false]])
+    // A row is read before the hand-over: the name in the shape of a line to type is the earlier name's, the command by itself today's.
+    const named = 'Install the zorb serve skill.'
+    const rowOf = (path: string, ruling: string, line: string) => `${path}\t${ruling}\t${besideWord(line, line.indexOf('zorb'), 'zorb'.length)}\n`
+    expect(read(named, 'docs/page.md')).toEqual([['the command', false, false]])
+    expect(read(named, 'docs/page.md', rowOf('docs/page.md', 'the name in small letters', named))).toEqual([['the display name', true, true]])
+    const typed = 'Type zorb and wait.'
+    expect(read(typed, 'docs/page.md', rowOf('docs/page.md', 'the command', typed))).toEqual([['the command', false, false]])
+    // Between two marks nothing tells: with no row, and with a row that says so, the word stays the earlier name's, and is left.
+    const marked = "expect(named()).toBe('zorb')"
+    expect(read(marked, 'src/part.test.ts')).toEqual([['the command', true, false]])
+    expect(read(marked, 'src/part.test.ts', rowOf('src/part.test.ts', 'the name or the command', marked))).toEqual([['the command', true, false]])
+    expect(nameFailures({ places: placesOf('src/part.test.ts', marked, ['serve'], new Map(), afterCapital), halves: [], lists: listsOf(() => null) })).toEqual({ failures: [], said: [expect.stringMatching(/^1 place of tests holds the small word of an earlier name by itself\. /)] })
+  })
+
+  it('says of the small word by itself, after a name that was its own command got a capital, that the command turns it into the name, and how a place that means the command is kept from that', () => {
+    const afterCapital = [{ display: 'Zorb', command: 'zorb' }, { display: 'zorb', command: 'zorb' }]
+    const failed = (text: string) => nameFailures({ places: placesOf('docs/page.md', text, ['serve'], new Map(), afterCapital), halves: [], lists: listsOf(() => null) }).failures
+    expect(failed('Then zorb draws it.')).toEqual(['docs/page.md:1  an earlier name of the product: `npm run name` turns what is left of it, into the name: where the command is meant here, write it as a line to type has it, or lay its row ("the command") in scripts/name-bare-words.tsv first'])
+    // Between two marks the row is asked for, and the reason is the earlier name's: today's name is not its own command.
+    expect(failed('Type `zorb` and wait.')).toEqual([expect.stringContaining('in the place of the dots (an earlier name was its own command, and between two marks nothing tells which of the two stands here): docs/page.md\t…\t')])
+  })
+
+  it('says the kept word by itself in running code once, after the name has changed: with both of its ways out', () => {
+    const afterToday = [NEWER, { display: 'Arch3D', command: 'arch3d' }]
+    expect(said("const tool = 'arch3d'", 'src/ui/part.ts', afterToday).failures).toEqual([expect.stringMatching(/^src\/ui\/part\.ts:1 {2}the small word by itself in running code: where it is the command, take it from src\/name\.mjs; where it outlives the name, lay this row in /)])
+  })
+
+  it('says nothing of the command of an earlier name where it is a key of `bin` in a manifest: the copies’ check holds it there, and it keeps working', () => {
+    const manifest = '{\n  "name": "newer",\n  "bin": {\n    "newer": "cli/bin.js",\n    "olden": "cli/bin.js"\n  }\n}\n'
+    expect(said(manifest, 'package.json')).toEqual({ failures: [], said: [] })
+    expect(placesOf('package.json', manifest, [], new Map(), names).map((place) => [place.word, place.held, writerTurns(place)])).toEqual([['newer', true, false], ['newer', true, false], ['olden', true, false]])
+  })
+
+  it('says nothing of the declaration, which holds the earlier names themselves', () => {
+    expect(said("export const EARLIER = Object.freeze([\n  { display: 'Olden', article: 'an', command: 'olden' },\n])", 'src/name.mjs')).toEqual({ failures: [], said: [] })
+  })
+
+  it('lets a spelling that outlives the name stand after the name has changed', () => {
+    expect(said('open checkout.arch3d.json with ARCH3D_PORT set', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
+  })
+})
+
+describe('the links of the pages to their headings', () => {
+  it.each<[heading: string, anchor: string]>([
+    ['## Run it', 'run-it'],
+    [`# The \`${NAME.command}\` command`, `the-${NAME.command}-command`],
+    ['## Start it and check it: `start`, `doctor`', 'start-it-and-check-it-start-doctor'],
+    ['### A recorded run (`run --import`)', 'a-recorded-run-run---import'],
+    ['## What is [not](other.md) there yet?  ', 'what-is-not-there-yet'],
+    ['## Élan_vital 2', 'élan_vital-2'],
+  ])('make of the heading "%s" the anchor %s, as GitHub does', (heading, anchor) => {
+    expect(anchorsOf(`${heading}\n`)).toEqual([anchor])
+  })
+
+  it('give a second heading of the same words -1, and take a line of a fenced block for no heading', () => {
+    expect(anchorsOf('# One\n\n## Two\n\n```sh\n# not this\n```\n\n## Two\n')).toEqual(['one', 'two', 'two-1'])
+  })
+
+  it('fail where a link names a heading that its page does not have, on its own page or on another', () => {
+    const pages = new Map([
+      ['docs/one.md', '# One\n[own](#one) [none](#two) [other](two.md#three) [gone](two.md#four)\n[a site](https://example.com/#five) [no page of these](../README.md#six)\n'],
+      ['docs/two.md', '# Three\n'],
+    ])
+    expect(linksToHeadings(pages)).toEqual({ sum: 4, broken: ['docs/one.md:2  the link to #two: docs/one.md has no heading with this anchor', 'docs/one.md:2  the link to two.md#four: docs/two.md has no heading with this anchor'] })
+  })
+})
+
+/** A file of this checkout as text, or null where it is not there. */
+const here = (path: string) => {
+  try {
+    return readFileSync(join(ROOT, path), 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/** This checkout's files, but for one whose text is changed. */
+const withChanged = (changed: string, change: (text: string) => string | null) => (path: string) => (path === changed ? change(here(path) ?? '') : here(path))
+
+describe('the copies that no build writes', () => {
+  it('say what the declaration says', () => {
+    expect(copyFailures(here)).toEqual([])
+  })
+
+  it.each<[what: string, path: string, change: (text: string) => string | null, failure: RegExp]>([
+    ['the package’s name', 'package.json', (text) => text.replace(`"name": "${NAME.command}"`, '"name": "other"'), /^package\.json:2 {2}the package's name: write "[a-z0-9-]+", the command of src\/name\.mjs$/],
+    ['a second key of `bin`', 'package.json', (text) => text.replace('"bin": {', '"bin": {\n    "other": "cli/bin.js",'), /^package\.json:\d+ {2}the keys of "bin": write "[a-z0-9-]+", the command of src\/name\.mjs, first, and after it (?:no other$|none but )/],
+    ['the lock’s first name', 'package-lock.json', (text) => text.replace(`"name": "${NAME.command}"`, '"name": "other"'), /^package-lock\.json:2 {2}the package's name: write /],
+    ['the lock’s second name', 'package-lock.json', (text) => text.replace(`      "name": "${NAME.command}"`, '      "name": "other"'), /^package-lock\.json:8 {2}the package's name: write /],
+    ['the lock’s key of `bin`', 'package-lock.json', (text) => text.replace(`"${NAME.command}": "cli/bin.js"`, '"other": "cli/bin.js"'), /^package-lock\.json:\d+ {2}the keys of "bin": write /],
+    ['the page’s title', 'index.html', (text) => text.replace(`<title>${NAME.display}</title>`, '<title>Other</title>'), /^index\.html:8 {2}the title: write \S/],
+    ['the beginning of the page’s description', 'index.html', (text) => text.replace(`content="${NAME.display}`, 'content="Other'), /^index\.html:7 {2}the description: begin it with \S/],
+    ['the skill’s name', 'skills/arch3d/SKILL.md', (text) => text.replace(/^name:.*$/m, 'name: other'), /^skills\/arch3d\/SKILL\.md:\d+ {2}the skill's name: write arch3d: /],
+    ['an import of the declaration', 'src/name.mjs', (text) => `import { other } from './other.mjs'\n${text}`, /^src\/name\.mjs:1 {2}an import: the declaration imports nothing/],
+    ['a sentence of the declaration’s file that types the name', 'src/name.mjs', (text) => `${text}export const said = '${NAME.display} could not open the file.'\n`, /^src\/name\.mjs:\d+ {2}the name in letters beside its declaration: /],
+    ['a comment of the declaration’s file that types the command', 'src/name.mjs', (text) => `// Start it with ${NAME.command} serve.\n${text}`, /^src\/name\.mjs:1 {2}the name in letters beside its declaration: /],
+    ['the name typed in the declaration’s types', 'src/name.d.mts', (text) => `${text}export const said: '${NAME.display} could not open the file.'\n`, /^src\/name\.d\.mts:\d+ {2}the name in letters beside its declaration: /],
+    ['a copy that is gone', 'index.html', () => null, /^index\.html:1 {2}the file is not there/],
+    ['a manifest that is no JSON', 'package.json', () => '{', /^package\.json:1 {2}the file cannot be read as what it is/],
+    ['a manifest with a comma left before a closing brace, at the line where its reader stopped', 'package.json', () => '{\n  "bin": {\n    "one": "cli/bin.js",\n  }\n}\n', /^package\.json:4 {2}the file cannot be read as what it is/],
+  ])('fail, with the file, the line and what to write, on %s', (_what, path, change, failure) => {
+    expect(copyFailures(withChanged(path, change))).toEqual([expect.stringMatching(failure)])
+  })
+
+  it('take the command of an earlier name as a key of `bin` after today’s, where it keeps working, and no other word', () => {
+    const names = [NAME, ...EARLIER, { command: 'olden' }]
+    const withKey = (key: string) => withChanged('package.json', (text) => text.replace(`"${NAME.command}": "cli/bin.js"`, `"${NAME.command}": "cli/bin.js",\n    "${key}": "cli/bin.js"`))
+    expect(copyFailures(here, names)).toEqual([])
+    expect(copyFailures(withKey('olden'), names)).toEqual([])
+    expect(copyFailures(withKey('other'), names)).toEqual([expect.stringMatching(/^package\.json:\d+ {2}the keys of "bin": write "[a-z0-9-]+", the command of src\/name\.mjs, first, and after it none but .*"olden": the command of an earlier name, which keeps working$/)])
+    expect(copyFailures(withKey('olden'))).toEqual([expect.stringMatching(/^package\.json:\d+ {2}the keys of "bin": write /)])
+  })
+})
+
+describe('the guard on the files that git tracks', () => {
+  let walk: NamesWalked | NotWalked | undefined
+
+  /** One walk for all the cases. Where there is no checkout to walk, the case is skipped and says why. */
+  const walkedOrSkip = (context: TestContext): NamesWalked => {
+    walk ??= walkNames()
+    return 'skipped' in walk ? context.skip(walk.skipped) : walk
+  }
+
+  it('finds the name where it is declared, and gives every place a kind and a shape', (context) => {
+    const { places, read } = walkedOrSkip(context)
+    // Reading nothing is no pass: the walk read at least the declaration, the guard and this file.
+    expect(read).toEqual(expect.arrayContaining(['src/name.mjs', 'scripts/name-guard.mjs', 'src/nameGuard.test.ts']))
+    expect(places.filter((place) => place.kind === 'the declaration').length).toBeGreaterThan(0)
+    expect(places.filter((place) => !['the declaration', 'code that runs', 'a copy', 'the allowed list'].includes(place.kind) || !['the display name', 'the command', "a heading's anchor", 'a kept shape', 'no shape'].includes(place.shape))).toEqual([])
+  })
+
+  it('holds every place of this checkout to the declaration, and its allowed list has no idle row', (context) => {
+    const walked = walkedOrSkip(context)
+    expect(nameFailures(walked).failures).toEqual([])
+    expect(idleAllowed(walked.places)).toEqual([])
+  })
+
+  it('finds keys of the browser in the copies of this checkout, and none that running code types', (context) => {
+    const keys = walkedOrSkip(context).places.filter((place) => place.tech === 'browserPrefix')
+    expect(keys.filter((place) => place.kind === 'a copy').length).toBeGreaterThan(0)
+    expect(keys.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds the heading of each link of this checkout’s pages', (context) => {
+    const { links } = walkedOrSkip(context)
+    expect(links.sum).toBeGreaterThan(0)
+    expect(links.broken).toEqual([])
+  })
+
+  it('reads no file that is not published', (context) => {
+    const { places, read } = walkedOrSkip(context)
+    expect([...read, ...places.map((place) => place.path)].filter(isNotPublished)).toEqual([])
+  })
+
+  it('reads no file of a made checkout that is not published: the name in a note or under the folder is no place', (context) => {
+    const folder = mkdtempSync(join(tmpdir(), 'name-guard-'))
+    try {
+      mkdirSync(join(folder, 'docs', 'design'), { recursive: true })
+      writeFileSync(join(folder, 'docs', 'design', 'paper.md'), `${NAME.display} was started with \`${NAME.npx} serve\`.\n`)
+      writeFileSync(join(folder, 'HANDOVER.md'), `${NAME.display} as it stood.\n`)
+      writeFileSync(join(folder, 'page.md'), `Draw with ${NAME.display}.\n`)
+      const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+      if (!git('init', '--quiet') || !git('add', '.')) context.skip('git made no checkout to walk')
+      const walked = walkNames(folder) as NamesWalked
+      expect(walked).toMatchObject({ read: ['page.md'], notPublished: ['HANDOVER.md', 'docs/design/paper.md'] })
+      expect([...new Set(walked.places.map((place) => place.path))]).toEqual(['page.md'])
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('reads every file of running code to its end, and every file of source as text', (context) => {
+    const { unread, notText } = walkedOrSkip(context)
+    expect([unread, notText]).toEqual([[], []])
+  })
+
+  it('says in its last lines the totals by kind and by shape', (context) => {
+    const [byKind, byShape, links] = totals(walkedOrSkip(context))
+    expect(links).toMatch(/^ {2}The pages hold [\d,]+ links to a heading of a page, and each finds its heading\.$/)
+    expect(byKind).toMatch(/^ {2}By kind: {2}the declaration [\d,]+; code that runs [\d,]+; a copy [\d,]+ \(.*a comment [\d,]+.*\); the allowed list [\d,]+ \(.*\)\.$/)
+    expect(byShape).toMatch(/^ {2}By shape, the allowed list apart: the display name [\d,]+.*; the command [\d,]+ \(.*\); a heading's anchor [\d,]+; a kept shape [\d,]+ \(.*\)\.$/)
+  })
+
+  it('fails, by its line, on a file of source that is no text and on one of running code that it could not read to its end', (context) => {
+    const folder = mkdtempSync(join(tmpdir(), 'name-guard-'))
+    try {
+      writeFileSync(join(folder, 'nul.ts'), `// one\n// two \0\nconst a = '${NAME.display}'\n`)
+      writeFileSync(join(folder, 'open.ts'), `const a = 1\nconst b = '${NAME.display}' /* never closed\n`)
+      const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+      if (!git('init', '--quiet') || !git('add', '.')) context.skip('git made no checkout to walk')
+      const walked = walkNames(folder) as NamesWalked
+      expect([walked.notText, walked.unread]).toEqual([[{ path: 'nul.ts', line: 2 }], [{ path: 'open.ts', line: 2 }]])
+      expect(nameFailures(walked).failures.slice(0, 2)).toEqual([expect.stringMatching(/^nul\.ts:2 {2}a NUL in a file of source: /), expect.stringMatching(/^open\.ts:2 {2}what opens here \(a template, a comment or an element\) is not closed where the file ends/)])
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('reads the command line’s own command words where they are declared', () => {
+    expect(commandWords()).toEqual(COMMANDS.map((command) => command.name).sort())
+  })
+})
+
+describe('the guard as a command', () => {
+  const guard = (...asked: string[]) => spawnSync(process.execPath, [GUARD, ...asked], { encoding: 'utf8' })
+
+  it.each(['display', 'article', 'command'] as const)('prints one word for a shell tool: --get %s', (word) => {
+    expect(guard('--get', word)).toMatchObject({ status: 0, stdout: `${NAME[word]}\n` })
+  })
+
+  it('fails on a word that it does not give, and on an option that it does not have', () => {
+    expect(guard('--get', 'kept')).toMatchObject({ status: 1, stdout: '', stderr: 'name-guard: `--get` takes one of display, article, command.\n' })
+    expect(guard('--write')).toMatchObject({ status: 1, stdout: '' })
+  })
+
+  it('ends 0 with the totals, or says why it walked nothing', () => {
+    const { status, stdout } = guard()
+    expect(status).toBe(0)
+    expect(stdout).toMatch(/\n {2}By kind: {2}the declaration [\d,]+; code that runs [\d,]+; |^name-guard: skipped\. /)
+  })
+})

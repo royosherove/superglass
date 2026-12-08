@@ -1,0 +1,76 @@
+// The film of a tutorial's task as the recorder makes it (./tutorials-clip.mjs, ../record-tutorial-clips.mjs): its
+// form (its size in the file and on the card, how many pictures a second, its pace) and the rule of which part of
+// the window it shows. Nothing is imported here and no page is touched, so that a unit test holds the rule and the
+// sizes the card's sheet shows the film at (src/tutorials/clipFilm.test.ts).
+
+/**
+ * The film, the same for every task: its size in the file and on the card, how many pictures a second, and its
+ * pace in milliseconds (a rest, each act, what the app does in answer, a rest; then the card plays it again).
+ * A change here changes every picture: raise CLIP_FORM of src/tutorials/clips.ts with it.
+ */
+export const FILM = {
+  width: 384,
+  height: 216,
+  /** How wide the card shows it, one pixel a point: what a cap's letters and the pointer are sized for. */
+  shown: 192,
+  fps: 10,
+  /** Before the first act, and after the app has answered the last. */
+  rest: 600,
+  end: 1200,
+  /** Between two acts. */
+  between: 600,
+  /** The longest the app's answer is waited for: a run is not waited out. */
+  answer: 2500,
+  /** A typed text goes down within this, whatever its length. */
+  typed: 2000,
+  /** The pointer's glide to what it presses, and how long it holds the press. */
+  glide: 700,
+  press: 150,
+}
+
+/** The part of the window a film shows: never narrower than this (nothing is magnified), and no wider than that (one to one in the file). */
+const LEAST = FILM.shown
+const MOST = FILM.width
+/** Room round what a film is about, in the window's px. */
+const MARGIN = 16
+
+const unionOf = (boxes) => ({ left: Math.min(...boxes.map((b) => b.left)), top: Math.min(...boxes.map((b) => b.top)), right: Math.max(...boxes.map((b) => b.right)), bottom: Math.max(...boxes.map((b) => b.bottom)) })
+
+/** The least width, in steps of 16 px so that 16 to 9 is whole pixels, that holds a box with its margin. */
+function widthFor(box) {
+  const wide = Math.max(box.right - box.left + 2 * MARGIN, ((box.bottom - box.top + 2 * MARGIN) * FILM.width) / FILM.height)
+  return Math.ceil(wide / 16) * 16
+}
+
+/** A part of the window, 16 to 9 and `width` wide, round the middle of a box, moved inside the window where it would leave it. */
+function partRound(box, width, win) {
+  const wide = Math.min(width, Math.floor(win.width / 16) * 16, Math.floor(((win.height * FILM.width) / FILM.height) / 16) * 16)
+  const height = (wide * FILM.height) / FILM.width
+  const x = Math.round(Math.min(Math.max((box.left + box.right) / 2 - wide / 2, 0), win.width - wide))
+  const y = Math.round(Math.min(Math.max((box.top + box.bottom) / 2 - height / 2, 0), win.height - height))
+  return { x, y, width: wide, height }
+}
+
+/**
+ * The part of the window a task's film shows, from what its rehearsal saw (`rehearse`); pure, and no list by
+ * task. Always 16 to 9; never narrower than the card shows it and never wider than the file, with one case
+ * where that bound gives way.
+ *
+ * A task that changed the view and nothing else (it zoomed, or went flat or to 3D: no shape changed, no run):
+ * the whole drawing with a margin, however small that makes it: that gesture is the whole drawing's.
+ * Else, on the stage: the shapes the task changed with the shape the ring stood round; where those are wider
+ * than the bound, what the task is about: the shape that was in hand as it began, where it stood then (a task done
+ * from a menu has its ring on the menu, and a view that slides for a new shape puts another shape where the first
+ * changed one ends); with none in hand the ringed shape, else the first of them. For a run that the task began or
+ * stepped: the two shapes the work goes between first, and where both do not fit, the way between them.
+ * A task that changed none of these: what the ring stood round.
+ */
+export function partFilmed(seen) {
+  const ringedShape = seen.ringed.shape && seen.ringed.box ? seen.ringed.box : null
+  const shapes = seen.run ? seen.first : [...seen.changed, ...(ringedShape ? [ringedShape] : [])]
+  if (shapes.length === 0 && seen.view && seen.all.length > 0) return partRound(unionOf(seen.all), Math.max(LEAST, widthFor(unionOf(seen.all))), seen.window)
+  const about = shapes.length > 0 ? shapes : seen.ringed.box ? [seen.ringed.box] : seen.all
+  const whole = unionOf(about)
+  const kept = widthFor(whole) <= MOST || seen.run ? whole : (seen.inHand ?? ringedShape ?? about[0])
+  return partRound(kept, Math.min(MOST, Math.max(LEAST, widthFor(kept))), seen.window)
+}

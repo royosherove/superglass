@@ -1,0 +1,13 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Icon tiles",
+  "about": "Coloured tiles with a bold symbol, in the manner of cloud architecture icons.",
+  "release": "1.0.0",
+  "brings": {
+    "iconSet": {
+      "contract": 1,
+      "order": 1
+    }
+  }
+}

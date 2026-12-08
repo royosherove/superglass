@@ -1,0 +1,14 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-place",
+  "kind": "view",
+  "contract": 1,
+  "name": "No such place",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "It goes at {measure.speed}."
+    }
+  }
+}

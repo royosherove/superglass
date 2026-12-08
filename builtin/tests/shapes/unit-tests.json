@@ -1,0 +1,11 @@
+{
+  "name": "Unit tests",
+  "hint": "Fast checks of small pieces in isolation",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#b9f0c9" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.2 },
+  "words": "jest vitest",
+  "order": 1620
+}

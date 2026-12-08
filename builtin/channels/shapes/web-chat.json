@@ -1,0 +1,11 @@
+{
+  "name": "Web chat",
+  "hint": "A chat box in a website or an app",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "words": "widget chatbot",
+  "order": 410
+}

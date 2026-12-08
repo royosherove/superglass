@@ -1,0 +1,41 @@
+{
+  "asks": "What does each layer cost?",
+  "can": false,
+  "says": "I cannot add figures up by layer yet: sums by a group are not built in this app. The nearest view I can make lists every shape with its layer and its cost, sorted by layer, so the shapes of a layer stand together.",
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-layers",
+    "kind": "view",
+    "contract": 1,
+    "name": "Layers",
+    "about": "Every shape with its layer and what it costs.",
+    "content": {
+      "icon": "layers",
+      "lens": "cost",
+      "card": {
+        "say": "The whole run cost {measure.cost}. Each shape is listed with its layer; the layers are not added up."
+      },
+      "dock": {
+        "title": "Layers",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "layer",
+              "name",
+              "cost",
+              "share"
+            ],
+            "sort": "layer"
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "shape": "Coding agent",
+    "field": "layer"
+  }
+}

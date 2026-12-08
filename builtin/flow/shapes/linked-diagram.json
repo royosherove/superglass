@@ -1,0 +1,9 @@
+{
+  "name": "Diagram",
+  "hint": "Links to another diagram of this workspace and opens it in a tab",
+  "group": "Flow",
+  "kind": "note",
+  "style": { "fill": "#ffffff", "strokeWidth": 2, "bold": true },
+  "size": { "width": 150, "depth": 110 },
+  "order": 2020
+}

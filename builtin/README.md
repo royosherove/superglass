@@ -1,0 +1,153 @@
+# Built-in packs
+
+Each folder here is a pack that Superglass ships with, and the app's build takes these folders in: nothing here is
+fetched while the app runs. A pack's small file, `arch3d-pack.json`, has the frame of the one in a pack that a
+person adds to the `packs/` folder of their workspace (`docs/api.md`, "Packs"; `examples/packs/hello/` is one to
+copy). What a pack brings differs: a pack in a workspace brings pictures to place (`icons/`) and shapes
+(`shapes/`, read by the same reader as the files below, and found in the list of commands behind the app's
+own shapes, each kept in a drawing as `x-<folder>.<file>`); an icon set is not read from a workspace.
+
+A pack here brings one of two kinds:
+
+- **Shapes**: every shape of the Library, one small file a shape. A family of the Library is a pack (`agents/`,
+  `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`). [A pack of shapes](#a-pack-of-shapes)
+  says what a file holds.
+- **An icon set** (the other seven folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
+  [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
+  [Adding a set](#adding-a-set).
+
+## A pack of shapes
+
+```
+builtin/<pack>/
+  arch3d-pack.json         the pack's small file: its name and its sentence
+  shapes/<shape id>.json   one shape (kiro/shapes/kiro-ide.json, …)
+```
+
+```json
+{ "format": "arch3d-pack", "version": 1, "name": "Kiro", "about": "Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.", "release": "1.0.0", "brings": { "shapes": { "contract": 1 } } }
+```
+
+```json
+{ "name": "Kiro IDE", "hint": "Agentic coding in the Kiro IDE", "group": "Harnesses", "kind": "box", "style": { "fill": "#8e47ff" }, "size": { "width": 170, "depth": 104, "height": 16 }, "order": 730 }
+```
+
+The file's name is the shape's id: lower-case letters, digits and hyphens, 80 at the most. A saved diagram names
+a shape by its id, so a file is not renamed. The file itself holds no id. What it may say:
+
+| Key | | What it says |
+| --- | --- | --- |
+| `name` | must | What the Library and the app's sentences call the shape: one line of 40 characters. |
+| `hint` | must | What the shape is for, in one sentence of 120 characters: its tooltip, and the search reads it. |
+| `group` | must | Its family in the Library: one of `CONCEPT_GROUPS` in `src/model/defaults.ts` ("Agents", "Harnesses", "Extensions", …). |
+| `kind` | must | Its outline: one of the keys of `KINDS` in the same file (`box`, `roundedBox`, `hexagon`, `cylinder`, …). |
+| `like` | may | The id of a shape that comes with the app. The shape runs as that one, and takes its outline, its family, its size and its data flow wherever its own file leaves them out: with `like`, `kind` and `group` may be left out. |
+| `label` | may | The name under a new shape, where that is not `name`. |
+| `style` | may | `{ "fill": "#8e47ff", "opacity": 0.9 }`: a colour as `#rgb` or `#rrggbb`, and an opacity from 0 to 1. Also `strokeWidth` (0 to 100), `fontSize` (1 to 1000) and `bold` (true or false). |
+| `size` | may | `{ "width": 170, "depth": 104, "height": 16 }` in the drawing's units, each above 0. A side left out keeps the outline's own. |
+| `sim` | may | Its data flow in the Basic interface, such as `{ "delay": 0.4 }`. The fields, and what each takes, are the table `SIM_FIELDS` in `src/model/simRow.ts`. |
+| `glyph` | may | The name of one of the app's glyphs (`src/glyphs`): the sign on the shape where no picture draws it. |
+| `words` | may | Everyday words the shape is also found by, such as `"db sql postgres store table"`: one line of 120 characters. Only what people type that the name, the label, the outline and the hint do not already say. |
+| `run` | may | Where the shape differs from its family when a diagram runs, such as `{ "takes": 0.1 }`. The fields, and what each takes, are the table `RUN_FIELDS` in `src/model/runRow.ts`. Three of them: `makes`, the work a shape that starts work makes, and `call`, the work a call into the shape carries, each name one of the kinds of work the app comes with (`request`, `event`, `signal`, `task`, `spec`, `change`, `pull-request`, `release`, `incident`, `result`, `lesson`, `approval`, `question`, `message`, `model-call`, `tool-call`, `context`, `memory`, `trace`, `file`); `outcomes` says how the work ends, such as `{ "passed": 0.8, "failed": 0.2 }`: 8 outcomes at the most, each a name of 1 to 24 letters, digits or spaces that starts with a letter, with its share from 0 to 1, and `{}` for work that ends one way. `as` names the family the shape runs as. |
+| `order` | may | Its place among the shapes of the catalogue, the smaller number first, whatever pack each is of. A file that says none stands last. |
+| `aws` | here only | `{ "category": "Developer Tools", "short": "CodePipeline" }`: where AWS shelves a shape that is AWS's own, and the short word for it. A pack in a workspace cannot say it. |
+
+A file is data, never code. A property the app does not know is left and said, and a file with a fault gives no
+shape and says why in a sentence (`readShape` in `src/packs/shape.ts`).
+
+Adding a shape:
+
+1. Write `builtin/<pack>/shapes/<id>.json`, in a folder that is here or in a new one with its own
+   `arch3d-pack.json`. The catalogue is these files and nothing else: no shape is written in the code.
+   `node scripts/shape-files.mjs` writes every file in the form the others have.
+2. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
+   picture for it is under [What a set does](#what-a-set-does).
+3. `npx vitest run src/packs src/model`: the id of every shape is kept as a file,
+   `src/model/kept/shape-ids.txt`. A new shape changes it on purpose, and the failing test names the command
+   that writes it anew. Read the difference before you commit it.
+
+## An icon set
+
+An icon set, as the app calls it wherever one is chosen, is a set of artwork for the concepts in
+`src/model/defaults.ts`, one SVG file per concept id.
+
+```
+builtin/<set>/
+  arch3d-pack.json           the pack's small file: the set's name, its sentence and its place among the sets
+  iconSet/<concept id>.svg   the set's picture of a concept (pictograms/iconSet/slack.svg, …)
+```
+
+```json
+{ "format": "arch3d-pack", "version": 1, "name": "Pictograms", "about": "Every concept is its own bold little picture.", "release": "1.0.0", "brings": { "iconSet": { "contract": 1, "order": 5 } } }
+```
+
+The folder's name is the set's id. A saved diagram names its set by that id and a picture as
+`<set>/<concept id>`, so a folder is not renamed. `name` is what the app calls the set where one is chosen,
+`about` is the sentence beside it (the app shows two lines of it), and `brings.iconSet.order` is the set's place
+in that list: a new diagram starts with the first. Of a set's pack the app reads only `arch3d-pack.json` and
+the `*.svg` files of `iconSet/`.
+
+## What a set does
+
+A diagram has one icon set; its file names the set in the field `shapeTheme` (`doc.settings.shapeTheme`): the
+code calls a set a theme. Concepts that have a file in that set are drawn with it; the rest keep their
+basic shapes. Switching the set re-skins the diagram without changing it. The set called `classic` has no
+folder: it is the basic shapes.
+
+One exception to "the rest keep their basic shapes": a concept that has a glyph (`ConceptSpec.glyph`: the parts
+of an AI factory, and "External system") is never a bare shape in a theme with artwork. Where its theme has no
+file for it, the file of the same name in `tiles/iconSet/` stands in, and where there is none either, a tile made
+at run time (`src/art/tile.ts`). The shape still names its picture in its own theme (`<set>/<concept id>`), so
+the day the theme gets the file, the shape is drawn with it (`src/art/registry.ts`).
+
+A second one: a concept that not every theme has drawn (the table in `src/art/wears.ts`: today Kiro's newer
+interfaces, the products of Strands and the Diagram shape) wears, in a theme with artwork that has no file for
+it, the picture that theme has for the concept it is most like, under its own id. A theme that has drawn it
+shows its own: `tiles/iconSet/` holds a file for each shape of Kiro and of Strands, in the family's colour and
+with the shape's own sign. When the seven sets hold its files, its row leaves the table.
+
+One exception to "concepts that have a file in that set are drawn with it": a concept that has an official
+picture is drawn with that picture in every theme here, whatever the set holds. Official pictures are the icons a
+maker publishes for its own services (today AWS's: `src/art/official/`, with a notice of whose they are): a
+product's mark is not restyled, so they are no theme and do not live in this folder. The shape still names its
+picture in its own theme, and in `classic` it is its basic shape. So no theme draws a picture for such a concept,
+and `node scripts/art-check.mjs <set>/iconSet` refuses one. Four such concepts do have files here
+(`aws-context`, `bedrock`, `codepipeline`, `sagemaker-endpoint`): their 28 files are kept in the seven sets and
+are never shown.
+
+## A picture
+
+The files follow the artwork format (see `src/art/parse.ts`): a root `<svg viewBox="0 0 W D">` with simple filled
+and stroked elements as direct children, back to front; `data-role="body"` marks what takes the shape's colour and
+`data-raise` sets how high an element stands in 3D. On the root, `data-height` sets how tall the shape's base
+stands and `data-label="face"` puts the name on the shape instead of under it.
+
+A picture's body stands in the middle of its box. Shapes side by side are held level by their boxes, so a body
+that is off the middle looks out of line beside its neighbour. What stands beside the body (a robot's antenna,
+a speech bubble's tail, the two rounds under a thought bubble) is drawn small enough for the body to be in the
+middle. `src/art/level.test.ts` holds the default theme to it, within 3 units: every picture of the theme is
+level or is named there, with its reason, as reading whole as it is drawn (a head over shoulders, a foot under a
+screen).
+
+## The sets that a script writes
+
+Three sets are written whole by a generator and never by hand: `notation`, `schematic` and `slate`
+(`node scripts/themes/<set>.mjs`, from the catalogue and the shared table of signs,
+`scripts/themes/glyphs.json`; a second run changes nothing). The generator writes the small file too. Each has
+its grammar in words, the `README.md` in its pack: Notation's generator writes it at every run, Schematic's
+prints it (`node scripts/themes/schematic.mjs --style > builtin/schematic/README.md`), and Slate's is written
+by hand.
+
+## Adding a set
+
+1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with an `arch3d-pack.json` like the one above,
+   and give `order` the place the set takes in the list.
+2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 193 files: `slate/iconSet/`
+   shows which (`tiles/iconSet/` holds thirteen more, of shapes that wear another's picture in the other sets).
+3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
+   `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app
+   draws them.
+4. `npx vitest run src/art src/extend/icons`: the tests name the sets the app ships and hold each to the check an
+   added set passes (`src/art/check.test.ts`). The sets in their order and the id of every picture are kept as
+   files in `src/art/kept/`; a new set changes them on purpose, and `npx vitest run src/art/kept.test.ts -u`
+   writes them anew. Read the difference before you commit it.

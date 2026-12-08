@@ -1,0 +1,10 @@
+{
+  "name": "Kiro in an ACP editor",
+  "label": "Kiro ACP editor",
+  "hint": "Kiro inside JetBrains, Zed or another editor, over the Agent Client Protocol",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#5b21b6" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 790
+}

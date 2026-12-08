@@ -1,0 +1,46 @@
+{
+  "asks": "Which parts of the factory are busiest?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-busy",
+    "kind": "view",
+    "contract": 1,
+    "name": "Busy",
+    "about": "How busy each shape is while it is open.",
+    "content": {
+      "icon": "gauge",
+      "lens": "load",
+      "card": {
+        "say": "{top.name} is busiest: {top.busy} of its places in use while it was open."
+      },
+      "dock": {
+        "title": "Busy",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "busy",
+              "arrived",
+              "longestLine",
+              "waited"
+            ],
+            "sort": "busy"
+          }
+        ]
+      },
+      "plates": {
+        "by": "busy",
+        "top": 3,
+        "line": "Busy {busy}, line up to {longestLine}"
+      }
+    }
+  },
+  "expects": {
+    "shape": "Reviewer",
+    "field": "busy"
+  }
+}

@@ -1,0 +1,93 @@
+/* The dialog "Business case": today's numbers on the left, the page as it will be saved on the right. */
+
+.case {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+  font-size: var(--text-lg);
+}
+
+.case__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.case__head {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.case__numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2) var(--sp-3);
+  align-items: start;
+}
+
+.case__page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.case__picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.case__missing {
+  max-width: 32ch;
+  margin: 0;
+  padding: var(--sp-4);
+  color: var(--text);
+  font-size: var(--text-xl, var(--text-lg));
+  font-weight: 600;
+  text-align: center;
+}
+
+.case__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.case__keys {
+  flex: 1 1 auto;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+/* Why nothing can be saved, where the keys are said at rest: it reads as a message, not as a hint. */
+.case__keys[data-blocked] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The one question before typed numbers are left: a line of its own over the keys and the buttons. */
+.case__asks {
+  flex: 1 1 100%;
+  color: var(--danger);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.case__asks:empty {
+  display: none;
+}
+
+/* The way in from Simulate's card: at the right end of the line of "More". */
+.sim-card-fold > .case-link {
+  margin-inline-start: auto;
+}

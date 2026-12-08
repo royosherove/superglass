@@ -1,0 +1,11 @@
+{
+  "name": "GitHub Actions",
+  "hint": "Pipelines on GitHub Actions",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#2088ff" },
+  "size": { "height": 40 },
+  "words": "gha workflow",
+  "run": { "takes": 600, "outcomes": { "passed": 0.8, "failed": 0.2 }, "catches": 0.3 },
+  "order": 1450
+}

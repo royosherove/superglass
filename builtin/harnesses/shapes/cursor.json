@@ -1,0 +1,9 @@
+{
+  "name": "Cursor",
+  "hint": "Agentic coding in the Cursor editor",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#1d1f24" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 860
+}

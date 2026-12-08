@@ -1,0 +1,52 @@
+/*
+ * The watch (./WatchHover.tsx, ./StopRows.tsx): what a run has at the shape it stands at. The hover wears the
+ * face of the card "What … is" (`.whatis-face` of ../whatIs/whatIs.css: its width, its padding, its colours and
+ * its two sizes, a caption's before a room), so that the two read as one family; what floats and how its lines
+ * are set is here. It never takes the pointer: what is under it is what is pointed at. It is drawn over the
+ * app's messages: where no place is clear of them it keeps every row and stands on one (./WatchHover.tsx), and a
+ * message over it would hide a value.
+ */
+.watch-hover {
+  position: fixed;
+  z-index: calc(var(--z-toast) + 1);
+  width: max-content;
+  pointer-events: none;
+}
+
+/* Until its place is found it takes its size and is not seen. */
+.watch-hover[data-placing] {
+  visibility: hidden;
+}
+
+.watch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6em;
+}
+
+.watch-head__shape {
+  font-size: var(--whatis-name);
+  font-weight: 600;
+}
+
+/* The piece of work, quieter than the shape it stopped at. */
+.watch-head__work,
+.watch-at {
+  color: var(--text-muted);
+}
+
+.watch-head__shape,
+.watch-head__work,
+.watch-row {
+  overflow-wrap: anywhere;
+}
+
+/* On the stopped shape's card the rows stand over the card's own words, set apart by a hairline. */
+.watch-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  padding-bottom: 0.45em;
+  border-bottom: 1px solid var(--line-strong);
+}

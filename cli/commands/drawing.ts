@@ -1,0 +1,569 @@
+import { NAME, TECH } from '../../src/name.mjs'
+import { compact, flag, number, oneOf, point, readOps, size, text } from '../args'
+import type { Parsed } from '../args'
+import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
+import type { Command, Context, Outcome } from '../command'
+import { CliError, toCliError, UsageError } from '../errors'
+import { readSource } from '../files'
+import { listKinds } from '../../src/api'
+import { show } from '../../src/api/fields'
+import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
+import type { LoopLogic } from '../../src/model/loopLogic'
+import { counts, resultLine, sentence, wrapped } from '../format'
+import { commandName } from '../host/installed'
+import { OPS_RULES, opsReference } from '../vocabulary'
+import { openDiagram } from '../where'
+import { isNone } from './view'
+
+/**
+ * The commands that change a diagram. Each one is a batch of operations (src/api) under a friendlier name:
+ * `add-shape`, `connect`, `add-layer` and `layout` build one operation from their options; `apply` takes any.
+ */
+
+const INSIDE = `  --in <sub-diagram>     work inside the diagram a shape explodes into: its id (g1) or its name`
+
+/**
+ * Applies the operations to the diagram a command line names and reports what happened.
+ *
+ * `own` says the command built the one operation itself: a refusal then reads as being about the command
+ * ("to" "Plannr" is not a shape…), not about `ops[0]` of a batch the person never wrote.
+ */
+async function change(ctx: Context, diagram: string, ops: readonly unknown[], ifRevision?: number, own = true, dryRun = false): Promise<Outcome> {
+  const handle = await openDiagram(diagram, ctx.globals, ctx.io)
+  const applied = await handle.apply(ops, { ifRevision, dryRun }).catch((error: unknown) => {
+    const failure = toCliError(error)
+    const about = /^ops\[0\] \([A-Za-z]+\): (.*)$/s.exec(failure.message)
+    throw own && about ? new CliError(sentence(about[1]), failure.exit, failure.details) : failure
+  })
+  const where = handle.describe()
+  const lines = applied.results.map((result) => sentence(resultLine(result)))
+  if (lines.length === 0) lines.push('Nothing to do: the list of operations is empty.')
+  if (dryRun) lines.push(`Dry run: nothing was changed. ${where} would be: ${counts(applied.summary)}`)
+  else lines.push(`${where}: ${counts(applied.summary)}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`)
+  return {
+    json: { ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, summary: applied.summary, ...(dryRun ? { dryRun: true } : {}) },
+    text: lines.join('\n'),
+    warnings: applied.warnings,
+  }
+}
+
+const SIDE_NAMES = ['auto', 'n', 's', 'e', 'w', 'up', 'down'] as const
+const SIDE_HELP = `  --from-side <side>     where the connector leaves the first shape: n (top of the page), s, e, w, up, down,
+                         or auto (default). Use the sides to route a connector around a row it would
+  --to-side <side>       otherwise hide behind: --from-side s --to-side s
+  --waypoints <points>   bend points the connector passes through, in order: "x,z x,z" (z runs down the page)
+  --from-inside <shape>  where the first shape has a diagram inside: the shape inside it (id or label) that the
+                         connector comes out of; without it work leaves when the inside is done
+  --to-inside <shape>    where the second shape has a diagram inside: the shape inside it that the connector
+                         goes in at; without it a run goes in where the app chooses`
+
+/** `"120,40 300,40"` as a list of points. */
+function waypoints(written: string | undefined, command: string): Array<{ x: number; z: number }> | undefined {
+  if (written === undefined) return undefined
+  return written
+    .split(/[\s;]+/)
+    .filter(Boolean)
+    .map((pair) => {
+      const at = point(pair, '--waypoints')
+      if (at === undefined || at === 'auto') throw new UsageError(`--waypoints takes points like "120,40 300,40"; got ${show(pair)}.`, command)
+      return at
+    })
+}
+
+/** A number as a person or a script writes one, with no sign: 0.25, .25, 1e-1. `Number()` alone also takes 0x1, 0b1 and 0o1. */
+const UNSIGNED_DECIMAL = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
+
+/** `--label-along 0.25`: where the connector's text stands along its line; `auto` (null) is where the app puts it. */
+function labelAlong(written: string | undefined, command: string): number | null | undefined {
+  if (written === undefined) return undefined
+  if (written.trim().toLowerCase() === 'auto') return null
+  const share = UNSIGNED_DECIMAL.test(written.trim()) ? Number(written) : Number.NaN
+  // With no sign taken, nothing read stands before the line's start: past its end is all that is left to refuse.
+  if (Number.isNaN(share) || share > 1) {
+    throw new UsageError(`--label-along takes a number from 0 (the start of the line) to 1 (its end), or "auto" for where the app puts the text; got ${show(written)}.`, command)
+  }
+  return share
+}
+
+/** The kinds of logic a loop may say, as a help line offers them: the word a file keeps, then the words a person reads (the model's one table). */
+const LOGIC_KINDS = LOOP_LOGIC_KINDS.map((kind) => `${kind} ("${LOOP_LOGICS[kind].words}")`).join(' or ')
+
+/** The kind that lays more than its word for a person who works in AI factory (src/factory/build/loopRound.ts). */
+const GOES_ROUND: LoopLogic = 'while'
+
+/** The help of `--logic`: `which` says the connector that takes it, `off` how the logic is taken off where the command can. */
+function logicHelp(which: string, off = ''): string {
+  return `  --logic <kind>         ${which}:
+                         ${LOGIC_KINDS}${off}
+                         (in AI factory "${GOES_ROUND}" also makes a run go round it; the answer says what was laid)`
+}
+
+/** `--logic none` as the operation's own null, which takes a loop's logic off; any other text goes to the operation as it is. */
+function logicOrNone(written: string | undefined): string | null | undefined {
+  return written !== undefined && isNone(written) ? null : written
+}
+
+function revision(args: Parsed): number | undefined {
+  return number(text(args, 'if-revision'), '--if-revision', { min: 0, integer: true })
+}
+
+const addLayerCommand: Command = {
+  name: 'add-layer',
+  group: 'Drawing',
+  summary: 'add a layer above or below the others',
+  usage: `${NAME.command} add-layer <diagram> <name> [--above <layer> | --below <layer> | --bottom] [options]`,
+  help: `Adds a layer. Layers stack in 3D: use one per tier of the system (clients, services, data) or per concern.
+Without a place, the new layer goes on top of the stack.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <name>                 the layer's name; names are unique within a diagram
+
+Options
+  --above <layer>        put it just above this layer (a layer name or id)
+  --below <layer>        put it just below this layer
+  --bottom               put it underneath the whole stack
+  --color <colour>       the sheet's tint: #rrggbb or a name such as teal
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} add-layer checkout Data --bottom
+  ${NAME.command} add-layer checkout Cache --above Data`,
+  options: {
+    above: { type: 'string' },
+    below: { type: 'string' },
+    bottom: { type: 'boolean' },
+    color: { type: 'string' },
+    in: { type: 'string' },
+  },
+  positionals: [2, 2],
+  run: (ctx, args) => {
+    const above = text(args, 'above')
+    const below = text(args, 'below')
+    const bottom = flag(args, 'bottom') === true
+    if ([above !== undefined, below !== undefined, bottom].filter(Boolean).length > 1) {
+      throw new UsageError('Give one place: --above <layer>, --below <layer> or --bottom.', 'add-layer')
+    }
+    const op = compact({
+      op: 'addLayer',
+      diagram: text(args, 'in'),
+      name: args.positionals[1],
+      where: below !== undefined || bottom ? 'below' : above !== undefined ? 'above' : undefined,
+      relativeTo: above ?? below,
+      color: text(args, 'color'),
+    })
+    return change(ctx, args.positionals[0], [op])
+  },
+}
+
+const addShapeCommand: Command = {
+  name: 'add-shape',
+  group: 'Drawing',
+  summary: 'add a shape, from the concept catalogue or as a bare kind',
+  usage: `${NAME.command} add-shape <diagram> (--concept <id> | --kind <kind>) [--label <text>] [--layer <layer>] [--at <x,z>] [options]`,
+  help: `Adds one shape. A concept brings its shape, colour, size and label ("${NAME.command} catalogue" lists them); a kind is a
+bare shape. Without --at the shape takes the next free spot: add what you need, then run "${NAME.command} layout".
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --concept <id>         a concept from the catalogue: service, database, claude-code, orchestrator…
+  --kind <kind>          a bare shape ("${NAME.command} catalogue --kinds" says what each is for):
+${wrapped(listKinds().map((kind) => kind.kind), 25, 100)}
+                         With --concept: overrides the concept's shape.
+  --label <text>         the text on the shape (default: the concept's or the kind's own)
+  --layer <layer>        the layer to put it on, by name or id (default: the ground layer)
+  --at <x,z|auto>        the centre of the shape: x runs right, z runs down the page (default: auto)
+  --zone <zone>          put it inside this zone (a zone's label or id): it goes on the zone's layer, and
+                         "${NAME.command} layout" keeps a zone and the shapes inside it together
+  --size <WxD[xH]>       width x depth, and optionally how tall it stands: 200x100 or 200x100x60
+  --fill <colour>        #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal,
+                         sky, blue, violet, pink
+  --id <id>              choose the shape's id instead of the next free one (n1, n2…)
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} add-shape checkout --concept service --label Orders --layer Services
+  ${NAME.command} add-shape checkout --kind cylinder --label Ledger --at 400,120 --fill violet
+  ${NAME.command} add-shape checkout --kind zone --label "Payments team"
+  ${NAME.command} add-shape checkout --concept service --label Billing --zone "Payments team"
+  ${NAME.command} add-shape ./factory${TECH.drawing.written} --concept claude-code --label "Coding agent"`,
+  options: {
+    concept: { type: 'string' },
+    kind: { type: 'string' },
+    label: { type: 'string' },
+    layer: { type: 'string' },
+    at: { type: 'string' },
+    zone: { type: 'string' },
+    size: { type: 'string' },
+    fill: { type: 'string' },
+    id: { type: 'string' },
+    in: { type: 'string' },
+  },
+  positionals: [1, 1],
+  run: (ctx, args) => {
+    const concept = text(args, 'concept')
+    const kind = text(args, 'kind')
+    const label = text(args, 'label')
+    if (concept === undefined && kind === undefined && label === undefined) {
+      throw new UsageError(`Say what to add: --concept <id> (see "${commandName()} catalogue"), --kind <kind>, or at least a --label.`, 'add-shape')
+    }
+    const fill = text(args, 'fill')
+    const op = compact({
+      op: 'addShape',
+      diagram: text(args, 'in'),
+      concept,
+      kind,
+      label,
+      layer: text(args, 'layer'),
+      position: point(text(args, 'at')),
+      in: text(args, 'zone'),
+      size: size(text(args, 'size')),
+      style: fill === undefined ? undefined : { fill },
+      id: text(args, 'id'),
+    })
+    return change(ctx, args.positionals[0], [op])
+  },
+}
+
+const connectCommand: Command = {
+  name: 'connect',
+  group: 'Drawing',
+  summary: 'connect two shapes',
+  usage: `${NAME.command} connect <diagram> <from> <to> [--label <text>] [--dashed] [--routing <how>] [options]`,
+  help: `Draws a connector from one shape to another. The two may be on different layers: the connector then runs
+between the layers in 3D.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <from> <to>            the two shapes, each by id (n4) or by label ("API gateway")
+
+Options
+  --label <text>         text on the connector
+  --label-along <0..1>   where that text stands along the line: 0 is its start, 1 its end (default: auto,
+                         where the app puts it)
+  --dashed, --dotted     the line style (default: solid)
+  --routing <how>        orthogonal (default), straight or curved
+  --color <colour>       #rrggbb, auto, or a name: ink, white, slate, red, orange, yellow, green, teal,
+                         blue, violet, pink
+  --both-ways            an arrowhead at both ends
+  --no-arrows            no arrowheads
+${SIDE_HELP}
+${logicHelp('what the loop says and which icon it wears, where <from> and <to> are one shape')}
+  --id <id>              choose the connector's id instead of the next free one (e1, e2…)
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} connect checkout "Web shop" "API gateway" --label HTTPS
+  ${NAME.command} connect checkout Orders "Orders DB" --dashed --routing curved
+  ${NAME.command} connect checkout Review Plan --label "not yet" --dashed --from-side n --to-side n
+  ${NAME.command} connect checkout Review Review --label "not approved" --logic while`,
+  options: {
+    label: { type: 'string' },
+    'label-along': { type: 'string' },
+    dashed: { type: 'boolean' },
+    dotted: { type: 'boolean' },
+    routing: { type: 'string' },
+    color: { type: 'string' },
+    'both-ways': { type: 'boolean' },
+    arrows: { type: 'boolean' },
+    'from-side': { type: 'string' },
+    'to-side': { type: 'string' },
+    'from-inside': { type: 'string' },
+    'to-inside': { type: 'string' },
+    waypoints: { type: 'string' },
+    logic: { type: 'string' },
+    id: { type: 'string' },
+    in: { type: 'string' },
+  },
+  positionals: [3, 3],
+  run: (ctx, args) => {
+    if (flag(args, 'dashed') && flag(args, 'dotted')) throw new UsageError('Give --dashed or --dotted, not both.', 'connect')
+    if (flag(args, 'arrows') === true) throw new UsageError('Arrowheads are the default; --no-arrows removes them.', 'connect')
+    const noArrows = flag(args, 'arrows') === false
+    if (noArrows && flag(args, 'both-ways')) throw new UsageError('Give --both-ways or --no-arrows, not both.', 'connect')
+    const style = compact({
+      dash: flag(args, 'dashed') ? 'dashed' : flag(args, 'dotted') ? 'dotted' : undefined,
+      color: text(args, 'color'),
+      arrowStart: flag(args, 'both-ways') ? 'arrow' : undefined,
+      arrowEnd: noArrows ? 'none' : undefined,
+    })
+    const op = compact({
+      op: 'connect',
+      diagram: text(args, 'in'),
+      from: args.positionals[1],
+      to: args.positionals[2],
+      label: text(args, 'label'),
+      labelAlong: labelAlong(text(args, 'label-along'), 'connect'),
+      routing: oneOf(text(args, 'routing'), '--routing', ['orthogonal', 'straight', 'curved'] as const),
+      fromSide: oneOf(text(args, 'from-side'), '--from-side', SIDE_NAMES),
+      toSide: oneOf(text(args, 'to-side'), '--to-side', SIDE_NAMES),
+      fromInside: text(args, 'from-inside'),
+      toInside: text(args, 'to-inside'),
+      waypoints: waypoints(text(args, 'waypoints'), 'connect'),
+      style: Object.keys(style).length > 0 ? style : undefined,
+      logic: text(args, 'logic'),
+      id: text(args, 'id'),
+    })
+    return change(ctx, args.positionals[0], [op])
+  },
+}
+
+const updateConnectorCommand: Command = {
+  name: 'update-connector',
+  group: 'Drawing',
+  summary: 'change a connector: its label, its sides and bends, its line, its direction',
+  usage: `${NAME.command} update-connector <diagram> <connector> [--label <text>] [--from-side <side>] [--to-side <side>] [options]\n       ${NAME.command} update-connector <diagram> <from> <to> [options]`,
+  help: `Changes a connector that is already there. Name it by its id (e7) or its label, or by the two shapes it joins.
+The usual use is to route one around something: a connector that runs back along a row hides behind the row
+until it is told to leave and arrive by other sides.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <connector>            the connector's id (e7) or label, or
+  <from> <to>            the two shapes it joins, each by id or label
+
+Options
+  --label <text>         new text on the connector ("" removes it)
+  --label-along <0..1>   where the text stands along the line: 0 is its start, 1 its end; auto gives its
+                         place back to the app
+${SIDE_HELP}
+  --clear-waypoints      remove its bend points
+  --dashed, --dotted, --solid   the line style
+  --routing <how>        orthogonal, straight or curved
+  --color <colour>       #rrggbb, auto, or a name
+${logicHelp('what a loop (a connector from a shape to itself) says and which icon it wears', '; none takes it off')}
+  --reverse              swap its two ends
+  --remove               remove the connector
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} update-connector checkout "not yet" --from-side n --to-side n
+  ${NAME.command} update-connector checkout Orders "Orders DB" --label SQL --dashed
+  ${NAME.command} update-connector checkout e7 --waypoints "120,-80 480,-80"
+  ${NAME.command} update-connector checkout Review Review --logic none`,
+  options: {
+    label: { type: 'string' },
+    'label-along': { type: 'string' },
+    'from-side': { type: 'string' },
+    'to-side': { type: 'string' },
+    'from-inside': { type: 'string' },
+    'to-inside': { type: 'string' },
+    waypoints: { type: 'string' },
+    'clear-waypoints': { type: 'boolean' },
+    dashed: { type: 'boolean' },
+    dotted: { type: 'boolean' },
+    solid: { type: 'boolean' },
+    routing: { type: 'string' },
+    color: { type: 'string' },
+    logic: { type: 'string' },
+    reverse: { type: 'boolean' },
+    remove: { type: 'boolean' },
+    in: { type: 'string' },
+  },
+  positionals: [2, 3],
+  run: (ctx, args) => {
+    const connector = args.positionals.length === 3 ? { from: args.positionals[1], to: args.positionals[2] } : args.positionals[1]
+    if ([flag(args, 'dashed'), flag(args, 'dotted'), flag(args, 'solid')].filter(Boolean).length > 1) {
+      throw new UsageError('Give one of --dashed, --dotted and --solid.', 'update-connector')
+    }
+    if (flag(args, 'remove')) return change(ctx, args.positionals[0], [compact({ op: 'removeConnector', diagram: text(args, 'in'), connector })])
+    const style = compact({
+      dash: flag(args, 'dashed') ? 'dashed' : flag(args, 'dotted') ? 'dotted' : flag(args, 'solid') ? 'solid' : undefined,
+      color: text(args, 'color'),
+    })
+    const op = compact({
+      op: 'updateConnector',
+      diagram: text(args, 'in'),
+      connector,
+      label: text(args, 'label'),
+      labelAlong: labelAlong(text(args, 'label-along'), 'update-connector'),
+      fromSide: oneOf(text(args, 'from-side'), '--from-side', SIDE_NAMES),
+      toSide: oneOf(text(args, 'to-side'), '--to-side', SIDE_NAMES),
+      fromInside: text(args, 'from-inside'),
+      toInside: text(args, 'to-inside'),
+      waypoints: waypoints(text(args, 'waypoints'), 'update-connector'),
+      routing: oneOf(text(args, 'routing'), '--routing', ['orthogonal', 'straight', 'curved'] as const),
+      style: Object.keys(style).length > 0 ? style : undefined,
+      logic: logicOrNone(text(args, 'logic')),
+      reverse: flag(args, 'reverse') ? true : undefined,
+    })
+    // An explicit null is how the operation is told to drop the bend points.
+    const full: Record<string, unknown> = flag(args, 'clear-waypoints') ? { ...op, waypoints: null } : op
+    if (!Object.keys(full).some((key) => key !== 'op' && key !== 'diagram' && key !== 'connector')) {
+      throw new UsageError('Say what to change: --label, --label-along, --from-side, --to-side, --from-inside, --to-inside, --waypoints, --dashed, --routing, --color, --logic, --reverse or --remove.', 'update-connector')
+    }
+    return change(ctx, args.positionals[0], [full])
+  },
+}
+
+const renameLayerCommand: Command = {
+  name: 'rename-layer',
+  group: 'Drawing',
+  summary: 'rename a layer',
+  usage: `${NAME.command} rename-layer <diagram> <layer> <new name> [options]`,
+  help: `Renames a layer. A new diagram starts with one layer called "Layer 1": give it the name of the tier it holds.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <layer>                the layer, by name or id (l1)
+  <new name>             its new name; names are unique within a diagram
+
+Options
+  --color <colour>       also change the sheet's tint: #rrggbb or a name such as teal
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} rename-layer checkout "Layer 1" Services`,
+  options: { color: { type: 'string' }, in: { type: 'string' } },
+  positionals: [3, 3],
+  run: (ctx, args) =>
+    change(ctx, args.positionals[0], [compact({ op: 'updateLayer', diagram: text(args, 'in'), layer: args.positionals[1], name: args.positionals[2], color: text(args, 'color') })]),
+}
+
+const explodeCommand: Command = {
+  name: 'explode',
+  group: 'Drawing',
+  summary: 'give a shape a diagram of its own to open into',
+  usage: `${NAME.command} explode <diagram> <shape> [--name <text>] [options]`,
+  help: `Gives a shape a diagram of its own (a sub-diagram), for the detail that would crowd the main diagram. Prints
+its id (g1): build inside it by adding --in g1 to add-layer, add-shape, connect and layout. In the app, the shape
+shows a badge and opens into its diagram. A shape that already has one keeps it, and its id is printed.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <shape>                the shape, by id (n4) or label
+
+Options
+  --name <text>          the sub-diagram's name (default: "Inside <the shape's label>")
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} explode checkout Orders --name "Inside the order service"
+  ${NAME.command} add-shape checkout --concept queue --label Outbox --in g1`,
+  options: { name: { type: 'string' }, in: { type: 'string' } },
+  positionals: [2, 2],
+  run: (ctx, args) => change(ctx, args.positionals[0], [compact({ op: 'createSubDiagram', diagram: text(args, 'in'), shape: args.positionals[1], name: text(args, 'name') })]),
+}
+
+const layoutCommand: Command = {
+  name: 'layout',
+  group: 'Drawing',
+  summary: 'tidy the diagram: a flow on the grid, nothing overlapping',
+  usage: `${NAME.command} layout <diagram> [--layer <layer>] [--direction right|down] [options]`,
+  help: `Arranges the shapes as a flow that follows the connectors, on the grid. Every layer gets a band of its own down
+the page, and a shape lines up with what it is connected to on the other layers (a database sits straight below
+the service that uses it; several shapes that feed one shape stand side by side above it). A zone and the shapes
+inside it are kept together. Locked shapes stay where they are. The same diagram always gives the same result.
+
+Afterwards it says, in words, what is still wrong with the picture (a connector through a shape, two connectors
+on one line, a label on a shape): the layout places shapes, it does not route connectors around them.
+
+A diagram in which the check finds nothing to fix is left as it is, so an arrangement made by hand is not
+thrown away: --force arranges it anyway. Any layout can be taken back with "${NAME.command} undo".
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --layer <layer>        arrange this layer only, by name or id (default: every layer)
+  --direction <way>      right (default): the flow runs left to right; down: top to bottom
+  --rank-gap <n>         space between the steps of the flow (default 120)
+  --node-gap <n>         space between neighbours (default 60)
+  --force                arrange even a diagram the check finds nothing wrong with
+  --dry-run              say what it would do (how many shapes move, what would be left to fix); change nothing
+${INSIDE}
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} layout checkout
+  ${NAME.command} layout checkout --layer Services --direction down`,
+  options: {
+    layer: { type: 'string' },
+    direction: { type: 'string' },
+    'rank-gap': { type: 'string' },
+    'node-gap': { type: 'string' },
+    force: { type: 'boolean' },
+    'dry-run': { type: 'boolean' },
+    in: { type: 'string' },
+  },
+  positionals: [1, 1],
+  run: (ctx, args) => {
+    const spacing = compact({
+      rank: number(text(args, 'rank-gap'), '--rank-gap', { min: 0 }),
+      node: number(text(args, 'node-gap'), '--node-gap', { min: 0 }),
+    })
+    const op = compact({
+      op: 'layout',
+      diagram: text(args, 'in'),
+      layer: text(args, 'layer'),
+      direction: oneOf(text(args, 'direction'), '--direction', ['right', 'down'] as const),
+      spacing: Object.keys(spacing).length > 0 ? spacing : undefined,
+      force: flag(args, 'force') ? true : undefined,
+    })
+    return change(ctx, args.positionals[0], [op], undefined, true, flag(args, 'dry-run') === true)
+  },
+}
+
+const applyCommand: Command = {
+  name: 'apply',
+  group: 'Drawing',
+  summary: 'apply any operations, from a JSON file or standard input',
+  usage: `${NAME.command} apply <diagram> <ops.json|-> [--if-revision <n>] [options]`,
+  help: `Applies a batch of operations: the general tool, for anything the other commands do not cover and for doing
+many things at once. The batch is a JSON list, [{ "op": "addShape", … }, …], or { "ops": [ … ] }.
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <ops.json|->           a JSON file with the operations, or - to read them from standard input
+
+Options
+  --if-revision <n>      only when the diagram is still at this revision (needs a running server); exits
+                         with 4 and changes nothing when it has moved on
+  --dry-run              try the operations and say what they would do; change nothing
+
+${GLOBAL_HELP}
+
+Rules
+${OPS_RULES.map((rule) => `  - ${rule}`).join('\n')}
+
+Operations (! marks a required field)
+${opsReference('  ')}
+
+Examples
+  ${NAME.command} apply checkout changes.json
+  echo '[{"op":"updateShape","shape":"Orders","style":{"fill":"violet"}},{"op":"layout"}]' | ${NAME.command} apply checkout -
+
+docs/api.md describes every operation in full.`,
+  options: { 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' } },
+  positionals: [2, 2],
+  run: async (ctx, args) => {
+    const source = await readSource(ctx.io, args.positionals[1])
+    return change(ctx, args.positionals[0], readOps(source.text, source.label), revision(args), false, flag(args, 'dry-run') === true)
+  },
+}
+
+export const drawingCommands: Command[] = [
+  addLayerCommand,
+  renameLayerCommand,
+  addShapeCommand,
+  connectCommand,
+  updateConnectorCommand,
+  explodeCommand,
+  layoutCommand,
+  applyCommand,
+]

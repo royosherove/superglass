@@ -1,0 +1,13 @@
+{
+  "name": "Schedule or routine",
+  "label": "Schedule",
+  "hint": "Runs at set times: a cron job or a daily routine",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffe58a" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "cron timer nightly",
+  "run": { "makes": "signal", "every": 86400, "varies": 0 },
+  "order": 510
+}

@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { CONCEPTS, conceptById, conceptLook } from '../model/defaults'
+import { builtInFolderConcepts } from './check'
+import { drawableConcepts } from './grammar'
+import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, shapeThemes, themeArtId } from './registry'
+import { wearsPictureOf } from './wears'
+
+/**
+ * A concept that not every set has drawn yet wears, in a set that has not drawn it, the set's picture of the
+ * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro and of Strands.
+ */
+
+const picture = (fill: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect x="8" y="8" width="80" height="80" fill="${fill}" data-role="body"/></svg>`
+
+const WEARERS = CONCEPTS.filter((concept) => wearsPictureOf(concept.id) !== undefined)
+const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
+
+// A set that has drawn the picture one of them wears, and nothing else.
+registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
+
+describe('a concept that not every set has drawn yet', () => {
+  it('is one of fourteen, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+    expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
+      'kiro-mobile wears kiro-web',
+      'kiro-crew wears kiro-ide',
+      'kiro-vscode wears vscode-copilot',
+      'kiro-acp wears ide',
+      'kiro-headless wears kiro-cli',
+      'strands-factory wears cloud-session',
+      'strands-harness wears terminal-agent',
+      'strands-harness-sdk wears terminal-agent',
+      'strands-decider wears decision-model',
+      'strands-stash wears file-context',
+      'strands-labs wears plugin',
+      'strands-shell wears mcp-server',
+      'strands-evals wears evals',
+      'linked-diagram wears spec',
+    ])
+    const inFolders = builtInFolderConcepts().map((concept) => concept.id)
+    for (const concept of WEARERS) {
+      expect(drawableConcepts(), concept.id).toContain(concept)
+      expect(inFolders, concept.id).toContain(wearsPictureOf(concept.id))
+      expect(inFolders, concept.id).not.toContain(concept.id)
+    }
+  })
+
+  it('is no concept that a set has drawn, and nothing that is no concept', () => {
+    expect(wearsPictureOf('kiro-web')).toBeUndefined()
+    expect(wearsPictureOf('strands-box')).toBeUndefined()
+    expect(wearsPictureOf('constructor')).toBeUndefined()
+  })
+
+  it('is drawn, in a set that has not drawn it, with that set\'s picture of the concept it is most like, under its own id', () => {
+    expect(SETS).toHaveLength(7)
+    const drawn = new Set(packArtIds())
+    for (const set of SETS) {
+      for (const concept of WEARERS) {
+        const id = `${set.id}/${concept.id}`
+        expect(themeArtId(set.id, concept.id), id).toBe(id)
+        expect(packArtwork(id), id).not.toBeNull()
+        if (!drawn.has(id)) expect(packArtwork(id), id).toEqual(packArtwork(`${set.id}/${wearsPictureOf(concept.id)}`))
+      }
+    }
+  })
+
+  it('has no picture in the classic theme, nor in a set that has not drawn the picture it wears', () => {
+    expect(themeArtId(CLASSIC_THEME, 'kiro-mobile')).toBeNull()
+    expect(themeArtId('wears-few', 'kiro-crew')).toBeNull()
+    expect(packArtwork('wears-few/kiro-crew')).toBeNull()
+  })
+
+  it('is drawn in a set from outside that has neither drawn it nor brought a grammar with what Icon tiles shows for it, its own picture or the one it wears there, whether the set is there or not', () => {
+    expect(themeArtId('x-wears-away', 'kiro-mobile')).toBe('x-wears-away/kiro-mobile')
+    expect(packArtwork('x-wears-away/kiro-mobile')).toEqual(packArtwork('tiles/kiro-mobile'))
+    expect(packArtwork('x-wears-away/linked-diagram')).toEqual(packArtwork('tiles/spec'))
+    expect(themeArtId('x-wears-away', 'strands-box')).toBeNull()
+  })
+
+  it('has a file of its own in Icon tiles where it is a shape of Kiro or of Strands, and in no other set', () => {
+    const own = packArtIds().filter((id) => WEARERS.some((concept) => id.endsWith(`/${concept.id}`)))
+    expect(own.sort()).toEqual(WEARERS.filter((concept) => concept.id !== 'linked-diagram').map((concept) => `tiles/${concept.id}`).sort())
+    for (const id of own) expect(packArtwork(id), id).not.toEqual(packArtwork(`tiles/${wearsPictureOf(id.slice('tiles/'.length))}`))
+  })
+
+  it('lands as a shape with the size and the colour of the picture it wears', () => {
+    const worn = conceptLook(conceptById('kiro-web')!, 'pictograms')
+    expect(conceptLook(conceptById('kiro-mobile')!, 'pictograms')).toEqual({ ...worn, art: 'pictograms/kiro-mobile' })
+  })
+
+  it('lands in Icon tiles with its own picture, in its own colour', () => {
+    expect(packArtwork('tiles/kiro-mobile')?.bodyFill).toBe(conceptById('kiro-mobile')?.style?.fill)
+    expect(conceptLook(conceptById('kiro-mobile')!, 'tiles')).not.toEqual({ ...conceptLook(conceptById('kiro-web')!, 'tiles'), art: 'tiles/kiro-mobile' })
+  })
+
+  it('gets its own picture the moment a set draws it', () => {
+    expect(packArtwork('wears-few/kiro-mobile')?.bodyFill).toBe('#112233')
+    registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-mobile': picture('#abcdef') })
+    expect(packArtwork('wears-few/kiro-mobile')?.bodyFill).toBe('#abcdef')
+    expect(packArtwork('wears-few/kiro-web')?.bodyFill).toBe('#112233')
+    expect(packArtIds()).toContain('wears-few/kiro-mobile')
+  })
+})

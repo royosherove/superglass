@@ -1,0 +1,11 @@
+{
+  "name": "Agent console",
+  "hint": "One screen showing every running session and which of them need a person",
+  "group": "Channels",
+  "kind": "box",
+  "glyph": "monitor",
+  "style": { "fill": "#5b6478" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "mission control fleet",
+  "order": 480
+}

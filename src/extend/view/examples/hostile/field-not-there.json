@@ -1,0 +1,26 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-field",
+  "kind": "view",
+  "contract": 1,
+  "name": "No such field",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "What the run cost: {measure.cost}."
+    },
+    "dock": {
+      "blocks": [
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": [
+            "name",
+            "price"
+          ]
+        }
+      ]
+    }
+  }
+}

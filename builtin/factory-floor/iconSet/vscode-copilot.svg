@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 116" data-height="20">
+  <path d="M1 109Q1 106 4 106L132 106Q135 106 135 109L135 112Q135 115 132 115L4 115Q1 115 1 112Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M74 98Q74 96 76 96L130 96Q132 96 132 98L132 104.5Q132 106.5 130 106.5L76 106.5Q74 106.5 74 104.5Z" fill="#c9975f" stroke="#755837" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M28.04 52.2L68.04 15.2L63.96 10.8L23.96 47.8Z" fill="#0078d4" stroke="#00467b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M4 4Q4 1 7 1L132 1Q135 1 135 4L135 9Q135 11 133 11.13L32 17.87Q30 18 30 20L30 96L35.93 105.31Q37 107 35 107L5 107Q3 107 4.07 105.31L10 96L10 16L5.66 13.11Q4 12 4 10Z" fill="#0078d4" stroke="#00467b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <path d="M92 9Q92 7 94 7L116 7Q118 7 118 9L118 15Q118 17 116 17L94 17Q92 17 92 15Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M95 20Q95 17 98 17L112 17Q115 17 115 20L115 28Q115 31 112 31L98 31Q95 31 95 28Z" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <path d="M105 32.5L105 37" fill="none" stroke="#8a94a6" stroke-width="3" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M100 39.5Q100 37.5 102 37.5L108 37.5Q110 37.5 110 39.5L110 43Q110 45 108 45L102 45Q100 45 100 43Z" fill="#2b303b" stroke="#b4bac6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M104 46.5L88 54.5M106 46.5L122 54.5" fill="none" stroke="#8a94a6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M80 58.5Q80 56 82.5 56L127.5 56Q130 56 130 58.5L130 85.5Q130 88 127.5 88L82.5 88Q80 88 80 85.5Z" fill="#e3b77c" stroke="#846a48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M93 57.5L93 86.5M117 57.5L117 86.5" fill="none" stroke="#967952" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M96 31.5C90 46 66 38 59.5 56" fill="none" stroke="#8a94a6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M54 61Q54 58 57 58L62 58Q65 58 65 61L65 75Q65 78 62 78L57 78Q54 78 54 75Z" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M57 64.5A2.5 2.5 0 1 1 62 64.5A2.5 2.5 0 1 1 57 64.5Z" fill="#2fc55e" data-role="accent" data-raise="2"/>
+  <path d="M57 71.5A2.5 2.5 0 1 1 62 71.5A2.5 2.5 0 1 1 57 71.5Z" fill="#e5484d" data-role="accent" data-raise="2"/>
+</svg>

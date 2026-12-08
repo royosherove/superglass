@@ -1,0 +1,11 @@
+{
+  "name": "Production",
+  "hint": "The live system your users rely on",
+  "group": "Environments",
+  "kind": "box",
+  "style": { "fill": "#2fc55e" },
+  "size": { "width": 180, "depth": 100, "height": 24 },
+  "sim": { "role": "sink" },
+  "words": "prod live",
+  "order": 1780
+}

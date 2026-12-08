@@ -1,0 +1,504 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CLASSIC_THEME } from '../art/registry'
+import { registerBuiltInKinds } from '../extend/builtInKinds'
+import { isExtensionId, parseExtension } from '../extend/format'
+import type { Extension } from '../extend/format'
+import { kinds, registerKind, workOf } from '../extend/kinds'
+import { setKnown } from '../extend/known'
+import { MemoryShelf, noSuchExtension, ONLY_THE_PERSON } from '../extend/shelf'
+import type { ShelfAnswer } from '../extend/shelf'
+import { note, noteRow, noteWork, registerNoteKind } from '../extend/testKind'
+import blueprintGrammar from '../extend/icons/examples/blueprint-grammar.arch3d-ext.json'
+import costs from '../extend/view/examples/costs.arch3d-ext.json'
+import { createDocument } from '../model/defaults'
+import { loadSample } from '../samples'
+import {
+  contractOf,
+  contractSaid,
+  EXTENSION_TOOLS,
+  EXTENSION_WORDS,
+  getExtensions,
+  listingOf,
+  putBackExtension,
+  removeExtension,
+  routesPort,
+  setExtension,
+  tryExtension,
+  tryOutExtension,
+} from './extensions'
+import type { ExtensionRequest, ExtensionsPort, Refused } from './extensions'
+import { applyOps } from './ops'
+import { addedViewPlays, addedViewRefused, describeView, isAddedViewId, keptExtensionRefused, readViewState } from './view'
+
+/** Extensions for a script and an agent: the addresses the calls go to, and every sentence an answer says. */
+
+beforeAll(async () => {
+  registerBuiltInKinds()
+  await Promise.all(kinds().map((kind) => workOf(kind.id)))
+})
+
+/** The kinds this process has registered, as a refusal lists them. */
+const kindIds = (): string[] => kinds().map((kind) => kind.id)
+
+/** A shelf in memory behind the port, asked as a person or as an agent: the sentences are tried on the shelf's own answers. */
+function portOn(shelf: MemoryShelf, by: 'agent' | 'person' = 'agent'): ExtensionsPort {
+  const refused = (id: string): Refused => ({ ok: false, status: 404, error: noSuchExtension(id, shelf.list().map((entry) => entry.id)) })
+  return {
+    list: async () => listingOf(shelf.list(), shelf.takenOut()),
+    read: async (id) => shelf.read(id) ?? refused(id),
+    put: async (extension, options = {}) => shelf.put(extension, by, { accept: options.accept }),
+    tryOut: async (extension) => tryExtension(extension),
+    setOn: async (id, on) => shelf.setState(id, { on }, by),
+    remove: async (id) => shelf.remove(id, by),
+    putBack: async (id) => shelf.putBack(id, by),
+  }
+}
+
+const withTokens = { ...costs, content: { ...costs.content, dock: { ...costs.content.dock, blocks: [{ ...costs.content.dock.blocks[0], columns: [...costs.content.dock.blocks[0].columns, 'tokens'] }] } } }
+
+describe('the calls go to the routes of /api/extensions', () => {
+  const asked: Array<{ method: string; path: string; body: unknown }> = []
+  const request: ExtensionRequest = async (method, path, body) => {
+    asked.push({ method, path, body })
+    return { status: 200, body: {} }
+  }
+  const port = routesPort(request)
+  const last = () => asked[asked.length - 1]
+
+  it('asks each route as the table has it', async () => {
+    await port.list()
+    expect(last()).toEqual({ method: 'GET', path: '/api/extensions', body: undefined })
+    await port.read('x-costs')
+    expect(last()).toEqual({ method: 'GET', path: '/api/extensions/x-costs', body: undefined })
+    await port.put(costs)
+    expect(last()).toEqual({ method: 'PUT', path: '/api/extensions/x-costs', body: costs })
+    await port.put(costs, { accept: true, merge: true })
+    expect(last().path).toBe('/api/extensions/x-costs?accept=1&merge=1')
+    await port.tryOut(costs)
+    expect(last()).toEqual({ method: 'PUT', path: '/api/extensions/x-costs?try=1', body: costs })
+    await port.tryOut(costs, 'ticket to pr')
+    expect(last().path).toBe('/api/extensions/x-costs?try=1&diagram=ticket%20to%20pr')
+    await port.setOn('x-costs', false)
+    expect(last()).toEqual({ method: 'POST', path: '/api/extensions/x-costs/state', body: { on: false } })
+    await port.remove('x-costs')
+    expect(last()).toEqual({ method: 'DELETE', path: '/api/extensions/x-costs', body: undefined })
+    await port.putBack('x-costs')
+    expect(last()).toEqual({ method: 'POST', path: '/api/extensions/x-costs/undo', body: undefined })
+  })
+
+  it('sends an extension that says no usable id to one address, so that the door says every fault of it', async () => {
+    for (const extension of [{ ...costs, id: 'Costs view' }, { ...costs, id: 7 }, 'not an object']) {
+      await port.tryOut(extension)
+      expect(last().path).toBe('/api/extensions/x-unnamed?try=1')
+    }
+  })
+
+  it('passes a refusal on word for word, with its faults', async () => {
+    const refusing = routesPort(async () => ({ status: 422, body: { error: 'This extension was not taken: it has 2 faults.', problems: ['one.', 'two.'] } }))
+    expect(await refusing.put(costs)).toEqual({ ok: false, status: 422, error: 'This extension was not taken: it has 2 faults.', problems: ['one.', 'two.'] })
+    const silent = routesPort(async () => ({ status: 502, body: null }))
+    expect(await silent.list()).toEqual({ ok: false, status: 502, error: 'The server answered 502.' })
+  })
+})
+
+describe('what an answer says', () => {
+  it('a new extension is kept as offered, and the answer says where the button is', async () => {
+    const shelf = new MemoryShelf()
+    const offered = await setExtension(portOn(shelf), { extension: costs }, 'tool')
+    expect(offered.text).toBe('Kept as offered: Costs. The person sees a card in the app and adds it with a button; until then it shows nowhere.')
+    expect(shelf.read('x-costs')).toMatchObject({ accepted: false, by: 'agent' })
+  })
+
+  it('a change to an offer says that it still waits for the button', async () => {
+    const shelf = new MemoryShelf()
+    await setExtension(portOn(shelf), { extension: costs }, 'tool')
+    const changed = await setExtension(portOn(shelf), { extension: withTokens }, 'tool')
+    expect(changed.text).toBe("Changed the offer Costs. It still waits for the person's button on its card, which shows again.")
+    expect(shelf.read('x-costs')?.accepted).toBe(false)
+  })
+
+  it('a change to one the person added shows at once and can be put back', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    const changed = await setExtension(portOn(shelf), { extension: withTokens }, 'tool')
+    expect(changed.text).toBe('Changed Costs. The person sees it at once and can put it back.')
+    expect(shelf.read('x-costs')?.accepted).toBe(true)
+  })
+
+  it('at a terminal an offer says how to add it, and --accept adds at once', async () => {
+    const shelf = new MemoryShelf()
+    const offered = await setExtension(portOn(shelf, 'person'), { extension: costs }, 'terminal')
+    expect(offered.text).toBe('Kept as offered: Costs. Add it with the button on its card in the app, or again with --accept.')
+    const added = await setExtension(portOn(shelf, 'person'), { extension: costs, accept: true }, 'terminal')
+    expect(added.text).toBe('Added Costs. It shows in the app now; File, Extensions switches it off or takes it out.')
+    expect(shelf.read('x-costs')?.accepted).toBe(true)
+  })
+
+  it('an agent that asks to accept is refused in the shelf\'s sentence', async () => {
+    const shelf = new MemoryShelf()
+    const refused = await setExtension(portOn(shelf, 'agent'), { extension: costs, accept: true }, 'tool')
+    expect(refused).toMatchObject({ ok: false, status: 403, text: ONLY_THE_PERSON })
+    expect(shelf.list()).toEqual([])
+  })
+
+  it('switches one off and on', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    const port = portOn(shelf)
+    expect((await setExtension(port, { id: 'x-costs', on: false }, 'tool')).text).toBe('Switched off Costs.')
+    expect(shelf.read('x-costs')?.on).toBe(false)
+    expect((await setExtension(port, { id: 'x-costs', on: true }, 'tool')).text).toBe('Switched on Costs.')
+    expect(shelf.read('x-costs')?.on).toBe(true)
+  })
+
+  it('a change to one that is switched off says that it shows nowhere until it is switched on', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    shelf.setState('x-costs', { on: false }, 'person')
+    const changed = await setExtension(portOn(shelf), { extension: withTokens }, 'tool')
+    expect(changed.text).toBe('Changed Costs. It is switched off, so it shows nowhere until it is switched on; the person can put it back.')
+    expect(shelf.read('x-costs')).toMatchObject({ accepted: true, on: false })
+  })
+
+  it('a switch of an offer says that it still shows nowhere', async () => {
+    const shelf = new MemoryShelf()
+    const port = portOn(shelf)
+    await setExtension(port, { extension: costs }, 'tool')
+    const stillAnOffer = " the offer Costs. It still waits for the person's button on its card and shows nowhere until then."
+    expect((await setExtension(port, { id: 'x-costs', on: false }, 'tool')).text).toBe(`Switched off${stillAnOffer}`)
+    expect((await setExtension(port, { id: 'x-costs', on: true }, 'tool')).text).toBe(`Switched on${stillAnOffer}`)
+    expect(shelf.read('x-costs')).toMatchObject({ accepted: false, on: true })
+  })
+
+  it('the list names what was taken out, and the way back for whoever reads it', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    shelf.remove('x-costs', 'person')
+    const port = portOn(shelf)
+    const gone = '- "Costs" (x-costs): a view that was added.'
+    const forAnAgent = await getExtensions(port, {}, 'tool')
+    expect(forAnAgent.text).toContain(`Nothing is added and nothing is offered.\n\nTaken out (the person can put each back in File, Extensions):\n${gone}`)
+    expect(forAnAgent.json).toMatchObject({ extensions: [], takenOut: [{ id: 'x-costs', kind: 'view', name: 'Costs', accepted: true }] })
+    expect((await getExtensions(port, {}, 'terminal')).text).toContain(`Taken out ("superglass extension undo <id>" puts one back, and so does File, Extensions in the app):\n${gone}`)
+  })
+
+  it('an offer that was withdrawn is listed as one that was not added, and a list with nothing taken out has no such lines', async () => {
+    const shelf = new MemoryShelf()
+    const port = portOn(shelf)
+    expect((await getExtensions(port, {}, 'tool')).text).not.toContain('Taken out')
+    await setExtension(port, { extension: costs }, 'tool')
+    await removeExtension(port, 'x-costs')
+    expect((await getExtensions(port, {}, 'tool')).text).toContain('- "Costs" (x-costs): a view that was offered and not added.')
+  })
+
+  it('takes one out and says where the person puts it back', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    expect((await removeExtension(portOn(shelf), 'x-costs')).text).toBe('Took out Costs. The person can put it back in File, Extensions.')
+    expect(shelf.list()).toEqual([])
+  })
+
+  it('an agent\'s put back of what is not added now comes back as an offer', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    shelf.remove('x-costs', 'person')
+    const back = await putBackExtension(portOn(shelf, 'agent'), 'x-costs', 'tool')
+    expect(back.text).toBe('Put back Costs as an offer. The person sees a card in the app and adds it with a button; until then it shows nowhere.')
+    expect(shelf.read('x-costs')?.accepted).toBe(false)
+  })
+
+  it('a person\'s put back brings it back as it was, and says so when nothing is left to put back', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    shelf.remove('x-costs', 'person')
+    const person = portOn(shelf, 'person')
+    expect((await putBackExtension(person, 'x-costs', 'terminal')).text).toBe('Put back Costs as it was before the last change.')
+    expect(shelf.read('x-costs')?.accepted).toBe(true)
+    expect(await putBackExtension(person, 'x-costs', 'terminal')).toMatchObject({ ok: false, status: 409, text: 'Nothing to put back for "x-costs".' })
+  })
+
+  it('refuses what is built in, and an id that is not there, in a sentence', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    const port = portOn(shelf)
+    expect(await removeExtension(port, 'build')).toMatchObject({ ok: false, text: 'Build is built in and cannot be taken out.' })
+    expect(await setExtension(port, { id: 'build', on: false }, 'tool')).toMatchObject({ ok: false, text: 'Build is built in and cannot be switched off or changed.' })
+    expect(await removeExtension(port, 'x-cost')).toMatchObject({ ok: false, status: 404, text: 'There is no extension "x-cost". Extensions: x-costs.' })
+    expect(await setExtension(port, { id: 'x-cost', on: false }, 'tool')).toMatchObject({ ok: false, status: 404 })
+    expect(await getExtensions(port, { id: 'x-cost' }, 'tool')).toMatchObject({ ok: false, status: 404 })
+    expect(shelf.read('x-costs')).toMatchObject({ accepted: true, on: true })
+  })
+
+  it('refuses a call that says both an extension and an id, or neither, or an id with no switch', async () => {
+    const port = portOn(new MemoryShelf())
+    for (const ask of [{}, { extension: costs, id: 'x-costs', on: true }, { id: 'x-costs' }]) {
+      expect(await setExtension(port, ask, 'tool')).toMatchObject({ ok: false, text: EXTENSION_WORDS.oneOfTwo })
+    }
+  })
+
+  it('says every fault of an extension that does not pass, each on a line', async () => {
+    const shelf = new MemoryShelf()
+    const faulty = { ...costs, name: '', content: { ...costs.content, lens: 'money' } }
+    const refused = await setExtension(portOn(shelf), { extension: faulty }, 'tool')
+    expect(refused.ok).toBe(false)
+    const lines = refused.text.split('\n')
+    expect(lines[0]).toBe('This extension was not taken: it has 2 faults.')
+    expect(lines.slice(1).every((line) => line.startsWith('- '))).toBe(true)
+    expect(refused.text).toContain('"name"')
+    expect(refused.text).toContain('money')
+    expect(shelf.list()).toEqual([])
+  })
+})
+
+describe('a try keeps nothing', () => {
+  it('says that it passes, what the card will say, and what it would show on a diagram', async () => {
+    const document = loadSample('ticket-to-pull-request', CLASSIC_THEME)
+    if (!document) throw new Error('The example "ticket-to-pull-request" did not load')
+    const tried = await tryExtension(costs, { document })
+    if (!tried.ok) throw new Error(tried.error)
+    expect(tried.says).toBe('It adds a tab beside Bottleneck. It reads your run and changes nothing in your drawing.')
+    expect(tried.shows?.some((line) => line.startsWith('Card: '))).toBe(true)
+    const said = await tryOutExtension({ ...portOn(new MemoryShelf()), tryOut: async () => tried }, costs, 'ticket-to-pull-request')
+    expect(said.text.split('\n').slice(0, 2)).toEqual(['It passes.', `The card that asks the person will say: ${tried.says}`])
+    expect(said.text).toContain('Card: ')
+  })
+
+  it('with no diagram says how to read what it would show', async () => {
+    const said = await tryOutExtension(portOn(new MemoryShelf()), costs)
+    expect(said.text.split('\n').at(-1)).toBe(EXTENSION_WORDS.nameADiagram)
+  })
+
+  it('says every fault at once', async () => {
+    const tried = await tryExtension({ ...costs, id: 'Costs', about: '', content: { ...costs.content, icon: 'money' } })
+    expect(tried).toMatchObject({ ok: false, status: 422, error: 'This extension was not taken: it has 3 faults.' })
+  })
+})
+
+describe('the contract a tool answers is the document\'s', () => {
+  const page = readFileSync(new URL('../../docs/extensions.md', import.meta.url), 'utf8')
+  const sectionOf = (kind: string): string | null => {
+    const [start, end] = [`<!-- contract:${kind}:start -->`, `<!-- contract:${kind}:end -->`]
+    const from = page.indexOf(start)
+    const to = page.indexOf(end)
+    return from < 0 || to < from ? null : page.slice(from + start.length, to).trim()
+  }
+
+  it('every registered kind has its contract\'s words and its section between the marks (the kind\'s own seat lays both)', async () => {
+    expect(kinds().length).toBeGreaterThan(0)
+    for (const kind of kinds()) {
+      const missing = `The kind "${kind.id}" is registered and has no contract to read: its seat gives the kind's row a "contractText" (src/extend/kinds.ts) and lays, in docs/extensions.md between <!-- contract:${kind.id}:start --> and <!-- contract:${kind.id}:end -->, what "superglass extension contract ${kind.id}" then prints`
+      expect(await contractOf(kind.id), missing).not.toBeNull()
+      expect(sectionOf(kind.id), missing).not.toBeNull()
+    }
+  })
+
+  it('a section is the text the tool answers', async () => {
+    for (const kind of kinds()) {
+      const section = sectionOf(kind.id)
+      if (section === null) continue
+      expect(section, `docs/extensions.md is behind the contract of "${kind.id}": lay what "superglass extension contract ${kind.id}" prints between its marks`).toBe(await contractOf(kind.id))
+    }
+  })
+
+  it('a section ends with ONE example, the one its kind chooses, and that example passes the kind\'s check', () => {
+    for (const kind of kinds()) {
+      const section = sectionOf(kind.id)
+      if (section === null) continue
+      const printed = [...section.matchAll(/### An example: [^\n]*\n\n```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]) as unknown)
+      expect(printed.length, `the examples the contract of "${kind.id}" prints`).toBe(1)
+      expect(section.endsWith('```'), `the contract of "${kind.id}" ends with its example`).toBe(true)
+      expect(parseExtension(printed[0]), kind.id).toMatchObject({ ok: true, extension: { kind: kind.id } })
+    }
+  })
+
+  it('the section of a view says what a view cannot be yet and what to say then', () => {
+    const view = sectionOf('view') ?? ''
+    expect(view).toContain('make the nearest view that CAN be made and say in one sentence what is missing')
+    expect(view).toContain('Make no view.')
+  })
+
+  it('answers the contract for a kind that is registered and refuses one that is not, with the list', async () => {
+    const port = portOn(new MemoryShelf())
+    expect((await getExtensions(port, { kind: 'view' }, 'tool')).text).toBe(await contractOf('view'))
+    expect(await getExtensions(port, { kind: 'plugin' }, 'tool')).toMatchObject({ ok: false, text: `There is no kind "plugin". Kinds: ${kindIds().join(', ')}.` })
+  })
+})
+
+describe('a kind whose row says what loads its contract\'s text', () => {
+  const TEXT = '## A note\n\nA note has one field, "words": a text of 1 to 40 characters.'
+  const printed = (name: string, extension: unknown): string => `### An example: ${name}\n\n\`\`\`json\n${JSON.stringify(extension, null, 2)}\n\`\`\``
+  let takeBack: () => void
+  afterEach(() => takeBack())
+
+  it('is answered that text and nothing after it, and the list sends its reader to it', async () => {
+    const whole = `${TEXT}\n\n${printed('Bye', note('x-bye', 'Bye', 'bye now'))}`
+    takeBack = registerKind({ ...noteRow, contractText: async () => `${whole}\n` }, noteWork)
+    expect(await contractOf('note')).toBe(whole)
+    expect((await getExtensions(portOn(new MemoryShelf()), {}, 'tool')).text).toContain('Its contract (number 2) in full: get_extensions with "kind": "note".')
+  })
+
+  it('has the kind\'s first shipped example laid under a text that prints none', async () => {
+    takeBack = registerKind({ ...noteRow, contractText: async () => `${TEXT}\n` }, noteWork)
+    expect(await contractOf('note')).toBe(`${TEXT}\n\n${printed('Hello', note('x-hello', 'Hello', 'hello there'))}`)
+  })
+})
+
+describe('a kind that is registered before its contract\'s words are laid', () => {
+  let takeBack: () => void
+  beforeEach(() => {
+    takeBack = registerNoteKind()
+  })
+  afterEach(() => takeBack())
+
+  it('is answered in a sentence that is true, to an agent and at a terminal, and never as a kind that is not one', async () => {
+    expect(await contractSaid('note', kindIds(), 'tool')).toMatchObject({
+      ok: false,
+      text: 'The contract of the kind "note" is not written out in this build yet: try_extension says every fault of an extension of that kind, each in a sentence.',
+    })
+    expect((await contractSaid('note', kindIds(), 'terminal')).text).toContain('superglass extension try says every fault')
+    expect((await getExtensions(portOn(new MemoryShelf()), { kind: 'note' }, 'tool')).text).not.toContain('There is no kind')
+  })
+
+  it('is listed with that sentence, and with no way to a contract that is not there', async () => {
+    const line = (await getExtensions(portOn(new MemoryShelf()), {}, 'tool')).text.split('\n').find((said) => said.startsWith('- note: '))
+    expect(line).toBe('- note: A note: one line of words, for the tests. A person would say: "add a note that ...". ' + EXTENSION_WORDS.contractNotWritten('note', 'tool'))
+    expect(line).not.toContain('get_extensions with')
+  })
+})
+
+describe('what there is, as text', () => {
+  it('lists the kinds by what a person would say, the five as built in, and nothing added', async () => {
+    const { text } = await getExtensions(portOn(new MemoryShelf()), {}, 'tool')
+    expect(text).toContain('- view: A view of the AI factory: a tab beside Build, Story, Simulate, Observe and Bottleneck. A person would say: "add a view that ...".')
+    expect(text).toContain('- Views: Build (build), Story (story), Simulate (simulate), Observe (observe), Bottleneck (bottleneck)')
+    expect(text).toContain('Nothing is added and nothing is offered.')
+  })
+
+  it('sends each reader to a kind\'s contract by the way that reader has: a tool, or a command', async () => {
+    const port = portOn(new MemoryShelf())
+    expect((await getExtensions(port, {}, 'tool')).text).toContain('Its contract (number 1) in full: get_extensions with "kind": "view".')
+    const atATerminal = (await getExtensions(port, {}, 'terminal')).text
+    expect(atATerminal).toContain('Its contract (number 1) in full: superglass extension contract view.')
+    expect(atATerminal).not.toContain('get_extensions')
+  })
+
+  it('lists what is added and what is offered apart, each name in quotes on one line', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    shelf.put({ ...costs, id: 'x-waits', name: 'Waits' }, 'agent')
+    const lines = (await getExtensions(portOn(shelf), {}, 'tool')).text.split('\n')
+    expect(lines[lines.indexOf('Added:') + 1]).toBe('- "Costs" (x-costs): a view added by a person, on. "What each shape costs in a run."')
+    expect(lines[lines.findIndex((line) => line.startsWith('Offered')) + 1]).toBe('- "Waits" (x-waits): a view made by an agent, on. "What each shape costs in a run."')
+  })
+
+  it('says "an" before a kind whose name begins with a vowel: an icon set that is offered, and one that was taken out', async () => {
+    const shelf = new MemoryShelf()
+    shelf.put(blueprintGrammar, 'agent')
+    const port = portOn(shelf)
+    const named = `- "${blueprintGrammar.name}" (${blueprintGrammar.id}): an icon set`
+    expect((await getExtensions(port, {}, 'tool')).text).toContain(`${named} made by an agent, on.`)
+    shelf.remove(blueprintGrammar.id, 'person')
+    expect((await getExtensions(port, {}, 'tool')).text).toContain(`${named} that was offered and not added.`)
+  })
+
+  it('answers one extension as it is kept, and says of a built-in view that it has no description', async () => {
+    const shelf = new MemoryShelf()
+    const kept = shelf.put(costs, 'agent') as Extract<ShelfAnswer, { ok: true }>
+    const port = portOn(shelf)
+    expect(JSON.parse((await getExtensions(port, { id: 'x-costs' }, 'tool')).text) as Extension).toEqual(kept.extension)
+    expect((await getExtensions(port, { id: 'story' }, 'tool')).text).toBe('Story is built in: it is part of the app and has no description to read.')
+  })
+})
+
+describe('a view that was added, as a script names it and a tab reports it', () => {
+  afterEach(() => setKnown([]))
+
+  it('a tab in an added view is reported as itself, and the text names it', () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'person', { accept: true })
+    setKnown(shelf.list())
+    const view = readViewState({ appMode: 'factory', factoryView: 'x-costs' })
+    expect(view.factoryView).toBe('x-costs')
+    expect(describeView(view)).toContain('Interface: AI factory, the view "Costs" (x-costs), which was added to the app')
+  })
+
+  it('anything that is neither one of the five nor an added view\'s id is read as Build', () => {
+    for (const said of ['X-Costs', 'x-', 'costs', 7, null]) expect(readViewState({ appMode: 'factory', factoryView: said }).factoryView, String(said)).toBe('build')
+  })
+
+  it('says why a view may not be opened: offered, switched off, not there', () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'agent')
+    shelf.put({ ...costs, id: 'x-waits', name: 'Waits' }, 'person', { accept: true })
+    setKnown(shelf.list())
+    expect(addedViewRefused('x-waits')).toBeNull()
+    expect(addedViewRefused('x-costs')).toBe('The view "Costs" is offered and not added yet: the person adds it with the button on its card.')
+    expect(addedViewRefused('x-nothing')).toBe('There is no view "x-nothing" in this app. Views: build, story, simulate, observe, bottleneck, movie, phases; added: x-waits ("Waits").')
+    shelf.setState('x-waits', { on: false }, 'person')
+    setKnown(shelf.list())
+    expect(addedViewRefused('x-waits')).toBe('The view "Waits" is switched off: set_extension or "superglass extension on x-waits" switches it on, and so does File, Extensions in the app.')
+    expect(addedViewRefused('x-nothing')).toBe('There is no view "x-nothing" in this app. Views: build, story, simulate, observe, bottleneck, movie, phases.')
+  })
+
+  it('takes for an added view\'s id exactly what the door takes for an extension\'s', () => {
+    const tried = ['x-costs', 'x-a', 'x-1', `x-${'a'.repeat(30)}`, `x-${'a'.repeat(31)}`, 'x-', 'x--a', 'X-costs', 'x-Costs', 'x-co sts', 'costs', 'build', '', ' x-costs', 'x-costs\n', 7, null, undefined]
+    for (const value of tried) expect(isAddedViewId(value), JSON.stringify(value) ?? 'undefined').toBe(isExtensionId(value))
+  })
+
+  it('plays the part its description says, and the load where it says none', () => {
+    const shelf = new MemoryShelf()
+    shelf.put({ ...costs, content: { ...costs.content, plays: 'lead' } }, 'person', { accept: true })
+    setKnown(shelf.list())
+    expect(addedViewPlays('x-costs')).toBe('lead')
+    expect(addedViewPlays('x-nothing')).toBe('load')
+  })
+})
+
+describe('a shape theme the shelf keeps, as an operation names it', () => {
+  afterEach(() => setKnown([]))
+
+  const SET = blueprintGrammar.id
+  const setTheme = (shapeTheme: string) => () => applyOps(createDocument('Test'), [{ op: 'setSettings', shapeTheme }])
+
+  it('says of one that is offered, and of one that is switched off, what a view is told, with "shape theme" for "view"', () => {
+    const shelf = new MemoryShelf()
+    shelf.put(blueprintGrammar, 'agent')
+    setKnown(shelf.list())
+    expect(setTheme(SET)).toThrow('ops[0] (setSettings): The shape theme "Blueprint grammar" is offered and not added yet: the person adds it with the button on its card.')
+    shelf.setState(SET, { accepted: true }, 'person')
+    shelf.setState(SET, { on: false }, 'person')
+    setKnown(shelf.list())
+    expect(setTheme(SET)).toThrow(`ops[0] (setSettings): The shape theme "Blueprint grammar" is switched off: set_extension or "superglass extension on ${SET}" switches it on, and so does File, Extensions in the app.`)
+  })
+
+  it('has nothing to say of one that is added and on', () => {
+    const shelf = new MemoryShelf()
+    shelf.put(blueprintGrammar, 'person', { accept: true })
+    setKnown(shelf.list())
+    expect(keptExtensionRefused(SET, 'icons', 'shape theme')).toBeNull()
+  })
+
+  it('says "is not a shape theme" of an id the shelf keeps as another kind, and of one it does not keep', () => {
+    const shelf = new MemoryShelf()
+    shelf.put(costs, 'agent')
+    setKnown(shelf.list())
+    for (const id of ['x-costs', 'x-nothing']) expect(setTheme(id)).toThrow(`ops[0] (setSettings): "shapeTheme" "${id}" is not a shape theme. Themes: `)
+  })
+})
+
+describe('what an agent is told at every start', () => {
+  it('is one sentence of 420 characters at most that names the three tools and no kind', () => {
+    for (const who of ['person', 'user'] as const) {
+      const sentence = EXTENSION_WORDS.standing(who)
+      expect(sentence.length).toBeLessThanOrEqual(420)
+      expect(sentence.match(/[.!?](\s|$)/g)).toHaveLength(1)
+      for (const tool of ['get_extensions', 'try_extension', 'set_extension']) expect(sentence).toContain(tool)
+      for (const kind of kinds()) expect(sentence.toLowerCase()).not.toMatch(new RegExp(`\\b${kind.id}s?\\b|\\b${kind.name.toLowerCase()}s?\\b`))
+    }
+  })
+
+  it('names the four tools in the order they are registered', () => {
+    expect([...EXTENSION_TOOLS]).toEqual(['get_extensions', 'try_extension', 'set_extension', 'remove_extension'])
+  })
+})

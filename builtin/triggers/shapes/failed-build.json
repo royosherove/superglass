@@ -1,0 +1,12 @@
+{
+  "name": "Failed build",
+  "hint": "A pipeline or a test run fails",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9f99" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "ci broken red",
+  "run": { "makes": "incident" },
+  "order": 560
+}

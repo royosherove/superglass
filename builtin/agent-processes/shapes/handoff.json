@@ -1,0 +1,11 @@
+{
+  "name": "Handoff",
+  "hint": "Passes the work to another agent or to a person",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#ffc2a8" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.2 },
+  "words": "delegate transfer escalate",
+  "order": 210
+}

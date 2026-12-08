@@ -1,0 +1,773 @@
+import { show } from '../api/fields'
+import { DID, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, wayToDiagram, workToFollow } from '../api/view'
+import type { UiFactoryLens, UiFactoryView, UiFollow, UiViewMode, UiViewpoint, ViewState } from '../api/view'
+import { duringAScriptsPick } from '../commands/presentPointer'
+import { runCommand } from '../commands/registry'
+import { isTaken } from '../extend/taking'
+import { workspaceLabel } from '../extend/workspace'
+import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
+import { recordEnd } from '../factory/engine/measures'
+import { baselineReader, factoryGraph, openScenario, pickScenario, runReader, useRun } from '../factory/runStore'
+import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
+import { chipWords, nameNow, workName } from '../factory/words'
+import { flattenToRoot } from '../model/diagrams'
+import { hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
+import { bridge } from '../scene/bridge'
+import { closeDiagram, openDiagramOf } from '../scene/diagramTransition'
+import { stageShowsFrom } from '../scene/poseShows'
+import { programBegins } from './byProgram'
+import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
+import type { HandAnswer } from './hand'
+import { bringLayerBack, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
+import type { ID, NodeItem } from '../model/types'
+import { useDoc } from '../store/docStore'
+import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
+import type { AddedView, AppMode, FactoryLens, FactoryView, ViewMode, ViewPreset } from '../store/uiStore'
+import { goToView } from '../ui/inspector/views'
+
+/**
+ * Things an agent can do to the VIEW of a diagram in an open tab, as opposed to the diagram itself
+ * (docs/ARCHITECTURE.md §4.16): select things, show only some shapes, focus layers, switch between the flat
+ * and the 3D view, frame something, open or close the diagram inside a shape, say something in a toast; and,
+ * in the AI factory interface, go to a view and a scenario, put a part of it, a what-if and a lens on the
+ * stage, present, play it, step it or go to a moment of it, follow a piece of work and pick a shape
+ * (docs/design/ai-factory-spec.md, 12.3).
+ *
+ * The server relays these to the tabs that have the diagram open (an `ui` event on the diagram's event
+ * stream); the MCP server, the CLI and the API send them. They change nothing in the document, are not saved
+ * and are not undone, but for one thing: a shape that is picked on a hidden layer has its layer shown, as when
+ * a person shows it. Ids that do not exist (any more) are ignored: an action never fails.
+ *
+ * The action types themselves live in `src/api/view.ts`, which has no browser in it, so that the server can
+ * check what it relays (and turn labels into ids) with the same definitions.
+ */
+export type { UiAction, ViewState } from '../api/view'
+export { UI_ACTION_TYPES } from '../api/view'
+
+// The pure definitions name the view modes and viewpoints themselves; these lines fail to compile if the
+// app's own names ever drift from them.
+const _modes: UiViewMode extends ViewMode ? (ViewMode extends UiViewMode ? true : never) : never = true
+const _viewpoints: UiViewpoint extends ViewPreset ? (ViewPreset extends UiViewpoint ? true : never) : never = true
+const _factoryViews: UiFactoryView extends FactoryView ? (FactoryView extends UiFactoryView ? true : never) : never = true
+const _lenses: UiFactoryLens extends FactoryLens ? (FactoryLens extends UiFactoryLens ? true : never) : never = true
+void _modes
+void _viewpoints
+void _factoryViews
+void _lenses
+
+/** The plate Observe pins for the row that is picked, by the id that view gives it (`calloutsFor` of its stageLink.ts). */
+const PICKED_ROW_PLATE = 'observe:row'
+
+/**
+ * What is in hand in the two views where a plate on the stage says it, in one line (12.3): the open finding's
+ * sentence in Build, the picked row's in Observe. The plate is found by whose it is (`Callout.owner`, which
+ * the store fills): Build pins one plate, the open finding's, and it is the first of Build's; Observe's first
+ * plate is the picked row's when a row is picked, and the plates of a look or of a finding that is shown are
+ * no pick, so nothing is said for them. Its title and its text; null in the other views and when there is none.
+ */
+function plateWords(): string | null {
+  const { appMode, factoryView } = useUI.getState()
+  if (appMode !== 'factory' || (factoryView !== 'build' && factoryView !== 'observe')) return null
+  const plates = useRun.getState().callouts
+  const plate = factoryView === 'build' ? plates.find((one) => one.owner === 'build') : plates.find((one) => one.owner === 'observe' && one.id === PICKED_ROW_PLATE)
+  if (!plate) return null
+  const title = plate.title?.replace(/\s+/g, ' ').trim() ?? ''
+  // A plate's lines are facts of their own ("20 min, approved", "Lap 2"): in one line each ends as a sentence does.
+  const text = plate.text
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line !== '')
+    .reduce((said, line) => (said === '' ? line : /[.,:;!?…]$/.test(said) ? `${said} ${line}` : `${said}. ${line}`), '')
+  return (title && text ? `${title}: ${text}` : title || text) || null
+}
+
+/**
+ * The run on the stage in one line, as the strip's chip says it (2.5): its headline, and the two rows the chip
+ * has of its own for a run, a tour in the lead's part ("A tour in 8 steps: nothing travels") and a run of the
+ * open inner diagram by itself ("This diagram alone: …"). Never what an edit did, which the chip says in its
+ * place for six seconds; empty while there is no run.
+ */
+function headlineWords(): string {
+  const { run, part, alone } = useRun.getState()
+  if (!run) return ''
+  return chipWords({ run, status: 'ready', graph: factoryGraph(), scenario: openScenario(), part, advice: [], whatIf: null, alone, lastChange: null, now: 0 }).text
+}
+
+/**
+ * What limits how much the load on the stage gets done, in the sentence of the Bottleneck view's card
+ * (ai-factory-toc.md, T8.2), put together as the card puts its first sentence together, by the one function
+ * that a run's answer is said by too (`cardSentence`). With no what-if on the stage: `sayConstraint` of the
+ * bottleneck the runtime holds, with what the runs it has held since the drawing last changed have shown. With
+ * a what-if on the stage: where the bottleneck is now against the run with no what-if (`sayAfter`, with the
+ * trail's row of "No what-if" on the same ground, and the two counts of a line that moved where the stage holds
+ * that record), once the runtime has that run; until then, and where that says nothing, `sayConstraint`'s. With
+ * the what-if of "Send more work until it no longer keeps up" on the stage (its `play`): what the push came to, in Simulate's
+ * sentence. Null in Basic, while no bottleneck is read, while the record on the stage
+ * is not the load's (the sentence is said in that record's numbers), and where nothing is said.
+ */
+function bottleneckWords(): string | null {
+  const { run, constraint, tried, whatIf, comparing } = useRun.getState()
+  if (useUI.getState().appMode !== 'factory' || !run || run.part !== 'load' || !constraint) return null
+  const graph = factoryGraph()
+  const reader = runReader()
+  const scenario = openScenario()
+  const staged = whatIf === null ? null : ((scenario.whatIfs ?? []).find((one) => one.id === whatIf) ?? null)
+  // The row everything is compared with: "No what-if" on the ground the what-if on the stage was run on.
+  const ground = whatIf === null ? undefined : ([...tried].reverse().find((row) => row.whatIf === whatIf) ?? tried.at(-1))?.ground
+  const was = whatIf === null ? undefined : [...tried].reverse().find((row) => row.whatIf === null && (ground === undefined || row.ground === ground))
+  // The pieces of work in line at the end of each run, at the shape work waited at for longest in this one.
+  const longest = run.totals.bottleneck
+  const other = comparing?.what === 'noWhatIf' ? comparing.run : null
+  const otherReader = baselineReader()
+  const lines = was?.constraint && other && longest !== null && reader && otherReader ? { now: inLineAt(run, graph, reader, longest, run.ended), was: inLineAt(other, graph, otherReader, longest, other.ended) } : undefined
+  const said = cardSentence({
+    run,
+    graph,
+    reader,
+    scenario,
+    // A what-if on the stage that the scenario no longer has is said as one with no thing to try of its own.
+    whatIf: whatIf === null ? null : (staged ?? { id: whatIf, name: '', changes: [] }),
+    constraint,
+    was: was ? { constraint: was.constraint, totals: was.summary.totals } : null,
+    ...(lines === undefined ? {} : { lines }),
+    tried: triedRows(scenario, tried),
+  })
+  return said.replace(/\s+/g, ' ').trim() || null
+}
+
+/** What work waits for at the playhead, as the legend's plate says it in one sentence (`stageWaits`); null in Basic and where nothing says so. */
+function waitingWords(): string | null {
+  if (useUI.getState().appMode !== 'factory') return null
+  return stageWaits().says?.replace(/\s+/g, ' ').trim() || null
+}
+
+/** What a tab says of a recorded run on its stage, in place of its headline: that there is one, and nothing of it. */
+const RECORDED_RUN = 'A recorded run'
+
+/** What this tab shows right now, as it is reported to the server (and through it to an agent). */
+export function currentViewState(): ViewState {
+  const ui = useUI.getState()
+  const doc = useDoc.getState().doc
+  const run = useRun.getState()
+  // A recorded run is somebody's real system: nothing of it leaves the machine (the owner's feature "traces").
+  // While one is on the stage the tab says that there is one and no word or number of it.
+  const recorded = run.run?.source === 'recorded'
+  const bottleneck = recorded ? null : bottleneckWords()
+  const waiting = recorded ? null : waitingWords()
+  return {
+    selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
+    shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
+    focusLayers: [...ui.focusLayerIds],
+    activeLayer: ui.activeLayerId || null,
+    openDiagram: doc.openDiagramId ?? null,
+    viewMode: ui.viewMode,
+    appMode: ui.appMode,
+    // A view that was added is reported as itself, by its id: the API's list of views is open to it.
+    factoryView: ui.factoryView,
+    scenario: ui.scenarioId,
+    playing: run.playing,
+    // To the tenth of a second: finer than anyone asks, and coarse enough that a report says the same twice.
+    time: recorded ? 0 : Math.round(run.time * 10) / 10,
+    beat: recorded ? -1 : run.beat,
+    steps: recorded ? 0 : run.beats,
+    run: { status: run.status, headline: recorded ? RECORDED_RUN : headlineWords() },
+    part: run.part,
+    whatIf: run.whatIf === null ? null : (openScenario().whatIfs?.find((one) => one.id === run.whatIf)?.name ?? null),
+    lens: ui.lens[ui.factoryView],
+    presenting: ui.presenting,
+    following: !recorded && run.run && run.followCase !== null ? workName(doc, run.run, run.followCase) : null,
+    picked: recorded ? null : plateWords(),
+    toFix: run.advice.filter((finding) => finding.level !== 'hint').length,
+    ...(bottleneck === null ? {} : { bottleneck }),
+    ...(waiting === null ? {} : { waiting }),
+    ...viewSeen(),
+  }
+}
+
+/** Resolves after this many frames have been drawn (at once where there are no frames, as in a test). */
+function frames(count: number): Promise<void> {
+  if (typeof requestAnimationFrame !== 'function') return Promise.resolve()
+  return new Promise((resolve) => {
+    const next = (left: number): void => {
+      if (left <= 0) resolve()
+      else requestAnimationFrame(() => next(left - 1))
+    }
+    next(count)
+  })
+}
+
+/** How long a wait for the stage to draw lasts at the most, in milliseconds: a tab nobody is looking at draws nothing. */
+const DRAWN_WAIT_MS = 2000
+
+/** Resolves once the stage has drawn this many frames, or after `DRAWN_WAIT_MS` where it draws none: an action never hangs. */
+function drawn(count: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, DRAWN_WAIT_MS)
+    void frames(count).then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+/**
+ * Takes the stage to a diagram of the document that is open: the main one (null) or a sub-diagram by id. Inner
+ * diagrams are closed as far as the way there needs, then the shapes that lead down to it are opened.
+ * True when the stage shows that diagram afterwards (at once when it already does); false when nothing in the
+ * document leads to it.
+ */
+export async function showDiagram(diagram: ID | null): Promise<boolean> {
+  const open = (): ID | null => useDoc.getState().doc.openDiagramId ?? null
+  if (open() === diagram) return true
+  const doc = useDoc.getState().doc
+  const way = wayToDiagram(doc, diagram)
+  if (!way) return false
+  const here = (doc.trail ?? []).map((frame) => frame.viaNodeId)
+  let shared = 0
+  while (shared < here.length && shared < way.length && here[shared] === way[shared]) shared++
+  for (let i = here.length; i > shared; i--) await closeDiagram()
+  for (const shape of way.slice(shared)) {
+    if (!useDoc.getState().doc.nodes[shape]?.explodesTo) return false
+    await openDiagramOf(shape)
+  }
+  return open() === diagram
+}
+
+function ids(value: unknown): ID[] {
+  return Array.isArray(value) ? value.filter((v): v is ID => typeof v === 'string') : []
+}
+
+const VIEW_NAMES: Record<FactoryView, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
+
+/**
+ * What a view that was added is called on its tab. Nothing under src/remote reads the shell, so the app's start
+ * says through this door who knows (src/app/boot.ts: the list of views); until it has, a view is said by its id.
+ */
+let addedViewName = (view: AddedView): string => view
+
+/** Says who names a view that was added, for the toast of 5.6. */
+export function nameAddedViewsBy(namer: (view: AddedView) => string): void {
+  addedViewName = namer
+}
+
+/**
+ * Reads the workspace's shelf and takes in what it holds. Nothing under src/remote reads the app's start, which
+ * reads the shell, so the start says through this door who does (src/app/boot.ts: `readTheWorkspace` of
+ * src/extend/start.ts, the one way a tab reads that shelf); until it has, nothing is read.
+ */
+let readTheShelf: () => Promise<unknown> = () => Promise.resolve()
+
+/** Says who reads the workspace's shelf, for an action that names a view this tab has not taken in. */
+export function readTheShelfBy(reader: () => Promise<unknown>): void {
+  readTheShelf = reader
+}
+
+/**
+ * Whether this tab can open a view that was added. The server let its id through because the view is added and
+ * on, so a tab that has not taken it in (the news of it is still on its way, or the workspace's folder was
+ * changed with no word to the tab) reads the workspace's shelf first. A view that still did not come is not
+ * opened: the shell would give way to Build, and the person would be taken from where they are for nothing.
+ * With no workspace behind the page the list of views judges alone.
+ */
+async function addedViewCame(view: AddedView): Promise<boolean> {
+  if (isTaken(view) || workspaceLabel() === null) return true
+  await readTheShelf()
+  return isTaken(view)
+}
+
+/** What a person has open, as the toast of 5.6 speaks of it: the interface, the view and the scenario in hand. */
+interface Opened {
+  mode: AppMode
+  view: string
+  scenario: ID
+}
+
+function openedNow(): Opened {
+  const ui = useUI.getState()
+  return { mode: ui.appMode, view: ui.factoryView, scenario: openScenario().id }
+}
+
+/**
+ * Says that the scenario in hand or the open view is another than it was (5.6): the one case in which the
+ * scenario in hand changes without the person. Once for what was sent together (one action, or the list of one
+ * request), of what is open after the last of it; and nothing when neither changed or the tab is in Basic,
+ * where neither shows.
+ */
+function sayOpened(before: Opened): void {
+  const ui = useUI.getState()
+  if (ui.appMode !== 'factory') return
+  const scenario = openScenario()
+  if (before.mode === 'factory' && before.view === ui.factoryView && before.scenario === scenario.id) return
+  ui.toast(`The agent opened ${scenario.name.replace(/\s+/g, ' ').trim()} in ${isBuiltInView(ui.factoryView) ? VIEW_NAMES[ui.factoryView] : addedViewName(ui.factoryView)}.`.slice(0, MAX_TOAST))
+}
+
+/** How long an action waits for a run that is being worked out, in milliseconds, before it goes on with as much of it as there is. */
+const RUN_WAIT_MS = 20_000
+
+/** The piece of work a `follow` names in the run on the stage, by the id of the item that entered; null when the run has none such, or there is no run. */
+function workNamed(follow: UiFollow): number | null {
+  const { run } = useRun.getState()
+  const reader = runReader()
+  if (!run || !reader) return null
+  return workToFollow(reader.cases(), follow, recordEnd(run))?.case ?? null
+}
+
+/**
+ * Resolves when the run on the stage can say which piece of work a `follow` names: at once when it is whole,
+ * or when none could be made; while it is being worked out, for the lead and for a number as soon as that
+ * piece of work has entered (the first of an order is known only of the whole run); and after `RUN_WAIT_MS`
+ * whatever there is by then. A run that is old (another part, another what-if, an edit a moment ago) is not
+ * asked: the one that replaces it is.
+ */
+function runCanSay(follow: UiFollow): Promise<void> {
+  const can = (): boolean => {
+    const { status } = useRun.getState()
+    if (status === 'ready' || status === 'none') return true
+    return status === 'working' && (follow === 'lead' || typeof follow === 'number') && workNamed(follow) !== null
+  }
+  if (can()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = (): void => {
+      stop()
+      clearTimeout(timer)
+      resolve()
+    }
+    const stop = useRun.subscribe(() => {
+      if (can()) done()
+    })
+    const timer = setTimeout(done, RUN_WAIT_MS)
+  })
+}
+
+/** The shape of one diagram that a reference names: by its id, else by what is written on it when one shape says that. */
+function shapeNamed(nodes: Record<ID, NodeItem>, reference: string): NodeItem | null {
+  if (Object.hasOwn(nodes, reference)) return nodes[reference]
+  const all = Object.values(nodes)
+  const said = (label: string): string => label.replace(/\s+/g, ' ').trim().toLowerCase()
+  const exact = all.filter((node) => node.label === reference)
+  const found = exact.length > 0 ? exact : all.filter((node) => said(node.label) !== '' && said(node.label) === said(reference))
+  return found.length === 1 ? found[0] : null
+}
+
+/**
+ * Selects a shape and brings it into view (12.3, `pick`): the diagram it is in comes onto the stage, its layer
+ * is shown, a "show only" takes it in (whoever holds the set goes on holding it), it is selected and framed,
+ * and the camera is no longer held on a piece of work that is followed. In Observe the first row at it is then
+ * picked, which is that view's own command: it refuses quietly when no row is there; in the other views what
+ * waits for the shape is lit, where it carries a sign of that (ai-factory-toc.md, T8.2), and the camera frames
+ * that chain with the shape. While the tab is presenting the shape is not left
+ * selected (2.8) and the camera's hold is kept (lead-addenda 31 d): the shape stays framed until the
+ * presenter's next step, which the camera follows again (6.7); beside a piece of work that is followed in time
+ * the hold is down until that step, so that the frame stands (`holdAtNextStep`). By its id, as the server sends it; what is
+ * written on it is accepted too, for whoever sends actions by hand. A shape that is not in the document is
+ * ignored.
+ */
+async function pickShape(reference: string): Promise<void> {
+  // Presenting holds the editor with nothing selected: the shape is this pick's own for as long as the pick lasts.
+  await duringAScriptsPick(() => selectAndFrame(reference))
+}
+
+async function selectAndFrame(reference: string): Promise<void> {
+  const open = useDoc.getState().doc
+  const here = open.openDiagramId ?? null
+  let where: { diagram: ID | null; id: ID } | null = null
+  const onStage = shapeNamed(open.nodes, reference)
+  if (onStage) where = { diagram: here, id: onStage.id }
+  else {
+    const whole = flattenToRoot(open)
+    const others: Array<{ diagram: ID | null; nodes: Record<ID, NodeItem> }> = [{ diagram: null, nodes: whole.nodes }, ...Object.values(whole.diagrams ?? {}).map((sub) => ({ diagram: sub.id as ID | null, nodes: sub.nodes }))]
+    for (const other of others) {
+      const found = other.diagram === here ? null : shapeNamed(other.nodes, reference)
+      if (found) {
+        where = { diagram: other.diagram, id: found.id }
+        break
+      }
+    }
+  }
+  if (!where || !(await showDiagram(where.diagram))) return
+  const docStore = useDoc.getState()
+  const node = docStore.doc.nodes[where.id]
+  if (!node) return
+  const layer = docStore.doc.layers.find((one) => one.id === node.layerId)
+  if (layer && !layer.visible) docStore.updateLayer(layer.id, { visible: true })
+  // And a layer an agent set aside on this page comes back for the shape that is picked on it.
+  bringLayerBack(node.layerId)
+  const ui = useUI.getState()
+  if (ui.shownNodeIds !== null && !ui.shownNodeIds.includes(node.id)) ui.showOnly([...ui.shownNodeIds, node.id], ui.shownBy ?? undefined)
+  ui.select({ nodeIds: [node.id], edgeIds: [] })
+  // A camera that is held on the work that is followed would take the shape out of view again: it is let go,
+  // as when a person moves it (6.7). While the tab is presenting the hold is what keeps each step of the telling
+  // in view, and it is kept (lead-addenda 31 d): it is only put down for this one move. The stage's driver
+  // (`keepInView` in src/factory/stage.ts) has to see it down before the camera moves, or a step that began with
+  // this action is framed over the shape; and it has to be asked for afresh once the camera is on its way, or
+  // the move is taken for a person's and the hold is gone for good. The presenter's next step is then followed.
+  // A hold that waits for the presenter's next step since the pick before (`holdAtNextStep`) is kept as one that is on.
+  const kept = useUI.getState().presenting && (useRun.getState().cameraHeld || endPickHold !== null)
+  endPickHold?.()
+  useRun.getState().holdCamera(false)
+  if (kept) await drawn(2)
+  // What waits for it is lit (ai-factory-toc.md, T8.2), where the shape carries a sign: its card's chain is what
+  // the stage lights first, as when a person points at it. Not in Observe, where the row that was picked lights
+  // its own path; and nothing where no sign is there (no run, the signs off, a shape nothing waits for).
+  const observing = useUI.getState().factoryView === 'observe'
+  const lights = !observing && useUI.getState().appMode === 'factory' && waitCard({ node: node.id }) !== null
+  // Lit before the camera moves: the camera frames the chain that is lit and not the one shape (the lead's ruling
+  // 120 b 1), and the stage says the chain of the card that is wanted (`chainOfCard`).
+  if (lights) lightWaitsFor(node.id)
+  bridge.camera?.fit(framedFor(node.id, lights), { animate: true })
+  if (kept && useUI.getState().presenting) {
+    const { followCase, motion } = useRun.getState()
+    // In a view that moves in time a held camera stays on the piece of work that is followed (`keepWorkInView` in
+    // src/factory/stage.ts) and would take the shape out of view before the fit is over: there the hold is taken
+    // up at the presenter's next step. Not in Observe, where the row that is picked next follows its own work.
+    if (followCase !== null && motion === 'time' && !observing) holdAtNextStep()
+    else {
+      // Afresh, whoever took it up meanwhile: only a hold that is asked for anew goes on from a camera that is moving.
+      useRun.getState().holdCamera(false)
+      useRun.getState().holdCamera(true)
+    }
+  }
+  if (observing) runCommand('observe.pick.selected')
+  // While the tab is presenting nothing stays selected, as when presenting starts (2.8): with a shape selected
+  // the keys that step the telling are the selection's, and Backspace would delete what the agent picked. The
+  // shape is in view, and in Observe its row is picked and says so on the stage.
+  if (useUI.getState().presenting) {
+    useUI.getState().clearSelection()
+    // Letting the selection go ended what the pick had lit: it is lit again, for what is on screen now.
+    if (lights) lightWaitsFor(node.id)
+  }
+}
+
+/**
+ * What the camera frames for a shape that was picked: the shapes of the chain that is lit for it (what waits, the
+ * way and what holds it up, as far as they are on the stage: `chainOfCard`, asked while the shape's card is the
+ * one wanted), the shape itself always among them; the one shape where nothing is lit for it.
+ */
+function framedFor(id: ID, lit: boolean): readonly ID[] {
+  const chain = lit ? chainOfCard() : null
+  if (chain === null) return [id]
+  return chain.nodes.includes(id) ? chain.nodes : [id, ...chain.nodes]
+}
+
+/** Ends the wait for the presenter's next step with nothing done: set while a pick has left the camera's hold down for it. */
+let endPickHold: (() => void) | null = null
+
+/**
+ * Takes the camera's hold up again at the presenter's next step (lead-addenda 31 d: "the presenter's next step is
+ * followed again"), after a pick that was framed while the tab is presenting and a piece of work is followed in
+ * time. A held camera stays on that work there, paused or playing, so a hold taken up at once would take the
+ * picked shape out of view before anybody saw it: it is left down until the playhead moves, the scenario plays or
+ * pauses, the way the run moves changes or another piece of work is taken in hand, and then asked for afresh, so
+ * the camera goes back to the work from where the pick left it. The wait ends with nothing done when the hold is
+ * asked for meanwhile (the presenter's own key), when presenting ends, and at the next pick, which keeps it.
+ */
+function holdAtNextStep(): void {
+  endPickHold?.()
+  const { time, playing, motion, followCase } = useRun.getState()
+  const end = (): void => {
+    endPickHold = null
+    stopRun()
+    stopUi()
+  }
+  const stopRun = useRun.subscribe((now) => {
+    if (now.cameraHeld) return end()
+    if (now.time === time && now.playing === playing && now.motion === motion && now.followCase === followCase) return
+    end()
+    if (useUI.getState().presenting) useRun.getState().holdCamera(true)
+  })
+  const stopUi = useUI.subscribe((now) => {
+    if (!now.presenting) end()
+  })
+  endPickHold = end
+}
+
+/** Takes back what the last pick lit, when it is still lit: set while a pick's light is on. */
+let endPickLight: (() => void) | null = null
+
+/**
+ * Lights what waits for a shape that was picked: says that the card of its wait is wanted (`useUI.waitCard`, which
+ * is what the stage lights a chain for), as the scene says it while a person points at a sign. The scene takes
+ * its own back when its card goes; nobody points here, so this one ends with what the pick left on screen: when
+ * the selection changes, when another view or the other interface opens, when presenting starts or ends, or at
+ * the next pick. Whatever the scene has said meanwhile (a person pointed at another sign) is the scene's and is
+ * left alone.
+ */
+function lightWaitsFor(id: ID): void {
+  endPickLight?.()
+  const { selection, factoryView, appMode, presenting } = useUI.getState()
+  const mine = (): boolean => {
+    const card = useUI.getState().waitCard
+    return card !== null && 'node' in card && card.node === id
+  }
+  const stop = useUI.subscribe((now) => {
+    if (now.selection === selection && now.factoryView === factoryView && now.appMode === appMode && now.presenting === presenting) return
+    endPickLight?.()
+  })
+  endPickLight = () => {
+    endPickLight = null
+    stop()
+    if (mine()) useUI.getState().setWaitCard(null)
+  }
+  useUI.getState().setWaitCard({ node: id })
+}
+
+/**
+ * Applies the actions of one request to this tab, one after another, as they were sent. What they opened is
+ * said once, after the last of them (5.6): a list that goes to a view and then takes a scenario in hand says
+ * one toast, of that scenario in that view, and one that ends where it began says none. For each action, false
+ * when it was not understood.
+ */
+export async function applyUiActions(actions: readonly unknown[]): Promise<boolean[]> {
+  return (await applyAndTell(actions)).map((one) => one.understood)
+}
+
+/** What became of one action on this tab: whether it was understood, and what an agent is told of it (`DID`, or a sentence). */
+export interface Applied {
+  understood: boolean
+  did: string
+}
+
+/** What one action came to, read as words: a branch that has something to say of its own says it. */
+function told(result: boolean | string, waited: boolean): Applied {
+  if (typeof result === 'string') return { understood: true, did: result }
+  if (!result) return { understood: false, did: 'not understood' }
+  return { understood: true, did: waited ? DID.waited : DID.done }
+}
+
+/** What an action that changes no camera leaves of the page's state, for "did it change anything". */
+function stateNow(): string {
+  const ui = useUI.getState()
+  const run = useRun.getState()
+  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase])
+}
+
+/** True for an action that moves the camera or says something: it is done whatever the stores hold afterwards. */
+function alwaysDoes(action: unknown): boolean {
+  if (typeof action !== 'object' || action === null) return false
+  const a = action as Record<string, unknown>
+  if (a.type === 'toast' || a.type === 'playback') return true
+  return a.type === 'view' && ['preset', 'fit', 'layers', 'saved', 'zoom', 'pan'].some((field) => a[field] !== undefined)
+}
+
+/**
+ * True while this page presents for a list with an action that changes the person's view and does not say
+ * `evenPresenting`: the room's screen is the presenter's, and such an action is held back and said.
+ */
+export function heldForTalk(actions: readonly unknown[]): boolean {
+  if (!useUI.getState().presenting) return false
+  return actions.some((action) => typeof action === 'object' && action !== null && (HELD_WHILE_PRESENTING as readonly unknown[]).includes((action as { type?: unknown }).type) && (action as { evenPresenting?: unknown }).evenPresenting !== true)
+}
+
+/**
+ * True while this page presents for a list that names a diagram the stage does not show, unless one of its
+ * actions says `evenPresenting`: the stage keeps the diagram the presenter shows.
+ */
+export function stageHeldForTalk(diagram: ID | null, actions: readonly unknown[]): boolean {
+  if (!useUI.getState().presenting || (useDoc.getState().doc.openDiagramId ?? null) === diagram) return false
+  return !actions.some((action) => typeof action === 'object' && action !== null && (action as { evenPresenting?: unknown }).evenPresenting === true)
+}
+
+/**
+ * Applies the actions of one request and says what became of each. `hand`: what ./hand.ts answered where the
+ * list was first taken up; a caller that did not ask has it asked here. A list that waited for the person's hand
+ * and found it busy still is dropped whole: nothing is changed, and each action says so.
+ */
+export async function applyAndTell(actions: readonly unknown[], hand?: HandAnswer): Promise<Applied[]> {
+  const held = hand ?? (waitsForHand(actions) ? await whenHandFree() : FREE_HAND)
+  if (!held.free) return actions.map(() => ({ understood: true, did: `${DID.busy}. ${handBusySaid(held.was)}` }))
+  // What a program selects is not a person's doing: whoever tells the two apart asks ./byProgram.ts.
+  const done = programBegins()
+  const before = openedNow()
+  const applied: Applied[] = []
+  try {
+    for (const action of actions) {
+      if (heldForTalk([action])) {
+        applied.push({ understood: true, did: HELD_PRESENTING })
+        continue
+      }
+      const was = stateNow()
+      const result = await applyOne(action)
+      applied.push(result === true && !alwaysDoes(action) && stateNow() === was ? { understood: true, did: DID.nothing } : told(result, held.was !== 'free'))
+    }
+  } finally {
+    // Also when an action could not be applied: what the ones before it opened is open.
+    sayOpened(before)
+    done()
+  }
+  return applied
+}
+
+/**
+ * Applies one action to this tab. Tolerant of anything: what arrives here came over the network.
+ * Returns false when the action was not understood.
+ */
+export async function applyUiAction(action: unknown): Promise<boolean> {
+  const [understood] = await applyUiActions([action])
+  return understood
+}
+
+/** What a branch answers that was done but for what it left out: said, where there is any. */
+function doneBut(leftOut: readonly string[]): true | string {
+  return leftOut.length > 0 ? `${DID.done}; left out: ${leftOut.join('; ')}` : true
+}
+
+/** True when it was done, false when it was not understood, and a sentence where the action has something of its own to say. */
+async function applyOne(action: unknown): Promise<boolean | string> {
+  if (typeof action !== 'object' || action === null) return false
+  const a = action as Record<string, unknown>
+  const doc = useDoc.getState().doc
+  const ui = useUI.getState()
+  switch (a.type) {
+    case 'select': {
+      const named = shapesNotAside(doc, ids(a.shapes))
+      ui.select({ nodeIds: named.shapes, edgeIds: ids(a.connectors).filter((id) => doc.edges[id]) })
+      return doneBut(named.leftOut)
+    }
+    case 'showOnly': {
+      ui.showOnly(ids(a.shapes).filter((id) => doc.nodes[id]))
+      return true
+    }
+    case 'showAll':
+      ui.showOnly(null)
+      // Everything: a layer set aside on this page comes back too.
+      setLayersAside([])
+      return true
+    case 'focusLayers': {
+      // With `hide` alone the focus is left as it is.
+      if (a.hide === undefined || a.layers !== undefined) ui.setFocusLayers(ids(a.layers).filter((id) => doc.layers.some((l) => l.id === id)))
+      if (a.hide !== undefined) setLayersAside(ids(a.hide))
+      return true
+    }
+    case 'view': {
+      // The whole action is judged before any of it is taken: one that is dropped changes nothing, also not the 2D or the 3D view.
+      // What was sent as "saved" is said as every text that was sent (`show`); a view that is there, by its own id.
+      const saved = a.saved
+      if (saved !== undefined && typeof saved !== 'string') return `dropped: "saved" is ${show(saved)}, not the id of a saved view`
+      const view = doc.views.find((one) => one.id === saved)
+      if (saved !== undefined && !view) return `dropped: the saved view ${show(saved)} is not there`
+      // A view that would empty the person's stage is not gone to: the camera stays, and the answer says why.
+      if (view && !stageShowsFrom(view.pose)) return `dropped: the saved view ${saved} would show nothing of this diagram`
+      if ((a.mode === '2d' || a.mode === '3d') && a.mode !== ui.viewMode) {
+        ui.setViewMode(a.mode)
+        // The camera of the other view takes over within a frame or two; a viewpoint or a frame asked for in
+        // the same action is meant for that one.
+        if (['preset', 'fit', 'layers', 'zoom', 'pan'].some((field) => a[field] !== undefined)) await frames(3)
+      }
+      // A saved view, as the person's own press on it goes there: in the view it was saved in, and landed before a zoom or a step.
+      if (view) await goToView(view)
+      // A zoom to a percent is measured from where the framing ends: the framing before it is not animated.
+      const toPercent = typeof a.zoom === 'number'
+      const animate = !toPercent
+      if (a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso') bridge.camera?.setView(a.preset, { animate })
+      let leftOut: string[] = []
+      if (a.fit === 'all' || a.fit === 'selection') bridge.camera?.fit(a.fit, { animate })
+      else if (Array.isArray(a.fit) || Array.isArray(a.layers)) {
+        const area = shapesOfArea(doc, ids(a.fit), ids(a.layers))
+        leftOut = area.leftOut
+        if (area.shapes.length > 0) bridge.camera?.fit(area.shapes, { animate, least: a.keepZoom === true })
+      }
+      if (toPercent && (a.preset !== undefined || a.fit !== undefined || a.layers !== undefined)) await frames(3)
+      if (a.zoom === 'in' || a.zoom === 'out' || typeof a.zoom === 'number') zoomView(a.zoom)
+      const pan = PAN_WAYS.find((way) => way === a.pan)
+      if (pan) panView(pan)
+      return doneBut(leftOut)
+    }
+    case 'openDiagram': {
+      if (typeof a.shape === 'string' && doc.nodes[a.shape]?.explodesTo) await openDiagramOf(a.shape)
+      return true
+    }
+    case 'closeDiagram':
+      await closeDiagram()
+      return true
+    case 'toast': {
+      if (typeof a.message === 'string' && a.message.trim()) {
+        const tone = a.tone === 'success' || a.tone === 'error' ? a.tone : 'info'
+        ui.toast(a.message.slice(0, MAX_TOAST), tone)
+      }
+      return true
+    }
+    case 'factory': {
+      if (a.mode === 'factory' || a.mode === 'basic') ui.setAppMode(a.mode)
+      // One of the five, or a view that was added: the server let its id through only while it is added and on.
+      const view = FACTORY_VIEWS.find((id) => id === a.view) ?? (isAddedView(a.view) ? a.view : undefined)
+      if (view && (!isAddedView(view) || (await addedViewCame(view)))) useUI.getState().setFactoryView(view)
+      if (typeof a.scenario === 'string') {
+        // By id, as the server sends it; a name is accepted too, for whoever sends actions by hand.
+        const all = scenariosOf(doc)
+        const wanted = a.scenario.trim().toLowerCase()
+        const id = scenarioIdFromOutside(a.scenario)
+        const found = all.find((s) => s.id === id) ?? all.find((s) => s.name.trim().toLowerCase() === wanted)
+        if (found) pickScenario(found.id)
+      }
+      // After the view and the scenario: a view that opens and a scenario that is taken in hand say what plays
+      // (2.3), and what the action asks for is asked last. A load the scenario in hand does not have is not put on.
+      if (a.part === 'lead' || (a.part === 'load' && hasLoad(openScenario()))) useRun.getState().setPart(a.part)
+      if (a.whatIf === null) useRun.getState().setWhatIf(null)
+      else if (typeof a.whatIf === 'string') {
+        // By id, by name, or by a name the app gave it before. One the scenario in hand does not have leaves the stage as it is.
+        const whatIfs = openScenario().whatIfs ?? []
+        const called = (name: string) => whatIfs.find((one) => one.name.trim().toLowerCase() === name.trim().toLowerCase())
+        const found = whatIfs.find((one) => one.id === a.whatIf) ?? called(a.whatIf) ?? called(nameNow(a.whatIf))
+        if (found) useRun.getState().setWhatIf(found.id)
+      }
+      // `overlay` is the lens by the name it had before (12.3): an action written against the tools as built still reads.
+      const lens = FACTORY_LENSES.find((id) => id === (a.lens ?? a.overlay))
+      if (lens) useUI.getState().setLens(lens)
+      // Presenting has one way in and one way out (2.8), the command: it is run only to change what is so.
+      if (typeof a.present === 'boolean' && a.present !== useUI.getState().presenting) runCommand('factory.present')
+      return true
+    }
+    case 'playback': {
+      // Playback belongs to the AI factory interface: in Basic there is no run to play.
+      if (useUI.getState().appMode !== 'factory') return true
+      const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
+      // `'first'` is the lead by the name it had before (12.3).
+      const follow = readFollow(a.follow)
+      if (follow !== undefined) {
+        // The piece of work is found in the run: one that is not there yet is made first, and waited for.
+        useRun.getState().ensure()
+        await runCanSay(follow)
+        const found = workNamed(follow)
+        // With the camera, unless a shape is picked as well: then that shape is what is framed. While the tab
+        // is presenting the camera stays held whatever is picked (lead-addenda 31 d).
+        if (found !== null) useRun.getState().follow(found, { camera: pick === null || useUI.getState().presenting })
+        // A tour has no lead: nothing is followed then.
+        else if (follow === 'lead') useRun.getState().follow(null)
+      }
+      const run = useRun.getState()
+      const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
+      const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
+      // A step or a moment that comes with the verb is where it starts from: "play from step 3", "pause at 10 min".
+      // A step past the last one is the last one: what the tab reports says where the playhead is.
+      if (beat !== null) run.seekBeat(beat)
+      else if (time !== null) run.seek(time)
+      let understood = true
+      switch (a.do) {
+        case 'play':
+          useRun.getState().play()
+          break
+        case 'pause':
+          useRun.getState().pause()
+          break
+        case 'restart':
+          useRun.getState().restart()
+          break
+        case 'step':
+          useRun.getState().stepForward()
+          break
+        case 'back':
+          useRun.getState().stepBack()
+          break
+        case 'seek':
+          break
+        default:
+          understood = false
+      }
+      // Last, so that the row Observe picks for the shape is what stays in hand.
+      if (pick !== null) await pickShape(pick)
+      return understood
+    }
+    default:
+      return false
+  }
+}

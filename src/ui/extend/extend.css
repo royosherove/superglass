@@ -1,0 +1,236 @@
+/* File, Extensions, and the card that asks. Built of the kit's parts and the design tokens. */
+
+.xt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-height: 0;
+}
+
+.xt__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.xt__title {
+  margin: 0 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* A row, as most are: the name, a sentence, the buttons. */
+.xt__row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  column-gap: var(--sp-3);
+  align-items: center;
+  min-height: var(--control-h);
+  padding: var(--sp-1) 0;
+  font-size: var(--text-md);
+}
+
+.xt__row + .xt__row {
+  border-top: 1px solid var(--line);
+}
+
+.xt__row--built {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* What was added: the name, who made it and when, its switch and its three buttons on one line; what it is
+   under them, with the row's whole width (three buttons leave a sentence no column of its own). */
+.xt__row--added {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  row-gap: var(--sp-1);
+}
+
+.xt__row--added .xt__about {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+/* "Put back" and "Newer" with nothing that way stay where the pointer and the keyboard find them, because
+   their tooltip is where the reason is said: greyed, not out of reach. */
+.xt__acts .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.xt__acts .k-btn[aria-disabled='true']:hover,
+.xt__acts .k-btn[aria-disabled='true']:active {
+  background: none;
+}
+
+.xt__name {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What is built in: each name a thing of its own (a name may hold a comma), with a dot after every one but the
+   last. The gaps round the dot are two pixels, not a space's three: with a space each side the eight shape
+   themes are one pixel too wide for the line they stood on with commas. */
+.xt__names {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  list-style: none;
+}
+
+.xt__names li:not(:last-child)::after {
+  margin: 0 2px;
+  content: '·';
+}
+
+.xt__about {
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.xt__note {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.xt__acts {
+  display: inline-flex;
+  gap: var(--sp-1);
+  justify-content: flex-end;
+}
+
+.xt__faults {
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.xt__faults-head {
+  margin: 0 0 var(--sp-1);
+  font-weight: 600;
+  /* It says a file's name: one long word breaks where the line ends, and the dialog stays where it stands. */
+  overflow-wrap: anywhere;
+}
+
+.xt__faults ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+}
+
+.xt__last {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* In the dialog's foot: the ways in at the left, Close at the right. */
+.xt__gap {
+  flex: 1;
+}
+
+/* The corner of the stage where the card that asks stands, under the top bar: the word on what an agent did
+   first, the card under it. */
+.xt-corner {
+  position: fixed;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  align-items: flex-end;
+  width: 340px;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  pointer-events: none;
+}
+
+.xt-corner > * {
+  pointer-events: auto;
+}
+
+/* "Updated by an agent: Costs." with its way back. */
+.xt-notice {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.xt-notice__words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The card that asks. It never takes the keyboard. */
+.xt-card {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: var(--sp-1);
+  width: 100%;
+  padding: var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.xt-card__head {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: space-between;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.xt-card__count {
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.xt-card__name {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.xt-card__about,
+.xt-card__says {
+  margin: 0;
+}
+
+.xt-card__says {
+  color: var(--text-muted);
+}
+
+.xt-card__foot {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  margin-top: var(--sp-2);
+}
+
+.xt-card__gap {
+  flex: 1;
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 96" data-height="14">
+  <path d="M8 95L13 81L53 81L58 95Z" fill="#5d6778" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <polygon points="53.61,48.98 77.61,21.98 66.39,12.02 42.39,39.02" fill="#6f5bd6" stroke="#40357c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="1"/>
+  <polygon points="66.5,19.4 80.5,51.4 91.5,46.6 77.5,14.6" fill="#6f5bd6" stroke="#40357c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="2"/>
+  <path d="M75 55L97 55L97 77L91.5 77L91.5 63L80.5 63L80.5 77L75 77Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <circle cx="33" cy="58" r="25" fill="#6f5bd6" stroke="#40357c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="4"/>
+  <circle cx="72" cy="17" r="10.5" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <circle cx="86" cy="49" r="7" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <circle cx="72" cy="17" r="3.5" fill="#b4bac6" data-role="accent" data-raise="5"/>
+  <circle cx="86" cy="49" r="2.5" fill="#b4bac6" data-role="accent" data-raise="5"/>
+  <path d="M41.25 48.38L46.75 48.38M44 45.63L44 51.13M45.35 58.67A12.38 12.38 0 1 1 32.33 45.64C32.89 45.61 33.18 46.28 32.88 46.75A8.25 8.25 0 0 0 44.25 58.12C44.72 57.82 45.38 58.11 45.35 58.67" fill="none" stroke="#f5f7fb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

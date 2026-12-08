@@ -1,0 +1,541 @@
+// @vitest-environment jsdom
+import { act, createElement } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp } from '../../commands/defs/testkit'
+import { commandHint } from '../../commands/meta'
+import { formatChord, getCommand, isFunctionKey, onCommandRan, registerCommands, runCommand } from '../../commands/registry'
+import { openScenario, useRun } from '../../factory'
+import { factoryDoc } from '../../factory/engine/testkit'
+import { takeRunOff } from '../../factory/runStore'
+import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_STOPPED, SHAPE, SHAPE_SAYS, SHAPES, TEXT, TOOL_LINE_STOPPED, TOOLS, WHAT_IT_DOES } from '../../factory/words/leanLines'
+import { kindName } from '../../model/shapeWords'
+import { useDoc } from '../../store/docStore'
+import { chooseShell, startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { Boundary } from '../Boundary'
+import { useShell } from '../factory/shell'
+import { asWhereNoFolderCame, folderHasCome, openShapes, toolLineFailed, toolLineStands, useToolLineStands } from '../chrome/leanStands'
+import { PART_TITLE } from '../inspector/partNames'
+import { HOVER_DELAY } from '../kit/Tooltip'
+import { partShown } from '../modes/parts'
+import { SelectionToolbar } from '../SelectionToolbar'
+import { FOLDED_TOOLS } from '../stageRoom/FoldedTools'
+import { ToolLine } from './ToolLine'
+import { startToolLineFault } from './toolLineFault'
+
+/*
+ * The tool line of the simple UI (UI-v2), in a page without layout: its three tools, which of them is lit, the
+ * list and the door behind the first (./ShapeList.test.tsx holds the list itself), “Play”, which stands apart
+ * from the three in Build alone, the scenario's picker, which stands before “Play” once it was asked for, the
+ * words of what is pressed at the line's right end, and what becomes of a tool line, or of those words, that
+ * throw. The interface's store, the app's commands, the boundary and the veto are
+ * the real ones. Where the app mounts it is ./toolLineMount.test.ts's; where the line stands in
+ * the window, and its height, are the browser cases' (e2e/lean-build.spec.ts).
+ */
+
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+/** Whether the words of what is pressed work: a row turns it off to see them throw. */
+const pressedWords = vi.hoisted(() => ({ work: true }))
+// The words of what is pressed as they are, but that they throw where a row says so.
+vi.mock('./PressedTools', async (original) => {
+  const { PressedTools } = await original<typeof import('./PressedTools')>()
+  return {
+    PressedTools: () => {
+      if (!pressedWords.work) throw new Error('The words of what is pressed were made to fail')
+      return createElement(PressedTools)
+    },
+  }
+})
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const LIST = 'help.palette'
+/** The commands of the line's two tools, the Select tool that a lit button runs, and Escape's. */
+const CONNECT_TOOL = 'tool.connect'
+const TEXT_IN_HAND = 'insert.text'
+const SELECT_TOOL = 'tool.select'
+const CANCEL = 'tool.cancel'
+/** The command of the key P, which “Play” runs. */
+const PLAY_OR_PAUSE = 'run.toggle'
+let page: { host: HTMLDivElement; root: Root }
+const line = () => page.host.querySelector<HTMLElement>('[data-testid="lean-tools"]')
+/** The line's three tools: its own buttons but “Play”, which stands apart from them in Build and has rows of its own below, as the scenario's picker has. */
+const buttons = () => [...(line()?.querySelectorAll<HTMLButtonElement>('button.lean-tools__button:not(.lean-tools__play)') ?? [])]
+const play = () => line()?.querySelector<HTMLButtonElement>('button.lean-tools__play') ?? null
+const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+const said = () => useUI.getState().toasts.map(({ message }) => message)
+/** The three buttons by their words, and of each whether it is lit and the command a press runs. */
+const words = () => buttons().map((button) => button.querySelector('.k-btn__label')?.textContent)
+const lit = () => buttons().map((button) => button.getAttribute('aria-pressed') === 'true')
+const runs = () => buttons().map((button) => button.getAttribute('data-command'))
+const inHand = () => [useUI.getState().tool, useUI.getState().placing]
+
+/** What a control says at a rest of the pointer. */
+function atRest(on: Element): string {
+  const pointer = (kind: string) => {
+    const event = new MouseEvent(kind, { bubbles: true })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    act(() => void on.dispatchEvent(event))
+  }
+  pointer('pointerover')
+  act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+  const tip = document.querySelector('[role="tooltip"]')
+  const told = [tip?.firstElementChild?.textContent ?? '', tip?.querySelector('kbd')?.textContent].filter((part) => part !== undefined).join(' | ')
+  pointer('pointerout')
+  act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+  return told
+}
+/** The list of shapes, while it is open: the kit's panel under the list's name. */
+const shapeList = () => document.querySelector(`[role="dialog"][aria-label="${SHAPES}"]`)
+
+/** What the button of a command says at a rest of the pointer: the command's own title, its second line and its key, as the registry has them. */
+const tipOf = (id: string): string => `${getCommand(id)!.title}. ${commandHint(id)}. | ${formatChord(getCommand(id)!.keys![0])}`
+
+/** The status bar's cell as the app lays it (src/App.tsx): the tool line in a boundary of its own that is handed the veto, only while it stands, above the foot line. */
+function Cell({ Line }: { Line: () => React.ReactNode }) {
+  const stands = useToolLineStands()
+  return (
+    <footer>
+      {stands && (
+        <Boundary name="Tool line" onCatch={toolLineFailed}>
+          <Line />
+        </Boundary>
+      )}
+      <p>the foot line</p>
+    </footer>
+  )
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  resetApp()
+  registerAllCommands()
+  useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null, toasts: [] })
+  startShell('lean')
+  folderHasCome()
+  page = placeInPage()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+  takeOutOfPage(page)
+  startShell(null)
+  asWhereNoFolderCame()
+  useUI.setState({ dialog: null, toasts: [] })
+})
+
+describe('the tool line of the simple UI', () => {
+  it('holds three tools, “Shape…”, “Connect” and “Text”, in a group that a screen reader names: each the kit’s framed button with no key printed on it; at a rest of the pointer “Shape…” says what a press does; none is lit, and each tool is over its own command', () => {
+    act(() => page.root.render(<ToolLine />))
+    expect([line()?.getAttribute('role'), line()?.getAttribute('aria-label'), words()]).toEqual(['group', TOOLS, [SHAPE, CONNECT, TEXT]])
+    const [shape, connect, text] = buttons()
+    for (const button of [shape, connect, text]) expect(button.className).toMatch(/\bk-btn\b.*\bk-btn--default\b/)
+    expect([shape.querySelector('kbd'), shape.disabled, shape.title]).toEqual([null, false, SHAPE_SAYS])
+    expect([connect.querySelector('kbd'), text.querySelector('kbd'), connect.disabled, text.disabled]).toEqual([null, null, false, false])
+    expect([lit(), runs()]).toEqual([[false, false, false], [null, CONNECT_TOOL, TEXT_IN_HAND]])
+  })
+
+  it('lights “Connect” while the Connect tool is in the hand, by whatever road it came there, and a press on the lit button puts the tool down: unlit it runs the Connect tool’s command, lit the Select tool’s; Escape puts it down too', () => {
+    act(() => page.root.render(<ToolLine />))
+    press(buttons()[1])
+    expect([inHand(), lit(), runs()]).toEqual([['connect', null], [false, true, false], [null, SELECT_TOOL, TEXT_IN_HAND]])
+    press(buttons()[1])
+    expect([inHand(), lit(), runs()]).toEqual([['select', null], [false, false, false], [null, CONNECT_TOOL, TEXT_IN_HAND]])
+    act(() => void runCommand(CONNECT_TOOL))
+    expect(lit()).toEqual([false, true, false])
+    act(() => void runCommand(CANCEL))
+    expect([inHand(), lit()]).toEqual([['select', null], [false, false, false]])
+  })
+
+  it('lights “Text” by its command’s own answer, while a text is in the hand, and a press on the lit button puts it down: “Shape…” is not lit for a text', () => {
+    act(() => page.root.render(<ToolLine />))
+    press(buttons()[2])
+    expect([inHand(), lit(), runs()]).toEqual([['place', { kind: 'text' }], [false, false, true], [null, CONNECT_TOOL, SELECT_TOOL]])
+    expect(getCommand(TEXT_IN_HAND)!.checked!()).toBe(true)
+    press(buttons()[2])
+    expect([inHand(), lit(), runs()]).toEqual([['select', null], [false, false, false], [null, CONNECT_TOOL, TEXT_IN_HAND]])
+  })
+
+  it('lights “Shape…” while a kind that is no text is in the hand, by whatever road it came there: a basic shape by its command, a concept, a picture; a text in the hand or the Connect tool lights its own button and not “Shape…”', () => {
+    act(() => page.root.render(<ToolLine />))
+    act(() => void runCommand('insert.roundedBox'))
+    expect([inHand(), lit()]).toEqual([['place', { kind: 'roundedBox' }], [true, false, false]])
+    act(() => useUI.getState().startPlacing({ concept: 'agent' }))
+    expect(lit()).toEqual([true, false, false])
+    act(() => useUI.getState().startPlacing({ kind: 'image', imageSrc: 'data:image/png;base64,AA==' }))
+    expect(lit()).toEqual([true, false, false])
+    act(() => void runCommand(TEXT_IN_HAND))
+    expect(lit()).toEqual([false, false, true])
+    act(() => void runCommand(CONNECT_TOOL))
+    expect(lit()).toEqual([false, true, false])
+    act(() => void runCommand(SELECT_TOOL))
+    expect(lit()).toEqual([false, false, false])
+  })
+
+  it('says at a rest of the pointer on a tool its command’s own title, its second line and its key, as the registry has them: C for “Connect” and T for “Text”; lit, the Select tool’s with V, which is what a press then runs; none is a function key', () => {
+    act(() => page.root.render(<ToolLine />))
+    expect([atRest(buttons()[1]), atRest(buttons()[2])]).toEqual([tipOf(CONNECT_TOOL), tipOf(TEXT_IN_HAND)])
+    expect([tipOf(CONNECT_TOOL).split(' | ')[1], tipOf(TEXT_IN_HAND).split(' | ')[1], tipOf(SELECT_TOOL).split(' | ')[1]]).toEqual(['C', 'T', 'V'])
+    press(buttons()[1])
+    expect(atRest(buttons()[1])).toBe(tipOf(SELECT_TOOL))
+    press(buttons()[2])
+    expect([atRest(buttons()[1]), atRest(buttons()[2])]).toEqual([tipOf(CONNECT_TOOL), tipOf(SELECT_TOOL)])
+    for (const id of [CONNECT_TOOL, TEXT_IN_HAND, SELECT_TOOL]) expect(getCommand(id)!.keys!.some(isFunctionKey), id).toBe(false)
+  })
+
+  it('holds the same three tools on a plain diagram, in Build and in the distraction-free build; with the interface hidden no line stands in the cell, and shown again the three are back', () => {
+    const cell = () => [...page.host.querySelectorAll('footer > *')].map((part) => part.getAttribute('data-testid') ?? part.textContent)
+    const places: [string, Partial<ReturnType<typeof useUI.getState>>][] = [
+      ['a plain diagram', { appMode: 'basic' }],
+      ['Build', { appMode: 'factory', factoryView: 'build' }],
+      ['the distraction-free build', { buildOnly: true }],
+    ]
+    act(() => page.root.render(<Cell Line={ToolLine} />))
+    for (const [name, state] of places) {
+      act(() => useUI.setState(state))
+      expect([cell(), words()], name).toEqual([['lean-tools', 'the foot line'], [SHAPE, CONNECT, TEXT]])
+    }
+    act(() => useUI.setState({ buildOnly: false, showUI: false }))
+    expect([cell(), words()]).toEqual([['the foot line'], []])
+    act(() => useUI.setState({ showUI: true }))
+    expect([cell(), words()]).toEqual([['lean-tools', 'the foot line'], [SHAPE, CONNECT, TEXT]])
+  })
+
+  it('opens the list of shapes at a press, and not the list of commands: that list’s command does not run, and the list of shapes stands open over the line', () => {
+    const ran: string[] = []
+    act(() => registerCommands([{ ...getCommand(LIST)!, run: () => void ran.push(LIST) }]))
+    act(() => page.root.render(<ToolLine />))
+    expect(shapeList()).toBeNull()
+    press(buttons()[0])
+    expect([ran, shapeList() !== null, buttons().length]).toEqual([[], true, 3])
+  })
+
+  it('lays the door of the list of shapes for as long as it is in the page: a card outside the folder opens through it what the button opens, and where the line is not in the page the door answers no', () => {
+    expect(openShapes()).toBe(false)
+    act(() => page.root.render(<ToolLine />))
+    let opened = false
+    act(() => void (opened = openShapes()))
+    expect([opened, shapeList() !== null]).toEqual([true, true])
+    act(() => page.root.render(null))
+    expect([openShapes(), shapeList()]).toEqual([false, null])
+  })
+
+  it('takes a tool line that throws out with its boundary in the same turn: nothing of the line and nothing of a boundary’s fallback stands in the cell, the foot line stands on, and one sentence says so, once; the switch to the classic UI and back brings the line again', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    startToolLineFault()
+    const works = { now: true }
+    const Line = () => {
+      if (!works.now) throw new Error('The tool line was made to fail')
+      return <ToolLine />
+    }
+    const cell = () => [...page.host.querySelectorAll('footer > *')].map((part) => part.getAttribute('data-testid') ?? part.textContent)
+    act(() => page.root.render(<Cell Line={Line} />))
+    expect([cell(), toolLineStands(), said()]).toEqual([['lean-tools', 'the foot line'], true, []])
+    works.now = false
+    act(() => page.root.render(<Cell Line={Line} />))
+    expect([cell(), toolLineStands(), said()]).toEqual([['the foot line'], false, [TOOL_LINE_STOPPED]])
+    expect(page.host.querySelector('.boundary-error')).toBeNull()
+    // Drawn again, it stays out and says nothing more.
+    works.now = true
+    act(() => page.root.render(<Cell Line={Line} />))
+    expect([cell(), said()]).toEqual([['the foot line'], [TOOL_LINE_STOPPED]])
+    act(() => chooseShell('full'))
+    act(() => chooseShell('lean'))
+    expect([cell(), toolLineStands(), said()]).toEqual([['lean-tools', 'the foot line'], true, [TOOL_LINE_STOPPED]])
+  })
+})
+
+describe('the scenario’s picker on the tool line of the simple UI', () => {
+  const CHOOSE = 'scenario.pick'
+  const picker = () => line()?.querySelector<HTMLElement>('[data-testid="scenario-picker"]') ?? null
+  /** What the line holds, in its order: each tool and “Play” by its word, the picker by its name. */
+  const holds = () => [...(line()?.children ?? [])].flatMap((part) => (part.classList.contains('lean-tools__scenario') ? ['the picker'] : [...(part.matches('button') ? [part] : part.querySelectorAll('button.lean-tools__button'))].map((button) => button.textContent)))
+
+  // The kit's list scrolls to its ticked row as it opens, which a page without layout cannot do.
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => {}
+  })
+
+  // Build is left and come back to after each row: no later row finds the picker asked for.
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    act(() => {
+      useShell.setState({ renamingScenario: null })
+      useUI.setState({ factoryView: 'observe' })
+    })
+    act(() => useUI.setState({ factoryView: 'build' }))
+  })
+
+  it('is not on the line until it is asked for; asked for in Build, by the command that chooses a scenario, the classic UI’s own picker stands directly before “Play”, and stays while Build stays; when Build is left it is gone, and back in Build it is not there until it is asked for again', () => {
+    act(() => page.root.render(<ToolLine />))
+    expect([picker(), holds()]).toEqual([null, [SHAPE, CONNECT, TEXT, PLAY]])
+    act(() => void runCommand(CHOOSE))
+    expect(holds()).toEqual([SHAPE, CONNECT, TEXT, 'the picker', PLAY])
+    expect([picker()!.querySelector('.factory-picker__word')?.textContent, picker()!.querySelector('button')?.textContent]).toEqual(['Scenario', openScenario().name])
+    act(() => void runCommand(CONNECT_TOOL))
+    expect(holds()).toEqual([SHAPE, CONNECT, TEXT, 'the picker', PLAY])
+    act(() => useUI.setState({ factoryView: 'story' }))
+    expect([picker(), holds()]).toEqual([null, [SHAPE, CONNECT, TEXT]])
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect([picker(), holds()]).toEqual([null, [SHAPE, CONNECT, TEXT, PLAY]])
+  })
+
+  it('opens its list as it comes, after the turn, where the command that chooses a scenario asked for it; a line that is taken out of the page and drawn again while the picker stands, as at a hidden interface shown again, opens no list', () => {
+    act(() => page.root.render(<ToolLine />))
+    act(() => void runCommand(CHOOSE))
+    const list = () => picker()!.querySelector('button')!.getAttribute('aria-expanded')
+    expect(list()).toBe('false')
+    act(() => void vi.advanceTimersByTime(1))
+    expect(list()).toBe('true')
+    act(() => page.root.render(null))
+    act(() => page.root.render(<ToolLine />))
+    act(() => void vi.advanceTimersByTime(1))
+    expect([holds(), list()]).toEqual([[SHAPE, CONNECT, TEXT, 'the picker', PLAY], 'false'])
+  })
+
+  it('comes with the name’s field in its place where “Rename the scenario” asked for it, on a scenario of the drawing’s own, and opens no list', () => {
+    act(() => page.root.render(<ToolLine />))
+    act(() => void runCommand('scenario.new'))
+    act(() => void runCommand('scenario.rename'))
+    act(() => void vi.advanceTimersByTime(1))
+    expect([holds(), picker()!.querySelector('input') !== null, picker()!.querySelector('button[aria-expanded="true"]')]).toEqual([[SHAPE, CONNECT, TEXT, 'the picker', PLAY], true, null])
+  })
+
+  it('is not asked for of the tool line in another place, whose place line keeps the picker, nor on a plain diagram (a guard)', () => {
+    act(() => page.root.render(<ToolLine />))
+    act(() => useUI.setState({ factoryView: 'observe' }))
+    act(() => void runCommand(CHOOSE))
+    expect([picker(), holds()]).toEqual([null, [SHAPE, CONNECT, TEXT]])
+  })
+})
+
+describe('“Play” on the tool line of the simple UI', () => {
+  /** A drawing of the engine's test kit on the stage: its shapes take part in a run, and its connectors are hand-offs. */
+  const drawn = (shapes: readonly string[], connectors: readonly (readonly [string, string])[] = []) =>
+    act(() => useDoc.getState().setDocument(factoryDoc(shapes.map((id) => ({ id })), connectors.map(([from, to]) => ({ id: `${from}-${to}`, from, to })))))
+  const CONNECTED = [['a', 'b'], [['a', 'b']]] as const
+  /** A lone shape that stands first in reading order, where work then starts, and two connected ones. */
+  const LONE_FIRST = [['alone', 'a', 'b'], [['a', 'b']]] as const
+  const run = () => useRun.getState()
+  const grey = () => play()?.getAttribute('aria-disabled') === 'true'
+  const isLit = () => play()?.getAttribute('aria-pressed') === 'true'
+  /** Every word of the line, in its order. */
+  const allWords = () => [...(line()?.querySelectorAll('.k-btn__label') ?? [])].map((word) => word.textContent)
+  let ran: string[]
+  let off: () => void
+
+  beforeEach(() => {
+    ran = []
+    off = onCommandRan((id) => void ran.push(id))
+  })
+
+  afterEach(() => {
+    off()
+    act(() => {
+      run().pause()
+      takeRunOff()
+    })
+  })
+
+  it('stands in Build alone, the line’s fourth, after the three tools: one word on it, its command’s own title as its name, no key printed on it; no other place and no plain diagram has it', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...CONNECTED)
+    expect(allWords()).toEqual([SHAPE, CONNECT, TEXT, PLAY])
+    expect([play()!.getAttribute('aria-label'), play()!.getAttribute('data-command'), play()!.querySelector('kbd'), play()!.className]).toEqual([getCommand(PLAY_OR_PAUSE)!.title, PLAY_OR_PAUSE, null, expect.stringMatching(/\bk-btn--default\b.*\blean-tools__button\b/)])
+    for (const elsewhere of [{ factoryView: 'observe' }, { factoryView: 'story' }, { appMode: 'basic', factoryView: 'build' }] as const) {
+      act(() => useUI.setState(elsewhere))
+      expect([play(), allWords()], JSON.stringify(elsewhere)).toEqual([null, [SHAPE, CONNECT, TEXT]])
+    }
+    act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
+    expect(allWords()).toEqual([SHAPE, CONNECT, TEXT, PLAY])
+  })
+
+  it('is grey on an empty drawing, with one shape and with two that nothing connects: by `aria-disabled`, not disabled for the browser; its tip ends in why; a press says that one sentence, once however often it is pressed, runs no command and makes no run', () => {
+    act(() => page.root.render(<ToolLine />))
+    const drawings: [string, string[]][] = [['an empty drawing', []], ['one shape', ['a']], ['two that nothing connects', ['a', 'b']]]
+    for (const [name, shapes] of drawings) {
+      drawn(shapes)
+      expect([grey(), play()!.disabled, isLit(), atRest(play()!)], name).toEqual([true, false, false, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${NOTHING_TO_PLAY} | `)])
+      press(play()!)
+      press(play()!)
+      expect([said(), ran, run().run, run().playing], name).toEqual([[NOTHING_TO_PLAY], [], null, false])
+      act(() => useUI.setState({ toasts: [] }))
+    }
+  })
+
+  it('is grey where the work would start at a shape that leads nowhere, a lone shape before two connected ones: its tip ends in the sentence that names that shape; a press says that sentence, once however often it is pressed, runs no command and makes no run; once a hand-off leaves the lone shape it is live', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...LONE_FIRST)
+    const why = nothingToPlayFrom('“alone”')
+    expect([grey(), play()!.disabled, isLit(), atRest(play()!)]).toEqual([true, false, false, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${why} | `)])
+    press(play()!)
+    press(play()!)
+    expect([said(), ran, run().run, run().playing]).toEqual([[why], [], null, false])
+    drawn(LONE_FIRST[0], [...LONE_FIRST[1], ['alone', 'a']])
+    expect(grey()).toBe(false)
+  })
+
+  it('names that shape by the word of its kind where its name shows nothing: no name, blanks alone, a mark that nobody sees; a name of two lines is said on one, between quotation marks', () => {
+    act(() => page.root.render(<ToolLine />))
+    const tipWith = (label: string) => {
+      act(() => useDoc.getState().setDocument(factoryDoc([{ id: 'alone', label }, { id: 'a' }, { id: 'b' }], [{ id: 'a-b', from: 'a', to: 'b' }])))
+      return atRest(play()!)
+    }
+    const says = (shape: string) => tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${nothingToPlayFrom(shape)} | `)
+    for (const label of ['', '   ', '\u200b', '\u200e \n']) expect(tipWith(label), JSON.stringify(label)).toBe(says(kindName(useDoc.getState().doc.nodes.alone)))
+    expect(tipWith('Order\nservice')).toBe(says('“Order service”'))
+  })
+
+  it('hears the scenario in hand as well as the drawing: on that drawing it is live once a scenario whose work starts at a connected shape is taken in hand, and grey again with the scenario that was in hand before', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...LONE_FIRST)
+    const before = openScenario().id
+    let fromA = ''
+    act(() => void (fromA = useDoc.getState().addScenario({ name: 'From a', starts: [{ at: { node: 'a' }, when: 0 }] })))
+    const greyWith = (inHand: string) => {
+      act(() => useUI.getState().setScenario(inHand))
+      return grey()
+    }
+    expect([greyWith(fromA), greyWith(before), greyWith(fromA)]).toEqual([false, true, false])
+  })
+
+  it('with two connected shapes is live and says its command’s title, its second line and the key P; a press plays, by the command of that key, and the button is lit under the same word; a second press pauses, and it stands unlit and live', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...CONNECTED)
+    expect([grey(), isLit(), atRest(play()!), tipOf(PLAY_OR_PAUSE).split(' | ')[1]]).toEqual([false, false, tipOf(PLAY_OR_PAUSE), 'P'])
+    press(play()!)
+    expect([run().playing, run().run !== null, isLit(), grey(), allWords()[3], ran, said()]).toEqual([true, true, true, false, PLAY, [PLAY_OR_PAUSE], []])
+    press(play()!)
+    expect([run().playing, isLit(), grey(), allWords()[3], ran]).toEqual([false, false, false, PLAY, [PLAY_OR_PAUSE, PLAY_OR_PAUSE]])
+  })
+
+  it('stands in for the run bar at rest: while it is in the page and no run is on the stage the bar’s part is away; with a run on the stage the bar’s part is there; in another place, where the line holds no “Play”, and once the line has left the page, it is there too', () => {
+    const bar = () => partShown('playbackBar')
+    expect(bar()).toBe(true)
+    act(() => page.root.render(<ToolLine />))
+    drawn(...CONNECTED)
+    expect(bar()).toBe(false)
+    press(play()!)
+    expect([run().run !== null, bar()]).toEqual([true, true])
+    act(() => takeRunOff())
+    expect(bar()).toBe(false)
+    act(() => useUI.setState({ factoryView: 'observe' }))
+    expect([play(), bar()]).toEqual([null, true])
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect(bar()).toBe(false)
+    act(() => page.root.render(null))
+    expect(bar()).toBe(true)
+  })
+
+  it('pauses a run that plays where nothing can be played: played by its key on one shape, the button is lit and live, and a press pauses it; paused, it is grey again', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(['a'])
+    act(() => void runCommand(PLAY_OR_PAUSE))
+    expect([run().playing, isLit(), grey()]).toEqual([true, true, false])
+    press(play()!)
+    expect([run().playing, isLit(), grey(), said()]).toEqual([false, false, true, []])
+  })
+})
+
+describe('the words of what is pressed on the tool line of the simple UI', () => {
+  const RENAME = 'edit.text'
+  const DELETE = 'edit.delete'
+  const holder = () => line()?.querySelector<HTMLElement>('[data-testid="lean-pressed"]') ?? null
+  const held = () => [...(holder()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+  /** The word that is the button of a command. */
+  const wordOf = (command: string) => held().find((word) => word.getAttribute('data-command') === command)!
+  const bar = () => page.host.querySelector('[data-testid="selection-toolbar"]')
+  const titleOf = (id: string): string => getCommand(id)!.title
+  /** What the button of a command says at a rest: its title, its second line where it has one, and its first key, whose caps stand one after the other. */
+  const tip = (id: string): string => `${titleOf(id)}.${commandHint(id) ? ` ${commandHint(id)}.` : ''} | ${formatChord(getCommand(id)!.keys![0]).replaceAll('+', '')}`
+  /** One shape of the drawing pressed, as a press on it selects it. */
+  const pressOne = (): string => {
+    const [id] = Object.keys(useDoc.getState().doc.nodes)
+    act(() => useUI.getState().select({ nodeIds: [id], edgeIds: [] }))
+    return id
+  }
+  let ran: string[]
+  let off: () => void
+
+  beforeEach(() => {
+    ran = []
+    off = onCommandRan((id) => void ran.push(id))
+  })
+
+  afterEach(() => {
+    off()
+    pressedWords.work = true
+  })
+
+  it('the words stand in a holder of their own after Play, and none wears the class of the line’s tools: with a shape pressed the line’s three and Play are read as with nothing pressed (a guard)', () => {
+    act(() => page.root.render(<ToolLine />))
+    const lineReads = () => [words(), lit(), runs(), play()?.textContent, play()?.getAttribute('aria-pressed')]
+    const withNothingPressed = lineReads()
+    expect([holder(), words(), play()?.textContent]).toEqual([null, [SHAPE, CONNECT, TEXT], PLAY])
+    pressOne()
+    expect([line()!.lastElementChild === holder(), holder()!.previousElementSibling === play()]).toEqual([true, true])
+    expect([holder()!.tagName, holder()!.className, holder()!.getAttribute('role'), holder()!.getAttribute('aria-label')]).toEqual(['DIV', 'lean-pressed', 'group', FOLDED_TOOLS])
+    // The example's first shape has rows of a run: the word that opens them stands before the word that opens its colours, and that before “Delete”.
+    expect(held().map((word) => word.textContent)).toEqual([titleOf(RENAME), WHAT_IT_DOES, PART_TITLE.colours, titleOf(DELETE), MORE])
+    expect(held().map((word) => [word.classList.contains('lean-pressed__button'), word.classList.contains('lean-tools__button')])).toEqual([[true, false], [true, false], [true, false], [true, false], [true, false]])
+    expect(lineReads()).toEqual(withNothingPressed)
+    // Where a run is read the line has no “Play”, and the holder follows the three with “More” alone.
+    act(() => useUI.setState({ factoryView: 'observe' }))
+    expect([held().map((word) => word.textContent), words(), line()!.lastElementChild === holder()]).toEqual([[MORE], [SHAPE, CONNECT, TEXT], true])
+  })
+
+  it('Rename and Delete are the buttons of their commands: each says its command’s title on it and, at a rest, the title, the second line and the key; a press runs the command and leaves the keyboard on the drawing', () => {
+    act(() => page.root.render(<ToolLine />))
+    const id = pressOne()
+    const [rename, remove] = [RENAME, DELETE].map(wordOf)
+    expect([rename, remove].map((word) => [word.querySelector('.k-btn__label')?.textContent, word.getAttribute('data-command'), word.querySelector('kbd'), word.disabled])).toEqual([[titleOf(RENAME), RENAME, null, false], [titleOf(DELETE), DELETE, null, false]])
+    for (const word of [rename, remove]) expect(word.className).toMatch(/\bk-btn\b.*\bk-btn--default\b/)
+    expect([atRest(rename), atRest(remove)]).toEqual([tip(RENAME), tip(DELETE)])
+    for (const command of [RENAME, DELETE]) expect(isFunctionKey(getCommand(command)!.keys![0]), command).toBe(false)
+    // A press of the pointer takes the keyboard nowhere: the press itself is kept from moving it.
+    for (const word of [rename, remove]) {
+      const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      act(() => void word.dispatchEvent(down))
+      expect(down.defaultPrevented, word.textContent ?? '').toBe(true)
+    }
+    press(rename)
+    expect([ran, useUI.getState().editing]).toEqual([[RENAME], { type: 'node', id }])
+    // The words stand through the typed name, and “Delete” then deletes the shape whose name is open.
+    press(wordOf(DELETE))
+    expect([ran, useDoc.getState().doc.nodes[id], holder()]).toEqual([[RENAME, DELETE], undefined, null])
+  })
+
+  it('a group of words that throws is taken out with its boundary in the same turn: the line’s four stand on, the bar is back over the shape, and one sentence says so, once; the switch to the classic UI and back brings the words again', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    startToolLineFault()
+    const draw = () =>
+      act(() =>
+        page.root.render(
+          <>
+            <SelectionToolbar />
+            <ToolLine />
+          </>,
+        ),
+      )
+    const four = () => [...words(), play()?.textContent]
+    draw()
+    pressOne()
+    expect([holder() !== null, bar(), four(), said()]).toEqual([true, null, [SHAPE, CONNECT, TEXT, PLAY], []])
+    pressedWords.work = false
+    draw()
+    expect([holder(), bar() !== null, four(), said()]).toEqual([null, true, [SHAPE, CONNECT, TEXT, PLAY], [PRESSED_WORDS_STOPPED]])
+    expect(page.host.querySelector('.boundary-error')).toBeNull()
+    // Drawn again, they stay out, the bar stays, and nothing more is said.
+    pressedWords.work = true
+    draw()
+    expect([holder(), bar() !== null, said()]).toEqual([null, true, [PRESSED_WORDS_STOPPED]])
+    act(() => chooseShell('full'))
+    act(() => chooseShell('lean'))
+    expect([holder() !== null, bar(), four(), said()]).toEqual([true, null, [SHAPE, CONNECT, TEXT, PLAY], [PRESSED_WORDS_STOPPED]])
+  })
+})

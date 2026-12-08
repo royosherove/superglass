@@ -1,0 +1,11 @@
+{
+  "name": "Human step",
+  "label": "Person does",
+  "hint": "Work done by a person",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff6b63" },
+  "words": "manual people task",
+  "run": { "by": "person", "workers": 1, "hours": "office", "takes": 600, "varies": 1 },
+  "order": 1960
+}

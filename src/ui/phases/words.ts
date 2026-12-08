@@ -1,0 +1,434 @@
+import { phaseBrings, thingsSaid } from '../../api/roadmapText'
+import { lettersOf } from '../../model/letters'
+import type { PhaseNews, PhaseNewsList, PhaseRemoval } from '../../model/phases'
+
+/**
+ * Every sentence of the phases' bar, its commands and its messages: one place for each, so that the bar, the
+ * list of commands and a message never say one thing in two ways. The two words on the screen are the model
+ * brief's: "Comes in with" and "Gone from" ("it stays" where a thing is gone from no phase).
+ */
+
+export const BAR_NAME = 'Phases'
+export const COMES_IN_WITH = 'Comes in with'
+export const GONE_FROM = 'Gone from'
+export const IT_STAYS = 'it stays'
+export const SEVERAL = 'several'
+
+/** The accessible names of the picker of phases and of the bar's menu (the menu's is also the word on its button). */
+export const PICKER_NAME = 'Phase'
+export const MENU_NAME = 'Change phases'
+
+export function nameOfPhase(name: string): string {
+  return `Name of the phase “${name}”`
+}
+
+export const ALL_AT_ONCE_TIP =
+  'The drawing as the file has it. Once anything is gone from a phase, that is the factory of no single phase: the old way and the new way are both drawn.'
+
+/** The names the first press gives the two phases it makes. */
+export const FIRST_NAMES = ['Today', 'Next'] as const
+
+export const TITLES = {
+  start: 'Add phases to this drawing',
+  /** `phase.start`'s title on a drawing that has phases: “Phases” is the view's name alone (src/commands/oldTitles.ts keeps the old title findable). */
+  open: 'Choose a phase with the arrow keys',
+  next: 'Next phase',
+  back: 'Previous phase',
+  everything: 'Show all phases at once',
+  add: 'Add a phase',
+  comesIn: 'Selected shapes come in with a phase…',
+  leaves: 'Selected shapes are gone from a phase…',
+  always: 'Selected shapes are there in every phase',
+  rename: 'Rename this phase',
+  earlier: 'Move this phase earlier',
+  later: 'Move this phase later',
+  remove: 'Remove this phase…',
+} as const
+
+export const HINTS = {
+  start: 'Makes “Today” and “Next”; a window shows the drawing as of each',
+  open: 'Puts the keyboard on the phases’ window or its chip; from a view that shows every phase it opens Phases first',
+  next: 'Shows the drawing as of the phase after. The arrow keys go on from there',
+  back: 'Shows the drawing as of the phase before. The arrow keys go on from there',
+  everything: 'Shows every shape of every phase, as the file has it',
+  add: 'Adds a phase after the last one and asks for its name',
+  comesIn: 'They are not drawn before the phase you choose',
+  leaves: 'They are not drawn from the phase you choose on',
+  always: 'From the first phase on, and gone from none',
+  rename: 'Types a new name for the phase in hand',
+  earlier: 'Moves the phase in hand one place towards the first',
+  later: 'Moves the phase in hand one place towards the last',
+  remove: 'Asks first and says where its shapes go. Nothing is deleted',
+} as const
+
+export const KEYWORDS = 'phase phases slider roadmap as-is as is to-be to be today timeline before after target future current'
+
+/** Under a phase that "Gone from" cannot take, greyed in the field's list: why. */
+export const NOT_GONE_FROM = 'What is selected comes in with this phase or a later one'
+
+/**
+ * The window's two commands, `phase.windowHide` and `phase.window`, each with why it cannot run where the other
+ * can. The window's x is named by the first title, the chip's button by the second. Each has its own verbs
+ * among its keywords and they share the nouns alone: a person who types "show" is never
+ * led to the command that hides, nor the other way round. The list reads a hint too, so the hint of the one that
+ * hides names the chip without a verb of showing.
+ *
+ * And the two of a window that moves, `phase.windowMove` and `phase.windowHome`, with verbs of their own (none of
+ * showing or hiding). The first says what a press does (the keyboard goes to the window's grip and the arrows
+ * move it); it is longer than "Put the window back as it opens", which the word "window" led to before it. No key
+ * of a move is a function key: a Mac reaches each.
+ * The second says "Return", not "Put … back": "put in" and "back as before" lead to other commands in the list.
+ */
+const WINDOW_NOUNS = 'window bar'
+/** The grip's name in the window's head: what a pull at the head does (the kit says how after it). */
+export const MOVE_WINDOW = 'Move the phases’ window'
+export const WINDOW = {
+  hide: { title: 'Hide the phases’ window', hint: 'Leaves a small chip at the top left of the drawing', cannot: 'The phases’ window is not in sight: show it first', keywords: `hide close put away x ${WINDOW_NOUNS}` },
+  show: { title: 'Show the phases’ window', hint: 'Shows it again; from another view it opens Phases first', cannot: 'The phases’ window is in sight already', keywords: `show open bring back chip ${WINDOW_NOUNS}` },
+  move: { title: `${MOVE_WINDOW} with the arrow keys`, hint: 'Or drag the window by its top', keywords: `move drag carry grip arrows ${WINDOW_NOUNS}` },
+  home: { title: 'Return the phases’ window to its place', hint: 'At the top of the drawing, where it first stood', cannot: 'The phases’ window is in its place already', keywords: `home reset first top place ${WINDOW_NOUNS}` },
+} as const
+/** The words IN SIGHT on the chip's button: a verb, so a person who never saw the x pressed knows what a press does. */
+export const SHOW_PHASES = 'Show phases'
+
+/** Why a command cannot run now, each an instruction. */
+export const NO_PHASES = 'This drawing has no phases yet'
+export const NO_PHASE_IN_HAND = 'Choose a phase first'
+export const NOTHING_SELECTED = 'Select shapes or connectors first'
+/** The view of phases as a sentence names it: by its tab. */
+const THE_TAB = 'the tab “Phases”'
+export const OPEN_PHASES_FIRST = `Open ${THE_TAB} first`
+export const AT_THE_FIRST = 'This is the first phase'
+export const AT_THE_LAST = 'This is the last phase'
+
+/**
+ * What "Next phase" (1) and "Previous phase" (-1) say where there is none, the phase in hand by its name: at the
+ * last phase also what makes the next one, by that command's own title.
+ */
+export function atTheEnd(name: string, by: 1 | -1): string {
+  return by === 1 ? `“${name}” is the last phase. “${TITLES.add}” makes the next one.` : `“${name}” is the first phase.`
+}
+
+/** The room of a name on the bar, and in a message that holds two names: sixteen letters as a person sees them. */
+export const NAME_ROOM = 16
+/** The room of a name in a message of the page that says one name: forty letters. */
+export const NAME_ROOM_ALONE = 40
+/**
+ * The longest letter that a name is said with, in UTF-16 units: an emoji of four people with their skin tones
+ * takes nineteen. A longer one is a letter with a column of marks laid on it, which would be drawn over the page.
+ */
+const LETTER_MOST = 32
+
+/**
+ * A name where a line has room for `room` letters: the name as it is where it has no more, else its first
+ * letters and the app's one ellipsis in that room (the whole name stands in a tooltip where there is one). The
+ * letters are those a person sees (`lettersOf`): an emoji of several parts, a flag of two letters and a letter
+ * with an accent laid on it stay whole or go whole. A letter longer than `LETTER_MOST` ends the name before it.
+ */
+export function shortName(name: string, room = NAME_ROOM): string {
+  // A letter is a unit at the least: a name of no more units than the room has no more letters, and the segmenter is not asked.
+  if (name.length <= room) return name
+  const kept: string[] = []
+  for (const letter of lettersOf(name)) {
+    if (kept.length === room || letter.length > LETTER_MOST) return `${kept.slice(0, room - 1).join('').trimEnd()}…`
+    kept.push(letter)
+  }
+  return name
+}
+
+/** A phase's place among the phases, counted from 1: "2 of 6". */
+export function placeOf(at: number, count: number): string {
+  return `${at + 1} of ${count}`
+}
+
+/** The picker where the names do not fit: "Pilot, 2 of 6". */
+export function placeLine(name: string | undefined, at: number, count: number): string {
+  return name === undefined ? `All ${count} phases` : `${shortName(name)}, ${placeOf(at, count)}`
+}
+
+export function everythingOf(name: string): string {
+  return `Showing everything of “${name}”.`
+}
+
+function nothingThere(name: string): string {
+  return `Nothing is there yet in “${name}”`
+}
+
+/** Why "Show everything" has nothing to bring back while a phase holds the stage alone: an empty stage is nothing, not everything. */
+export function allOfPhaseShows(name: string, emptyStage: boolean): string {
+  return emptyStage ? nothingThere(name) : `Everything of “${name}” is showing`
+}
+
+function listCount(list: PhaseNewsList): number {
+  return list.shapes.length + list.connectors.length
+}
+
+/**
+ * What the phase in hand brings, in words: "Pilot: 4 new, 1 taken away, 2 changed"; the first phase, where the
+ * drawing starts, says what it holds. The words after the name are the roadmap's and the design document's too:
+ * ONE reader, `phaseBrings` of src/api/roadmapText.ts. A phase with nothing of the open diagram on the stage
+ * says so.
+ */
+export function newsLine(name: string, news: PhaseNews, first: boolean, emptyStage: boolean): string {
+  return emptyStage ? `${nothingThere(name)}.` : `${name}: ${phaseBrings(news, first)}`
+}
+
+export const ALL_AT_ONCE_LINE = 'Every phase is drawn and checked together. Press a phase to see it.'
+
+/** What the line while presenting says on the slide after the last phase, by the name its seat registered (./barParts.ts: "Roadmap"). */
+export function afterLastPhase(slide: string): string {
+  return `${slide}, after the last phase.`
+}
+
+/** The first card, under the bar, after the first press: it names the phase in hand, the second until a person takes another. */
+export function firstCard(first: string, inHand: string): string {
+  return `Everything drawn so far is in “${first}”. What you draw now comes in with “${inHand}”. Select shapes and choose “${COMES_IN_WITH}” to move them.`
+}
+/** The first card where what is drawn is there from the first: the first phase is in hand (a drawing that had no shape at the first press) or none is. */
+export function firstCardFromTheFirst(first: string, second: string): string {
+  return `What you draw now is in “${first}”. When today’s factory is drawn, press “${second}”: what you draw then comes in with “${second}”.`
+}
+export const GOT_IT = 'Got it'
+
+/** The one bridge from the marks to the phases, by a person's press: the marks themselves do not change. */
+export function plannedOffer(count: number, second: string): string {
+  return `${count} ${count === 1 ? 'shape is' : 'shapes are'} marked planned: have ${count === 1 ? 'it' : 'them'} come in with “${second}”`
+}
+
+/**
+ * What a run is of, on a drawing that is the factory of no single phase: said by the status line in every view of
+ * AI factory while a run is on the stage (./statusVoice.ts), never over the drawing.
+ */
+export const RUN_OF_ALL = 'This run is of all phases at once.'
+
+/**
+ * Said in the status line when shapes are drawn where the stage shows every phase: which phase they are of, where
+ * that is set, and where a person draws into a later phase.
+ */
+export function fromTheFirstSays(count: number): string {
+  const ofTheFirst = count === 1 ? `This shape is there from the first phase. Its options say “${COMES_IN_WITH}”.` : `These shapes are there from the first phase. Their options say “${COMES_IN_WITH}”.`
+  return `${ofTheFirst} To draw into a later phase, open ${THE_TAB}.`
+}
+
+/**
+ * Said in the status line after shapes that were there in an earlier phase are moved while a later phase is in
+ * hand: the one shape's name (none: it is counted), or how many. A move is not the phase's.
+ */
+export function movedInEveryPhaseSays(name: string | undefined, shapes: number): string {
+  return `${shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, 0)} moved in every phase: a shape has one place.`
+}
+
+/**
+ * Said in the status line after things that were there in an earlier phase get another name, size, look or pair
+ * of ends while a later phase is in hand: the one thing's name (none: it is counted), or how many. It names what
+ * a shape has one of, and what a connector has where connectors alone changed. Such a change is not the phase's.
+ */
+export function changedInEveryPhaseSays(name: string | undefined, shapes: number, connectors: number): string {
+  const things = shapes + connectors === 1 && name ? `“${name}”` : thingsSaid(shapes, connectors)
+  return `${things} changed in every phase: ${shapes > 0 ? 'a shape has one name, size and look' : 'a connector has one name, look and pair of ends'}.`
+}
+
+/* ------------------------------------------------------------- giving a phase */
+
+export interface MarksSaid {
+  shapes: number
+  connectors: number
+  /** The phase chosen, by name; null: the first phase ("comes in") or none ("gone from"). */
+  phase: string | null
+  /** The phase to press to see them, when they left the stage. */
+  press?: string
+}
+
+function verb(said: MarksSaid, one: string, many: string): string {
+  return said.shapes + said.connectors === 1 ? one : many
+}
+
+export function nowComeInWith(said: MarksSaid, first: string): string {
+  const things = thingsSaid(said.shapes, said.connectors)
+  const where = said.phase === null ? `${things} ${verb(said, 'is', 'are')} now there from “${first}” on.` : `${things} now ${verb(said, 'comes', 'come')} in with “${said.phase}”.`
+  return said.press ? `${where} Press ${said.press} to see ${verb(said, 'it', 'them')}.` : where
+}
+
+export function nowGoneFrom(said: MarksSaid): string {
+  const things = thingsSaid(said.shapes, said.connectors)
+  const where = said.phase === null ? `${things} now ${verb(said, 'stays', 'stay')}: gone from no phase.` : `${things} ${verb(said, 'is', 'are')} now gone from “${said.phase}”.`
+  return said.press ? `${where} Press ${said.press} to see ${verb(said, 'it', 'them')}.` : where
+}
+
+export function nowAlways(said: MarksSaid): string {
+  return `${thingsSaid(said.shapes, said.connectors)} ${verb(said, 'is', 'are')} now there in every phase.`
+}
+
+export const AS_IT_WAS = 'Nothing changed: that is how it was already.'
+
+/** After a choice that part of a selection could not take (the model refuses it for them): what was left, and where it is now. */
+export function leftAsItWas(shapes: number, connectors: number): string {
+  const one = shapes + connectors === 1
+  return `${thingsSaid(shapes, connectors)} ${one ? 'is' : 'are'} left as ${one ? 'it was' : 'they were'} and ${one ? 'is' : 'are'} selected now: “${GONE_FROM}” takes a later phase than “${COMES_IN_WITH}”.`
+}
+
+/* ------------------------------------------------- Delete with a later phase in hand */
+
+/** What Delete left in the phases before: the one shape's name (none: it is counted), and how many shapes and connectors. */
+export interface StayedBefore {
+  name?: string
+  shapes: number
+  connectors: number
+}
+
+/**
+ * What Delete says of the things it leaves in the phases before, while a later phase is in hand: "“Ticket” is
+ * gone from “Scale”. It stays in earlier phases." · "2 shapes and 1 connector are gone from “Scale”. They stay
+ * in earlier phases."
+ */
+export function staysBeforeSays({ name, shapes, connectors }: StayedBefore, phase: string): string {
+  const one = shapes + connectors === 1
+  const things = one && shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, connectors)
+  return `${things} ${one ? 'is' : 'are'} gone from “${phase}”. ${one ? 'It stays' : 'They stay'} in earlier phases.`
+}
+
+/**
+ * Where Delete took a thing from, said after what went, when every phase is drawn and the thing was in more than
+ * one: "Deleted Ticket and 1 connector from every phase."
+ */
+export const FROM_EVERY_PHASE = 'from every phase'
+
+/** The way back after that sentence, where nothing was deleted beside: "⌘Z puts it back." `undoKey`: Undo's key as the page prints it; where it prints none the command is named. */
+export function undoPutsBack({ shapes, connectors }: StayedBefore, undoKey: string | undefined): string {
+  return `${undoKey ?? 'Undo'} puts ${shapes + connectors === 1 ? 'it' : 'them'} back.`
+}
+
+/* --------------------------------------------------------------- a pick moves the phase */
+
+/** A row of a list for a thing that is not there as of the phase on the stage: where it is. A pick of it moves the phase there. */
+export function comesInWith(phase: string): string {
+  return `${COMES_IN_WITH} “${phase}”`
+}
+
+export function goneFrom(phase: string): string {
+  return `${GONE_FROM} “${phase}”`
+}
+
+export function showingWhereComes(phase: string, thing: string): string {
+  return `Showing “${phase}”, where ${thing} comes in.`
+}
+
+export function showingWhereStill(phase: string, thing: string): string {
+  return `Showing “${phase}”, the last phase with ${thing}.`
+}
+
+/* ------------------------------------------------------------------- the list */
+
+export function nextName(taken: readonly string[]): string {
+  const names = new Set(taken.map((name) => name.trim().toLowerCase()))
+  let n = taken.length + 1
+  while (names.has(`phase ${n}`)) n += 1
+  return `Phase ${n}`
+}
+
+function counted(n: number): string {
+  return n === 1 ? '1 shape or connector' : `${n} shapes and connectors`
+}
+
+/** Things as a sentence counts them; `one`: a single thing. */
+interface Things {
+  things: string
+  one: boolean
+}
+
+/** Things said shapes apart from connectors where the model's news lists them, else by the plan's one count. */
+function listed(list: PhaseNewsList, planned: number): Things {
+  const n = listCount(list)
+  return n > 0 ? { things: thingsSaid(list.shapes.length, list.connectors.length), one: n === 1 } : { things: counted(planned), one: planned === 1 }
+}
+
+/** What the removed phase took away goes with its changes: it is gone from the phase that takes them. */
+function goneFromHeir(name: string, { things, one }: Things, heir: string): string {
+  return `${things} ${one ? 'is' : 'are'} gone from “${name}”. ${one ? 'It' : 'They'} will be gone from “${heir}”.`
+}
+
+/** A list without the things a removal deletes. */
+function notDeleted(list: PhaseNewsList, deleted: PhaseNewsList): PhaseNewsList {
+  const stays = (gone: PhaseNewsList['shapes']) => (thing: PhaseNewsList['shapes'][number]) => !gone.some((other) => other.id === thing.id && other.diagram === thing.diagram)
+  return { shapes: list.shapes.filter(stays(deleted.shapes)), connectors: list.connectors.filter(stays(deleted.connectors)) }
+}
+
+/** How many things a sentence still names one by one. */
+const NAMED_AT_MOST = 3
+
+/**
+ * What a way of removing a phase deletes, said before the press: counted, and by name where they are few. "1
+ * connector is in no other phase and will be deleted: “Build to Review”." Nothing where the way deletes nothing.
+ */
+export function willBeDeleted(deleted: PhaseNewsList): string | undefined {
+  const count = listCount(deleted)
+  if (count === 0) return undefined
+  const names = count > NAMED_AT_MOST ? '' : `: ${[...deleted.shapes, ...deleted.connectors].map((thing) => `“${thing.name}”`).join(', ')}`
+  return `${thingsSaid(deleted.shapes.length, deleted.connectors.length)} ${count === 1 ? 'is' : 'are'} in no other phase and will be deleted${names}.`
+}
+
+/** What is gone from no phase any more: gone from the removed LAST phase, or only in the removed one (it would be in no phase). */
+function noLongerGone(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined): string {
+  if (after === undefined) return `${listed(news.leaves, plan.noLongerLeave).things} gone from “${name}” will be gone from no phase.`
+  return `${counted(plan.noLongerLeave)} that ${plan.noLongerLeave === 1 ? 'was' : 'were'} only in “${name}” will be there ${before === undefined ? 'in every phase' : `from “${after}” on`}.`
+}
+
+/**
+ * The question before a phase is removed, for one way of merging its changes. WHETHER a sentence is said is the model's plan (`planRemovePhase`, counts
+ * of the things that name the phase); HOW MANY it says is the model's news of the phase, shapes apart from
+ * connectors, which is the count the bar says beside it ("Pilot: 6 new"): a connector that comes in with its end
+ * is among them. What the way deletes is said apart, and is counted in no other sentence. `after` is the phase
+ * after the removed one, `before` the one before it.
+ */
+export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined): string[] {
+  const says: string[] = []
+  const heir = plan.comeSooner > 0 ? before : after
+  const coming = plan.comeLater + plan.comeSooner
+  if (coming > 0 && heir) {
+    const holds = listed(news.comes, coming)
+    const moves = listed(notDeleted(news.comes, plan.deleted), coming)
+    says.push(`“${name}” holds ${holds.things}. ${moves.things === holds.things ? (holds.one ? 'It' : 'They') : `${moves.things} of them`} will come in with “${heir}”.`)
+  }
+  if (plan.leaveLater > 0 && after) says.push(goneFromHeir(name, listed(news.leaves, plan.leaveLater), after))
+  if (plan.leaveSooner > 0 && before) says.push(goneFromHeir(name, listed(notDeleted(news.leaves, plan.deleted), plan.leaveSooner), before))
+  if (plan.noLongerLeave > 0) says.push(noLongerGone(name, plan, news, after, before))
+  const deleted = willBeDeleted(plan.deleted)
+  if (deleted) says.push(deleted)
+  if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number' : 'numbers'} of “${name}” will be lost.`)
+  if (says.length === 0) says.push(`Nothing comes in with “${name}” and nothing is gone from it.`)
+  return says
+}
+
+export function removeTitle(name: string): string {
+  return `Remove the phase “${name}”?`
+}
+const NOTHING_DELETED = 'No shape and no connector is deleted.'
+/** The question's last line. `undoKey` is the key of Undo as the app says it, in brackets, or nothing; `deletes`: a way of the question deletes something. */
+export function undoBringsBack(undoKey: string, deletes: boolean): string {
+  return deletes ? `Undo${undoKey} brings the phase back, and everything that was deleted with it.` : `${NOTHING_DELETED} Undo${undoKey} brings the phase back.`
+}
+export const REMOVE_IT = 'Remove the phase'
+export const KEEP_IT = 'Keep it'
+
+/** A way of the question, on its button and over its counts: the phase that takes the removed phase's changes. */
+export function mergeInto(phase: string): string {
+  return `Merge into “${phase}”`
+}
+
+/** After the removal. `into`: the phase the changes were merged into, none where the only phase was removed; `deleted`: what went with the phase, in the question's own counts. */
+export function removedSays(name: string, into: string | undefined, deleted: PhaseNewsList): string {
+  const one = listCount(deleted) === 1
+  const went = listCount(deleted) === 0 ? NOTHING_DELETED : `${thingsSaid(deleted.shapes.length, deleted.connectors.length)} that ${one ? 'was' : 'were'} in no other phase ${one ? 'was' : 'were'} deleted.`
+  return [`Removed the phase “${name}”.`, into === undefined ? '' : `Its changes are merged into “${into}”.`, went].filter((part) => part !== '').join(' ')
+}
+
+/* --------------------------------------------------------------- the story in hand */
+
+/** The button beside that line, where a story fits: one press takes it in hand, and the check and "Play" are of it. */
+export const SWITCH_STORY = 'Switch to that story'
+
+/** The one line when the story in hand has steps that cannot happen as of the phase shown. */
+export function storyDoesNotFit(story: string, phase: string, fits: string | undefined): string {
+  const cannot = `The story “${story}” has steps that cannot happen in “${phase}”.`
+  return fits === undefined ? cannot : `${cannot} “${fits}” fits.`
+}

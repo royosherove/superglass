@@ -1,0 +1,9 @@
+{
+  "name": "Strands Shell",
+  "hint": "A virtual shell from Strands that an agent can use safely",
+  "group": "Extensions",
+  "kind": "box",
+  "style": { "fill": "#5e8f8a" },
+  "size": { "height": 36 },
+  "order": 1240
+}

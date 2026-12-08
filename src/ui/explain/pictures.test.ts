@@ -1,0 +1,85 @@
+import { describe, expect, it, vi } from 'vitest'
+import { encode, TOO_MANY_PIXELS } from '../../commands/images'
+import { pastedPictures, pastedWithWords, pictureFromFile } from './pictures'
+
+vi.mock('../../commands/images', async (original) => ({ ...(await original<typeof import('../../commands/images')>()), encode: vi.fn() }))
+
+/** What a paste carries, as far as the dialog asks it: its files, and its words as plain text. */
+const paste = (files: Array<{ name: string; type: string }>, words = ''): DataTransfer =>
+  ({ files, getData: (kind: string) => (kind === 'text/plain' ? words : '') }) as unknown as DataTransfer
+
+const SHOT = { name: 'image.png', type: 'image/png' }
+
+describe('a file the door does not bring in', () => {
+  it('for its px is too heavy to read, which is not "too large for an explanation": saving it as a JPEG would not help; one the door could not read is a file that could not be read', async () => {
+    vi.mocked(encode)
+      .mockRejectedValueOnce(new Error('The picture has more pixels than this page draws', { cause: TOO_MANY_PIXELS }))
+      .mockRejectedValueOnce(new Error('The picture is empty'))
+    const file = new Blob(['picture'])
+    expect([await pictureFromFile(file), await pictureFromFile(file)]).toEqual([{ trouble: 'too heavy' }, { trouble: 'unreadable' }])
+  })
+})
+
+describe('the pictures a paste carries', () => {
+  it('are its files that are pictures: a copied screenshot, a picture copied in another program', () => {
+    expect(pastedPictures(paste([SHOT]))).toEqual([SHOT])
+    expect(pastedPictures(paste([SHOT, { name: 'notes.txt', type: 'text/plain' }, { name: 'gate.jpg', type: 'image/jpeg' }]))).toEqual([SHOT, { name: 'gate.jpg', type: 'image/jpeg' }])
+    expect(pastedPictures(paste([]))).toEqual([])
+  })
+
+  it('are none where the paste carries words of its own: cells and slides come with a picture of themselves, and the words were copied', () => {
+    expect(pastedPictures(paste([SHOT], 'Words copied from a spreadsheet'))).toEqual([])
+    expect(pastedPictures(paste([SHOT], 'Review\nMerge'))).toEqual([])
+  })
+
+  it('a copied file carries its own name or path as its words: it is still the picture that was copied', () => {
+    expect(pastedPictures(paste([SHOT], 'image.png'))).toEqual([SHOT])
+    expect(pastedPictures(paste([SHOT], ' /home/me/Pictures/image.png\n'))).toEqual([SHOT])
+    expect(pastedPictures(paste([SHOT, { name: 'gate.jpg', type: 'image/jpeg' }], 'image.png\r\ngate.jpg'))).toHaveLength(2)
+    expect(pastedPictures(paste([SHOT], 'image.png and a word of my own'))).toEqual([])
+  })
+})
+
+describe('a line of a paste that is an address alone', () => {
+  it('is no words of the person\'s: a picture copied in a browser comes with its address beside it', () => {
+    for (const address of ['https://example.com/arch.png', 'http://example.com/arch.png', 'blob:https://example.com/9f2c', 'data:image/png;base64,iVBORw0KGgo=', 'file:///Users/ada/arch.png', ' HTTPS://EXAMPLE.COM/A.PNG ']) {
+      expect(pastedPictures(paste([SHOT], address)), address).toEqual([SHOT])
+    }
+    expect(pastedPictures(paste([SHOT], 'image.png\nhttps://example.com/arch.png'))).toEqual([SHOT])
+  })
+
+  it('words beside an address are still words', () => {
+    expect(pastedPictures(paste([SHOT], 'see https://example.com'))).toEqual([])
+    expect(pastedPictures(paste([SHOT], 'https://example.com and more'))).toEqual([])
+    expect(pastedPictures(paste([SHOT], 'mailto:ada@example.com'))).toEqual([])
+  })
+})
+
+describe('what a paste brings into a box that takes pictures AND words', () => {
+  const PDF = { name: 'plan.pdf', type: 'application/pdf' }
+  /** A paste whose files come as items alone, as some browsers hand a copied picture over. */
+  const asItems = (files: Array<{ name: string; type: string }>, words = ''): DataTransfer =>
+    ({ files: [], items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }, ...files.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file }))], getData: (kind: string) => (kind === 'text/plain' ? words : '') }) as unknown as DataTransfer
+
+  it.each<[string, DataTransfer, { pictures: unknown[]; others: unknown[]; ownWords: boolean }]>([
+    ['a screenshot copied to the clipboard', paste([SHOT]), { pictures: [SHOT], others: [], ownWords: false }],
+    ['a picture copied in a browser, with its address', paste([SHOT], 'https://example.com/arch.png'), { pictures: [SHOT], others: [], ownWords: false }],
+    ['a picture file copied in the Finder, with its name', paste([SHOT], 'image.png'), { pictures: [SHOT], others: [], ownWords: false }],
+    ['boxes copied with their words out of a slide', paste([SHOT], 'Review\nMerge'), { pictures: [SHOT], others: [], ownWords: true }],
+    ['a file that is no picture, with its name', paste([PDF], 'plan.pdf'), { pictures: [], others: [PDF], ownWords: false }],
+    ['a file that is no picture beside words', paste([PDF], 'See the plan'), { pictures: [], others: [PDF], ownWords: true }],
+    ['words alone', paste([], 'Add a cache'), { pictures: [], others: [], ownWords: true }],
+    ['nothing a page can read', paste([]), { pictures: [], others: [], ownWords: false }],
+  ])('%s', (_name, data, brings) => {
+    expect(pastedWithWords(data)).toEqual(brings)
+  })
+
+  it('a file that says no type is among the pictures: the door tells what it is', () => {
+    const untyped = { name: 'capture', type: '' }
+    expect(pastedWithWords(paste([untyped, PDF]))).toEqual({ pictures: [untyped], others: [PDF], ownWords: false })
+  })
+
+  it('with no file among its files, the files of its items are read', () => {
+    expect(pastedWithWords(asItems([SHOT, PDF], 'image.png'))).toEqual({ pictures: [SHOT], others: [PDF], ownWords: false })
+  })
+})

@@ -1,0 +1,221 @@
+/*
+ * The table "Shapes" of the Simulate view's dock (docs/design/ai-factory-spec.md, 10.4): a row for every shape
+ * that takes part, the shapes inside a shape folded under it, and under each row the line "was" while two runs
+ * are compared. Tokens only; the colour of a way visits ended is the model's, handed in as `--tone`.
+ */
+
+.sim-shapes-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  /* A row that takes the keyboard is brought into view under the header, not behind it. */
+  scroll-padding-top: var(--control-h);
+}
+
+.sim-shapes-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-shapes-table.is-stale tbody {
+  opacity: 0.55;
+}
+
+/* The header stays while the rows scroll under it. */
+.sim-shapes-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0 var(--sp-1);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sim-shapes-head.sim-shapes-number {
+  text-align: right;
+}
+
+.sim-shapes-head:first-child {
+  padding-left: var(--sp-2);
+}
+
+.sim-shapes-sort {
+  padding: 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.sim-shapes-head[aria-sort] .sim-shapes-sort {
+  color: var(--text);
+}
+
+.sim-shapes-row {
+  cursor: pointer;
+}
+
+.sim-shapes-row > th,
+.sim-shapes-row > td {
+  height: var(--control-h-sm);
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.sim-shapes-row:hover,
+.sim-shapes-row:hover + .sim-shapes-was,
+.sim-shapes-was:hover,
+.sim-shapes-row:has(+ .sim-shapes-was:hover) {
+  background: var(--bg-hover);
+}
+
+/* The shape that is selected on the stage: its row, and its line "was". */
+.sim-shapes-row.is-selected,
+.sim-shapes-was.is-selected {
+  background: var(--accent-soft);
+}
+
+.sim-shapes-row.is-selected > .sim-shapes-name {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* A row has the keyboard: a ring inside it, so the rows above and below do not cover it. */
+.sim-shapes-row:focus {
+  outline: none;
+}
+
+.sim-shapes-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sim-shapes-name {
+  max-width: 340px;
+  overflow: hidden;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+/* A shape of the diagram inside another stands in from it, a step for each diagram it is inside. */
+.sim-shapes-row > .sim-shapes-name,
+.sim-shapes-was > .sim-shapes-name {
+  padding-left: calc(var(--sp-3) + var(--depth, 0) * var(--sp-4));
+}
+
+/* Where the shape is, after its name and a comma: "Tool call, inside Coding agent". */
+.sim-shapes-inside {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/*
+ * The mark that unfolds the shapes inside a shape, before its name. In a table where some row has one, every
+ * other row keeps its room, so the names stand in one line.
+ */
+.sim-shapes-fold {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  margin: -2px var(--sp-1) -2px calc(-1 * var(--sp-1));
+  vertical-align: middle;
+}
+
+.sim-shapes-fold--none {
+  visibility: hidden;
+}
+
+/*
+ * The line "was" under a row: the numbers of the run it is compared with, in the same columns, in muted ink.
+ * The two lines read as one row: the rule is under the second.
+ */
+.sim-shapes-row.has-was > th,
+.sim-shapes-row.has-was > td {
+  border-bottom: 0;
+}
+
+.sim-shapes-was {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sim-shapes-was > th,
+.sim-shapes-was > td {
+  height: var(--control-h-sm);
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.sim-shapes-was > .sim-shapes-was__lead {
+  font-weight: 400;
+}
+
+.sim-shapes-was .sim-shapes-ended {
+  opacity: 0.6;
+}
+
+/* The shape work stopped moving at: said in the tone for what went wrong, and in words, never by colour alone. */
+.sim-shapes-stopped {
+  color: var(--danger);
+}
+
+.sim-shapes-number {
+  text-align: right;
+}
+
+.sim-shapes-none {
+  color: var(--text-muted);
+}
+
+/* How visits ended: one bar, a part for each way, as wide as its share. */
+.sim-shapes-ended {
+  display: inline-flex;
+  gap: 1px;
+  width: 84px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  vertical-align: middle;
+}
+
+.sim-shapes-part {
+  flex: 1 1 0;
+  min-width: 2px;
+  background: var(--tone, var(--text-faint));
+}
+
+.sim-shapes-nothing {
+  margin: auto;
+  padding: var(--sp-3);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+@media (forced-colors: active) {
+  .sim-shapes-row.is-selected {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .sim-shapes-was .sim-shapes-ended {
+    opacity: 1;
+  }
+
+  .sim-shapes-row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .sim-shapes-part {
+    forced-color-adjust: none;
+  }
+}

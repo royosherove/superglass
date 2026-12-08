@@ -1,0 +1,12 @@
+{
+  "name": "CI/CD system",
+  "label": "CI/CD",
+  "hint": "Whatever runs your pipelines",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "size": { "height": 40 },
+  "words": "pipeline ci cd",
+  "run": { "takes": 600, "outcomes": { "passed": 0.8, "failed": 0.2 }, "catches": 0.3 },
+  "order": 1440
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Decision model",
+  "hint": "Decides what happens next, such as JEV or a Strands decider",
+  "group": "Decisions",
+  "kind": "diamond",
+  "style": { "fill": "#2fc55e" },
+  "sim": { "delay": 0.2, "routing": "random" },
+  "words": "router classifier",
+  "run": { "by": "agent", "takes": 1, "tokens": 300, "cost": 0.001 },
+  "order": 1020
+}

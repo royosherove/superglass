@@ -1,0 +1,13 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-proto",
+  "kind": "view",
+  "contract": 1,
+  "name": "Proto",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "__proto__": { "polluted": true },
+    "card": { "say": "What the run cost: {measure.cost}." }
+  }
+}

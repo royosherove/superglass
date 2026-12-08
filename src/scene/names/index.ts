@@ -1,0 +1,143 @@
+import type { Object3D } from 'three'
+import type { ID } from '../../model/types'
+import { useUI } from '../../store/uiStore'
+import { invalidate } from '../bridge'
+import type { Box } from '../factory/plateLayout'
+
+/**
+ * A shape's readable name: under the least size of read words a
+ * shape's name is drawn once more at that size, facing the screen, where it has room. This file is what other
+ * modules of the scene import: the small name that hands itself over, and where a readable name stands under
+ * its shape, for what hangs under it. The rule is `nameRules.ts`; `ShapeNames.tsx`
+ * lays the names out in the drawing.
+ */
+
+/** A shape's name as the drawing has it today: what steps back while its readable name shows. */
+export interface SmallName {
+  /** What the name is drawn from: its text, and the tag it stands on where it has one. */
+  object: Object3D
+  /** The size it is drawn at, in the drawing's units: its font's size, times its scale on a face. */
+  drawnAt: number
+  /** It lies flat, on its sheet or on its shape; false: it stands up and faces the camera. */
+  lies: boolean
+  /** The strength its painter last gave it: its shape's presence and emphasis and the dimming of its layer. */
+  strength: number
+}
+
+const small = new Map<ID, SmallName>()
+/** Counts every name that came or went: whoever keeps a list made from them makes it again. */
+let handed = 0
+
+/**
+ * A shape's small name hands itself over, by the shape's id. Answers the function that takes it back. With the
+ * switch of this browser off (`useUI.names`, the command "Readable names") nothing registers: nothing of the
+ * names is mounted, and the stage is what it was.
+ */
+export function registerSmallName(id: ID, name: SmallName): () => void {
+  if (!useUI.getState().names) return () => undefined
+  small.set(id, name)
+  handed++
+  invalidate()
+  return () => {
+    if (small.get(id) !== name) return
+    small.delete(id)
+    handed++
+    invalidate()
+  }
+}
+
+/** The small name of a shape, where it has handed itself over. */
+export function smallName(id: ID): SmallName | undefined {
+  return small.get(id)
+}
+
+/** Every small name that has handed itself over. */
+export function smallNames(): ReadonlyMap<ID, SmallName> {
+  return small
+}
+
+/** Changes whenever a small name comes or goes. */
+export function smallNamesEpoch(): number {
+  return handed
+}
+
+let asked = false
+let under: ReadonlyMap<ID, Box> = new Map()
+
+/**
+ * Where the readable name of a shape stands in the drawing in hand, when it stands under its shape: for what
+ * hangs under a shape and should hang under its name (the line of the lens, the south connection dot). Pixels
+ * of the stage, y down. Null for a shape whose readable name does not show or stands elsewhere.
+ *
+ * The first asking since the page loaded is noted: from then on a shape that wears a line may have its name
+ * under it with the line under the name (the stack), which is right only where the line's layout asks here.
+ */
+export function readableNameBox(id: ID): Box | null {
+  if (!asked) {
+    asked = true
+    invalidate()
+  }
+  return nameBoxUnder(id)
+}
+
+/** The same box for a reader that only looks (where a dialog may stand beside a shape): it asks nothing, so no stack is tried for it. */
+export function nameBoxUnder(id: ID): Box | null {
+  return under.get(id) ?? null
+}
+
+/** True once `readableNameBox` has been asked: the stack is tried. */
+export function stackAsked(): boolean {
+  return asked
+}
+
+/** Said by `ShapeNames.tsx` as it lays a drawing out: the names that stand under their shapes. */
+export function noteNamesUnder(boxes: ReadonlyMap<ID, Box>): void {
+  under = boxes
+}
+
+/** What the names say of the lines of a drawing once the names stand (`placeLines` of linesAfter.ts). */
+export interface LinesSaid {
+  /** The shapes whose line waits: it has no room under its shape's name nor over its shape. */
+  waiting: ReadonlySet<ID>
+  /** The shapes whose line hangs over them for want of room under their name, each with the line's box. */
+  over: ReadonlyMap<ID, Box>
+  /** With "Numbers" chosen: where the lines hang that are drawn with nothing chosen too (the person's own numbers). Null under every other choice. */
+  ofNothingChosen: readonly Box[] | null
+}
+
+/** With nothing chosen, and where no name is laid out: every line hangs by the lines' own rule. */
+export const NOTHING_SAID: LinesSaid = { waiting: new Set(), over: new Map(), ofNothingChosen: null }
+
+let said = NOTHING_SAID
+
+/** Said by `ShapeNames.tsx` once the names of a drawing stand, before that drawing's lines are laid out. */
+export function noteLines(now: LinesSaid): void {
+  said = now
+}
+
+/**
+ * True where a choice of "Shapes show" is on and a shape's line has no room among the names as they stand: the
+ * line is not drawn until it has (the names first, the lines after). Never true of the line of a shape in a
+ * person's hand.
+ */
+export function lineWaits(id: ID): boolean {
+  return said.waiting.has(id)
+}
+
+/**
+ * Where a shape's line hangs over the shape: with a choice of "Shapes show" on, a line that has no room under its
+ * shape's name hangs there where that place is free. Null: it hangs under its shape.
+ */
+export function lineOverShape(id: ID): Box | null {
+  return said.over.get(id) ?? null
+}
+
+/**
+ * For a sign's words, which keep off the lines as they were last drawn (`WaitSigns.tsx`). With "Numbers" chosen
+ * the stage stands as with nothing chosen and the numbers have the room that is left: the words keep off these
+ * lines alone, and a line of numbers waits where a sign or its words stand (`placeLines`). Null: every line as
+ * drawn counts, as under a choice that reads a run, where the line is what the choice is about.
+ */
+export function linesOfNothingChosen(): readonly Box[] | null {
+  return said.ofNothingChosen
+}

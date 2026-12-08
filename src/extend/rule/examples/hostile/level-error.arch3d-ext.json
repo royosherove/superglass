@@ -1,0 +1,29 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile",
+  "kind": "rule",
+  "contract": 1,
+  "name": "Level error",
+  "about": "A rule that says a drawing will not run: only the engine knows that.",
+  "content": {
+    "level": "error",
+    "shapes": {
+      "does": "agent",
+      "not": {
+        "family": "Agent processes"
+      }
+    },
+    "reaches": {
+      "concept": [
+        "production",
+        "deploy",
+        "release"
+      ]
+    },
+    "without": {
+      "concept": "approval-gate"
+    },
+    "say": "{name} can write to {to} with no gate before it."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Context graph",
+  "hint": "The organisation's code, services, owners and documents as a graph that grounds an agent before it acts",
+  "group": "Context",
+  "kind": "cylinder",
+  "glyph": "network",
+  "style": { "fill": "#8f7df2" },
+  "size": { "width": 120, "depth": 120, "height": 70 },
+  "words": "knowledge catalog ownership map",
+  "order": 1170
+}

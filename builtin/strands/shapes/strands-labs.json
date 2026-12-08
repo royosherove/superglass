@@ -1,0 +1,10 @@
+{
+  "name": "Strands Labs",
+  "hint": "An experimental project from Strands Labs, such as a benchmark harness or a harness optimizer",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#2dd4bf" },
+  "size": { "width": 124, "depth": 60 },
+  "words": "experimental experiment benchmark",
+  "order": 1225
+}

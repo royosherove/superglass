@@ -1,0 +1,213 @@
+/*
+ * The examples browser: a grid of cards inside a kit Dialog. Class prefix `ex-`.
+ * Colour, type and spacing come from tokens.css; the dialog chrome itself is the kit's.
+ */
+
+/*
+ * This is the tallest dialog in the app, and in a short window its cards do not all fit. The kit keeps every
+ * dialog inside the window and lets its body scroll, with the title and the key legend staying put, so nothing
+ * here sets a height.
+ */
+
+/* Three groups of cards, each under its heading: the AI factories, the other examples, the ones to finish. */
+.ex-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.ex-section__title {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.ex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: var(--sp-3);
+  /* Room for the focus ring of the cards on the edges: the dialog body clips what sticks out. */
+  padding: var(--sp-1);
+  margin: calc(-1 * var(--sp-1));
+}
+
+.ex-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  /*
+   * The focus ring sticks out of the card. A card the arrow keys bring into view is scrolled to its nearest
+   * edge, so without this the ring of a card in the last row is cut by the foot of the dialog.
+   */
+  scroll-margin: var(--sp-2);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+
+.ex-card:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-hover);
+}
+
+.ex-card:active {
+  background: var(--bg-active);
+}
+
+/*
+ * Faint ink is for resting surfaces (tokens.css). On the darker surface of a hovered or pressed card the facts
+ * line would fall under 4.5:1 in the dark theme, so it takes the muted ink there.
+ */
+.ex-card:hover .ex-card__meta,
+.ex-card:active .ex-card__meta {
+  color: var(--text-muted);
+}
+
+/*
+ * The diagram's own background shows through, so a card looks like the diagram it opens.
+ * Two to one, which is about the shape of the examples themselves: any taller and the three rows of cards no
+ * longer fit in the dialog in a 1600 x 1000 window, and the last row is cut until it is scrolled to.
+ */
+.ex-card__thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 1;
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: var(--ex-thumb-bg, var(--bg-inset));
+}
+
+.ex-card__thumb > svg {
+  position: absolute;
+  inset: var(--sp-2);
+  width: calc(100% - 2 * var(--sp-2));
+  height: calc(100% - 2 * var(--sp-2));
+}
+
+/*
+ * A diagram drawn this small would lose its lines (a 2.5-unit connector is a quarter of a pixel wide), and its
+ * lettering would be specks. So every line becomes a hairline of fixed width, and the text is left out.
+ * Artwork is the exception: a shape made of a picture (`data-kind="art"` in the SVG export) is a few pixels
+ * across here, and outlining each of its parts with a hairline would turn it into a knot of lines. Its strokes
+ * are left to scale down with it, so it shows as the patch of colour it is.
+ */
+.ex-card__thumb > svg path:not([data-kind='art'] path) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
+}
+
+.ex-card__thumb > svg path[stroke-dasharray] {
+  stroke-dasharray: 3 2;
+}
+
+.ex-card__thumb > svg text,
+.ex-card__thumb > svg [data-label-for] {
+  display: none;
+}
+
+/* No picture (it is still being drawn, or could not be): a quiet mark stands in for the diagram. */
+.ex-card__blank {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--ex-thumb-ink, var(--text-faint));
+  opacity: 0.55;
+}
+
+/* The same line weight as the icons of the kit. */
+.ex-card__blank svg {
+  stroke-width: 1.75;
+}
+
+.ex-card__blank > svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* The empty sheet of a blank diagram: a faint drafting grid. */
+.ex-card__sheet {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(to right, var(--ex-thumb-ink, var(--text-faint)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ex-thumb-ink, var(--text-faint)) 1px, transparent 1px);
+  background-position: center;
+  background-size: 20px 20px;
+}
+
+.ex-card__plus {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px dashed currentcolor;
+  border-radius: var(--radius-md);
+}
+
+.ex-card__plus > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ex-card__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+}
+
+.ex-card__name {
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ex-card__desc {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.ex-card__meta {
+  margin-top: auto;
+  padding-top: var(--sp-1);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The key legend in the dialog's footer: pushed to the left of a footer that aligns its content to the right. */
+.ex-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0 auto 0 0;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.ex-keys__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.ex-keys__item > kbd:last-of-type {
+  margin-right: 2px;
+}

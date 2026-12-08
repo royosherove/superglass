@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from '../../commands/context'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp } from '../../commands/defs/testkit'
+import { getCommand, registerCommands } from '../../commands/registry'
+import { AGENT_AT_WORK, CONTINUE, SEE_ALL, STOPPING } from '../../factory/words/leanLines'
+import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
+import { useDoc } from '../../store/docStore'
+import { useRunDebug } from '../../store/runDebug'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
+import { leanGivesDocksBack } from '../factory/leanDocks'
+import { leanGivesSidePanelBack } from '../sidePanel/away'
+import { Chips } from './Chips'
+import { startHearer, useSaid } from './hearer'
+import { NOTHING_SAID } from './lineSays'
+
+/*
+ * The chips of the simple UI's (UI-v2's) place line, in a page without layout: a standing condition with the
+ * one press that ends it. The stores and the registry are the app's own; the chat's store is a stand-in that
+ * makes no request, and the stop's sentence is handed in (the sayer's own cases hold what it answers).
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+/** The chat as the chip reads it: whether its last turn is at work, and whether a stop was asked. No agent is asked anything. */
+const chat = vi.hoisted(() => ({ working: false, stopping: null as string | null, readers: new Set<() => void>() }))
+vi.mock('../agent/actions', async (original) => ({ ...(await original<typeof import('../agent/actions')>()), agentIsWorking: () => chat.working }))
+vi.mock('../agent/agent', async (original) => {
+  const { useSyncExternalStore } = await import('react')
+  const subscribe = (reader: () => void) => {
+    chat.readers.add(reader)
+    return () => void chat.readers.delete(reader)
+  }
+  return { ...(await original<typeof import('../agent/agent')>()), useAgent: (selector: (state: { stopping: string | null }) => unknown) => useSyncExternalStore(subscribe, () => selector({ stopping: chat.stopping })) }
+})
+const stop = vi.hoisted(() => ({ says: null as string | null }))
+vi.mock('../breakpoints/onStop', async (original) => ({ ...(await original<typeof import('../breakpoints/onStop')>()), stopSaysNow: () => stop.says }))
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let page: { host: HTMLDivElement; root: Root }
+let ran: string[]
+const chip = (name: string) => page.host.querySelector<HTMLElement>(`[data-testid="lean-chip-${name}"]`)
+const words = (name: string) => chip(name)?.querySelector('.lean-chip__words')?.textContent ?? null
+const more = (name: string) => chip(name)?.querySelector('.lean-chip__more')?.textContent ?? null
+const button = (name: string) => chip(name)?.querySelector<HTMLButtonElement>('button') ?? null
+const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+/** The chat's stand-in changes, and tells who reads it. */
+const chatTurns = (to: Partial<typeof chat>) =>
+  act(() => {
+    Object.assign(chat, to)
+    for (const reader of [...chat.readers]) reader()
+  })
+/** The stop's sayer answers another sentence: the chip reads it again when the run's debugger changes. */
+const stopSays = (says: string | null) =>
+  act(() => {
+    stop.says = says
+    useRunDebug.setState({})
+  })
+/** A command of the app under its own title, with a run that is only written down. */
+const recorded = (id: string, enabled: () => boolean = () => true) => registerCommands([{ id, title: getCommand(id)?.title ?? '', group: 'View', run: () => void ran.push(id), enabled }])
+
+beforeEach(() => {
+  ran = []
+  Object.assign(chat, { working: false, stopping: null })
+  stop.says = null
+  resetApp()
+  registerAllCommands()
+  useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null })
+  startShell('lean')
+  startHearer()
+  folderHasCome()
+  page = placeInPage()
+  act(() => page.root.render(<Chips />))
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  startShell(null)
+  asWhereNoFolderCame()
+  leanGivesSidePanelBack()
+  leanGivesDocksBack()
+  for (const one of useUI.getState().toasts) useUI.getState().dismissToast(one.id)
+  useSaid.setState({ said: NOTHING_SAID, open: false, delivered: 0 })
+})
+
+describe('the chips of the place line', () => {
+  it('says that shapes are not shown in its three forms, to the letter: a person’s “show only”, the layers an agent set aside, and both; none while a story or a phase holds the set; “See all” is the button over “Show everything”, and its press ends it', () => {
+    expect(page.host.textContent).toBe('')
+    act(() => useUI.getState().showOnly(['a']))
+    expect([words('not-shown'), button('not-shown')?.textContent, button('not-shown')?.getAttribute('data-command'), getCommand('view.showAll')?.title]).toEqual(['3 of 4 shapes not shown', SEE_ALL, 'view.showAll', 'Show everything'])
+    act(() => useUI.setState({ asideLayerIds: ['mid'] }))
+    expect(words('not-shown')).toBe('3 of 4 shapes and 1 layer not shown')
+    act(() => useUI.getState().showOnly(null))
+    expect(words('not-shown')).toBe('1 layer not shown')
+    act(() => useUI.setState({ asideLayerIds: ['mid', 'base'] }))
+    expect(words('not-shown')).toBe('2 layers not shown')
+    act(() => useUI.setState({ asideLayerIds: [], shownNodeIds: ['a'], shownBy: 'story' }))
+    expect(chip('not-shown')).toBeNull()
+    act(() => useUI.setState({ shownBy: 'phase' }))
+    expect(chip('not-shown')).toBeNull()
+    act(() => useUI.getState().showOnly(['a', 'b']))
+    expect(words('not-shown')).toBe('2 of 4 shapes not shown')
+    press(button('not-shown')!)
+    expect([useUI.getState().shownNodeIds, chip('not-shown')]).toEqual([null, null])
+  })
+
+  it('counts the shapes of a layer whose eye is closed and names the layer; two layers by their names; with “show only” standing too every shape is counted once; a layer an agent set aside beside them is said after it; and a hidden layer that holds no shape makes no chip', () => {
+    const hide = (id: string, hidden = true) => act(() => useDoc.getState().updateLayer(id, { visible: !hidden }))
+    hide('top')
+    expect(chip('not-shown')).toBeNull()
+    hide('mid')
+    expect(words('not-shown')).toBe('1 of 4 shapes not shown: the layer Mid is hidden')
+    act(() => useUI.getState().showOnly(['a', 'm']))
+    expect(words('not-shown')).toBe('3 of 4 shapes not shown: the layer Mid is hidden')
+    act(() => useUI.getState().showOnly(null))
+    hide('base')
+    expect(words('not-shown')).toBe('4 of 4 shapes not shown: the layers Base and Mid are hidden')
+    hide('base', false)
+    act(() => useUI.setState({ asideLayerIds: ['top', 'mid'] }))
+    expect(words('not-shown')).toBe('1 of 4 shapes not shown: the layer Mid is hidden, and 1 more layer is not shown')
+  })
+
+  it('keeps “See all” one button: over “Show all layers” where an eye alone is closed; over “Show everything” where “show only” stands, and where both do its one press ends “show only” and opens the eyes', () => {
+    const eyes = () => useDoc.getState().doc.layers.map((layer) => layer.visible)
+    act(() => useDoc.getState().updateLayer('mid', { visible: false }))
+    expect([button('not-shown')?.textContent, button('not-shown')?.getAttribute('data-command'), getCommand('layer.showAll')?.title]).toEqual([SEE_ALL, 'layer.showAll', 'Show all layers'])
+    press(button('not-shown')!)
+    expect([eyes(), chip('not-shown')]).toEqual([[true, true, true], null])
+    act(() => useDoc.getState().updateLayer('mid', { visible: false }))
+    act(() => useUI.getState().showOnly(['a']))
+    expect(page.host.querySelectorAll('[data-testid="lean-chip-not-shown"] button').length).toBe(1)
+    expect(button('not-shown')?.getAttribute('data-command')).toBe('view.showAll')
+    press(button('not-shown')!)
+    expect([useUI.getState().shownNodeIds, eyes(), chip('not-shown')]).toEqual([null, [true, true, true], null])
+  })
+
+  it('says “Agent at work” while the chat’s last turn is at work, whatever stands in front; its press runs “Stop the agent” and reads “Stopping”, greyed, until the turn has ended', () => {
+    expect(chip('agent')).toBeNull()
+    recorded('agent.stop', () => chat.working)
+    chatTurns({ working: true })
+    act(() => useUI.setState({ panels: { layers: true, inspector: true } }))
+    expect([words('agent'), button('agent')?.textContent, button('agent')?.getAttribute('data-command'), button('agent')?.disabled]).toEqual([AGENT_AT_WORK, 'Stop the agent', 'agent.stop', false])
+    press(button('agent')!)
+    expect(ran).toEqual(['agent.stop'])
+    chatTurns({ stopping: 'a turn' })
+    expect([words('agent'), button('agent')?.textContent, button('agent')?.disabled]).toEqual([AGENT_AT_WORK, STOPPING, true])
+    chatTurns({ working: false, stopping: null })
+    expect(chip('agent')).toBeNull()
+  })
+
+  it('says the stop’s own sentence at a breakpoint, with how the values are found until they were seen once, and “Continue”, which plays on; in Basic the same for the data flow', () => {
+    recorded('run.toggle')
+    recorded('flow.toggle')
+    stopSays(`Paused at Route: task 2. ${WATCH_HINT_AT_STOP}`)
+    expect([words('stop'), more('stop'), button('stop')?.textContent, button('stop')?.getAttribute('data-command')]).toEqual(['Paused at Route: task 2.', WATCH_HINT_AT_STOP, CONTINUE, 'run.toggle'])
+    stopSays('Paused at Route: task 2.')
+    expect([words('stop'), more('stop')]).toEqual(['Paused at Route: task 2.', null])
+    press(button('stop')!)
+    act(() => useUI.setState({ appMode: 'basic' }))
+    stopSays('Paused at Orders: a packet arrived.')
+    expect([words('stop'), button('stop')?.textContent, button('stop')?.getAttribute('data-command')]).toEqual(['Paused at Orders: a packet arrived.', CONTINUE, 'flow.toggle'])
+    press(button('stop')!)
+    expect(ran).toEqual(['run.toggle', 'flow.toggle'])
+    stopSays(null)
+    expect(chip('stop')).toBeNull()
+  })
+
+  it('draws each standing condition as one chip, in the order the stop, shapes not shown, an agent at work; and a saying takes no chip away', () => {
+    stopSays('Paused at Route: task 2.')
+    act(() => useUI.getState().showOnly(['a']))
+    chatTurns({ working: true })
+    const chips = () => [...page.host.querySelectorAll('.lean-chip')].map((one) => one.getAttribute('data-chip'))
+    expect(chips()).toEqual(['stop', 'not-shown', 'agent'])
+    act(() => toast('No work arrives at a breakpoint after this moment.'))
+    act(() => useUI.getState().toast('The agent could not be stopped.', 'error'))
+    expect(chips()).toEqual(['stop', 'not-shown', 'agent'])
+    expect(useSaid.getState().said.rows.map((row) => row.asSaid)).toEqual(['No work arrives at a breakpoint after this moment.', 'The agent could not be stopped.'])
+    // No chip is a region or a row of what was said.
+    expect(page.host.querySelectorAll('[role="status"], [role="alert"], [aria-live]').length).toBe(0)
+  })
+})

@@ -1,0 +1,272 @@
+/*
+ * The tab "Patterns" of the Examples dialog. The cards wear the examples' own look (samples/browser/examples.css);
+ * what is here is the questions beside their picture, the chips, and the foot.
+ *
+ * Read from the back of a room: a question, the lines under the picture and the figures' sentence are whole
+ * sentences at the body size or above it, and none is cut by an ellipsis.
+ */
+
+/* The questions are the dialog's body themselves: its box takes no room of its own. */
+.pt {
+  display: contents;
+}
+
+/*
+ * The questions never make the dialog's body scroll: the tabs, the name, the picture and its lines stay on the
+ * screen. What is too high for a low window scrolls in its own place: the left column, a reference's notes.
+ */
+.pt-questions {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(440px, 1.25fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-height: 0;
+}
+
+.pt-ask,
+.pt-shows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Four questions, their hints and the figures' sentence stand in a window 720 high without a scroll. */
+.pt-ask {
+  gap: var(--sp-2);
+  /* Room for the ring of the control under the keyboard, which a box that scrolls would cut. */
+  margin: -3px;
+  padding: 3px;
+  overflow-y: auto;
+}
+
+.pt-ask > * {
+  flex: none;
+}
+
+.pt-ask__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.pt-ask__name {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+/* A question is the row's label, as large as what is read under the picture. */
+.pt-row .k-field__label {
+  overflow: visible;
+  color: var(--text);
+  font-size: var(--text-lg);
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.pt-row .k-field__hint,
+.pt-number__range {
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.pt-row--idle {
+  opacity: 0.55;
+}
+
+.pt-number {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.pt-number > .k-num {
+  flex: 0 1 200px;
+}
+
+.pt-number__range {
+  flex: none;
+}
+
+/* The choices of a question are whole sentences: one under the other, each on a line of its own. */
+.pt-choices > .k-seg {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+}
+
+.pt-choices .k-seg__opt {
+  justify-content: flex-start;
+  min-height: var(--control-h);
+  padding: var(--sp-1) var(--sp-2);
+  border-left: 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-md);
+  text-align: left;
+  white-space: normal;
+}
+
+.pt-choices .k-seg__opt:first-child {
+  border-top: 0;
+}
+
+.pt-ticks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.pt-refused {
+  margin: var(--sp-1) 0 0;
+  color: var(--danger);
+  font-size: var(--text-md);
+}
+
+.pt-stands,
+.pt-none {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.35;
+}
+
+.pt-picture {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  aspect-ratio: 2 / 1;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--ex-thumb-bg, var(--bg-inset));
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.pt-picture > svg {
+  position: absolute;
+  inset: var(--sp-2);
+  width: calc(100% - 2 * var(--sp-2));
+  height: calc(100% - 2 * var(--sp-2));
+}
+
+.pt-picture__none {
+  padding: 0 var(--sp-4);
+  color: var(--ex-thumb-ink, var(--text-muted));
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+/* The picture and its lines are of other answers than the rows hold: a new one is on its way. */
+.pt-behind {
+  opacity: 0.45;
+}
+
+.pt-lines {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-1);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.pt-lines > p {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+
+.pt-lines > p[data-line='changed'] {
+  padding: var(--sp-1) var(--sp-2);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.pt-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* Under the picture's lines the notes take the room that is left, and longer ones scroll there alone. */
+.pt-shows > .pt-notes {
+  flex: 0 1 auto;
+  min-height: 72px;
+  overflow-y: auto;
+}
+
+.pt-notes__signed,
+.pt-notes__note,
+.pt-notes__title {
+  flex: none;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.pt-notes__signed,
+.pt-notes__title {
+  color: var(--text-muted);
+}
+
+.pt-notes__title {
+  font-weight: 600;
+}
+
+.pt-notes__note {
+  padding-left: var(--sp-2);
+  border-left: 3px solid var(--line);
+  font-size: var(--text-lg);
+}
+
+.pt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.pt-chips__name {
+  min-width: 72px;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.pt-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* The foot's own box takes no room: "Back" and "Make the drawing" stand where a dialog's buttons stand. */
+.pt-foot {
+  display: contents;
+}
+
+/* The sentence of where an opening lands gives way; the two buttons say their names whole. */
+.pt-foot > .doc-tabs-rule {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  align-self: center;
+}
+
+.pt-foot .k-btn,
+.pt-foot > .ex-keys {
+  flex: none;
+}
+
+.pt-foot > .ex-keys {
+  margin: 0;
+  align-self: center;
+}
+
+.pt-foot .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}

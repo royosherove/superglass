@@ -1,0 +1,286 @@
+/*
+ * The Bottleneck view's card on the stage (ai-factory-toc.md, T3.3). The shell draws the surface (`.factory-card`:
+ * its place, border, padding and shadow); this is what stands on it. With the shell's padding and hairline the
+ * card is 340 px wide, as Simulate's is, so the two can be laid side by side.
+ */
+.bn-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: calc(340px - 2 * var(--sp-3) - 2px);
+  max-width: 100%;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The browser's own margins, taken off without outranking any class below. */
+:where(.bn-card) :where(p, dl, dt, dd, ol, li) {
+  margin: 0;
+  padding: 0;
+}
+
+/* A line of the card: what it says at the left, what can be pressed at the right. */
+.bn-card-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h-sm);
+}
+
+.bn-card-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bn-card-muted {
+  color: var(--text-muted);
+}
+
+/* The card's own text that can be pressed: no frame, the kit's focus ring. */
+.bn-card-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.bn-card-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.bn-card-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* ------------------------------------------------------------ parts 1 to 3 */
+
+.bn-card-progress {
+  position: absolute;
+  inset: calc(-1 * var(--sp-1)) 0 auto;
+}
+
+.bn-card-scenario {
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bn-card-covers {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.bn-card-load {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bn-card-whatif .bn-card-grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bn-card-steps {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+/* ---------------------------------------------------- parts 4 to 9: the result */
+
+.bn-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+/* The last numbers while the next are worked out. */
+.bn-card--working .bn-card-body {
+  opacity: 0.55;
+}
+
+/* Part 4: the verdict, with a bar in its tone. */
+.bn-card-verdict {
+  padding-inline-start: var(--sp-2);
+  border-inline-start: 3px solid var(--line);
+}
+
+.bn-card-say {
+  font-weight: 600;
+}
+
+.bn-card-changed,
+.bn-card-problems,
+.bn-card-held {
+  color: var(--text-muted);
+}
+
+/* Part 5: the bottleneck. */
+.bn-card-bottleneck {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Part 6: the five, as a line of five numbers. */
+.bn-card-five {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+}
+
+.bn-card-numbers {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  list-style: none;
+}
+
+.bn-card-numbers li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* The rule between two numbers. */
+.bn-card-numbers li + li::before {
+  content: '';
+  display: block;
+  width: var(--sp-4);
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.bn-card-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border: 1px solid transparent;
+  color: var(--text-muted);
+}
+
+.bn-card-number:hover {
+  text-decoration: none;
+}
+
+/* The one in hand: framed and in ink, never by colour alone. */
+.bn-card-number[aria-current='step'] {
+  border-color: var(--text);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.bn-card-of {
+  font-weight: 600;
+}
+
+/* Part 7: the thing to try in hand. */
+.bn-card-hand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.bn-card-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.bn-card-ask {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* Part 8: the rows. */
+.bn-card-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  row-gap: 2px;
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+}
+
+.bn-card-row {
+  display: contents;
+}
+
+.bn-card-label {
+  color: var(--text-muted);
+}
+
+.bn-card-was {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bn-card-under {
+  grid-column: 2;
+  color: var(--text-muted);
+}
+
+.bn-card-mark {
+  display: inline-block;
+  margin-inline-start: var(--sp-1);
+  font-size: var(--text-xs);
+}
+
+.bn-card-mark[data-better='yes'] {
+  color: var(--ok);
+}
+
+.bn-card-mark[data-better='no'] {
+  color: var(--danger);
+}
+
+.bn-card-fold {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.bn-card-more {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Part 9: on its own line under the whole card; in the short form on the fold's line, before "More". */
+.bn-card-model {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* The button after the run's name runs the run again: it can be pressed, and says so when pointed at (the card's own link). */
+.bn-card-luck {
+  flex: none;
+}

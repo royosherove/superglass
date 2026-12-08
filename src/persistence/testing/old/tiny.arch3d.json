@@ -1,0 +1,117 @@
+{
+  "format": "arch3d",
+  "version": 1,
+  "id": "d_ot6xmxfv",
+  "name": "Tiny example",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "layers": [
+    { "id": "l_mkxlnmja", "name": "Layer 1", "visible": true, "locked": false, "color": "#5b8cff" }
+  ],
+  "groundLayerId": "l_mkxlnmja",
+  "views": [],
+  "nodes": {
+    "n_a": {
+      "id": "n_a",
+      "layerId": "l_mkxlnmja",
+      "kind": "roundedBox",
+      "label": "Client",
+      "position": { "x": -200, "z": 0 },
+      "lift": 0,
+      "size": { "width": 160, "depth": 80, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#45b6ff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_b": {
+      "id": "n_b",
+      "layerId": "l_mkxlnmja",
+      "kind": "diamond",
+      "label": "Route",
+      "position": { "x": 40, "z": 0 },
+      "lift": 0,
+      "size": { "width": 150, "depth": 110, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    },
+    "n_c": {
+      "id": "n_c",
+      "layerId": "l_mkxlnmja",
+      "kind": "cylinder",
+      "label": "Database",
+      "position": { "x": 280, "z": 0 },
+      "lift": 0,
+      "size": { "width": 120, "depth": 120, "height": 90 },
+      "rotation": 0,
+      "style": {
+        "fill": "#3d6dff",
+        "stroke": "auto",
+        "strokeWidth": 2,
+        "textColor": "auto",
+        "fontSize": 15,
+        "bold": true,
+        "italic": false,
+        "opacity": 1
+      }
+    }
+  },
+  "edges": {
+    "e_ab": {
+      "id": "e_ab",
+      "source": { "nodeId": "n_a", "side": "auto" },
+      "target": { "nodeId": "n_b", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "e_bc": {
+      "id": "e_bc",
+      "source": { "nodeId": "n_b", "side": "auto" },
+      "target": { "nodeId": "n_c", "side": "auto" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    }
+  }
+}

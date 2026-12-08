@@ -1,0 +1,535 @@
+/*
+ * Properties panel (.insp) and floating selection toolbar (.seltool).
+ * Built from kit components; this file only lays them out. Colours come from tokens.css, so both themes follow.
+ */
+
+/* ------------------------------------------------------------------ panel */
+
+/* Fills what the layers panel leaves of the side column, and scrolls on its own. */
+.insp {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* A hairline above only when something (the layers panel) sits on top of it. */
+.insp:not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+
+/* Same measures as the head of a kit section, so it lines up with "Layers" above and the sections below. */
+.insp__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0 var(--sp-3);
+}
+
+.insp__title {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.insp__detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A sentence under the header that says whose the settings below are (the whole document's, while the diagram
+ * inside a shape is open). It stays put with the header while the settings scroll under it.
+ */
+.insp__scope {
+  flex: none;
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+/*
+ * In AI factory, under the header of one shape made from a concept: what that concept is, in the catalogue's
+ * one line. Two lines at most (what is cut is whole in its tooltip), and it stays put with the header. The
+ * header's title is centred in a row taller than its words, so the line is drawn up under it. Margins, not
+ * padding: a third line must not show through the room under the second.
+ */
+.insp-note.insp__hint {
+  display: -webkit-box;
+  flex: none;
+  margin: -4px var(--sp-3) var(--sp-2);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.insp__scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Sections come and go with the selection; the fields must not shift sideways when a scrollbar appears. */
+  scrollbar-gutter: stable;
+  /* A field the browser scrolls into view keeps its focus ring whole instead of lying flush with the edge. */
+  scroll-padding-block: 8px;
+}
+
+/*
+ * Where the scrollbar takes up room, most of that room is taken back out of the 12px the fields keep clear
+ * on the right (the excess is clipped), so they still end about where the layers panel's controls do.
+ * `--insp-gutter` is measured by the panel; it is 0 with overlay scrollbars.
+ */
+.insp__body {
+  margin-right: calc(-1 * min(var(--insp-gutter, 0px), var(--sp-2)));
+}
+
+/* The first group of fields belongs to the panel's header: laid out like the body of a kit section. */
+.insp-lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+
+/* Every section carries the hairline, whatever comes before it (hidden sections included). */
+.insp .insp__body > .k-section {
+  border-top: 1px solid var(--line);
+}
+
+/* A section that does not apply to the selection stays mounted (so it remembers being folded) but takes no space. */
+.insp .insp__body > .insp-off {
+  display: none;
+}
+
+/* Wrapper that gives a control a tooltip; it takes the control's place in a row. */
+.insp-tip {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The small number beside a colour (border width, line width): narrow enough to leave the hex code whole. */
+.insp .insp-narrow,
+.insp-parts .insp-narrow {
+  flex: none;
+  width: 48px;
+}
+
+/* With no single value to show it reads "Mixed", which needs the room the padding normally takes. */
+.insp .insp-narrow:has(input:placeholder-shown),
+.insp-parts .insp-narrow:has(input:placeholder-shown) {
+  padding: 0 4px;
+}
+
+/* So does a line width of five characters (12.25, 39.75): its last digit is not cut. */
+.insp .insp-narrow--long,
+.insp-parts .insp-narrow--long {
+  padding: 0 4px;
+}
+
+/*
+ * A colour that differs across the selection: the kit draws an empty chip for it (see bind.ts).
+ * A dash in the chip says "some of each", like an indeterminate checkbox.
+ */
+.insp-mixed > .k-chip {
+  background: var(--bg-inset);
+}
+
+.insp-mixed > .k-chip::after {
+  content: '';
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-muted);
+}
+
+/* Background presets and the custom colour share one row; the custom colour takes what is left of it. */
+.insp-swatches {
+  width: 100%;
+}
+
+/* A sentence that explains a section, or says why something in it cannot be done: quiet, and free to wrap. */
+.insp-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* "Also use it for": one row for each meaning of "the same", under a heading of their own. */
+.insp-similar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.insp-subhead {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* How many shapes match: takes the room between the row's name and its button, which stays at the right edge. */
+.insp-similar__count {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Saved views */
+.insp-views {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 calc(var(--sp-1) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.insp-view {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--control-h);
+}
+
+.insp .insp-view__go,
+.insp-parts .insp-view__go {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  padding: 0 8px;
+  font-weight: 400;
+}
+
+.insp-view > .k-kbd {
+  margin: 0 var(--sp-1);
+}
+
+/* ---------------------------------------------------- floating toolbar */
+
+/*
+ * Sits in the stage overlay at its top-left corner and is moved by transform (see useFollowSelection).
+ * Invisible, and so untouchable, until it has been placed: it never flashes in the wrong spot.
+ */
+.seltool {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.seltool[data-placed='true'] {
+  visibility: visible;
+  animation: seltool-in var(--dur-fast) var(--ease);
+}
+
+@keyframes seltool-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * From the press on another shape until the stage's room has told the place of the new selection (one drawing:
+ * `data-waits`, useFollowSelection.ts) the bar still stands where the selection before had it, with the new
+ * tools in it: it is not painted there and takes no press. It stays on the page, so its entry is not played
+ * again and whatever reads the page's boxes finds it where it was. The entry's fade animates the opacity, and
+ * an animation outranks a plain declaration: hence the one `!important`.
+ */
+.seltool[data-waits='true'] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/*
+ * The Build view's controls at the left end (AI factory). When it has nothing to offer for a selection the group
+ * is empty: it then takes no room, and the group after it is the first of the bar again, with no hairline and
+ * none of the room the kit puts round one. (The quick fills have a padding of their own, which stays.)
+ */
+.seltool .seltool__run:empty {
+  display: none;
+}
+
+.seltool .seltool__run:empty + .k-toolbar__group {
+  margin-left: 0;
+  border-left: 0;
+}
+
+.seltool .seltool__run:empty + .k-toolbar__group:not(.seltool__swatches) {
+  padding-left: 0;
+}
+
+/* Quick fills: spaced so the ring of the chosen swatch does not touch its neighbours. */
+.seltool .seltool__swatches {
+  gap: 5px;
+  padding: 0 3px;
+}
+
+.seltool .seltool__swatches > .k-colorfield {
+  margin-left: -2px;
+}
+
+/* On a stage too narrow for the whole bar the quick fills go first: the wheel beside them still offers every colour. */
+.seltool[data-compact='true'] .seltool__quick {
+  display: none;
+}
+
+.seltool[data-compact='true'] .seltool__swatches {
+  gap: 2px;
+  padding: 0;
+}
+
+.seltool[data-compact='true'] .seltool__swatches > .k-colorfield {
+  margin-left: 0;
+}
+
+/*
+ * Three colour buttons side by side must not look alike. Each chip is redrawn as what it colours:
+ * a ring for the border, an underlined letter for the text, a stroke for a connector's line.
+ *
+ * These samples are small, and they show a colour of the diagram on a bar of the interface: dark ink on the
+ * dark bar, white on the light one, would leave nothing to see. So each is outlined in the colour of the icons
+ * beside it, which reads on the bar in both themes, and keeps the colour itself as its fill.
+ */
+.seltool__stroke .k-chip {
+  background: none;
+  box-shadow:
+    inset 0 0 0 3px var(--k-swatch),
+    0 0 0 1px var(--text-muted);
+  font-size: 0;
+}
+
+.seltool__line .k-chip {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--text-muted);
+  font-size: 0;
+  transform: rotate(-45deg);
+}
+
+/* Connectors of several colours: still a stroke (so it is not mistaken for the fill beside it), in no colour. */
+.seltool__line.insp-mixed > .k-chip {
+  background: var(--text-faint);
+}
+
+.seltool__line.insp-mixed > .k-chip::after {
+  content: none;
+}
+
+/* Popovers opened from the toolbar */
+.seltool-heads,
+.seltool-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  width: 220px;
+}
+
+/* The kinds of line as three pictures side by side: wide enough for each to be a target, no wider. */
+.seltool-kind {
+  width: 148px;
+}
+
+/*
+ * Dashes and width: the four widths as pictures with the number beside them for any other, so the two short
+ * labels get no more room than they need and each picture is wide enough to show its line.
+ */
+.seltool-line {
+  width: 276px;
+}
+
+.seltool-line .k-field {
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+
+.seltool-line .k-seg--fill {
+  flex: 1 1 0;
+}
+
+.seltool-line .insp-narrow {
+  flex: none;
+  width: 54px;
+}
+
+/* With no single width to show it reads "Mixed", which needs the room the padding normally takes. */
+.seltool-line .insp-narrow:has(input:placeholder-shown) {
+  padding: 0 4px;
+}
+
+/*
+ * "Edit label" rests while several connectors are selected (its tooltip says why), and is the first thing the
+ * bar does without on a stage too narrow for all of it: Shift+Enter on the line still types.
+ * With no bend point to remove it is alone in its group, and the group goes with it.
+ */
+.seltool .k-iconbtn[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+/* A resting button does not light up under the pointer or a press: only its tooltip answers. */
+.seltool .k-iconbtn[aria-disabled='true']:hover,
+.seltool .k-iconbtn[aria-disabled='true']:active {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.seltool[data-compact='true'] .seltool__text,
+.seltool[data-compact='true'] .seltool__textonly {
+  display: none;
+}
+
+/*
+ * "Reverse" says its word beside its two arrows (toolbar/ConnectorTools.tsx). Without the word it is one of the
+ * bar's square buttons, its arrows in the middle, and the bar is as wide as it was before it had the word. The
+ * word is the first thing a bar does without: it goes where the stage has no room, or no clear place, for the bar
+ * with it (`trimmed` of barSteps.ts, laid by useFollowSelection.ts before `compact`), so no bar drops "Edit
+ * text" for a word, and the word shows wherever the bar has room for it, whatever the window's width.
+ */
+.seltool .seltool__reverse {
+  min-width: var(--control-h);
+  padding: 0 5px 0 7px;
+}
+
+.seltool[data-trimmed='true'] .seltool__reverse .k-btn__label {
+  display: none;
+}
+
+/*
+ * The button that says where a connector goes in at a shape with a diagram inside (src/ui/inside) goes with
+ * "Edit label" on a stage too narrow for the whole bar, so that the bar is no wider there than it was without it:
+ * where the connector goes in is still set in the panel's "Where it attaches" and in the stage's menu.
+ */
+.seltool[data-compact='true'] .inside-button {
+  display: none;
+}
+
+/*
+ * In AI factory: the sentence that says whether a connector's look still follows what it is in a run, with the
+ * button that gives the role's look back under it (the bar's popovers and the panel's "Look" section).
+ */
+.conn-rolelook {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  white-space: normal;
+}
+
+/* It takes the keyboard when its button has done its work and gone: a place to be, not a control to show. */
+.conn-rolelook:focus {
+  outline: none;
+}
+
+.seltool-heads .conn-rolelook,
+.seltool-line .conn-rolelook {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+
+/* -------------------------------------------- shape themes and artwork */
+
+/*
+ * A row of small pictures of shapes, on a strip of the diagram's own background (set inline: it is the
+ * document's colour, not the interface's), so they look the way they do on the stage.
+ */
+.insp-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.insp-strip__item {
+  display: flex;
+  flex: none;
+}
+
+/* Fitted into its square whatever its proportions; never dragged out of the panel as an image. */
+.insp-picture {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* The artwork of the selected shapes: one picture in a well of its own with where it is from, or a short strip. */
+.insp-artwork__thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.insp-artwork__source,
+.insp-artwork__more {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.insp-artwork__source {
+  margin-left: var(--sp-1);
+}
+
+.insp .insp-artwork__strip,
+.insp-parts .insp-artwork__strip {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+}
+
+/*
+ * One end of a connector: the shape it is on, the side and the place along it. The second end keeps a little
+ * more distance from the first than the fields of one end keep from each other.
+ */
+.insp-end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.insp-end + .insp-end {
+  margin-top: var(--sp-1);
+}
+
+/* The name of the shape an end is on: text, not a control, and cut short rather than wrapped. */
+.insp-end__shape {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

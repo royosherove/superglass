@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 111" data-height="28">
+  <path d="M17.76 38.83Q15 40 15.48 37.04L20.52 5.96Q21 3 23.28 4.95L45.72 24.05Q48 26 45.24 27.17ZM60.76 27.17Q58 26 60.28 24.05L82.72 4.95Q85 3 85.48 5.96L90.52 37.04Q91 40 88.24 38.83Z" fill="#ffb627" stroke="#946a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M22.42 23.95Q20.5 24.5 20.95 22.55L23.05 13.45Q23.5 11.5 25.05 12.77L32.95 19.23Q34.5 20.5 32.58 21.05ZM73.42 21.05Q71.5 20.5 73.05 19.23L80.95 12.77Q82.5 11.5 82.95 13.45L85.05 22.55Q85.5 24.5 83.58 23.95Z" fill="#946a17" data-role="accent" data-raise="1"/>
+  <path d="M13 41A18 18 0 0 1 31 23L50.06 23L50.06 14.35A7 7 0 1 1 55.94 14.35L55.94 23L75 23A18 18 0 0 1 93 41L93 41.8L100 41.8A5 5 0 0 1 105 46.8L105 64.8A5 5 0 0 1 100 69.8L93 69.8L93 87A18 18 0 0 1 75 105L31 105A18 18 0 0 1 13 87L13 69.8L6 69.8A5 5 0 0 1 1 64.8L1 46.8A5 5 0 0 1 6 41.8L13 41.8ZM30.8 47L30.8 53A5 5 0 0 0 40.8 53L40.8 47A5 5 0 0 0 30.8 47ZM65.2 47L65.2 53A5 5 0 0 0 75.2 53L75.2 47A5 5 0 0 0 65.2 47Z" fill="#ffb627" stroke="#946a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="1"/>
+  <path d="M47 69L59 69A12 12 0 0 1 71 81L71 84A12 12 0 0 1 59 96L47 96A12 12 0 0 1 35 84L35 81A12 12 0 0 1 47 69Z" fill="#f5f7fb" stroke="#946a17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M46 76.5A7 5 0 1 1 60 76.5A7 5 0 1 1 46 76.5Z" fill="#2b303b" data-role="accent" data-raise="3"/>
+  <path d="M53 81.5L53 86M45 85.5Q49 91.5 53 86Q57 91.5 61 85.5" fill="none" stroke="#16181d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31 108L75 108A4 4 0 0 0 75 100L31 100A4 4 0 0 0 31 108Z" fill="#e5484d" stroke="#852a2d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M47.5 104A5.5 5.5 0 1 1 58.5 104A5.5 5.5 0 1 1 47.5 104Z" fill="#dfe5ee" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+</svg>

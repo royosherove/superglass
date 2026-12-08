@@ -1,0 +1,323 @@
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import { isOfficialArt, packArtwork } from '../../art'
+import { layCfnTypeCommands } from '../../commands/defs/insertCfn'
+import { commandHint } from '../../commands/meta'
+import { nextCommandIndex } from '../../commands/palette/model'
+import type { PaletteItem } from '../../commands/palette/model'
+import { allCommands, onCommandsChanged, runCommand } from '../../commands/registry'
+import type { Command } from '../../commands/registry'
+import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
+import { useDoc } from '../../store/docStore'
+import { useActiveLayer } from '../../store/selectors'
+import { useUI } from '../../store/uiStore'
+import { layDoors } from '../chrome/leanStands'
+import { useCommand } from '../chrome/useCommand'
+import type { CommandState } from '../chrome/useCommand'
+import { Button, Popover, TextField } from '../kit'
+import { dropFocus } from '../kit/focus'
+import { ArtIcon } from '../rail/ArtIcon'
+import { AwsRowSign } from '../rail/AwsRowSign'
+import { releaseCapture } from '../rail/carry'
+import { lastUsed } from '../rail/lastUsed'
+import type { LibraryEntry } from '../rail/library'
+import { recentConcepts } from '../rail/recent'
+import { ShapeIcon } from '../rail/ShapeIcon'
+import { useShapeTheme } from '../rail/themes'
+import { AwsHolder } from './AwsHolder'
+import { awsCount, carryOffTheList, entryOf, familiesOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
+
+/*
+ * “SHAPE…” OF THE TOOL LINE, AND THE LIST OF SHAPES IT OPENS UPWARD (the simple UI, UI-v2): the kit's panel on
+ * the kit's button, the kit's field at its head with the keyboard in it. WITH NOTHING TYPED the list shows the
+ * library's families: their names at its left with how many kinds each holds, what was used before first, and
+ * AWS's door last and always in sight; at its right the kinds of one family at a time. WITH LETTERS TYPED the
+ * rows are the kinds of shape that the list of commands gives for them, the first lit (./shapeRows.ts). The
+ * arrows move the light, and Return or a press on a row puts that kind on the drawing: in the middle of what is
+ * in sight, or at the right of the one selected shape, connected from it; Return with Option held, the key of
+ * the list of commands, lands it on its own though a shape is selected. One line under the field says which
+ * before the press, and names that key while a shape is selected; a strip under the rows says what the lit kind
+ * is and what it goes with. A ROW THAT IS
+ * CARRIED OFF THE LIST with the button held closes the list and lands where it is let go on the drawing, joined
+ * to nothing; with Shift held at a press on a row the kind stays in the hand instead, for several (the rail's
+ * own road: ./shapeRows.ts). Esc closes the list. The button is lit while a kind that is no text is in the
+ * hand. The list lays its opening as a door (../chrome/leanStands.ts) for as long as the button is in the page,
+ * so that a card outside this folder opens what the button opens.
+ */
+
+/** The registry's command of AWS's door: the last name of the list is that command under its own title. */
+const AWS_DOOR = 'insert.aws'
+
+/** The side of a kind's small picture on a row, in px. */
+const PICTURE = 16
+
+/** The command whose own `checked` says that a text is in the hand: “Shape…” is not lit for a text. */
+const TEXT_IN_HAND = 'insert.text'
+
+/** Every command of the registry: the same array until the registry changes, as a store's snapshot must be. */
+let registered: Command[] | null = null
+onCommandsChanged(() => {
+  registered = null
+})
+const everyCommand = (): Command[] => (registered ??= allCommands())
+
+/**
+ * A kind's small picture: the shape theme's artwork where the library's entry has one, else its outline in the
+ * kind's colour, chosen as the rail's own rows choose (../rail/PickList.tsx). A kind that wears a picture of
+ * AWS's own, and one that the library does not hold (a service of AWS, a type of AWS CloudFormation, a copied
+ * pack's shape), wears what the list of commands draws before its row: that picture where the page starts with
+ * it, else the chip of the kind's colour. So opening the list fetches nothing: asking for a picture that comes
+ * later would fetch its whole set.
+ */
+function Picture({ row, entry }: { row: PaletteItem; entry: LibraryEntry | undefined }) {
+  if (!entry || isOfficialArt(entry.art)) return row.swatch ? <AwsRowSign commandId={row.command.id} colour={row.swatch} /> : null
+  const artwork = packArtwork(entry.art)
+  return artwork ? <ArtIcon artwork={artwork} size={PICTURE} /> : <ShapeIcon kind={entry.kind} fill={entry.fill} size={PICTURE} />
+}
+
+/** A row: the kind's small picture, its name, whose it is, the word that found it, what it is, and under typed letters its family last. */
+function Row({ row, entry, family, id, lit, says, onLight, onPress, onLand }: { row: PaletteItem; entry: LibraryEntry | undefined; family: string | undefined; id: string; lit: boolean; says: string; onLight: () => void; onPress: (e: PointerEvent) => void; onLand: (keep: boolean) => void }) {
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={lit}
+      aria-disabled={!row.enabled || undefined}
+      aria-describedby={lit ? says : undefined}
+      data-command={row.command.id}
+      className="lean-shapes__row"
+      onMouseMove={onLight}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        // A finger or a pen captures the pointer for the row it pressed: let go, so that the press can leave the list and the stage sees it arrive and end.
+        releaseCapture(e)
+        onPress(e)
+      }}
+      onClick={(e) => onLand(e.shiftKey)}
+    >
+      <span className="lean-shapes__lead" aria-hidden="true">
+        <Picture row={row} entry={entry} />
+      </span>
+      <span className="lean-shapes__name">{row.command.title}</span>
+      {row.whose && <span className="lean-shapes__whose">{row.whose}</span>}
+      {row.also && <span className="lean-shapes__whose">also: {row.also}</span>}
+      <span className="lean-shapes__is">{row.hint}</span>
+      {family !== undefined && <span className="lean-shapes__family">{family}</span>}
+    </div>
+  )
+}
+
+/** The strip under the rows: what the lit kind is called, what it is and what it usually goes with. It keeps its room, so that the rows stand still while the light moves. */
+function Strip({ id, row }: { id: string; row: PaletteItem | undefined }) {
+  const words = row && stripOf(row)
+  return (
+    <p id={id} className="lean-shapes__strip">
+      {words && (
+        <>
+          <strong title={words.name}>{words.name}</strong>
+          {words.is && <span title={words.is}>{words.is}</span>}
+          {words.with && <span title={words.with}>{words.with}</span>}
+        </>
+      )}
+    </p>
+  )
+}
+
+/**
+ * AWS's door, the last name of the list and always in sight: the registry's own command under its own title,
+ * with how many of AWS's services stand behind it, or fit the typed letters. A press closes the list and opens
+ * the door where the door stands: on “Shape…” (./AwsHolder.tsx), or on the rail where the open place has its
+ * classic bars.
+ */
+function Door({ door, typed, close }: { door: CommandState; typed: string; close: () => void }) {
+  const count = useMemo(() => awsCount(typed), [typed])
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="lean-shapes__group lean-shapes__door"
+      data-command={AWS_DOOR}
+      title={commandHint(AWS_DOOR)}
+      disabled={!door.enabled}
+      onClick={() => {
+        close()
+        runCommand(AWS_DOOR)
+      }}
+    >
+      <span className="lean-shapes__group-parts">
+        <span className="lean-shapes__group-name">{door.title}</span>
+        <span className="lean-shapes__count">{count}</span>
+      </span>
+    </Button>
+  )
+}
+
+/** The open list: the field, the line of where a press lands, the families' names, the rows and the strip. */
+function List({ close }: { close: () => void }) {
+  const plain = useUI((s) => s.appMode !== 'factory')
+  // The list shows the diagram's shape theme, as the library does.
+  const themeId = useShapeTheme()
+  // The rows follow the registry: a command that is registered while the list is open is a row without a second opening.
+  const commands = useSyncExternalStore(onCommandsChanged, everyCommand)
+  // The commands of CloudFormation's resource types are made the first time a list asks for them, as the list of commands makes them.
+  useLayoutEffect(() => layCfnTypeCommands(), [])
+  const families = useMemo(() => familiesOf(plain, themeId), [plain, themeId])
+  // What was used before is read as the list opens, as the library reads it: a pick is remembered at once, and taking it in would move the names under the pointer.
+  const [used] = useState(() => usedBefore(families, recentConcepts(), lastUsed()))
+  const names = useMemo(() => (used ? [used, ...families] : families), [used, families])
+  const [typed, setTyped] = useState('')
+  const [shown, setShown] = useState(names[0].name)
+  const [lit, setLit] = useState(0)
+  const searching = typed.trim() !== ''
+  const adds = useMemo(() => kindRows(commands), [commands])
+  const kinds = useMemo(() => (searching ? typedKinds(commands, typed) : familyRows(names.find((family) => family.name === shown) ?? names[0], adds)), [searching, commands, typed, names, shown, adds])
+  const listId = useId()
+  const landsId = useId()
+  const stripId = useId()
+  const parts = useRef<HTMLDivElement>(null)
+  const rows = useRef<HTMLDivElement>(null)
+  const groups = useRef<HTMLUListElement>(null)
+  const layer = useActiveLayer()
+  const door = useCommand(AWS_DOOR)
+  // What the line says hangs on what is selected and on the shapes' names: read again when either changes.
+  useUI((s) => s.selection)
+  useDoc((s) => s.doc.nodes)
+  const at = Math.min(lit, kinds.length - 1)
+  const rowId = (index: number): string => `${listId}-${index}`
+
+  // The lit row and the lit name are in sight, however far the arrows walked.
+  useLayoutEffect(() => {
+    rows.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [at, kinds])
+  useLayoutEffect(() => {
+    groups.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [shown])
+
+  /** A press on a row, or Return on the lit one: the list closes, the keyboard is the drawing's, and the kind lands with its name open; with Option held at Return (`alone`) it lands on its own though a shape is selected; with Shift held at the press (`keep`) it stays in the hand instead. A row that cannot run stays, with the list. */
+  const land = (row: PaletteItem | undefined, { keep = false, alone = false } = {}): void => {
+    if (!row?.enabled) return
+    close()
+    if (keep) takeInHand(row)
+    else landKind(row, { connected: !alone })
+  }
+
+  /** A press went down on a row: it is followed, and where it leaves the list's box the row's kind goes with it. */
+  const follow = (e: PointerEvent, row: PaletteItem): void => {
+    if (parts.current) carryOffTheList({ pointerId: e.pointerId, pointerType: e.pointerType, currentTarget: parts.current }, row, close)
+  }
+
+  /** A name of the list: its family's kinds stand at the right, the first lit, and the field is empty. */
+  const show = (family: string): void => {
+    setTyped('')
+    setShown(family)
+    setLit(0)
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setLit(nextCommandIndex(kinds, at, e.key === 'ArrowDown' ? 1 : -1))
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && typed === '') {
+      // With nothing typed the two keys have no caret to move: they step from name to name, and stop at the first and the last.
+      e.preventDefault()
+      const from = names.findIndex((family) => family.name === shown)
+      show(names[Math.min(names.length - 1, Math.max(0, from + (e.key === 'ArrowRight' ? 1 : -1)))].name)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      // Option held: the list of commands' key for a pick on its own (PICK_ON_ITS_OWN_CHORD), read as that list reads it.
+      land(kinds[at], { alone: e.altKey })
+    }
+  }
+
+  return (
+    <div ref={parts} className="lean-shapes__parts" data-status-hint={SHAPE_LIST_KEYS}>
+      <TextField
+        className="lean-shapes__field"
+        autoFocus
+        role="combobox"
+        aria-label={SHAPE_FIELD}
+        aria-expanded={kinds.length > 0}
+        aria-controls={listId}
+        aria-activedescendant={kinds.length > 0 ? rowId(at) : undefined}
+        aria-describedby={landsId}
+        placeholder={SHAPE_FIELD}
+        spellCheck={false}
+        autoComplete="off"
+        value={typed}
+        onChange={(value) => {
+          setTyped(value)
+          setLit(0)
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <p id={landsId} className="lean-shapes__lands" aria-live="polite">
+        {landsSays(layer, joinedBy(kinds[at]))}
+      </p>
+      {/* A press on a name or on a row leaves the keyboard in the field. */}
+      <div className="lean-shapes__body" onMouseDown={(e) => e.preventDefault()}>
+        <div className="lean-shapes__names">
+          <ul ref={groups} className="lean-shapes__groups" aria-label={FAMILIES}>
+            {names.map((family) => (
+              <li key={family.name}>
+                <Button variant="ghost" size="sm" className="lean-shapes__group" aria-current={!searching && family.name === shown ? 'true' : undefined} onClick={() => show(family.name)}>
+                  <span className="lean-shapes__group-parts">
+                    <span className="lean-shapes__group-name">{family.name}</span>
+                    <span className="lean-shapes__count">{family.kinds.length}</span>
+                  </span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Door door={door} typed={typed} close={close} />
+        </div>
+        <div className="lean-shapes__kinds">
+          <div ref={rows} id={listId} role="listbox" aria-label={SHAPES} className="lean-shapes__rows">
+            {kinds.map((row, index) => (
+              <Row key={row.command.id} row={row} entry={entryOf(row, families)} family={searching ? familyOf(row) : undefined} id={rowId(index)} lit={index === at} says={stripId} onLight={() => setLit(index)} onPress={(e) => follow(e, row)} onLand={(keep) => land(row, { keep })} />
+            ))}
+            {kinds.length === 0 && searching && <p className="lean-shapes__none">{noShapeFound(typed.trim(), door.title ?? '')}</p>}
+          </div>
+          <Strip id={stripId} row={kinds[at]} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ShapeList() {
+  const [open, setOpen] = useState(false)
+  /** “Shape…” itself: where the simple UI has no rail, AWS's door hangs on it (./AwsHolder.tsx). */
+  const button = useRef<HTMLButtonElement>(null)
+  // Lit while a kind of shape that is no text is in the hand, by whatever road it came there.
+  const kindInHand = useUI((state) => state.tool === 'place' && state.placing !== null)
+  const textInHand = useCommand(TEXT_IN_HAND).checked === true
+  // The door of the cards: laid for as long as the button stands.
+  useLayoutEffect(() => {
+    layDoors({ shapes: () => setOpen(true) })
+    return () => layDoors({ shapes: undefined })
+  }, [])
+  /** The list closes for a deed of its own, and the keyboard is the drawing's: what the deed opens takes it from there. */
+  const close = (): void => {
+    dropFocus()
+    setOpen(false)
+  }
+  return (
+    <>
+      <Popover
+        open={open}
+        onOpenChange={setOpen}
+        side="top"
+        label={SHAPES}
+        className="lean-shapes"
+        trigger={
+          <Button ref={button} className="lean-tools__button" title={SHAPE_SAYS} aria-pressed={kindInHand && !textInHand}>
+            {SHAPE}
+          </Button>
+        }
+      >
+        <List close={close} />
+      </Popover>
+      <AwsHolder shape={button} listOpen={open} setListOpen={setOpen} />
+    </>
+  )
+}

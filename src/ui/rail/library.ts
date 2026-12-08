@@ -1,0 +1,307 @@
+import { CLASSIC_THEME } from '../../art'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
+import type { Color, ShapeKind } from '../../model/types'
+
+/**
+ * The concept library's contents, its search and the way the arrow keys walk it. Pure, so the flyout only
+ * has to draw the result.
+ */
+
+export interface LibraryEntry {
+  /** Concept id, as in `CONCEPTS`. */
+  id: string
+  name: string
+  hint: string
+  group: string
+  /** The shape a diagram in this shape theme draws the concept with: 'art' when the theme has artwork for it. */
+  kind: ShapeKind
+  /** The colour a shape dropped from this entry will have. Left out for a basic shape, which is shown as a line icon. */
+  fill?: Color
+  /** Id of the artwork the theme draws the concept with ("<theme>/<concept id>"), when it has one. */
+  art?: string
+  /** Other words people look for this by: its starting label, its shape's name and everyday synonyms. */
+  aliases: string
+}
+
+/**
+ * The everyday words a concept is also found by, as one string: what people type when they look for it ("db",
+ * "pr", "prod") and its name, its starting label, its shape and its hint do not already say. They are the
+ * `words` of the shape's own file; empty when the file gives none.
+ */
+export function everydayWords(conceptId: string): string {
+  return conceptById(conceptId)?.words ?? ''
+}
+
+function toEntry(concept: ConceptSpec, themeId: string): LibraryEntry {
+  const look = conceptLook(concept, themeId)
+  const entry: LibraryEntry = {
+    id: concept.id,
+    name: concept.name,
+    hint: concept.hint,
+    group: concept.group,
+    kind: look.kind,
+    fill: look.style.fill,
+    // The basic shape's name is a search word in every theme: a database is "the cylinder" whatever it is drawn as.
+    aliases: [concept.label, KINDS[concept.kind].name, everydayWords(concept.id)].join(' '),
+  }
+  if (look.art) entry.art = look.art
+  return entry
+}
+
+/**
+ * Every concept, group by group: the groups in `order` (the catalogue's own section order by default),
+ * the concepts of each group in catalogue order. Each is shown the way the shape theme `themeId` draws it
+ * (the classic basic shapes by default); the theme changes the pictures and nothing else.
+ */
+export function libraryEntries(
+  concepts: readonly ConceptSpec[] = CONCEPTS,
+  order: readonly string[] = CONCEPT_GROUPS,
+  themeId: string = CLASSIC_THEME,
+): LibraryEntry[] {
+  const known = order.flatMap((group) => concepts.filter((c) => c.group === group))
+  // A group the order does not mention still shows up, after the ones it does.
+  const rest = concepts.filter((c) => !order.includes(c.group))
+  return [...known, ...rest].map((concept) => toEntry(concept, themeId))
+}
+
+/** True when the theme draws at least one of the entries with artwork: the library then shows pictures in a grid. */
+export function hasArtwork(entries: readonly LibraryEntry[]): boolean {
+  return entries.some((entry) => entry.art !== undefined)
+}
+
+/** The groups that have entries, in the order they appear. */
+export function groupsOf(entries: readonly LibraryEntry[]): string[] {
+  return [...new Set(entries.map((e) => e.group))]
+}
+
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+const NO_MATCH = Number.POSITIVE_INFINITY
+
+/** The worst score of a term that fits the entry's name: its start (0) or the start of a later word of it (1). */
+const IN_NAME = 1
+
+/**
+ * What a region (a zone) gives way by when it and a shape are named for what was typed equally well: less
+ * than a whole step, so it still comes before anything that fits less well.
+ */
+const REGION_GIVES_WAY = 0.5
+
+/**
+ * How well one search term fits an entry: 0 is best, `NO_MATCH` means it does not fit at all.
+ * A term only ever matches the START of a word. That keeps one-letter queries from matching nearly
+ * everything, and it means a longer query can never bring back a row a shorter one had dropped.
+ */
+function termScore(entry: LibraryEntry, term: string): number {
+  if (entry.name.toLowerCase().startsWith(term)) return 0
+  if (words(entry.name).some((w) => w.startsWith(term))) return 1
+  if (words(entry.aliases).some((w) => w.startsWith(term))) return 2
+  if (words(entry.hint).some((w) => w.startsWith(term))) return 3
+  // The section's own name comes last: "tests" lists the whole Tests section, behind anything named for it.
+  if (words(entry.group).some((w) => w.startsWith(term))) return 4
+  return NO_MATCH
+}
+
+export interface LibrarySearch {
+  /** Matching entries, still in catalogue order so rows only ever disappear as the query grows. */
+  entries: LibraryEntry[]
+  /** Index into `entries` of the closest match: the row Enter should pick. −1 when nothing matches. */
+  best: number
+}
+
+/**
+ * Filters the library by a typed query. Every word of the query has to fit the entry somewhere.
+ *
+ * Of the entries that fit equally well the first in the list is the closest match, with one exception: when
+ * what was typed is in the names of a shape and of a region alike ("agent": Agent runtime, a zone, and Agent
+ * loop), the shape is. A shape is what is added far more often, and Enter on a region drops a boundary
+ * several shapes wide. A region found by any other word of its own keeps its place.
+ */
+export function searchLibrary(entries: readonly LibraryEntry[], query: string): LibrarySearch {
+  const terms = words(query)
+  if (terms.length === 0) return { entries: [...entries], best: entries.length > 0 ? 0 : -1 }
+  const typed = query.trim().toLowerCase()
+  const matches: LibraryEntry[] = []
+  let best = -1
+  let bestScore = NO_MATCH
+  for (const entry of entries) {
+    let score = 0
+    let named = true
+    for (const term of terms) {
+      const fit = termScore(entry, term)
+      if (fit > IN_NAME) named = false
+      score += fit
+    }
+    if (score === NO_MATCH) continue
+    // The name typed out in full beats every other match, wherever it stands in the list.
+    if (entry.name.toLowerCase() === typed) score = -1
+    else if (named && entry.kind === 'zone') score += REGION_GIVES_WAY
+    if (score < bestScore) {
+      bestScore = score
+      best = matches.length
+    }
+    matches.push(entry)
+  }
+  return { entries: matches, best }
+}
+
+/** Heading of the section that repeats what was picked lately. (No group of the catalogue has this name.) */
+export const RECENT_SECTION = 'Recently used'
+
+/**
+ * The entries behind a list of concept ids, in the order of the ids (most recently picked first).
+ * Ids the library does not know (a concept that has since been removed) are skipped.
+ */
+export function recentEntries(entries: readonly LibraryEntry[], ids: readonly string[]): LibraryEntry[] {
+  const byId = new Map(entries.map((e) => [e.id, e]))
+  return ids.flatMap((id) => byId.get(id) ?? [])
+}
+
+export interface LibrarySection {
+  /** The heading: a group of the catalogue, or `RECENT_SECTION`. */
+  group: string
+  /** Each row with its position in the flat list, which is what the arrow keys walk. */
+  rows: Array<{ entry: LibraryEntry; index: number }>
+}
+
+/**
+ * Splits a flat result list into its groups, keeping the flat order. Entries given as `recent` come first,
+ * as a section of their own: they are rows like any other, so the flat list holds them twice.
+ */
+export function sections(entries: readonly LibraryEntry[], recent: readonly LibraryEntry[] = []): LibrarySection[] {
+  const out: LibrarySection[] = []
+  let index = 0
+  if (recent.length > 0) out.push({ group: RECENT_SECTION, rows: recent.map((entry) => ({ entry, index: index++ })) })
+  for (const entry of entries) {
+    const last = out[out.length - 1]
+    if (last && last.group === entry.group && last.group !== RECENT_SECTION) last.rows.push({ entry, index })
+    else out.push({ group: entry.group, rows: [{ entry, index }] })
+    index++
+  }
+  return out
+}
+
+/** The heading of the section the row at flat position `index` is in, or null when there is no such row. */
+export function sectionAt(list: readonly LibrarySection[], index: number): string | null {
+  for (const section of list) {
+    const first = section.rows[0]?.index ?? 0
+    if (index >= first && index < first + section.rows.length) return section.group
+  }
+  return null
+}
+
+/** Flat position of the first row of a section, or −1 when the list has no such section. */
+export function sectionStart(list: readonly LibrarySection[], group: string): number {
+  return list.find((section) => section.group === group)?.rows[0]?.index ?? -1
+}
+
+export interface IndexEntry {
+  /** A group of the catalogue, or `RECENT_SECTION`. */
+  group: string
+  /** Rows the section has in the list right now: all of its concepts, or only the matches while searching. */
+  count: number
+}
+
+/**
+ * The section index beside the list: every section the library has, in list order, each with the number
+ * of rows it has right now. A section stays in the index when a search leaves it empty (with a count of 0),
+ * so the index never reshuffles while typing.
+ */
+export function sectionIndex(
+  groups: readonly string[],
+  shown: readonly LibrarySection[],
+  hasRecent: boolean,
+): IndexEntry[] {
+  const counts = new Map(shown.map((section) => [section.group, section.rows.length]))
+  return [...(hasRecent ? [RECENT_SECTION] : []), ...groups].map((group) => ({ group, count: counts.get(group) ?? 0 }))
+}
+
+/**
+ * Which section a scrolled list is showing: the last one whose top edge has reached the top of the list,
+ * or simply the last one when the list is scrolled to its end (a short last section never gets to the top).
+ * `tops` are the sections' top edges measured from the top edge of the list's viewport, in list order
+ * (negative once scrolled past). Returns the section's position in `tops`; −1 for an empty list.
+ */
+export function sectionInView(tops: readonly number[], atEnd = false): number {
+  if (atEnd) return tops.length - 1
+  let current = tops.length > 0 ? 0 : -1
+  tops.forEach((top, i) => {
+    // A pixel of slack: scroll positions and measured edges are fractions on some screens.
+    if (top <= 1) current = i
+  })
+  return current
+}
+
+/** Moves a highlight through `count` rows, wrapping at both ends. −1 (nothing highlighted) enters at the nearer end. */
+export function stepIndex(count: number, current: number, delta: number): number {
+  if (count <= 0) return -1
+  if (current < 0) return delta > 0 ? 0 : count - 1
+  return (((current + delta) % count) + count) % count
+}
+
+/* --------------------------------------------------------------------- grid */
+
+/**
+ * The rows of tiles as they are laid out when the library is a grid: every section is a grid of its own,
+ * `columns` wide and filled row by row, and the sections follow one another down the list. Each row lists
+ * the flat positions of its tiles, left to right.
+ */
+function tileRows(list: readonly LibrarySection[], columns: number): number[][] {
+  const width = Math.max(1, Math.floor(columns))
+  const out: number[][] = []
+  for (const section of list) {
+    for (let start = 0; start < section.rows.length; start += width) {
+      out.push(section.rows.slice(start, start + width).map((row) => row.index))
+    }
+  }
+  return out
+}
+
+/** The column (0 = leftmost) of the tile at flat position `index` in a grid `columns` wide; −1 when there is no such tile. */
+export function gridColumn(list: readonly LibrarySection[], columns: number, index: number): number {
+  for (const row of tileRows(list, columns)) {
+    const at = row.indexOf(index)
+    if (at >= 0) return at
+  }
+  return -1
+}
+
+export interface RowStep {
+  /**
+   * The column to head for. Pass the column the walk started in to carry it through rows too short to
+   * have it; by default the highlighted tile's own column.
+   */
+  column?: number
+  /** At the top or bottom of the list: carry on from the other end (the default), or stop at the last row. */
+  wrap?: boolean
+}
+
+/**
+ * Moves the highlight up (`rows` < 0) or down by whole rows of tiles, staying in its column: the tile
+ * straight above or below, crossing into the neighbouring section when its own has no more rows, and the
+ * last tile of a row that is too short to have that column. −1 (nothing highlighted) enters at the nearer end.
+ */
+export function gridRowStep(
+  list: readonly LibrarySection[],
+  columns: number,
+  current: number,
+  rows: number,
+  { column, wrap = true }: RowStep = {},
+): number {
+  const grid = tileRows(list, columns)
+  if (grid.length === 0) return -1
+  const last = grid.length - 1
+  const from = grid.findIndex((row) => row.includes(current))
+  if (from < 0) return rows > 0 ? grid[0][0] : grid[last][grid[last].length - 1]
+  const wanted = column !== undefined && column >= 0 ? column : grid[from].indexOf(current)
+  const span = grid.length
+  const to = wrap ? (((from + rows) % span) + span) % span : Math.max(0, Math.min(last, from + rows))
+  const row = grid[to]
+  return row[Math.min(wanted, row.length - 1)]
+}

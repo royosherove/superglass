@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 100" data-height="22">
+  <rect x="4" y="46" width="90" height="52" rx="9" fill="#ffffff" stroke="#5d6778" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="0"/>
+  <path d="M11 54A1 1 0 1 1 13 54A1 1 0 1 1 11 54ZM85 54A1 1 0 1 1 87 54A1 1 0 1 1 85 54ZM11 90A1 1 0 1 1 13 90A1 1 0 1 1 11 90ZM85 90A1 1 0 1 1 87 90A1 1 0 1 1 85 90Z" fill="none" stroke="#5d6778" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="26" y="64" width="46" height="17" rx="4" fill="#2b303b" stroke="#b4bac6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M34.5 72.5L63.5 72.5" fill="none" stroke="#f5f7fb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="40" y="24" width="18" height="14" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="29" y="35" width="40" height="13" rx="3" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M12 27L12 22Q12 3 49 3Q86 3 86 22L86 27Q86 29 84 29L14 29Q12 29 12 27Z" fill="#2fc55e" stroke="#1b7237" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M23 17Q28 9.5 41 7.5" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+</svg>

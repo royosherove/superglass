@@ -1,0 +1,10 @@
+{
+  "name": "Source control",
+  "hint": "Where the code lives: GitHub, GitLab, Azure DevOps…",
+  "group": "Work and code",
+  "kind": "box",
+  "style": { "fill": "#3b4252" },
+  "size": { "height": 44 },
+  "words": "git vcs scm",
+  "order": 1360
+}

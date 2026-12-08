@@ -1,0 +1,99 @@
+import type { ReactNode } from 'react'
+import type { ID } from '../../model/types'
+
+/**
+ * THE SLOT of the phases' bar: what other seats mount on it without a line in the bar's own files. The roadmap
+ * registers its number and its button as parts, the one short fact of a phase, and the slide that closes a walk
+ * through the phases before a room. With nothing registered the bar has no part, a phase no fact and the walk
+ * no closing slide, and all is whole without them.
+ */
+
+export interface BarPart {
+  id: string
+  /** Where it stands among the parts: lower first. */
+  order: number
+  render: () => ReactNode
+}
+
+/**
+ * The one short fact of a phase: a sentence in every state, and what the number in it is from. `stood`, while the
+ * fact is worked out again: the sentence it makes way for, whose room a drawer of several lines keeps.
+ */
+export interface PhaseFact {
+  say: string
+  from?: string
+  stood?: string
+}
+
+type Take = () => void
+
+let parts: readonly BarPart[] = []
+let teller: ((phaseId: ID) => PhaseFact) | null = null
+let closing: { name: string; render: () => ReactNode } | null = null
+const listeners = new Set<() => void>()
+
+function changed(): void {
+  for (const listener of listeners) listener()
+}
+
+/** Mounts a part on the bar. A part of the same id is replaced. Answers the function that takes it off again. */
+export function registerBarPart(part: BarPart): Take {
+  parts = [...parts.filter((other) => other.id !== part.id), part].sort((a, b) => a.order - b.order)
+  changed()
+  return () => {
+    parts = parts.filter((other) => other !== part)
+    changed()
+  }
+}
+
+/** The parts in their order: the same list until one is registered or taken off. */
+export function barParts(): readonly BarPart[] {
+  return parts
+}
+
+export function onBarPartsChanged(listener: () => void): Take {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Registers who tells a phase's one fact: it answers a sentence in EVERY state (the number, "Working out…", or why there is none). */
+export function registerPhaseFact(tell: (phaseId: ID) => PhaseFact): Take {
+  teller = tell
+  return () => {
+    if (teller === tell) teller = null
+  }
+}
+
+/** The one short fact of a phase. Null ONLY when nobody is registered to tell it. */
+export function phaseFact(phaseId: ID): PhaseFact | null {
+  return teller ? teller(phaseId) : null
+}
+
+const factListeners = new Set<() => void>()
+
+/** Said by whoever tells the facts when a fact may read otherwise now (a number was worked out): who drew one draws again. */
+export function phaseFactChanged(): void {
+  for (const listener of factListeners) listener()
+}
+
+export function onPhaseFactChanged(listener: () => void): Take {
+  factListeners.add(listener)
+  return () => factListeners.delete(listener)
+}
+
+/** Registers the one slide after the last phase of a walk before a room, under the name the line while presenting calls it by. */
+export function registerClosingSlide(name: string, render: () => ReactNode): Take {
+  const slide = { name, render }
+  closing = slide
+  return () => {
+    if (closing === slide) closing = null
+  }
+}
+
+export function closingSlideName(): string | null {
+  return closing?.name ?? null
+}
+
+export function closingSlide(): (() => ReactNode) | null {
+  return closing?.render ?? null
+}

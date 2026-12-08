@@ -1,0 +1,1014 @@
+/**
+ * THE PAIRS: a command can step aside for another, each pair with its reason. `steppedAside` of ./order.ts reads
+ * them: where the first row of the list is the `aside` of a pair that holds, and the command the pair names is in
+ * the list and takes the place, the named one goes first and the row is second; no other row moves. The first
+ * pair that holds decides. By id, so a rename turns no row, and a pair whose command is not registered does
+ * nothing. ./firstRows.ts holds what each must bring first. No import: the table is words.
+ *
+ * A pair for WORDS has an end (`upTo`): it holds while those words are being typed and for them whole, and no
+ * further. A word typed after them, or other words that list both rows, are on their way elsewhere, and a longer
+ * wording must never give a row less than it gave before there were pairs: “go to b” is Go to Build. The row such
+ * a pair puts first says the words beside its title where the title does not show them (“also: go to”).
+ *
+ * A pair whose row CHANGES THE DRAWING where the other only goes somewhere has NO end: whatever lists both rows
+ * gets the one that changes nothing (“the next layer”, “up a layer”, “layers above”). A list of the wordings that
+ * walk has an end, and twice the fault stood one word past it. What is listed is the other way round: when the
+ * row that changes the drawing leads (the pair for “layer” alone). “a” or “an” before a typing changes nothing of
+ * that: “a layer above” goes to the layer above, as “layer above” does.
+ */
+/**
+ * In place of a command in `for`: THE ROW THAT STANDS RIGHT UNDER the command that steps aside. For a command that
+ * came to the list after its rows were settled and whose title is the shortest that begins with a typing (“Put
+ * in…” for “pu” and “put”): what led before it came differs from view to view (four commands for those two
+ * typings), a pair names ONE command, and no `unless` can tell a view. The row under it IS what led before it
+ * came, in every state: it leads again, as it was, and the command stands right under it.
+ * SEVERAL such commands may come, one after another, with titles that begin alike (“Set up the agent…”, then the
+ * two that set a start point and an end point): where they stand at the head of the list together they ALL step
+ * aside for the first row that is none of them, and stand under it in the order they came, which is the order of
+ * their pairs in this table: the pair of a command is written AFTER the pairs of the commands that came before it.
+ */
+export const THE_ROW_UNDER_IT = 'the row under it'
+
+export interface StepsAside {
+  /** The command that steps aside, where it is the first row of the list. */
+  aside: string
+  /** The command it steps aside for, by id; or `THE_ROW_UNDER_IT`. */
+  for: string
+  /** Three whens and no fourth. */
+  when: 'while it cannot run' | 'while the other can run' | 'whether or not the other can run'
+  /** The wordings the pair ends with, where it has an end: it holds while one of them is being typed and for it whole, and no further. */
+  upTo?: readonly string[]
+  /** The typing the pair begins with, where it has a beginning: it holds once what was typed has gone as far as these words (each of them begins the word typed at its place), and not on the way to them. */
+  from?: string
+  /**
+   * Where the other command asks for a name in a dialog: what is typed after the pair's words is one (`aNameAfter`
+   * of ./order.ts), and the dialog begins with it. 'or a row of their own': the words can also go on to a row
+   * (“go to b” is Go to Build), which leads where it is found. 'and nothing else': the command's row leads
+   * whatever follows, from the first letter of the name to its last.
+   */
+  thenAName?: 'or a row of their own' | 'and nothing else'
+  /** True where only the pair's words whole find the other command (a word of ./alsoSaid.ts): on the way to them it is asked alone, as they find it. */
+  askedAlone?: true
+  /**
+   * A command that keeps the pair from holding while it is listed and can run: the list has an answer of its own there.
+   * A pair for the row under it may name ITS OWN command: it then steps aside only while it cannot run, and leads once it
+   * can (a word that is the command's own where Enter does something, and the row's that led where Enter would do nothing).
+   */
+  unless?: string
+  /**
+   * True where the pair holds in Basic too. FOR TWO CASES ONLY: a command that is NEW would else take in Basic a
+   * place main gave to another (“Go back”, the shortest title that begins with “go”, before “Go to Build”); and a
+   * row would else change what is kept, at Enter, where the typing did not ask for it (“Update the linked diagram”
+   * for “linked”). Every other pair is AI factory's alone: Basic's list is, to the row, what it was.
+   */
+  inBasicToo?: true
+  why: string
+}
+
+/** The words people have for a connector: the wordings of the two pairs that lead from the pointer's tool to a connector made by keys. */
+const A_CONNECTOR = ['connect', 'link', 'arrow', 'line']
+/** Those words going on to the other shape, whose name follows: “arrow to”. */
+const TO_ANOTHER_SHAPE = A_CONNECTOR.map((word) => `${word} to`)
+
+export const STEPS_ASIDE: readonly StepsAside[] = [
+  {
+    aside: 'view.startView.clear',
+    for: 'view.startView',
+    when: 'while it cannot run',
+    why: '"start view" with none set means setting one: the shorter title of the command that removes it led, greyed, and Enter did nothing.',
+  },
+  {
+    aside: 'explain.remove',
+    for: 'explain.write',
+    when: 'while it cannot run',
+    why: '"edit the explanation" on an item that shows none means writing one: the row that removes it led, greyed, and Enter did nothing.',
+  },
+  {
+    aside: 'explain.write',
+    for: 'agent.chat',
+    when: 'while it cannot run',
+    why: '"an", on its way to "an agent", with nothing selected to explain: the shorter title "Add an explanation…" led, greyed, where "Chat with an agent" always did.',
+  },
+  {
+    aside: 'edit.mark',
+    for: 'view.background.custom',
+    when: 'while it cannot run',
+    unless: 'style.line.ink',
+    why: '"colour" with nothing selected: the canvas is what a colour can be given to. The row that marks what leaves a shape led, greyed, and Enter did nothing. With a connector selected its own colours can run right under that row: the canvas is not what is in hand, and the list is what it was.',
+  },
+  {
+    aside: 'factory.view.build',
+    for: 'select.byName',
+    when: 'while the other can run',
+    upTo: ['go to', 'find', 'search', 'locate', 'where is', 'jump to'],
+    thenAName: 'or a row of their own',
+    why: '"go to" with no view named after it means going to a shape ("go to the reviewer"): Enter went to Build, or nowhere while Build was open. With a further word the views lead as they always did: "go to b" is Go to Build. "find", "search", "locate", "where is" and "jump to" stand beside "go to" for the name that follows them and for nothing else ("find the reviewer", "where is the reviewer"): Go to Build leads on the way to none of them, so no row steps aside there, and a wording that finds a row by those words is the list it was ("find bottleneck" is Go to Bottleneck).',
+  },
+  {
+    aside: 'whatIs.open',
+    for: 'select.byName',
+    when: 'while it cannot run',
+    upTo: ['where is'],
+    why: '"where is" with no one shape selected is on its way to a name ("where is the reviewer": the pair of "go to"): "What is this shape?" led by the "is" of its title and its keyword "where", greyed, and Enter did nothing. With one shape or connector selected that has a card that row can run and leads, as it always did.',
+  },
+  {
+    aside: 'visited.back',
+    for: 'select.byName',
+    when: 'whether or not the other can run',
+    upTo: ['go'],
+    why: '"go" is on its way to "go to", as it always was, with a place to go back to and with none: the shorter title "Go back" led, and Enter went one place back (greyed, it did nothing) where it always opened the dialog that goes to something on the drawing (the pair of "go to"). "Go back" stands right under that row. Its own words are its own: "go b" and "go back" find it first, greyed too.',
+  },
+  {
+    aside: 'visited.back',
+    for: 'factory.view.build',
+    when: 'whether or not the other can run',
+    upTo: ['go'],
+    inBasicToo: true,
+    why: '"go" in Basic, where no row goes to something on the drawing by its name: "Go to Build" led, as it always did, and Enter went to AI factory; the shorter title "Go back" took the first row, and Enter went one place back or, greyed, did nothing. "Go back" stands right under it. In AI factory the pair before this one has taken the place already.',
+  },
+  {
+    aside: 'visited.back',
+    for: 'diagram.root',
+    when: 'while the other can run',
+    upTo: ['back'],
+    inBasicToo: true,
+    why: '"back" inside a diagram is the way out of it, as it always was: "Go back", by its name, took the first row from "Back to the top", and Enter went one place back, still inside. "Go back" stands right under it. On the main diagram no way out can run and "back" is Go back; "go back" is Go back everywhere.',
+  },
+  {
+    aside: 'visited.forward',
+    for: 'edit.redo',
+    when: 'while it cannot run',
+    upTo: ['forward'],
+    inBasicToo: true,
+    why: '"forward" with a step to redo and no place to go forward to is Redo, as it always was: "Go forward", by its name, took the first row, greyed, and Enter did nothing where it redid the step. Where "Go forward" can run it leads; with nothing to redo either, it leads greyed and Redo stands greyed right under it.',
+  },
+  {
+    aside: 'help.tutorial.storyBuild',
+    for: 'diagram.create',
+    when: 'whether or not the other can run',
+    upTo: ['make a'],
+    inBasicToo: true,
+    why: '"make a" in Basic, on its way to "make a story": the tutorial "Build a story" is found by "make" and took the first row from "Create a diagram inside", which makes a diagram in the one selected shape (and led greyed with none selected). A command that makes something keeps the place it had; from "make a st" on the tutorial leads. In AI factory another row leads for "make a" and the tutorial is not first.',
+  },
+  {
+    aside: 'help.tutorial.storyBuild',
+    for: 'help.tutorial.drawing',
+    when: 'whether or not the other can run',
+    upTo: ['build a'],
+    inBasicToo: true,
+    why: '"build a" is on its way to "build a drawing" as much as to "build a story": the tutorial "Build a drawing" led for it before "Build a story" came, whose shorter title took the first row in every view and in Basic. It leads again, the new tutorial right under it; one letter on ("build a s") the words are the story\'s and its tutorial leads.',
+  },
+  {
+    aside: 'layer.toggleVisible',
+    for: 'layer.addAbove',
+    when: 'while the other can run',
+    upTo: ['layer'],
+    why: '"layer" alone asks for a layer, as "person" asks for a person: the shortest title, "Show layer", led, and Enter hid the layer in hand with everything on it.',
+  },
+  {
+    aside: 'layer.addAbove',
+    for: 'layer.up',
+    when: 'while the other can run',
+    why: 'Whatever names the layer above goes to it while there is one ("layer above", "above", "up a layer", "the layers above", and each of them after "a" or "an": "a layer above"): the words say where, not "make", and Enter added a layer unasked. With none above they add one, as they always did. What asks for a layer to be made leads with this row: its own words "new" and "add" (they find no row that walks) and "layer" alone (the pair before this one).',
+  },
+  {
+    aside: 'layer.addBelow',
+    for: 'layer.down',
+    when: 'while the other can run',
+    why: 'Whatever names the layer below goes to it while there is one, as for the layer above; with none below they add one, as they always did.',
+  },
+  {
+    aside: 'layer.colour.next',
+    for: 'layer.up',
+    when: 'whether or not the other can run',
+    why: 'Whatever names the next layer walks to the layer above ("next" is its own keyword): "next layer", "layer next", "the next layer", "next layers". Enter recoloured the layer in hand. On the top layer there is none: the walk leads greyed and Enter does nothing. The colour leads for its own word: "next layer colour" finds no row that walks.',
+  },
+  {
+    aside: 'layer.colour.previous',
+    for: 'layer.down',
+    when: 'whether or not the other can run',
+    why: 'Whatever names the previous layer walks to the layer below; Enter recoloured the layer in hand. On the lowest layer there is none: the walk leads greyed and Enter does nothing.',
+  },
+  {
+    aside: 'layer.rename',
+    for: 'edit.text',
+    when: 'while the other can run',
+    upTo: ['rename'],
+    why: '"rename" with one shape or connector selected means its name: the layer\'s row led, and the name typed next went to the layer. With nothing to type into, the layer is renamed as before.',
+  },
+  {
+    aside: 'select.byName',
+    for: 'edit.text',
+    when: 'while the other can run',
+    upTo: ['name'],
+    why: '"name" with one shape or connector selected means naming it: the dialog that selects a shape by its name opened over the shape that was to be named.',
+  },
+  {
+    aside: 'view.orbit.left',
+    for: 'style.reverse',
+    when: 'while it cannot run',
+    upTo: ['turn around'],
+    why: '"turn around" with a connector selected in the flat view means turning it round: the four rows that orbit the 3D view led, greyed, and Enter did nothing. In 3D the view orbits, as it always did.',
+  },
+  {
+    aside: 'insert.concept.agent',
+    for: 'arrange.alignBottom',
+    when: 'while the other can run',
+    upTo: ['bot'],
+    why: 'With two shapes or more selected "bot" is on its way to "bottom", which aligns them as it always did: the list jumped to AI agent on the "t" and back. With fewer the row is greyed, and the word leads.',
+  },
+  {
+    aside: 'theme.factory-floor',
+    for: 'insert.concept.agent',
+    when: 'while the other can run',
+    upTo: ['robot'],
+    askedAlone: true,
+    why: '"rob" and "robo" are on their way to "robot", which is AI agent: the shape theme "Factory floor" led by a word of its second line ("robots"), and Enter redrew every shape of the drawing. What leads for the word leads on the way to it.',
+  },
+  {
+    aside: 'tool.connect',
+    for: 'style.cycleArrows',
+    when: 'while the other can run',
+    upTo: ['arrow'],
+    why: 'With a connector selected "arrow" is its arrowheads, which this row changes as it always did: the connector tool was armed and the connector in hand stayed as it was. Before the pairs for selected shapes below: shapes selected with it change nothing of that.',
+  },
+  {
+    aside: 'tool.connect',
+    for: 'style.line.ink',
+    when: 'while the other can run',
+    upTo: ['line'],
+    why: 'With a connector selected "line" is that line: its colours lead, as they always did. With shapes selected too, Enter drew a connector between every one of them.',
+  },
+  {
+    aside: 'tool.connect',
+    for: 'insert.connectTo',
+    when: 'while the other can run',
+    upTo: A_CONNECTOR,
+    why: 'With one shape selected a connector is drawn from it by the other shape\'s name, which needs no pointer: the connector tool waits for a drag.',
+  },
+  {
+    aside: 'tool.connect',
+    for: 'insert.connectTo',
+    when: 'while the other can run',
+    upTo: TO_ANOTHER_SHAPE,
+    thenAName: 'and nothing else',
+    why: 'With one shape selected "arrow to" goes on to the other shape\'s name ("arrow to the reviewer"), which that dialog asks for. "arrow" is the pointer\'s tool too: its row led from the "t" on, and Enter armed a tool that waits for a drag. Nothing but the name follows those words: the row leads while it is typed (the pointer\'s tool led again at "arrow to t"), and the dialog begins with the name, so that the shape it marks is the one that was named.',
+  },
+  {
+    aside: 'tool.connect',
+    for: 'insert.connector',
+    when: 'while the other can run',
+    upTo: A_CONNECTOR,
+    why: 'With several shapes selected a connector means the one between them: the connector tool waits for a drag.',
+  },
+  {
+    aside: 'shape.putIn',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['put'],
+    why: '"pu" and "put" are on their way to "pull request" and to "put the window back" as much as to "Put in…", whose title is the shortest that begins with them: it took the first row from the shape of the pull request, from the command that gives the usual numbers back while a factory is built, from the one that puts the window back as it opens in Story, Simulate and Observe, and from Bottleneck\'s own row. What led before it came leads again in every view, and "Put in…" stands right under it; from "put i" on the words are its own and it leads.',
+  },
+  {
+    aside: 'shape.putIn',
+    for: 'insert.concept.agent-runtime',
+    when: 'whether or not the other can run',
+    upTo: ['agent runtime'],
+    why: '"agent runtime" is the shape of that name, as it always was; "Put in…" is asked for by the words too (./alsoSaid.ts: an agent runtime is a zone it can put round what is selected) and stands right under the shape. In a view that is not Build a command typed whole stands before a shape typed whole: the shape leads all the same.',
+  },
+  {
+    aside: 'shape.putIn',
+    for: 'insert.zone',
+    when: 'whether or not the other can run',
+    upTo: ['zone'],
+    why: '"zone" is the outline Zone, as it always was; "Put in…", asked for by the word too, stands right under it.',
+  },
+  {
+    aside: 'shape.putIn',
+    for: 'insert.concept.boundary',
+    when: 'whether or not the other can run',
+    upTo: ['boundary'],
+    why: '"boundary" is the shape Boundary, as it always was; "Put in…", asked for by the word too, stands right under it.',
+  },
+  {
+    aside: 'flags.next',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['go to the next f', 'next f', 'the next f', 'next thing', 'changed'],
+    inBasicToo: true,
+    why: 'The command that leads to the next thing somebody else changed has the shortest title that begins with "go to the next", its second line says "next thing" and its keywords say "changed": on the way to "go to the next f", for "next f", "the next", "next thing" and "changed" it took the first row from the commands that lead to the finding, the breakpoint and the problem of a story that comes next, from the one that selects the shape that comes next, from the step of a run, and from the one that downloads what was repaired, greyed or not. What led before it came leads again and it stands right under; from "next fl" on the words are its own. In Basic too: the command is new there as well.',
+  },
+  {
+    aside: 'flags.clear',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['clear', 'changed'],
+    inBasicToo: true,
+    why: 'The command that takes the flags off everything others changed has the shortest title that begins with "clear", and its keywords say "changed": it took the first row, in both interfaces, from the row that led for "clear" before it came (the command that takes every breakpoint away, where the list has it) and from the one that downloads what was repaired, greyed or not. What led leads again and it stands right under, after its twin where both stood above; from "clear f" on the words are its own. In Basic too: the command is new there as well.',
+  },
+  {
+    aside: 'startEnd.start',
+    for: 'view.startView',
+    when: 'whether or not the other can run',
+    from: 'set st',
+    upTo: ['set start'],
+    inBasicToo: true,
+    why: '"set start" names the view a drawing opens with, and the command that keeps the view in hand for that led from "set st" on. The command that marks the selected shapes as the place a run starts at has a title that begins with those two words, and took the row. From "set st" up to "set start" the command of the view leads again and it stands right under; "set s" before, and "set start p" after, are its own. In Basic too: both commands are of both interfaces.',
+  },
+  {
+    aside: 'startEnd.start',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['set', 'point'],
+    inBasicToo: true,
+    why: 'The command that marks the selected shapes as the place a run starts at has a short title that begins with "set" and ends with "point": for "set" alone and for "point" it stood, with its twin, above the row that led before the two came, greyed or not. That row leads again; a command that came before them and stood right under it stays there; the two stand under those. From "set s" on, and for "start point", the words are its own. In Basic too: the command is new there as well.',
+  },
+  {
+    aside: 'startEnd.end',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['set', 'point', 'checked'],
+    inBasicToo: true,
+    why: 'The command that marks the selected shapes as the place a run ends at has the shortest title that begins with "set", and it ends with "point": for "set" alone and for "point" it took the first row from the row that led before it came, greyed or not; and by its keyword "checkered" it took "checke", one letter before "checked", from the commands of the ticked layers. That row leads again; a command that came before and stood right under it stays there; this one and its twin stand under those. From "set e" on, and for "end point", the words are its own. In Basic too: the command is new there as well.',
+  },
+  {
+    aside: 'shape.coloursAsDrawn',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['colours a', 'draw', 'as draw'],
+    inBasicToo: true,
+    why: 'The command that gives a recoloured icon back the colours it was made in has the shortest title that begins with "col" and says "as" and "drawn": it took the first row for "col" to "colou", for "colours" and "colours a", for "dra" and "draw" and for "as d" to "as draw" from the rows that led before it came (a connector\'s first colour, the theme, the canvas\'s chooser, the lesson on drawing, the download of the file as it was found, the comparison of a run), greyed or not. Those rows lead again and it stands right under them. "colours as", "drawn" and "as drawn" are its own words: it leads. In Basic too: the command is new there as well.',
+  },
+  {
+    aside: 'shape.colours',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['colours a'],
+    inBasicToo: true,
+    why: 'The command that opens the chooser of a shape\'s two colours says "colours" in its title: with the command above it out of the way it would lead for "colours" and "colours a", where the theme and the canvas\'s chooser led before either came. They lead again, and the two stand under them in the order of this table. In Basic too.',
+  },
+  {
+    aside: 'aws.standsFor',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['say what th', 'what this shape s', 'stands f', 'stand for', 'in aws', 'bind', 'arn', 'aws'],
+    why: 'The two commands of the live AWS are of AI factory alone. The one that says what a shape stands for is asked for by "bind", "arn" and "aws" (wordings of ./alsoSaid.ts), which led with the sheet of the keys, the lesson of the open view and the shape of an AWS account; and by the words of its title it took the first row for "what this" from the row that says what the thing under the pointer is. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+  },
+  {
+    aside: 'aws.playRecorded',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['play the re', 'play re', 'recorded re', 'replay'],
+    why: 'The two commands of the live AWS are of AI factory alone. The one that plays the recorded request is asked for by "replay" (a wording of ./alsoSaid.ts), which led with a shape; and by the words of its title it took the first row for "play the r" from the row that plays the work, and for "recorded r" from the row that opens a run that was saved. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+  },
+  {
+    aside: 'file.recent.all',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['recent diagrams', 'diagrams', 'all', 'all diagram'],
+    inBasicToo: true,
+    why: 'The command that opens the whole list of what was opened lately has ONE NAME, the words of its row in the menu and of its dialog, and that title begins with "all" and says "recent" and "diagrams": it took the first row for "recent diagrams" and "diagrams" from the row that opens the newest diagram again, for "all" from the row that selects everything (which can run where this one is greyed) and for "all diagram" from the row that gives a diagram to every shape of a kind. Those rows lead again and it stands right under them; "all recent", its own words, leads with it.',
+  },
+  {
+    aside: 'settings.zoneWalls',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['thicker', 'thinner', 'frame', 'sandbox'],
+    inBasicToo: true,
+    why: 'The command that opens the setting of how large a zone is walled is asked for by the words "frame" and "sandbox" (wordings of ./alsoSaid.ts), which led with the row that frames the selection and with the shape of that name; and by its keywords it took the first row for "thicker" and "thinner" from the rows that make a shape taller and shorter, which can run with a shape selected. Those rows lead again and it stands right under them. "wall" is its own word (ruled) and leads with it.',
+  },
+  {
+    aside: 'insert.asPicture',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['picture', 'inst', 'add a picture', 'add picture', 'insert picture'],
+    inBasicToo: true,
+    why: 'The four commands of a person’s own shapes are found by everyday words of their titles and keywords, and three of them are greyed until a shape of one’s own is selected or a drawing has just lost something: the one that adds a drawing flat took the first row for "picture" from the row that shows an explanation’s picture large, and for "add a picture", "add picture" and "insert picture" from the rows that add one. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+  },
+  {
+    aside: 'insert.myShapes',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['my', 'shapes', 'custom shap', 'reuse'],
+    inBasicToo: true,
+    why: 'The four commands of a person’s own shapes are found by everyday words of their titles and keywords, and three of them are greyed until a shape of one’s own is selected or a drawing has just lost something: the one that opens them took the first row for "my" from the row that connects a person’s agent, and in Basic for "shapes" from the row that unlocks every shape. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+  },
+  {
+    aside: 'insert.keepShape',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['keep', 'reuse', 'my'],
+    inBasicToo: true,
+    why: 'The four commands of a person’s own shapes are found by everyday words of their titles and keywords, and three of them are greyed until a shape of one’s own is selected or a drawing has just lost something: the one that keeps a shape took the first row for "keep" from the row that keeps one layer in view, and for "reuse" from the row that gives a diagram to every shape of a kind. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+  },
+  {
+    aside: 'insert.unkeepShape',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['take out of', 'kept', 'library', 'remove from', 'my'],
+    inBasicToo: true,
+    why: 'The four commands of a person’s own shapes are found by everyday words of their titles and keywords, and three of them are greyed until a shape of one’s own is selected or a drawing has just lost something: the one that forgets a kept shape took the first row for "take out" from the row that takes a step from a run (which can run where this one cannot), for "kept" from the download of what was set aside and for "library" from the row that inserts a service of AWS. Those rows lead again and the command stands right under them; its own phrase, typed further, leads with it.',
+  },
+  {
+    aside: 'phase.start',
+    for: 'insert.concept.factory-stage',
+    when: 'whether or not the other can run',
+    upTo: ['phase'],
+    from: 'phase',
+    why: 'The word alone is the other name of a shape of the library, which led before the commands of the phases came: the shape leads again, and the command that gives a drawing its phases, asked for by the word (./alsoSaid.ts), stands right under it. From the word whole, and no further: "phases" and a title typed out lead with the commands.',
+  },
+  {
+    aside: 'roadmap.show',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['timeline', 'what changes', 'plan', 'numbers', 'compare phases'],
+    inBasicToo: true,
+    why: 'The command of the roadmap is asked for by "timeline" and by "what changes" (wordings of ./alsoSaid.ts), and each led with another row before it came: the dock of a run, the trace in Observe, the view Observe in Basic; the comparison of two runs, and in Simulate the what-if. Those rows lead again and the command stands right under them.',
+  },
+  {
+    aside: 'phase.comesIn',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['comes in with'],
+    unless: 'phase.comesIn',
+    why: 'The command that says with which phase the selected shapes come in is asked for by the three words (./alsoSaid.ts), and the row that says what the thing under the pointer is led for them before it came. WHILE THE COMMAND CANNOT RUN (the drawing has no phases, or nothing is selected) that row leads again and the command stands right under it. On a drawing with phases, with something selected, the words are the name of the field and the command leads. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'file.patterns',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['start from a', 'questions', 'from', 'reference'],
+    inBasicToo: true,
+    why: 'The command that opens the gallery of patterns has a title that begins with "start from" and keywords that are everyday words: it took the first row for "start" from the row that begins a new chat, for "start from" from the row that plays all the work from its beginning, for "questions" and "from" from shapes of the library, and for "reference" from the sheet of the keys. Those rows lead again and it stands right under them. "pattern", "patterns" and "reference factory" lead with it.',
+  },
+  {
+    aside: 'decisions.add',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['decision', 'add a', 'why', 'trad', 'record'],
+    inBasicToo: true,
+    why: 'The three commands of the decisions recorded on a drawing share keywords that are everyday words: the one that adds a decision is asked for by "decision" (a wording of ./alsoSaid.ts), which is the shape of that name; and it took the first row for "add a" from the row that adds an extension, for "why" and "trad" from shapes and, in Basic, for "record" from a shape. Those rows lead again and the command stands right under them, in the order the three came.',
+  },
+  {
+    aside: 'decisions.open',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['decision', 'why', 'trad', 'record'],
+    inBasicToo: true,
+    why: 'The three commands of the decisions recorded on a drawing share keywords that are everyday words: the one that opens them all is asked for by "decision" (a wording of ./alsoSaid.ts), which is the shape of that name; with the first out of the way it led "why", "trad" and, in Basic, "record". Those rows lead again and the command stands right under them, in the order the three came.',
+  },
+  {
+    aside: 'decisions.copy',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['copy de', 'copy the de', 'why', 'trad', 'record'],
+    inBasicToo: true,
+    why: 'The three commands of the decisions recorded on a drawing share keywords that are everyday words: the one that copies them as text is greyed while a drawing has none, and took the first row for "copy d" and "copy de" from the rows that duplicate a layer or a shape and copy a step’s numbers, which can run. Those rows lead again and the command stands right under them, in the order the three came.',
+  },
+  {
+    aside: 'deliver.document.save',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['document', 'markdown'],
+    inBasicToo: true,
+    why: 'The commands of the document of a design lead once "document" is typed, and the word alone led with the export of a drawing as a PDF before they came: that row leads again and the two stand right under it. The two words together lead with them.',
+  },
+  {
+    aside: 'deliver.document',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['document', 'markdown'],
+    inBasicToo: true,
+    why: 'The commands of the document of a design lead once "document" is typed, and the word alone led with the export of a drawing as a PDF before they came: that row leads again and the two stand right under it. The two words together lead with them.',
+  },
+  {
+    aside: 'teams.set',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['set', 'set the t', 'the', 'swimlane', 'assign', 'lane', 'ownership', 'owns'],
+    why: 'The command that gives the selected shapes a team has the shortest title that begins with "set" and keywords that are everyday words: it took the first row for "set" from the row that sets a breakpoint, for "set t" and "set the" from the rows that say how long a step takes, set the start view and set an agent up, for "swimlane" from the row that inserts a zone, and for "assign", "lane" and "ownership" from shapes. Those rows lead again and it stands right under them, after the commands that came before it.',
+  },
+  {
+    aside: 'teams.set',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['team'],
+    unless: 'teams.set',
+    why: 'The command that gives the selected shapes a team has the shortest title that begins with "set" and keywords that are everyday words: "team" is its own word WHERE IT CAN RUN, with a shape selected (the road a person takes: the list, "team", Enter). With nothing selected it is greyed and Enter would do nothing where the shape of that name led and can be inserted: the shape leads again there and the command stands right under it. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'insert.concept.teams',
+    for: 'factory.lens.teams',
+    when: 'whether or not the other can run',
+    upTo: ['teams'],
+    from: 'teams',
+    why: '"teams", typed whole, is what the shapes are asked to show: the lens that came with the model of teams leads, and the shape of that name, which led and is the longer way to the same thought, stands right under it. From "teams" and not on the way to it: "team" is the command of a shape’s team or the shape.',
+  },
+  {
+    aside: 'arrange.lanes.team',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['lane'],
+    why: 'The commands of the lanes lead once a word of theirs is typed, and "lane" alone is the other name of a shape, which led with a shape of the library before any command of the teams came: that row leads again, and the commands of the lanes stand under it, after the command that gives shapes a team (it came before them). "by lane" and "lanes" lead with them.',
+  },
+  {
+    aside: 'arrange.lanes.back',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['lane'],
+    why: 'The commands of the lanes lead once a word of theirs is typed, and "lane" alone is the other name of a shape, which led with a shape of the library before any command of the teams came: that row leads again, and the commands of the lanes stand under it, after the command that gives shapes a team (it came before them). "by lane" and "lanes" lead with them.',
+  },
+  {
+    aside: 'observe.look.between',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['handoffs'],
+    why: 'The command that highlights where work passes from one team to another is found by "handoffs", and so was the command that gives a connector its next role, which led for the word before this one came: that row leads again in every view and this command stands right under it.',
+  },
+  {
+    aside: 'factory.runsAsFactory',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['drawing', 'as draw', 'this', 'diagram only', 'findings', 'architecture', 'not a', 'runs', 'stop run'],
+    inBasicToo: true,
+    why: 'The command of the mark that a drawing is a picture and not meant to run is found by everyday words of its title and keywords: it took the first row for "this", for "dra" to "drawing", for "as dr" to "as draw", for "diagram only" and, where no factory is being built, for "findings", from rows that led before it came (the view that is saved, the lesson on drawing, the comparison of a run, the row that shows every layer again, a shape of AWS). Those rows lead again and it stands right under them. "architecture", which a person asks for it by (./alsoSaid.ts), is the word of the shapes an architecture is drawn with: the first of them leads, as it did, and the command stands right under it. Its own phrases lead with it: "not a factory", "not meant to run", "findings rest". In Basic too, where it is listed greyed and led for "not a", "runs" and "stop run" as well: those are held there with the rest.',
+  },
+  {
+    aside: 'insert.file',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['any', 'upload a file', 'upload file', 'your', 'obj', 'choose a fil', 'drag an'],
+    inBasicToo: true,
+    why: 'The command that takes a file of any kind from a person’s computer has a title of everyday words and twenty keywords: it took the first row for "any" from the row that goes to a thing by its name, for "upload a file" and "upload file" from the row that adds a drawing of one’s own, for "your" from the row that gives an agent its own shape, and for "obj" from a shape of the library. Those rows lead again and it stands right under them. Its own phrases lead with it.',
+  },
+  {
+    aside: 'file.download',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['download the file', 'download file', 'held', 'stored'],
+    unless: 'file.download',
+    inBasicToo: true,
+    why: 'The command that saves the file a shape holds has the shortest title that begins with "download". WHILE IT CANNOT RUN (no shape that holds a file is selected) it stands under the row that led before it came: the row that saves the list of what was repaired, the marks of work that waits, a shape of the library. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'file.download',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['download the file', 'download file', 'held', 'stored'],
+    inBasicToo: true,
+    why: 'The command that saves the file a shape holds has the shortest title that begins with "download". WHILE IT CAN RUN it steps aside only for a row that can run too: a row that cannot run is not kept above one that can (with a file’s shape selected its title typed and Enter saves it; the greyed row of the repaired list stands under it).',
+  },
+  {
+    aside: 'settings.cardStay',
+    for: 'explain.write',
+    when: 'while the other can run',
+    upTo: ['tooltip'],
+    inBasicToo: true,
+    why: 'The command that opens the setting of how long a shape’s card stays is found by everyday keywords: with a shape selected the row that adds an explanation can run and led "tooltip" before it came: it leads there, the command right under it. With nothing selected that row cannot run and the command leads.',
+  },
+  {
+    aside: 'settings.cardStay',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['hover', 'stays', 'card', 'map'],
+    inBasicToo: true,
+    why: 'The command that opens the setting of how long a shape’s card stays is found by everyday keywords: it took the first row for "hover" from the row that lifts a shape up, for "stays" from the row that clears what was opened lately, for "card" from the rows of a card (the one of a piece of work, the one that says what a shape is) and for "map" from that last row. Those rows lead again and it stands right under them. "minimap", "small map" and "mini map", for which nothing a person means was found, lead with it.',
+  },
+  {
+    aside: 'style.fontSmaller',
+    for: 'settings.textSmaller',
+    when: 'while it cannot run',
+    upTo: ['smaller text', 'smaller'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. Where the interface’s text is larger than usual the command that makes it smaller can run, and with nothing selected the row that makes a shape’s text smaller cannot: that row steps aside for it. With a shape selected the shape’s row leads, as always.',
+  },
+  {
+    aside: 'settings.textSize',
+    for: 'style.fontLarger',
+    when: 'while the other can run',
+    upTo: ['larger text', 'bigger text', 'increase font', 'increase font size'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. The command that opens the size is asked for by the words of making text larger (./alsoSaid.ts), so that it is there to run where nothing else can; with a shape selected the row that makes the shape’s text larger can run and led: it leads.',
+  },
+  {
+    aside: 'settings.textSize',
+    for: 'settings.textLarger',
+    when: 'while the other can run',
+    upTo: ['larger text', 'bigger text', 'increase font', 'increase font size'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. While the interface’s text can still grow the command that makes it larger is what those words mean: it leads, the command that opens the size right under it. At the largest size it cannot run, and the command that opens the size leads: the first row that runs.',
+  },
+  {
+    aside: 'style.fontSmaller',
+    for: 'settings.textSize',
+    when: 'while it cannot run',
+    upTo: ['font', 'font size', 'text size'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. With nothing selected the row that makes a shape’s text smaller cannot run, and Enter on it did nothing: it steps aside for the command that opens the size of the interface’s text, which can. With a shape selected it leads, as always.',
+  },
+  {
+    aside: 'style.fontLarger',
+    for: 'settings.textLarger',
+    when: 'while it cannot run',
+    upTo: ['bigger text', 'larger text', 'increase font', 'increase font size'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. With nothing selected the row that makes a shape’s text larger cannot run: it steps aside for the command that makes the interface’s text larger, which can. With a shape selected it leads, as always.',
+  },
+  {
+    aside: 'style.fontLarger',
+    for: 'settings.textSize',
+    when: 'while it cannot run',
+    upTo: ['increase font size', 'larger text', 'bigger text', 'increase font'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. At the largest size neither the row that makes a shape’s text larger (nothing is selected) nor the command that makes the interface’s text larger can run: the greyed row steps aside for the command that opens the size, which can.',
+  },
+  {
+    aside: 'settings.textSize',
+    for: 'style.fontSmaller',
+    when: 'while the other can run',
+    upTo: ['text size'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. With a shape selected the row that makes its text smaller can run and led "text size" before these commands came: it leads, the command right under it.',
+  },
+  {
+    aside: 'settings.textSize',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['accessibility'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. "accessibility" led with the row of the single keys before they came: it leads again, the command that opens the size right under it.',
+  },
+  {
+    aside: 'settings.textUsual',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['accessibility', 'usual'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. "usual" and "accessibility" led with other rows before they came: those lead again, the command under them.',
+  },
+  {
+    aside: 'settings.textLarger',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['accessibility', 'larger'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. "larger" led with the row that makes a shape’s text larger where that can run: it leads there, the command right under it.',
+  },
+  {
+    aside: 'settings.textSmaller',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['accessibility', 'smaller'],
+    inBasicToo: true,
+    why: 'The commands of the size of the interface’s text and the rows of a shape’s own text answer the same words. "smaller" led with the row that makes a shape’s text smaller: it leads where it can run, the command right under it.',
+  },
+  {
+    aside: 'edit.options',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['options', 'option'],
+    unless: 'edit.options',
+    inBasicToo: true,
+    why: 'The command that opens the options of the selected shape has the shortest title that begins with "option", and the word is a keyword of the row that opens a person’s own choices, which led it. WHILE THE COMMAND CANNOT RUN (nothing is selected) that row leads again and the command stands right under it; with a shape selected the command can run, is what the person means, and leads. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'edit.options',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['fields', 'detai'],
+    inBasicToo: true,
+    why: 'The command that opens the options of the selected shape took the first row for "fields" from the row that goes to the properties panel and for "detai" from the rows of a diagram inside a shape: those lead again and it stands right under them. "details", its own word, leads with it.',
+  },
+  {
+    aside: 'edit.text',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['rename'],
+    unless: 'edit.text',
+    inBasicToo: true,
+    why: 'The command that edits the name of the one selected thing has a title that is the word itself, and it waits for one thing selected: with nothing selected, or several things, it cannot run, and the word led with the row that names the layer in hand. That row leads again there and the command stands right under it; with one thing selected the command can run and leads, as it did. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'settings.scrollZooms',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['scr'],
+    inBasicToo: true,
+    why: 'The three commands of what scrolling on the diagram does have titles that begin with "scrolling": they took the first rows for "scr" from the row of the whole screen. That row leads again and the three stand right under it; from "scro" on, the word is theirs and they lead.',
+  },
+  {
+    aside: 'settings.scrollByDevice',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['scr', 'mouse', 'track pad', 'pad'],
+    inBasicToo: true,
+    why: 'The command that lets scrolling go by the device names a mouse and a track pad in its title: it took the first row for "mouse", "track pad" and "pad" from the row of a person’s own choices, which those words are keywords of, and for "track p" with a shape selected from the row that marks what leaves it. Those rows lead again and it stands right under them; a greyed row is not kept above it.',
+  },
+  {
+    aside: 'settings.scrollPans',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['scr', 'track pad', 'pad', 'as o'],
+    inBasicToo: true,
+    why: 'The command that makes scrolling pan says "as on a track pad" in its title: with the command that goes by the device it stood above the row of a person’s own choices for "track pad" and "pad", and it took "as o" from rows that say those letters as words. Those rows lead again and it stands right under them; a greyed row is not kept above it.',
+  },
+  {
+    aside: 'phase.start',
+    for: 'factory.view.phases',
+    when: 'whether or not the other can run',
+    upTo: ['phases', 'phases view'],
+    from: 'phases',
+    why: 'The view of the phases is what the two words name: the command that goes to it leads, and the command that gives a drawing its phases, which is asked for by them too (./alsoSaid.ts), stands right under it. AND THE WORD ALONE IS THE VIEW’S NAME: that command was once titled by it (src/commands/oldTitles.ts keeps a renamed command findable by its old title), and a title typed to the letter would lead: it steps aside for the view’s command there too. From the word whole, and no further than the two.',
+  },
+  {
+    aside: 'whatIs.open',
+    for: 'phase.comesIn',
+    when: 'while the other can run',
+    upTo: ['comes in with'],
+    from: 'come in',
+    askedAlone: true,
+    why: 'ON A DRAWING WITH PHASES, with something selected, "come in", "comes in", "come in with" and "comes in with" are the name of the field that says with which phase a shape comes in: the command of that field leads, and the row that says what the thing under the pointer is, which led them, stands right under it. From "come in" on: the letters before it are what they were. Where the command cannot run (no phases, nothing selected) that row leads and the list is what it was, to the row.',
+  },
+  {
+    aside: 'phase.always',
+    for: 'phase.comesIn',
+    when: 'while the other can run',
+    upTo: ['set phase'],
+    from: 'set phase',
+    why: '"set phase" on a drawing with phases, with something selected, means the field that says with which phase a shape comes in: its command leads, and the row that puts the selected shapes in every phase, which led by the letters of its title, stands right under it. Where the command cannot run the list is what it was.',
+  },
+  {
+    aside: 'phase.window',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['window', 'show wi', 'window bar'],
+    why: 'The command that shows the phases’ window, WHILE IT CAN RUN (the window is not in sight), steps aside only for a row that can run too: the row that puts a window back keeps "windo" and "window", the rows of the views keep "show wi", the row that moves the keyboard keeps "window bar" (the two nouns the commands share); the command stands right under each. No word of hiding finds it (its keywords are its own verbs). While it cannot run it stands behind everything (its family).',
+  },
+  {
+    aside: 'phase.windowHide',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['window', 'hide p', 'window bar'],
+    why: 'The command that hides the phases’ window, WHILE IT CAN RUN (the window is in sight), steps aside likewise: "windo" and "window" stay with the row that puts a window back, "window bar" with the row that moves the keyboard, "hide p" with the row that hides the interface, and the command stands right under each. No word of showing finds it: its keywords are its own verbs and its second line names the chip it leaves without one, so it needs no wording of "show". "hide" alone, where the row above it cannot run, stays with it: in that view Enter hides the window, which is what a person there means.',
+  },
+  {
+    aside: 'phase.window',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['back as before'],
+    why: 'The command that shows the phases’ window says "bring back" among its keywords, and the phases’ own words say "as" and "before": with the window away every word of "back as before" found it whole, and it led where the row that steps a run back leads (./firstRows.ts pins it), from "back as be" on. That row leads again, greyed or not, and the command stands right under it: Enter on a phrase that names no phase and no window does not show one.',
+  },
+  {
+    aside: 'phase.everything',
+    for: 'phase.window',
+    when: 'while the other can run',
+    upTo: ['show phases'],
+    from: 'show phases',
+    why: '"show phases" is what the chip of the phases’ window says: while the window is not in sight the command that shows it leads, and the row that shows every phase together, which led, stands right under it; its own words ("show all phases") lead with it as before. With the window in sight that command cannot run (a person who types "show" does not mean "hide"), and with no phases neither: the row that led leads.',
+  },
+  {
+    aside: 'factory.view.phases',
+    for: 'phase.window',
+    when: 'while the other can run',
+    upTo: ['open phases'],
+    from: 'open phases',
+    why: '"open phases" while the phases’ window is not in sight means the window: the command that shows it leads, and the row that goes to the view stands right under it. With the window in sight, or with no phases, that command cannot run: the row that goes to the view leads as before.',
+  },
+  {
+    aside: 'voice.listen',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['talk'],
+    why: 'The command that lets a person speak to the agent, of AI factory alone, cannot run where no microphone is at hand. Its title begins with "talk", and the word led with a shape of the library before it came: that shape leads again and the command stands right under it; its title typed further leads with it.',
+  },
+  {
+    aside: 'voice.listen',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['dictate', 'speak', 'speech', 'say', 'hands free', 'talk to the agent'],
+    unless: 'voice.listen',
+    why: 'The command that lets a person speak to the agent, of AI factory alone, cannot run where no microphone is at hand. Its own words ("dictate", "speak", "speech", "say", "hands free", its title) lead with it WHILE IT CAN RUN; while it cannot, Enter on it would do nothing where a row that can run led: that row leads and the command stands right under it. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'voice.listen',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['voice', 'listen', 'hear'],
+    why: 'The command that lets a person speak to the agent is asked for by "voice", "listen" and "hear" too (./alsoSaid.ts). Each led before it came: a shape of the library for the first two, the row of the hearing’s set-up for the third. Those rows lead as they did and the command stands right under them, whether or not it can run.',
+  },
+  {
+    aside: 'diagram.goOutside',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['go to a shape o', 'outsid', 'go out', 'exit', 'leave the diagram'],
+    unless: 'diagram.goOutside',
+    inBasicToo: true,
+    why: 'The command that goes from inside a diagram to a shape outside it has a title that begins with the words of going to a shape by its name: it took the first row for "go to a s" up to "go to a shape o" from the row that goes to a thing by its name, for "outs" to "outsid" from the row that steps out of a piece of work, and for "go out" from the row that goes up to the first diagram; and "exit", "leave" and "leave the diagram" ask for it too (./alsoSaid.ts). WHILE IT CANNOT RUN (no diagram inside a shape is open, or none of its ways leads out) those rows lead as they did and it stands right under them. The pair is held off by its own command while that can run.',
+  },
+  {
+    aside: 'diagram.goOutside',
+    for: THE_ROW_UNDER_IT,
+    when: 'while the other can run',
+    upTo: ['go to a shape o', 'outsid', 'go out', 'exit', 'leave the diagram'],
+    inBasicToo: true,
+    why: 'The command that goes from inside a diagram to a shape outside it, WHILE IT CAN RUN, steps aside only for a row that can run too: the row that goes to a thing by its name keeps "go to a shape", the row of the whole screen keeps "exit", the row that goes up one diagram keeps "leave the diagram", and the command stands right under each. A row that cannot run is not kept above one that can: where the row that led is greyed (nothing selected to leave out of a run, no run that is being stepped) the command leads; its title typed further leads with it.',
+  },
+  {
+    aside: 'agent.connect',
+    for: 'diagram.goOutside',
+    when: 'while the other can run',
+    upTo: ['outside'],
+    from: 'outside',
+    inBasicToo: true,
+    why: '"outside" typed inside a diagram that has a way out means the shapes outside it: the command that goes to one leads, and the row that says how an agent of a person’s own reaches the app, found by its keyword and first before, stands right under it. Where the command cannot run (no diagram inside a shape is open, or none of its ways leads out) that row leads as it did.',
+  },
+  {
+    aside: 'story.note',
+    for: 'story.addStep',
+    when: 'while the other can run',
+    upTo: ['add a step'],
+    why: '"add a step" typed in Story means what the button "Add a step" of the Story tab does, the next step: the row that adds a step that is only a caption led from "add a s" on, because its title holds the typed words, and Enter added a caption. With no next step to add that row leads as it did. A word after them is on its way to the caption\'s own title ("add a step that is only"), and it leads there.',
+  },
+  {
+    aside: 'agent.chooseFolder',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['directory'],
+    inBasicToo: true,
+    why: 'The command that goes to the folder the agent works in has "directory" among its own words, and a command’s own word leads. Before it came "directory" led with the shape "Folder" (the word is in that shape’s second line) and Enter armed the shape; with the command first, Enter on a server that starts the agent in no folder ends in a sentence that there is none. The shape leads as it did, in both interfaces, and the command stands right under it. "codebase" and "choose folder" lead with the command.',
+  },
+  {
+    aside: 'debug.watchAway',
+    for: 'debug.watch',
+    when: 'while the other can run',
+    why: 'A watch window is thought of as a debug window: at a stop with the window away "debug window" led with the greyed "Put the watch window away" and Enter did nothing. The two are one window’s commands and exactly one of them can run at any moment; with "watch" not typed both stand behind, and there their names put the one with "window" in its title first. So wherever the greyed one would lead and the other can run, the other leads and the greyed one stands right under it. Neither a pair for words nor one whose row changes the drawing: it has no end because no typing that finds both means the one that cannot run. With the window in sight the one that can run leads by its title already; with no run at a stop both are greyed and stand as they stood.',
+  },
+  {
+    aside: 'view.windowBack',
+    for: 'debug.breakpoints.clearAll',
+    when: 'while the other can run',
+    from: 'put',
+    why: '"Clear all breakpoints" says how what it took comes back ("… puts them back."), and until a breakpoint is next set or cleared its command is the one that puts them back, under the title "Put the cleared breakpoints back". A person who then typed the message’s verb met "Put the window back as it opens" first, by the shorter title, and Enter took the run off the stage. From "put" on, whatever lists both leads with the breakpoints’ command while it can run, and the window’s row stands right under it. A beginning and no end: the verb is what the two titles and the message share, and nothing typed after it means the row that takes the run away while the other is listed; the window’s own words ("window", "back as it opens") lead with its row as they did. ONE COMMAND WITH TWO TITLES: while breakpoints stand it is "Clear all breakpoints", which no typing that begins "put" finds, so the pair does nothing then. "put" alone is what it was: "Put in…" steps aside there for the row under it, and a list takes one step.',
+  },
+  {
+    aside: 'diagram.updateLinked',
+    for: 'diagram.checkLinked',
+    when: 'whether or not the other can run',
+    inBasicToo: true,
+    why: 'With an update known, "linked" typed whole led with "Update the linked diagram", the shortest title of the three commands about the kept copy of a linked diagram, and Enter took the update where a person may have asked for the check or for the Diagram shape. The update changes which copy is kept and the check only asks, so the check goes first wherever a typing lists both, in both interfaces; a typing that says "update" does not list the check and leads with the update.',
+  },
+  {
+    aside: 'theme.next',
+    for: 'style.cycleDash',
+    when: 'while the other can run',
+    upTo: ['next'],
+    inBasicToo: true,
+    why: '"Next icon set" is a shorter title than "Next shape theme", which the step had, and among titles that begin with a typing the shorter leads: on a plain diagram with a connector selected it led "nex" and "next", where the connector’s own "Next dashes" led, and Enter drew the whole drawing in the next set. A command of what is selected leads over a command of the whole drawing: the step stands right under the dashes’ command while that can run. With no connector selected the step leads "next" on a plain diagram, as it did.',
+  },
+  {
+    aside: 'theme.next',
+    for: 'view.theme',
+    when: 'whether or not the other can run',
+    upTo: ['switch theme'],
+    inBasicToo: true,
+    why: 'The commands of the icon sets keep "theme", the word their titles had, as a name (OLD_NAME of ../defs/themeWords.ts), and a name typed whole counts as a title wherever it stands in a typing: "switch theme" led with "Next icon set", where "Switch between dark and light" led while the step was titled "Next shape theme". Dark and light are the theme that is switched: that command goes first for the two words, in both interfaces, and the step stands right under it, as it did. On the way to the two words the step never leads, so the pair holds for them whole alone.',
+  },
+  {
+    aside: 'loop.recursive',
+    for: 'loop.while',
+    when: 'while the other can run',
+    upTo: ['loop'],
+    why: 'With a loop selected "loop" lists the three commands of what a loop says, and "Loop: calls itself" led them, the shortest of the three titles: Enter laid the kind that no run goes round. A person who types "loop" and presses Enter means a loop that runs: "Loop: while … is true", the kind that a run of AI factory goes round, goes first and "Loop: calls itself" stands right under it. Up to the word and no further: "loop c" is on its way to "calls itself". On a plain diagram of the classic UI nothing runs, and its list is what it was; in the simple UI the list reads what is meant on a plain diagram too, and the choice lays the word and its icon there.',
+  },
+]
+
+/**
+ * THE FAMILIES THAT STAND BEHIND: commands that came to a list that already answered the words they are found by.
+ * `standsBehind` of ./order.ts reads them: while none of the family's own words is typed whole, every command of
+ * the family stands after everything else that was found, as a command of a view that is not open does, whether
+ * or not it can run and in both interfaces. So a typing that does not ask for the family leads with what it led
+ * with before the family came, row for row (what is new steps aside for what
+ * main led with, always), and the family is still in the list, last. With one of its words typed its commands
+ * stand where their names put them: a greyed one leads greyed and says why.
+ *
+ * A pair above moves the first row alone and holds for the wordings it lists; a family has many rows (“Go to tab
+ * 1” to “Go to tab 9” under “go to”) and stands behind for every typing but its own.
+ */
+export interface StandsBehind {
+  /** The commands of the family, by id. */
+  commands: readonly string[]
+  /** The family's own words: with one of them typed whole, anywhere in the typing, its commands stand where their names put them. */
+  words: readonly string[]
+  /** True where the family stands behind only WHILE IT CANNOT RUN: where it can, it stands where its name puts it, whatever was typed. */
+  whileItCannotRun?: true
+  /**
+   * True where the family stands behind until its own word is typed AND, WHILE A COMMAND OF IT CANNOT RUN, WHATEVER IS TYPED: greyed, its own word finds a row that
+   * only says why it waits, and such a row passes no row that was found before the family came. Where it is the one row found it leads, greyed, and says why.
+   */
+  alsoWhileItCannotRun?: true
+  why: string
+}
+
+export const STANDS_BEHIND: readonly StandsBehind[] = [
+  {
+    commands: ['look.font.mono', 'look.font.usual'],
+    words: ['mono', 'monospace', 'monospaced', 'typewriter'],
+    why: 'The two commands that set the words of a text shape or a note in the monospace font and give them the usual font back have titles that say "font" and "usual": they led "font" and "font size", where settings.textSize and style.fontSmaller led, and "usual", where build.usual led. A new command takes no leading row from a typing that led before it came: they stand behind until "mono", "monospace", "monospaced" or "typewriter" is typed whole.',
+  },
+  {
+    commands: ['look.icons.mono', 'look.icons.mono.all', 'look.icons.made', 'look.icons.made.all'],
+    words: ['icons', 'icon', 'tiles', 'tile', 'monochrome'],
+    why: 'The four commands that draw icons in one colour and as their pictures were made have titles that say "as", "made", "one", "colour", "whole" and "drawing": they led "as draw", where the comparison of a run and "Colours as drawn" lead, and would lead other typings of a colour and of a drawing. They stand where their names put them once a word of an icon is typed whole.',
+  },
+  {
+    commands: ['phase.windowMove', 'phase.windowHome'],
+    words: ['move', 'drag', 'carry', 'grip', 'home'],
+    alsoWhileItCannotRun: true,
+    why: 'The two commands that move the phases’ window by keys and send it home say everyday words beside their verbs: "window", "bar", "arrows", "arrow keys" in a title, "first", "top", "place", "reset", and the phases’ own. Read with and without them, the one that moves led "arrow" (the connector tool led, and with a shape selected the arrow to another shape), "window bar" and "arrow keys"; the one that goes home, while the window is moved, led "return", "place" and "window bar"; and on a drawing with no phases, where neither can run, one of them stood greyed above the rows of 500 typings. They stand behind until one of their own verbs is typed whole ("move", "drag", "carry", "grip", "home"): then each leads its words while it can run. While one cannot run it stands behind whatever is typed, its verb too: "move window" with no phases is the row it was.',
+  },
+  {
+    commands: ['phase.window', 'phase.windowHide'],
+    words: [],
+    whileItCannotRun: true,
+    why: 'The two commands of the phases’ window: one shows it and can run while it is not in sight, the other hides it and can run while it is; on a drawing with no phases neither can. Each has its own verbs among its keywords and they share the nouns ("window", "bar") and the phases’ own words; no word of showing finds the one that hides, no word of hiding the one that shows (the second line of the one that hides names its chip without a verb). The one that cannot run stands behind, whatever was typed, after every row that is of no such family: with the window in sight no word of showing is led by a row that only says why it waits, with the window away no word of hiding is, and on a drawing with no phases every typing is what it was before the two came, but where the two are the only rows that say the words.',
+  },
+  {
+    commands: ['settings.textLarger', 'settings.textSmaller', 'settings.textUsual', 'settings.textSize'],
+    words: ['text', 'larger', 'smaller', 'usual', 'accessibility'],
+    why: 'The four commands of the size of the interface’s text share a string of keywords that are everyday words ("font", "page", "web", "words", "menus", "panels", "read", "accessibility", "zoom") and titles that say "interface": one of them led "interface", where the row that hides the panels and the two that choose the interface led, "accessibility", where the row of the single keys led, and "usual". They stand behind until a word of their titles ("text", "larger", "smaller", "usual") or "accessibility" is typed whole: every other typing leads with what it led with, and they stand after it; what those words led with is held by their pairs.',
+  },
+  {
+    commands: ['arrange.lanes.team', 'arrange.lanes.back'],
+    words: ['lanes', 'swimlanes', 'lane'],
+    why: 'The two commands that arrange a drawing in lanes by team and put it back are found by everyday words ("team", "teams", "rows", "ownership", "my", "back", "undo", "restore", "drawing", "put", "shapes"): one of them led "my", "team" in three views, "by team" in one, "swimlane", "lane" and "ownership", and stood among the rows of the command that walls a selection in and of the shapes a person keeps. They stand behind until "lane", "lanes" or "swimlanes" is typed whole: every other typing leads with what it led with.',
+  },
+  {
+    commands: ['deliver.document.save', 'deliver.document'],
+    words: ['document', 'doc', 'markdown'],
+    why: 'The two commands of the document of a design are found by everyday words ("design", "report", "word", "pdf", "html", "print", "export", "mail", "client"): one of them led "design", where the command that opens the panel of that name led. They stand behind until "document" is typed whole: every other typing leads with what it led with.',
+  },
+  {
+    commands: ['roadmap.show'],
+    words: ['roadmap', 'timeline', 'changes', 'plan', 'numbers', 'compare', 'done'],
+    why: 'The command that shows the roadmap of a drawing in phases is found by everyday words ("timeline", "phases", "what", "changes", "plan", "lead", "time", "cost", "table", "show"). It stands behind until "roadmap", "timeline" or "changes" is typed whole: every other typing leads with what it led with, and "roadmap", for which nothing was found, leads with it; for the two other words it is asked and stands under the row that led (its pair).',
+  },
+  {
+    commands: ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove'],
+    words: ['phase', 'phases', 'slider', 'as-is', 'to-be', 'comes'],
+    why: 'The twelve commands of the phases of a drawing share one string of keywords that are everyday words ("before", "after", "today", "current", "target", "future", "timeline", "roadmap") and titles that say "remove", "rename", "move", "add", "next", "selected shapes": read with and without them, one of them led where a row that says the typed words led in hundreds of lists ("remove", "rem", "swap", "comes in", "every connect", "add a" among them). They stand behind until one of their own words is typed whole: every other typing leads with what it led with.',
+  },
+  {
+    commands: ['style.text.auto', 'style.text.white', 'style.text.smoke', 'style.text.slate', 'style.text.ink', 'style.text.red', 'style.text.orange', 'style.text.yellow', 'style.text.green', 'style.text.teal', 'style.text.sky', 'style.text.blue', 'style.text.violet', 'style.text.pink'],
+    words: ['text', 'colour', 'color', 'ink', 'letter', 'name', 'mark', 'font', 'auto', 'white', 'smoke', 'slate', 'red', 'orange', 'yellow', 'green', 'teal', 'sky', 'blue', 'violet', 'pink'],
+    why: 'The fourteen commands that colour what is written or drawn on a shape are found by the beginnings of "colour": with a shape selected they can run, and led for "col", "colo" and "colou", where a connector\'s first colour led, greyed, before they came. A new command takes no leading row from a typing that led before it came: they stand behind until one of their own words is typed whole ("text", "colour", "ink", a colour\'s name), in both interfaces, and from "text c" on they lead.',
+  },
+  {
+    commands: ['tabs.new', 'file.openInTab', 'tabs.close', 'tabs.next', 'tabs.previous', ...Array.from({ length: 9 }, (_, at) => `tabs.go.${at + 1}`)],
+    words: ['tab'],
+    why: 'The diagrams\' tabs: their titles are the shortest that begin with "new", "next", "previous", "close" and "go to", so "New tab" led for "n", "Next tab" for "next" where "Next step" did, "Close tab" for "close", "Open diagram in a new tab" for "open a", and nine rows "Go to tab …" stood between "Go to Story" and "Go to Observe". Until "tab" is typed each of those typings is what it was; "tab", "new tab", "close tab", "next tab" and "go to tab 2" lead with the tabs.',
+  },
+  {
+    commands: ['diagram.moveInto'],
+    words: [],
+    whileItCannotRun: true,
+    why: '"Move into the diagram inside…" needs shapes selected. With some selected "move into", "move inside", "put in" and "put inside" lead with it. With none it is greyed, and by its title it took the first row of "move into" from "Go to the layers panel", of "put in" from the shape "Cloud computer" and, in Simulate, from the row that follows a piece of work: each ran, and Enter then did nothing. Greyed, it stands after what was found before it came and says why it waits; where nothing else is found it is the one row.',
+  },
+  {
+    commands: ['debug.watch', 'debug.watchAway'],
+    words: ['watch'],
+    alsoWhileItCannotRun: true,
+    why: 'The two commands of the watch window of a paused breakpoint: "Watch this stop" brings the window and can run while a run stands at a stop, "Put the watch window away" can run while the window is in sight. Their titles and keywords say everyday words: "window", "stop", "debug" (a watch window is like a debug window), "values", "show", "open", "hide", "close", "put away". Each of those led with something before the two came ("window" with "Put the window back as it opens", "stop" with the agent’s) and leads with it still, but "debug", a debugger’s word, which leads with what its row of ./alsoSaid.ts names first: the two stand behind until their own word "watch" is typed. And the one that cannot run stands behind whatever is typed: at a stop "watch" leads with the one that will do something ("Watch this stop", or with the window in sight "Put the watch window away": its title begins with no "watch", so by its name alone the greyed one would lead), and with no run at a stop "watch" leads with what it led with before (the shape "Watchdog"), the two last, greyed, each saying why.',
+  },
+  {
+    commands: ['view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder'],
+    words: ['classic', 'keep'],
+    why: 'The simple UI’s three commands of what a place keeps say everyday words in their titles and second lines ("here", "bars", "side panel", "open", "legend", "reload"): typed alone each of those led with another row before the three came. They stand behind unless "classic" or "keep" is typed whole, which lead with the rows they led with all the same.',
+  },
+  {
+    commands: ['view.shell.lean', 'view.shell.full'],
+    words: [],
+    whileItCannotRun: true,
+    why: 'The two commands of the switch between the classic UI and the simple one, UI-v2: each can run only while the other interface is in use. "Classic" is the name of the way back and "Simple" of the way there. Greyed, "Use the classic UI" took the first row of "classic" from the shape theme "Classic shapes", and Enter did nothing where it laid the theme; in the simple UI the greyed "Use the simple UI (UI-v2)" took "simple" from "Use the Basic interface". Greyed, each stands after what was found before it came and says why it waits; where it can run it stands where its name puts it.',
+  },
+  {
+    commands: ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked'],
+    words: ['linked'],
+    why: 'The three commands about the copy that the workspace keeps of a linked diagram say everyday words in their titles ("check", "changes", "update", "use", "previous", "copy"). Read with them, "link" led with the three, greyed, where the connector’s tool and its rows led, and "changes" led with the check where the rows of a scenario’s changes and of the flags led. They stand behind until "linked", their own word, is typed whole: every sentence of the app that names one of them names it by its whole title, and a Diagram shape’s own menu has them as rows.',
+  },
+  {
+    commands: ['loop.while', 'loop.recursive', 'loop.none'],
+    words: ['loop', 'recursive', 'recursion'],
+    alsoWhileItCannotRun: true,
+    why: 'The three commands that say what a loop, a connector from a shape back to itself, says of itself have titles of everyday words ("while", "is", "true", "calls", "itself", "nothing", "said") and rest unless a loop is selected: greyed, the first of them stood second for "let go", before the switch of the single keys, and the three led "loop" before the shape "Agent loop". With a loop selected, "loop" leads with the three. So do "recursive" and "recursion", two keywords that they share with the command that connects a shape to itself and that find nothing else: with a loop selected that command is greyed and stood first, by its fewer keywords, where the first of the three led and Enter laid it; with the two words their own, the three stand where their names put them and the greyed command behind them.',
+  },
+  {
+    commands: ['insert.loop'],
+    words: ['loop', 'itself', 'recursive', 'recursion', 'again'],
+    alsoWhileItCannotRun: true,
+    why: 'The command that connects the one selected shape to itself has a title of everyday words ("connect", "this", "shape", "to", "itself", "a", "loop") and rests unless one shape is selected. While it cannot run it stands behind whatever is typed: greyed, it passes no row that can run. Where it can run it stands behind until one of its own words is typed whole, and then where its name puts it: fourth for "loop", under the three shapes with that word in their names; second for "itself" in AI factory, under the lens of what runs unattended, which led that word before; first for "recursive", where the three commands of what a loop says are greyed.',
+  },
+  {
+    commands: ['settings.connections'],
+    words: ['connections', 'connection'],
+    why: 'The command that opens Settings at its part "Connections" is titled by the part’s heading, a shorter title than the connector tool’s that begins with "conn": it led "conn", "conne" and "connec", where that tool led (and, with shapes selected, the rows that draw a connector by keys, which the tool steps aside for), and by its second line "what answers", where a shape of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until the part’s name, "connections" or "connection", is typed whole. There it leads: a person who types the part’s name means the part, and the shape of AWS that led those two words stands right under it.',
+  },
+]

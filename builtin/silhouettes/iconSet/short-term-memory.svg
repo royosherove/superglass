@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 50" data-height="12">
+  <path d="M1 12.08L1 3A2 2 0 0 1 3 1L149 1A2 2 0 0 1 151 3L151 12.08A6 6 0 0 0 151 23.92L151 47A2 2 0 0 1 149 49L58.5 49L58.5 44A1 1 0 0 0 57.5 43L50.5 43A1 1 0 0 0 49.5 44L49.5 49L3 49A2 2 0 0 1 1 47L1 23.92A6 6 0 0 0 1 12.08Z" fill="#45b6ff" stroke="#286a94" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="0"/>
+  <path d="M1.25 42.1L49.5 42.1L49.5 48.75L3 48.75A1.75 1.75 0 0 1 1.25 47ZM58.5 42.1L150.75 42.1L150.75 47A1.75 1.75 0 0 1 149 48.75L58.5 48.75Z" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-raise="1"/>
+  <path d="M10 29L10 9A1 1 0 0 1 11 8L33 8A1 1 0 0 1 34 9L34 29A1 1 0 0 1 33 30L11 30A1 1 0 0 1 10 29Z" fill="#1c5fc4" stroke="#103772" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="3"/>
+  <path d="M46 29L46 9A1 1 0 0 1 47 8L69 8A1 1 0 0 1 70 9L70 29A1 1 0 0 1 69 30L47 30A1 1 0 0 1 46 29Z" fill="#1c5fc4" stroke="#103772" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="3"/>
+  <path d="M82 29L82 9A1 1 0 0 1 83 8L105 8A1 1 0 0 1 106 9L106 29A1 1 0 0 1 105 30L83 30A1 1 0 0 1 82 29Z" fill="#1c5fc4" stroke="#103772" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="3"/>
+  <path d="M118 29L118 9A1 1 0 0 1 119 8L141 8A1 1 0 0 1 142 9L142 29A1 1 0 0 1 141 30L119 30A1 1 0 0 1 118 29Z" fill="#1c5fc4" stroke="#103772" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="3"/>
+</svg>

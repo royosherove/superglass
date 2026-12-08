@@ -1,0 +1,10 @@
+{
+  "name": "Pull request",
+  "hint": "A proposed change waiting for review and checks",
+  "group": "Work and code",
+  "kind": "roundedBox",
+  "style": { "fill": "#1d1f24" },
+  "words": "pr merge mr",
+  "run": { "makes": "pull-request" },
+  "order": 1340
+}

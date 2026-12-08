@@ -1,0 +1,407 @@
+import {
+  magnitude,
+  measurePath,
+  nearestDistance,
+  normalize,
+  pointAtDistance,
+  slicePath,
+  sub,
+  tangentAtDistance,
+} from '../../geometry/path'
+import type { MeasuredPath } from '../../geometry/path'
+import type { RoutedEdge } from '../../geometry/routeTypes'
+import { shownStretch, strengthAt, strengthAtFoot } from '../../geometry/shownStretch'
+import type { ShownStretch, StretchView } from '../../geometry/shownStretch'
+import type { EdgeEnd } from '../../model/halfShown'
+import type { ArrowHead, EdgeStyle, ID, Vec3 } from '../../model/types'
+import { arrowSize, dashPattern, dotRadius, headThickness } from './look'
+import type { DashPattern } from './look'
+
+/**
+ * Turns a route into what is actually drawn: the line (stopping short where an arrowhead or the label sits),
+ * the arrowheads and where the label goes. Pure geometry, so the picture can be tested without a renderer.
+ */
+
+/** A line lying on a layer keeps this far above it, beyond its own thickness. */
+const SHEET_MARGIN = 1
+
+/** A head never takes more than this share of a short connector. */
+const MAX_HEAD_SHARE = 0.45
+/** The line runs this far (as a share of the head's length) into an arrowhead, so no gap can open between them. */
+const LINE_INTO_ARROW = 0.4
+/** A dotted line stops this far (in line widths) short of a head instead: its last dot stays whole, clear of the head. */
+const DOTS_SHORT_OF_HEAD = 0.6
+
+export interface HeadPlacement {
+  kind: 'arrow' | 'dot' | 'bar'
+  /**
+   * arrow: the tip, on the shape's outline. dot: the centre of the dot, which touches the outline. bar: the
+   * middle of the face that lies against the outline.
+   */
+  at: Vec3
+  /** Unit vector pointing at the shape. */
+  direction: Vec3
+  /** arrow: tip to base. dot: diameter. bar: how thick it is along the line, which is the line's own width. */
+  length: number
+  /** Across the line. A bar is as wide across as the arrowhead of its line would be. */
+  width: number
+  thickness: number
+  /**
+   * A bar only: the connector it ends and which of its ends. The layout knows the route and no shape, so a bar
+   * is laid square to its line at the end here; whoever knows the shapes lays it against the shape it touches,
+   * along its outline or across a dent of it where it would not show otherwise (`barSeat`,
+   * src/ui/connectors/look/barFacing.ts).
+   */
+  of?: { edge: ID; end: 'source' | 'target' }
+  /**
+   * The head belongs at an end that is not shown (a connector of which one end is seen): it stands on the line
+   * instead, in flight, pointing at that end. It has no `of`: nothing of the shape there decides what is drawn.
+   */
+  inFlight?: true
+}
+
+/**
+ * How the line of a connector with one end shown fades along its length, in the measure of the drawn line (which
+ * begins where the line does and skips the gap of a label): the line is whole at `full`, at the strength
+ * `atFoot` at `foot` and gone at `gone`, falling evenly between. It runs either way: for a line that is shown
+ * at its target `gone` is where the line begins.
+ */
+export interface LineRamp {
+  full: number
+  foot: number
+  gone: number
+  atFoot: number
+}
+
+export interface LabelBox {
+  /** Half the width and height of the label's plate, in world units. */
+  halfWidth: number
+  halfHeight: number
+}
+
+export interface EdgeLayout {
+  /** The centre line of the connector as drawn (the route, lifted clear of any layer sheet it lies on). */
+  path: MeasuredPath
+  /** The visible line as pairs of points: [from, to, from, to, …]. Empty when nothing of it shows. */
+  segments: Vec3[]
+  /** Length of the visible line. */
+  drawnLength: number
+  dash: DashPattern | null
+  heads: HeadPlacement[]
+  /** Centre of the label, on the drawn path. */
+  labelAt: Vec3
+  /**
+   * False while an arriving connector has not been drawn as far as its label yet, and for a connector with one
+   * end shown whose label lies where the line has left its sheet.
+   */
+  labelShown: boolean
+  /** How strong the label is drawn: 1, or the strength of a line with one end shown at the label's place. */
+  labelStrength: number
+  /** The fade along a line with one end shown; null for every other line. */
+  ramp: LineRamp | null
+  /** How far into the dash pattern the line begins: a line shown at its target keeps the dashes of the whole line. */
+  dashOffset: number
+  /**
+   * The part of the centre line a pointer can be on, in the order of the path: all of it, or for a connector
+   * with one end shown the stretch from that end to where a head in flight stands. Empty where nothing is drawn.
+   */
+  reach: readonly Vec3[]
+  /** Half the height of the tallest thing drawn along the path (the line or an arrowhead). */
+  halfThickness: number
+}
+
+/**
+ * The route's samples with every stretch that lies on (or just above) a layer sheet raised clear of it, so the
+ * line and its arrowheads are not half sunk into the sheet. A path that merely passes through a sheet on its
+ * way up or down is left alone.
+ */
+export function clearOfSheets(samples: readonly Vec3[], sheets: readonly number[], clearance: number): readonly Vec3[] {
+  if (sheets.length === 0 || !(clearance > 0)) return samples
+  let lifted: Vec3[] | null = null
+  for (let i = 0; i < samples.length; i++) {
+    const p = samples[i]
+    const before = samples[Math.max(0, i - 1)]
+    const after = samples[Math.min(samples.length - 1, i + 1)]
+    const rise = Math.abs(after.y - before.y)
+    const run = Math.hypot(after.x - before.x, after.z - before.z)
+    if (rise > run * 0.5) continue
+    for (const sheet of sheets) {
+      const above = p.y - sheet
+      if (above < -1e-6 || above >= clearance) continue
+      lifted ??= samples.slice()
+      lifted[i] = { x: p.x, y: sheet + clearance, z: p.z }
+      break
+    }
+  }
+  return lifted ?? samples
+}
+
+interface End {
+  head: HeadPlacement | null
+  /** How much of the path, from this end, the line leaves out. */
+  trim: number
+}
+
+/**
+ * How tall a bar is for the way its line points: as thick as the line where the line lies on a layer, and as
+ * wide as the bar itself where the line stands on end. A bar on a riser is then a plate on the shape it
+ * touches, which is a line across the riser's end from every side.
+ */
+function barThickness(lineWidth: number, width: number, verticality: number): number {
+  const v = Math.max(0, Math.min(1, verticality))
+  return lineWidth + (width - lineWidth) * v
+}
+
+/** `edge` is the connector whose end this is, for a bar that lies against the shape there; null where no shape stands at the head. */
+function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atStart: boolean, dotted: boolean, edge: ID | null): End {
+  if (kind === 'none' || !(path.length > 0)) return { head: null, trim: 0 }
+  const room = path.length * MAX_HEAD_SHARE
+  const fromEnd = (d: number) => (atStart ? d : path.length - d)
+  const tip = pointAtDistance(path, fromEnd(0))
+  const outward = tangentAtDistance(path, fromEnd(0))
+  const facing = atStart ? { x: -outward.x, y: -outward.y, z: -outward.z } : outward
+
+  if (kind === 'dot') {
+    const radius = Math.min(dotRadius(lineWidth), room / 2)
+    const centre = pointAtDistance(path, fromEnd(radius))
+    return {
+      head: { kind, at: centre, direction: facing, length: radius * 2, width: radius * 2, thickness: radius * 2 },
+      trim: dotted ? radius * 2 + lineWidth * DOTS_SHORT_OF_HEAD : radius,
+    }
+  }
+
+  if (kind === 'bar') {
+    // A short line across the end, lying against the shape: as thick as the connector's own line and as wide
+    // across as its arrowhead would be. The line runs to the middle of it, so no gap can open between them.
+    const along = Math.min(lineWidth, room)
+    const width = arrowSize(lineWidth).width
+    // (Adding nought makes plain zeros of the negative ones a turned-round tangent has.)
+    const direction = { x: facing.x + 0, y: facing.y + 0, z: facing.z + 0 }
+    return {
+      head: {
+        kind,
+        at: tip,
+        direction,
+        length: along,
+        width,
+        thickness: barThickness(lineWidth, width, Math.abs(direction.y)),
+        ...(edge === null ? {} : { of: { edge, end: atStart ? 'source' : 'target' } }),
+      },
+      trim: dotted ? along + lineWidth * DOTS_SHORT_OF_HEAD : along / 2,
+    }
+  }
+
+  const size = arrowSize(lineWidth)
+  const fit = Math.min(1, room / size.length)
+  const length = size.length * fit
+  const width = size.width * fit
+  // Aim from where the head begins on the path, so the line always enters the middle of its base, bend or no bend.
+  const direction = normalize(sub(tip, pointAtDistance(path, fromEnd(length))), facing)
+  return {
+    head: { kind, at: tip, direction, length, width, thickness: headThickness(width, Math.abs(direction.y)) },
+    trim: dotted ? length + lineWidth * DOTS_SHORT_OF_HEAD : length * (1 - LINE_INTO_ARROW),
+  }
+}
+
+/** How far the label's plate reaches along the line, either side of its centre. */
+function gapAlong(direction: Vec3, box: LabelBox): number {
+  // The plate is `halfWidth` wide along x and `halfHeight` tall along z (lying flat) or along y (facing the camera).
+  const acrossPlate = Math.hypot(direction.y, direction.z)
+  const alongX = Math.abs(direction.x) > 1e-6 ? box.halfWidth / Math.abs(direction.x) : Infinity
+  const alongOther = acrossPlate > 1e-6 ? box.halfHeight / acrossPlate : Infinity
+  return Math.min(alongX, alongOther)
+}
+
+function toPairs(points: readonly Vec3[], into: Vec3[]): number {
+  let length = 0
+  for (let i = 0; i + 1 < points.length; i++) {
+    const piece = magnitude(sub(points[i + 1], points[i]))
+    if (!(piece > 1e-6)) continue
+    into.push(points[i], points[i + 1])
+    length += piece
+  }
+  return length
+}
+
+export interface LayoutOptions {
+  /** Heights of the layer sheets the connector could be lying on. */
+  sheets: readonly number[]
+  /** The label's plate, when a label is shown: the line leaves a gap for it. */
+  label: LabelBox | null
+  /**
+   * How much of the connector is drawn, 0 … 1 of its length from the source: less than 1 while it arrives and
+   * draws itself (docs/ARCHITECTURE.md §4.15). The line stops there; the arrowhead at the far end grows out of
+   * the line as it gets there, and the label appears when the line reaches it. Absent: all of it.
+   */
+  reveal?: number
+  /**
+   * Only one end of the connector is seen (src/model/halfShown.ts): the line is drawn from that end as far as
+   * `shownStretch` says and fades as it goes, an arrowhead that belongs at the other end flies on it, and the
+   * label shows only before the line leaves its sheet. Absent: both ends are seen.
+   */
+  half?: HalfView
+}
+
+/** How a connector of which one end is shown is seen: which end, and how the stage sees it. */
+export interface HalfView extends StretchView {
+  shown: EdgeEnd
+}
+
+/** A head as it is while the line is still on its way to it: grown by the share of it the line has reached. */
+function grown(head: HeadPlacement | null, share: number): HeadPlacement | null {
+  if (!head || share >= 1) return head
+  if (!(share > 0)) return null
+  return { ...head, length: head.length * share, width: head.width * share, thickness: head.thickness * share }
+}
+
+/** The parts of a connector's style that shape its geometry (colour and opacity do not). */
+export type EdgeGeometryStyle = Pick<EdgeStyle, 'width' | 'dash' | 'arrowStart' | 'arrowEnd'>
+
+/** A stretch of the line, from one station of the path to another. */
+type Piece = readonly [begin: number, finish: number]
+
+/** What lies of `pieces` between two stations of the path. */
+function between(pieces: readonly Piece[], from: number, to: number): Piece[] {
+  const kept: Piece[] = []
+  for (const [begin, finish] of pieces) {
+    const upTo = Math.min(finish, to)
+    const start = Math.max(begin, from)
+    if (upTo > start) kept.push([start, upTo])
+  }
+  return kept
+}
+
+function lengthOf(pieces: readonly Piece[]): number {
+  return pieces.reduce((sum, [begin, finish]) => sum + (finish - begin), 0)
+}
+
+/** The pieces as pairs of points, and the length of what was drawn. */
+function drawPieces(path: MeasuredPath, pieces: readonly Piece[]): Pick<EdgeLayout, 'segments' | 'drawnLength'> {
+  const segments: Vec3[] = []
+  let drawnLength = 0
+  for (const [begin, finish] of pieces) drawnLength += toPairs(slicePath(path, begin, finish), segments)
+  return { segments, drawnLength }
+}
+
+/** What differs from one way of drawing a connector to another: its line, its heads and whether its label shows. */
+type Drawn = Pick<EdgeLayout, 'segments' | 'drawnLength' | 'dash' | 'heads' | 'labelShown' | 'labelStrength' | 'ramp' | 'dashOffset' | 'reach'>
+
+/** A connector as it is when all of it is there: what every way of drawing it starts from. */
+interface WholeLine {
+  path: MeasuredPath
+  style: EdgeGeometryStyle
+  lineWidth: number
+  start: End
+  end: End
+  /** The line in one piece, or in two either side of the label. */
+  pieces: Piece[]
+  /** The line without the gap its label takes. */
+  bare: Piece[]
+  labelStation: number
+}
+
+/** All of the connector, or as much of it as has been drawn so far from its source. */
+function drawnSoFar({ path, style, lineWidth, start, end, pieces, labelStation }: WholeLine, reveal: number): Drawn {
+  const arriving = reveal < 1
+  /** How far along the path the drawing has got. */
+  const reached = arriving ? path.length * reveal : path.length
+  const line = drawPieces(path, between(pieces, 0, reached))
+  // The head at the source is there from the first moment, the one at the target only once the line is.
+  const startHead = arriving && start.head ? grown(start.head, reached / start.head.length) : start.head
+  const endHead = arriving && end.head ? grown(end.head, (reached - (path.length - end.head.length)) / end.head.length) : end.head
+  return {
+    ...line,
+    // An arriving line has the dashes it will end up with from the start: they stay put as it grows.
+    dash: dashPattern(style.dash, lineWidth, arriving ? lengthOf(pieces) : line.drawnLength),
+    heads: [startHead, endHead].filter((head) => head !== null),
+    labelShown: !arriving || reached >= labelStation,
+    labelStrength: 1,
+    ramp: null,
+    dashOffset: 0,
+    reach: path.samples,
+  }
+}
+
+/**
+ * The connector with one end shown: its line from that end as far as `stretch` goes, with the fade along it;
+ * the head at the shown end whole, and the head that belongs at the other end on the line at `mark`, pointing
+ * at the end that is not shown. Nothing where there is no stretch to draw.
+ */
+function drawnFromShown(whole: WholeLine, shown: EdgeEnd, stretch: ShownStretch | null): Drawn {
+  const { path, style, lineWidth, pieces, bare } = whole
+  // The dashes are the whole connector's, whatever is drawn of it: none moves when a layer goes or comes.
+  const dash = dashPattern(style.dash, lineWidth, lengthOf(pieces))
+  if (!stretch) return { segments: [], drawnLength: 0, dash, heads: [], labelShown: false, labelStrength: 1, ramp: null, dashOffset: 0, reach: [] }
+
+  const fromSource = shown === 'source'
+  /** The station of a place that is counted from the shown end. */
+  const station = (distance: number) => (fromSource ? distance : path.length - distance)
+  const labelFromShown = fromSource ? whole.labelStation : path.length - whole.labelStation
+  // The label shows before the line leaves its sheet; elsewhere the line leaves no gap for it.
+  const labelShown = labelFromShown < stretch.foot
+  const kept = between(labelShown ? pieces : bare, Math.min(station(0), station(stretch.gone)), Math.max(station(0), station(stretch.gone)))
+  const line = drawPieces(path, kept)
+  /** A station in the measure of the drawn line. */
+  const along = (at: number) => lengthOf(between(kept, 0, at))
+
+  const near = fromSource ? whole.start.head : whole.end.head
+  const way = measurePath(fromSource ? slicePath(path, 0, station(stretch.mark)) : slicePath(path, station(stretch.mark), path.length))
+  const flying = placeHead(way, fromSource ? style.arrowEnd : style.arrowStart, lineWidth, !fromSource, style.dash === 'dotted', null).head
+  const heads: HeadPlacement[] = []
+  if (near) heads.push(near)
+  if (flying) heads.push({ ...flying, inFlight: true })
+
+  return {
+    ...line,
+    dash,
+    heads,
+    labelShown,
+    labelStrength: strengthAt(stretch, labelFromShown),
+    ramp: { full: along(station(stretch.full)), foot: along(station(stretch.foot)), gone: along(station(stretch.gone)), atFoot: strengthAtFoot(stretch) },
+    // Counted from the shown end the dashes stand where the whole line's do.
+    dashOffset: fromSource ? 0 : lengthOf(pieces) - line.drawnLength,
+    reach: way.samples,
+  }
+}
+
+export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options: LayoutOptions): EdgeLayout {
+  const lineWidth = Math.max(0.1, style.width)
+  const halfThickness = Math.max(
+    style.arrowStart === 'arrow' || style.arrowEnd === 'arrow' ? arrowSize(lineWidth).thickness / 2 : 0,
+    lineWidth / 2,
+  )
+  const path = measurePath(clearOfSheets(route.samples, options.sheets, halfThickness + SHEET_MARGIN), route.tangentAt(0))
+
+  const dotted = style.dash === 'dotted'
+  const start = placeHead(path, style.arrowStart, lineWidth, true, dotted, route.id)
+  const end = placeHead(path, style.arrowEnd, lineWidth, false, dotted, route.id)
+  const from = start.trim
+  /** Where the line stops once the connector is all there. */
+  const to = path.length - end.trim
+
+  const labelStation = nearestDistance(path, route.labelAt)
+  const labelAt = pointAtDistance(path, labelStation)
+  let gapFrom = to
+  let gapTo = to
+  if (options.label) {
+    const reach = gapAlong(tangentAtDistance(path, labelStation), options.label)
+    gapFrom = Math.max(from, labelStation - reach)
+    gapTo = Math.min(to, labelStation + reach)
+  }
+
+  const bare: Piece[] = to > from ? [[from, to]] : []
+  const whole: WholeLine = {
+    path,
+    style,
+    lineWidth,
+    start,
+    end,
+    pieces: between(gapTo > gapFrom ? [[from, gapFrom], [gapTo, to]] : bare, from, to),
+    bare,
+    labelStation,
+  }
+  const half = options.half
+  const reveal = options.reveal === undefined ? 1 : Math.max(0, Math.min(1, Number.isFinite(options.reveal) ? options.reveal : 1))
+  const drawn = half ? drawnFromShown(whole, half.shown, shownStretch(path, half.shown, half)) : drawnSoFar(whole, reveal)
+  return { path, labelAt, halfThickness, ...drawn }
+}

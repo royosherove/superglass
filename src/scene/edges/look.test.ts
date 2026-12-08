@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest'
+import { createEdge } from '../../model/defaults'
+import { hoverColor, inkFor, mix, selectionColor } from '../../model/colors'
+import { edgeLookForRole } from '../../model/factory'
+import {
+  arrowSize,
+  dashPattern,
+  dotRadius,
+  drawnDashes,
+  edgeLook,
+  estimateLabel,
+  headThickness,
+  leastLinePx,
+  MIN_LINE_PX,
+  ownWidth,
+  strokeWidth,
+  THIN_LINE_PX,
+} from './look'
+
+const DARK = '#0f2440'
+const LIGHT = '#f3f5f9'
+const IDLE = { selected: false, hovered: false }
+
+describe('edgeLook', () => {
+  it('draws an automatic colour in ink that reads on the background', () => {
+    const edge = createEdge({ source: 'a', target: 'b' })
+    expect(edgeLook(edge, DARK, IDLE).line).toBe(inkFor(DARK))
+    expect(edgeLook(edge, LIGHT, IDLE).line).toBe(inkFor(LIGHT))
+    expect(edgeLook(edge, DARK, IDLE).width).toBe(2.5)
+  })
+
+  it('keeps an explicit colour', () => {
+    const edge = createEdge({ source: 'a', target: 'b', style: { color: '#e5383b' } })
+    expect(edgeLook(edge, DARK, IDLE)).toEqual({ line: '#e5383b', label: '#e5383b', width: 2.5 })
+  })
+
+  it('shows the selection colour, a little thicker, and leaves the label in its own colour', () => {
+    const edge = createEdge({ source: 'a', target: 'b', style: { color: '#e5383b' } })
+    const look = edgeLook(edge, DARK, { ...IDLE, selected: true })
+    expect(look.line).toBe(selectionColor(DARK))
+    expect(look.label).toBe('#e5383b')
+    expect(look.width).toBeGreaterThan(2.5)
+    expect(look.width).toBeLessThanOrEqual(4)
+    expect(edgeLook(edge, LIGHT, { ...IDLE, selected: true }).line).toBe(selectionColor(LIGHT))
+  })
+
+  it('shows the hover colour at the usual width, and selection wins over hover', () => {
+    const edge = createEdge({ source: 'a', target: 'b' })
+    expect(edgeLook(edge, DARK, { ...IDLE, hovered: true })).toMatchObject({ line: hoverColor(DARK), width: 2.5 })
+    expect(edgeLook(edge, DARK, { selected: true, hovered: true }).line).toBe(selectionColor(DARK))
+  })
+
+  it('fades toward the background for the opacity of its style, line and label alike', () => {
+    const half = createEdge({ source: 'a', target: 'b', style: { color: '#ffffff', opacity: 0.5 } })
+    expect(edgeLook(half, DARK, IDLE).line).toBe(mix(DARK, '#ffffff', 0.5))
+    expect(edgeLook(half, DARK, IDLE).label).toBe(mix(DARK, '#ffffff', 0.5))
+    expect(edgeLook(half, DARK, { ...IDLE, selected: true }).label).toBe(mix(DARK, '#ffffff', 0.5))
+    const none = createEdge({ source: 'a', target: 'b', style: { color: '#ffffff', opacity: -3 } })
+    expect(edgeLook(none, DARK, IDLE).line).toBe(mix(DARK, '#ffffff', 0))
+  })
+
+  it('never draws a line with no width', () => {
+    const edge = createEdge({ source: 'a', target: 'b', style: { width: 0 } })
+    expect(edgeLook(edge, DARK, IDLE).width).toBeGreaterThan(0)
+  })
+})
+
+describe('the least width of a line on the screen', () => {
+  const handOff = createEdge({ source: 'a', target: 'b', style: edgeLookForRole('flow') }).style.width
+  const call = createEdge({ source: 'a', target: 'b', style: edgeLookForRole('call') }).style.width
+
+  it('in Basic is one figure for every line, whatever its width', () => {
+    for (const width of [0.1, 1, call, handOff, 3.25, 4, 12, 100]) expect(leastLinePx(width, false)).toBe(MIN_LINE_PX)
+  })
+
+  it('in AI factory lets a call keep its share of a hand-off\'s: seven tenths of it', () => {
+    expect(handOff).toBe(2.5)
+    expect(call).toBe(1.75)
+    expect(leastLinePx(handOff, true)).toBe(MIN_LINE_PX)
+    expect(leastLinePx(call, true)).toBeCloseTo(MIN_LINE_PX * 0.7, 12)
+    expect(leastLinePx(call, true)).toBeLessThan(leastLinePx(handOff, true))
+  })
+
+  it('draws the thinner of two thin lines thinner, down to a floor that still draws', () => {
+    expect(leastLinePx(2, true)).toBeLessThan(leastLinePx(2.4, true))
+    expect(leastLinePx(1.75, true)).toBeLessThan(leastLinePx(2, true))
+    expect(leastLinePx(1.75, true)).toBeGreaterThan(THIN_LINE_PX)
+    for (const width of [1.5, 1, 0.5, 0.1, 0]) expect(leastLinePx(width, true)).toBe(THIN_LINE_PX)
+    expect(THIN_LINE_PX).toBeLessThan(MIN_LINE_PX)
+  })
+
+  it('goes by the connector\'s own width, which the mark of a selection does not change', () => {
+    const edge = createEdge({ source: 'a', target: 'b', style: edgeLookForRole('call') })
+    expect(ownWidth(edge)).toBe(1.75)
+    // Selected, the line is drawn heavier than a hand-off; its own width, and so its least width, is a call's.
+    expect(edgeLook(edge, DARK, { ...IDLE, selected: true }).width).toBeGreaterThan(2.5)
+    expect(leastLinePx(strokeWidth(edge.style.dash, ownWidth(edge)), true)).toBeCloseTo(MIN_LINE_PX * 0.7, 12)
+    expect(ownWidth(createEdge({ source: 'a', target: 'b', style: { width: 0 } }))).toBeGreaterThan(0)
+  })
+
+  it('holds the usual width and every heavier line to what it always was: a hand-off, a dotted relation, a heavy line', () => {
+    for (const width of [2.5, 2.75, 3.25, 3.5, 6, 100]) expect(leastLinePx(width, true)).toBe(MIN_LINE_PX)
+    // A width that is not a number is no thinner than anything.
+    expect(leastLinePx(Number.NaN, true)).toBe(MIN_LINE_PX)
+  })
+})
+
+describe('heads', () => {
+  it('sizes an arrowhead so it reads next to its line', () => {
+    const normal = arrowSize(2.5)
+    expect(normal.length).toBeCloseTo(15, 6)
+    expect(normal.width).toBeGreaterThan(2.5 * 4)
+    expect(normal.width).toBeLessThan(normal.length)
+    expect(normal.thickness).toBeLessThan(normal.width / 2)
+  })
+
+  it('keeps a readable head on a hairline and a modest one on a heavy line', () => {
+    expect(arrowSize(0.5).length).toBeGreaterThanOrEqual(11)
+    expect(arrowSize(10).length).toBeLessThan(10 * 5)
+    expect(arrowSize(6).length).toBeGreaterThan(arrowSize(2).length)
+  })
+
+  it('is flat lying down and round standing on end', () => {
+    expect(headThickness(12, 0)).toBeLessThan(6)
+    expect(headThickness(12, 1)).toBe(12)
+    expect(headThickness(12, 0.5)).toBeGreaterThan(headThickness(12, 0))
+  })
+
+  it('makes the dot at the end of a line clearly wider than the line', () => {
+    expect(dotRadius(2.5) * 2).toBeGreaterThan(2.5 * 2)
+    expect(dotRadius(4)).toBeGreaterThan(4)
+    expect(dotRadius(0.2)).toBeGreaterThanOrEqual(3.5)
+  })
+})
+
+describe('dashPattern', () => {
+  it('is null for a solid line', () => {
+    expect(dashPattern('solid', 2.5, 200)).toBeNull()
+  })
+
+  it('makes dashes about four widths long with gaps of about three', () => {
+    const pattern = dashPattern('dashed', 2.5, 500)!
+    expect(pattern.round).toBe(false)
+    expect(pattern.dash / 2.5).toBeGreaterThan(3.5)
+    expect(pattern.dash / 2.5).toBeLessThan(4.5)
+    expect(pattern.gap / 2.5).toBeGreaterThan(2.6)
+    expect(pattern.gap / 2.5).toBeLessThan(3.4)
+  })
+
+  it('fits a whole number of dashes, so the line begins and ends on one', () => {
+    for (const length of [37, 80, 123.4, 500, 1217]) {
+      const { dash, gap } = dashPattern('dashed', 2.5, length)!
+      const count = (length + gap) / (dash + gap)
+      expect(Math.abs(count - Math.round(count))).toBeLessThan(1e-9)
+      expect(Math.round(count)).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('keeps dots the same size and only stretches their spacing', () => {
+    for (const length of [41, 90, 333]) {
+      const pattern = dashPattern('dotted', 2.5, length)!
+      expect(pattern.round).toBe(true)
+      expect(pattern.dash).toBe(strokeWidth('dotted', 2.5))
+      const count = (length + pattern.gap) / (pattern.dash + pattern.gap)
+      expect(Math.abs(count - Math.round(count))).toBeLessThan(1e-9)
+      expect(pattern.gap).toBeGreaterThan(pattern.dash * 0.8)
+    }
+  })
+
+  it('copes with a line shorter than one dash', () => {
+    const pattern = dashPattern('dashed', 2.5, 4)!
+    expect(pattern.dash).toBe(4)
+    expect(Number.isFinite(pattern.gap)).toBe(true)
+    expect(dashPattern('dotted', 2.5, 0)!.dash).toBeGreaterThan(0)
+  })
+})
+
+describe('drawnDashes', () => {
+  const dashed = dashPattern('dashed', 2.5, 400) as NonNullable<ReturnType<typeof dashPattern>>
+  const dotted = dashPattern('dotted', 2.5, 400) as NonNullable<ReturnType<typeof dashPattern>>
+
+  it('draws dashes as they were laid out, whatever the width of the line', () => {
+    expect(drawnDashes(dashed, 2.5, 2.5)).toEqual({ dash: dashed.dash, gap: dashed.gap })
+    expect(drawnDashes(dashed, 9, 14.4)).toEqual({ dash: dashed.dash, gap: dashed.gap })
+  })
+
+  it('draws dots as wide as the line and as far apart as laid out, exactly as before there was a glow', () => {
+    // What the line drew before a glow existed: a dot of the line's width, the gap whatever is left of the period.
+    for (const width of [3.25, 3.2213, 1.15 * 5, 1.15 * 11.7]) {
+      const period = dotted.dash + dotted.gap
+      const drawn = drawnDashes(dotted, width, width)
+      expect(drawn.dash).toBe(width)
+      expect(drawn.gap).toBe(Math.max(period, width * 1.6) - width)
+    }
+  })
+
+  it('keeps the dots where they stand while the line glows: heavier, never further apart or closer', () => {
+    const period = dotted.dash + dotted.gap
+    for (const resting of [3.25, 1.15 * 5, 1.15 * 11.7]) {
+      const rest = drawnDashes(dotted, resting, resting)
+      for (const glow of [0.25, 0.5, 1]) {
+        const lit = drawnDashes(dotted, resting, resting * (1 + 0.6 * glow))
+        // The same distance from one dot to the next …
+        expect(lit.dash + lit.gap).toBeCloseTo(rest.dash + rest.gap, 9)
+        expect(lit.dash + lit.gap).toBeGreaterThanOrEqual(period - 1e-9)
+        // … a heavier dot, and still room between two of them.
+        expect(lit.dash).toBeGreaterThan(rest.dash)
+        expect(lit.gap).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('lets a dot grow with the line as far as its room allows and no further', () => {
+    // At its own size there is room: the dot is as wide as the glowing line.
+    expect(drawnDashes(dotted, 3.25, 5.2).dash).toBe(5.2)
+    // Zoomed far out the dots already stand close: they fill four fifths of their room at most.
+    const far = drawnDashes(dotted, 10, 16)
+    expect(far.dash).toBeCloseTo(12.8, 9)
+    expect(far.gap).toBeCloseTo(3.2, 9)
+  })
+})
+
+describe('labels', () => {
+  it('estimates a text block from its longest line', () => {
+    const one = estimateLabel('approve')
+    const two = estimateLabel('approve\nor not at all')
+    expect(two.width).toBeGreaterThan(one.width)
+    expect(two.height).toBeCloseTo(one.height * 2, 9)
+    expect(estimateLabel('').width).toBeGreaterThan(0)
+  })
+})

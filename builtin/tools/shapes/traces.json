@@ -1,0 +1,12 @@
+{
+  "name": "Traces and evals",
+  "label": "Traces",
+  "hint": "Where runs are recorded and scored",
+  "group": "Tools",
+  "kind": "box",
+  "style": { "fill": "#dfe5ee" },
+  "size": { "height": 36 },
+  "words": "observability logs telemetry",
+  "run": { "call": "trace" },
+  "order": 1910
+}

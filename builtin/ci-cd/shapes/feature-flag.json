@@ -1,0 +1,10 @@
+{
+  "name": "Feature flag",
+  "hint": "Turn a change on for some users without redeploying",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 140, "depth": 60 },
+  "words": "toggle experiment",
+  "order": 1600
+}

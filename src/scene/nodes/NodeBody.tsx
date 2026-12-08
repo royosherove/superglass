@@ -1,0 +1,132 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { RefObject } from 'react'
+import { DoubleSide, FrontSide } from 'three'
+import type { Material, Mesh, MeshStandardMaterial } from 'three'
+import { nodeParts, releaseNodeParts, retainNodeParts } from '../../geometry/shapes3d'
+import { isWalled, ZONE_WALL, zoneWallOrders, zoneWallStrength } from '../../geometry/zoneWall'
+import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
+import { mix } from '../../model/colors'
+import type { Color, ShapeKind, Size3 } from '../../model/types'
+import { noRaycast, PULSE_GLOW, PULSE_RIM_GLOW, SHADOW_PRESENCE } from './constants'
+import { paintOpacity, usePresencePaint } from './presence'
+
+export interface NodeBodyProps {
+  kind: ShapeKind
+  size: Size3
+  fill: Color
+  /** Opacity of the fill: the shape's own opacity, times the dimming of an out-of-focus layer. */
+  fillOpacity: number
+  /** The shape's own opacity, undimmed: a zone's wash, which the strength of its wall follows (zoneWall.ts). */
+  wash: number
+  /** The shape's border colour: used for the border and for details such as a database's bands. */
+  stroke: Color
+  /** Border width in world units, as seen from above. 0 means no border. */
+  strokeWidth: number
+  /** When set, the border is drawn in this colour instead, flat and exact (hover / selection). */
+  highlight: Color | null
+  /** Opacity of the border and details: 1, or less when the shape is dimmed. */
+  inkOpacity: number
+  /** False for a shape that must not throw a shadow whatever it looks like (its layer is inert). */
+  shadow: boolean
+  /** Filled in with the function that lights the shape up for a data-flow pulse of a given strength (0..1). */
+  pulse: RefObject<((strength: number) => void) | null>
+  /** For a zone: how many zones it is stacked on (`stackRank`). A zone in a zone is drawn after the zone round it. */
+  rank?: number
+}
+
+/** How rough the surfaces are: matte, so colours stay close to the ones picked, with a soft sheen on edges. */
+const ROUGHNESS = 1
+
+/**
+ * The solid part of a shape: its body in the fill colour, its border (the band along the top edge) and its
+ * details in the stroke colour. The three tile the surface, so they can be painted separately without one
+ * showing through another. None of them is picked: the shape's pick target is a separate, simpler mesh.
+ * (A zone's three are its floor, the line on its wall's top and the wall: see where `wall` is worked out.)
+ *
+ * Opacity is not a prop of the materials: it follows the shape's presence, and how far it has stepped back for
+ * what is lit, frame by frame (see presence.ts).
+ *
+ * A data-flow pulse lights the border, and the fill only a little: the fill is what the shape's name is read
+ * against, and a busy shape is lit most of the time.
+ */
+export const NodeBody = memo(function NodeBody(props: NodeBodyProps) {
+  const { kind, size, fill, fillOpacity, wash, stroke, strokeWidth, highlight, inkOpacity, shadow, pulse, rank = 0 } = props
+  const { width, depth, height } = size
+  const walls = useZoneWallsInUse()
+  const parts = useMemo(() => nodeParts(kind, { width, depth, height }, strokeWidth, walls), [kind, width, depth, height, strokeWidth, walls])
+  useEffect(() => {
+    retainNodeParts(parts)
+    return () => releaseNodeParts(parts)
+  }, [parts])
+
+  const fillMaterial = useRef<MeshStandardMaterial>(null)
+  // The border is one of two kinds of material, so it is kept by a setter rather than a typed ref.
+  const rimMaterial = useRef<Material | null>(null)
+  const trimMaterial = useRef<Material | null>(null)
+  const setRim = useCallback((material: Material | null) => void (rimMaterial.current = material), [])
+  const setTrim = useCallback((material: Material | null) => void (trimMaterial.current = material), [])
+  const fillMesh = useRef<Mesh>(null)
+  const rimMesh = useRef<Mesh>(null)
+  const trimMesh = useRef<Mesh>(null)
+
+  // A zone is a region, not an object: it throws no shadow. Neither does anything faint, whether it is faint
+  // by nature or for the moment (arriving, leaving, its layer fading). The parts cast together or not at all:
+  // the fill alone has gaps where the border and details are, and light would leak through them into the shadow.
+  const castsShadow = shadow && kind !== 'zone' && fillOpacity > 0.5
+  // A zone is a walled enclosure (zoneWall.ts): its floor is the fill, its wall the trim, in the zone's own colour,
+  // and the line on the wall's top the rim. Wall and line are see-through at every moment, selected or not, so
+  // they are blended and never write depth: a connector, a name or a dot behind a wall is never cut by it. They
+  // are drawn at orders of their own, before everything else that is see-through, the line after every wall.
+  const wall = isWalled(kind, walls) ? { ...zoneWallOrders(rank), strength: zoneWallStrength(wash) } : null
+  const lineStrength = wall ? ZONE_WALL.line : 1
+  const trimStrength = wall ? wall.strength : 1
+  usePresencePaint((shown, marks) => {
+    paintOpacity(fillMaterial.current, fillOpacity * shown)
+    // A border in the hover or the selection colour is one of the shape's marks: it stays as strong as it is
+    // on any shape, also on one that has stepped back for what is lit.
+    paintOpacity(rimMaterial.current, lineStrength * inkOpacity * (highlight ? marks : shown))
+    paintOpacity(trimMaterial.current, trimStrength * inkOpacity * shown)
+    // A shape that has stepped back is faint for the moment like any other: its shadow goes with it.
+    const casts = castsShadow && shown > SHADOW_PRESENCE
+    for (const mesh of [fillMesh.current, rimMesh.current, trimMesh.current]) {
+      if (mesh && mesh.castShadow !== casts) mesh.castShadow = casts
+    }
+  })
+
+  // Light enough to show on any fill, including black ones.
+  const flash = useMemo(() => mix(fill, '#ffffff', 0.55), [fill])
+  useLayoutEffect(() => {
+    pulse.current = (strength) => {
+      if (fillMaterial.current) fillMaterial.current.emissiveIntensity = strength * PULSE_GLOW
+      // A hovered or selected shape's border is drawn flat in the highlight colour: that one does not flash.
+      const rim = rimMaterial.current as Partial<MeshStandardMaterial> | null
+      if (rim && rim.emissiveIntensity !== undefined) rim.emissiveIntensity = strength * PULSE_RIM_GLOW
+    }
+    return () => {
+      pulse.current = null
+    }
+  })
+
+  return (
+    <>
+      <mesh ref={fillMesh} geometry={parts.fill} renderOrder={wall?.wall ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
+        <meshStandardMaterial ref={fillMaterial} color={fill} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} />
+      </mesh>
+      {parts.rim && (
+        <mesh ref={rimMesh} geometry={parts.rim} renderOrder={wall?.line ?? 0} castShadow={castsShadow} receiveShadow={!highlight} raycast={noRaycast}>
+          {highlight ? (
+            <meshBasicMaterial ref={setRim} color={highlight} toneMapped={false} />
+          ) : (
+            <meshStandardMaterial ref={setRim} color={stroke} roughness={ROUGHNESS} metalness={0} emissive={flash} emissiveIntensity={0} />
+          )}
+        </mesh>
+      )}
+      {parts.trim && (
+        <mesh ref={trimMesh} geometry={parts.trim} renderOrder={wall?.wall ?? 0} castShadow={castsShadow} receiveShadow raycast={noRaycast}>
+          {/* A wall is seen from both sides, in ONE draw: its faces have one colour and none writes depth, so which is blended first cannot be seen. */}
+          <meshStandardMaterial ref={setTrim} color={wall ? fill : stroke} side={wall ? DoubleSide : FrontSide} forceSinglePass={wall !== null} roughness={ROUGHNESS} metalness={0} />
+        </mesh>
+      )}
+    </>
+  )
+})

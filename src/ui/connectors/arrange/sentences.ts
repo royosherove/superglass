@@ -1,0 +1,170 @@
+/**
+ * What "Tidy the connectors" and "Arrange the shapes" say. A person reads "shape", "connector", "layer",
+ * "bend point", "tidy" and "arrange" here, and nothing of how it is done.
+ *
+ * Each press says two things: first, short, what was done and the way back (a toast stays about three
+ * seconds, and this one must be read); then what is so afterwards, in two short sentences at the most, and
+ * nothing where nothing of it is.
+ */
+
+export const TIDY_TITLE = 'Tidy the connectors'
+/** As long as a row of the palette has room for, after the title. */
+export const TIDY_HINT = 'Routed anew. An end may get a side: “Attach ends automatically” frees it.'
+export const TIDY_UNAVAILABLE = 'There is no connector here to tidy'
+export const TIDY_ALREADY = 'These connectors are tidy already.'
+/** Where every connector asked for goes from a shape to itself: a tidy has no side to choose for a loop. */
+export const TIDY_LOOPS_STAY = 'A loop stays as it is. Only connectors between two shapes are tidied.'
+
+export const ARRANGE_RIGHT_TITLE = 'Arrange the shapes left to right'
+export const ARRANGE_DOWN_TITLE = 'Arrange the shapes top to bottom'
+export const ARRANGE_HINT = 'Every shape moves, or the selected ones. One undo step.'
+export const ARRANGE_NEEDS_TWO = 'Select two shapes or more, or nothing to arrange everything'
+export const ARRANGE_NO_SHAPES = 'The diagram has no shapes yet'
+export const ARRANGE_NONE_FREE = 'Every shape is hidden, locked or dimmed'
+export const ARRANGE_SELECTION_LOCKED = 'The selected shapes are locked, or on a hidden or locked layer'
+export const ARRANGE_ALREADY = 'These shapes are arranged already.'
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/** "Ctrl+Z", or the plain word where the chord is not known. */
+function undoWord(undo: string | undefined): string {
+  return undo || 'Undo'
+}
+
+/** The first toast of a tidy: what was done, and the way back. */
+export function tidiedToast(connectors: number, handMade: number, undo: string | undefined): string {
+  const done = `Tidied ${count(connectors, 'connector', 'connectors')}.`
+  if (handMade > 0) return `${done} ${undoWord(undo)} brings ${count(handMade, 'hand-made route', 'hand-made routes')} back.`
+  return `${done} ${undoWord(undo)} puts ${connectors === 1 ? 'it' : 'them'} back.`
+}
+
+/** "58 crossings now, 82 before." */
+function crossingsNow(now: number, before: number): string {
+  const is = now === 0 ? 'No crossings now' : `${count(now, 'crossing', 'crossings')} now`
+  return `${is}, ${before === 0 ? 'none' : before} before.`
+}
+
+export interface TidyFacts {
+  /** Hand-made routes that stayed because the app found no better way. */
+  kept: number
+  /** Crossings of the whole drawing after the press and before it. */
+  crossings: number
+  crossingsBefore: number
+  /** Connectors of the set that run through a shape afterwards. */
+  through: number
+  /** Straight and curved connectors that only lost their bend points. */
+  freedOnly: number
+  /** Connectors that were asked for and cannot be reached. */
+  left: number
+}
+
+/** A toast stays about three seconds: what is so afterwards is said in two short sentences at the most. */
+const SAID_AT_MOST = 2
+
+/**
+ * The second toast of a tidy: what is so afterwards. Empty when nothing of it is. Where more than two things
+ * are so, the two a person most needs: a connector through a shape first, then the crossings, the hand-made
+ * routes that stayed, the straight and curved ones, and what was out of reach.
+ */
+export function tidiedFacts(facts: TidyFacts): string {
+  const said: string[] = []
+  if (facts.through > 0) said.push(`${count(facts.through, 'connector', 'connectors')} now ${facts.through === 1 ? 'runs' : 'run'} through a shape.`)
+  if (facts.crossings !== facts.crossingsBefore) said.push(crossingsNow(facts.crossings, facts.crossingsBefore))
+  if (facts.kept > 0) said.push(`${count(facts.kept, 'hand-made route', 'hand-made routes')} stayed.`)
+  if (facts.freedOnly > 0) {
+    said.push(facts.freedOnly === 1 ? '1 straight or curved one was only freed of its bend points.' : `${facts.freedOnly} straight or curved ones were only freed of their bend points.`)
+  }
+  if (facts.left > 0) said.push(leftConnectors(facts.left))
+  return said.slice(0, SAID_AT_MOST).join(' ')
+}
+
+export function leftConnectors(left: number): string {
+  return left === 1 ? '1 connector that is not on the stage was left as it was.' : `${left} connectors that are not on the stage were left as they were.`
+}
+
+/** The first toast of an arrangement. */
+export function arrangedToast(shapes: number, layers: number, direction: 'right' | 'down', undo: string | undefined): string {
+  const where = layers > 1 ? ` on ${layers} layers` : ''
+  const way = direction === 'right' ? 'left to right' : 'top to bottom'
+  return `Arranged ${count(shapes, 'shape', 'shapes')}${where}, ${way}. ${undoWord(undo)} puts everything back.`
+}
+
+/**
+ * The first toast where "Show only" is on and nothing is selected: the shapes that are shown were arranged
+ * among themselves, as a selection is, and nothing that is off the stage moved.
+ */
+export function arrangedShownToast(shapes: number, direction: 'right' | 'down', undo: string | undefined): string {
+  const way = direction === 'right' ? 'left to right' : 'top to bottom'
+  return `Arranged the ${shapes} shapes that are shown, ${way}. ${undoWord(undo)} puts everything back.`
+}
+
+export interface ArrangeFacts {
+  /** Connectors that had bend points and lost them with the old arrangement. */
+  handMade: number
+  /** Connectors that run through a shape afterwards and did not before the press, whoever's they are. */
+  through: number
+  /** Of those, the ones a person cannot see: they are not on the stage. */
+  throughOffStage?: number
+  /** Shapes that are locked or not on the stage, and stayed. */
+  stayed: number
+  /** Shapes that could have moved and stayed with their zone, which holds a shape that stays. */
+  held?: number
+}
+
+/** Connectors that run through a shape since the press. Where a person cannot see them, it says so. */
+function nowThrough(through: number, offStage: number): string {
+  if (through === 0) return ''
+  const run = through === 1 ? 'runs' : 'run'
+  if (offStage >= through) return `${count(through, 'connector that is not on the stage', 'connectors that are not on the stage')} now ${run} through a shape.`
+  const all = `${count(through, 'connector', 'connectors')} now ${run} through a shape`
+  return offStage > 0 ? `${all}, ${offStage} of them not on the stage.` : `${all}.`
+}
+
+/**
+ * What stayed. A zone is carried with all that is in it or not at all: where shapes stayed only because their
+ * zone holds one that is locked or not on the stage, they are counted with it and the sentence says why.
+ */
+function stayedWhere(stayed: number, held: number): string {
+  if (held > 0) return `${stayed + held} shapes stayed where they were: ${stayed} ${stayed === 1 ? 'is' : 'are'} locked or not on the stage, and a zone stays whole.`
+  if (stayed === 0) return ''
+  return stayed === 1 ? '1 shape that is locked or not on the stage stayed where it was.' : `${stayed} shapes that are locked or not on the stage stayed where they were.`
+}
+
+/**
+ * The second toast of an arrangement. Empty when nothing of it is. Two sentences at the most: where all three
+ * are so, the hand-made routes give way (the first toast has named the way back).
+ */
+export function arrangedFacts(facts: ArrangeFacts): string {
+  const handMade = facts.handMade > 0 ? `${count(facts.handMade, 'hand-made route', 'hand-made routes')} went with the old arrangement.` : ''
+  const through = nowThrough(facts.through, facts.throughOffStage ?? 0)
+  const stayed = stayedWhere(facts.stayed, facts.held ?? 0)
+  const said = [handMade, through, stayed].filter(Boolean)
+  return (said.length > SAID_AT_MOST ? [through, stayed] : said).join(' ')
+}
+
+/** What holds the shapes that stand in the way: a lock (their own or their layer's), or something else. */
+export type HeldBy = 'lock' | 'other'
+
+/**
+ * Shapes that stay stand where the arrangement of everything would put a moved shape. The way out it names is
+ * one that works: a locked shape can be unlocked; one that is dimmed or lies under a solid sheet cannot, and
+ * a selection is always arranged clear of the rest.
+ */
+export function inTheWay(staying: number, held: HeldBy = 'lock'): string {
+  const stands = staying === 1 ? '1 shape that stays where it is stands in the way.' : `${staying} shapes that stay where they are stand in the way.`
+  if (held === 'other') return `${stands} Arrange a selection instead.`
+  return `${stands} ${staying === 1 ? 'Unlock it' : 'Unlock them'}, or arrange a selection.`
+}
+
+/**
+ * A selection has no place to be arranged in. `apart`: its shapes do not all stand in one zone (or all in none):
+ * moving them clear of the rest would not help, so the sentence says what does. (A selection of every shape
+ * that can move is arranged as everything is, each zone carried with what is in it; it comes here only where
+ * a shape that stays stands in the way of that, and the shapes are then arranged as a selection after all.)
+ */
+export function noRoom(shapes: number, apart = false): string {
+  if (apart) return `These ${shapes} shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.`
+  return `There is no room here to arrange these ${shapes} shapes. Move them clear of the rest, or make their zone larger, first.`
+}

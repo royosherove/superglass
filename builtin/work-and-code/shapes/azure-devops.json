@@ -1,0 +1,10 @@
+{
+  "name": "Azure DevOps",
+  "hint": "Source control and boards on Azure DevOps",
+  "group": "Work and code",
+  "kind": "box",
+  "style": { "fill": "#0078d4" },
+  "size": { "height": 44 },
+  "words": "ado git",
+  "order": 1390
+}

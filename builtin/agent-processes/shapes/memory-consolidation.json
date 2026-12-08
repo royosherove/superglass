@@ -1,0 +1,11 @@
+{
+  "name": "Memory consolidation",
+  "hint": "Turns what happened into lasting memory",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#8fb8ff" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.6 },
+  "run": { "takes": 300, "tokens": 40000, "cost": 0.6 },
+  "order": 180
+}

@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_GESTURES } from '../../pointer/gestures'
+import { useUI } from '../../store/uiStore'
+import { memoryStorage } from '../../store/testkit'
+import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { gesturesInUse, resetGestures } from './choices'
+import { SETTINGS_PARTS } from './parts'
+import { SettingsDialog } from './SettingsDialog'
+
+/**
+ * The dialog "Settings" as the app draws it: its one part with three rows, what each row offers, that a choice
+ * holds at once, swaps and says what moved, what never changes, and the reset.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let page: { host: HTMLDivElement; root: Root }
+
+const dialog = () => document.querySelector<HTMLElement>('.k-dialog')
+const rows = () => [...document.querySelectorAll('.settings__row')].map((row) => `${row.querySelector('.k-field__label')?.textContent}: ${row.querySelector('.k-select__value')?.textContent}`)
+const line = () => document.querySelector('.settings__moved')?.textContent ?? ''
+const beside = () => document.querySelector('.settings__defaults')?.textContent ?? ''
+const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === name)!
+const press = (el: HTMLElement): void => act(() => el.click())
+
+/** Opens a row's list and answers its choices as they are offered. */
+function offeredBy(row: number): HTMLElement[] {
+  press(document.querySelectorAll<HTMLElement>('.settings__row .k-select')[row])
+  return [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')]
+}
+
+/** Picks a choice of a row by the words it is offered with. */
+function pick(row: number, offered: string): void {
+  const option = offeredBy(row).find((one) => one.textContent === offered)
+  expect(option, offered).toBeDefined()
+  press(option!)
+}
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', memoryStorage())
+  // The page this test runs in cannot scroll: an open list asks for its row in view.
+  Element.prototype.scrollIntoView ??= () => {}
+  countWhatIsInThePageAsOnScreen()
+  act(() => resetGestures())
+  page = placeInPage()
+  act(() => useUI.getState().openDialog('settings'))
+  act(() => page.root.render(<SettingsDialog />))
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  act(() => useUI.getState().openDialog(null))
+  vi.unstubAllGlobals()
+})
+
+describe('the dialog', () => {
+  it('is called Settings and says whose its choices are', () => {
+    expect(dialog()?.querySelector('.k-dialog__title')?.textContent).toBe('Settings')
+    expect(dialog()?.querySelector('.k-dialog__desc')?.textContent).toBe('Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in the Design tab, with nothing selected.')
+  })
+
+  it('draws every part of the list under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Card of a shape", "Interface text size", "Connections", then "Agent’s style guide"', () => {
+    expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent)).toEqual(SETTINGS_PARTS.map((part) => part.title))
+    expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Card of a shape', 'Interface text size', 'Connections', 'Agent’s style guide'])
+  })
+
+  it('opens with the keyboard on the first row, and no line under its parts says what Tab, Enter and Esc do', () => {
+    expect(document.activeElement).toBe(document.querySelector('.settings__row .k-select'))
+    expect(dialog()?.querySelector('.k-dialog__body')?.lastElementChild?.className).toBe('settings__part')
+  })
+
+  it('is not drawn while another dialog, or none, is open', () => {
+    act(() => useUI.getState().openDialog('shortcuts'))
+    expect(dialog()).toBeNull()
+  })
+})
+
+describe('the three rows', () => {
+  it('say the owner’s defaults, each with its button', () => {
+    expect(rows()).toEqual(['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space'])
+  })
+
+  it('offer a choice another row holds with that row’s name, before it is picked; the box is never offered the right button', () => {
+    expect(offeredBy(0).map((one) => one.textContent)).toEqual(['Left-drag on empty space', 'Ctrl + left-drag on empty space (now: Select with a box)', 'Right-drag (now: Rotate the 3D view)'])
+    press(document.querySelectorAll<HTMLElement>('.settings__row .k-select')[0])
+    expect(offeredBy(2).map((one) => one.textContent)).toEqual(['Left-drag on empty space (now: Pan the view)', 'Ctrl + left-drag on empty space'])
+  })
+
+  it('a pick holds at once, swaps, is kept in this browser, and one polite line names what moved', () => {
+    pick(2, 'Left-drag on empty space (now: Pan the view)')
+    expect(rows()).toEqual(['Pan the view: Ctrl + left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Left-drag on empty space'])
+    expect(gesturesInUse()).toEqual({ pan: 'modDrag', orbit: 'rightDrag', box: 'drag' })
+    expect(JSON.parse(localStorage.getItem('arch3d.pointer')!)).toEqual({ pan: 'modDrag', orbit: 'rightDrag', box: 'drag' })
+    expect(line()).toBe('“Pan the view” now has Ctrl + left-drag on empty space.')
+    expect(document.querySelector('.settings__moved')?.getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('where a pick would put the box on the right button, two rows move and the line names both', () => {
+    pick(0, 'Right-drag (now: Rotate the 3D view)')
+    expect(line()).toBe('“Rotate the 3D view” now has Left-drag on empty space.')
+    pick(0, 'Ctrl + left-drag on empty space (now: Select with a box)')
+    expect(rows()).toEqual(['Pan the view: Ctrl + left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Left-drag on empty space'])
+    expect(line()).toBe('“Rotate the 3D view” now has Right-drag, and “Select with a box” has Left-drag on empty space.')
+  })
+
+  it('no two rows ever show one gesture, whatever is picked', () => {
+    for (const [row, at] of [[0, 2], [1, 0], [2, 1], [1, 1], [0, 0], [2, 0], [1, 2], [0, 1]]) {
+      press(offeredBy(row)[at] ?? offeredBy(row)[0])
+      const shown = rows().map((said) => said.split(': ')[1])
+      expect(new Set(shown).size, rows().join(' | ')).toBe(3)
+      expect(rows()[2]).not.toContain('Right-drag')
+    }
+  })
+})
+
+describe('what never changes', () => {
+  it('stands under the rows as plain lines: zoom, the track pad, the right click, the old ways, the flat view', () => {
+    expect([...document.querySelectorAll('.settings__fixed li')].map((item) => item.textContent)).toEqual([
+      'A pinch zooms.',
+      'Ctrl + scroll zooms.',
+      'Shift + scroll pans; a mouse wheel pans sideways.',
+      'On a track pad, the right button is a press with two fingers, or Ctrl + press on a Mac.',
+      'A right click opens the menu.',
+      'Alt + drag, the middle button and Shift + right-drag rotate the 3D view.',
+      'Space + drag and the Hand tool pan.',
+      'The flat view never turns: a gesture that rotates pans there.',
+    ])
+  })
+})
+
+describe('the foot', () => {
+  it('while nothing differs the reset is greyed, keeps the keyboard, and says so beside it', () => {
+    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(button('Reset to defaults').disabled).toBe(false)
+    expect(beside()).toBe('These are the defaults.')
+  })
+
+  it('after a pick the reset brings the three back, removes what this browser kept, and says so', () => {
+    pick(2, 'Left-drag on empty space (now: Pan the view)')
+    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
+    expect(beside()).toBe('')
+    press(button('Reset to defaults'))
+    expect(rows()).toEqual(['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space'])
+    expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
+    expect(localStorage.getItem('arch3d.pointer')).toBeNull()
+    expect(beside()).toBe('The defaults are back.')
+    expect(line()).toBe('')
+    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('says "The defaults are back." for the reset that was just pressed alone: defaults picked by hand after it are "the defaults", and nothing is kept', () => {
+    pick(2, 'Left-drag on empty space (now: Pan the view)')
+    press(button('Reset to defaults'))
+    expect(beside()).toBe('The defaults are back.')
+    pick(2, 'Left-drag on empty space (now: Pan the view)')
+    expect(beside()).toBe('')
+    pick(2, 'Ctrl + left-drag on empty space (now: Pan the view)')
+    expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
+    expect(beside()).toBe('These are the defaults.')
+    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
+    expect(localStorage.getItem('arch3d.pointer')).toBeNull()
+  })
+
+  it('"Done" closes the dialog', () => {
+    press(button('Done'))
+    expect(useUI.getState().dialog).toBeNull()
+    expect(dialog()).toBeNull()
+  })
+})

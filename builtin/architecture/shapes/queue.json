@@ -1,0 +1,10 @@
+{
+  "name": "Queue",
+  "hint": "A queue, topic or event stream",
+  "group": "Architecture",
+  "kind": "pipe",
+  "style": { "fill": "#ff9a3d" },
+  "words": "topic stream kafka events bus pubsub",
+  "run": { "role": "wait", "takes": 0, "varies": 0 },
+  "order": 2090
+}

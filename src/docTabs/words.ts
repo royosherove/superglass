@@ -1,0 +1,131 @@
+import { firstFewSaid, saidName } from '../drop/words'
+import { MAX_TABS } from './tabs'
+
+/**
+ * Every word of the diagrams' tabs, once. The app's own word is "tab"; the strip is "Open
+ * diagrams" for speech, as the views' is "Views" and the side panel's "Side panel".
+ */
+
+export const STRIP_NAME = 'Open diagrams'
+
+export const FAMILY_TITLE = 'Go to an open diagram'
+
+export const TITLE = {
+  new: 'New tab',
+  close: 'Close tab',
+  next: 'Next tab',
+  previous: 'Previous tab',
+  openInTab: 'Open diagram in a new tab',
+} as const
+
+export const goToTitle = (n: number): string => `Go to tab ${n}`
+
+export const KEYWORDS = {
+  new: 'tab another second diagram beside open blank empty plus add several multiple',
+  close: 'tab shut remove leave diagram cross',
+  next: 'tab switch other diagram right forward cycle',
+  previous: 'tab switch other diagram left back cycle',
+  go: 'tab switch other diagram number',
+  openInTab: 'tab load file import browse document json beside another',
+} as const
+
+/** The key a person holds with a click, as the platform names it: a case for each platform. */
+export type ModKey = 'Ctrl' | 'Cmd'
+
+/** Where an opening lands, said at the foot of the examples, on "+" and with "New tab". */
+export function landingRule(mod: ModKey): string {
+  return (
+    'An example or a new diagram takes this tab, unless this one has changes that are not saved: then it opens in a new tab. ' +
+    'A file, a recent or a pasted diagram opens in a new tab, unless this one is empty and unchanged. ' +
+    `${mod} and a click: always a new tab.`
+  )
+}
+
+/** Where an opening lands over a tutorial's practice drawing, which is nobody's work and has no tabs: said in the rule's places. */
+export const LANDING_IN_PRACTICE = 'A diagram you open takes the place of this practice drawing, which is not kept.'
+
+/** How many tabs there can be, said wherever one more cannot be made. */
+const MOST_ARE_OPEN = `${MAX_TABS} tabs are open, the most there can be`
+
+/** Why a command of the tabs cannot run, without a full stop: a greyed row says it. */
+export const WHY_NOT = {
+  oneTab: 'Only one diagram is open',
+  full: `${MOST_ARE_OPEN}: close one first`,
+  practice: 'A practice drawing has no tabs',
+  noSuchTab: (n: number): string => `There is no tab ${n}`,
+} as const
+
+/** Said of an opening that asked for a tab of its own and took the one in front, since every tab is taken. */
+export const EVERY_TAB_TAKEN = `${MOST_ARE_OPEN}, so this diagram took the tab in front.`
+
+/**
+ * Said of a tab closed with changes: of one by its name, and of several closed while that message still stood
+ * together, by how many they are.
+ */
+export const closedWithChanges = (name: string, closed = 1): string =>
+  closed === 1
+    ? `${saidName(name, 'A diagram')} is closed. Its changes are kept: File, Recent diagrams.`
+    : `${closed} diagrams are closed. Their changes are kept: File, Recent diagrams.`
+
+/**
+ * Why a tab that was open before the page was loaded anew is not open again: the browser no longer has its
+ * diagram, the workspace no longer has it, or the workspace did not answer when it was asked.
+ */
+export type NotAgain = 'browser' | 'workspace' | 'unanswered'
+
+/** Why, of what its sentence has named: `lacked` is "it" or "them" after the diagrams' names, "its diagram" or "their diagrams" after a count of tabs. */
+const WHY_NOT_AGAIN: Record<NotAgain, (lacked: string) => string> = {
+  browser: (lacked) => `this browser no longer has ${lacked}`,
+  workspace: (lacked) => `the workspace no longer has ${lacked}`,
+  unanswered: () => 'the workspace did not answer',
+}
+
+/** One reason's sentence of the diagrams that it names (`names`, each as it is said): three at the most, and then how many more. */
+const namedNotAgain = (reason: NotAgain, names: readonly string[]): string =>
+  `${firstFewSaid(names, (name) => name)} ${names.length === 1 ? 'is' : 'are'} not open again: ${WHY_NOT_AGAIN[reason](names.length === 1 ? 'it' : 'them')}.`
+
+/** One reason's sentence of the tabs whose diagrams it cannot name, by how many they are. */
+const countedNotAgain = (reason: NotAgain, tabs: number): string =>
+  `${tabs === 1 ? 'One tab is' : `${tabs} tabs are`} not open again: ${WHY_NOT_AGAIN[reason](tabs === 1 ? 'its diagram' : 'their diagrams')}.`
+
+/**
+ * Said once as a page begins without some of the tabs that were open before it, of each of them why (`why`): one
+ * sentence for each reason, which names the diagrams of its tabs. `names`: tab by tab, the name the browser
+ * remembered the tab's diagram by. A name is a person's words: it is said as a sentence says a file's name. A tab
+ * that was remembered without a name, or by one that shows nothing, is counted in a sentence of its own.
+ */
+export function notOpenAgain(why: readonly NotAgain[], names: readonly (string | undefined)[] = []): string {
+  const sentences = (Object.keys(WHY_NOT_AGAIN) as NotAgain[]).flatMap((reason) => {
+    const said = why.flatMap((each, tab) => (each === reason ? [saidName(names[tab] ?? '', '')] : []))
+    const named = said.filter((name) => name !== '')
+    const unnamed = said.length - named.length
+    return [...(named.length > 0 ? [namedNotAgain(reason, named)] : []), ...(unnamed > 0 ? [countedNotAgain(reason, unnamed)] : [])]
+  })
+  return sentences.join(' ')
+}
+
+export const shownAsKept = (name: string): string =>
+  `${saidName(name, 'This diagram')} is shown as this browser kept it: the workspace did not answer.`
+
+/**
+ * Said where a door brought a diagram as the workspace has it and its tab held changes of its own that are not
+ * laid over that version: where those are.
+ */
+export const shownAsWorkspaceHas = (name: string): string =>
+  `${saidName(name, 'This diagram')} is shown as the workspace has it, and your own version, with the changes that were never saved there, is kept: File, Recent diagrams, the row marked “not saved”.`
+
+export const closeLabel = (name: string): string => `Close ${saidName(name, 'this diagram')}`
+
+/** Where a tab's diagram is kept, for its tooltip. */
+export const KEPT = {
+  noChanges: 'No changes that are not saved.',
+  inFront: 'Changes are not saved to a file. This browser keeps them.',
+  onList: 'Changes are not saved to a file. This browser keeps them: File, Recent diagrams.',
+  pageOnly: 'Changes are not saved to a file, and are kept only until this page is reloaded or closed. Save it to a file.',
+  workspace: 'The workspace has every change.',
+} as const
+
+/** What the keyboard does on the strip: said in every tab's tooltip. */
+export const STRIP_KEYS = 'On the strip: Left and Right go to the next tab, Delete closes it.'
+
+export const goesToIt = (key: string): string => `${key} goes to it.`

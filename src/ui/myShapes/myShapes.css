@@ -1,0 +1,145 @@
+/* "My shapes…": groups of tiles in a dialog. A tile is one button: the shape's picture over its name. */
+
+.my-shapes__group {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.my-shapes__title {
+  margin: var(--sp-2) 0 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+/* A pack's head: one button over the dialog's width that opens and closes its group, its count at the far end. The
+   mark that says which way it is stands in an element no reader of the screen is told of: `aria-expanded` says it. */
+.my-shapes__pack {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--sp-1) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.my-shapes__mark::before {
+  content: '▸';
+  color: var(--text-muted);
+}
+
+.my-shapes__pack[aria-expanded='true'] .my-shapes__mark::before {
+  content: '▾';
+}
+
+.my-shapes__pack:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.my-shapes__count {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.my-shapes__more {
+  justify-self: start;
+}
+
+.my-shapes__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-shapes__tile {
+  display: grid;
+  gap: var(--sp-1);
+  align-content: start;
+  justify-items: center;
+}
+
+.my-shapes__add {
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.my-shapes__add:hover {
+  border-color: var(--accent);
+}
+
+.my-shapes__add:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.my-shapes__picture {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+}
+
+.my-shapes__picture img {
+  max-width: 72px;
+  max-height: 72px;
+  object-fit: contain;
+}
+
+/* A picture that is being drawn says so once the wait is felt: after a third of a second, never for an answer that comes at once. */
+.my-shapes__wait {
+  display: grid;
+  opacity: 0;
+  animation: my-shapes-wait 1ms linear 330ms forwards;
+}
+
+@keyframes my-shapes-wait {
+  to {
+    opacity: 1;
+  }
+}
+
+.my-shapes__name {
+  max-width: 100%;
+  font-size: var(--text-md);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* What was just kept or taken out: it keeps its line, so the tiles do not jump when it is said. */
+.my-shapes__said {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.my-shapes__said[data-tone='error'] {
+  color: var(--text);
+}
+
+.my-shapes__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}

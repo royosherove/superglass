@@ -1,0 +1,121 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TECH } from '../name.mjs'
+import { diagramEnding, fileNameFor, namedAsDiagram } from './fileName'
+
+type FileNames = typeof import('./fileName')
+
+/** The names of files over a made-up declaration of three words, in which the forms of `notYet` still wait. */
+async function namesOf(notYet: string[]): Promise<FileNames> {
+  const declared = await vi.importActual<typeof import('../name.mjs')>('../name.mjs')
+  vi.resetModules()
+  vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }) }))
+  return import('./fileName')
+}
+
+afterEach(() => {
+  vi.doUnmock('../name.mjs')
+  vi.resetModules()
+})
+
+describe('fileNameFor', () => {
+  it.each([
+    ['Payments', 'Payments.arch3d.json'],
+    ['Order flow, v2', 'Order flow, v2.arch3d.json'],
+    ['Untitled diagram', 'Untitled diagram.arch3d.json'],
+    // Characters no file system takes
+    ['Q3/Q4: "Payments" <v2>?', 'Q3 Q4 Payments v2.arch3d.json'],
+    ['a\\b|c*d', 'a b c d.arch3d.json'],
+    ['tabs\tand\nnewlines\r\n', 'tabs and newlines.arch3d.json'],
+    ['nul\u0000 and bell\u0007', 'nul and bell.arch3d.json'],
+    // Dots and spaces at the ends: hidden files, and names Windows cannot keep
+    ['  padded  ', 'padded.arch3d.json'],
+    ['.hidden', 'hidden.arch3d.json'],
+    ['trailing dots...', 'trailing dots.arch3d.json'],
+    ['..', 'Untitled diagram.arch3d.json'],
+    // Nothing left
+    ['', 'Untitled diagram.arch3d.json'],
+    ['   ', 'Untitled diagram.arch3d.json'],
+    ['///', 'Untitled diagram.arch3d.json'],
+    // Device names Windows reserves
+    ['CON', 'CON diagram.arch3d.json'],
+    ['nul', 'nul diagram.arch3d.json'],
+    ['LPT1', 'LPT1 diagram.arch3d.json'],
+    ['Console', 'Console.arch3d.json'],
+    // A diagram named after its own file does not grow a second extension
+    ['Payments.arch3d.json', 'Payments.arch3d.json'],
+    ['Payments.json', 'Payments.arch3d.json'],
+    ['Payments.ARCH3D.JSON', 'Payments.arch3d.json'],
+    ['notes.json.txt', 'notes.json.txt.arch3d.json'],
+    // Other scripts and emoji are fine as they are
+    ['ארכיטקטורת תשלומים', 'ארכיטקטורת תשלומים.arch3d.json'],
+    ['支付 🚀', '支付 🚀.arch3d.json'],
+    // An override that would make the name read backwards is not
+    ['invoice\u202egnp.exe', 'invoice gnp.exe.arch3d.json'],
+  ])('%j → %j', (name, expected) => {
+    expect(fileNameFor(name)).toBe(expected)
+  })
+
+  it('shortens very long names without cutting a character in half', () => {
+    const name = fileNameFor('🚀'.repeat(200))
+    expect(name).toBe(`${'🚀'.repeat(80)}.arch3d.json`)
+    expect(fileNameFor(`${'a'.repeat(79)} bcd`)).toBe(`${'a'.repeat(79)}.arch3d.json`)
+  })
+
+  it('combines accents so the same name is the same file on every system', () => {
+    expect(fileNameFor('Cafe\u0301')).toBe('Caf\u00e9.arch3d.json')
+  })
+
+  it('never produces a name with a path or a forbidden character in it', () => {
+    const awkward = ['../../etc/passwd', 'C:\\Windows\\system32', 'a/b/c', '~/.ssh/id_rsa', 'x'.repeat(5000), '\u0000', 'con.txt', 'a<b>c:d"e|f?g*h']
+    for (const name of awkward) {
+      const result = fileNameFor(name)
+      // oxlint-disable-next-line no-control-regex -- control characters are among what must not appear
+      expect(result).not.toMatch(/[<>:"/\\|?*\u0000-\u001f]/)
+      expect(result).toMatch(/^[^. ].*\.arch3d\.json$/)
+      expect(result.length).toBeLessThanOrEqual(80 + '.arch3d.json'.length)
+    }
+  })
+})
+
+describe('a name that says a saved diagram', () => {
+  it('ends as a saved diagram’s does, whatever its capitals, or as a second copy of one is named', () => {
+    for (const end of TECH.drawing.read) {
+      // The two halves of the ending: the marks of a second copy stand between them.
+      const [word, last] = [end.slice(0, end.lastIndexOf('.')), end.slice(end.lastIndexOf('.'))]
+      const saved = [`checkout${end}`, `Checkout${end.toUpperCase()}`, `checkout${word} (1)${last}`, `checkout${word} copy 2${last}`, `checkout${word} - Copy${last}`]
+      expect(saved.map(diagramEnding)).toEqual(saved.map(() => end))
+      expect(saved.map(namedAsDiagram)).toEqual(saved.map(() => true))
+      const others = ['package.json', `checkout${end}.txt`, end.slice(1), `checkout${word}!${last}`]
+      expect(others.map(diagramEnding)).toEqual(others.map(() => undefined))
+      expect(others.map(namedAsDiagram)).toEqual(others.map(() => false))
+    }
+  })
+})
+
+describe('the ending that a drawing’s file is given', () => {
+  it('gives a drawing the ending of the file that it is known to live in, whatever that name’s capitals and also where it is a second copy’s', async () => {
+    const { fileNameFor: named } = await namesOf(['drawing'])
+    expect(['Old.zed.json', 'New.kit.json', 'Now.quib.json'].map((livesIn) => named('Checkout', livesIn))).toEqual(['Checkout.zed.json', 'Checkout.kit.json', 'Checkout.quib.json'])
+    expect(['OLD.KIT.JSON', 'Old.kit (1).json', 'Old.zed copy 2.json'].map((livesIn) => named('Checkout', livesIn))).toEqual(['Checkout.kit.json', 'Checkout.kit.json', 'Checkout.zed.json'])
+  })
+
+  it('gives a drawing that lives in no file, or in a file whose name is no diagram’s, the ending that the declaration writes: the earlier one while the form waits, today’s once it has turned', async () => {
+    for (const [notYet, written] of [
+      [['drawing'], '.quib.json'],
+      [[], '.kit.json'],
+    ] as const) {
+      const names = await namesOf([...notYet])
+      expect(names.FILE_EXTENSION).toBe(written)
+      const known = [undefined, null, 'backup.json', 'notes.txt', written.slice(1)]
+      expect(known.map((livesIn) => names.fileNameFor('Checkout', livesIn))).toEqual(known.map(() => `Checkout${written}`))
+    }
+  })
+
+  it('takes either ending off a name before it gives one: no name ends in both', async () => {
+    const { fileNameFor: named } = await namesOf(['drawing'])
+    // A drawing is often named after the file that it was opened from.
+    const drawings = ['Checkout.kit.json', 'Checkout.quib.json', 'Checkout.ZED.Json', 'Checkout.json']
+    expect(drawings.map((drawing) => named(drawing))).toEqual(drawings.map(() => 'Checkout.quib.json'))
+    expect(drawings.map((drawing) => named(drawing, 'Checkout.kit.json'))).toEqual(drawings.map(() => 'Checkout.kit.json'))
+  })
+})

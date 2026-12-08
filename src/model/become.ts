@@ -1,0 +1,107 @@
+import { hasOfficialArt } from '../art/registry'
+import { bodyParts, namesModel } from '../solid/body'
+import { conceptById, createNode } from './defaults'
+import type { ConceptSpec } from './defaults'
+import type { NodeItem, ShapeKind } from './types'
+
+/**
+ * How a shape becomes another sort of shape, at every door: a script's and an agent's `updateShape`
+ * (api/ops.ts), the window's "Change shape…" (the store's `becomeConcept`) and its "Change shape to …"
+ * (`becomeOutline`). Pure: `docTheme` is the document's shape theme, which the caller reads (`shapeThemeOf`).
+ */
+
+/**
+ * What a shape of this sort starts as: the look its kind, its concept and the shape theme give it. `kind` is
+ * undefined for a shape that is drawn from a picture.
+ */
+function startingLook(docTheme: string, node: NodeItem, kind: ShapeKind | undefined): NodeItem {
+  const concept = conceptById(node.concept)?.id
+  // A picture that is no ready-made shape's (a file's own, or one placed by its name) is its own starting look.
+  if (kind === undefined && concept === undefined) return createNode({ kind: 'art', art: node.art, artSvg: node.artSvg, layerId: node.layerId })
+  const theme = node.art ? node.art.split('/')[0] : docTheme
+  return createNode({ kind, concept, theme, layerId: node.layerId })
+}
+
+/** What the shape started as, as the sort it is now. */
+const lookNow = (docTheme: string, node: NodeItem): NodeItem => startingLook(docTheme, node, node.kind === 'art' ? undefined : node.kind)
+
+/** Whatever of a shape is still as `from` made it (a dimension, a style value, the label) becomes as `to` makes it; what was changed since is kept. */
+function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
+  for (const key of ['width', 'depth', 'height'] as const) {
+    if (node.size[key] === from.size[key]) node.size[key] = to.size[key]
+  }
+  const style = node.style as unknown as Record<string, unknown>
+  for (const [key, value] of Object.entries(to.style)) {
+    if (style[key] === (from.style as unknown as Record<string, unknown>)[key]) style[key] = value
+  }
+  if (node.label === from.label) node.label = to.label
+}
+
+/**
+ * Changes a shape's kind the way the app does: whatever was still as the old kind made it (a dimension, the
+ * opacity, the outline) becomes as the new kind makes it, and whatever was changed since is kept. So a box
+ * turned into a zone is a flat, translucent zone of a zone's size, not an opaque slab.
+ */
+export function changeKind(docTheme: string, node: NodeItem, kind: ShapeKind): void {
+  const to = startingLook(docTheme, node, kind)
+  adopt(node, lookNow(docTheme, node), to)
+  // The height of a figure or of a 3D model was its solid's: what it becomes stands as tall as its own kind does.
+  if (bodyParts(node) || namesModel(node)) node.size.height = to.size.height
+  // A stored file is an image's picture or the 3D model an artwork shape stands by, and does not go on to another
+  // kind: an image made of a model would be a card of the form the model is kept in, which nothing opens.
+  if (kind !== node.kind) delete node.file
+  node.kind = kind
+  // Artwork belongs to the kind 'art' only.
+  delete node.art
+  delete node.artSvg
+  delete node.parts
+}
+
+/**
+ * Makes a shape the plain outline `kind` (the window's "Change shape to …"): it is no longer the ready-made
+ * shape it was made as, nor drawn from a picture, and the rule is `changeKind`'s. So an untouched shape is
+ * exactly the outline the rail would have dropped, and a name or a colour that was the ready-made shape's stays.
+ */
+export function becomeOutline(node: NodeItem, kind: ShapeKind): void {
+  delete node.concept
+  // A shape that is no ready-made one is drawn the same in every shape theme: none has a say here.
+  changeKind('', node, kind)
+}
+
+/**
+ * Turns a shape into a concept, drawn the way the document's shape theme draws it. Like `changeKind`: whatever
+ * was still as the old sort made it (the shape or picture, a dimension, a colour, the label, the flow behaviour)
+ * becomes as the new concept makes it, and whatever was changed since is kept. This is what keeps a shape whose
+ * concept changes consistent: it does not stay a picture of what it used to be.
+ */
+export function becomeConcept(docTheme: string, node: NodeItem, concept: ConceptSpec): void {
+  const from = lookNow(docTheme, node)
+  const to = createNode({ concept: concept.id, theme: docTheme, layerId: node.layerId })
+  adopt(node, from, to)
+  // A 3D model's height was its solid's: the ready-made shape stands as tall as its own sort does.
+  if (namesModel(node)) node.size.height = to.size.height
+  if (JSON.stringify(node.sim ?? {}) === JSON.stringify(from.sim ?? {})) {
+    if (to.sim) node.sim = { ...to.sim }
+    else delete node.sim
+  }
+  node.kind = to.kind
+  node.concept = concept.id
+  if (to.art) node.art = to.art
+  else delete node.art
+  delete node.artSvg
+  // Nor does it stay the stored picture or the 3D model it was: a file would win over the ready-made shape's artwork.
+  delete node.file
+}
+
+/**
+ * An official picture is not turned (AWS, of its icons: "DON'T: flip or rotate icons"): a shape that was turned
+ * and has just BECOME one stands upright (`wasOfficial`: whether it was one before the change; one that was
+ * keeps its turn until a person straightens it). Answers the turn it had, for a door that says so; undefined
+ * where nothing was straightened.
+ */
+export function arriveUpright(node: NodeItem, wasOfficial: boolean): number | undefined {
+  if (wasOfficial || node.rotation === 0 || !hasOfficialArt(node)) return undefined
+  const turned = node.rotation
+  node.rotation = 0
+  return turned
+}

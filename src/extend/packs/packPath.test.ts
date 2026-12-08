@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { unitsAsked } from '../../fromFile/testing/asked'
+import { PACK_LIMITS } from './manifest'
+import { onADisk, readPackPath } from './packPath'
+
+describe('a file of a pack, by its path', () => {
+  it.each([
+    ['arch3d-pack.json', { kind: 'manifest', name: '', as: 'arch3d-pack.json' }],
+    ['icons/crate.svg', { kind: 'icon', name: 'crate', as: 'icons/crate.svg' }],
+    ['shapes/router.json', { kind: 'shape', name: 'router', as: 'shapes/router.json' }],
+    ['shapes/router.svg', { kind: 'shapePicture', name: 'router', as: 'shapes/router.svg' }],
+    ['crate.svg', { kind: 'loosePicture', name: 'crate', as: 'crate.svg' }],
+  ])('takes %s as one of the five forms', (path, file) => {
+    expect(readPackPath(path)).toEqual(file)
+  })
+
+  it('writes an ending in lower case and keeps the name as it is, of 80 characters at the most', () => {
+    expect(readPackPath('icons/My Crate.SVG')).toEqual({ kind: 'icon', name: 'My Crate', as: 'icons/My Crate.svg' })
+    const longest = 'a'.repeat(PACK_LIMITS.fileName)
+    expect(readPackPath(`shapes/${longest}.JSON`)).toEqual({ kind: 'shape', name: longest, as: `shapes/${longest}.json` })
+  })
+
+  it.each([
+    ['a file in another folder', 'src/index.ts', 'elsewhere'],
+    ['a file of another ending', 'icons/readme.md', 'elsewhere'],
+    ['the small file in other capitals', 'Arch3d-Pack.json', 'elsewhere'],
+    ['a shape beside the small file', 'router.json', 'elsewhere'],
+    ['a folder in other capitals', 'Icons/crate.svg', 'elsewhere'],
+    ['a kind\'s folder alone', 'icons/', 'elsewhere'],
+    ['a file three folders deep', 'icons/a/b/crate.svg', 'deeper'],
+    ['a name with a dot in front', 'icons/.hidden.svg', 'hidden'],
+    ['an ending alone', 'icons/.svg', 'hidden'],
+    ['a name of 81 characters', `icons/${'a'.repeat(PACK_LIMITS.fileName + 1)}.svg`, 'long'],
+    ['a mark no person sees', 'icons/a\u200bb.svg', 'unseen'],
+    ['a line break', 'icons/a\nb.svg', 'unseen'],
+    ['a name that is a path of Windows', 'icons/a\\..\\agent.svg', 'signs'],
+    ['a drive', 'C:agent.svg', 'signs'],
+    ['a sign that Windows refuses', 'icons/what?.svg', 'signs'],
+    ['a dot at its end', 'icons/crate..svg', 'ending'],
+    ['a blank at its end', 'icons/crate .svg', 'ending'],
+    ['a device of Windows', 'icons/NUL.svg', 'device'],
+    ['a device with more after a dot', 'icons/com1.old.svg', 'device'],
+    ['a shape named as a device', 'shapes/aux.json', 'device'],
+    ['a shape\'s id with a capital', 'shapes/Router.json', 'shape-id'],
+    ['a shape\'s id with a dot', 'shapes/my.router.json', 'shape-id'],
+  ])('leaves %s', (_, path, left) => {
+    expect(readPackPath(path)).toEqual({ left })
+  })
+
+  it('asks a pattern of no name that is longer than a name may be, and twice at the most of one that is not', () => {
+    expect(unitsAsked(() => readPackPath(`shapes/${'\u200b'.repeat(1_000_000)}.json`))).toBe(0)
+    expect(unitsAsked(() => readPackPath(`shapes/${'a'.repeat(PACK_LIMITS.fileName)}.json`))).toBeLessThanOrEqual(2 * PACK_LIMITS.fileName)
+  })
+
+  it('knows two paths that a disk holds as one file: by their capitals, and by how a letter with a mark is written', () => {
+    expect(onADisk('icons/Crate.svg')).toBe(onADisk('icons/crate.svg'))
+    expect(onADisk('icons/caf\u00e9.svg')).toBe(onADisk('icons/cafe\u0301.svg'))
+    expect(onADisk('icons/crate.svg')).not.toBe(onADisk('icons/crates.svg'))
+  })
+})

@@ -1,0 +1,12 @@
+{
+  "name": "Approval gate",
+  "label": "Approval",
+  "hint": "Work waits here until someone or something approves it",
+  "group": "Decisions",
+  "kind": "diamond",
+  "style": { "fill": "#ff9a3d" },
+  "sim": { "delay": 0.6, "routing": "random" },
+  "words": "manual signoff hold",
+  "run": { "by": "person", "workers": 1, "hours": "office", "takes": 600, "varies": 1, "outcomes": { "approved": 0.9, "rejected": 0.1 }, "catches": 0.7 },
+  "order": 1060
+}

@@ -1,0 +1,914 @@
+import type { Browser } from 'playwright-core'
+import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTried, workAsked, workToFollow } from '../src/api'
+import type { UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
+import { variableValue } from '../src/api/variables.mjs'
+import { partWhileMarked } from '../src/factory/picture'
+import { loadOfficialArt } from '../src/art'
+import { documentFileName, exportFileName } from '../src/export/download'
+import { bottleneckDocument, inLineAt } from '../src/factory/bottleneck'
+import { readFactory, readRun, simulate } from '../src/factory/engine'
+import type { CaseSummary, FactoryGraph, RunReader, SimulateOptions } from '../src/factory/engine'
+import { traceText } from '../src/factory/observe'
+import { resultsText, verdict } from '../src/factory/simulate'
+import { buildStoryboard, storyScript } from '../src/factory/story'
+import { constraintOf } from '../src/factory/waits'
+import { nameNow } from '../src/factory/words'
+import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
+import { fileEndWritten } from '../src/model/fileEnds'
+import { hasLoad, isTour } from '../src/model/factory'
+import type { ArchDocument, CameraPose, FactoryRun, Scenario, WhatIf } from '../src/model/types'
+import { serializeDocument } from '../src/model/validate'
+import { withStoredPictures } from './files'
+import { withoutKeys } from './agent/harnesses'
+import { isLabelsAsked, namesForPage, withLabelsAsked } from './pictureNames'
+import type { LabelsAsked } from './pictureNames'
+import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
+import { designDocument } from '../src/api/document/build'
+import { documentMarkdown } from '../src/api/document/markdown'
+import { DocumentOutgrown } from '../src/api/document/runs'
+import { show, showSome } from '../src/api/fields'
+import { textSaid } from '../src/api/labelSaid'
+import { tellingOf } from '../src/api/movieFilm'
+import { MAKE_A_MOVIE } from '../src/api/movieTold'
+import { filmOf } from '../src/export/movie'
+import type { Film } from '../src/export/movie'
+import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/installed'
+
+/**
+ * Turning a diagram into a file.
+ *
+ * - JSON, SVG and PowerPoint are produced right here in Node by the app's own pure exporters, and so is
+ *   Markdown: the story, the results, the trace, the factory as text (docs/design/ai-factory-spec.md, 13) and
+ *   the bottleneck (ai-factory-toc.md, T8.2), each by the one function that writes it for the app as well.
+ * - Everything that needs the 3D scene or a real browser (PNG, JPEG, WebP, MP4, WebM, GIF, GLB, PDF, and a
+ *   PowerPoint that opens with a picture of the 3D view) is produced by the app itself: the server opens the
+ *   built web app in headless Chromium, hands it the document and calls its exporter
+ *   (`window.__arch3d.exportApi.exportDiagram`), so an agent gets exactly what a person would get from the
+ *   export dialog. One browser is kept for all requests and closed with the server.
+ */
+
+export type ExportFormat = 'json' | 'svg' | 'pptx' | 'pdf' | 'png' | 'jpeg' | 'webp' | 'mp4' | 'webm' | 'gif' | 'glb' | 'md'
+
+interface FormatInfo {
+  extension: string
+  mime: string
+}
+
+export const EXPORT_FORMATS: Record<ExportFormat, FormatInfo> = {
+  // A drawing's ending as it is written, without its dot.
+  json: { extension: fileEndWritten('drawing').slice(1), mime: 'application/json' },
+  svg: { extension: 'svg', mime: 'image/svg+xml' },
+  pptx: { extension: 'pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+  pdf: { extension: 'pdf', mime: 'application/pdf' },
+  png: { extension: 'png', mime: 'image/png' },
+  jpeg: { extension: 'jpg', mime: 'image/jpeg' },
+  webp: { extension: 'webp', mime: 'image/webp' },
+  mp4: { extension: 'mp4', mime: 'video/mp4' },
+  webm: { extension: 'webm', mime: 'video/webm' },
+  gif: { extension: 'gif', mime: 'image/gif' },
+  glb: { extension: 'glb', mime: 'model/gltf-binary' },
+  md: { extension: 'md', mime: 'text/markdown' },
+}
+
+export function isExportFormat(value: unknown): value is ExportFormat {
+  return typeof value === 'string' && Object.hasOwn(EXPORT_FORMATS, value)
+}
+
+/** What an export is of: the diagram, one of the things an AI factory is taken away as, or the design document. */
+export type ExportWhat = 'diagram' | 'story' | 'results' | 'trace' | 'factory' | 'bottleneck' | 'movie' | 'document'
+
+/**
+ * What can be exported, with the formats each has (docs/design/ai-factory-spec.md, 13, the table): the same
+ * entries, by the same names, as the switch at the top of the app's export dialog, and the sixth of the chapter
+ * "What work waits for, and the view Bottleneck" (ai-factory-toc.md, T8.2). Markdown is not a format of the
+ * diagram. The design document is an entry of the doors alone: the dialog does not have it.
+ */
+export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly ExportFormat[] }> = {
+  diagram: { name: 'The diagram', formats: ['json', 'svg', 'pptx', 'pdf', 'png', 'jpeg', 'webp', 'mp4', 'webm', 'gif', 'glb'] },
+  story: { name: 'The story', formats: ['mp4', 'webm', 'gif', 'pptx', 'pdf', 'md'] },
+  results: { name: 'The results', formats: ['png', 'mp4', 'md'] },
+  trace: { name: 'The trace', formats: ['md'] },
+  factory: { name: 'The factory as text', formats: ['md'] },
+  bottleneck: { name: 'The bottleneck', formats: ['md'] },
+  // A movie's film (the Movie view's), and as a png ONE picture of it at `second`: for an agent, to see what it authored.
+  movie: { name: 'The movie', formats: ['mp4', 'webm', 'gif', 'png'] },
+  // The design document's text (docs/design-document.md): the file with its pictures inside is the app's own to save.
+  document: { name: 'The design document', formats: ['md'] },
+}
+
+export function isExportWhat(value: unknown): value is ExportWhat {
+  return typeof value === 'string' && Object.hasOwn(EXPORT_WHATS, value)
+}
+
+function orList(names: readonly string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+}
+
+/** Why something is not exported in a format it does not have: a sentence that lists the formats it has. */
+export function notExportedAs(what: ExportWhat, format: ExportFormat): string {
+  const has = orList(EXPORT_WHATS[what].formats)
+  if (what === 'diagram' && format === 'md') {
+    const others = (Object.keys(EXPORT_WHATS) as ExportWhat[]).filter((one) => one !== 'diagram' && EXPORT_WHATS[one].formats.includes('md'))
+    return `Markdown (md) is text of an AI factory, not of the diagram: say what to export, one of ${orList(others)}. The diagram itself is exported as ${has}.`
+  }
+  return `${isOrAre(what)} exported as ${has}, not as ${format}.`
+}
+
+/** An entry by its name with its verb: "The story is", "The results are". */
+function isOrAre(what: ExportWhat): string {
+  return `${EXPORT_WHATS[what].name} ${what === 'results' ? 'are' : 'is'}`
+}
+
+/**
+ * Options of an export. Beyond the ones listed, everything is passed on to the app's exporter untouched
+ * (`ExportOptions` in src/export/index.ts): width, height, scale, quality, background, framing, fps, duration,
+ * motion, perLayer, pageSize, embedFont, sheets, labels, base.
+ */
+export interface ExportRequestOptions {
+  /** Export the diagram inside a shape instead of the root: a sub-diagram id. */
+  diagram?: string
+  /** Browser exports: the 2D or the 3D view (default 3d). */
+  mode?: '2d' | '3d'
+  /** Browser exports: a camera preset (`iso`, `top`, `front`, `side`) or the name or id of a saved view. */
+  view?: string
+  /** Browser exports: the size of the stage in CSS pixels (default 1600 × 1000). */
+  viewport?: { width?: number; height?: number }
+  /** Browser exports: UI theme of the app, which only shows in transparent pictures' label inks. */
+  theme?: 'dark' | 'light'
+  /** PowerPoint: open with a picture of the 3D view (needs the browser; default false over the API). */
+  includeView?: boolean
+  /** Show only this layer, or these layers (names or ids): the others are hidden for the export. Pictures close in on what is left. */
+  layer?: string | string[]
+  /** Pictures: close in on these shapes (ids or labels) instead of showing the whole diagram. */
+  shapes?: string | string[]
+  /**
+   * Pictures: how shape names and zone titles are drawn: lying `flat` as the diagram has them, as a `billboard`
+   * facing the camera, or as the `document` is set. Where it says that they lie, the page's readable names
+   * are off (server/pictureNames.ts); with no word here the picture is as the page draws it.
+   */
+  labelMode?: LabelsAsked
+  /**
+   * Pictures and video: show a scenario's work on the stage (its id or name). The picture is then taken in the
+   * AI factory interface, at `beat` (a step, 0 the first; the default) or at `time` (seconds into the run).
+   */
+  scenario?: string
+  beat?: number
+  time?: number
+  /** With a scenario: the part of it on the stage, its lead or its load. Default: the lead at a step, the load at a moment. */
+  part?: 'lead' | 'load'
+  /** With a scenario: one of its what-ifs to put on the stage (its name or id). */
+  whatIf?: string
+  /** With a scenario: the lens (what the shapes show and what is lit); its legend is in the picture. */
+  lens?: UiFactoryLens
+  /** With a scenario: the piece of work to follow: `lead`, its number, `slowest`, `costliest` or `failed`. As Markdown, the piece of work a trace is of. */
+  work?: 'lead' | 'slowest' | 'costliest' | 'failed' | number
+  /**
+   * What to export (13): the `diagram` (the default), or of an AI factory the `story` of a scenario, the
+   * `results` of its run, the `trace` of a piece of work, the `factory` as text, or the `bottleneck` of its load
+   * (ai-factory-toc.md, T8.2). `scenario`, `part` and `whatIf` say which run. The five as Markdown (`md`) are
+   * written here, with no browser.
+   */
+  what?: ExportWhat
+  /** With `what: "movie"`: the movie, by its name or its id. Default: the document's first movie. */
+  movie?: string
+  /** With `what: "movie"` as a picture (png): the second of the film that the picture is of. */
+  second?: number
+  [option: string]: unknown
+}
+
+export interface ExportedFile {
+  bytes: Uint8Array
+  mime: string
+  filename: string
+  /** Where it was produced. */
+  renderer: 'node' | 'browser'
+  /** What whoever asked is told with the file: the stored pictures that are not here (server/files.ts). */
+  said?: string
+}
+
+/** Thrown when an export cannot be done. `status` is the HTTP status it maps to. */
+export class ExportError extends Error {
+  readonly status: number
+  /** For a picture of a step that is not there: how many steps the stage has (the run's, or those of the piece of work that is followed). */
+  readonly steps?: number
+  /** With `steps`, when they are the hops of a piece of work that is followed: its name. */
+  readonly following?: string
+
+  constructor(message: string, status = 400, details: { steps?: number; following?: string } = {}) {
+    super(message)
+    this.name = 'ExportError'
+    this.status = status
+    this.steps = details.steps
+    this.following = details.following
+  }
+}
+
+const PRESET_VIEWS = ['iso', 'top', 'front', 'side']
+/** The options that put a run on the stage of a picture or a video. */
+const RUN_OPTIONS = ['scenario', 'beat', 'time', 'part', 'whatIf', 'lens', 'work'] as const
+
+const plain = (written: string): string => written.replace(/\s+/g, ' ').trim().toLowerCase()
+
+/**
+ * The film of the movie an option names (its id or its name; nothing: the document's first), checked before a
+ * browser is asked. A movie that is not there, one of a run and one whose story was removed are refused in the
+ * sentence the app's own export says (`filmOf`); a run's option has no place beside a movie, whose film is of
+ * its own story; and a picture (png) is of ONE second of the film, which the film must have.
+ * @throws ExportError
+ */
+function filmAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Film {
+  if (options.movie !== undefined && typeof options.movie !== 'string') throw new ExportError('"options.movie" must be the id or the name of a movie.')
+  const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
+  if (given !== undefined) throw new ExportError(`A movie's film is of its own story, told whole: leave "options.${given}" out.`)
+  const film = filmOf(doc, options.movie)
+  // The dialog's sentence says how a person makes a movie: who asks here is an agent, and is told its own way as well.
+  if ('refused' in film) throw new ExportError((doc.factory?.movies ?? []).length === 0 ? `${film.refused} ${MAKE_A_MOVIE}` : film.refused)
+  const { second } = options
+  if (format !== 'png') {
+    if (second !== undefined) throw new ExportError(`"options.second" goes with a picture of the film (png): ${format === 'mp4' ? 'an' : 'a'} ${format} is the whole film.`)
+    return film
+  }
+  const told = tellingOf(film.movie, doc, (story) => stagedRun(doc, story, 'lead').reader.beats())
+  const seconds = Math.floor(told.times.seconds * 10) / 10
+  if (typeof second !== 'number' || !Number.isFinite(second) || second < 0 || second > seconds) {
+    const films = orList(EXPORT_WHATS.movie.formats.filter((one) => one !== 'png'))
+    throw new ExportError(`A picture of a movie is of one second of its film: say "options.second", from 0 to ${seconds} (the film of ${show(film.movie.name)} is ${seconds} s long). The film itself is exported as ${films}.`)
+  }
+  return film
+}
+
+/** The scenario an option names, or the diagram's first. @throws ExportError with the scenarios there are */
+function scenarioOf(doc: ArchDocument, written: unknown): Scenario {
+  if (written !== undefined && typeof written !== 'string') throw new ExportError('"options.scenario" must be the id or the name of a scenario.')
+  try {
+    return scenarioNamed(doc, written)
+  } catch (error) {
+    if (error instanceof FactoryRequestError) throw new ExportError(error.message.replace('"scenario"', '"options.scenario"'))
+    throw error
+  }
+}
+
+/** The part asked for, or null where none was. Of a drawing marked as not meant to run no load is worked out (src/factory/picture.ts): one asked is refused, and with none asked the lead is taken. */
+function partOf(doc: ArchDocument, written: unknown): 'lead' | 'load' | null {
+  const marked = partWhileMarked(doc, written === 'load' || written === 'lead' ? written : undefined)
+  if (marked && 'refused' in marked) throw new ExportError(marked.refused)
+  if (written === undefined) return marked ? 'lead' : null
+  if (written !== 'lead' && written !== 'load') throw new ExportError(`"options.part" must be "lead" (the scenario's first piece of work alone) or "load" (everything it sends), not ${show(written)}.`)
+  return written
+}
+
+/** The what-if of a scenario an option names (by id, by name or by a name the app gave it before; "none" is none). @throws ExportError with the names there are */
+function whatIfOf(scenario: Scenario, written: unknown): WhatIf | null {
+  if (written === undefined || written === null) return null
+  const all = scenario.whatIfs ?? []
+  if (typeof written === 'string' && plain(written) === 'none') return null
+  const found = typeof written === 'string' ? (all.find((one) => one.id === written) ?? all.find((one) => plain(one.name) === plain(written)) ?? all.find((one) => plain(one.name) === plain(nameNow(written)))) : undefined
+  if (found) return found
+  const there = all.length > 0 ? `Its what-ifs: ${showSome(all.map((one) => one.name))}.` : 'It has none: add one with the operation setScenario ("addWhatIf").'
+  throw new ExportError(`"options.whatIf" ${show(written)} is not a what-if of ${show(scenario.name)}. ${there}`)
+}
+
+function lensOf(written: unknown): UiFactoryLens | null {
+  if (written === undefined) return null
+  const lens = FACTORY_LENS_IDS.find((id) => id === written)
+  if (!lens) throw new ExportError(`"options.lens" must be one of ${FACTORY_LENS_IDS.join(', ')}, not ${show(written)}.`)
+  return lens
+}
+
+function workOf(written: unknown): NonNullable<ReturnType<typeof readFollow>> | null {
+  if (written === undefined) return null
+  const work = readFollow(written)
+  if (work === undefined) throw new ExportError(`"options.work" must be "lead", "slowest", "costliest", "failed" or the number of a piece of work (1 is the first to enter), not ${show(written)}.`)
+  return work
+}
+
+/** What the file of an entry of an AI factory is named after, as the app names it (13: "after the scenario"). */
+function entryName(what: Exclude<ExportWhat, 'diagram' | 'document'>, doc: ArchDocument, scenario: Scenario | null): string {
+  if (what === 'factory' || scenario === null) return doc.name
+  const name = scenario.name.trim()
+  const named = name === '' || name.toLowerCase() === doc.name.trim().toLowerCase() ? doc.name : `${doc.name} - ${name}`
+  return what === 'story' ? named : `${named} - ${what}`
+}
+
+/** A run of a scenario worked out here, with the graph it ran on and its reader. `light`: it outgrew the engine's limits and was worked out in less detail. */
+export interface StagedRun {
+  graph: FactoryGraph
+  run: FactoryRun
+  reader: RunReader
+  light: boolean
+}
+
+/**
+ * The run a tab has on its stage for a scenario (2.3): one part of it, and one of its what-ifs laid in for the
+ * whole run, as the app asks for a run of one. Worked out here with the engine alone, so that what is asked of
+ * a picture or of a tab (a step, a piece of work) can be held against the same record before a browser is
+ * asked. A record that outgrew the engine's limits is worked out again in less detail, as the stage does.
+ */
+export function stagedRun(document: ArchDocument, scenario: Scenario, part: 'lead' | 'load', whatIf: WhatIf | null = null): StagedRun {
+  const graph = readFactory(flattenToRoot(document))
+  const asked: SimulateOptions = whatIf ? { part, whatIf: whatIf.id, extra: { changes: whatIf.changes.map(({ from: _from, until: _until, ...change }) => change) } } : { part }
+  const full = simulate(graph, scenario, asked)
+  const light = full.stopped === 'tooBig'
+  const run = light ? simulate(graph, scenario, { ...asked, detail: 'light' }) : full
+  return { graph, run, reader: readRun(run, graph), light }
+}
+
+/**
+ * The piece of work a stage follows once it is asked to follow one (12.3, `work`), found in the run by the rule
+ * a tab finds it by (`workToFollow`); undefined when nothing is followed then: the run has no such piece of
+ * work, or the stage is Story's. A told story is its own follow: Story puts back any piece of work of a
+ * scenario with steps, and of one without steps the lead, which it follows anyway, and goes on telling.
+ */
+export function followedOn(staged: StagedRun, scenario: Scenario, view: UiFactoryView | undefined, follow: UiFollow): CaseSummary | undefined {
+  const work = workToFollow(staged.reader.cases(), follow, staged.run.ended)
+  return work !== undefined && view === 'story' && (scenario.steps.length > 0 || work.lead) ? undefined : work
+}
+
+/**
+ * How many steps a stage has for a run, as the app's store counts them: the hops of the piece of work that is
+ * followed; with nothing followed the run's own (the steps of a told scenario, else the hops of its first piece
+ * of work).
+ */
+export function stepsOn(staged: StagedRun, followed?: CaseSummary): number {
+  return (followed === undefined ? staged.reader.beats() : staged.reader.beats({ case: followed.case })).length
+}
+
+/**
+ * Why a step is not there, for whoever counts steps from 0 (`field` is the field as its caller writes it):
+ * how many the run has, or, while a piece of work is followed, how many hops that piece of work has.
+ */
+export function noStepThere(field: string, beat: number, scenario: Scenario, steps: number, followed?: CaseSummary, instead = ''): string {
+  const counted = `and ${field} counts them from 0: ${steps === 1 ? 'the only one is 0' : `0 to ${steps - 1}`}`
+  const there =
+    followed !== undefined
+      ? `${show(followed.name)} is followed, and the steps are then its own hops: ${steps === 0 ? 'it has none' : `${steps} of them, ${counted}`}`
+      : steps === 0
+        ? `no work travels in its run, so it has no steps${instead}`
+        : `its run has ${steps} ${steps === 1 ? 'step' : 'steps'}${scenario.steps.length > 0 ? '' : ' (the hops of its first piece of work)'}, ${counted}`
+  return `${field} ${beat} is not a step of ${show(scenario.name)}: ${there}.`
+}
+
+/**
+ * The story, the results, the trace, the factory as text (13) or the bottleneck (ai-factory-toc.md, T8.2):
+ * Markdown, each by the one function that writes it for the app too, on a run the engine works out here. The
+ * story is of the lead; the results of the load; the bottleneck and the trace of the load when the scenario has
+ * one, else of its one piece of work (of which the bottleneck's text says what holds it, as the card and a run's
+ * text do), unless `part` says otherwise. With a what-if the results and the bottleneck stand beside the same run
+ * without it. A trace is of the piece of work `work` names, else one line for each. The bottleneck lists what
+ * was tried: every what-if of the scenario, worked out here (`whatWasTried`).
+ */
+function factoryText(doc: ArchDocument, what: Exclude<ExportWhat, 'diagram' | 'document'>, scenario: Scenario | null, options: ExportRequestOptions): string {
+  if (what === 'factory' || scenario === null) return describeFactory(doc)
+  const whatIf = whatIfOf(scenario, options.whatIf)
+  // The bottleneck is of the part the Bottleneck view plays, as the browser's export takes it: the load where the
+  // scenario has one, else its one piece of work, of which the export says what the card and the run's text
+  // say. A tour has no lead: nothing arrives in it, and its text stays the verdict's own sentence (T4.1, row 2).
+  const part = partOf(doc, options.part) ?? (what === 'story' ? 'lead' : what === 'results' || hasLoad(scenario) || (what === 'bottleneck' && isTour(scenario)) ? 'load' : 'lead')
+  const { graph, run, reader } = stagedRun(doc, scenario, part, whatIf)
+  if (what === 'story') return storyScript(buildStoryboard(doc, graph, run, reader, reader.beats()))
+  if (what === 'results') {
+    // What is worth a look is one list wherever it is shown whole (ai-factory-toc.md, T6.2):
+    // the bottleneck of the load written of is handed to the results, as the browser's export hands it
+    // (the one rule, with the verdict of the run alone), so that the results, the trace, a run's text and the
+    // bottleneck's document list the same findings. Never of one piece of work: no bottleneck is read from it (T4.3).
+    const constraint = hasLoad(scenario) && run.part === 'load' && run.totals.started > 0 ? constraintOf(run, graph, reader, verdict(run, graph, reader)) : null
+    return resultsText(run, graph, reader, { was: whatIf ? stagedRun(doc, scenario, part).run : null, whatIf, doc, ...(constraint ? { constraint } : {}) })
+  }
+  if (what === 'bottleneck') {
+    // The one writer of the export (T8.2), for a person: the verdict as the results say it, beside the run with no what-if.
+    const beside = whatIf ? stagedRun(doc, scenario, part) : null
+    const was = beside ? beside.run : null
+    // Of a load made with a what-if, set beside the same load with no what-if: how many stood in line at the end
+    // of each, at the shape work waited at for longest in this one, so that a line that moved is said with both
+    // counts, as the card and a run's text say it (the browser's export hands
+    // the same). Both records are in hand here; the writer has one.
+    const longest = run.totals.bottleneck
+    const lines =
+      run.part === 'load' && run.whatIf && beside && !beside.run.whatIf && !beside.run.asDrawn && longest !== null
+        ? { now: inLineAt(run, graph, reader, longest, run.ended), was: inLineAt(beside.run, beside.graph, beside.reader, longest, beside.run.ended) }
+        : null
+    const words = bottleneckDocument(run, graph, reader, verdict(run, graph, reader, was), { doc, scenario, trials: whatWasTried(doc, scenario, run, { whatIf, was }), ...(lines ? { lines } : {}) })
+    // A run of which its writer says nothing has no file: an empty one would say so to nobody.
+    if (words.trim() === '') throw new ExportError(`There is nothing to say about the bottleneck of ${show(scenario.name)} in this run, so there is no file to make.`)
+    return words
+  }
+  const work = workOf(options.work)
+  // The bottleneck of a load's record is handed in, as the app's own trace has it (the
+  // chapter "What work waits for"): the findings about it follow the others under "Worth a look".
+  const held = run.part === 'load' && run.totals.started > 0 ? { constraint: constraintOf(run, graph, reader, verdict(run, graph, reader)) } : {}
+  if (work === null) return traceText(run, graph, reader, null, held)
+  // The piece of work a trace is asked of, by the rule the run's own text follows; where there is none, its sentence.
+  const asked = workAsked(run, reader, work)
+  if ('none' in asked) throw new ExportError(`"options.work" ${show(options.work)} names no piece of work of this run. ${asked.none}`)
+  return traceText(run, graph, reader, asked.work.case, held)
+}
+
+/**
+ * Why an option has no place beside the design document, in one sentence; null where none was given. The document
+ * tells every scenario, every layer and every diagram inside, so it takes none: an option of a run is refused in
+ * the words of a run, any other key that holds a value in the words of the whole drawing.
+ */
+function besideDocument(options: ExportRequestOptions, ofARun: (typeof RUN_OPTIONS)[number] | undefined): string | null {
+  if (ofARun !== undefined) return `The design document tells every scenario of the drawing, each as the document runs it: leave "options.${ofARun}" out.`
+  const other = Object.entries(options).find(([key, value]) => key !== 'what' && value !== undefined)?.[0]
+  return other === undefined ? null : `The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave ${show(`options.${other}`)} out.`
+}
+
+/**
+ * The design document of a drawing as text, made now (src/api/document: the one maker and its writer of
+ * Markdown). It tells the whole drawing, every scenario (eight at the most) as the document runs it, so no option
+ * has a place beside it: one that was given is refused. The document is made in this process, in one turn: a
+ * drawing whose document would take more work than one request works out is refused before the maker is asked,
+ * and the maker's runs are held to the same bound in the engine's own count (src/api/document/asks.ts). The
+ * writer says a name as the drawing has it; an agent reads this text, so a mark of it that is not seen is
+ * written out, as in every text of the doors.
+ * @throws ExportError
+ */
+function documentText(doc: ArchDocument, beside: string | null): string {
+  if (beside !== null) throw new ExportError(beside)
+  const refused = documentRefused(doc)
+  if (refused !== null) throw new ExportError(refused)
+  try {
+    return textSaid(documentMarkdown(designDocument(doc, { made: new Date().toISOString(), visitsAtMost: DOCUMENT_VISITS_AT_MOST })))
+  } catch (error) {
+    if (error instanceof DocumentOutgrown) throw new ExportError(OUTGREW)
+    throw error
+  }
+}
+
+/** Chromium flags that give headless runs hardware WebGL where the platform has it. */
+function chromiumArgs(): string[] {
+  const extra = variableValue(process.env, 'CHROMIUM_ARGS')?.split(/\s+/).filter(Boolean) ?? []
+  const gpu = process.platform === 'darwin' ? ['--use-angle=metal'] : []
+  return [...gpu, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', ...extra]
+}
+
+/**
+ * The layers `options.layer` asked a picture for, as the flat exports take them: they draw layers asked for by
+ * name alone, where a drawing with a hidden layer keeps its lines that fade toward it. By the time a picture is
+ * drawn the others are hidden in the copy, so the visible layers are the ones asked for. Undefined: none was.
+ */
+function layersAsked(doc: ArchDocument, options: ExportRequestOptions): string[] | undefined {
+  return options.layer === undefined ? undefined : doc.layers.filter((l) => l.visible).map((l) => l.id)
+}
+
+function firstLine(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error)).split('\n')[0].trim()
+}
+
+/** The slice of `window.__arch3d` the export page uses. */
+interface PageApp {
+  useDoc: { getState: () => { setDocument: (doc: unknown) => void; doc: { views: Array<{ id: string; name: string; pose: CameraPose }> } } }
+  useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void } }
+  /** The AI factory side: there once the app has loaded it. */
+  factory?: {
+    useRun: {
+      getState: () => {
+        status: string
+        beats: number
+        setMotion: (motion: 'beats' | 'time') => void
+        seek: (time: number) => void
+        seekBeat: (index: number) => void
+        pause: () => void
+        setPart?: (part: 'lead' | 'load') => void
+        setWhatIf?: (id: string | null) => void
+        ensure?: () => void
+      }
+    }
+  }
+  /** What a tab does with a view action the server sent it (src/remote). */
+  remote?: { applyUiAction?: (action: unknown) => Promise<boolean> }
+  bridge: {
+    root: unknown
+    camera: {
+      setView: (preset: string, options?: { animate?: boolean }) => void
+      setPose: (pose: CameraPose, options?: { animate?: boolean }) => Promise<void>
+      fit: (what?: 'all' | string[], options?: { animate?: boolean }) => void
+    } | null
+  }
+  exportApi: {
+    exportDiagram: (format: string, options?: Record<string, unknown>) => Promise<{ blob: Blob; filename: string }>
+    /** The app's table of what can be exported: there in a build that knows `options.what`. */
+    EXPORT_WHAT?: unknown
+  }
+}
+
+interface PageJob {
+  doc: ArchDocument
+  format: string
+  options: Record<string, unknown>
+  view: string | null
+  /** Shapes to close in on, by id; null to show everything. */
+  focus: string[] | null
+  /**
+   * The run to put on the stage; null for the plain diagram. Its scenario and what-if by id; `beat` or `time`
+   * the moment to show (both null: wherever the run stands, for an export that plays it itself); `follow` the
+   * playback action that follows a piece of work, as the server resolved it.
+   */
+  run: { scenario: string; beat: number | null; time: number | null; still: boolean; view: 'story' | 'simulate'; part: 'lead' | 'load' | null; whatIf: string | null; lens: string | null; follow: UiAction | null } | null
+  settle: number
+  /** `document`: every shape name and zone title is drawn once, as the document has it. Absent: the page's own switch for the readable names stands. */
+  names?: 'document'
+}
+
+/**
+ * Runs inside the page. Self-contained on purpose: Playwright sends this function to the browser as text, so
+ * it can use nothing from this module.
+ */
+async function exportInPage(job: PageJob): Promise<{ base64: string; filename: string }> {
+  const app = (window as unknown as { __arch3d: PageApp }).__arch3d
+  const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+  // Before the document is laid: the readable names are on in every new browser, and no name may be drawn with them first.
+  if (job.names === 'document') app.useUI?.getState().setNames?.(false)
+  app.useDoc.getState().setDocument(job.doc)
+  // Let React commit the new diagram before the camera is asked to look at it.
+  await pause(100)
+  const camera = app.bridge.camera
+  if (camera && job.view) {
+    const wanted = job.view.trim().toLowerCase()
+    const saved = app.useDoc.getState().doc.views.find((v) => v.id === job.view || v.name.trim().toLowerCase() === wanted)
+    // The name was checked before the browser was asked: it is a saved view or one of the presets.
+    if (saved) await camera.setPose(saved.pose, { animate: false })
+    else {
+      camera.setView(wanted, { animate: false })
+      camera.fit('all', { animate: false })
+    }
+  }
+  if (camera && job.focus) {
+    await pause(50)
+    camera.fit(job.focus, { animate: false })
+  }
+  if (job.run) {
+    // The work of a run at one moment: the scenario is taken in hand, the run is worked out, the playhead put there.
+    for (let waited = 0; !app.factory && waited < 10_000; waited += 50) await pause(50)
+    const setScenario = app.useUI?.getState().setScenario
+    if (!app.factory || !setScenario) throw new Error('This build of the web app has no AI factory interface, so it cannot show a scenario. Build the app again ("npm run build").')
+    setScenario(job.run.scenario)
+    await pause(50)
+    const playback = (): ReturnType<NonNullable<PageApp['factory']>['useRun']['getState']> => app.factory!.useRun.getState()
+    const old = (what: string): Error => new Error(`This build of the web app cannot ${what}. Build the app again ("npm run build").`)
+    // A build from before "what" would hand back the diagram's own export, and nobody would be told.
+    if (job.options.what !== undefined && job.options.what !== 'diagram' && !app.exportApi.EXPORT_WHAT) throw old('export the story or the results of a scenario')
+    // The part, the what-if and the lens, through the app's own stores, as a person's choice would go.
+    const dress = (): void => {
+      if (job.run!.part !== null) {
+        const setPart = playback().setPart
+        if (!setPart) throw old('show one part of a scenario')
+        setPart(job.run!.part)
+      }
+      if (job.run!.whatIf !== null) {
+        const setWhatIf = playback().setWhatIf
+        if (!setWhatIf) throw old('put a what-if on the stage')
+        setWhatIf(job.run!.whatIf)
+      }
+      if (job.run!.lens !== null) {
+        const setLens = app.useUI?.getState().setLens
+        if (!setLens) throw old('show a lens')
+        setLens(job.run!.lens)
+      }
+    }
+    const go = (): void => {
+      if (job.run!.still) return
+      playback().pause()
+      playback().setMotion(job.run!.time === null ? 'beats' : 'time')
+      if (job.run!.time !== null) playback().seek(job.run!.time)
+      else playback().seekBeat(job.run!.beat ?? 0)
+    }
+    dress()
+    playback().ensure?.()
+    go()
+    for (let waited = 0; playback().status !== 'ready' && waited < 60_000; waited += 50) await pause(50)
+    if (playback().status !== 'ready') throw new Error('The run of the scenario was not worked out in time.')
+    // Once more, now that the whole record is there: a moment past what had been worked out is reached this time.
+    go()
+    if (job.run.follow !== null) {
+      // The piece of work to follow, by the tab's own way of following one.
+      const apply = app.remote?.applyUiAction
+      if (!apply) throw old('follow a piece of work in a picture')
+      await apply(job.run.follow)
+      // Following puts the playhead where it was asked to be once more: the action pauses, it does not move.
+      go()
+    }
+    await pause(250)
+  }
+  // Labels are laid out off the main thread; give them time to land before the picture is taken.
+  await pause(job.settle)
+  const { blob, filename } = await app.exportApi.exportDiagram(job.format, job.options)
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return { base64: btoa(binary), filename }
+}
+
+export interface ExporterOptions {
+  /** Where the built web app is being served, e.g. `http://127.0.0.1:4317`; null when it is not available. */
+  appUrl: () => string | null
+  /** The workspace's folder, whose store holds the pictures a diagram names (./files); absent where an export is made with no workspace. */
+  files?: string
+}
+
+export class Exporter {
+  private readonly appUrl: () => string | null
+  private readonly files: string | undefined
+  private browser: Promise<Browser> | null = null
+  /** Browser exports run one at a time: each one has the GPU to itself. */
+  private line: Promise<unknown> = Promise.resolve()
+
+  constructor(options: ExporterOptions) {
+    this.appUrl = options.appUrl
+    this.files = options.files
+  }
+
+  /** True when this format is (or, with these options, has to be) rendered in the browser. */
+  static needsBrowser(format: ExportFormat, options: ExportRequestOptions = {}): boolean {
+    if (format === 'json' || format === 'svg' || format === 'md') return false
+    // A story's slides are pictures of the stage under words: the app makes them, as it makes a deck that opens with one.
+    if (format === 'pptx') return options.includeView === true || (options.what !== undefined && options.what !== 'diagram')
+    return true
+  }
+
+  async export(source: ArchDocument, format: unknown, options: ExportRequestOptions = {}): Promise<ExportedFile> {
+    if (!isExportFormat(format)) {
+      throw new ExportError(`"format" must be one of ${Object.keys(EXPORT_FORMATS).join(', ')}; got ${show(format)}.`)
+    }
+    if (typeof options !== 'object' || options === null || Array.isArray(options)) throw new ExportError('"options" must be an object.')
+    // An exporter reads a picture where it builds, without waiting: a stored picture is put in its hand here.
+    const inHand = await withStoredPictures(flattenToRoot(source), this.files, format)
+    let doc = inHand.doc
+    if (options.diagram !== undefined) {
+      const inner = typeof options.diagram === 'string' ? diagramAsDocument(doc, options.diagram) : null
+      if (!inner) {
+        const known = Object.keys(doc.diagrams ?? {})
+        throw new ExportError(`"options.diagram" ${show(options.diagram)} is not a sub-diagram of this document${known.length ? ` (it has ${showSome(known, (id) => id)})` : ' (it has none)'}.`)
+      }
+      doc = inner
+    }
+    const focus = new Set<string>()
+    if (options.layer !== undefined) {
+      const wanted = (Array.isArray(options.layer) ? options.layer : [options.layer]).map((written) => {
+        const text = typeof written === 'string' ? written.trim().toLowerCase() : ''
+        const layer = doc.layers.find((l) => l.id === written) ?? doc.layers.find((l) => l.name.trim().toLowerCase() === text)
+        if (!layer) {
+          throw new ExportError(`"options.layer" ${show(written)} is not a layer of this diagram. Its layers, top first: ${showSome([...doc.layers].reverse(), (l) => `${show(l.name)} (${l.id})`)}.`)
+        }
+        return layer.id
+      })
+      // The other layers are hidden in a copy: the diagram itself is not touched.
+      doc = { ...doc, layers: doc.layers.map((l) => ({ ...l, visible: wanted.includes(l.id) })) }
+      for (const node of Object.values(doc.nodes)) if (wanted.includes(node.layerId)) focus.add(node.id)
+    }
+    if (options.shapes !== undefined) {
+      const nodes = Object.values(doc.nodes)
+      const named = (Array.isArray(options.shapes) ? options.shapes : [options.shapes]).map((written) => {
+        const text = typeof written === 'string' ? written.replace(/\s+/g, ' ').trim().toLowerCase() : ''
+        const found = nodes.filter((n) => n.id === written)
+        const hits = found.length > 0 ? found : nodes.filter((n) => text !== '' && n.label.replace(/\s+/g, ' ').trim().toLowerCase() === text)
+        if (hits.length === 0) throw new ExportError(`"options.shapes" ${show(written)} is not the id or the label of a shape in this diagram.`)
+        return hits.map((n) => n.id)
+      })
+      focus.clear()
+      for (const id of named.flat()) focus.add(id)
+    }
+    // What is exported (13): the diagram, or of an AI factory its story, its results, a trace or the factory as text.
+    const what = options.what ?? 'diagram'
+    if (!isExportWhat(what)) throw new ExportError(`"options.what" must be one of ${Object.keys(EXPORT_WHATS).join(', ')}; got ${show(what)}.`)
+    if (!EXPORT_WHATS[what].formats.includes(format)) throw new ExportError(notExportedAs(what, format))
+    const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
+    const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
+    // Every text of the table is written here, with no browser.
+    const asText = (words: string, filename: string): ExportedFile => ({ bytes: new TextEncoder().encode(words), mime: EXPORT_FORMATS.md.mime, filename, renderer: 'node' })
+    // Named as the app names the file that it saves. Its own sentence refuses a diagram inside, with every other option.
+    if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
+    if (what !== 'diagram' && options.diagram !== undefined) throw new ExportError(`${isOrAre(what)} of the main diagram and the run on it: leave "options.diagram" out.`)
+    if (what !== 'diagram' && format === 'md') {
+      const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
+      return asText(factoryText(doc, what, scenario, options), exportFileName(entryName(what, doc, scenario), 'md'))
+    }
+    let run: PageJob['run'] = null
+    let told: Scenario | null = null
+    if (given !== undefined || what !== 'diagram') {
+      if (options.diagram !== undefined) throw new ExportError(`"options.${given}" shows a run on the main diagram: leave "options.diagram" out.`)
+      if (what === 'diagram' && !['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif'].includes(format)) throw new ExportError(`A scenario's work is drawn by the app on the stage, so it can be shown in a picture or a video (png, jpeg, webp, gif, mp4, webm), not in ${format}.`)
+      const whole = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+      if (options.beat !== undefined && !(whole(options.beat) && Number.isInteger(options.beat))) throw new ExportError('"options.beat" must be the number of a step, 0 for the first.')
+      if (options.time !== undefined && !whole(options.time)) throw new ExportError('"options.time" must be a moment of the run, in seconds from its start.')
+      if (options.beat !== undefined && options.time !== undefined) throw new ExportError('Give either "options.beat" (a step) or "options.time" (a moment), not both.')
+      // A movie's film is of the movie's own story, whichever scenario is the diagram's first.
+      const scenario = scenarioOf(doc, filmed ? filmed.scenario : options.scenario)
+      told = scenario
+      // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
+      const part = partOf(doc, options.part)
+      const whatIf = whatIfOf(scenario, options.whatIf)
+      const lens = lensOf(options.lens)
+      const work = workOf(options.work)
+      // The part the page will have on its stage: the one asked for; else a story is of the lead and the results
+      // of the load; else a step is Story's (the lead) and a moment Simulate's (the load, when there is one).
+      const entry = what === 'story' || what === 'movie' ? 'lead' : what === 'results' || what === 'bottleneck' ? 'load' : null
+      const plays = part ?? entry ?? (options.time === undefined || !hasLoad(scenario) ? 'lead' : 'load')
+      // The view the page opens in: the lead told step by step in Story, the load at a moment in Simulate.
+      const view = (part ?? entry ?? (options.time === undefined ? 'lead' : 'load')) === 'lead' ? 'story' : 'simulate'
+      const beat = options.beat ?? 0
+      if (beat > 0 || work !== null) {
+        // The same run, worked out here first: what is not in it is refused before a browser is asked.
+        const staged = stagedRun(doc, scenario, plays, whatIf)
+        // A piece of work the run does not have (a number past the last, the lead of a tour) cannot be followed:
+        // the picture would be of the stage with nothing followed, and nobody would be told.
+        if (work !== null && workToFollow(staged.reader.cases(), work, staged.run.ended) === undefined) {
+          const asked = workAsked(staged.run, staged.reader, work)
+          throw new ExportError(`"options.work" ${show(options.work)} names no piece of work of this run to follow.${'none' in asked ? ` ${asked.none}` : ''}`)
+        }
+        // A step that is not there has no picture: the app would stop at the last one and nobody would be told.
+        // While a piece of work is followed the steps are its own hops, as on the stage. The first step is
+        // always let through (a run in which nothing travels is still a stage to look at), and so is any step
+        // of a run too large to count here (the app works it out in less detail).
+        const followed = work === null ? undefined : followedOn(staged, scenario, view, work)
+        const steps = stepsOn(staged, followed)
+        if (beat > 0 && !staged.light && beat >= steps) {
+          throw new ExportError(noStepThere('"options.beat"', beat, scenario, steps, followed, '. Leave "options.beat" out for a picture of the stage'), 400, { steps, following: followed?.name })
+        }
+      }
+      run = {
+        scenario: scenario.id,
+        beat: options.beat ?? null,
+        time: options.time ?? null,
+        // A story's clip and slides and the results' picture and clip put the run where they need it themselves.
+        still: what !== 'diagram',
+        view,
+        part: part ?? entry,
+        whatIf: whatIf?.id ?? null,
+        lens,
+        follow: work === null ? null : { type: 'playback', do: 'pause', follow: work },
+      }
+    }
+    if (options.labelMode !== undefined) {
+      if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
+      doc = withLabelsAsked(doc, options.labelMode)
+    }
+    const { extension, mime } = EXPORT_FORMATS[format]
+    const filename = exportFileName(what === 'diagram' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
+
+    if (!Exporter.needsBrowser(format, options)) {
+      const bytes = await this.inNode(doc, format, options)
+      return { bytes, mime, filename, renderer: 'node', ...inHand.told }
+    }
+    const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run)
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...inHand.told }
+  }
+
+  private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Uint8Array> {
+    const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+    const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
+    if (format === 'json') return new TextEncoder().encode(serializeDocument(doc))
+    // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
+    await loadOfficialArt()
+    if (format === 'svg') {
+      const { loadSvgFonts, renderSvg, solidPictures } = await import('../src/export/svg')
+      const embedFont = options.embedFont !== false
+      if (embedFont) await loadSvgFonts()
+      const wanted = text(options.background)
+      const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
+      const { svg } = renderSvg(doc, { layerIds: layersAsked(doc, options), background, embedFont, solidPictures: await solidPictures(doc), padding: number(options.padding), scale: number(options.scale) })
+      return new TextEncoder().encode(svg)
+    }
+    const { buildPptx } = await import('../src/export/pptx')
+    const blob = await buildPptx(doc, {
+      layerIds: layersAsked(doc, options),
+      perLayer: typeof options.perLayer === 'boolean' ? options.perLayer : undefined,
+      // The same option the browser path passes on, so a deck is the same wherever it is rendered.
+      includeSubDiagrams: typeof options.includeSubDiagrams === 'boolean' ? options.includeSubDiagrams : undefined,
+      background: text(options.background),
+      title: text(options.title),
+    })
+    return new Uint8Array(await blob.arrayBuffer())
+  }
+
+  private launch(): Promise<Browser> {
+    this.browser ??= (async () => {
+      let chromium
+      try {
+        chromium = (await import('playwright-core')).chromium
+      } catch (error) {
+        throw new ExportError(
+          `This export needs headless Chromium, and Playwright is not installed (${firstLine(error)}). ` +
+            // A release carries no package that starts Chromium and no npm to add one with: there the page says how pictures are had.
+            (isRelease() ? `SVG, PowerPoint and JSON exports work without it. ${PICTURES_IN_A_RELEASE}` : 'Install it with "npm install playwright-core" and "npx playwright install chromium".'),
+          503,
+        )
+      }
+      try {
+        // The browser draws the app's own page and needs no key: it is handed the server's environment without them.
+        return await chromium.launch({ headless: true, args: chromiumArgs(), env: withoutKeys(process.env) })
+      } catch (error) {
+        throw new ExportError(
+          `This export needs headless Chromium, which could not be started (${firstLine(error)}). ` +
+            `Install it with "${isRelease() ? addChromiumLine(true) : 'npx playwright install chromium'}". SVG, PowerPoint and JSON exports work without it.`,
+          503,
+        )
+      }
+    })()
+    // A failed start is not remembered: the next export tries again (Chromium may have been installed since).
+    this.browser.catch(() => {
+      this.browser = null
+    })
+    return this.browser
+  }
+
+  private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run']): Promise<Uint8Array> {
+    const job = this.line.then(() => this.render(doc, format, options, focus, run))
+    this.line = job.catch(() => undefined)
+    return job
+  }
+
+  private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run']): Promise<Uint8Array> {
+    const appUrl = this.appUrl()
+    if (!appUrl) {
+      throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
+    }
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, labelMode: _labelMode, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
+    if (view !== undefined) {
+      const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''
+      const known = PRESET_VIEWS.includes(wanted) || doc.views.some((v) => v.id === view || v.name.trim().toLowerCase() === wanted)
+      if (!known) {
+        const saved = showSome(doc.views.map((v) => v.name))
+        // No field is named: this option is "view" over the API, --camera on the command line and "camera" in the MCP tools.
+        throw new ExportError(`There is no camera or saved view called ${show(view)} in this diagram. Use iso, top, front, side${saved ? ` or a saved view: ${saved}` : ' (the diagram has no saved views)'}.`)
+      }
+    }
+    const side = (value: unknown, fallback: number): number =>
+      typeof value === 'number' && Number.isFinite(value) ? Math.max(200, Math.min(4096, Math.round(value))) : fallback
+    const size = { width: side(viewport?.width, 1600), height: side(viewport?.height, 1000) }
+    // A video is a frame at a time, and a story's slides are a picture of the stage for every step: both take minutes.
+    const slides = options.what !== undefined && options.what !== 'diagram' && (format === 'pptx' || format === 'pdf')
+    // A picture of a movie's film is told to its second as the film is, frame by frame.
+    const slow = format === 'mp4' || format === 'webm' || format === 'gif' || slides || options.what === 'movie'
+    const limit = typeof timeout === 'number' && timeout > 0 ? timeout : slow ? 15 * 60_000 : 2 * 60_000
+    // A picture of the whole diagram is what someone asking over an API wants, wherever the camera happens to be;
+    // one that closes in on a layer or on some shapes shows what the camera was pointed at.
+    const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...passed, layerIds: layersAsked(doc, options) }
+
+    const browser = await this.launch()
+    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 })
+    try {
+      const page = await context.newPage()
+      const problems: string[] = []
+      page.on('pageerror', (error) => problems.push(error.message))
+      // The plain diagram is pictured in the Basic interface, as it always was; a scenario's work in AI factory:
+      // the lead told step by step in Story (with its caption), the load at a moment in Simulate. The part, when
+      // one was asked for, decides; else a step is Story's and a moment Simulate's.
+      const query = new URLSearchParams({ ui: '0', mode: mode ?? '3d', app: run ? 'factory' : 'basic' })
+      if (run) query.set('view', run.view)
+      if (theme === 'dark' || theme === 'light') query.set('theme', theme)
+      await page.goto(`${appUrl}/?${query.toString()}`, { waitUntil: 'load', timeout: 60_000 })
+      try {
+        await page.waitForFunction(
+          () => {
+            const app = (window as unknown as { __arch3d?: PageApp }).__arch3d
+            return !!app?.bridge.root && !!app.bridge.camera
+          },
+          null,
+          { timeout: 45_000 },
+        )
+      } catch {
+        throw new ExportError(`The web app did not start in headless Chromium${problems.length ? `: ${problems[0]}` : '.'}`, 500)
+      }
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+      const pageJob: PageJob = {
+        doc,
+        format,
+        options: exportOptions,
+        view: view ?? null,
+        focus,
+        run,
+        settle: typeof settle === 'number' && settle >= 0 ? Math.min(settle, 10_000) : 700,
+        ...namesForPage(options.labelMode, mode, doc),
+      }
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const expired = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new ExportError(`The ${format} export took longer than ${Math.round(limit / 1000)} seconds and was stopped.`, 504)), limit)
+      })
+      try {
+        const result = await Promise.race([page.evaluate(exportInPage, pageJob), expired])
+        return new Uint8Array(Buffer.from(result.base64, 'base64'))
+      } catch (error) {
+        if (error instanceof ExportError) throw error
+        // Playwright prefixes page errors with the call that failed; the app's own sentence is what matters.
+        const reason = firstLine(error).replace(/^page\.evaluate:\s*/, '').replace(/^Error:\s*/, '')
+        throw new ExportError(`The ${format} export failed: ${reason}`, 500)
+      } finally {
+        clearTimeout(timer)
+      }
+    } finally {
+      await context.close().catch(() => undefined)
+    }
+  }
+
+  /** Closes the browser, if one was started. */
+  async close(): Promise<void> {
+    const browser = this.browser
+    this.browser = null
+    if (!browser) return
+    await browser.then((b) => b.close()).catch(() => undefined)
+  }
+}

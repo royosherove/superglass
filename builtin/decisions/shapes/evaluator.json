@@ -1,0 +1,11 @@
+{
+  "name": "Evaluator",
+  "hint": "Judges the output: tests, evals or a model acting as judge",
+  "group": "Decisions",
+  "kind": "diamond",
+  "style": { "fill": "#ffd23f" },
+  "sim": { "delay": 0.4, "routing": "random" },
+  "words": "grader check",
+  "run": { "takes": 20, "outcomes": { "passed": 0.75, "failed": 0.25 }, "catches": 0.5 },
+  "order": 1040
+}

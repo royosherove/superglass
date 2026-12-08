@@ -1,0 +1,255 @@
+/*
+ * The strip's rules for the tabs of views that were added (./viewList.ts): they stand after the seventh tab, Phases'.
+ * Loaded with the first of them (./ViewTabs.tsx), so that a person who adds nothing downloads none of it.
+ *
+ * THE WORDS. Where the strip has no room for every word, the added tabs lose theirs first and keep their icons:
+ * the name is in the tooltip (`viewTip`), and it is what a screen reader hears. The seven keep their words down
+ * to 900 px, as they always did. How wide the window must be depends on how many views were added: about 110 px
+ * for each, beside the room the seven (544 px), the two arrows after them (70 px), the scenario's name and a run
+ * chip that says a whole headline take (one added view keeps its word from 1366 px, two from 1476 px, and so
+ * on), so that the scenario's name is squeezed no sooner than it is with the seven alone. Eight and more are
+ * icons at every width.
+ */
+@media (max-width: 1365px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1475px) {
+  .factory-tabs:has(.k-tabs__tab:nth-child(9)) .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs:has(.k-tabs__tab:nth-child(9)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1585px) {
+  .factory-tabs:has(.k-tabs__tab:nth-child(10)) .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs:has(.k-tabs__tab:nth-child(10)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1695px) {
+  .factory-tabs:has(.k-tabs__tab:nth-child(11)) .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs:has(.k-tabs__tab:nth-child(11)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1805px) {
+  .factory-tabs:has(.k-tabs__tab:nth-child(12)) .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs:has(.k-tabs__tab:nth-child(12)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 1915px) {
+  .factory-tabs:has(.k-tabs__tab:nth-child(13)) .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs:has(.k-tabs__tab:nth-child(13)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 2025px) {
+  .factory-tabs:has(.k-tabs__tab:nth-child(14)) .k-tabs__tab:nth-child(n + 8) {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-tabs:has(.k-tabs__tab:nth-child(14)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.factory-tabs:has(.k-tabs__tab:nth-child(15)) .k-tabs__tab:nth-child(n + 8) {
+  padding: 0 var(--sp-2);
+}
+
+.factory-tabs:has(.k-tabs__tab:nth-child(15)) .k-tabs__tab:nth-child(n + 8) .k-tabs__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * THE COUNT. The strip draws as many added tabs as leave the run chip 338 px, with the scenario's name at its
+ * least width: the room of a lead's headline of 200 px with "Play all the work from the start" after it (2.5: the chip says
+ * the run's headline). The line after the headline gives way to the added tabs as it gives way to a narrow
+ * window (./runChip.css); the headline and the button do not. A tab that has lost its word is 34 px, so: four
+ * more for every 136 px of window from 1240 px (four at 1240 px, eight at 1376 px, twelve at 1512 px, all forty
+ * from 2464 px), and under 1240 px, where the seven's words take the room, one for every 34 px from 1138 px, none
+ * from 901 px to 1137 px. Under 901 px the seven are icons too and leave room for four again, down to 880 px, then
+ * one less for every 34 px.
+ * A tab past the count is not drawn: its view is opened from "More views" in the Factory menu and from the
+ * palette. The open view's tab is always drawn, and so is the one that has the keyboard: a tab that is not
+ * drawn still takes the arrow keys and is still read out.
+ */
+@media (max-width: 2463px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 44):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 2327px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 40):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 2191px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 36):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 2055px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 32):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 1919px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 28):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 1783px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 24):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 1647px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 20):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 1511px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 16):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 1375px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 12):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* Under four: one for every 34 px, where the five have their words (901 px and wider) and where they are icons. */
+@media (min-width: 1206px) and (max-width: 1239px), (max-width: 879px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 11):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 1172px) and (max-width: 1205px), (max-width: 845px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 10):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 1138px) and (max-width: 1171px), (max-width: 811px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 9):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1137px), (max-width: 777px) {
+  .factory-tabs .k-tabs__tab:nth-child(n + 8):not([aria-selected='true'], :focus) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}

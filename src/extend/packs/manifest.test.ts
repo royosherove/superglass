@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { marksRead, markWritten } from '../../model/formatMarks'
+import { nameOf, NO_MANIFEST, PACK_FILE, PACK_LIMITS, readManifest } from './manifest'
+import type { ManifestRead, PackSaid } from './manifest'
+
+/** The small file of a pack, as text: the good one with what a case changes laid over it. */
+function file(over: Record<string, unknown> = {}): string {
+  return JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Hello pack', about: 'Three pictures to try a pack with.', release: '1.0.0', brings: { icons: { contract: 1 } }, ...over })
+}
+
+function taken(read: ManifestRead): PackSaid {
+  if (!read.ok) throw new Error(`refused: ${read.faults.join(' ')}`)
+  return read.said
+}
+
+function refused(read: ManifestRead): string[] {
+  if (read.ok) throw new Error('taken')
+  return read.faults
+}
+
+describe('the small file of a pack', () => {
+  it('says the pack: its name, one sentence, its release and what it brings', () => {
+    expect(taken(readManifest(file()))).toEqual({ name: 'Hello pack', about: 'Three pictures to try a pack with.', release: '1.0.0', brings: ['icons'], left: [] })
+  })
+
+  it('is the same file when it was saved with a byte order mark', () => {
+    expect(taken(readManifest(`\ufeff${file()}`)).name).toBe('Hello pack')
+  })
+
+  it('that is not JSON is refused in one sentence that shows how the file looks', () => {
+    const faults = refused(readManifest('{ "format": "arch3d-pack", '))
+    expect(faults).toHaveLength(1)
+    expect(faults[0]).toBe(
+      'arch3d-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack", "version": 1, "name": "Hello pack", "brings": { "icons": { "contract": 1 } } }.',
+    )
+  })
+
+  it('that is not one object, or is not a pack\'s file, is refused', () => {
+    expect(refused(readManifest('[1, 2]'))[0]).toMatch(/^arch3d-pack\.json must be one JSON object; it is a list\./)
+    expect(refused(readManifest(file({ format: 'arch3d-extension' })))).toEqual(['This is not a pack\'s file: "format" must be "arch3d-pack"; it is "arch3d-extension".'])
+  })
+
+  it('reads a pack’s small file that says either word in its format as the same pack', () => {
+    const said = taken(readManifest(file()))
+    for (const mark of marksRead('pack')) {
+      expect(taken(readManifest(file({ format: mark })))).toEqual(said)
+      // To the letter: in other capitals, with a space or as the mark of a note of origin it is no pack's file.
+      for (const none of [mark.toUpperCase(), `${mark} `, markWritten('origin')]) {
+        expect(refused(readManifest(file({ format: none })))).toEqual([`This is not a pack's file: "format" must be "${markWritten('pack')}"; it is "${none}".`])
+      }
+    }
+  })
+
+  it('of a later version leaves the pack, with the one thing to do', () => {
+    expect(refused(readManifest(file({ version: 2, brings: 'whatever a later file says' })))).toEqual(['This pack is version 2 of arch3d-pack.json; this app reads version 1. Update Superglass to take it.'])
+  })
+
+  it('whose version is no number is refused', () => {
+    expect(refused(readManifest(file({ version: '1' })))).toEqual(['"version" must be 1; it is "1".'])
+  })
+
+  it('that does not say what it brings is refused with the line to add', () => {
+    const { brings: _, ...without } = JSON.parse(file()) as Record<string, unknown>
+    expect(refused(readManifest(JSON.stringify(without)))).toEqual(['"brings" must say what the pack brings, like "brings": { "icons": { "contract": 1 } }; it is not there.'])
+    expect(refused(readManifest(file({ brings: { icons: 1 } })))).toEqual(['"brings.icons" must name the contract its files were written for, like { "contract": 1 }; it is 1.'])
+  })
+
+  it('keeps the rest of a pack that brings a kind this app does not know', () => {
+    const said = taken(readManifest(file({ brings: { icons: { contract: 1 }, sounds: { contract: 1 } } })))
+    expect(said.brings).toEqual(['icons'])
+    expect(said.left).toEqual(['This pack brings "sounds", which this Superglass does not know: it was left. Update Superglass to take it.'])
+  })
+
+  it('takes no view from a pack: nothing of a pack is run as code', () => {
+    const said = taken(readManifest(file({ brings: { views: { contract: 1 }, icons: { contract: 1 } } })))
+    expect(said.brings).toEqual(['icons'])
+    expect(said.left).toEqual(['This pack also brings a view. Superglass takes no view from a pack yet: nothing of a pack is run as code.'])
+  })
+
+  it('leaves a kind that was written for a later contract, and takes the rest', () => {
+    const said = taken(readManifest(file({ brings: { icons: { contract: 3 } } })))
+    expect(said.brings).toEqual([])
+    expect(said.left).toEqual(['The icons of this pack were written for contract 3; this app reads contract 1 of a pack\'s icons: they were left. Update Superglass to take them.'])
+  })
+
+  it('passes over a property it does not know, with a note', () => {
+    const said = taken(readManifest(file({ id: 'another-pack', homepage: 'https://example.com' })))
+    expect(said.brings).toEqual(['icons'])
+    expect(said.left).toEqual(['Ignored the unknown property "id".', 'Ignored the unknown property "homepage".'])
+  })
+
+  it('reads "__proto__" as a word like any other: no kind, no property, nothing laid on every object', () => {
+    const said = taken(readManifest('{ "format": "arch3d-pack", "version": 1, "__proto__": { "polluted": true }, "brings": { "__proto__": { "contract": 1 }, "constructor": { "contract": 1 } } }'))
+    expect(said.brings).toEqual([])
+    expect(said.left).toEqual([
+      'This pack brings "__proto__", which this Superglass does not know: it was left. Update Superglass to take it.',
+      'This pack brings "constructor", which this Superglass does not know: it was left. Update Superglass to take it.',
+      'Ignored the unknown property "__proto__".',
+    ])
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+
+  it('gives its name as one line of 40 characters, the marks that turn the text taken out', () => {
+    const said = taken(readManifest(file({ name: `  Hello\u202e pack\n${'x'.repeat(60)}`, about: 'a'.repeat(300), release: '1.0.0-a-very-long-word-of-a-release' })))
+    expect(said.name).toBe(`Hello pack ${'x'.repeat(29)}`)
+    expect(said.name).toHaveLength(PACK_LIMITS.name)
+    expect(said.about).toHaveLength(120)
+    expect(said.release).toBe('1.0.0-a-very-long-wo')
+  })
+
+  it('may leave its name, its sentence and its release out; one that is no text is refused', () => {
+    expect(taken(readManifest('{ "format": "arch3d-pack", "version": 1, "brings": {} }'))).toEqual({ name: '', about: '', release: '', brings: [], left: [] })
+    expect(refused(readManifest(file({ name: ['Hello'], release: 1 })))).toEqual(['"name" must be a text; it is a list.', '"release" must be a text; it is 1.'])
+  })
+
+  it('goes by its own name, and by its folder\'s where it gives none: 40 characters either way', () => {
+    expect(nameOf({ name: 'Hello pack' }, 'hello')).toBe('Hello pack')
+    expect(nameOf({ name: '' }, 'my-icons')).toBe('my-icons')
+    expect(nameOf({ name: '' }, 'f'.repeat(80))).toBe('f'.repeat(PACK_LIMITS.name))
+  })
+
+  it('has one name, and a folder without it says so of itself', () => {
+    expect(PACK_FILE).toBe('arch3d-pack.json')
+    expect(NO_MANIFEST).toBe('no arch3d-pack.json: taken as a folder of icons')
+  })
+})

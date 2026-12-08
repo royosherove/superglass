@@ -1,0 +1,10 @@
+{
+  "name": "Acceptance tests",
+  "hint": "Checks that it does what the customer asked for",
+  "group": "Tests",
+  "kind": "roundedBox",
+  "style": { "fill": "#c9e8a5" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.5 },
+  "order": 1700
+}

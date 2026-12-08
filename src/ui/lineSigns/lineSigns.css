@@ -1,0 +1,33 @@
+/*
+ * The icon of an outcome on a page (SignPicture.tsx). The picture brings its tone's two colours with it: the
+ * tone's own for a dark page, the deepened one for a light page. A plain one brings none and is in the page's
+ * ink.
+ */
+.line-sign {
+  display: block;
+  flex: none;
+  color: var(--line-sign-on-dark, var(--text));
+}
+
+[data-theme='light'] .line-sign {
+  color: var(--line-sign-on-light, var(--text));
+}
+
+/*
+ * On the bar over a selection the icon on a button is the first thing to go. A bar that is short of room does
+ * without what it can, the lightest first (inspector/barSteps.ts); the icon goes with its first step, which takes
+ * nothing else, and the button says the way in its word alone: no bar gives up a word or a control for the icon.
+ * The list a button opens keeps its icons.
+ */
+.seltool[data-plain='true'] .bc-chip .line-sign {
+  display: none;
+}
+
+/*
+ * A button of the bar caps its width by its words (build/panel/connectors.css). Where its icon is drawn the button
+ * is told the room the icon takes before them, the picture and the gap after it, so that the words show as much
+ * of themselves as they do without an icon.
+ */
+.seltool:not([data-plain='true']) .bc-chip:has(.line-sign) {
+  --bc-chip-picture: 20px;
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Audit log",
+  "hint": "The record of who did what, and on whose authority",
+  "group": "Access and safety",
+  "kind": "box",
+  "glyph": "file-search",
+  "style": { "fill": "#dfe5ee" },
+  "size": { "height": 36 },
+  "words": "trail history compliance",
+  "run": { "call": "trace" },
+  "order": 1870
+}

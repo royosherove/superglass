@@ -1,0 +1,12 @@
+{
+  "name": "SageMaker endpoint",
+  "hint": "A model served from AWS SageMaker",
+  "group": "Models",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "size": { "height": 56 },
+  "sim": { "delay": 0.5 },
+  "words": "aws",
+  "aws": { "category": "Artificial Intelligence", "short": "SageMaker endpoint" },
+  "order": 1000
+}

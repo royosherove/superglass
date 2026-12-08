@@ -1,0 +1,494 @@
+/*
+ * Talking to the agent: the microphone in the chat's box and the sign on the stage (./VoiceOnStage.tsx).
+ *
+ * The sign stands at the top left of the free part of the stage, where no bar of the stage and no other sign
+ * stands (the layer's sign is at the top middle, the views' bar and the legend at the foot), and is read from
+ * the back of a room: its words are the largest text of the page. The overlay takes the pointer from its
+ * children, so the rule that gives it back is written with the overlay's name.
+ */
+
+/*
+ * AT A DESK the sign stands in a place (./VoiceOnStage.tsx, `AtADesk`) THAT IS TAKEN FOR A FORM AT THE FORM'S
+ * LARGEST SIZE (a place as large as the sign was drawn let the stage's room move the
+ * sign, and change its form, the moment words made it larger). WHOLE, the place is as large as the largest sign
+ * that listens: 460 px wide, or the stage, and as tall as the head, three lines of the large letters (the words
+ * heard and the agent's line, or what became of the words between them) and the foot's one row with the sign's
+ * two gaps and its padding: 460 x 171 at the usual text size, the largest box the look of the voice measured.
+ * The sign is drawn at the place's corner and grows inside it; while it listens it is never larger (see "A sign
+ * that listens" below). The sentence before the browser's question and the sign of a fault are never cut: where
+ * one is taller the place is as tall. What the sign does not fill is nothing a pointer meets: a press there is
+ * the drawing's. WHERE IT STANDS IS THE STAGE'S ROOM'S WORD: the room's hook moves the place from the overlay's
+ * corner (`data-room-at` says it has); until its first word the place is at the sign's own corner, where the
+ * room puts it when nothing is in its way.
+ */
+.app__overlay .voice-place,
+.app__overlay .voice-sign {
+  --voice-line: 1.35;
+}
+
+.app__overlay .voice-place {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  z-index: 1;
+  --voice-whole: calc(2 * var(--sp-3) + 2 * var(--sp-2) + 4 * var(--voice-line) * var(--text-xl) + var(--control-h));
+  width: min(460px, calc(100% - var(--sp-5)));
+  min-height: var(--voice-whole);
+  pointer-events: none;
+}
+
+.app__overlay .voice-place[data-room-at] {
+  top: 0;
+  left: 0;
+}
+
+/*
+ * A sign that listens never outgrows its whole place: its head and its foot are always whole, and what stands
+ * between them is cut with an ellipsis: the words heard after two lines and the agent's line after two, each
+ * after one where the other needs the room (the words beside the agent's line; the agent's line beside what
+ * became of the words).
+ */
+.voice-place .voice-sign[data-voice-sign='opening'],
+.voice-place .voice-sign[data-voice-sign='on'] {
+  max-height: var(--voice-whole);
+}
+
+.voice-place .voice-sign[data-voice-sign] > .voice-sign__head,
+.voice-place .voice-sign[data-voice-sign] > .voice-sign__foot {
+  flex: none;
+}
+
+.voice-place .voice-sign[data-voice-sign] > [role='status'] {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.voice-place .voice-sign[data-voice-sign] .voice-sign__words,
+.voice-place .voice-sign[data-voice-sign] .voice-sign__agent {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.voice-place .voice-sign[data-voice-sign] [role='status']:has(> .voice-sign__agent) > .voice-sign__words,
+.voice-place .voice-sign[data-voice-sign] [role='status']:has(> .voice-sign__says) > .voice-sign__agent {
+  -webkit-line-clamp: 1;
+}
+
+/*
+ * The place short, which the room chooses where the whole one has no clear place: THE HEAD AND ONE LINE UNDER
+ * IT, OF ONE SIZE (235 x 66 at the usual text size): a word for what
+ * the microphone is doing ("Listening", "Working" while the agent works, "Paused", "Waiting", "Mic off") and
+ * the button that stops it, as large as "Listening" beside "Stop listening" WHATEVER THE SIGN HAS TO SAY; and
+ * under them one line, there before a word is said: the last words heard, cut with an ellipsis, and what
+ * becomes of them, then the agent's one line (./signSays.ts, `shortLineOf`). A short sign that grew with the
+ * seconds of speaking and with "Stop the agent" was moved by the room the moment words came, and a line that
+ * came with the words would do the same. So its two upper parts take their widths from two words the sign
+ * carries (`data-voice-short-size`: drawn unseen, the head's before the head and the button's under its name),
+ * its line takes the width they leave it and no width of its own, and nothing the sign says makes it larger: a
+ * longer word is cut with an ellipsis, a shorter one leaves room. Nothing else of the sign takes room or is
+ * drawn: not the seconds, not another button. The head whole, the hint and what is heard stay in the page for a
+ * screen reader, each a point at the sign's corner with no edge that could show beside it. The sentence before
+ * the browser's question is never cut: it is as small as it is. And where the room finds no place at all it
+ * does not hide the sign (the microphone is never on without it): the place stands short at the sign's own
+ * corner, whatever the room's hook last wrote.
+ */
+.app__overlay .voice-place[data-voice-short],
+.app__overlay .voice-place[data-room-gave='hide'] {
+  width: max-content;
+  min-height: 0;
+}
+
+.app__overlay .voice-place[data-room-gave='hide'] {
+  transform: none !important;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign],
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sp-3);
+  row-gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  white-space: nowrap;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign]::before,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign]::before {
+  content: attr(data-voice-short-size);
+  grid-area: 1 / 1;
+  padding-left: calc(var(--voice-dot) + var(--sp-2));
+  visibility: hidden;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__head,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__head {
+  grid-area: 1 / 1;
+  width: 0;
+  min-width: 100%;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__brief,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__brief {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__foot,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__foot {
+  grid-area: 1 / 2;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__stop,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__stop {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__stop::after,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__stop::after {
+  content: attr(data-voice-short-size);
+  height: 0;
+  visibility: hidden;
+}
+
+/* The short sign's one line: the whole sign says the same in its own lines and does not draw it. */
+.voice-sign__line {
+  display: none;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__line,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__line {
+  display: flex;
+  gap: 0.35em;
+  grid-area: 2 / 1 / 3 / 3;
+  width: 0;
+  min-width: 100%;
+  height: calc(var(--voice-line) * var(--text-lg));
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+/* The words give way first: what becomes of them is the news. */
+.voice-sign__line-words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.voice-sign__line-then {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__seconds,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__seconds,
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__foot > :not([data-voice-stop]):not(.voice-sign__hint),
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__foot > :not([data-voice-stop]):not(.voice-sign__hint) {
+  display: none;
+}
+
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__state,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__state,
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] .voice-sign__hint,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] .voice-sign__hint,
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] [role='status'],
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] [role='status'],
+.voice-place[data-voice-short] .voice-sign[data-voice-sign] [role='status'] > *,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign] [role='status'] > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/*
+ * The place FOLDED, which the room gives where the short sign has no place either (./VoiceOnStage.tsx,
+ * `FOLDED`; the stage's room folds a thing in the answer that would hide it): the short sign's head OVER the
+ * button that stops it, in one column as wide as the wider of the two, and no line under them: about 124 x 73
+ * at the usual text size, narrow enough for the strip the phases' window leaves beside it. It is the short
+ * sign in everything else, so these rules stand after the short sign's and change three of its answers.
+ */
+.voice-place[data-folded] .voice-sign[data-voice-sign] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.voice-place[data-folded] .voice-sign[data-voice-sign] .voice-sign__foot {
+  grid-area: 2 / 1;
+}
+
+.voice-place[data-folded] .voice-sign[data-voice-sign] .voice-sign__line {
+  display: none;
+}
+
+.app__overlay .voice-sign {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: var(--voice-line);
+  pointer-events: auto;
+  --voice-dot: 14px;
+}
+
+.voice-sign p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.voice-sign__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* The head's letters, and the unseen word that says how wide the short sign's head is. */
+.voice-sign__head,
+.voice-place[data-voice-short] .voice-sign[data-voice-sign]::before,
+.voice-place[data-room-gave='hide'] .voice-sign[data-voice-sign]::before {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+/* The head in a word: the short sign's alone. */
+.voice-sign__brief {
+  display: none;
+}
+
+/* The lit dot: it grows with the level, so a room sees that the microphone hears. */
+.voice-sign__dot {
+  flex: none;
+  width: var(--voice-dot);
+  height: var(--voice-dot);
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 calc(var(--voice-level, 0) * 10px) color-mix(in srgb, var(--danger) 35%, transparent);
+  transition: box-shadow 120ms var(--ease);
+}
+
+.voice-sign__seconds {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.voice-sign__words {
+  font-size: var(--text-xl);
+}
+
+.voice-sign__words[data-voice-struck],
+.voice-sign__line-words[data-voice-struck] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.voice-sign__says {
+  color: var(--text-muted);
+}
+
+/* The agent's line where the chat is off the page: set apart, as what somebody else said. */
+.voice-sign__agent {
+  padding-left: var(--sp-2);
+  border-left: 3px solid var(--accent);
+  font-size: var(--text-xl);
+}
+
+.voice-sign__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.voice-sign__hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/*
+ * WHILE PRESENTING the sign is read from the back of a room: its words take the size of the phases' plate, by
+ * the window's width (src/ui/phases/phases.css, `.ph-plate__name` and its lines: about 33 px at 1280), and so
+ * do its buttons. The top of the stage is presenting's own (its line with "Back" and "Next", from the right, one
+ * line or two: src/ui/modes/modes.css), the top middle the flags' plate's and the upper left the phases' plate's:
+ * the sign stands at the right, 64 px down as that plate does, and is two fifths of the stage wide at the most
+ * and never reaches the flags' plate (some 300 px wide about the stage's middle, at the sign's height once the
+ * agent has drawn), so it lies on none of them. At a desk it stays as it is.
+ */
+.app__overlay .voice-sign[data-voice-room] {
+  position: absolute;
+  top: calc(var(--sp-3) + 64px);
+  right: var(--sp-3);
+  z-index: 1;
+  gap: var(--sp-3);
+  max-width: max(280px, min(40vw, calc(50% - 190px)));
+  padding: var(--sp-4) var(--sp-5);
+  font-size: clamp(18px, 1.5vw, 30px);
+}
+
+.voice-sign[data-voice-room] .voice-sign__head,
+.voice-sign[data-voice-room] .voice-sign__agent {
+  font-size: clamp(24px, 2vw, 40px);
+}
+
+.voice-sign[data-voice-room] .voice-sign__words {
+  font-size: clamp(28px, 2.6vw, 56px);
+  line-height: 1.2;
+}
+
+.voice-sign[data-voice-room] .voice-sign__dot {
+  width: clamp(16px, 1.4vw, 28px);
+  height: clamp(16px, 1.4vw, 28px);
+}
+
+.voice-sign[data-voice-room] .voice-sign__hint,
+.voice-sign[data-voice-room] .k-btn {
+  font-size: clamp(14px, 1.1vw, 22px);
+}
+
+/* The kit's button has one height for a desk: before a room it grows with its words. */
+.voice-sign[data-voice-room] .k-btn {
+  height: auto;
+  min-height: var(--control-h);
+  padding-block: 0.35em;
+}
+
+/* In the chat: the button keeps its size beside Send, and the words as they are heard stand above the row. */
+.agent__composer-row > .voice-mic {
+  flex: none;
+}
+
+.voice-heard {
+  margin: 0 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+/* Why the microphone is off: a sentence of some thirty words, so not in the narrow column beside the buttons. */
+.voice-fault {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.voice-fault p {
+  margin: 0;
+}
+
+/* "How the app hears": the rows a dialog draws (./hearing/HearingRows.tsx). */
+.hearing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.hearing p {
+  margin: 0;
+}
+
+.hearing__part,
+.hearing__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.hearing__head {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+/* A step stands under a hairline. The room at its end, with the gap between two steps, keeps the next step's
+   line as far from this step's last words as from its own title. */
+.hearing__step {
+  padding: var(--sp-3) 0 var(--sp-1);
+  border-top: 1px solid var(--line);
+}
+
+.hearing__step-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.hearing__label {
+  font-weight: 600;
+}
+
+.hearing__quiet {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* What must not be read over: nobody ran the steps; a fault; what a server cannot do. */
+.hearing__plain {
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--accent);
+  background: var(--bg-raised);
+}
+
+.hearing__sees code {
+  overflow-wrap: anywhere;
+}
+
+.hearing__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.hearing__state {
+  font-weight: 600;
+}
+
+/* The trial's lit line: the microphone's sign while the dialog is open. */
+.hearing__lit {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.hearing__heard {
+  font-size: var(--text-xl);
+}
+
+.hearing__keys {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

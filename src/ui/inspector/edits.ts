@@ -1,0 +1,402 @@
+import { asideSaid } from '../../api/view'
+import { artworkFor } from '../../art'
+import { clampHeight } from '../../commands/arrange'
+import { getRoutes } from '../../geometry/routing'
+import { kindHasBody } from '../../geometry/shapes3d'
+import { KINDS } from '../../model/defaults'
+import { isNodeEditable } from '../../model/layers'
+import { reversedInPlace } from '../../model/reverse'
+import type {
+  AnchorSide,
+  ArchDocument,
+  EdgeEnd,
+  EdgePatch,
+  EdgeRouting,
+  ID,
+  NodeItem,
+  NodePatch,
+  Size3,
+  Vec2,
+} from '../../model/types'
+import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene/layerDive'
+import { cleanLabel } from '../../scene/overlay/labelCommit'
+import { useDoc } from '../../store/docStore'
+import type { SettingsPatch } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { bendsKeptRightAngled } from '../connectors/look/kindOfLine'
+import { clampTo, EXTENT_LIMIT, POSITION_LIMIT, withinLabelLimit } from './limits'
+
+/**
+ * Edits made from the properties panel.
+ *
+ * Every function takes the ids it applies to instead of reading the current selection. A field can
+ * commit late (a text box blurs because the user clicked another shape, which has already changed the
+ * selection by then), and that edit must still land on the items the field was showing.
+ */
+
+/* ------------------------------------------------------------- undo steps */
+
+let gestureOpen = false
+
+/** Start of a continuous edit (slider drag, number scrubbing): everything until `endGesture` is one undo step. */
+export function beginGesture(): void {
+  if (gestureOpen) return
+  gestureOpen = true
+  useDoc.getState().begin()
+}
+
+/** End of a continuous edit. Safe to call when none is open (a panel calls it when it unmounts mid-drag). */
+export function endGesture(): void {
+  if (!gestureOpen) return
+  gestureOpen = false
+  useDoc.getState().commit()
+}
+
+/* ----------------------------------------------------------------- shapes */
+
+export function patchNodes(ids: readonly ID[], patch: NodePatch): void {
+  if (ids.length > 0) useDoc.getState().updateNodes(ids, patch)
+}
+
+/**
+ * A text as the document keeps it, whichever editor it was typed in: tidied the way the editor on the stage
+ * tidies it (no stray line break at the end, no trailing spaces) and no longer than a file can hold.
+ */
+export function storedLabel(text: string): string {
+  return cleanLabel(withinLabelLimit(text))
+}
+
+/**
+ * Gives shapes a new text. Those that already say exactly that are left alone, so committing a field that
+ * was not really changed (Enter, then leaving it) files no undo step.
+ */
+export function setNodeLabel(ids: readonly ID[], text: string): void {
+  const label = storedLabel(text)
+  const { doc } = useDoc.getState()
+  patchNodes(
+    ids.filter((id) => doc.nodes[id] && doc.nodes[id].label !== label),
+    { label },
+  )
+}
+
+/** The shapes that may be moved, resized, rotated or sent to another layer: not locked, on a visible unlocked layer. */
+export function movableIds(ids: readonly ID[]): ID[] {
+  const { doc } = useDoc.getState()
+  return ids.filter((id) => {
+    const node = doc.nodes[id]
+    return !!node && isNodeEditable(doc, node)
+  })
+}
+
+/** Puts every movable shape at the same X (`x`) or Y (`z`: a 2D diagram's "down the page") on its layer. */
+export function setPosition(ids: readonly ID[], axis: 'x' | 'z', value: number): void {
+  if (!Number.isFinite(value)) return
+  const position: Partial<Vec2> = {}
+  position[axis] = clampTo(value, -POSITION_LIMIT, POSITION_LIMIT)
+  patchNodes(movableIds(ids), { position })
+}
+
+/**
+ * How much of its other footprint dimension a shape made of artwork has per unit of `dimension`.
+ * While the shape still has the proportions of its artwork (near enough), they are read from the artwork
+ * itself: sizes are stored rounded, and a long scrub would otherwise drift away from them one rounding at a time.
+ */
+function proportion(node: NodeItem, dimension: 'width' | 'depth'): number {
+  const other = dimension === 'width' ? 'depth' : 'width'
+  const current = node.size[dimension] > 0 ? node.size[other] / node.size[dimension] : 1
+  const art = artworkFor(node)
+  if (!art) return current
+  const own = dimension === 'width' ? art.depth / art.width : art.width / art.depth
+  return Math.abs(current / own - 1) < 0.01 ? own : current
+}
+
+/**
+ * A shape's size after one dimension is set to `value`: never smaller than its kind allows, never larger than a
+ * file can hold, its height between the least and the greatest a hand gives (commands/arrange.ts); free text
+ * lies flat and keeps the height it has. Artwork is a picture and keeps its proportions, so its width and depth
+ * change together, unless `free` says otherwise: a picture is fitted into its shape and never stretched
+ * (docs/ARCHITECTURE.md §4.13), so a shape of other proportions simply has room to spare.
+ */
+export function resized(node: NodeItem, dimension: keyof Size3, value: number, free = false): Partial<Size3> {
+  const size: Partial<Size3> = {}
+  if (dimension === 'height') {
+    if (kindHasBody(node.kind)) size.height = clampHeight(value)
+    return size
+  }
+  const { minSize } = KINDS[node.kind]
+  if (node.kind !== 'art' || free) {
+    size[dimension] = clampTo(value, minSize[dimension], EXTENT_LIMIT)
+    return size
+  }
+  const other = dimension === 'width' ? 'depth' : 'width'
+  const ratio = proportion(node, dimension)
+  // Large enough for the other dimension to stay above the smallest artwork as well, and small enough for it
+  // to stay within the largest.
+  const least = Math.max(minSize[dimension], ratio > 0 ? minSize[other] / ratio : 0)
+  const most = Math.max(least, ratio > 1 ? EXTENT_LIMIT / ratio : EXTENT_LIMIT)
+  size[dimension] = clampTo(value, least, most)
+  size[other] = Math.min(EXTENT_LIMIT, Math.round(size[dimension] * ratio * 100) / 100)
+  return size
+}
+
+/** Sets one dimension of every movable shape (see `resized` for what that does to each, and for `free`). */
+export function setSize(ids: readonly ID[], dimension: keyof Size3, value: number, free = false): void {
+  if (!Number.isFinite(value)) return
+  const targets = movableIds(ids)
+  if (targets.length === 0) return
+  useDoc.getState().updateNodes(targets, (node) => ({ size: resized(node, dimension, value, free) }))
+}
+
+/** Degrees clockwise seen from above, kept within one turn (0 up to, not including, 360). */
+export function normalizeRotation(degrees: number): number {
+  return (((degrees % 360) + 360) % 360) + 0
+}
+
+export function setRotation(ids: readonly ID[], degrees: number): void {
+  if (!Number.isFinite(degrees)) return
+  patchNodes(movableIds(ids), { rotation: normalizeRotation(degrees) })
+}
+
+/** How far the shape's base floats above its layer. Never below the sheet. */
+export function setLift(ids: readonly ID[], value: number): void {
+  if (!Number.isFinite(value)) return
+  patchNodes(movableIds(ids), { lift: clampTo(value, 0, EXTENT_LIMIT) })
+}
+
+/* ------------------------------------------------------------ shape theme */
+
+/** Draws the whole document in another shape theme, in one undo step (see model/themes.ts). */
+export function setShapeTheme(themeId: string): void {
+  useDoc.getState().setShapeTheme(themeId)
+}
+
+/**
+ * Moves the movable shapes onto another layer in one undo step, makes that layer the active one and says so.
+ * The rules are those of Shift+] and Shift+[ (commands/defs/layers.ts): nothing is put on a locked layer, and
+ * a hidden layer is shown first, in the same undo step, so the shapes do not vanish from under the selection.
+ * On a layer that is still waiting to be revealed (docs/ARCHITECTURE.md §4.9) they are not lost either, and
+ * the message says how to get to them.
+ */
+export function moveToLayer(ids: readonly ID[], layerId: ID): void {
+  const store = useDoc.getState()
+  const { doc } = store
+  const layer = doc.layers.find((l) => l.id === layerId)
+  if (!layer) return
+  const targets = movableIds(ids).filter((id) => doc.nodes[id].layerId !== layerId)
+  if (targets.length === 0) return
+  const ui = useUI.getState()
+  if (layer.locked) {
+    ui.toast(`“${layer.name}” is locked. Unlock it to move shapes onto it.`, 'error')
+    return
+  }
+  const wasHidden = !layer.visible
+  // A slider or scrub that is still open keeps its own undo step; otherwise showing and moving are one.
+  const opened = wasHidden && !store.inGesture()
+  if (opened) store.begin()
+  try {
+    if (wasHidden) store.updateLayer(layerId, { visible: true })
+    store.moveNodesToLayer(targets, layerId)
+  } finally {
+    if (opened) store.commit()
+  }
+  if (ui.activeLayerId !== layerId) ui.setActiveLayer(layerId)
+  const shown = wasHidden ? ' It was hidden, so it is shown again.' : ''
+  // Zooming does not bring back a layer the cut took away (scene/layerDive.ts): say what does.
+  // Set aside by an agent, taken away by the cut, or not revealed yet: each with the way that brings it back.
+  const waiting = isLayerSetAside(layerId)
+    ? ` ${asideSaid([layer.name])}`
+    : isLayerCutAway(layerId)
+      ? ' That layer is not showing: “Show all layers” brings it back.'
+      : unrevealedLayerIds().includes(layerId)
+        ? ' That layer is not on the stage yet: it appears as you zoom in.'
+        : ''
+  ui.toast(`Moved ${targets.length === 1 ? '1 shape' : `${targets.length} shapes`} to “${layer.name}”.${shown}${waiting}`)
+}
+
+export function setLocked(ids: readonly ID[], locked: boolean): void {
+  patchNodes(ids, { locked })
+}
+
+/* ------------------------------------------------------------- connectors */
+
+export function patchEdges(ids: readonly ID[], patch: EdgePatch): void {
+  if (ids.length > 0) useDoc.getState().updateEdges(ids, patch)
+}
+
+/**
+ * The bend points each of these connectors keeps when it becomes right-angled, for those that give some back.
+ * A straight or a curved connector that was pulled once holds one bend point, and a right-angled line through
+ * one point doubles back on itself: the bend points that would make it do so go (the connectors' handling,
+ * `withoutLoops`, which `bendsKeptRightAngled` asks of the document as it will be; it sees a line that runs
+ * back less than a unit beside itself too). A connector whose route does not loop is not named.
+ */
+function bendsGivenBack(doc: ArchDocument, ids: readonly ID[]): Map<ID, Vec2[]> {
+  const edges = { ...doc.edges }
+  for (const id of ids) edges[id] = { ...edges[id], routing: 'orthogonal' }
+  const after: ArchDocument = { ...doc, edges }
+  const left = new Map<ID, Vec2[]>()
+  for (const id of ids) {
+    const had = doc.edges[id].waypoints?.length ?? 0
+    if (had === 0) continue
+    const kept = bendsKeptRightAngled(after, id)
+    if (kept.length < had) left.set(id, kept)
+  }
+  return left
+}
+
+/**
+ * Gives connectors another kind of line (right-angled, straight or curved), in one undo step. This is the one
+ * writer of the bar's picker and of the panel's field. The bend points stay, but for one case: those that would
+ * make a right-angled line loop back on itself are given back in the same step. Connectors that are of that
+ * kind already are left alone, so choosing what is chosen files nothing.
+ */
+export function setEdgeRouting(ids: readonly ID[], routing: EdgeRouting): void {
+  const { doc } = useDoc.getState()
+  const targets = ids.filter((id) => doc.edges[id] && doc.edges[id].routing !== routing)
+  if (targets.length === 0) return
+  const left = routing === 'orthogonal' ? bendsGivenBack(doc, targets) : new Map<ID, Vec2[]>()
+  useDoc.getState().apply((draft) => {
+    for (const id of targets) {
+      const edge = draft.edges[id]
+      if (!edge) continue
+      edge.routing = routing
+      const kept = left.get(id)
+      if (kept === undefined) continue
+      if (kept.length > 0) edge.waypoints = kept
+      else delete edge.waypoints
+    }
+  })
+}
+
+/**
+ * Gives connectors a new text; see `setNodeLabel`. An emptied text forgets where a person put it along the line
+ * (`labelAlong`), in the same undo step: a text typed later stands where the app puts it.
+ */
+export function setEdgeLabel(ids: readonly ID[], text: string): void {
+  const label = storedLabel(text)
+  const { doc } = useDoc.getState()
+  const targets = ids.filter((id) => doc.edges[id] && doc.edges[id].label !== label)
+  if (label !== '') {
+    patchEdges(targets, { label })
+    return
+  }
+  if (targets.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of targets) {
+      const edge = draft.edges[id]
+      if (!edge) continue
+      edge.label = label
+      // The key goes: no place is left behind with no value.
+      delete edge.labelAlong
+    }
+  })
+}
+
+/** Which end of a connector: where it starts or where it ends. */
+export type EndName = 'source' | 'target'
+
+function endPatch(end: EndName, patch: Partial<EdgeEnd>): EdgePatch {
+  return end === 'source' ? { source: patch } : { target: patch }
+}
+
+/**
+ * Attaches one end of each connector to a side of its shape (docs/ARCHITECTURE.md §4.14). The end starts in
+ * the middle of a newly chosen side: a place along the old side says nothing about the new one, and
+ * "Automatic" has no place to keep.
+ */
+export function setEndSide(ids: readonly ID[], end: EndName, side: AnchorSide): void {
+  const { doc } = useDoc.getState()
+  const targets = ids.filter((id) => {
+    const at = doc.edges[id]?.[end]
+    return !!at && (at.side !== side || at.offset !== undefined)
+  })
+  patchEdges(targets, endPatch(end, { side, offset: undefined }))
+}
+
+/**
+ * Moves one end of each connector along the side it is on: -1 … 1, 0 the middle. The store keeps a position
+ * only on one of the four sides, so on an automatic end or a face this changes nothing.
+ */
+export function setEndPosition(ids: readonly ID[], end: EndName, offset: number): void {
+  if (!Number.isFinite(offset)) return
+  patchEdges(ids, endPatch(end, { offset: clampTo(offset, -1, 1) }))
+}
+
+/** True when either end of the connector was put somewhere by hand. */
+export function hasPlacedEnds(edge: { source: EdgeEnd; target: EdgeEnd }): boolean {
+  return edge.source.side !== 'auto' || edge.target.side !== 'auto'
+}
+
+/** Lets both ends of each connector find their own side again, in one undo step. */
+export function attachEndsAutomatically(ids: readonly ID[]): void {
+  const { doc } = useDoc.getState()
+  const targets = ids.filter((id) => doc.edges[id] && hasPlacedEnds(doc.edges[id]))
+  patchEdges(targets, { source: { side: 'auto', offset: undefined }, target: { side: 'auto', offset: undefined } })
+}
+
+/**
+ * Turns each connector round, so arrows and data flow run the other way: the model's turn (`reversedInPlace`),
+ * laid where no command is registered to lay it. The command says what it did, and in AI factory what that did
+ * to a run; this lays the turn alone.
+ */
+export function reverseEdges(ids: readonly ID[]): void {
+  const { doc } = useDoc.getState()
+  const turns = reversedInPlace(doc, ids.filter((id) => doc.edges[id]), getRoutes)
+  if (turns.size === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const [id, turn] of turns) Object.assign(draft.edges[id], turn)
+  })
+}
+
+/** Removes the manual bend points, letting the router choose the path again. */
+export function clearBends(ids: readonly ID[]): void {
+  if (ids.length === 0) return
+  useDoc.getState().apply((draft) => {
+    for (const id of ids) {
+      const edge = draft.edges[id]
+      if (edge?.waypoints) delete edge.waypoints
+    }
+  })
+}
+
+/* --------------------------------------------------------- diagram inside */
+
+/** Names the diagram inside a shape. An empty name keeps the one it has. */
+export function renameDiagram(diagramId: ID, name: string): void {
+  useDoc.getState().renameSubDiagram(diagramId, name)
+}
+
+/** Gives shapes a diagram that already exists, in one undo step: they share it with whatever else opens it. */
+export function shareDiagram(ids: readonly ID[], diagramId: ID): void {
+  if (ids.length > 0) useDoc.getState().linkSubDiagram(ids, diagramId)
+}
+
+/* ---------------------------------------------------------------- diagram */
+
+export function patchSettings(patch: SettingsPatch): void {
+  useDoc.getState().updateSettings(patch)
+}
+
+/**
+ * How fast all data flows. Like the transport bar and the `,` / `.` keys this is a way of watching, not an
+ * edit: it stays out of the undo history, so Undo never takes back a speed instead of the last drawing edit.
+ */
+export function setFlowSpeed(speed: number): void {
+  if (!Number.isFinite(speed) || speed <= 0) return
+  useDoc.getState().apply(
+    (draft) => {
+      draft.settings.sim.speed = speed
+    },
+    { history: false },
+  )
+}
+
+/** Whether every shape shows how many packets it has handled. A way of watching as well: no undo step. */
+export function setShowCounters(on: boolean): void {
+  useDoc.getState().apply(
+    (draft) => {
+      draft.settings.sim.showCounters = on
+    },
+    { history: false },
+  )
+}

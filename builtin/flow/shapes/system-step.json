@@ -1,0 +1,11 @@
+{
+  "name": "System step",
+  "label": "System",
+  "hint": "An artefact or system of record",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": { "fill": "#1d1f24" },
+  "words": "record artifact tool ticket",
+  "run": { "by": "system", "takes": 1 },
+  "order": 1970
+}

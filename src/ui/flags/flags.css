@@ -1,0 +1,132 @@
+/*
+ * The flags on what others changed, in the page (./FlagCount.tsx, ./StepFlag.tsx, ./Pennant.tsx).
+ *
+ * THE CHIP stands at the top of the stage in the middle: one red plate that a room reads from the back, the
+ * same in the dark and the light theme (white on the flag's red, 5.3 to 1). It is in the page only while the
+ * drawing in front has a flag. Its place is two values the layer sign's rule writes on it (./FlagCount.tsx):
+ * its home, or straight under what stands there. It comes in once, with a ring that fades (its box does not
+ * move: the rule measures it); where a person asked for less motion it is simply there.
+ *
+ * The red is the red of every mark of the stage that says "look here" (a breakpoint's sign has the same two
+ * colours in its paint, which is not on main as this is written: one place for both is the second sitting's).
+ */
+.flag-count,
+.step-flag {
+  --flag-red: #c9271e;
+  --flag-edge: #8f1410;
+}
+
+.app__overlay .flag-count {
+  --flag-ink: #ffffff;
+  --pennant-pole: var(--flag-ink);
+  --pennant-cloth: var(--flag-ink);
+  /* The kit's key caps, in the chip's ink. */
+  --k-kbd-ink: var(--flag-ink);
+  --k-kbd-line: rgba(255, 255, 255, 0.7);
+  position: absolute;
+  top: calc(var(--layer-sign-top, 0px) + var(--sp-3));
+  left: var(--layer-sign-left, 50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - var(--sp-5));
+  padding: var(--sp-1);
+  border: 1px solid var(--flag-edge);
+  border-radius: var(--radius-md);
+  background: var(--flag-red);
+  box-shadow: var(--shadow-pop);
+  color: var(--flag-ink);
+  transform: translateX(-50%);
+  animation: flag-count-in 600ms var(--ease);
+}
+
+/*
+ * The layer in hand is said at the same place for a moment (src/ui/layerSign, AI factory's flat view): the chip
+ * steps down under the sign's home and comes back when the sign has gone. The sign is rendered before the chip
+ * in the overlay (src/App.tsx), which is what this rule reads.
+ */
+.app__overlay .layer-sign[data-shown] ~ .flag-count {
+  top: calc(var(--layer-sign-top, 0px) + var(--sp-3) + 60px);
+}
+
+@keyframes flag-count-in {
+  from {
+    opacity: 0;
+    box-shadow: 0 0 0 14px rgba(229, 52, 43, 0.55);
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app__overlay .flag-count {
+    animation: none;
+  }
+}
+
+/* The chip's two buttons are the kit's, in the chip's own ink: white on red, a paler plate under the pointer and the keyboard. */
+.flag-count .k-btn {
+  gap: var(--sp-2);
+  color: var(--flag-ink);
+  font-size: var(--text-lg);
+  white-space: nowrap;
+}
+
+.flag-count .k-btn:enabled:hover,
+.flag-count .k-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.flag-count .k-btn:focus-visible {
+  outline: 2px solid var(--flag-ink);
+  outline-offset: 1px;
+}
+
+.flag-count__clear {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.flag-pennant {
+  flex: none;
+  width: 20px;
+  height: 24px;
+}
+
+.flag-pennant__pole {
+  fill: none;
+  stroke: var(--pennant-pole);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.flag-pennant__cloth {
+  fill: var(--pennant-cloth);
+}
+
+.flag-count__count {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.flag-count__go {
+  margin-left: var(--sp-3);
+  opacity: 0.9;
+}
+
+/* The small flag on the row of a step somebody else changed: the flag's red on the row's own ink for a pole. */
+.step-flag {
+  --pennant-pole: var(--text);
+  --pennant-cloth: var(--flag-red);
+  display: inline-flex;
+  flex: none;
+}
+
+.step-flag .flag-pennant {
+  width: 14px;
+  height: 17px;
+}

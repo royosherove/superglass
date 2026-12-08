@@ -1,0 +1,142 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { declarations, sheet } from '../styles/testing/sheet'
+
+/*
+ * The film of a task as the recorder makes it (scripts/lib/tutorials-clip-film.mjs): which part of the window it
+ * shows, by what a rehearsal saw, and that the card's sheet shows the film at the recorder's own sizes. The
+ * recorder's file is a script and no module of the app, so it is read here as the recorder reads it: by its path.
+ */
+
+type Box = { left: number; top: number; right: number; bottom: number }
+type Part = { x: number; y: number; width: number; height: number }
+
+/** What a rehearsal saw of a task, as the recorder hands it to the rule. */
+interface Seen {
+  window: { width: number; height: number }
+  /** What the ring stood round, and whether that is a shape. */
+  ringed: { shape: boolean; box: Box | null }
+  /** The shape that was in hand (marked) as the task began, where it stood then. */
+  inHand: Box | null
+  /** The shapes the task changed, as the task ends. */
+  changed: Box[]
+  /** For a run the task began or stepped: the two shapes the work goes between first. */
+  first: Box[]
+  /** Every shape, before and after. */
+  all: Box[]
+  view: boolean
+  run: boolean
+}
+
+interface FilmFile {
+  FILM: { width: number; height: number; shown: number }
+  partFilmed: (seen: Seen) => Part
+}
+
+const { FILM, partFilmed } = (await import(/* @vite-ignore */ new URL('../../scripts/lib/tutorials-clip-film.mjs', import.meta.url).href)) as FilmFile
+
+const WINDOW = { width: 1280, height: 720 }
+const box = (left: number, top: number, width = 120, height = 60): Box => ({ left, top, right: left + width, bottom: top + height })
+
+/** A rehearsal that saw nothing happen, on a stage of three shapes in a row. */
+const ORDER = box(200, 330)
+const PACK = box(580, 330)
+const SHIP = box(960, 330)
+const seen = (over: Partial<Seen>): Seen => ({ window: WINDOW, ringed: { shape: false, box: null }, inHand: null, changed: [], first: [], all: [ORDER, PACK, SHIP], view: false, run: false, ...over })
+
+const holds = (part: Part, inner: Box): boolean => part.x <= inner.left && part.y <= inner.top && part.x + part.width >= inner.right && part.y + part.height >= inner.bottom
+const middleOf = (part: Part): { x: number; y: number } => ({ x: part.x + part.width / 2, y: part.y + part.height / 2 })
+
+describe('the part of the window a film shows', () => {
+  it('is the shapes the task changed with the shape the ring stood round, where they fit in the file one to one', () => {
+    const came = box(740, 330)
+    const part = partFilmed(seen({ ringed: { shape: true, box: PACK }, changed: [came] }))
+    expect(holds(part, PACK) && holds(part, came)).toBe(true)
+    expect(part.width).toBeLessThanOrEqual(FILM.width)
+  })
+
+  it('keeps to the ringed shape where the changed shapes are wider than the file', () => {
+    const part = partFilmed(seen({ ringed: { shape: true, box: PACK }, changed: [ORDER, SHIP] }))
+    expect(middleOf(part)).toEqual({ x: (PACK.left + PACK.right) / 2, y: (PACK.top + PACK.bottom) / 2 })
+    expect(holds(part, ORDER) || holds(part, SHIP)).toBe(false)
+  })
+
+  it('keeps to the shape that was in hand as the task began where the changed shapes are wider than the file, wherever the ring stands', () => {
+    // A task done from a menu has its ring on the menu's button. "First steps", the shape joined to Pack: the view
+    // slid as the new shape came, so Pack ends where Order stood and the new shape where Pack stood.
+    const menu = box(121, 5, 55, 34)
+    const fromMenu = partFilmed(seen({ ringed: { shape: false, box: menu }, inHand: PACK, changed: [ORDER, PACK] }))
+    expect(middleOf(fromMenu)).toEqual({ x: (PACK.left + PACK.right) / 2, y: (PACK.top + PACK.bottom) / 2 })
+    expect(holds(fromMenu, ORDER)).toBe(false)
+    // What the task is done to comes before where its ring happens to stand.
+    const ringElsewhere = partFilmed(seen({ ringed: { shape: true, box: SHIP }, inHand: PACK, changed: [ORDER, SHIP] }))
+    expect(middleOf(ringElsewhere).x).toBe((PACK.left + PACK.right) / 2)
+  })
+
+  it('keeps to the first changed shape where they are wider than the file, no shape was in hand and the ring stood round no shape', () => {
+    const part = partFilmed(seen({ ringed: { shape: false, box: box(20, 20, 40, 40) }, changed: [SHIP, ORDER] }))
+    expect(holds(part, SHIP)).toBe(true)
+    expect(holds(part, ORDER)).toBe(false)
+  })
+
+  it('is, for a run the task began, the way between the two shapes the work goes between first', () => {
+    const part = partFilmed(seen({ run: true, first: [ORDER, PACK], ringed: { shape: false, box: box(20, 20, 40, 40) } }))
+    expect(part.width).toBe(FILM.width)
+    expect(middleOf(part).x).toBe((ORDER.left + PACK.right) / 2)
+  })
+
+  it('is what the ring stood round for a task that changed no shape, no run and not the view', () => {
+    const button = box(900, 12, 80, 28)
+    const part = partFilmed(seen({ ringed: { shape: false, box: button } }))
+    expect(holds(part, button)).toBe(true)
+    expect(part.width).toBe(FILM.shown)
+  })
+
+  it('is the whole drawing, however wide, for a task that changed the view and nothing else', () => {
+    const part = partFilmed(seen({ view: true, ringed: { shape: false, box: box(900, 12, 80, 28) } }))
+    expect(holds(part, ORDER) && holds(part, SHIP)).toBe(true)
+    expect(part.width).toBeGreaterThan(FILM.width)
+  })
+
+  it('is always in the film’s own shape, never narrower than the card shows it, and inside the window', () => {
+    const corner = box(1230, 690, 40, 20)
+    const parts = [
+      partFilmed(seen({ ringed: { shape: false, box: corner } })),
+      partFilmed(seen({ ringed: { shape: true, box: ORDER }, changed: [box(4, 4, 30, 30)] })),
+      partFilmed(seen({ view: true })),
+      partFilmed(seen({ run: true, first: [ORDER, SHIP] })),
+    ]
+    for (const part of parts) {
+      expect(part.width / part.height).toBe(FILM.width / FILM.height)
+      expect(part.width).toBeGreaterThanOrEqual(FILM.shown)
+      expect(part.x >= 0 && part.y >= 0 && part.x + part.width <= WINDOW.width && part.y + part.height <= WINDOW.height).toBe(true)
+    }
+  })
+})
+
+describe('the film’s size', () => {
+  const CSS = sheet('ui/tutorials/clip.css')
+
+  it('is, on the card, the width the recorder sizes its key caps and its pointer for', () => {
+    expect(declarations(CSS, '.tutorial-card:has(> .tutorial-clip)').get('--clip-w')).toBe(`${FILM.shown}px`)
+  })
+
+  it('is, in the file, twice that: sharp on the card, and one to one in the larger look', () => {
+    expect(FILM.width).toBe(2 * FILM.shown)
+  })
+
+  it('has the shape the card’s picture has', () => {
+    const [wide, high] = (declarations(CSS, '.tutorial-clip__picture').get('aspect-ratio') ?? '').split('/').map(Number)
+    expect(wide / high).toBe(FILM.width / FILM.height)
+  })
+})
+
+describe('what a film leaves out', () => {
+  it('takes the card and the ring out of the picture see-through, which the stage’s fit does not read', () => {
+    // The stage keeps the drawing clear of the cards it finds on it, and it finds none that is hidden by
+    // `visibility` or not displayed (`stageBars` of src/scene/factory/stageText.ts): hidden so, the card's room is
+    // given away and the film shows the drawing where no person sees it. The file drives a browser: read as text.
+    const page = readFileSync(new URL('../../scripts/lib/tutorials-clip.mjs', import.meta.url), 'utf8')
+    expect(/\$\{hooks\.anyRing\}\{([^}]*)\}/.exec(page)?.[1]).toBe('opacity:0 !important')
+  })
+})

@@ -1,0 +1,365 @@
+import path from 'node:path'
+import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs } from '../../server'
+import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS } from '../../server/pictureNames'
+import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
+import { show } from '../../src/api/fields'
+import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
+import { NAME, TECH } from '../../src/name.mjs'
+import { compact, flag, keyValues, list, number, oneOf, text } from '../args'
+import type { Parsed } from '../args'
+import { ServerError } from '../client'
+import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
+import type { Command, Context, Outcome } from '../command'
+import { CliError, EXIT, UsageError } from '../errors'
+import { writeOutput } from '../files'
+import { pathInMarks, pathSaid } from '../pathSaid'
+import { noSuchStep, bytes as size, wrapped } from '../format'
+import { commandName } from '../host/installed'
+import { expandHome, openDiagram } from '../where'
+import { isNone, WORK_WORDS, workNamed } from './view'
+
+/** The commands that turn a diagram into a file: export, and screenshot (a PNG, sized for looking at). */
+
+const FORMATS = Object.keys(EXPORT_FORMATS) as ExportFormat[]
+const WHATS = Object.keys(EXPORT_WHATS) as ExportWhat[]
+
+/** `.jpg` and `.jpeg` both mean JPEG; `.arch3d.json` and `.json` both mean the document. */
+export function formatFromFile(file: string): ExportFormat | undefined {
+  const extension = path.extname(file).slice(1).toLowerCase()
+  if (extension === 'jpg') return 'jpeg'
+  return isExportFormat(extension) ? extension : undefined
+}
+
+function viewMode(args: Parsed, command: string): '2d' | '3d' | undefined {
+  const view = text(args, 'view')?.toLowerCase()
+  if (view !== undefined && view !== '2d' && view !== '3d') {
+    throw new UsageError(`--view must be 2d or 3d; got ${show(view)}. (For a camera angle or a saved view, use --camera.)`, command)
+  }
+  return view
+}
+
+/**
+ * The run a picture, a video or a text is of, from the command line: the scenario, the part of it, a what-if, a
+ * lens, a piece of work, and a step (numbered from 1 here, as the outline numbers them; the API counts from 0)
+ * or a moment.
+ */
+function runOptions(args: Parsed, command: string): Partial<ExportRequestOptions> {
+  const work = text(args, 'work')
+  const named = work === undefined ? undefined : workNamed(work)
+  if (work !== undefined && named === undefined) throw new UsageError(`--work must be one of ${WORK_WORDS.join(', ')}, or the number of a piece of work; got ${show(work)}.`, command)
+  const beat = number(text(args, 'beat'), '--beat', { integer: true, min: 1 })
+  const time = number(text(args, 'time'), '--time', { min: 0 })
+  if (beat !== undefined && time !== undefined) throw new UsageError('Give either --beat (a step) or --time (a moment), not both.', command)
+  const whatIf = text(args, 'what-if')
+  return compact({
+    scenario: text(args, 'scenario'),
+    part: oneOf(text(args, 'part'), '--part', ['lead', 'load'] as const),
+    whatIf: whatIf === undefined || isNone(whatIf) ? undefined : whatIf,
+    lens: oneOf(text(args, 'lens'), '--lens', FACTORY_LENS_IDS),
+    work: named,
+    beat: beat === undefined ? undefined : beat - 1,
+    time,
+  })
+}
+
+/** The options of an export, from the command line. Flags first; `--option key=value` wins over them. */
+export function exportOptions(args: Parsed, command: string): ExportRequestOptions {
+  const pixels = { min: 16, max: 16384, integer: true }
+  return {
+    ...runOptions(args, command),
+    ...compact({
+      mode: viewMode(args, command),
+      view: text(args, 'camera'),
+      width: number(text(args, 'width'), '--width', pixels),
+      height: number(text(args, 'height'), '--height', pixels),
+      scale: number(text(args, 'scale'), '--scale', { min: 0.1, max: 8 }),
+      background: text(args, 'background'),
+      theme: oneOf(text(args, 'theme'), '--theme', ['dark', 'light'] as const),
+      diagram: text(args, 'in'),
+      layer: text(args, 'layer'),
+      includeSubDiagrams: flag(args, 'include-inside'),
+      includeView: flag(args, 'include-view'),
+      perLayer: flag(args, 'per-layer'),
+      duration: number(text(args, 'duration'), '--duration', { min: 0.1, max: 600 }),
+      fps: number(text(args, 'fps'), '--fps', { min: 1, max: 120 }),
+      movie: text(args, 'movie'),
+      second: number(text(args, 'second'), '--second', { min: 0 }),
+    }),
+    ...keyValues(list(args, 'option')),
+  }
+}
+
+/** The options that put a run in a picture or a file, as a refusal names them, by the flags they are typed as. */
+export function runOptionsInFlags(message: string): string {
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second)"/g, (_all, field: string) => (field === 'whatIf' ? '--what-if' : `--${field}`))
+}
+
+async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: string | undefined, options: ExportRequestOptions, command: string): Promise<Outcome | null> {
+  const toStdout = out === '-'
+  if (toStdout && ctx.json) throw new UsageError('--out - writes the file itself to standard output, so it cannot be combined with --json.', command)
+  const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+  let file
+  try {
+    file = await handle.export(format, options)
+  } catch (error) {
+    // A step that is not there. The exporter counts steps from 0; --beat numbers them from 1.
+    const beat = number(text(args, 'beat'), '--beat', { integer: true, min: 1 })
+    const { steps, following } = error instanceof Error ? (error as Error & { steps?: unknown; following?: unknown }) : { steps: undefined, following: undefined }
+    const refused = (error instanceof ServerError || (error instanceof Error && error.name === 'ExportError')) && (error as Error & { status?: unknown }).status === 400
+    // What the exporter refuses of a run it names as the API takes it ("options.whatIf"): whoever typed flags is told the flag.
+    if (refused && (beat === undefined || typeof steps !== 'number')) throw new CliError(runOptionsInFlags((error as Error).message), EXIT.refused)
+    if (beat === undefined || typeof steps !== 'number' || !(error instanceof ServerError || (error as Error).name === 'ExportError')) throw error
+    const scenario = text(args, 'scenario')
+    // While a piece of work is followed (--work) the steps are its own hops.
+    const followed = typeof following === 'string' ? following : undefined
+    throw new CliError(noSuchStep('--beat', beat, steps, scenario ? show(scenario) : 'the first scenario', ' Leave --beat out for a picture of the stage.', followed), EXIT.refused, { steps, ...(followed === undefined ? {} : { following: followed }) })
+  }
+  const how = `${size(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}`
+  if (toStdout) {
+    ctx.io.outBytes(file.bytes)
+    ctx.io.err(`Wrote ${file.filename} to standard output (${how})`)
+    if (file.said !== undefined) ctx.io.err(file.said)
+    return null
+  }
+  const target = await writeOutput(path.resolve(ctx.io.cwd, expandHome(out ?? file.filename, ctx.io.home)), file.bytes)
+  return {
+    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, mime: file.mime, renderer: file.renderer, ...(file.said === undefined ? {} : { said: file.said }) },
+    text: `Wrote ${pathSaid(target)} (${how})${file.said === undefined ? '' : `\n${file.said}`}`,
+  }
+}
+
+/** The lines of help the two commands share: the run a picture or a video shows. */
+/** A sentence of the tools' descriptions, said the command line's way: "shapes" is --shapes. */
+const inFlags = (words: string): string => words.replace(/"(shapes|scenario)"/g, '--$1')
+
+/** An option's row of the help: its words on lines of 100 characters, each line after the first under the first's words. */
+function optionRow(option: string, words: string): string {
+  const lines = ['']
+  for (const word of words.split(' ')) {
+    const line = lines[lines.length - 1]
+    if (line !== '' && 25 + line.length + 1 + word.length > 100) lines.push(word)
+    else lines[lines.length - 1] = line === '' ? word : `${line} ${word}`
+  }
+  return `  ${option.padEnd(23)}${lines.join(`\n${' '.repeat(25)}`)}`
+}
+
+const RUN_HELP = `  --scenario <name>      a scenario (its name or id): with it a picture or a video shows the AI factory's
+                         stage with that scenario's run on it
+  --part <part>          with a scenario: lead (its first piece of work alone) or load (everything it sends)
+  --what-if <name>       with a scenario: one of its what-ifs, by name or id
+  --lens <lens>          with a scenario: what the shapes show and what is lit, with its legend, one of
+${wrapped(FACTORY_LENS_IDS, 25, 100)}
+  --work <which>         with a scenario: the piece of work to follow: ${WORK_WORDS.join(', ')},
+                         or its number
+  --beat <n>             with a scenario: the step to show (1 is the first, and the default)
+  --time <seconds>       with a scenario: the moment to show instead of a step
+  --movie <name>         a movie (its name or id; default: the first): its film, or with --second a picture of it
+  --second <seconds>     with a movie: the second of the film to make ONE picture of (a .png)`
+
+const SHARED_OPTIONS = {
+  scenario: { type: 'string' },
+  part: { type: 'string' },
+  'what-if': { type: 'string' },
+  lens: { type: 'string' },
+  work: { type: 'string' },
+  beat: { type: 'string' },
+  time: { type: 'string' },
+  movie: { type: 'string' },
+  second: { type: 'string' },
+  out: { type: 'string', short: 'o' },
+  view: { type: 'string' },
+  camera: { type: 'string' },
+  width: { type: 'string' },
+  height: { type: 'string' },
+  scale: { type: 'string' },
+  background: { type: 'string' },
+  theme: { type: 'string' },
+  in: { type: 'string' },
+  layer: { type: 'string' },
+  option: { type: 'string', multiple: true },
+} as const
+
+const exportCommand: Command = {
+  name: 'export',
+  group: 'Output',
+  summary: 'export to svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb, json or md',
+  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what diagram|story|results|trace|factory|bottleneck|movie|document] [--scenario <name>] [options]`,
+  help: `Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
+of a piece of work, the factory as text, the bottleneck of its load, or the design document as text.
+
+  json, svg, pptx                  made directly, in Node: no browser needed
+  md                               Markdown, with --what story, results, trace, factory, bottleneck or
+                                   document: written directly, no browser needed
+  pdf, png, jpeg, webp             rendered by the web app in headless Chromium: what the export dialog gives.
+  gif, mp4, webm, glb              Needs the app built ("npm run build") and Chromium
+                                   ("npx playwright install chromium"). A PowerPoint with --include-view
+                                   and the slides of a story are rendered this way too.
+
+  --what diagram                   the diagram (the default): every format but md
+  --what story                     the scenario told step by step: mp4, webm, gif, pptx, pdf, md
+  --what results                   the run of its load: png, mp4, md
+  --what trace                     what happened to one piece of work (--work), or one line for each: md
+  --what factory                   the factory as text: how the drawing is read, and what is left to fix: md
+  --what bottleneck                the one place that limits how much the load gets done, the things to try
+                                   and what was tried, as text for a person: md
+  --what movie                     the film of a movie (--movie), as the Movie view plays it: mp4, webm, gif;
+                                   ONE picture of the film at --second: png
+  --what document                  the design document of the whole drawing, its text alone: every scenario
+                                   (eight at the most), each run as the document runs it; no other
+                                   option goes with it: md
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --format <format>      json, svg, pptx, pdf, png, jpeg, webp, gif, mp4, webm, glb or md
+                         (default: from the extension of --out)
+  --what <what>          diagram (default), story, results, trace, factory, bottleneck, movie or document
+${RUN_HELP}
+  -o, --out <file>       where to write it (default: the diagram's name in the current folder);
+                         - writes it to standard output
+  --view <2d|3d>         pictures and video: the flat view from above, or the 3D view (default 3d)
+  --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
+  --width <px>           pictures and video: size in pixels (pictures default to 3200 x 2000, video
+  --height <px>          to 1920 x 1080)
+  --scale <n>            pictures: a multiple of the 1600 x 1000 stage instead of a size (default 2)
+  --background <colour>  document (default), transparent, or #rrggbb
+  --theme <dark|light>   pictures: the app theme, which shows in label inks on a transparent background
+  --include-inside       pptx, pdf: a section for each diagram inside a shape (the default;
+                         --no-include-inside leaves them out)
+  --include-view         pptx, pdf: open with a picture of the 3D view (pdf: the default; pptx: off, and
+                         turning it on renders the deck in the browser). --no-include-view leaves it out.
+  --per-layer            pptx, pdf: a slide or page per layer (the default; --no-per-layer for one only)
+  --duration <seconds>   video: length of the clip
+  --fps <n>              video: frames per second
+  --in <sub-diagram>     export the diagram inside a shape: its id (g1)
+  --layer <layer>        export one layer alone, by name or id
+  --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
+                         --option pageSize=a4 --option embedFont=false --option viewport.width=1200
+
+${GLOBAL_HELP}
+                         (with --json: { out, format, bytes, mime, renderer })
+
+Examples
+  ${NAME.command} export checkout --format svg --out checkout.svg
+  ${NAME.command} export checkout --out checkout.pptx --no-include-inside
+  ${NAME.command} export checkout --out checkout.png --view 2d --width 1920 --height 1080
+  ${NAME.command} export ./checkout${TECH.drawing.written} --out checkout.gif --duration 4 --width 960 --height 540
+  ${NAME.command} export checkout --format svg --out - > checkout.svg
+  ${NAME.command} export ticket-line --what story --scenario "Ticket to pull request" --format md --out story.md
+  ${NAME.command} export ticket-line --what results --scenario "A busy day" --what-if "A second reviewer" --format md --out -
+  ${NAME.command} export ticket-line --what trace --scenario "A busy day" --work slowest --format md --out trace.md
+  ${NAME.command} export review-bottleneck --what bottleneck --scenario "One pull request in a busy week" --format md --out bottleneck.md
+  ${NAME.command} export ticket-line --what movie --movie "Launch film" --out launch.mp4
+  ${NAME.command} export ticket-line --what document --format md --out design.md`,
+  options: {
+    ...SHARED_OPTIONS,
+    format: { type: 'string', short: 'f' },
+    what: { type: 'string' },
+    'include-inside': { type: 'boolean' },
+    'include-view': { type: 'boolean' },
+    'per-layer': { type: 'boolean' },
+    duration: { type: 'string' },
+    fps: { type: 'string' },
+  },
+  positionals: [1, 1],
+  run: (ctx, args) => {
+    const out = text(args, 'out')
+    const written = text(args, 'format')?.toLowerCase()
+    const format = written === 'jpg' ? 'jpeg' : (written ?? (out === undefined || out === '-' ? undefined : formatFromFile(out)))
+    if (format === undefined) {
+      throw new UsageError(`Say which format: --format ${FORMATS.join('|')}, or give --out a file name with one of those extensions.`, 'export')
+    }
+    if (!isExportFormat(format)) throw new UsageError(`--format must be one of ${FORMATS.join(', ')}; got ${show(format)}.`, 'export')
+    const options = exportOptions(args, 'export')
+    // What is exported, and whether it has that format (the table of the export dialog): a usage error lists the formats there are.
+    const what = oneOf(text(args, 'what'), '--what', WHATS) ?? (typeof options.what === 'string' && WHATS.includes(options.what) ? options.what : 'diagram')
+    if (!EXPORT_WHATS[what].formats.includes(format)) {
+      throw new UsageError(what === 'diagram' && format === 'md' ? `${notExportedAs(what, format)} As in: --what story --format md.` : `--what ${what}: ${notExportedAs(what, format)}`, 'export')
+    }
+    if (what !== 'diagram') options.what = what
+    return exportTo(ctx, args, format, out, options, 'export')
+  },
+}
+
+/** A picture meant for looking at rather than for print: the size of the stage, not twice it. */
+const SCREENSHOT_SIZE = PICTURE_SIZE
+
+const screenshotCommand: Command = {
+  name: 'screenshot',
+  group: 'Output',
+  summary: 'save a picture of the diagram, to look at',
+  usage: `${NAME.command} screenshot <diagram> --out <file.png> [--view 3d|2d] [--camera <name>] [options]`,
+  help: `Saves a picture of the diagram: shorthand for "${NAME.command} export" with a size made for looking at
+(${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height}, the same as the MCP tool's). Take one after every round of changes and look at it.
+
+The whole diagram is shown unless you close in. In a picture of a large diagram the labels are too small to
+read: look at it one layer at a time (--layer), or close in on some shapes (--shapes). In the 3D view shape
+labels are turned to face the camera so that they can be read, whatever the diagram's own setting
+(--labels document keeps that). "${NAME.command} check" says in words what a picture may be too small to show.
+
+With --scenario the picture is of the stage with that scenario's run on it, its caption among it.
+With --movie or --second the picture is ONE FRAME OF A MOVIE'S FILM, as the film's file has it at that
+second ("${NAME.command} factory <diagram> --only movies" says each camera mark's second).
+${CAPTION_LIMIT}
+
+Rendered by the web app in headless Chromium: needs the app built ("npm run build") and Chromium
+("npx playwright install chromium").
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  -o, --out <file>       where to write it: .png (default: the diagram's name), .jpg or .webp
+  --view <3d|2d>         the 3D view (default), or the flat view from above
+  --camera <name>        iso (default), top, front, side, or a saved view's name or id
+  --width <px>           size in pixels (default ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height})
+  --height <px>
+  --scale <n>            a multiple of the ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height} stage instead of a size: 2 for print
+  --background <colour>  document (default), transparent, or #rrggbb
+  --theme <dark|light>   the app theme, which shows in label inks on a transparent background
+  --in <sub-diagram>     picture the diagram inside a shape: its id (g1)
+  --layer <layer>        show this layer alone, filling the picture (a name or id)
+${optionRow('--shapes <a,b,…>', `close in on these shapes (ids or labels, separated by commas). ${inFlags(CLOSE_IN_ON_STEP)}`)}
+${RUN_HELP}
+${optionRow('--labels <how>', `3D, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`)}
+  --option <key=value>   any other export option of docs/api.md, repeatable
+
+${GLOBAL_HELP}
+
+Examples
+  ${NAME.command} screenshot checkout --out checkout.png
+  ${NAME.command} screenshot checkout --out flat.png --view 2d
+  ${NAME.command} screenshot checkout --out services.png --view 2d --layer Services
+  ${NAME.command} screenshot checkout --out close.png --view 2d --shapes "Orders,Orders DB"
+  ${NAME.command} screenshot ./checkout${TECH.drawing.written} --out front.png --camera front
+  ${NAME.command} screenshot ticket-line --out step3.png --scenario "Ticket to pull request" --beat 3
+  ${NAME.command} screenshot ticket-line --out busy.png --scenario "A busy day" --time 7200 --lens waiting --work slowest
+  ${NAME.command} screenshot ticket-line --out film-12s.png --movie "Launch film" --second 12`,
+  options: { ...SHARED_OPTIONS, shapes: { type: 'string' }, labels: { type: 'string' } },
+  positionals: [1, 1],
+  run: (ctx, args) => {
+    const out = text(args, 'out')
+    const format = out === undefined || out === '-' ? 'png' : formatFromFile(out)
+    if (format !== 'png' && format !== 'jpeg' && format !== 'webp') {
+      throw new UsageError(`A screenshot is a .png, .jpg or .webp file; got ${pathInMarks(String(out))}. For other formats use "${commandName()} export".`, 'screenshot')
+    }
+    const options = exportOptions(args, 'screenshot')
+    // One frame of a movie's film: the film is the movie's own, so nothing of the diagram's picture goes with it.
+    if (options.movie !== undefined || options.second !== undefined) {
+      if (format !== 'png') throw new UsageError(`A picture of a movie's film is a .png file; got ${pathInMarks(String(out))}.`, 'screenshot')
+      return exportTo(ctx, args, format, out, { ...options, what: 'movie' }, 'screenshot')
+    }
+    const shapes = text(args, 'shapes')
+    if (shapes !== undefined) options.shapes = shapes.split(',').map((name) => name.trim()).filter(Boolean)
+    // A picture to read: in 3D the labels face the camera unless asked otherwise.
+    const labels = oneOf(text(args, 'labels'), '--labels', LABELS_ASKED) ?? 'billboard'
+    if (options.mode !== '2d' && options.labelMode === undefined) options.labelMode = labels
+    // A size of its own, unless the caller chose one (or a scale, which is a size).
+    const sized = options.width === undefined && options.height === undefined && options.scale === undefined ? { ...SCREENSHOT_SIZE, ...options } : options
+    return exportTo(ctx, args, format, out, sized, 'screenshot')
+  },
+}
+
+export const outputCommands: Command[] = [exportCommand, screenshotCommand]

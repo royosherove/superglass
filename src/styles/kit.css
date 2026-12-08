@@ -1,0 +1,2457 @@
+/*
+ * UI kit styles: "blueprint studio". Class prefix `k-`. Reference: docs/ui-kit.md.
+ *
+ * Quiet, dense, flat: 28px controls, 12–13px text, hairlines, small radii. Wells (inputs) are sunk into
+ * `--bg-inset`, keys (buttons) sit on `--bg-raised`; only floating things carry `--shadow-pop`.
+ * Colour, type and spacing come from tokens.css only.
+ */
+
+/* ------------------------------------------------------------------ shared */
+
+:root,
+[data-theme='dark'] {
+  /* Ink for marks drawn on an arbitrary colour (the tick on a swatch, the A on an "Auto" chip). */
+  --k-on-light: var(--accent-ink);
+  --k-on-dark: var(--text);
+}
+
+[data-theme='light'] {
+  --k-on-light: var(--text);
+  --k-on-dark: var(--accent-ink);
+}
+
+:root {
+  /* The surface a control sits on; rings that need a gap (selected swatch) are cut out in this colour. */
+  --k-surface: var(--bg-panel);
+  /* Hairline around a colour sample, so white and near-background colours still have an edge. */
+  --k-edge: color-mix(in srgb, var(--text) 24%, transparent);
+  --k-ease: var(--dur-fast) var(--ease);
+}
+
+/* Floating surfaces are raised: focus rings and cut-outs inside them use that colour for their gap. */
+.k-menu,
+.k-popover {
+  --k-surface: var(--bg-raised);
+  --focus-ring: 0 0 0 2px var(--bg-raised), 0 0 0 4px var(--accent);
+}
+
+@keyframes k-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes k-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes k-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes k-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+/* How controls take up space in a row. These are zero-specificity (:where), so a class passed in through
+   `className` always wins, wherever its stylesheet is loaded: `.my-field { flex: none; width: 72px }`. */
+:where(.k-btn) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+:where(.k-seg, .k-colorfield) {
+  flex: none;
+}
+
+:where(.k-colorfield) {
+  width: var(--control-h);
+}
+
+:where(.k-colorfield--sm) {
+  width: var(--control-h-sm);
+}
+
+:where(.k-input, .k-select, .k-seg--fill, .k-colorfield--value) {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+:where(.k-slider, .k-progress) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:where(.k-textarea) {
+  width: 100%;
+}
+
+/* Labels that may be cut off with an ellipsis. Their parents set `line-height: 1` to centre single lines;
+   the label itself needs room for descenders, which `overflow: hidden` would otherwise clip. */
+.k-btn__label,
+.k-menu__note,
+.k-select__value,
+.k-colorfield__text,
+.k-section__name {
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------- icons */
+
+.k-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.k-icon > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.75;
+}
+
+/* ---------------------------------------------------------------- key caps */
+
+.k-kbd {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  font: inherit;
+}
+
+.k-kbd__key {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  column-gap: 3px;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border: 1px solid var(--k-kbd-line, var(--line-strong));
+  border-radius: 3px;
+  color: var(--k-kbd-ink, var(--text-muted));
+  font-family: var(--font-label);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/*
+ * An arrow key's cap shows a drawn arrow (ui/kit/Kbd.tsx), as tall as the cap's letters and more, in the cap's
+ * own ink: a font's arrow is as low as its hyphen. A cap that lists several ("← → ↑ ↓" on the shortcut sheet)
+ * lays them side by side: the cap's grid flows in columns. The key's character stays in the cap for whoever
+ * reads the text; it takes no room and shows nothing.
+ */
+.k-kbd__arrow {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.k-kbd__char {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------- buttons */
+
+.k-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color var(--k-ease),
+    border-color var(--k-ease),
+    color var(--k-ease);
+}
+
+.k-btn > .k-icon:first-child {
+  margin-left: -2px;
+}
+
+.k-btn__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.k-btn__kbd {
+  margin: 0 -3px 0 2px;
+}
+
+.k-btn:enabled:hover {
+  background: var(--bg-hover);
+}
+
+.k-btn:enabled:active {
+  background: var(--bg-active);
+}
+
+.k-btn--sm {
+  height: var(--control-h-sm);
+  padding: 0 8px;
+  font-size: var(--text-sm);
+}
+
+.k-btn--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  --k-kbd-ink: var(--accent-ink);
+  --k-kbd-line: color-mix(in srgb, var(--accent-ink) 38%, transparent);
+}
+
+.k-btn--primary:enabled:hover,
+.k-btn--primary:enabled:active {
+  background: var(--accent-hover);
+}
+
+.k-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.k-btn--danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line-strong));
+  background: transparent;
+  color: var(--danger);
+}
+
+.k-btn--danger:enabled:hover,
+.k-btn--danger:enabled:active {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.k-btn:disabled,
+.k-iconbtn:disabled,
+.k-menubtn:disabled,
+.k-select:disabled,
+.k-seg__opt:disabled,
+.k-swatch:disabled,
+.k-colorfield:disabled {
+  opacity: 0.45;
+}
+
+/* Icon-only button. Also the look of an icon menu trigger and of the system colour picker button. */
+.k-iconbtn {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: default;
+  transition:
+    background-color var(--k-ease),
+    color var(--k-ease);
+}
+
+.k-iconbtn:enabled:hover,
+label.k-iconbtn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.k-iconbtn:enabled:active,
+.k-iconbtn.is-open {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.k-iconbtn.is-active,
+.k-iconbtn.is-active:enabled:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.k-iconbtn--sm {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+}
+
+.k-iconbtn--lg {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+
+.k-iconbtn--lg > .k-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ----------------------------------------------------------------- tooltip */
+
+.k-tooltip {
+  position: fixed;
+  z-index: calc(var(--z-toast) + 10);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--bg-panel);
+  /*
+   * Its ground is the theme's ink, which is lost on a canvas of the same lightness: a line in its own ink sets it
+   * off. An outline and not a shadow: with a shadow round its rounded box the browser smooths the words inside in
+   * grey where it smoothed them by subpixels (measured in Chromium on Linux).
+   */
+  outline: 1px solid var(--bg-panel);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  pointer-events: none;
+  animation: k-fade var(--dur-fast) var(--ease);
+  --k-kbd-ink: var(--bg-panel);
+  --k-kbd-line: color-mix(in srgb, var(--bg-panel) 42%, transparent);
+}
+
+.k-tooltip > .k-kbd {
+  margin-right: -3px;
+}
+
+/* ------------------------------------------------------------------- menus */
+
+.k-menubar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* Text trigger of a MenuButton. */
+.k-menubtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--k-ease);
+}
+
+.k-menubtn--sm {
+  height: var(--control-h-sm);
+  padding: 0 6px;
+  font-size: var(--text-sm);
+}
+
+/* The chord that opens the menu, after the words: as far from the words and from the trigger's edge as on a
+   button (8px, and 6px on a small one). A button gets there with 3px of overhang into its wider padding and its
+   border; the trigger has neither to spare, so its caps keep to the padding. */
+.k-menubtn__kbd {
+  display: inline-flex;
+  flex: none;
+  margin: 0 0 0 8px;
+}
+
+.k-menubtn:enabled:hover {
+  background: var(--bg-hover);
+}
+
+.k-menubtn.is-open,
+.k-menubtn.is-open:enabled:hover {
+  background: var(--bg-active);
+}
+
+/* The menu surface; a Select's list reuses it. */
+.k-menu {
+  position: fixed;
+  z-index: var(--z-popover);
+  box-sizing: border-box;
+  min-width: 176px;
+  /* Wide enough for the longest name a row has on one line ("Remove this step’s caption and tell it with the
+     step before", with its key); a name that is longer still wraps onto a second line (`.k-menu__label` below). */
+  max-width: min(460px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  padding: 4px;
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  outline: none;
+  transform-origin: top left;
+  animation: k-pop var(--dur) var(--ease);
+}
+
+.k-menu:focus-visible {
+  box-shadow: var(--shadow-pop);
+}
+
+.k-menu[data-side='top'] {
+  transform-origin: bottom left;
+}
+
+.k-menu[data-side='left'] {
+  transform-origin: top right;
+}
+
+.k-menu[data-instant] {
+  animation: none;
+}
+
+/* A long list that ends in a few actions (`pin` on a separator): the list scrolls, the actions stay in view.
+   The scrolling part reaches the menu's edges, so its scrollbar stands where the menu's own would. */
+.k-menu--pinned {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.k-menu__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+}
+
+.k-menu__pinned {
+  flex: none;
+}
+
+.k-menu__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* One line is 26 px; a row whose name takes a second line grows by that line. */
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.k-menu__item[data-active] {
+  background: var(--bg-hover);
+}
+
+/* The keyboard's position gets the marker; a hovered row is only tinted. */
+.k-menu[data-keyboard] .k-menu__item[data-active]::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.k-menu__item[aria-disabled='true'] {
+  color: var(--text-faint);
+}
+
+.k-menu__item--danger:not([aria-disabled='true']) {
+  color: var(--danger);
+}
+
+.k-menu__item--danger[data-active] {
+  background: var(--danger-soft);
+}
+
+.k-menu__lead {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.k-menu__item[aria-checked='true'] .k-menu__lead,
+.k-menu__item[aria-selected='true'] .k-menu__lead {
+  color: var(--accent);
+}
+
+.k-menu__item--danger .k-menu__lead {
+  color: inherit;
+}
+
+/* A ROW'S NAME IS NEVER CUT. It stands on one line as far as the menu may grow (`max-width` above); a name that
+   is longer still wraps onto a second line, as a row's second line does (`.k-menu__desc`), and only what is
+   longer than two lines is cut. The names are the commands' titles, which a person must be able to read whole. */
+.k-menu__label {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  /* The row sets `line-height: 1` to centre one line; the name needs room for its descenders and its second line. */
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Air above and below a plain row's name of two lines, so that two such rows do not read as four lines; a row of
+   one line stays 26 px. A margin and no padding: the cut after the second line is made at the padding's edge. A
+   row with a second line or a note keeps the air of its own padding. */
+.k-menu__item > .k-menu__label {
+  margin: 2px 0;
+}
+
+/* A row with a second line: an option and a word about it ("Claude Code" / "Installed"). */
+.k-menu__item--two {
+  height: auto;
+  min-height: 40px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.k-menu__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.k-menu__text > .k-menu__label {
+  flex: none;
+}
+
+/* One line as a rule. A long one ("Not signed in yet: run … in a terminal, then try again.") wraps onto a second
+   line once the list is as wide as it may get, and only what is longer still is cut, with an ellipsis. */
+.k-menu__desc {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.k-menu__item[aria-disabled='true'] .k-menu__desc {
+  color: var(--text-faint);
+}
+
+/* A row with a note: a short fact about it in quiet ink ("told in 12 steps"). The note stands at the end of the
+   label's line while the two fit there (the menu grows as wide as it may for that), and on a line of its own
+   under the label when they do not, so neither cuts the other. A row of one line is as tall as any other. */
+.k-menu__item--note {
+  height: auto;
+  min-height: 26px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.k-menu__head {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 16px;
+  min-width: 0;
+}
+
+.k-menu__text > .k-menu__head {
+  flex: none;
+}
+
+.k-menu__head > .k-menu__label {
+  flex: 0 1 auto;
+}
+
+.k-menu__note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+}
+
+.k-menu__item[aria-disabled='true'] .k-menu__note {
+  color: var(--text-faint);
+}
+
+.k-menu__kbd {
+  margin-left: 20px;
+}
+
+.k-menu__item[aria-disabled='true'] .k-menu__kbd {
+  --k-kbd-ink: var(--text-faint);
+}
+
+.k-menu__chevron {
+  margin: 0 -4px 0 20px;
+  color: var(--text-faint);
+}
+
+/* Faint ink does not carry on a highlighted row: step it up there. */
+.k-menu__item[data-active] .k-menu__chevron {
+  color: var(--text-muted);
+}
+
+.k-menu__sep {
+  height: 1px;
+  margin: 4px -4px;
+  background: var(--line);
+}
+
+.k-menu__heading {
+  padding: 6px 8px 3px;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.k-listbox {
+  max-height: min(296px, calc(100vh - 16px));
+}
+
+.k-listbox .k-menu__item > .k-icon {
+  color: var(--text-muted);
+}
+
+/* ----------------------------------------------------------------- popover */
+
+.k-popover {
+  position: fixed;
+  z-index: var(--z-popover);
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: var(--sp-3);
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  outline: none;
+  transform-origin: top left;
+  animation: k-pop var(--dur) var(--ease);
+}
+
+.k-popover:focus-visible {
+  box-shadow: var(--shadow-pop);
+}
+
+.k-popover[data-side='top'] {
+  transform-origin: bottom left;
+}
+
+.k-popover[data-side='left'] {
+  transform-origin: center right;
+}
+
+.k-popover[data-side='right'] {
+  transform-origin: center left;
+}
+
+/* A flyout beside a rail button: a popover whose top lines up with the button. */
+.k-flyout {
+  padding: var(--sp-2);
+}
+
+.k-flyout[data-side='right'] {
+  transform-origin: top left;
+}
+
+.k-flyout[data-side='left'] {
+  transform-origin: top right;
+}
+
+/* Inside a raised surface, wells and keys step one shade the other way so they still read. */
+.k-popover .k-btn--default {
+  background: var(--bg-hover);
+}
+
+.k-popover .k-btn--default:enabled:hover {
+  background: var(--bg-active);
+}
+
+/* Layers opened from inside a dialog stack above its scrim. */
+[data-over-dialog] {
+  z-index: calc(var(--z-dialog) + 1);
+}
+
+/* ------------------------------------------------------------------ dialog */
+
+.k-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: grid;
+  /* One row that is exactly as tall as the window allows. An `auto` row would grow with the dialog, and the
+     dialog's `max-height: 100%` would then limit nothing: a tall dialog ran off the bottom of the window. */
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: var(--sp-5);
+  background: var(--scrim);
+  animation: k-fade var(--dur) var(--ease);
+}
+
+.k-dialog {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(100%, var(--k-dialog-w, 440px));
+  max-height: 100%;
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  outline: none;
+  animation: k-pop var(--dur) var(--ease);
+}
+
+.k-dialog:focus-visible {
+  box-shadow: var(--shadow-pop);
+}
+
+.k-dialog__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) var(--sp-2) var(--sp-4);
+}
+
+.k-dialog__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-dialog__desc {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--sp-4) var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.k-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  overflow: auto;
+}
+
+/* A dialog that is only a question (title, description, buttons) has no body to pad. */
+.k-dialog__body:empty {
+  display: none;
+}
+
+.k-dialog__desc:has(+ .k-dialog__body:empty) {
+  padding-bottom: var(--sp-4);
+}
+
+.k-dialog__foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--line);
+}
+
+/* ------------------------------------------------------------------ window */
+
+/* A window that floats over the stage (FloatWindow): a head with its name, what the head holds and the x at its
+   right; under it the body. As wide as its user's class says, as tall as what it holds. */
+.k-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+
+.k-window__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-1) 0 var(--sp-2);
+}
+
+.k-window__title {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.k-window__held {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The x is the head's last thing, at its right whatever the head holds. */
+.k-window__head > .k-iconbtn {
+  flex: none;
+  margin-left: auto;
+}
+
+/* The body scrolls past the most its user hands it (`bodyMost`); the head and the x never scroll away. */
+.k-window__body {
+  min-height: 0;
+  padding: var(--sp-1) var(--sp-2);
+  overflow-y: auto;
+}
+
+/* A WINDOW THAT IS MOVED BY ITS HEAD (FloatWindow handed `onPlace`). The head is the handle: `touch-action: none`
+   makes a finger's drag the window's, as a mouse's is, and a drag selects none of the head's words. */
+.k-window__head[data-moves] {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.k-window[data-moving] > .k-window__head {
+  cursor: grabbing;
+}
+
+/* The grip: the sign that the head is a handle, and the control the keyboard moves the window from. It lies on
+   the head's top edge and takes nothing of the head's line. A pointer's press never gives it the keyboard (the
+   head keeps the keyboard where it was), so it shows its ring whenever it has it. */
+.k-window__grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 56px;
+  height: 10px;
+  margin: 0 0 0 -28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: inherit;
+  touch-action: none;
+}
+
+.k-window__grip::before {
+  display: block;
+  width: 36px;
+  height: 3px;
+  margin: 3px auto 0;
+  border-radius: 2px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.k-window__head[data-moves]:hover > .k-window__grip::before,
+.k-window__grip:focus::before {
+  background: var(--accent);
+}
+
+.k-window__grip:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The keys of a move, said beside the window while its grip has the keyboard: under it, or over it where the
+   frame leaves no line under it (`data-keys-side`, told as the window is placed). It takes no room of the window. */
+.k-window__keys {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: center;
+  pointer-events: none;
+}
+
+.k-window[data-keys-side='above'] > .k-window__keys {
+  top: auto;
+  bottom: calc(100% + var(--sp-1));
+}
+
+/* ------------------------------------------------------------- text inputs */
+
+/* The well shared by TextField and NumberField: a bordered box around a bare <input>. */
+.k-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--text-md);
+  cursor: text;
+  transition:
+    border-color var(--k-ease),
+    box-shadow var(--k-ease);
+}
+
+.k-input--sm {
+  height: var(--control-h-sm);
+  padding: 0 6px;
+  font-size: var(--text-sm);
+}
+
+.k-input > input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: inherit;
+  line-height: 1;
+}
+
+.k-input > input:focus-visible {
+  box-shadow: none;
+}
+
+.k-input > input::placeholder,
+.k-textarea::placeholder {
+  color: var(--text-faint);
+  opacity: 1;
+}
+
+.k-input > .k-icon {
+  color: var(--text-faint);
+}
+
+.k-input:hover,
+.k-textarea:hover {
+  border-color: var(--text-faint);
+}
+
+/* Text fields show focus as a doubled accent border: precise, and no wider than the field. */
+.k-input:focus-within,
+.k-textarea:focus-visible,
+.k-select:focus-visible,
+.k-colorfield--value:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.k-input.is-invalid,
+.k-textarea.is-invalid {
+  border-color: var(--danger);
+}
+
+.k-input.is-invalid:focus-within,
+.k-textarea.is-invalid:focus-visible {
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.k-input.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.k-textarea {
+  display: block;
+  box-sizing: border-box;
+  min-height: var(--control-h);
+  padding: 5px 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  outline: none;
+  resize: vertical;
+  transition:
+    border-color var(--k-ease),
+    box-shadow var(--k-ease);
+}
+
+.k-textarea:disabled {
+  opacity: 0.45;
+}
+
+/* A message box that grows with its text (`maxRows`): the kit sets its height, so there is no grip to drag. */
+.k-textarea--grow {
+  resize: none;
+}
+
+/* Number field */
+.k-num > input {
+  font-variant-numeric: tabular-nums;
+}
+
+.k-num__label {
+  flex: none;
+  min-width: 9px;
+  margin-left: -1px;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--control-h);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.k-num:not(.is-disabled) .k-num__label:hover {
+  color: var(--accent);
+}
+
+.k-num.is-disabled .k-num__label {
+  cursor: default;
+}
+
+.k-num__suffix {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* ------------------------------------------------------------------ select */
+
+.k-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0 5px 0 8px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1;
+  text-align: left;
+  cursor: default;
+  transition:
+    border-color var(--k-ease),
+    box-shadow var(--k-ease);
+}
+
+.k-select--sm {
+  height: var(--control-h-sm);
+  padding: 0 3px 0 6px;
+  font-size: var(--text-sm);
+}
+
+.k-select:enabled:hover {
+  border-color: var(--text-faint);
+}
+
+.k-select.is-open {
+  border-color: var(--accent);
+}
+
+.k-select > .k-icon:first-child {
+  margin-left: -2px;
+  color: var(--text-muted);
+}
+
+.k-select__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-select__value.is-placeholder {
+  color: var(--text-faint);
+}
+
+.k-select__caret {
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+}
+
+/* --------------------------------------------------------------- segmented */
+
+.k-seg {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--control-h);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+}
+
+.k-seg--sm {
+  height: var(--control-h-sm);
+}
+
+.k-seg--fill {
+  display: flex;
+}
+
+.k-seg__opt {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color var(--k-ease),
+    color var(--k-ease);
+}
+
+.k-seg__opt:first-child {
+  border-left: 0;
+  border-radius: 3px 0 0 3px;
+}
+
+.k-seg__opt:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.k-seg__opt--icon {
+  padding: 0 5px;
+}
+
+.k-seg--fill > .k-seg__opt {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.k-seg__opt:enabled:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.k-seg__opt[aria-checked='true'],
+.k-seg__opt[aria-checked='true']:enabled:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.k-seg__opt:focus-visible {
+  position: relative;
+  z-index: 1;
+  border-radius: 3px;
+}
+
+/* ------------------------------------------------------------------ slider */
+
+.k-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.k-slider--labelled {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label value' 'track track';
+  gap: 0 var(--sp-2);
+}
+
+.k-slider__label {
+  grid-area: label;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.k-slider--labelled .k-slider__value {
+  grid-area: value;
+}
+
+.k-slider--labelled .k-slider__track {
+  grid-area: track;
+  height: 20px;
+}
+
+.k-slider__track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: var(--control-h);
+  outline: none;
+  cursor: default;
+  touch-action: none;
+}
+
+.k-slider__track:focus-visible {
+  box-shadow: none;
+}
+
+.k-slider__rail {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 1px;
+  background: var(--line-strong);
+}
+
+.k-slider__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--k-ratio) * (100% - 8px) + 4px);
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+/* A marker, not a knob: a slim bar that reads like the index line of an instrument. 8px wide (see Slider.tsx). */
+.k-slider__thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--k-ratio) * (100% - 8px));
+  width: 8px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--k-surface);
+  transition: background-color var(--k-ease);
+}
+
+.k-slider__track:hover .k-slider__thumb,
+.k-slider__track:active .k-slider__thumb {
+  background: var(--accent);
+}
+
+.k-slider__track:focus-visible .k-slider__thumb {
+  box-shadow: var(--focus-ring);
+}
+
+.k-slider__value {
+  flex: none;
+  min-width: 34px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.k-slider.is-disabled {
+  opacity: 0.45;
+}
+
+.k-slider.is-disabled .k-slider__thumb {
+  background: var(--text-muted);
+}
+
+/* ------------------------------------------------------- switch + checkbox */
+
+.k-switch,
+.k-check {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  font-size: var(--text-md);
+  line-height: 1.3;
+  cursor: default;
+}
+
+.k-switch.is-disabled,
+.k-check.is-disabled {
+  opacity: 0.45;
+}
+
+/* The real checkbox sits invisibly over its drawing, so clicks, focus and screen readers get the native control. */
+.k-switch__input,
+.k-check__input {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.k-switch__input {
+  width: 28px;
+  height: 16px;
+  margin-top: -8px;
+}
+
+.k-check__input {
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+}
+
+/* A slide switch, squared off like the rest of the kit. */
+.k-switch__track {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 16px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  transition:
+    background-color var(--k-ease),
+    border-color var(--k-ease);
+}
+
+.k-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  transition:
+    transform var(--k-ease),
+    background-color var(--k-ease);
+}
+
+.k-switch:not(.is-disabled):hover .k-switch__track {
+  border-color: var(--text-faint);
+}
+
+.k-switch__input:checked + .k-switch__track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.k-switch__input:checked + .k-switch__track > .k-switch__thumb {
+  background: var(--accent-ink);
+  transform: translateX(12px);
+}
+
+.k-switch__input:focus-visible + .k-switch__track,
+.k-check__input:focus-visible + .k-check__box {
+  box-shadow: var(--focus-ring);
+}
+
+.k-check__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-control);
+  border-radius: 3px;
+  background: var(--bg-inset);
+  color: transparent;
+  transition:
+    background-color var(--k-ease),
+    border-color var(--k-ease);
+}
+
+.k-check__box > svg {
+  width: 10px;
+  height: 10px;
+}
+
+.k-check:not(.is-disabled):hover .k-check__box {
+  border-color: var(--text-faint);
+}
+
+.k-check__input:checked + .k-check__box,
+.k-check__input:indeterminate + .k-check__box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ------------------------------------------------------------------ colour */
+
+.k-swatch,
+.k-chip {
+  --k-swatch: transparent;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--k-swatch);
+  box-shadow: inset 0 0 0 1px var(--k-edge);
+  color: var(--k-on-dark);
+}
+
+.k-swatch--light,
+.k-chip--light {
+  color: var(--k-on-light);
+}
+
+.k-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  cursor: default;
+}
+
+.k-swatch--sm {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.k-swatch > .k-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.k-swatch > .k-icon > svg {
+  stroke-width: 3;
+}
+
+.k-swatch--sm > .k-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.k-swatch:enabled:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--k-edge),
+    0 0 0 2px var(--k-surface),
+    0 0 0 3px var(--text-faint);
+}
+
+.k-swatch.is-selected,
+.k-swatch.is-selected:enabled:hover {
+  box-shadow:
+    inset 0 0 0 1px var(--k-edge),
+    0 0 0 2px var(--k-surface),
+    0 0 0 3px var(--text);
+}
+
+.k-swatch:focus-visible,
+.k-swatch.is-selected:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px var(--k-edge),
+    var(--focus-ring);
+}
+
+.k-chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.k-chip--none {
+  background: var(--bg-inset);
+  color: var(--text-muted);
+}
+
+/* ColorField trigger: a bare chip in a button-sized hit area, or a full-width well with the hex code. */
+.k-colorfield {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: default;
+  transition:
+    background-color var(--k-ease),
+    border-color var(--k-ease),
+    box-shadow var(--k-ease);
+}
+
+.k-colorfield--sm {
+  height: var(--control-h-sm);
+}
+
+.k-colorfield:enabled:hover {
+  background: var(--bg-hover);
+}
+
+.k-colorfield[aria-expanded='true'] {
+  background: var(--bg-active);
+}
+
+.k-colorfield--value {
+  justify-content: flex-start;
+  padding: 0 8px 0 5px;
+  border: 1px solid var(--line-control);
+  background: var(--bg-inset);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.k-colorfield--value:enabled:hover {
+  border-color: var(--text-faint);
+  background: var(--bg-inset);
+}
+
+.k-colorfield--value[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--bg-inset);
+}
+
+.k-colorfield__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The palette popover. 7 swatches per row (COLUMNS in ColorField.tsx). */
+.k-colorpop {
+  --k-swatch-cols: 7;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 10px;
+}
+
+.k-colorpop__palette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.k-colorpop__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--k-swatch-cols), 20px);
+  gap: 6px;
+}
+
+.k-colorpop__auto {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 26px;
+  margin: -2px -4px 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1;
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--k-ease);
+}
+
+.k-colorpop__auto:hover {
+  background: var(--bg-hover);
+}
+
+.k-colorpop__auto[aria-checked='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.k-colorpop__custom {
+  display: flex;
+  gap: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+
+/* The palette's keys, said under it. It takes the palette's width and never widens it. */
+.k-colorpop__keys {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.k-colorpop__hex > input {
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+
+.k-colorpop__hex > input::placeholder {
+  text-transform: none;
+}
+
+.k-colorpop__system > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: default;
+}
+
+.k-colorpop__system:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.k-section {
+  border-top: 1px solid var(--line);
+}
+
+.k-section:first-child {
+  border-top: 0;
+}
+
+.k-section__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 36px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+}
+
+.k-section__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* A collapsible section's whole header row is the toggle. The title stays on the panel's left edge, in line
+   with the field labels; the chevron sits at the right, where header actions live. */
+.k-section__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: calc(100% + 12px);
+  height: var(--control-h);
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background-color var(--k-ease);
+}
+
+.k-section__toggle:hover {
+  background: var(--bg-hover);
+}
+
+/* The toggle runs to within 2px of the panel's edge, where the usual outer ring (4px) is cut off by the panel's
+   scroller: draw the ring inside the button instead. */
+.k-section__toggle:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.k-section__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.k-section__chevron {
+  color: var(--text-faint);
+  transition: transform var(--k-ease);
+}
+
+.k-section__toggle:hover > .k-section__chevron {
+  color: var(--text-muted);
+}
+
+.k-section__toggle[aria-expanded='false'] > .k-section__chevron {
+  transform: rotate(-90deg);
+}
+
+.k-section__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.k-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+
+.k-section__body[hidden] {
+  display: none;
+}
+
+.k-field {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--sp-2);
+  min-height: var(--control-h);
+}
+
+.k-field__label {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+}
+
+.k-field__control {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: var(--control-h);
+}
+
+.k-field__hint {
+  grid-column: 2;
+  margin: 2px 0 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.k-field--stack {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--sp-1);
+}
+
+.k-field--stack > .k-field__hint {
+  grid-column: 1;
+  margin-top: 0;
+}
+
+.k-row {
+  display: flex;
+  gap: var(--k-gap, var(--sp-2));
+  min-width: 0;
+}
+
+.k-row--wrap {
+  flex-wrap: wrap;
+}
+
+.k-divider {
+  flex: none;
+  align-self: stretch;
+  height: 1px;
+  background: var(--line);
+}
+
+.k-divider--vertical {
+  width: 1px;
+  height: auto;
+  min-height: 16px;
+}
+
+/* An outline where something will be: dashed like a construction line. */
+.k-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.k-empty__icon {
+  width: 20px;
+  height: 20px;
+  margin-bottom: 2px;
+  color: var(--text-faint);
+}
+
+.k-empty__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.k-empty__hint {
+  max-width: 36ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.k-empty__action {
+  margin-top: var(--sp-2);
+}
+
+.k-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.k-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.k-progress__value {
+  color: var(--text);
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.k-progress__track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bg-inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.k-progress__fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width var(--dur) var(--ease);
+}
+
+.k-progress.is-indeterminate .k-progress__fill {
+  width: 26%;
+  animation: k-progress-slide 1.2s var(--ease) infinite;
+}
+
+.k-spinner {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: k-spin 0.7s linear infinite;
+}
+
+.k-spinner--sm {
+  width: 12px;
+  height: 12px;
+}
+
+/* A quiet line that says what is going on (StatusLine). */
+.k-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+/* The spinner or icon sits on the first line of the text, however many lines there are. */
+.k-status__mark {
+  flex: none;
+  margin-top: 2px;
+}
+
+.k-status__mark.k-icon {
+  width: 13px;
+  height: 13px;
+  margin-top: 1.5px;
+}
+
+.k-status__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.k-status__action {
+  display: inline-flex;
+  flex: none;
+  margin: -3px 0;
+}
+
+.k-status--ok .k-status__mark {
+  color: var(--ok);
+}
+
+.k-status--danger {
+  color: var(--danger);
+}
+
+/* -------------------------------------------------------------------- tabs */
+
+/* A strip across the top of a panel. As tall as a section header, so a panel reads the same with or without it. */
+.k-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.k-tabs--sm {
+  height: 30px;
+}
+
+.k-tabs__tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition: color var(--k-ease);
+}
+
+.k-tabs--sm > .k-tabs__tab {
+  font-size: var(--text-sm);
+}
+
+.k-tabs__tab:enabled:hover,
+.k-tabs__tab[aria-selected='true'] {
+  color: var(--text);
+}
+
+.k-tabs__tab:disabled {
+  color: var(--text-faint);
+}
+
+/* The showing tab is underlined in the accent, on the strip's own hairline. */
+.k-tabs__tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: var(--sp-2);
+  bottom: 0;
+  left: var(--sp-2);
+  height: 2px;
+  border-radius: 1px 1px 0 0;
+  background: var(--accent);
+}
+
+/* The strip sits against the edges of its panel, which clip an outer ring: draw it inside the tab. */
+.k-tabs__tab:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.k-tabpanel[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------ message list */
+
+/* Fills the space its parent gives it (a flex column, or a class of yours with a height) and scrolls inside. */
+.k-msglist {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.k-msglist__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.k-msglist__scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.k-msglist__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+/* Floats over the end of the list while the person is reading further up. */
+.k-msglist__jump {
+  position: absolute;
+  bottom: var(--sp-2);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-h-sm);
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transform: translateX(-50%);
+  transition: background-color var(--k-ease);
+}
+
+.k-msglist__jump:hover {
+  background: var(--bg-hover);
+}
+
+.k-msglist__jump:focus-visible {
+  box-shadow: var(--shadow-pop), var(--focus-ring);
+}
+
+.k-msglist__jump > .k-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* -------------------------------------------------------------- tile grid */
+
+.k-tiles {
+  display: grid;
+  gap: 2px;
+}
+
+/* Rows and cells exist for screen readers; the tiles themselves are the grid's items. */
+.k-tiles__row,
+.k-tiles__cell {
+  display: contents;
+}
+
+.k-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  text-align: center;
+  cursor: default;
+  transition:
+    background-color var(--k-ease),
+    color var(--k-ease);
+}
+
+.k-tile:enabled:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.k-tile.is-current,
+.k-tile.is-current:enabled:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.k-tile:disabled {
+  opacity: 0.45;
+}
+
+.k-tile:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* The picture is fitted into its box, never stretched. */
+.k-tile__picture {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.k-tiles--sm .k-tile__picture {
+  width: 32px;
+  height: 32px;
+}
+
+.k-tile__picture > svg,
+.k-tile__picture > img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Two lines at most; a longer name ends in an ellipsis and is read in full by the tooltip of its tile. */
+.k-tile__label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  /* A word wider than its tile breaks with a hyphen where the language allows one, not just anywhere. */
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* ----------------------------------------------------------------- toolbar */
+
+.k-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+
+.k-toolbar--vertical {
+  flex-direction: column;
+}
+
+.k-toolbar--flat {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.k-toolbar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.k-toolbar--vertical > .k-toolbar__group {
+  flex-direction: column;
+}
+
+.k-toolbar__group + .k-toolbar__group {
+  margin-left: 3px;
+  padding-left: 5px;
+  border-left: 1px solid var(--line);
+}
+
+.k-toolbar--vertical > .k-toolbar__group + .k-toolbar__group {
+  margin: 3px 0 0;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--line);
+  border-left: 0;
+}
+
+/* ----------------------------------------------------------- touch screens */
+
+/* A finger needs more room than a mouse pointer: on a touch screen the controls grow from 28 / 24px to 36 / 32px.
+   Everything sized from the two tokens follows; rows that hard-code a height do not, and should use the tokens. */
+@media (pointer: coarse) {
+  :root:root {
+    --control-h: 36px;
+    --control-h-sm: 32px;
+  }
+
+  /* The two controls with a size of their own. A labelled slider's track is its whole target. */
+  .k-slider--labelled .k-slider__track {
+    height: var(--control-h-sm);
+  }
+
+  /* A colour chip grows a little and stays a chip, so a row of them still fits; the finger's target reaches 4px
+     further on every side, into the gap between chips (32px for a chip, 28px for a small one). */
+  .k-swatch {
+    position: relative;
+    width: 24px;
+    height: 24px;
+  }
+
+  .k-swatch--sm {
+    width: 20px;
+    height: 20px;
+  }
+
+  .k-swatch::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+
+  .k-colorpop__grid {
+    grid-template-columns: repeat(var(--k-swatch-cols), 24px);
+  }
+}
+
+/* ---------------------------------------------------------- forced colours */
+
+/* Windows High Contrast and other forced-colour themes throw away background colours and box-shadows, which is
+   how the kit draws focus, the highlighted row, "on" and "chosen". Say the same things with outlines, borders
+   and the system colours instead. */
+@media (forced-colors: active) {
+  /* Focus: a real outline wherever the ring is a shadow. */
+  :root :focus-visible,
+  .k-input:focus-within,
+  .k-switch__input:focus-visible + .k-switch__track,
+  .k-check__input:focus-visible + .k-check__box,
+  .k-slider__track:focus-visible .k-slider__thumb {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* The field's own outline already marks it; the bare <input> inside needs none. */
+  :root .k-input > input:focus-visible {
+    outline: none;
+  }
+
+  /* Rings drawn inside the control stay inside. */
+  :root .k-section__toggle:focus-visible,
+  :root .k-tabs__tab:focus-visible,
+  :root .k-msglist__scroll:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Floating surfaces lose their shadow: give them an edge. */
+  .k-menu,
+  .k-popover,
+  .k-dialog,
+  .k-tooltip,
+  .k-toolbar:not(.k-toolbar--flat),
+  .k-msglist__jump {
+    border: 1px solid CanvasText;
+  }
+
+  /* The tooltip's own line is an outline, which forced colours keep: its border is its edge here. */
+  .k-tooltip {
+    outline: none;
+  }
+
+  /* The highlighted row, the open menu, the chosen segment and tab, a pressed button, the current tile. */
+  .k-menu__item[data-active],
+  .k-menubtn.is-open,
+  .k-seg__opt[aria-checked='true'],
+  .k-iconbtn.is-active,
+  .k-iconbtn[aria-pressed='true'],
+  .k-btn--primary:enabled,
+  .k-tile.is-current,
+  .k-switch__input:checked + .k-switch__track,
+  .k-check__input:checked + .k-check__box,
+  .k-check__input:indeterminate + .k-check__box {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    /* Key caps on such a surface (a shortcut on the highlighted row, on a primary button) take its text colour. */
+    --k-kbd-ink: currentColor;
+    --k-kbd-line: currentColor;
+  }
+
+  .k-menu__item[data-active] .k-menu__desc,
+  .k-menu__item[data-active] .k-menu__note,
+  .k-menu__item[data-active] .k-menu__lead,
+  .k-menu__item[data-active] > .k-icon {
+    color: inherit;
+  }
+
+  /* The line over a pinned group is where the list stops scrolling: it must not go with the backgrounds. */
+  .k-menu__pinned > .k-menu__sep {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .k-tabs__tab[aria-selected='true']::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .k-menu__item[aria-disabled='true'],
+  .k-menu__item[aria-disabled='true'] .k-menu__desc,
+  .k-menu__item[aria-disabled='true'] .k-menu__note,
+  .k-tabs__tab:disabled {
+    color: GrayText;
+  }
+
+  /* A switch is an outlined track with a solid thumb; on, the track fills and the thumb turns over. */
+  .k-switch__track,
+  .k-check__box {
+    border: 1px solid CanvasText;
+  }
+
+  .k-switch__thumb {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .k-switch__input:checked + .k-switch__track > .k-switch__thumb {
+    background: HighlightText;
+  }
+
+  /* The slider: a rail, the filled part and the marker. */
+  .k-slider__rail,
+  .k-slider__fill,
+  .k-slider__thumb,
+  .k-progress__fill {
+    forced-color-adjust: none;
+  }
+
+  .k-slider__rail {
+    background: GrayText;
+  }
+
+  .k-slider__fill,
+  .k-progress__fill {
+    background: Highlight;
+  }
+
+  .k-slider__thumb {
+    background: CanvasText;
+  }
+
+  .k-progress__track {
+    border: 1px solid CanvasText;
+  }
+
+  /* Colour samples are content, not decoration: keep their real colours. */
+  .k-swatch,
+  .k-chip {
+    forced-color-adjust: none;
+  }
+
+  .k-swatch.is-selected {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
+/* ------------------------------------------------------------------ motion */
+
+/* base.css shortens every animation; the two endless ones must stop instead of strobing. */
+@media (prefers-reduced-motion: reduce) {
+  .k-spinner {
+    border-top-color: var(--line-strong);
+    border-right-color: var(--accent);
+    animation: none !important;
+  }
+
+  .k-progress.is-indeterminate .k-progress__fill {
+    width: 100%;
+    opacity: 0.45;
+    animation: none !important;
+  }
+}

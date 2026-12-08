@@ -1,0 +1,12 @@
+{
+  "name": "Handoff from an agent",
+  "label": "Agent handoff",
+  "hint": "Another agent hands work over",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#a8ecc0" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "run": { "makes": "task" },
+  "order": 630
+}

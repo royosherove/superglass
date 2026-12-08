@@ -1,0 +1,61 @@
+/* The sheet of an icon set. Built of the kit's parts and the design tokens. */
+
+.xt-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.xt-sheet__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.xt-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--sp-2);
+}
+
+.xt-sheet__cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  align-items: center;
+  margin: 0;
+  padding: var(--sp-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+/* What the set drew by hand stands out from what stands in for the rest. */
+.xt-sheet__cell[data-own] {
+  border-color: var(--accent);
+  background: var(--bg-inset);
+}
+
+.xt-sheet__pair {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.xt-sheet__ground {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.xt-sheet__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,123 @@
+import { addJoinedShape, canAddConnected, shapeAsPicked } from '../../commands/connectedShape'
+import { currentDoc, onlySelectedNode, phaseForNew, toast, transact } from '../../commands/context'
+import { footprintBounds, rotateLocal } from '../../model/geometry'
+import type { ItemRow, Way } from '../../model/goesWith'
+import { neighboursOf } from '../../model/neighbours'
+import type { ID, NodeItem } from '../../model/types'
+import { nameRoom } from '../../scene/nodes/labelLayout'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import type { ViewMode } from '../../store/uiStore'
+import { notePut, noteSaid } from './store'
+import { addedIn, addedOut, addedRound } from './words'
+
+/**
+ * Choosing an offer: one press makes the item and joins it the right way round, in ONE undo step. The shape in
+ * hand stays in hand and no name is opened, so that the next offer can be chosen at once; the new shape is
+ * called what its concept is called, as by every door, and goes on the shape's own layer whichever layer is in
+ * hand.
+ */
+
+/**
+ * How much more air than a connected shape usually gets an item gets that lands UNDER the shape: the line of
+ * what the shape does in a run ("starts work every 10 min") hangs under its name, and a connector made
+ * downwards has to show past it: 40 px at the least, on a new drawing at 1280 x 720. BY THE VIEW THE PRESS IS
+ * MADE IN: the flat view shows a unit of the layer whole, so the least air that shows those 40 px is taken
+ * there (on the drawing's grid of 20 units the item then stands 260 units under the shape and 54 px of the
+ * connector show; with more it stood further down the stage and the view stepped further to bring it in);
+ * the 3D view shows the layer at a slant and needs the more.
+ */
+const AIR_UNDER: Record<ViewMode, number> = { '2d': 64, '3d': 110 }
+
+/** Air between a shape with its name and the zone drawn round them. */
+const ZONE_AIR = 40
+
+/** How far the shape and the name under it reach from the shape's centre, in plan: to its sides, and up and down the layer. */
+function reachOf(node: NodeItem): { x: number; z: number } {
+  const bounds = footprintBounds(node)
+  const reach = { x: (bounds.maxX - bounds.minX) / 2, z: (bounds.maxZ - bounds.minZ) / 2 }
+  const room = nameRoom(node)
+  if (!room) return reach
+  for (const x of [-room.halfWidth, room.halfWidth]) {
+    for (const z of [room.top, room.bottom]) {
+      const corner = rotateLocal(node, x, z)
+      reach.x = Math.max(reach.x, Math.abs(corner.x))
+      reach.z = Math.max(reach.z, Math.abs(corner.z))
+    }
+  }
+  return reach
+}
+
+/** Draws the row's zone round the shape in hand: centred on it, large enough for it and its name, joined by no connector. */
+function drawRound(host: NodeItem, concept: string): NodeItem {
+  const reach = reachOf(host)
+  const zone = shapeAsPicked({ concept }, host.layerId)
+  const made: NodeItem = {
+    ...zone,
+    position: { ...host.position },
+    size: { ...zone.size, width: 2 * (reach.x + ZONE_AIR), depth: 2 * (reach.z + ZONE_AIR) },
+  }
+  // What is drawn while a phase is in hand comes in with it: the zone writes its shape itself, so it asks as the store's makers do.
+  const phase = phaseForNew()
+  if (phase) made.phase = phase
+  useDoc.getState().apply((draft) => {
+    draft.nodes[made.id] = made
+  })
+  return made
+}
+
+/** Adds the row's item beside the shape in hand, joined by a connector: what the shape calls or uses under it, what leads into it at its left. */
+function addJoined(concept: string, way: Exclude<Way, 'round'>): ID | null {
+  return addJoinedShape({
+    toward: way === 'in' ? 'left' : 'down',
+    everyLayer: true,
+    clearOfNames: true,
+    leadsIn: way === 'in',
+    staysInHand: true,
+    air: way === 'in' ? 0 : AIR_UNDER[useUI.getState().viewMode],
+    layerFor: (source) => source.layerId,
+    shapeFor: (_source, layerId) => shapeAsPicked({ concept }, layerId),
+  })
+}
+
+/** What the app says once about a shape that was joined to the one in hand. */
+function saysJoined(host: NodeItem, made: NodeItem, way: Exclude<Way, 'round'>): string {
+  const doc = currentDoc()
+  const joins = neighboursOf(doc, host.id)
+  const own = joins.find((neighbour) => neighbour.other.id === made.id)
+  if (way === 'out') return addedOut(made, host, own?.says.role ?? 'flow')
+  const others = joins.filter((neighbour) => neighbour.end === 'target' && neighbour.says.role === 'flow' && neighbour.other.id !== made.id)
+  return addedIn(made, host, others.length === 0)
+}
+
+/** Says once what a press made for `host`; the message keeps clear of the two for as long as it stands. */
+function sayMade(host: NodeItem, made: NodeItem, message: string): void {
+  notePut(made.id)
+  noteSaid({ nodeId: made.id, hostId: host.id, message })
+  toast(message, 'success')
+}
+
+/**
+ * Makes the item of a concept for the shape in hand, the given way, and says so once. Nothing where that shape
+ * is not `hostId` any more or takes no shape beside it (its layer is hidden or locked).
+ * @returns the new shape's id, or null when nothing was added
+ */
+export function takeOffer(hostId: ID, concept: string, way: Way): ID | null {
+  const host = onlySelectedNode()
+  if (!host || host.id !== hostId || !canAddConnected()) return null
+  if (way === 'round') {
+    const made = transact(() => drawRound(host, concept))
+    sayMade(host, made, addedRound(made, host))
+    return made.id
+  }
+  const id = addJoined(concept, way)
+  const made = id === null ? undefined : currentDoc().nodes[id]
+  if (!made) return null
+  sayMade(host, made, saysJoined(host, made, way))
+  return made.id
+}
+
+/** Makes a row's own item for the shape in hand (`takeOffer`). */
+export function takeRow(hostId: ID, row: ItemRow): ID | null {
+  return takeOffer(hostId, row.concept, row.way)
+}

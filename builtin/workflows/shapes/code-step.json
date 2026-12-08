@@ -1,0 +1,12 @@
+{
+  "name": "Step in code",
+  "hint": "Ordinary code: the same result every time, no tokens",
+  "group": "Workflows",
+  "kind": "roundedBox",
+  "glyph": "braces",
+  "style": { "fill": "#dfe5ee" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.2 },
+  "words": "deterministic function",
+  "order": 680
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Join",
+  "hint": "Waits for every parallel branch before going on",
+  "group": "Workflows",
+  "kind": "diamond",
+  "glyph": "merge",
+  "style": { "fill": "#9fd8ff" },
+  "size": { "width": 120, "depth": 90 },
+  "sim": { "delay": 0.2 },
+  "words": "barrier gather fan in sync",
+  "run": { "role": "wait", "takes": 0, "varies": 0, "joins": true },
+  "order": 710
+}

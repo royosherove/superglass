@@ -1,0 +1,12 @@
+{
+  "name": "Code push",
+  "hint": "A commit lands on a branch",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#c6ccd8" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "commit git",
+  "run": { "makes": "change" },
+  "order": 550
+}

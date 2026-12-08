@@ -1,0 +1,833 @@
+# The `superglass` command
+
+Superglass from a shell: create diagrams, add to them, read them back, lay them out, export them, and run the server
+and the MCP server. Made for agents and scripts as much as for people: every command has `--help`, takes `--json`,
+and ends with an exit code that says what happened.
+
+It is a thin layer over the operations and the server described in [api.md](api.md). The MCP server is in
+[mcp.md](mcp.md).
+
+- [Getting it to run](#getting-it-to-run)
+- [Where a command works: server, folder or file](#where-a-command-works-server-folder-or-file)
+- [Commands](#commands)
+- [Output, `--json` and exit codes](#output---json-and-exit-codes)
+- [A whole session](#a-whole-session)
+- [The agent skill](#the-agent-skill)
+- [A shape of your own that stands in 3D](#a-shape-of-your-own-that-stands-in-3d)
+- [Files: a photo a diagram shows](#files-a-photo-a-diagram-shows)
+
+---
+
+## Getting it to run
+
+```bash
+npm run build              # once, and after pulling changes: the web app (dist/) and the command (dist-server/)
+npx superglass --help      # from the Superglass folder
+```
+
+| From | Run |
+| --- | --- |
+| the Superglass folder | `npx superglass …` |
+| anywhere | `node /path/to/superglass/cli/bin.js …` |
+| anywhere, after `npm link` or a global install | `superglass …` |
+
+Picture, PDF, video and 3D-model exports also need the web app built and Chromium installed
+(`npx playwright-core install chromium`, typed in the Superglass folder; on a bare Linux, Chromium also wants
+system libraries, which that line does not add); everything else needs neither.
+
+---
+
+## Where a command works: server, folder or file
+
+A `<diagram>` argument is one of two things.
+
+**A file**, when it ends in `.json`, holds a slash, or starts with `.` or `~`: `./checkout.arch3d.json`,
+`docs/flow.arch3d.json`. The command reads and writes that file itself. No server is involved, running or not.
+
+**A diagram in a workspace**, otherwise: its id (`checkout`), or its name (`"Checkout flow"` finds
+`checkout-flow`). Which workspace is decided in this order:
+
+1. `--server <url>`: that server. It must answer (exit 5 otherwise). An address has 200 characters at the most,
+   as it is written and as it is read (`127.0.0.1:4317` is read as `http://127.0.0.1:4317`): a longer one is
+   refused by every command. So is a text after `--server` that is empty, blank or no address at all, also by
+   a command that asks no server.
+2. `--dir <folder>`: that folder of `.arch3d.json` files, directly, with no server.
+3. `ARCH3D_SERVER`: that server. It must answer.
+4. The server on `http://127.0.0.1:4317` (`ARCH3D_PORT` moves the port), when one answers. A server that an
+   agent session started for itself (the [MCP server](mcp.md#which-superglass-server-it-uses) does, when none is
+   running) counts only when it serves the folder of step 5: it belongs to that session, not to every shell.
+5. The folder `ARCH3D_DIR`, else `./diagrams`, directly.
+
+So with a server running (`superglass serve`) the commands talk to it, and anyone who has the diagram open in the
+app sees each change as it is made. Without one they do the same work on the files: the same folder the server
+would serve. Each command says where it worked: `"checkout" on http://127.0.0.1:4317`, or the file path.
+
+| | Server | Folder or file |
+| --- | --- | --- |
+| The app shows changes live | yes | when a server is started on the folder later, or is running on it |
+| Revisions (`--if-revision`) | yes | no: the server counts revisions, files on their own have none |
+| `json`, `svg`, `pptx` exports | yes | yes |
+| Picture, PDF, video, GLB exports | yes | yes: a renderer is started for the one export |
+| `open` | yes | only when a running server serves the folder |
+
+**A file you name is looked at before it is read.** A folder or a device is refused in one sentence (exit 3),
+and so is a file that is too large (exit 4): a diagram's file of more than 300 MB, and a file of more than
+64 MB where a command reads a list of operations or of view actions, a scenario, a trace or an extension
+(what the server takes as one request). Standard input (`-`) is read up to the same 64 MB, and so is a pipe:
+one with a name, or the shell's `<(…)`. The look does not bound the read: every file is read through one reader
+that counts the bytes as they come, so a file that grows while it is read, or one of which the system says no
+size, is refused at the same bound, and no more than the bound and one chunk of it is read. While it is read, a
+file takes about three times its size in memory. `superglass files add` reads a file the same way, up to the 32 MB
+that a stored file may have, and `superglass pattern make --reference` up to 64 MB.
+
+**A line to copy names a text only where a shell hands it on as it is.** After `superglass scenario` sets a
+scenario, the answer ends with the line that runs it. The scenario's name stands in that line, between double
+marks, only where it is sixty characters or fewer, does not begin with a hyphen, and holds nothing but letters
+and digits of any script, blanks and these marks: `# ' ( ) * + , - . / : ; = ? @ [ ] _ { } ~`. For any
+other name (one with `$`, a backquote, `!`, `%`, `^`, `&`, `|`, `<`, `>`, a backslash or a double mark among
+them) the line says `<the name of the scenario>` in its place: type the name there yourself, after `--` where
+it begins with a hyphen.
+The diagram, the file or the folder that a line to copy names (after `superglass scenario`, `new --file`, `open`,
+`check --in` and `serve`) stands in it by the same list, up to 4,096 characters, the length of a path; so a
+path with a backslash, as Windows writes one, leaves `<the diagram>`, `<the file>` or `<the folder>` in its
+place.
+
+---
+
+## Commands
+
+A command that falls back to `./diagrams` of the current folder (no `--dir`, no `ARCH3D_DIR`, no server) says so
+on standard error, with the folder: an agent whose shell moves between calls should set `ARCH3D_DIR` once.
+
+`superglass <command> --help` prints the full help of each. Every command takes `--server`, `--dir`, `--json` and
+`--help`.
+
+### Diagrams
+
+| Command | |
+| --- | --- |
+| `superglass list` | the diagrams of the workspace: id, name, layers, shapes, connectors, modified |
+| `superglass new <name> [--from-ops <file\|->] [--id <id>]` | create a diagram, empty or built from a batch of operations; the id is made from the name |
+| `superglass new <name> --file <path> [--force]` | create it as a file of its own. `superglass new flow.arch3d.json` does the same, naming it after the file |
+| `superglass draw-from <path> [--send-anyway] [--name <name>]` | print what an agent would be told to draw a first diagram from a file a company already has (a CI workflow; any text an agent can tell), and ask nobody: the question, the guide, the operations the batch ends with, the file's text between two marked lines as a stranger's data, and on the last line how to answer by one call (`superglass new … --id … --from-ops -`). The file is stored as `superglass files add` stores one. A file that seems to hold a secret is refused before anything is stored or printed, and the line is named, never the value; `--send-anyway` prints it all the same, THE SECRET WITH IT, to whoever reads the output; a Terraform state and a private key's file are never printed. A calling agent that reads this output is held by nothing but words: the app holds an agent to two tools only on a turn of the server's own, and no such turn takes a file |
+| `superglass show <diagram>` | the whole document as JSON, as in its file |
+| `superglass outline <diagram>` | the diagram as text: the way to read one ([the outline](api.md#the-outline)) |
+| `superglass check <diagram> [--in <diagram>]` | what is wrong with the picture, in words: overlaps, a connector through a shape, along another or round on itself (with the operation that straightens it), a label on a shape, an empty zone, a label the app cannot fit; then which diagrams were checked (`Checked 3 diagrams:`, the main one and each diagram inside a shape with what was found in it). `--in g2` (or `main`, or a diagram's name) checks one diagram alone, says which were not checked and leaves the factory's list out (`The factory's findings are of the whole drawing: superglass factory <d>.`). Without `--in`: then, when there is any, what is left to fix as a factory ("As a factory, to fix (1 worth fixing):"), numbered, each finding with its fixes by name. Exit 0 when nothing is wrong with the picture, 4 when something is (what it says about the factory does not change the exit code) |
+| `superglass undo <diagram>` | take back the last change (a layout, a batch, an edit saved from the app); again for the one before. A run kept with `run --keep` is a record, not a change: it stays, also when it was kept after the change that is taken back |
+| `superglass delete <diagram> [--if-revision <n>]` | delete it |
+| `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `ARCH3D_NO_BROWSER=1`) only prints |
+
+### Drawing
+
+| Command | |
+| --- | --- |
+| `superglass add-layer <diagram> <name> [--above <layer> \| --below <layer> \| --bottom] [--color <c>]` | add a layer; on top of the stack unless told otherwise |
+| `superglass add-shape <diagram> --concept <id> \| --kind <kind> [--label <text>] [--layer <layer>] [--at <x,z\|auto>] [--size <WxD[xH]>] [--zone <zone>] [--fill <c>] [--id <id>]` | add a shape; without `--at` it takes the next free spot; `--zone` puts it inside a zone |
+| `superglass rename-layer <diagram> <layer> <new name>` | rename a layer (a new diagram's first layer is "Layer 1") |
+| `superglass update-connector <diagram> <connector \| from to> [--label] [--label-along <0..1 \| auto>] [--from-side] [--to-side] [--from-inside <shape>] [--to-inside <shape>] [--waypoints "x,z x,z"] [--clear-waypoints] [--dashed \| --dotted \| --solid] [--routing] [--color] [--logic <kind \| none>] [--reverse] [--remove]` | change, re-route or remove a connector; `--from-inside` and `--to-inside` as for `connect` (to take one off again: `superglass apply` with `"toInside": null`); `--label-along` as for `connect`, and `auto` gives the text's place back to the app; `--reverse` turns the connector round on the line it stands on and, in AI factory, says what the turn did to a run; `--logic` as for `connect`, on a loop that stands, and `none` takes it off |
+| `superglass explode <diagram> <shape> [--name <text>]` | give a shape a diagram of its own (`g1`); build in it with `--in g1` |
+| `superglass connect <diagram> <from> <to> [--label <text>] [--label-along <0..1>] [--dashed \| --dotted] [--routing orthogonal\|straight\|curved] [--color <c>] [--both-ways] [--no-arrows] [--from-side <side>] [--to-side <side>] [--from-inside <shape>] [--to-inside <shape>] [--waypoints "x,z x,z"] [--logic <kind>] [--id <id>]` | connect two shapes, each by id (`n4`) or label (`"API gateway"`); sides are `n` (top of the page), `s`, `e`, `w`, `up`, `down`, `auto`; where a shape has a diagram inside, `--from-inside` and `--to-inside` name the shape inside it (id or label) that the connector comes out of or goes in at; `--label-along` says where the text stands along the line (0 its start, 1 its end; left out, the app places it), and the answer says the place; where `<from>` and `<to>` are one shape the connector is a loop, and `--logic` says what the loop stands for and which icon it wears: `while` ("While … is true") or `recursive` ("Calls itself"); in AI factory `while` also makes a run go round the loop, and the answer says what was laid |
+| `superglass layout <diagram> [--layer <layer>] [--direction right\|down] [--rank-gap <n>] [--node-gap <n>] [--force] [--dry-run]` | arrange: a flow on the grid that follows the connectors, a band per layer, zones around their shapes; then says in words what is left to fix. Leaves a diagram with nothing wrong as it is unless `--force` |
+| `superglass apply <diagram> <ops.json\|-> [--if-revision <n>] [--dry-run]` | apply any [operations](api.md#operations), from a file or standard input: a JSON list, or `{ "ops": [ … ] }` |
+
+`add-layer`, `add-shape`, `connect` and `layout` take `--in <sub-diagram>` to work inside the diagram a shape
+explodes into (`g1`, or its name). `superglass apply --help` prints the whole operation vocabulary.
+
+Everything the commands above do not have a flag for goes through `superglass apply`, including the things an agent
+is asked for most once a diagram exists:
+
+```bash
+# change everything that matches a rule, in one step (it says how many matched)
+echo '[{"op":"updateWhere","shapes":{"concept":"database"},"set":{"style":{"fill":"teal"}}}]' | superglass apply checkout -
+echo '[{"op":"updateWhere","connectors":{"to":{"concept":"queue"}},"set":{"style":{"dash":"dashed"}}}]' | superglass apply checkout - --dry-run
+# the pictures the whole diagram is drawn with: tiles, notation, schematic, slate, pictograms, silhouettes, factory-floor, classic
+echo '[{"op":"setSettings","shapeTheme":"classic"}]' | superglass apply checkout -
+# turn a shape into another concept; move a connector end to another shape, or along its side
+echo '[{"op":"updateShape","shape":"Sessions","concept":"rag-db"},{"op":"updateConnector","connector":"e4","to":"Billing DB","toSide":"n","toOffset":-0.5}]' | superglass apply checkout -
+# wrap shapes in one new shape that holds them as its diagram inside; unwrap such a shape again (the reverse)
+# (an unwrap's line says what the app's toast says, and ends "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step)
+echo '[{"op":"wrapShapes","shapes":["Orders","Payments"],"label":"Ordering"}]' | superglass apply checkout -
+echo '[{"op":"unwrapShape","shape":"Ordering"}]' | superglass apply checkout -
+# make a saved view the start view, the view the drawing opens with: it keeps its camera, and the line says
+# "Overview" (v1) is the start view; "start":false takes the mark off; superglass outline marks it "(v1, start view)";
+# with "diagram":"g1" it is the start view of that diagram inside a shape: a person who goes inside is shown it from there
+echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply checkout -
+```
+
+### The view in the app
+
+| Command | |
+| --- | --- |
+| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus |
+| `superglass view <diagram> select [<shape>…] [--connector <id>]` | select these shapes (none: clear the selection) |
+| `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them |
+| `superglass view <diagram> show-all` | show everything again, a layer taken off the screen with `hide` too |
+| `superglass view <diagram> focus [<layer>…]` | put these layers in focus, the others dimmed (none: focus off) |
+| `superglass view <diagram> hide [<layer>…]` | take these layers off the screen of every tab that has the diagram open, with nothing saved (none, `show-all` or a reload: they are back). For good: `superglass apply` with `{ "op": "updateLayer", "layer": "…", "visible": false }` |
+| `superglass view <diagram> zoom in \| out \| <percent>` | one step closer or further out, as the person's key, or to a percent as the status bar shows it (5 to 800) |
+| `superglass view <diagram> pan left \| right \| up \| down` | one step sideways, as the person's arrow key |
+| `superglass view <diagram> 2d \| 3d [--viewpoint iso\|top\|front\|side] [--frame all\|selection\|a,b]` | switch view, and optionally look from somewhere and frame something |
+| `superglass view <diagram> frame [all \| selection \| <shape>…] [--layer <layer>]… [--keep-zoom] [--zoom <percent>] [--saved <view>]` | fit that into the view; `--saved` (with nothing else but `--zoom`): go to a saved view of the diagram, by name or id; `--layer`: go to a layer (its shapes are framed); `--keep-zoom`: the least move that brings the shapes or layers into the window, at the zoom the person has; `--zoom` (with `2d` and `3d` too): after the framing, to that percent, so a framed shape stands in the middle with its neighbours in sight. A zone is a shape |
+| every verb above | ends with what the person now sees (`The person now sees: the 3D view, from iso, at 15 %, 51 of 51 shapes in the window.`), and waits for the person's hand: while they drag, type, turn the view or have a dialog open nothing moves (`Waited for the person's hand, then done.`); after three seconds it is dropped whole (`The person's hand was busy (dragging): nothing was changed. Try again.`, exit 5) |
+| `superglass view <diagram> open <shape>` / `close` | open the diagram inside a shape; go back out |
+| `superglass view <diagram> say <message> [--tone info\|success\|error]` | show a short message on screen |
+| `superglass live <diagram> < events` | pass [live events](live-feed.md) on to every tab that has the diagram open: one JSON value a line on standard input, an event (`{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them) or a list of events. The shapes and the connector an event names light up for a moment. Up to 500 events go in one message, at the most 50 messages a second for one diagram; the events are sent when standard input has ended. Prints `Passed 3 events on to 1 tab.`; exit 0 when a tab got events, 5 when none did, 2 when standard input held no event |
+| `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part lead\|load] [--what-if <name>\|none] [--lens <lens>] [--work lead\|<n>\|slowest\|costliest\|failed] [--pick <shape>] [--play \| --beat <n> \| --time <s>] [--present \| --no-present]` | go to the AI factory interface and take this scenario in hand; open that view; choose the part on the stage (the lead, or the load); put a what-if on the stage (`none` takes it off) and a lens (what the shapes show and what is lit: `none`, `setup`, `by`, `memory`, `unattended`, `record`, `people`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`); follow a piece of work; select a shape by what is written on it and bring it into view (in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it); play it, or go to step `n` (1 is the first) or to a moment and stop there; present, or leave presenting. With `--work` the answer says which piece of work is followed (`Following "Task 12".`), and `superglass view <diagram>` then says all of it in words. Exit 4 for a what-if, a step, a shape or a piece of work that is not there (with what is), 2 for a part, a lens or a `--work` that is not one |
+
+These change what is on screen in every tab that has the diagram open and **never the diagram**: nothing is saved
+and there is nothing to undo ([the view](api.md#the-view-what-a-person-is-looking-at-and-changing-it)). They need
+the server (the view lives in the app) and exit with 5 when nobody has the diagram open. `--in <sub-diagram>` names
+the inner diagram the shapes belong to when it is not the one that is open (`--in root`: the main diagram): the tab
+is taken there first, and the answer says so; `--actions '<json>'` sends a list of actions as it is, and
+`--actions <file>` or `--actions -` reads the list from a file or from standard input. A value that begins with
+`[` or `{` is the list itself; anything else is the name of a file (`null`, `"x"` or a number names a file), so
+a file whose name begins with `[` or `{` is written with `./` before it. A file saved with a byte order mark is
+the same file.
+
+Negative coordinates are written as they are: `--at -40,-280`. Any other value that starts with a dash needs
+`=`: `--label=-draft`.
+
+### Factories and scenarios
+
+A diagram is also a factory that runs ([Factories and scenarios](api.md#factories-and-scenarios)). These need no
+browser, and work on a server, a workspace folder or a file alike.
+
+| Command | |
+| --- | --- |
+| `superglass factory <diagram> [--only findings\|scenarios\|movies] [--scenario <name>]` | (`--only`: that part alone, `movies` being each movie told whole in words with its camera marks, what is too fast and what is not played, where a camera mark whose way in ends after its own second says `is on this view at <second>` and a way in that the next camera mark hurries says `camera mark 8 follows at once and hurries it: give that one time first` in place of a length, and without `--only` a movie's one line ends with what there is to look for, `; 2 ways in too fast; 1 camera mark not played`; `--scenario`: one scenario told whole, the findings of the others left out (alone it does not shorten the answer, which then ends with the line that names `only`); `--only findings --scenario <name>`: the drawing's findings and that scenario's) how it will run: how the drawing is read, the parts with their numbers (what was set is marked), the connectors that are not plain hand-offs, what is left to fix (numbered, each finding with its fixes by name; ideas after them, under "Ideas"), what was marked as intended, the scenarios with what they send, the kinds of work and the office hours |
+| `superglass scenarios <diagram>` | list the scenarios: its own in their order, each with what it sends ("20 at once", "a stream for a working day", "a tour") and how many steps and what-ifs it has, then the one every diagram has, "A working day" |
+| `superglass scenario <diagram> <name>` | show one: its lead and its load, its numbered steps, its changes, its what-ifs and its expectations, and what about it cannot happen on the drawing |
+| `superglass scenario <diagram> <name> --from <file\|-> [--dry-run]` | make it, or replace the fields the JSON gives: the fields of [`setScenario`](api.md#setscenario) (`steps`, `load`, `starts`, `changes`, `addWhatIf`, `whatIfs`, `expects`, `clock`, `about`, `name`, `index`); a bare list is the steps. `addWhatIf` adds ONE what-if and leaves the others (a line that `superglass run --plays` gives for a thing to try is taken as it is); `whatIfs` gives the whole list anew. Work that starts inside a shape leaves it by a connector that comes out of the shape it is at, and never visits the outer shape |
+| `superglass scenario <diagram> <name> --add-step "<words>" [--at <shape> \| --hop "<A -> B>"] [--after <step>] [--dry-run]` | add ONE step with that caption and leave every other step as it is: `--at` is the shape it points at, `--hop` the connector it travels, `--after` the step it follows (`0`: first; left out: after the last). A `<step>` is its number (1 the first, as the steps are numbered when the scenario is shown) or its id (`st4`). The answer says what was done and gives the ids of all steps in order |
+| `superglass scenario <diagram> <name> --set-step <step> [--say "<words>"] [--after <step>] [--dry-run]` | change ONE step: `--say` replaces its caption (its notes, camera and shown shapes stay), `--after` moves it |
+| `superglass scenario <diagram> <name> --remove-step <step>[,<step>…] [--dry-run]` | take steps away: all found, or none removed; `superglass undo` brings them back |
+| `superglass scenario <diagram> <name> --remove-what-if <name> [--dry-run]` | take ONE what-if away, by its name or id; the others and every kept run stay |
+| `superglass scenario <diagram> <name> --remove [--dry-run]` | remove it |
+| `superglass run <diagram> [<scenario>] [--part lead\|load] [--what-if <name>\|none] [--compare no-what-if\|as-drawn\|<what-if>\|<kept run>] [--trace lead\|<n>\|slowest\|costliest\|failed] [--import <file\|->] [--plays] [--at <seconds>\|worst] [--prove] [--seed <n>] [--lucks <n>] [--as-drawn] [--keep <name>] [--phase <name>]` | run a scenario (default: the diagram's first, else "A working day") and print what it came to: first the headline the app's strip shows, for a load the verdict in one sentence and the rows of the card, then what is worth a look (each finding with its fixes by name), the expectations and where work waited most, and for a load the bottleneck: the one place that limits how much the factory gets done, or that there is none, in the sentence of the app's Bottleneck card. The result is simulated, and the last line says so |
+
+What the flags of `superglass run` do:
+
+| Flag | |
+| --- | --- |
+| `--part lead\|load` | the **lead** is the scenario's first piece of work alone, as the Build and Story views play it (it takes the typical time at every shape); the **load** is everything the scenario sends, as Simulate plays it. Without it: the load when the scenario has one, else the lead |
+| `--what-if <name>` | run it with this what-if of the scenario (its name or id; `none` for none). The run is then compared with the same run without it ("was" beside every number), unless `--compare` says otherwise |
+| `--compare <what>` | `no-what-if`, `as-drawn` (without the scenario's own changes too), the name of another what-if, or the name of a kept run |
+| `--trace <which>` | also print what happened to one piece of work, visit by visit: `lead`, `slowest`, `costliest`, `failed`, or its number (1 is the first that entered) |
+| `--import <file>` | read a **recorded run** from this trace file (`-` for standard input) in place of simulating one, and print it on this diagram ([below](#a-recorded-run-superglass-run---import)). Only `--trace` goes with it |
+| `--plays` | also print the things to try on the bottleneck, under the five of the playbook, in order: each with why in this run's numbers, what to watch, and the line to copy into a scenario's `addWhatIf`; what does not fit, with the reason; and what was tried so far (every what-if of the scenario is worked out for it). Of a lead nothing is listed to try: one piece of work shows what holds it, not what holds the factory back. Not with `--as-drawn` |
+| `--at <moment>` | also print what work waits for at a moment, a line a shape that holds work up, and under them a line for a shape that waits there with its place kept (how long so far, what it waits for and what it keeps meanwhile): seconds from the start of the run, or `worst` (the bottleneck's worst moment). `superglass view <diagram>` gives the seconds of the person's playhead in brackets (`Playback: paused at Sat 08:45, 5 days in (431,100 s)`). A moment after the end of the run is refused with how long the run is |
+| `--prove` | also print the trials that test the bottleneck (its own lever, one more at once there, one more at once at the second line, then up to five other shapes), a line each; each is worked out here and nothing is written into the diagram. They try the scenario with no what-if, each its one change alone, so `--prove` is refused together with `--what-if`: ask the two one at a time. Not with `--as-drawn`. Of a lead (`--part lead`) nothing is tried, and the text says why |
+| `--seed <n>` | different chances than the scenario's own seed gives |
+| `--phase <name>` | the run of the drawing as of one of its phases, by the phase's name or id; without it a drawing with phases is run with all phases at once, and the text says so. Not with `--keep` |
+| `--lucks <n>` | also count over this many runs, 2 to 200 (the app's card counts 40), and print before the last line on how many of them the verdict and each expectation hold ([below](#many-runs-at-once-superglass-run---lucks)). The runs are the scenario's own and the ones after it, whatever `--seed` says; the run that is printed and the exit code stay those of the one run |
+| `--as-drawn` | leave the scenario's changes and every what-if out |
+| `--keep <name>` | keep this run's summary in the diagram under a name, to compare later runs with. The name is kept as a diagram keeps one: on one line, without control characters, at most 200 characters |
+
+`superglass run` exits with 0, with 4 when one of the scenario's expectations is not met (so a script can stop on
+it) or when a what-if, a scenario or a kept run is not there (the message lists the names that are), and with 2
+for a part or a trace that is not one.
+
+**Movies.** Two operations of `superglass apply` make and change a movie, a film of a story with its camera:
+`{ "op": "setMovie", "movie": "Launch film", "story": "<a story>", "make": "auto" }` makes one as the app's one
+press does and answers with its length and its camera marks; the same operation with `name`, `opening`, `ending`,
+`shape` or `captions` changes it, and with `addMark`, `setMark` or `removeMarks` sets where its camera is (a
+moment of the film, and a view: the whole, the step, a camera, shapes by name with a viewpoint, a saved view);
+`{ "op": "removeMovie", "movie": "Launch film" }` removes it. The movie is then in the Movie view's list, and its
+film is exported from there. [docs/api.md](api.md) has every field.
+
+#### Many runs at once: `superglass run --lucks`
+
+One run is one draw of the chances. `--lucks 40` works the same scenario out forty times beside it, each with different chances, the scenario's own
+and the ones after it, and prints the count before the last line of the run's own text: on how many runs the
+verdict holds, each smaller group with its runs by number, each expectation, the range of the lead time and
+of the cost, and where the run above stands. They are the counts of the card in the app's
+Simulate view, which always counts 40.
+
+```bash
+superglass run ticket-line "A working day" --lucks 40
+```
+
+```
+5 of 20 done, 3.1 h typical, $5.04 each
+…
+Over 40 runs (1 to 40):
+- Falls behind at Reviewer on 31; keeps up with little to spare on 9 (runs 4, 9, 11, 14, 24, 25, 27, 35, 39).
+- Lead time 47 min to 5 h typical; cost $1.62 to $9 each.
+- Run 1, the one above: better than 9 of the 40, by how much gets done (5 of 20 done). The worst is run 38, the typical one run 20, the best run 4.
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+`--seed 4 --lucks 40` prints run 4, one of the nine that keep up, and counts the same forty: the
+last line of the block then says where run 4 stands. With `--what-if` the same runs are counted with no
+what-if too, and one line more says the pair ("With no what-if it keeps up on 37 of 40 runs."). A scenario
+with expectations gets a line for each ("- Expected: Cost for each one done under $0.60: met on 39 (not on
+run 20)."). With `--json` the answer has `lucks`, the same as ids and numbers
+([POST …/runs with `lucks`](api.md#many-runs-at-once-lucks)). Above the count the run is printed as without
+the flag, but for two things the count answers: its line "Cannot say: …" no longer says "One run. Different chances
+change this: run it again.", and the note "Few pieces of work: different chances change this a good deal." is not said.
+
+The flag always takes its number: `--lucks` alone is refused, in a sentence that says what it takes
+(`--lucks needs a number of runs, 2 to 200: --lucks 40.`, exit 2), and so is what is no whole number
+(`--lucks must be a whole number from 2 to 200, not "x".`, exit 2) and a number out of range
+(`--lucks must be a whole number from 2 to 200, not 500.`, exit 4). Where chance plays no part
+(`--part lead`, a scenario of one piece of work, a tour) nothing is counted and the block is one line: "No
+runs were counted. One piece of work goes the main way: chance plays no part." The exit code is that of the
+one run that is printed (4 when one of its expectations is not met), whatever the other runs say; `--keep`
+keeps that one run, and nothing of a count is written. Without a server the command counts in its own
+process and simply waits; forty runs of a large load take some seconds. Through a server one count is
+worked out at a time, and a count whose command was stopped before the answer is called off.
+
+#### A recorded run: `superglass run --import`
+
+```bash
+superglass run my-factory.arch3d.json --import last-night.otlp.json                  # what happened, where, and which names have no shape
+superglass run my-factory.arch3d.json --import last-night.otlp.json --trace slowest  # the steps of one piece of work, in the order they happened
+superglass run support-desk --import - --json < last-night.otlp.jsonl                # from standard input, as JSON with "recorded"
+```
+
+`--import <file>` reads a trace of a run that really happened (OpenTelemetry's traces as JSON, or what AWS
+X-Ray's BatchGetTraces answers: [traces.md](traces.md) says which files are read and
+[how a person comes by one](traces.md#how-a-person-comes-by-a-file)) and prints that run on the diagram:
+nothing is simulated. First the headline (`Recorded 21 Nov, 14:02 UTC: 42.5 s, 7,040 tokens, cost not in the
+trace`); `Work` and a line a piece of work, or with `--trace` the steps of that piece of work in the order
+they happened; `Worth a look`; how many spans are placed on shapes, each name of the trace that has no shape
+(`- 1 span at "search_orders" has no shape`), each pair of shapes the trace went between with no connector,
+and what was left out; last `Recorded 21 Nov, 14:02 UTC, read from last-night.otlp.json. Nothing here is
+simulated.` With `--json`: the report of [POST …/runs with `import`](api.md#a-recorded-run-import), with
+`recorded` (`names`: a row a name, with its shape's id or `null`). The samples in
+`src/factory/traces/fixtures/` are made up: no system wrote them.
+
+**Which files are read, and what leaves the machine.** Two: the trace file, read by the command itself
+(any file you type, or standard input), and the diagram (its file, its workspace folder, or the server it
+lives on). The trace is sent nowhere, not to the server either: the run is read in the command's own
+process. What is printed names the file by its base name, never by its folders, and holds the names the
+trace uses for its agents, tools and models. What was said in the run (a prompt, an answer, a tool's
+arguments) is never read.
+
+**To give a name of the trace a shape**, keep it with the shape and run the command again. There is no
+command of its own for it: `updateShape` with `facts` does it (the fact "Trace names", a comma between two
+names; `facts` replaces the shape's whole map, so give the others again):
+
+```bash
+echo '[{ "op": "updateShape", "shape": "Bedrock", "factory": { "facts": { "Trace names": "example-model-1, example-model-2" } } }]' | superglass apply my-factory.arch3d.json -
+```
+
+`superglass factory` then says the kept names on a line of their own under the shape, each in quotes, and
+`superglass outline` in the same quotes on the shape's line (`in a run: said: Trace names: "example-model-1", "example-model-2"`).
+
+**Refused** (exit 4, one sentence, nothing printed and nothing written): a file that is no trace, by its
+kind where that is known (a Superglass diagram, a CloudWatch Logs export, "none of the files Superglass reads as a
+recorded run"); a file over the reader's limit (64 MB); a trace of which nothing is placed, with its names
+and their counts; `--trace costliest` where the trace says no cost; and every other flag of a run beside
+`--import` but `--trace`, by the flag that was typed (`A recorded run is read as it happened: --seed reads a
+simulated run. With --import give --trace or nothing.`), a scenario's name too. A recorded run is not set
+beside a simulated or a kept one, and is not kept. A file that is not there exits with 3, and so does a
+folder where the file should be (`<its path> is a folder, not a file.`).
+
+Run properties are set with `superglass apply`: `factory` on `addShape`, `updateShape`, `connect`,
+`updateConnector` and in `updateWhere`'s `set` ([run properties](api.md#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)).
+A what-if is tried without changing the drawing; `adoptWhatIf`, through `superglass apply`, writes one into it.
+A fix that `superglass factory` names is made the same way, with the operation it stands for and an outcome by its
+name: "Send it to a person: Reviewer" is `{ "op": "connect", "from": "Coding agent", "to": "Reviewer",
+"factory": { "on": "gaveUp" } }`, where the text says "gave up"
+([the standard outcomes](api.md#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)).
+
+```bash
+superglass new "Ticket line" --from-ops skills/arch3d/examples/ticket-line.ops.json
+superglass factory ticket-line
+superglass scenario ticket-line "Ticket to merged pull request" --from skills/arch3d/examples/ticket-line.scenario.json
+echo '{ "starts": [{ "at": "Ticket", "count": 20, "label": "Ticket 4711" }], "whatIfs": [{ "changes": [{ "preset": "A second reviewer" }] }] }' | superglass scenario ticket-line "Ticket to merged pull request" --from -
+superglass scenario ticket-line "Ticket to merged pull request" --add-step "The reviewer reads the diff" --at Reviewer --after 5
+superglass scenario ticket-line "Ticket to merged pull request" --set-step st7 --say "The reviewer reads the diff and asks for a test"
+superglass scenario ticket-line "Ticket to merged pull request" --remove-step st7
+superglass scenarios ticket-line
+superglass run ticket-line --part lead
+superglass run ticket-line --part load                                 # exit 4: an expectation is not met
+superglass run ticket-line --what-if "A second reviewer" --trace 7     # exit 4: an expectation is not met
+superglass run ticket-line "A working day" --keep baseline
+superglass run ticket-line "A busy day" --plays --at worst             # the bottleneck, the things to try, what waits at its worst moment
+superglass run ticket-line "A busy day" --prove                        # the trials that test it, a line each
+echo '[{"op":"updateShape","shape":"Reviewer","factory":{"workers":3}}]' | superglass apply ticket-line -
+superglass run ticket-line "A working day" --compare baseline
+superglass undo ticket-line                                            # one reviewer again, as it was drawn
+```
+
+`superglass scenarios ticket-line` prints:
+
+```
+1 scenario of its own, and the one every diagram has:
+  "Ticket to merged pull request" (s1): 20 at once, 6 steps, 1 what-if, 1 expectation
+    One ticket becomes a merged pull request; CI is red once.
+  "A working day" (builtin:day, built in): a stream for a working day
+    Every source sends work for eight hours, starting on a Monday morning.
+See one with: superglass scenario <diagram> <name>
+```
+
+`superglass run ticket-line --part lead` prints:
+
+```
+Done in 1.2 h, $1.80
+
+Worth a look:
+- Ticket 4711 went round again, from CI back to Coding agent. The most laps were 2.
+
+Expected:
+- Merged within two hours: 1.2 h (met)
+
+No work waited at any shape.
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+`superglass run ticket-line --what-if "A second reviewer" --trace 7` prints (the findings and the expectations
+are left out here):
+
+```
+What if: A second reviewer · 19 of 20 done in 8.6 h, $1.42 each
+
+Scenario: Ticket to merged pull request, 20 at once
+What if: A second reviewer
+- Reviewer: 2 at once (drawn: 1)
+Compared with no what-if.
+
+19 of 20 done, 1 failed, in 8.6 h. Lead time of the slow ones 7 h, was 1.2 days.
+
+Done: 19 of 20 (was 19)
+Lead time: 3.3 h typical, 7 h slow (was 5.6 h)
+Waits most: Reviewer, 11 in line, 2.9 h (was 15)
+People: 14 h, 1.2 times for each one done (was 14 h)
+Cost: $1.42 each, $27, 1.8M tokens (was $1.42)
+
+Few pieces of work: different chances change this a good deal.
+…
+20 pieces of work in 8.6 h: 19 done, 1 failed. $27, $1.42 for each one done. 1.8M tokens.
+
+Worth a look
+- Pull request 7 stood in line at Coding agent for 41 min, 29% of its 2.3 h.
+
+Trace
+- Pull request 7: done, 2.3 h, $0.90, 60k tokens
+  - Ticket: entered, 0 s
+  - Coding agent: done, 46 min, $0.90, 60k tokens
+  - CI: passed, 20 min
+  - Reviewer: approved, 1.2 h
+  - Merged: done, 0 s
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+### Output
+
+| Command | |
+| --- | --- |
+| `superglass export <diagram> --format <fmt> --out <file> […]` | `json`, `svg`, `pptx`, `pdf`, `png`, `jpeg`, `webp`, `gif`, `mp4`, `webm`, `glb` |
+| `superglass export <diagram> --what story\|results\|trace\|factory\|bottleneck\|document --format <fmt> [--scenario <name>] [--part lead\|load] [--what-if <name>] [--work <which>] --out <file>` | what of an AI factory to export instead of the diagram: the **story** of a scenario (`mp4`, `webm`, `gif`, `pptx`, `pdf`, `md`), the **results** of its load (`png`, `mp4`, `md`), the **trace** of a piece of work, or with no `--work` the list of all work (`md`), the **factory** as text (`md`), or the **bottleneck** of its load with the things to try and what was tried, as text for a person (`md`; of a scenario with no load: what holds its one piece of work), or the **document**: the design document of the whole drawing, its text alone (`md`; every scenario, eight at the most, each run as the document runs it, so no option of a run goes with it; with no `--out` the file is `<diagram> - design document.md`). `md` is Markdown, written directly, with no browser. A format that `--what` does not have, and `md` with no `--what`, exit 2 and list the formats there are |
+| `superglass export <diagram> --what movie [--movie <name>] --out <file.mp4\|.webm\|.gif>` | the film of a movie (default: the first), as the Movie view plays it; with `--format png --second <s>` one picture of the film at that second |
+| `superglass screenshot <diagram> --movie <name> --second <s> --out <file.png>` | ONE frame of that movie's film at that second, as the film's file has it (`--second` is needed: there is no default): look at what you authored (`superglass factory <diagram> --only movies` says each camera mark's second) |
+| `superglass screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>] [--layer <layer>] [--shapes a,b] [--labels billboard\|flat\|document]` | a 1600 x 1000 picture to look at: the whole diagram, one layer alone, or a close-up of some shapes. `--labels flat` (and `document` on a diagram whose labels are flat) lays every shape name and zone title as the diagram has it, with no readable copy facing the screen; with `billboard` (the default) the name under a picture shape still lies on its layer, and one too small to read there is drawn again facing the screen; a connector's label always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up |
+| `superglass screenshot <diagram> --scenario <name> [--part lead\|load] [--what-if <name>] [--lens <lens>] [--work <which>] [--beat <n> \| --time <s>] --out <file.png>` | the AI factory's stage with that scenario's run on it: the work at a step (1 is the first, and the default) or at a moment, a what-if, a lens with its legend, a piece of work followed. Add `--shapes` to close in on a step: the picture shows those shapes with the step lit. `superglass export` takes the same flags for a picture or a video |
+| `superglass scaffold <diagram> [--out <folder>] [--dry-run] [--force] [--phase <name>]` | a starter repository made from the drawing: a README that tells its story and says where to begin, a folder for every agent, a page for every gate, store, model, tool, pipeline, test suite and environment, the drawing and its design under `docs`. Every place the drawing does not answer says `TO WRITE:`; nothing is invented. `--force` writes an earlier starter again and keeps every file a person changed. [scaffold.md](scaffold.md) |
+
+`--format` may be left out when `--out` has the extension; `--out` may be left out (the file is then named after
+the diagram, in the current folder); `--out -` writes the file to standard output.
+
+| Flag | [Export option](api.md#exports) | |
+| --- | --- | --- |
+| `--view 2d\|3d` | `mode` | the flat view from above, or the 3D view (default) |
+| `--camera <name>` | `view` | `iso` (default), `top`, `front`, `side`, or a saved view's name or id |
+| `--width <px>`, `--height <px>` | `width`, `height` | pictures and video |
+| `--scale <n>` | `scale` | pictures: a multiple of the 1600 x 1000 stage |
+| `--background <c>` | `background` | `document`, `transparent`, or a colour |
+| `--theme dark\|light` | `theme` | label inks on a transparent background |
+| `--in <sub-diagram>` | `diagram` | export the diagram inside a shape |
+| `--include-inside`, `--no-include-inside` | `includeSubDiagrams` | PowerPoint and PDF: a section for each diagram inside a shape (on by default) |
+| `--include-view`, `--no-include-view` | `includeView` | PowerPoint and PDF: open with a picture of the 3D view |
+| `--per-layer`, `--no-per-layer` | `perLayer` | PowerPoint and PDF: a slide or page per layer |
+| `--duration <s>`, `--fps <n>` | `duration`, `fps` | video |
+| `--what <what>` | `what` | `diagram` (default), `story`, `results`, `trace`, `factory` or `bottleneck`: what of an AI factory to export |
+| `--scenario <name>`, `--part lead\|load`, `--what-if <name>` | `scenario`, `part`, `whatIf` | which run: the scenario (default: the diagram's first), its lead or its load, with a what-if |
+| `--lens <lens>`, `--work <which>` | `lens`, `work` | a picture or a video of a run: the lens, with its legend, and the piece of work to follow; with `--what trace`, the piece of work to trace |
+| `--beat <n>`, `--time <s>` | `beat`, `time` | a picture of a run: the step (the flag counts from 1, the option from 0) or the moment to show |
+| `--option <key=value>` | any other | repeatable; the value is read as JSON when it is JSON; a dotted key nests: `--option quality=0.9 --option pageSize=a4 --option viewport.width=1200` |
+
+```bash
+superglass export ticket-line --what story --format md --out story.md
+superglass export ticket-line --what results --what-if "A second reviewer" --format md --out results.md
+superglass export ticket-line --what trace --part load --work slowest --format md --out trace.md
+superglass export ticket-line --what factory --format md --out factory.md
+superglass export ticket-line --what bottleneck --scenario "A busy day" --format md --out bottleneck.md
+```
+
+### Reference
+
+| Command | |
+| --- | --- |
+| `superglass catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>]` | the shape kinds and the concepts (about 200, in 19 sections) there are to draw with. Sizes are those of a shape theme (`--theme`; default `tiles`, what new diagrams start with): a concept the theme draws as a picture is listed with the shape `picture`. `--group` takes a section, `AWS` or one of AWS's categories. Needs no server. |
+
+**AWS's services** and their parts are concepts too (340 of them in AWS's 24 categories, each drawn with AWS's own
+icon; their ids begin `aws-`, and AWS Bedrock is `bedrock`). `superglass catalogue` does not list them unasked: after
+the catalogue it prints one line that says how many there are and how to see them, and one line that says the
+same of AWS CloudFormation's resource types, which are concepts by AWS's own name of each (`AWS::S3::Bucket`).
+
+```bash
+superglass catalogue --group AWS                         # their ids, one line a category, Artificial Intelligence first
+superglass catalogue --group "Artificial Intelligence"   # what each concept of a category is; a beginning is enough: --group storage
+superglass catalogue --search lambda                     # both lists: aws-lambda first, then function
+superglass catalogue --search "AWS::S3"                  # the service, then its resource types: forty at the most, and how many more
+superglass add-shape agent-flow --concept aws-bedrock-agentcore-runtime --label "Agent runtime"
+```
+
+A row of AWS's own ends `(AWS, {category})`. `--search` takes 200 letters at the most and looks through both
+lists, and an AWS concept whose short word, label, name or id was typed whole leads
+([the search](api.md#get-apicatalogue)). A search by words also lists, after the other rows, AWS's resource icons
+that every word names (a bucket, a role, a table: `--search "s3 bucket"`), the nearest first and forty at the
+most; such a row ends `(AWS resource icon, {category})`. A `--group` that is neither
+a section nor `AWS` nor a category is a usage error that names all three. A shape is added by the concept's id;
+what people call a service is answered with the id (`--concept S3`: `Did you mean "aws-simple-storage-service"?`),
+and so is an id that was guessed (`--concept aws-s3`). A `--fill` given to such a shape is kept and paints nothing:
+the answer says so in a warning.
+
+#### Extensions: `superglass extension`
+
+An extension adds to the app itself (`superglass extension list` names the kinds this build reads): data that the
+app reads, kept by the server in the workspace's folder `extensions/` ([extensions.md](extensions.md)).
+
+| Command | |
+| --- | --- |
+| `superglass extension list` | the kinds that can be added, what is built in, what is added, what is offered and what was taken out (`undo` puts it back) |
+| `superglass extension show <id>` | one extension as it is kept, as JSON |
+| `superglass extension contract <kind>` | how an extension of that kind is written, in full, with an example. Needs no server |
+| `superglass extension try <file> [--diagram <diagram>]` | whether the file passes, and what it would show on that diagram's run. Keeps nothing |
+| `superglass extension add <file> [--accept] [--merge]` | OFFERS the extension: "Kept as offered: Costs. Add it with the button on its card in the app, or again with --accept." `--accept` adds it at once, as the person at this terminal |
+| `superglass extension on <id>`, `off <id>` | switches one on or off |
+| `superglass extension remove <id>` | takes one out |
+| `superglass extension undo <id>` | puts back what was there before the last change, switch or removal |
+
+Each line printed is the sentence the MCP server's tool answers. A refusal exits with 4 (3 for an id that is not
+there). With a server running the command asks it and the app follows at once; on a workspace folder with no
+server (`--dir`) it works on the folder's `extensions/` itself. **`--dir` on a folder that a running server
+serves writes the files under that server**: the server reads them at its next question, but it tells no open
+page, which shows the change when it is loaded again or its window comes forward (and reads the shelf first
+when a script takes it to a view it does not have yet). Ask the server (`--server`, or no `--dir`) while the
+app is open. With a diagram given as a file there is no
+workspace: "An extension is kept in a workspace: name its folder with --dir, or a server."
+`superglass view <diagram> scenario <name> --view x-costs` takes the tab to a view that was added: the id is passed
+on and the server takes it while that view is added and on, and says why not otherwise.
+
+### Running Superglass
+
+| Command | |
+| --- | --- |
+| `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `ARCH3D_DIR`, else `~/superglass-diagrams`), then the report of `doctor`. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
+| `superglass doctor [--try-agent] [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app; with `--try-agent`, and never without it, ask the agent one short question and say whether it answers. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
+| `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>]` | start the [server](api.md#start-the-server). `--open` opens the app. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
+| `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
+| `superglass stop` | stop the server `superglass serve` started (one an agent session started for itself is left alone). Exit 5 when none is running. |
+| `superglass mcp [--dir <folder>] [--server <url>] [--port <n>]` | the [MCP server](mcp.md) on stdio. `superglass mcp --config` prints the configuration to paste into an MCP client. |
+| `superglass skill install [--target claude\|kiro\|codex\|agents\|<folder>] [--force] [--server <url>]` | install [the agent skill](#the-agent-skill) |
+| `superglass skill path` | where the skill is in this installation |
+
+`superglass agent bench` measures how quick the chat's agent is, as figures. It asks the agent a few everyday
+things, each on a fresh copy of an example or on an empty diagram, at your cost: every ask is a whole message
+on your subscription or your tokens. It says first how many questions it will ask and of which agent, and asks nothing until you say
+yes (`--yes` says it beforehand). `--times <n>` asks each thing up to 20 times, `--asks <a table's name or a file>` names
+other things to ask, `--agent`, `--model`, `--effort` and `--care quick|thorough` choose what is measured,
+`--out <file>` keeps the figures in a file and `--compare <file>` holds them against a file that `--out`
+wrote. The diagrams named "Bench: …" that it made on the server, and their chats, it takes away again unless
+you pass `--keep`.
+
+#### Start it and check it: `superglass start`, `superglass doctor`
+
+To use the app, read [running.md](running.md).
+
+`superglass start` is `superglass serve` with the sure choices, never a second server. It runs `serve` in the
+background, opens the app in the browser (`--no-open`, or `ARCH3D_NO_BROWSER=1`: it prints the address
+instead) and prints the report of `doctor`. Every option of `serve` passes through. What differs is the
+workspace: `serve` keeps `./diagrams` of the folder it was run in; `start` keeps ONE folder whichever folder it
+was run in: `--dir`, else `ARCH3D_DIR`, else `~/superglass-diagrams`. So the diagrams of a `serve` stay where they
+are, and `start` shows a new, empty workspace unless it is given that folder.
+
+- Run in a folder that has diagrams in `./diagrams`, it says how many and gives the line that runs the app on them
+  (`npx superglass stop`, then `npx superglass start --dir ./diagrams`: an app is showing another folder whenever it is said), then the line that shows one (`npx superglass open <diagram>`). It looks and counts: it never moves or copies a diagram.
+- Run a second time, it says that the app is already running, names the same workspace, says how to stop
+  it and opens the page. (`npx superglass` is typed in the Superglass folder:
+  [Getting it to run](#getting-it-to-run).)
+- Asked for another port or host while the app of the very workspace asked for already runs (on the usual port,
+  or where an earlier `start` put it), it starts nothing: it names that app, opens it and exits with 4. One folder
+  is never given a second server.
+- Started on another port than the usual one (`--port`), it prints the line that stops the app with the address
+  in it (`npx superglass stop --server http://127.0.0.1:5000`) and notes the address in the workspace (the file
+  `.arch3d-started.json`, written at every start): every command that is given no address finds that app where
+  nothing answers on the usual port, by the note in `./diagrams` of the folder it is typed in (or `--dir`, or
+  `ARCH3D_DIR`), then by the one in the workspace `start` uses. The line of a folder with diagrams of its own
+  names the port too (`… then npx superglass start --dir ./diagrams --port 5000`). A workspace folder
+  that `start` made is said to be new and empty.
+- Where the server on the port shows ANOTHER folder (a plain `superglass serve`, say), it starts nothing: it says
+  which folder that app shows, opens that app, gives the line that runs this workspace in its place
+  (`npx superglass stop`, then `npx superglass start`), prints the report of that app and exits with 4.
+
+Otherwise it exits as its report does: 0 when the app is whole, 1 when a needed part is missing. `--json`
+prints `{ url, workspace, app, started, opened, report }`, with `pid` and `log` where a server was started,
+`ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
+where the folder of an earlier name in your home holds diagrams beside the one that is open, and `asked` (the
+workspace that was asked for) where the app on the port shows another.
+
+`superglass doctor` only looks: it asks the server three questions (`GET /api/health`, `GET /api/agent/harnesses`,
+`GET /api/connect` for how the server is reached) and reads a few files of this computer. It starts no agent, writes no file, changes no setting and prints
+nothing of the environment. Its lines, always these and always in this order: this command and Node; the
+server and where it answers; the page; the workspace folder and how many diagrams it holds; whether the
+workspace can be written; the agent's tools (the MCP server); one line for each agent the server offers
+(installed and which version, or the server's own line of how to install it, or that nobody is signed in where
+the server knows); pictures (PNG, PDF): whether Chromium is here, or what still exports and the line that adds
+it. The last line, in every state: who can reach the app.
+
+```text
+ok   Superglass 0.1.0 on Node 22.12.0
+ok   The server answers at http://127.0.0.1:4317
+ok   The page is built and served
+ok   Workspace: /home/ada/superglass-diagrams (3 diagrams)
+ok   The workspace can be written
+ok   The agent's tools (the MCP server) are here
+ok   Agent: Claude Code is installed, version 2.1.0. The chat starts with this one; one agent is enough.
+no   Agent: Kiro CLI is not installed. Install Kiro CLI (kiro.dev), then run "kiro-cli login".
+ok   Pictures (PNG, PDF): Chromium is here
+
+Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.
+```
+
+It speaks to the server it was pointed at (`--server`, `ARCH3D_SERVER`, else `http://127.0.0.1:4317`). A
+server whose workspace is no folder of this computer (an app on another computer of yours, reached
+through a forwarded port) is described by its own answers alone: the workspace's rights, the agent's
+tools and Chromium are then three `?` lines that say "cannot be seen from here", and the last line no
+longer says "this computer". A server of this computer that was started with
+`--host` listens beyond it: the last line then says so, and gives the line that runs it for this computer only.
+A server of this computer that runs from ANOTHER installation of Superglass than this command (a checkout beside a
+release, say) gets `?` for the agent's tools: only this installation's files were read. `--dir` is refused
+(exit 2): `doctor` looks at a server, never at a folder by itself.
+`--json` prints
+`{ url, running, here, checks: [{ id, status, says }], reach, exit }`: the same facts as the lines.
+
+`superglass doctor --try-agent` does the one thing `doctor` never does by itself: it has the agent asked. It says
+first, on standard error, "This asks your agent, Claude Code, one short question and waits for its answer, for
+up to a minute."; then the server asks the agent the chat starts with its own one question
+(`POST /api/agent/harnesses/:id/trial`, [agent.md](agent.md)), and the report has one line more, after the
+agents (`id` `trial` in the JSON): `ok   Claude Code answers`, only where the agent said the asked word; or
+`no   Claude Code does not answer: …` with the cause in one sentence and what to do (an agent that ended
+cleanly with other words is said in its own words); or `?` where nothing was asked: "This server cannot try an
+agent yet." (a server without the trial), the server's own sentence where it would not ask now (the agent was
+tried a moment ago, or is being tried), or that no server answers. It exits with 1 when the agent was asked
+and did not answer.
+
+In a release (`superglass-<version>.tgz`, made by `npm run release`: [running.md](running.md)) the
+command is `./superglass` in the release's folder, and its sentences say so; typed by its path in another
+folder, they give the launcher by its whole path, so that a line to copy works where it is read.
+
+#### Your own agent on the running app: `superglass connect-agent`
+
+How does an agent you run yourself (Claude Code, Kiro, Codex, any other) work on the diagram you have open in
+the app? One thing says it, for this installation and this server, in two places: the dialog
+"Connect your own agent" in the app (the plug on the top bar) and this command. Both print the same steps and
+the same prompt.
+
+```bash
+superglass connect-agent                     # is the app running, where, which diagrams are open in it, and the steps
+superglass connect-agent --kind codex        # the steps for another agent: claude (the default), kiro, codex, agents
+superglass connect-agent --prompt            # only the prompt to give the agent, for the one diagram that is open
+superglass connect-agent checkout --prompt   # the same for that open diagram, by id or by name
+superglass connect-agent --json              # what the server answers at GET /api/connect (api.md)
+```
+
+- It asks the server at `--server`, `ARCH3D_SERVER` or `http://127.0.0.1:4317`, as `superglass status` does. With
+  none running it says what `superglass status` says and exits with 5.
+- It prints whether agents can connect and where the app runs, what an agent outside the app gets (held
+  against the chat inside it), each diagram that a tab has open by its name and id, the steps that set one kind
+  of agent up (the skill, the MCP tools, the command line, the API: each a line to copy), and the line that
+  prints the prompt.
+- **A diagram is open** when a tab of the app shows a diagram of the workspace (its address has `?doc=<id>`).
+  One that lives only in the browser is not listed and no agent reaches it: "Save to the workspace" in the
+  dialog gives it an id.
+- `--prompt` prints the prompt and nothing else, so that it can be piped into the clipboard: whatever it
+  refuses is said on standard error, a missing server too, and standard output stays empty. With several
+  diagrams open it asks which one and gives, under each, the line that prints its prompt (exit 2); a diagram
+  that no tab has open is refused (exit 3).
+  `--prompt --json` prints `{ diagram, prompt }`.
+- What the agent does once it has come (read the view first, open no second window, say what it did) is in
+  [the agent skill](#the-agent-skill), `connect.md`.
+
+---
+
+## Output, `--json` and exit codes
+
+Results go to standard output and nothing else does. Warnings and failures go to standard error.
+
+With `--json` a command prints one JSON object, and a failure is JSON too (on standard error). A control
+character after DEL, a mark that turns the order of a line and the other marks that no person sees are written
+as JSON escapes, such as `\u009b`: a parser reads the same value. The two joiners and the two selectors of an
+emoji, which ordinary text is written with, stay as they are. The document that `superglass show` prints is JSON
+without `--json` too, and is written the same way.
+
+```bash
+$ superglass add-shape checkout --concept service --label Payments --json
+{
+  "id": "checkout",
+  "server": "http://127.0.0.1:4317",
+  "revision": 5,
+  "results": [{ "op": "addShape", "id": "n5", "position": { "x": 460, "z": 0 } }],
+  "warnings": [],
+  "summary": { "name": "Checkout", "layers": 3, "shapes": 5, "connectors": 3, "views": 0, "subDiagrams": 0, "totalShapes": 5, "totalConnectors": 3 }
+}
+
+$ superglass apply checkout ops.json --json
+{"error":"ops[1] (addShape): \"concept\" \"servce\" is not in the catalogue. Did you mean \"service\" or \"Service\"? …","exit":4,"opIndex":1}
+```
+
+| Command | `--json` prints |
+| --- | --- |
+| `add-layer`, `add-shape`, `connect`, `layout`, `apply` | `{ id \| file, server?, revision, results, warnings, summary }`: one result per operation, with the ids it made |
+| `new` | the same, plus `name` and, on a server, `url` |
+| `list` | `{ server \| workspace, diagrams: [{ id, name, file, revision, modified, layers, shapes, connectors, subDiagrams }] }` |
+| `outline` | `{ id \| file, revision, outline, summary, warnings }` |
+| `show` | `{ id \| file, revision, warnings, document }` (without `--json`: the document itself) |
+| `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |
+| `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
+| `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
+| `check` | `{ id \| file, findings, checked, notChecked, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, and `factory`, the findings about the factory (left out with `--in`) |
+| `run` | `{ id \| file, scenario, part, whatIf, seed, asDrawn, stopped, ended, basis, headline, totals, stations, checks, problems, cases, text }`, with `comparison` when the run was compared, `kept` when it was kept, `bottleneck` for a load, and `plays`, `waiting`, `trials` when `--plays`, `--at`, `--prove` asked for them ([POST …/runs](api.md#post-apidiagramsidruns)); with `--import`: none of those six, and `recorded` ([a recorded run](api.md#a-recorded-run-import)) |
+| `open` | `{ id, url, opened }` |
+| `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |
+| `catalogue` | `{ kinds, concepts, groups, categories }` (`categories`: AWS's categories of the AWS concepts listed); with no filter [the whole catalogue](api.md#get-apicatalogue): also AWS's services under `aws`, the named colours, enumerated values and operation names |
+| `skill install` | `{ dir, files, replaced, target, mcpConfig }` |
+
+`revision` is `null` when there is no server: a server counts revisions, files on their own have none.
+
+| Exit code | Means |
+| --- | --- |
+| 0 | done |
+| 1 | failed while doing it: an export that went wrong, a file that could not be written |
+| 2 | the command line is wrong: unknown command or option, missing argument. The message suggests the nearest name. |
+| 3 | there is no such diagram or file |
+| 4 | refused: an operation that cannot be applied (nothing was changed; `opIndex` says which), an id that is taken, a stale `--if-revision`, a file that is not a diagram, a what-if or a step that is not there. Also `superglass run` when an expectation of the scenario is not met, and `superglass check` when something is wrong with the picture |
+| 5 | something the command needs is not there: no server answering where one was asked for, the web app not built, Chromium not installed, the command itself not built |
+
+---
+
+## A whole session
+
+With no server: a diagram built from nothing in a file, then exported.
+
+```bash
+superglass new "Software factory" --file factory.arch3d.json
+superglass add-layer factory.arch3d.json People --above "Layer 1"
+superglass add-layer factory.arch3d.json Tools --bottom
+superglass add-shape factory.arch3d.json --concept developer --label Dev --layer People
+superglass add-shape factory.arch3d.json --concept orchestrator --label Planner
+superglass add-shape factory.arch3d.json --concept claude-code --label "Coding agent"
+superglass add-shape factory.arch3d.json --concept bedrock --layer Tools
+superglass connect factory.arch3d.json Dev Planner --label asks
+superglass connect factory.arch3d.json Planner "Coding agent" --label "hands out"
+superglass connect factory.arch3d.json "Coding agent" Bedrock --dashed
+superglass layout factory.arch3d.json
+superglass outline factory.arch3d.json
+superglass export factory.arch3d.json --out factory.svg
+superglass export factory.arch3d.json --out factory.pptx
+```
+
+With a server: the same by id, in one batch, and a picture to look at.
+
+```bash
+superglass serve --background                       # http://127.0.0.1:4317, workspace ./diagrams
+superglass new "Checkout" --from-ops checkout.ops.json
+superglass open checkout                            # watch the rest happen in the browser
+superglass add-shape checkout --concept cache --label Sessions --layer Data
+superglass connect checkout "API gateway" Sessions --dashed
+superglass layout checkout
+superglass screenshot checkout --out checkout.png   # then look at it
+superglass export checkout --out checkout.pptx
+```
+
+`checkout.ops.json` is a list of [operations](api.md#operations); the `"ops"` of the
+[worked example in api.md](api.md#worked-example-three-layers-then-powerpoint-and-png) is one.
+
+---
+
+## The agent skill
+
+`skills/arch3d/` is an agent skill: a folder with a `SKILL.md` (when to use Superglass and how: checking and
+starting the server, the way to draw a diagram, the operations in brief, layout guidance, the concepts worth
+knowing, exports, troubleshooting), a longer `reference.md`, and a worked example under `examples/`. An agent
+that has it installed uses the MCP tools when it has them and this command line otherwise.
+
+```bash
+superglass skill install                    # ~/.claude/skills/arch3d   (Claude Code)
+superglass skill install --target kiro      # ~/.kiro/skills/arch3d
+superglass skill install --target codex     # ~/.codex/skills/arch3d
+superglass skill install --target agents    # ~/.agents/skills/arch3d
+superglass skill install --target .claude/skills    # a folder: the skill goes into <folder>/arch3d
+superglass skill path                       # where the skill is, to copy or link it yourself
+```
+
+- It copies the files and adds `LOCAL.md` to the copy: the exact command that runs this installation
+  (`node /path/to/superglass/cli/bin.js …`) and its MCP configuration, which a skill cannot know in general.
+- **Nothing is overwritten without `--force`.** When the skill is already there the command says so and exits
+  with 4. With `--force` the skill's files are overwritten in place; nothing is ever deleted.
+- A folder that exists and is not a Superglass skill (no `SKILL.md` named `arch3d`) is never written into, with or
+  without `--force`.
+- It prints what it did: the folder, every file, and the MCP configuration.
+- With `--server <address>` the MCP configuration it prints and writes into `LOCAL.md` names that server, so that
+  an agent's tools attach to the app that runs there. The address is written as it is read: `127.0.0.1:4317`
+  becomes `http://127.0.0.1:4317`. Without it the MCP server uses the Superglass server on port
+  4317 when one runs there, and otherwise starts one of its own ([mcp.md](mcp.md#configuration)).
+
+To give the agent the tools as well as the know-how, add the MCP server to its configuration: see
+[mcp.md](mcp.md#configuration).
+
+---
+
+## A shape of your own that stands in 3D
+
+`superglass apply` takes `"parts"` on `addShape` and `updateShape` (`superglass apply --help` names the field under
+both): a figure written as a few parts, with no 3D program.
+
+```bash
+echo '[{ "op": "addShape", "label": "Post", "parts": { "arch3d": "shape/1", "parts": [
+  { "is": "cylinder", "at": [0, 40, 0], "size": [12, 80], "colour": "#8d6e63" },
+  { "is": "box", "at": [0, 86, 0], "size": [60, 12, 6], "colour": "#2e7d32" } ] } }]' | superglass apply checkout -
+```
+
+The answer says the size the shape was given and what was built;
+`superglass screenshot checkout --out post.png --view 3d` shows it standing. The form: `docs/api.md`,
+"A shape of parts".
+
+## Files: a photo a diagram shows
+
+A diagram keeps a large file out of its own text. The bytes lie once in the workspace's store
+(`<workspace>/files/<hash>`, named by the SHA-256 of the bytes), and the diagram's table of files names them: a
+drawing that shows a 5 MB photo still saves in a few kilobytes, and the same bytes twice are one file.
+
+```bash
+superglass files add ./photo.png --diagram checkout --label "Team photo"
+```
+
+prints the file's card (`New` or `Already here`, its type told by its first bytes, its size, its hash) and adds a
+picture shape that shows it, in the photo's own proportions. Open the diagram in the app: the photo is a shape, and
+you connect to it like to any other. Exports hold the photo whole.
+
+| Command | What it does |
+| --- | --- |
+| `superglass files` | lists the store: each file's hash, type and size, and how full the store is |
+| `superglass files add <path> [--name <name>]` | stores the file and prints its card; `--name` is the name the card carries where it is not the file's own |
+| `superglass files add <path> --diagram <diagram> [--label <text>]` | stores it and adds a picture shape that shows it; `--label` names the shape (default: the file's name) |
+
+The bounds: a file is at most 32 MB, a picture at most 4096 px on a side and 8 MB, a workspace's store 2 GB
+(`superglass serve --max-files <MB>`, or `ARCH3D_MAX_FILES`), and a server takes 60 uploads a minute from one client.
+A diagram that is a file of its own (`--diagram ./drawing.arch3d.json`, no workspace) keeps the bytes inside
+itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card would carry: what follows
+the last slash, without control characters, at most 120 characters.
+
+A shape whose file is not in the store says "File not here" on the stage, over its small picture where it has one,
+and an export names it under its `Wrote …` line (`1 file is not here: "photo.png". …`; `said` with `--json`). Store
+the same bytes again and the shape is whole. The file's address, `/api/files/<hash>`, downloads it: a browser
+shows and runs nothing of a stored file.
+
+Only a picture is drawn: a picture shape that names another file (a PDF) says its name and what it is.

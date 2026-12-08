@@ -1,0 +1,68 @@
+/*
+ * "Change shape…": the list of every shape with what the shapes are now over it and the line of keys under it.
+ * The list is the wrap's chooser (`.wrap-kinds`, wrap.css) and its rows the rail's (`.pick`, rail.css): only
+ * what this dialog adds is here.
+ */
+
+.turn-into {
+  /* The chooser's list: higher than in the wrap's dialog, where it shares the room with three rows more. */
+  --wrap-list: min(52vh, 420px);
+  --wrap-list-least: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+}
+
+.turn-into__now {
+  flex: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.turn-into__keys {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.turn-into__keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/*
+ * ONE frame says what Enter takes: the row the keys or the pointer went to last (rail.css). The wrap's list
+ * frames its chosen kind wherever that frame is (wrap.css); here the row that is what the shapes are now keeps
+ * a frame only while the one frame stands on it. It is told by its name in the accent colour (rail.css) and by
+ * a dot in its corner, the dot of the line "Now: …" over the list.
+ */
+.turn-into .pick.is-armed:not([data-active]) {
+  box-shadow: none;
+}
+
+.turn-into__now[data-own-mark]::before,
+.turn-into .pick.is-armed::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.turn-into__now[data-own-mark]::before {
+  display: inline-block;
+  margin-right: var(--sp-2);
+}
+
+/* Beside the tile's picture, clear of the frame of the tile next to it. */
+.turn-into .pick.is-armed::after {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}

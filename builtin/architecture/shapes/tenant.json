@@ -1,0 +1,10 @@
+{
+  "name": "Tenant",
+  "hint": "One customer's part of the platform",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#8a94a6" },
+  "words": "org account",
+  "run": { "role": "none" },
+  "order": 2140
+}

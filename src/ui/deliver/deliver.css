@@ -1,0 +1,87 @@
+/* The dialog "Design document": three typed things, the sections, what it holds, how it begins. */
+
+.deliver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  font-size: var(--text-lg);
+}
+
+.deliver__who {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-3);
+}
+
+.deliver__sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.deliver__sections > legend {
+  padding: 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.deliver__holds {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.deliver__preview-head {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.deliver__preview {
+  max-height: 180px;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg-hover);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.deliver__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.deliver__asks {
+  flex: 1 1 100%;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: var(--text-lg);
+}
+
+.deliver__asks:empty {
+  display: none;
+}
+
+.deliver__keys {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}

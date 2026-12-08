@@ -1,0 +1,264 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp, sampleDocument } from '../../commands/defs/testkit'
+import { getCommand, isEnabled, registerCommands, runCommand } from '../../commands/registry'
+import { BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS } from '../../factory/words/leanLines'
+import { createDocument } from '../../model/defaults'
+import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { asWhereNoFolderCame, folderHasCome, placeLineFailed, placeLineStands } from '../chrome/leanStands'
+import { CHIP } from '../factory/picture/words'
+import { leanGivesDocksBack } from '../factory/leanDocks'
+import { registerFactoryView } from '../factory/slots'
+import { HOVER_DELAY } from '../kit/Tooltip'
+import { leanGivesSidePanelBack } from '../sidePanel/away'
+import { startHearer, useSaid } from './hearer'
+import { PLACE_FORMS } from './lineFit'
+import { NOTHING_SAID } from './lineSays'
+import { PLACES } from './places'
+import { PlaceLine } from './PlaceLine'
+
+/*
+ * The simple UI's (UI-v2's) place line in a page without layout: what it says of the open place, the chip of a
+ * diagram inside a shape with its way out, and at its right the classic UI's own scenario's picker and run's
+ * chip (the 2D and 3D switch is the foot line's "3D"). The registry and the stores are the app's own.
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+// The chips as they are, until a case says that they are to throw as they are drawn.
+const given = vi.hoisted(() => ({ chipsThrow: false }))
+vi.mock('./Chips', async (importOriginal) => {
+  const [real, { createElement }] = [await importOriginal<typeof import('./Chips')>(), await import('react')]
+  function Chips() {
+    if (given.chipsThrow) throw new Error('A chip fell.')
+    return createElement(real.Chips)
+  }
+  return { ...real, Chips }
+})
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let page: { host: HTMLDivElement; root: Root }
+const line = () => page.host.querySelector<HTMLElement>('[data-testid="lean-place"]')!
+const says = () => line().querySelector('.lean-place__says')?.textContent
+const inside = () => line().querySelector('.lean-place__inside')
+const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+const draw = () => act(() => page.root.render(<PlaceLine />))
+
+beforeEach(() => {
+  resetApp()
+  registerAllCommands()
+  useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, viewMode: '2d' })
+  page = placeInPage()
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  // No later case of this file meets the simple UI: the classic UI is in use and the room's holders are empty.
+  startShell(null)
+  asWhereNoFolderCame()
+  leanGivesSidePanelBack()
+  leanGivesDocksBack()
+  for (const one of useUI.getState().toasts) useUI.getState().dismissToast(one.id)
+  useSaid.setState({ said: NOTHING_SAID, open: false, delivered: 0 })
+})
+
+describe('the place line of the simple UI', () => {
+  it('says of each of the seven places what it is for, to the letter, the same on a drawing that holds nothing as on one with shapes: Build’s has no count, and no place says a need', () => {
+    for (const doc of [sampleDocument(), createDocument('Nothing yet')]) {
+      act(() => useDoc.setState({ doc }))
+      draw()
+      for (const { view } of PLACES) {
+        act(() => useUI.setState({ factoryView: view }))
+        expect(says(), view).toBe(PLACE_SAYS[view])
+        expect(says(), view).not.toMatch(/\d|nothing|no shapes|needs|yet/i)
+      }
+    }
+  })
+
+  it('lays the place’s sentence as its two parts, the place’s name and what the place is for, which together are the sentence to the letter; a rest of the pointer says nothing while no part is cut, and the sentence whole where one is', () => {
+    draw()
+    const part = (name: string) => line().querySelector(`.lean-place__says > .lean-place__${name}`)?.textContent
+    expect([part('name'), part('what'), says()]).toEqual(['Build', PLACE_SAYS.build.slice('Build'.length), PLACE_SAYS.build])
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect([part('name'), part('what'), says()]).toEqual(['Basic', BASIC_SAYS.slice('Basic'.length), BASIC_SAYS])
+    vi.useFakeTimers()
+    const width = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth')
+    const atRest = (): string => {
+      const sentence = line().querySelector('.lean-place__says')!
+      const pointer = (kind: string) => {
+        const event = new MouseEvent(kind, { bubbles: true })
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+        act(() => void sentence.dispatchEvent(event))
+      }
+      pointer('pointerover')
+      act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+      const said = document.querySelector('.k-tooltip')?.textContent ?? ''
+      pointer('pointerout')
+      act(() => void vi.advanceTimersByTime(HOVER_DELAY))
+      return said
+    }
+    try {
+      expect(atRest()).toBe('')
+      // A page without layout cuts nothing: from here every part is wider than its box.
+      Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 1 })
+      expect(atRest()).toBe(BASIC_SAYS)
+    } finally {
+      if (width) Object.defineProperty(Element.prototype, 'scrollWidth', width)
+      vi.useRealTimers()
+    }
+  })
+
+  it('says “Inside” and the name of the shape whose diagram is open, with “Out”, which runs “Back to the diagram above”; of a shape with no name it says the open diagram’s own name, the word once; and nothing of it on the whole drawing', () => {
+    draw()
+    expect(inside()).toBeNull()
+    const title = getCommand('diagram.close')?.title
+    const ran: string[] = []
+    // The way out by its own title; what it does to the stage is the command's, held where it is defined.
+    registerCommands([{ id: 'diagram.close', title: title ?? '', group: 'View', run: () => void ran.push('diagram.close') }])
+    act(() => {
+      useDoc.getState().createSubDiagram('a')
+      useDoc.getState().enterDiagram('a')
+    })
+    expect(inside()?.querySelector('.lean-place__where')?.textContent).toBe(`${INSIDE} Client`)
+    const out = inside()!.querySelector('button')!
+    expect([out.textContent, out.getAttribute('data-command'), title]).toEqual([OUT, 'diagram.close', 'Back to the diagram above'])
+    press(out)
+    expect(ran).toEqual(['diagram.close'])
+    act(() => void useDoc.getState().exitDiagram())
+    expect(inside()).toBeNull()
+    // A shape that has no name: its diagram is called "Inside this shape" by the app, and the chip says that, the word once.
+    act(() => {
+      useDoc.getState().updateNode('b', { label: '' })
+      useDoc.getState().createSubDiagram('b')
+      useDoc.getState().enterDiagram('b')
+    })
+    expect(inside()?.querySelector('.lean-place__where')?.textContent).toBe(`${INSIDE} this shape`)
+  })
+
+  it('holds at its right the classic UI’s scenario’s picker in every place of AI factory but Build, where the scenario is a row of “More”; the words “A picture, not a factory” on a marked drawing alone, and the run’s chip; no 2D and 3D switch (it is the foot line’s “3D”), no tab and no arrow of the classic row', () => {
+    draw()
+    const marked = () => line().querySelector('[data-testid="factory-rest-chip"]')?.textContent ?? null
+    const picker = () => line().querySelector('[data-testid="scenario-picker"]')
+    expect(picker()).toBeNull()
+    for (const { view } of PLACES.filter((place) => place.view !== 'build')) {
+      act(() => useUI.setState({ factoryView: view }))
+      expect(picker(), view).not.toBeNull()
+    }
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect(picker()).toBeNull()
+    expect(marked()).toBeNull()
+    act(() => useDoc.getState().updateFactory({ picture: true }))
+    expect(marked()).toBe(CHIP)
+    act(() => useDoc.getState().updateFactory({ picture: false }))
+    // The 2D and 3D switch has left the line: "3D" is one button of the foot line (./FootLine.test.tsx).
+    expect(line().querySelectorAll('[role="radio"]').length).toBe(0)
+    expect(line().querySelectorAll('[role="tab"], .visited-arrows, [data-testid="factory-strip"]').length).toBe(0)
+  })
+
+  it('says in Basic what Basic is for, with the drawing’s counts, and holds nothing of the classic row at its right: no picker, no run’s chip, no 2D and 3D switch', () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    draw()
+    expect(says()).toBe(BASIC_SAYS)
+    expect([...line().firstElementChild!.children].map((part) => part.className).filter((name) => name.startsWith('lean-'))).toEqual(['lean-place__says', 'lean-place__counts', 'lean-place__end'])
+    expect([...line().querySelectorAll('[role="radio"]')].map((side) => side.textContent)).toEqual([])
+    expect(line().querySelectorAll('[data-testid="scenario-picker"], [data-testid="run-chip"], [role="tab"]').length).toBe(0)
+  })
+
+  it('leaves “Choose a scenario” and “Rename the scenario” able to run with the simple UI in use and the place line drawn, and the rename’s field stands in the picker’s place, in a place whose line keeps the picker (a guard)', () => {
+    startShell('lean')
+    act(() => useUI.setState({ factoryView: 'observe' }))
+    draw()
+    act(() => void runCommand('scenario.new'))
+    expect([isEnabled(getCommand('scenario.pick')!), isEnabled(getCommand('scenario.rename')!)]).toEqual([true, true])
+    act(() => void runCommand('scenario.rename'))
+    expect(line().querySelector('[data-testid="scenario-picker"] input')).not.toBeNull()
+  })
+
+  it('lays its parts inside one fitted row, in their order: the sentence with its counts, the chip of a diagram inside, the chips, the classic UI’s three, then the app’s voice (what was last said, “Said earlier”), and the line’s end, which never gives way; nothing of the voice until something was said; and as it mounts it says that it stands', () => {
+    startShell('lean')
+    startHearer()
+    folderHasCome()
+    placeLineFailed()
+    expect(placeLineStands()).toBe(false)
+    draw()
+    expect(placeLineStands()).toBe(true)
+    const row = line().firstElementChild!
+    const parts = () => [...row.children].map((part) => part.className.split(' ').find((name) => name.startsWith('lean-')) ?? part.className)
+    expect([line().children.length, row.className, PLACE_FORMS.includes(line().getAttribute('data-form') as (typeof PLACE_FORMS)[number])]).toEqual([1, 'lean-place__row', true])
+    expect(parts()).toEqual(['lean-place__says', 'lean-place__counts', 'lean-place__run', 'chrome-sr-only', 'chrome-sr-only', 'lean-place__end'])
+    act(() => {
+      useDoc.getState().createSubDiagram('a')
+      useDoc.getState().enterDiagram('a')
+      // A layer an agent set aside on this page: the chip of what is not shown.
+      useUI.setState({ asideLayerIds: [useDoc.getState().doc.layers[0].id] })
+    })
+    act(() => useUI.getState().toast('Copied.'))
+    expect(parts()).toEqual(['lean-place__says', 'lean-place__inside', 'lean-chip', 'lean-place__run', 'lean-place__voice', 'chrome-sr-only', 'chrome-sr-only', 'lean-place__end'])
+    expect([...row.querySelector('.lean-place__voice')!.children].map((part) => part.getAttribute('data-testid'))).toEqual(['lean-said', 'lean-said-earlier'])
+    // The whole sentence is in the page, whatever the line has room for.
+    expect(row.querySelector('.lean-said__words')?.textContent).toBe('Copied.')
+  })
+
+  it('ends in what never gives way, “More”, and in nothing before it; a chip that throws leaves it standing: in the place of what gives way stands its boundary’s own message, the line no longer speaks, and mounted anew it stands again', () => {
+    startShell('lean')
+    startHearer()
+    folderHasCome()
+    const takeBack = registerFactoryView('observe', { Dock: () => null })
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      draw()
+      const row = line().firstElementChild!
+      const end = () => row.querySelector('.lean-place__end')
+      const ends = () => [...end()!.querySelectorAll('button')].map((button) => button.textContent)
+      expect([ends(), row.lastElementChild === end()]).toEqual([[MORE], true])
+      act(() => useUI.setState({ factoryView: 'observe' }))
+      expect([ends(), row.lastElementChild === end(), placeLineStands()]).toEqual([[MORE], true, true])
+      // The chips throw as the line is drawn for another place.
+      given.chipsThrow = true
+      act(() => useUI.setState({ factoryView: 'phases' }))
+      expect([row.querySelector('.boundary-error strong')?.textContent, says(), placeLineStands()]).toEqual(['Place line stopped working', undefined, false])
+      expect([ends(), row.lastElementChild === end()]).toEqual([[MORE], true])
+      given.chipsThrow = false
+      press(row.querySelector('.boundary-error button')!)
+      expect([says(), placeLineStands(), ends()]).toEqual([PLACE_SAYS.phases, true, [MORE]])
+    } finally {
+      given.chipsThrow = false
+      quiet.mockRestore()
+      takeBack()
+    }
+  })
+
+  it('follows Build’s sentence, and Basic’s, with the counts of the drawing in the status bar’s own words: its shapes and connectors with nothing selected, what is selected, the whole’s counts and never the figure of “show only”, and nothing on a drawing that holds no shape; no other place has them; and no 2D and 3D switch stands in the line', () => {
+    draw()
+    const counts = () => line().querySelector('.lean-place__counts')?.textContent ?? null
+    expect([says(), counts()]).toEqual([PLACE_SAYS.build, '4 shapes, 2 connectors.'])
+    act(() => useUI.getState().select({ nodeIds: ['a', 'b', 'c'], edgeIds: [] }))
+    expect(counts()).toBe('3 shapes selected.')
+    act(() => useUI.getState().select({ nodeIds: ['a'], edgeIds: ['ab'] }))
+    expect(counts()).toBe('2 selected.')
+    act(() => {
+      useUI.getState().select({ nodeIds: [], edgeIds: [] })
+      useUI.getState().showOnly(['a'])
+    })
+    expect(counts()).toBe('4 shapes, 2 connectors.')
+    act(() => useUI.getState().showOnly(null))
+    for (const { view } of PLACES.filter((place) => place.view !== 'build')) {
+      act(() => useUI.setState({ factoryView: view }))
+      expect(counts(), view).toBeNull()
+    }
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect([says(), counts()]).toEqual([BASIC_SAYS, '4 shapes, 2 connectors.'])
+    act(() => useDoc.setState({ doc: createDocument('Nothing yet') }))
+    expect(counts()).toBeNull()
+    act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
+    expect([says(), counts()]).toEqual([PLACE_SAYS.build, null])
+    expect(line().querySelectorAll('[role="radio"]').length).toBe(0)
+  })
+})

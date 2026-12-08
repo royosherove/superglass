@@ -1,0 +1,114 @@
+// The italic faces of the label font: the app loads only the upright ones, and a slanted upright
+// would not match the true italic the scene draws.
+import '@fontsource/barlow-semi-condensed/500-italic.css'
+import '@fontsource/barlow-semi-condensed/700-italic.css'
+// The monospace font of a text shape or a note, and what makes the field's columns the scene's.
+import '../../assets/fonts/dejavu-sans-mono/mono.css'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { inkFor, labelOnBackground, resolveTextColor } from '../../model/colors'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import type { EditingTarget } from '../../store/uiStore'
+import { edgeLook } from '../edges/look'
+import { labelFontFamily } from '../fonts'
+import { lineHeightOf } from '../nodes/textFit'
+import { useLowView } from '../nodes/labelView'
+import { runEditorSession, sameTarget } from './editorSession'
+import { currentLabel } from './labelCommit'
+
+/**
+ * The inline label editor: a text field laid exactly over the label of the shape or connector named by
+ * `useUI.editing`, so typing feels like typing on the diagram itself.
+ *
+ * This file is only the field and how it looks. What it does (where it sits, which keys it takes, when the
+ * text is written to the document) is in editorSession.ts.
+ */
+export function LabelEditor() {
+  const editing = useUI((s) => s.editing)
+  const exporting = useUI((s) => s.exporting)
+  // Not held back while one diagram is swapped for another. An edit that is open when a swap starts is closed
+  // by its session, and the swap itself clears `editing`, so anything asked for here during a swap is about the
+  // diagram that has just come onto the stage: a shape dropped from the keyboard while it is still bursting
+  // open. The field must be there to take the name typed next, or those keys would run as shortcuts.
+  if (!editing || exporting) return null
+  // Keyed so that moving on to another item starts a fresh field instead of carrying the text over.
+  return <OpenEditor key={`${editing.type}:${editing.id}`} target={editing} />
+}
+
+/** A connector as it is drawn when nothing is going on: the text being typed is not dimmed or highlighted. */
+const PLAIN = { selected: false, hovered: false, dimmed: false }
+
+function OpenEditor({ target: { type, id } }: { target: EditingTarget }) {
+  // The store hands out a new object for every `setEditing` call; the session below should only restart
+  // when it is really about a different item.
+  const target = useMemo<EditingTarget>(() => ({ type, id }), [type, id])
+  const node = useDoc((s) => (type === 'node' ? s.doc.nodes[id] : undefined))
+  const edge = useDoc((s) => (type === 'edge' ? s.doc.edges[id] : undefined))
+  const background = useDoc((s) => s.doc.settings.background)
+  // Near level, the scene stands every name up; the field is told as the names are, so it stands where they do.
+  const low = useLowView()
+  const [initial] = useState(() => currentLabel(target) ?? '')
+  const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  // A layout effect, so the field is on its label and focused before it is first painted.
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const input = inputRef.current
+    if (box && input) return runEditorSession(target, box, input)
+    // Asked to edit something that does not exist: there is no field to close, so close the request,
+    // or the rest of the app would go on believing that text is being edited.
+    if (sameTarget(useUI.getState().editing, target)) useUI.getState().setEditing(null)
+  }, [target])
+
+  if (!node && !edge) return null
+
+  // The ink and what it is read against are asked of the shape itself, as the scene does: a name lies on its
+  // shape's colour or on the sheet, and artwork decides which for itself (a caption underneath, or on its face).
+  const nodeInk = node ? resolveTextColor(node, background) : undefined
+
+  // Size, position and alignment are written straight to the element every frame by the session; React only
+  // sets what follows from the item's style, and leaves the properties it does not name alone.
+  const style: CSSProperties & Record<'--so-backing', string> & Partial<Record<'--so-tag' | '--so-tag-ink', string>> = {
+    fontFamily: labelFontFamily(node?.style.font),
+    fontWeight: node?.style.bold ? 700 : 500,
+    // The monospace font has no slanted face: the scene draws its upright one, and so does the field.
+    fontStyle: node?.style.italic && node.style.font !== 'mono' ? 'italic' : 'normal',
+    // A frame in the monospace font stands at that font's own line distance on the stage, and so in the field.
+    lineHeight: lineHeightOf(initial, node?.style.font),
+    color: nodeInk ?? (edge ? edgeLook(edge, background, PLAIN).label : undefined),
+    // What the text is read against, for when the field needs a backing of its own.
+    '--so-backing': node && !labelOnBackground(node) ? node.style.fill : background,
+    // Standing up, a shape's name is on a tag in the shape's colour, in the ink for that (as NodeMesh hands
+    // them to the label), also when lying down it is a caption read against the sheet.
+    '--so-tag': node?.style.fill,
+    '--so-tag-ink': node ? (node.style.textColor === 'auto' ? inkFor(node.style.fill) : node.style.textColor) : undefined,
+  }
+
+  return (
+    <div
+      ref={boxRef}
+      className="so-editor"
+      data-testid="label-editor"
+      data-value={initial}
+      data-low-view={low ? '' : undefined}
+      data-font={node?.style.font}
+      style={style}
+    >
+      <textarea
+        ref={inputRef}
+        className="so-editor__input"
+        defaultValue={initial}
+        rows={1}
+        spellCheck={false}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        enterKeyHint="done"
+        placeholder={type === 'edge' ? 'Label' : node?.kind === 'text' ? 'Text' : undefined}
+        aria-label={type === 'edge' ? 'Connector text' : 'Shape text'}
+      />
+    </div>
+  )
+}

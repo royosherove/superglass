@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 98" data-height="20">
+  <path d="M70.5 79L10 79A9 9 0 0 1 1 70L1 10A9 9 0 0 1 10 1L100 1A9 9 0 0 1 109 10L109 40.5L77 40.5A6.5 6.5 0 0 0 70.5 47L70.5 79Z" fill="#ff6f5c" stroke="#944035" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="0"/>
+  <path d="M3.6 20L3.6 10.1A6.5 6.5 0 0 1 10.1 3.6L99.9 3.6A6.5 6.5 0 0 1 106.4 10.1L106.4 20L3.6 20ZM41.6 11A3.6 3.6 0 0 1 38 14.6A3.6 3.6 0 0 1 34.4 11A3.6 3.6 0 0 1 38 7.4A3.6 3.6 0 0 1 41.6 11ZM17.6 11A3.6 3.6 0 0 1 14 14.6A3.6 3.6 0 0 1 10.4 11A3.6 3.6 0 0 1 14 7.4A3.6 3.6 0 0 1 17.6 11ZM29.6 11A3.6 3.6 0 0 1 26 14.6A3.6 3.6 0 0 1 22.4 11A3.6 3.6 0 0 1 26 7.4A3.6 3.6 0 0 1 29.6 11Z" fill="#ffffff" fill-rule="evenodd" data-role="accent" data-raise="1"/>
+  <rect x="17.6" y="35.6" width="10.8" height="26.8" fill="none" stroke="#ffffff" stroke-width="11.2" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <rect x="45.85" y="33.85" width="14.3" height="7.3" fill="none" stroke="#ffffff" stroke-width="7.7" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <rect x="45.85" y="56.85" width="14.3" height="7.3" fill="none" stroke="#ffffff" stroke-width="7.7" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <path d="M113 97L77 97A2 2 0 0 1 75 95L75 47A2 2 0 0 1 77 45L99.93 45A2.16 2.16 0 0 1 101.46 45.63L114.36 58.54A2.17 2.17 0 0 1 115 60.07L115 95A2 2 0 0 1 113 97Z" fill="#ffffff" stroke="#944035" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-raise="1"/>
+  <polyline points="100,46 100,60 114,60" fill="none" stroke="#944035" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="85" y1="72" x2="105" y2="72" fill="none" stroke="#ff6f5c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+  <line x1="85" y1="83" x2="99" y2="83" fill="none" stroke="#ff6f5c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" data-role="accent"/>
+</svg>

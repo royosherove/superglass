@@ -1,0 +1,1098 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The stage says whether it still moves and what waits at the playhead (src/factory/stage.ts, tested there). A
+// test may say both itself, to hold what the tab's report does with them; left alone they are the stage's own.
+const stage = vi.hoisted(() => ({ moving: false, says: undefined as string | null | undefined }))
+vi.mock('../factory/stage', async (original) => {
+  const real = await original<typeof import('../factory/stage')>()
+  return {
+    ...real,
+    playbackIsAnimating: () => stage.moving || real.playbackIsAnimating(),
+    stageWaits: () => (stage.says === undefined ? real.stageWaits() : { any: stage.says !== null, causes: [], shown: null, says: stage.says }),
+  }
+})
+
+import { applyOps } from '../api/ops'
+import { dataUrl } from '../files/base64'
+import { FILE_LIMITS } from '../files/limits'
+import { entry, factsOf } from '../files/table'
+import type { FileTable } from '../files/table'
+import { namedTableOf } from '../files/tableTestkit'
+import { createDocument } from '../model/defaults'
+import { flattenToRoot } from '../model/diagrams'
+import { fileNamesRead } from '../model/fileEnds'
+import type { ArchDocument } from '../model/types'
+import { serializeDocument } from '../model/validate'
+import { NAME } from '../name.mjs'
+import { AT_REVIEWER } from '../factory/bottleneck/testkit'
+import { summarize } from '../factory/engine'
+import { openScenario, useRun } from '../factory/runStore'
+import { groundOf } from '../factory/waits'
+import type { TriedRun } from '../factory/waits'
+import { lineAtReviewer } from '../factory/waits/testkit'
+import { useDoc } from '../store/docStore'
+import { useUI } from '../store/uiStore'
+import { keeping } from '../ui/chrome/keeping'
+import { keepingFacts } from '../ui/chrome/useKeeping'
+import { useRemote } from './status'
+import { agentTurnEnded, disconnectFromWorkspace, openWorkspaceDiagram, sayNothingOf } from './sync'
+import { Stream } from './testkit'
+import { currentViewState } from './uiActions'
+
+/** A workspace diagram with a shape that has a diagram inside it. */
+function workspaceDiagram(): ArchDocument {
+  const doc = createDocument('Checkout')
+  doc.id = 'd_checkout'
+  doc.layers[0].id = 'l1'
+  doc.groundLayerId = 'l1'
+  return applyOps(doc, [
+    { op: 'addShape', kind: 'roundedBox', label: 'Planner', position: { x: 0, z: 0 } },
+    { op: 'addShape', kind: 'roundedBox', label: 'Orders', position: { x: 300, z: 0 } },
+    { op: 'createSubDiagram', shape: 'Planner', name: 'Inside planner' },
+    { op: 'addShape', kind: 'box', label: 'Think', diagram: 'g1', position: { x: 0, z: 0 } },
+  ]).doc
+}
+
+interface FakeServer {
+  /** What was saved to the diagram, in order. */
+  saved: string[]
+  /** Someone else (an agent) changes the diagram: the file holds `next` from now on, and the tabs are told. */
+  change: (next: ArchDocument) => void
+  /** As `change`, but the tabs are told only when the function this returns is called: the news is on its way. */
+  changeUntold: (next: ArchDocument) => () => void
+  /**
+   * From now on a save is answered with this status instead of being taken, and with `sentence` as what the
+   * workspace says of it (null: an answer with no body). 0: saves are taken again.
+   */
+  refuse: (status: number, sentence?: string | null) => void
+  /** How many saves were answered with a refusal. */
+  refusals: () => number
+  /** Whether a server answers for the diagram at all: where none does, a save ends as a request that got no answer. */
+  reached: (is: boolean) => void
+  /** From now on a save takes this long to be answered. */
+  slow: (ms: number) => void
+  /** The revision each save named as the one it was made on (`If-Match`), in order. */
+  madeOn: string[]
+}
+
+/** A stand-in for the Superglass server that holds one diagram, "checkout", and remembers what was saved to it. */
+function fakeServer(doc: ArchDocument): FakeServer {
+  const saved: string[] = []
+  let held = doc
+  let revision = 1
+  let refused = 0
+  let refusedWith: string | null = null
+  let refusals = 0
+  let reached = true
+  let delay = 0
+  const madeOn: string[] = []
+  const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
+  Stream.open = []
+  vi.stubGlobal('EventSource', Stream)
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input)
+    const method = init?.method ?? 'GET'
+    if (path === '/api/health') return answer({ name: 'arch3d' })
+    if (path === '/api/diagrams/checkout' && !reached) throw new TypeError('Failed to fetch')
+    if (path === '/api/diagrams/checkout' && method === 'GET') return answer({ document: JSON.parse(serializeDocument(held)) as unknown, revision })
+    if (path === '/api/diagrams/checkout' && method === 'PUT') {
+      if (refused) {
+        refusals += 1
+        return refusedWith === null ? new Response(null, { status: refused }) : answer({ error: refusedWith }, refused)
+      }
+      const body = String(init?.body)
+      madeOn.push(((init?.headers ?? {}) as Record<string, string>)['If-Match'])
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+      saved.push(body)
+      revision += 1
+      return answer({ revision })
+    }
+    if (path === '/api/diagrams/checkout/ui') return answer({})
+    return answer({ error: 'Not here.' }, 404)
+  })
+  const changeUntold = (next: ArchDocument): (() => void) => {
+    held = next
+    revision += 1
+    const news = { kind: 'updated', revision, by: 'agent' }
+    return () => {
+      for (const stream of Stream.open) stream.emit('change', news)
+    }
+  }
+  return {
+    saved,
+    change: (next) => changeUntold(next)(),
+    changeUntold,
+    refuse: (status, sentence = 'Changed elsewhere.') => {
+      refused = status
+      refusedWith = sentence
+    },
+    refusals: () => refusals,
+    reached: (is) => {
+      reached = is
+    },
+    slow: (ms) => {
+      delay = ms
+    },
+    madeOn,
+  }
+}
+
+/** A saved diagram as it was sent. */
+function sent(body: string): ArchDocument {
+  return JSON.parse(body) as ArchDocument
+}
+
+function toasts(): string[] {
+  return useUI.getState().toasts.map((toast) => toast.message)
+}
+
+/** Every sentence that the tab raised, in order, each as often as it was raised: a message leaves the store by itself after a while. */
+const said: string[] = []
+const heard = new Set<number>()
+useUI.subscribe((state) => {
+  for (const toast of state.toasts) {
+    if (heard.has(toast.id)) continue
+    heard.add(toast.id)
+    said.push(toast.message)
+  }
+})
+
+/** No message is up and none was said: how every row begins, and each round of a row that opens the diagram anew. */
+function nothingSaid(): void {
+  useUI.setState({ toasts: [] })
+  said.length = 0
+}
+
+/** What the workspace answers a save of a diagram that has two files there, as the workspace words it. */
+const TWO_FILES = `"checkout" has 2 files in the workspace, ${fileNamesRead('drawing', 'checkout').join(' and ')}: rename all but one, and each is then a diagram of its own.`
+
+/** What the tab says of a save that got no answer, or that failed on the server. */
+const KEEPS_TRYING = `This diagram could not be saved to the workspace. ${NAME.display} keeps trying; check that the server is still running.`
+
+/** What the tab says of a save that the workspace refused in the sentence `sentence`. */
+const refusedSays = (sentence: string): string => `This diagram could not be saved to the workspace. ${sentence}`
+
+/** The clock of a linked tab: a change is sent after a rest of 0.6 seconds, and a save that failed again after three seconds. */
+const FIRST_SAVE_MS = 700
+const NEXT_TRY_MS = 3000
+
+describe('a tab linked to a workspace diagram', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    nothingSaid()
+  })
+
+  afterEach(() => {
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('saves an edit of the diagram back to its file', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    expect(useRemote.getState().documentId).toBe('checkout')
+
+    useDoc.getState().renameDocument('Checkout, second draft')
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(server.saved).toHaveLength(1)
+    expect((JSON.parse(server.saved[0]) as { name: string }).name).toBe('Checkout, second draft')
+    expect(useRemote.getState().state).toBe('saved')
+  })
+
+  it('lets go of the file when a new diagram is started, also while the diagram inside a shape is open', async () => {
+    for (const inside of [false, true]) {
+      const server = fakeServer(workspaceDiagram())
+      useUI.setState({ toasts: [] })
+      expect(await openWorkspaceDiagram('checkout')).toBe(true)
+      if (inside) expect(useDoc.getState().enterDiagram('n1')).toBe(true)
+
+      // What "New diagram", "Open" and an example do: a different document, on its main diagram.
+      useDoc.getState().setDocument(createDocument('Something else'))
+      expect(useRemote.getState().documentId).toBeNull()
+      expect(toasts().some((message) => message.includes('no longer linked to "checkout"'))).toBe(true)
+
+      // Drawing on the new diagram must not reach the workspace file.
+      useDoc.getState().renameDocument('A different drawing')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(server.saved).toEqual([])
+      disconnectFromWorkspace()
+    }
+  })
+
+  it('says nothing of the link it lets go where the diagram that leaves keeps its place in the app (a tab of its own), and says it of any other', async () => {
+    for (const keepsItsTab of [true, false]) {
+      fakeServer(workspaceDiagram())
+      useUI.setState({ toasts: [] })
+      expect(await openWorkspaceDiagram('checkout')).toBe(true)
+      const linked = useDoc.getState().doc.id
+      sayNothingOf((documentId) => keepsItsTab && documentId === linked)
+      useDoc.getState().setDocument(createDocument('Beside it'))
+      expect(useRemote.getState().documentId).toBeNull()
+      expect(toasts().filter((message) => message.includes('no longer linked'))).toHaveLength(keepsItsTab ? 0 : 1)
+      sayNothingOf(null)
+      disconnectFromWorkspace()
+    }
+  })
+
+  it('never writes a different diagram over the file, however it came to be on the stage', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+
+    // A different document that arrives with unsaved changes and a history of its own.
+    const other = createDocument('Something else')
+    useDoc.setState((s) => ({ doc: other, past: [createDocument('Its earlier version')], dirty: true, revision: s.revision + 1 }))
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(server.saved).toEqual([])
+    expect(useRemote.getState().documentId).toBeNull()
+    expect(toasts().some((message) => message.includes('no longer linked to "checkout"'))).toBe(true)
+  })
+
+  it('sends an edit that was still waiting before it lets go of the file for a new diagram', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+
+    // An edit, and "New diagram" before things had been quiet for long enough to send it.
+    useDoc.getState().renameDocument('Edited a moment before New')
+    useDoc.getState().setDocument(createDocument('Something else'))
+    expect(useRemote.getState().documentId).toBeNull()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['Edited a moment before New'])
+
+    // Once, and nothing of the new diagram after it; the tab does not come to look linked again either.
+    useDoc.getState().renameDocument('A different drawing')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved).toHaveLength(1)
+    expect(useRemote.getState().documentId).toBeNull()
+    expect(toasts().filter((message) => message.includes('no longer linked'))).toHaveLength(1)
+    expect(toasts().some((message) => message.includes('was not saved'))).toBe(false)
+  })
+
+  it('sends that last edit after a save that was under way, on the revision that save made', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    server.slow(300)
+
+    useDoc.getState().renameDocument('First edit')
+    await vi.advanceTimersByTimeAsync(700)
+    // The first edit is on its way and not answered yet; a second one, and "New diagram" at once.
+    expect(server.madeOn).toEqual(['"1"'])
+    expect(server.saved).toEqual([])
+    useDoc.getState().renameDocument('Second edit')
+    useDoc.getState().setDocument(createDocument('Something else'))
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['First edit', 'Second edit'])
+    expect(server.madeOn).toEqual(['"1"', '"2"'])
+    expect(useRemote.getState().documentId).toBeNull()
+    expect(toasts().filter((message) => message.includes('no longer linked'))).toHaveLength(1)
+    expect(toasts().some((message) => message.includes('was not saved'))).toBe(false)
+  })
+
+  it('says so when that last edit could not be saved', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    server.refuse(409)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    useDoc.getState().renameDocument('Edited a moment before New')
+    useDoc.getState().setDocument(createDocument('Something else'))
+    await vi.advanceTimersByTimeAsync(2000)
+
+    expect(server.saved).toEqual([])
+    expect(toasts().some((message) => message.includes('Your last change to "checkout" was not saved to the workspace'))).toBe(true)
+    expect(useRemote.getState().documentId).toBeNull()
+    failures.mockRestore()
+  })
+
+  it('says of a save that no server answered, and of one that failed on the server (500), that the app keeps trying and to check that the server runs: the sentence to the letter', async () => {
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const noAnswer = (server: FakeServer): void => server.reached(false)
+    const failsOnTheServer = (server: FakeServer): void => server.refuse(500, 'Something went wrong on the server: the disk is full')
+    for (const fails of [noAnswer, failsOnTheServer]) {
+      const server = fakeServer(workspaceDiagram())
+      nothingSaid()
+      expect(await openWorkspaceDiagram('checkout')).toBe(true)
+      fails(server)
+
+      useDoc.getState().renameDocument('Not saved yet')
+      await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+
+      expect(said).toEqual([KEEPS_TRYING])
+      expect(useRemote.getState().state).toBe('error')
+      disconnectFromWorkspace()
+    }
+    failures.mockRestore()
+  })
+
+  it('sends a refused save again every three seconds, and is saved with no further word once the workspace takes it', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    server.refuse(422, TWO_FILES)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    useDoc.getState().renameDocument('Refused for a while')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(server.refusals()).toBe(1)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(server.refusals()).toBe(2)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(server.refusals()).toBe(3)
+    expect(said).toHaveLength(1)
+
+    server.refuse(0)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(server.saved.map((body) => sent(body).name)).toEqual(['Refused for a while'])
+    expect(useRemote.getState().state).toBe('saved')
+    expect(said).toHaveLength(1)
+    failures.mockRestore()
+  })
+
+  it('says the workspace’s own sentence where the workspace refuses a save: that the diagram could not be saved, then the sentence, with no word of the tab’s own of trying or of looking at the server; where the answer carries no sentence, the status that it carries', async () => {
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const [status, sentence, says] of [
+      [422, TWO_FILES, TWO_FILES],
+      [413, null, 'The server answered 413.'],
+    ] as const) {
+      const server = fakeServer(workspaceDiagram())
+      nothingSaid()
+      expect(await openWorkspaceDiagram('checkout')).toBe(true)
+      server.refuse(status, sentence)
+
+      useDoc.getState().renameDocument('Refused')
+      await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+
+      expect(said).toEqual([refusedSays(says)])
+      disconnectFromWorkspace()
+    }
+    failures.mockRestore()
+  })
+
+  it('keeps the workspace’s sentence where the tab stands, and the words of where the diagram is kept say it; a save that goes through, a save that no server answers and a tab that lets go drop it; while another diagram is asked for it is away, and it is back where that diagram cannot be opened', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const detail = (): string => keeping(keepingFacts()).detail
+    const refusedDetail = `Your latest changes are not in the workspace. ${TWO_FILES} Save it to a file to be safe.`
+    const refusedNow = { documentId: 'checkout', state: 'error', refused: TWO_FILES }
+
+    server.refuse(422, TWO_FILES)
+    useDoc.getState().renameDocument('Refused')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(useRemote.getState()).toMatchObject(refusedNow)
+    expect(detail()).toBe(refusedDetail)
+
+    // Another diagram is asked for, which the workspace does not have.
+    const whileAsked: Array<string | null> = []
+    const stop = useRemote.subscribe((now) => {
+      if (now.documentId === 'another') whileAsked.push(now.refused)
+    })
+    expect(await openWorkspaceDiagram('another')).toBe(false)
+    stop()
+    expect(whileAsked).toEqual([null])
+    expect(useRemote.getState()).toMatchObject(refusedNow)
+    expect(detail()).toBe(refusedDetail)
+
+    // A save that no server answers.
+    server.reached(false)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(useRemote.getState()).toMatchObject({ state: 'error', refused: null })
+    expect(detail()).toBe(`Your latest changes did not reach the local ${NAME.display} server. It will be tried again. Save it to a file to be safe.`)
+
+    // Refused again, and then a save that goes through.
+    server.reached(true)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(useRemote.getState()).toMatchObject(refusedNow)
+    server.refuse(0)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(useRemote.getState()).toMatchObject({ state: 'saved', refused: null })
+
+    // Refused once more, and the tab lets go of the diagram.
+    server.refuse(422, TWO_FILES)
+    useDoc.getState().renameDocument('Refused again')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(useRemote.getState()).toMatchObject(refusedNow)
+    useDoc.getState().setDocument(createDocument('Something else'))
+    expect(useRemote.getState()).toMatchObject({ documentId: null, state: 'idle', refused: null })
+    failures.mockRestore()
+  })
+
+  it('says a refusal that follows a save which no server answered, and the trying that follows a refusal: each sentence once for as long as it stands', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    server.reached(false)
+    useDoc.getState().renameDocument('Not sent yet')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS + 2 * NEXT_TRY_MS)
+    expect(said).toEqual([KEEPS_TRYING])
+
+    server.reached(true)
+    server.refuse(422, TWO_FILES)
+    await vi.advanceTimersByTimeAsync(2 * NEXT_TRY_MS)
+    expect(server.refusals()).toBe(2)
+    expect(said).toEqual([KEEPS_TRYING, refusedSays(TWO_FILES)])
+
+    server.reached(false)
+    await vi.advanceTimersByTimeAsync(2 * NEXT_TRY_MS)
+    expect(said).toEqual([KEEPS_TRYING, refusedSays(TWO_FILES), KEEPS_TRYING])
+    failures.mockRestore()
+  })
+
+  it('leaves the words of where the diagram is kept as they are while a refused save is sent again by the clock: no word of saving until a save goes through or the person changes the drawing', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    /** Each state that the store was given after another one, in order. */
+    const given: string[] = []
+    const stop = useRemote.subscribe((now, before) => {
+      if (now.state !== before.state) given.push(now.state)
+    })
+
+    server.refuse(422, TWO_FILES)
+    useDoc.getState().renameDocument('Refused')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(given.splice(0)).toEqual(['unsaved', 'saving', 'error'])
+
+    await vi.advanceTimersByTimeAsync(3 * NEXT_TRY_MS)
+    expect(server.refusals()).toBe(4)
+    expect(given.splice(0)).toEqual([])
+
+    // The person changes the drawing: it is sent as any change is.
+    useDoc.getState().renameDocument('Changed while it was refused')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(server.refusals()).toBe(5)
+    expect(given.splice(0)).toEqual(['unsaved', 'saving', 'error'])
+
+    // The workspace takes the next try by the clock.
+    server.refuse(0)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(given.splice(0)).toEqual(['saved'])
+    stop()
+    failures.mockRestore()
+  })
+
+  it('saves Undo and Redo that also bring back the diagram that was open at the time', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const inner = (body: string): string[] => Object.values(sent(body).diagrams?.g1.nodes ?? {}).map((node) => node.label)
+
+    // Looking inside a shape and coming back out is not an edit.
+    expect(useDoc.getState().enterDiagram('n1')).toBe(true)
+    useDoc.getState().exitDiagram()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved).toEqual([])
+    expect(useRemote.getState().state).toBe('saved')
+
+    // An edit inside the shape, sent; then back out to the main diagram.
+    useDoc.getState().enterDiagram('n1')
+    const think = Object.values(useDoc.getState().doc.nodes).find((node) => node.label === 'Think')
+    useDoc.getState().updateNode(think?.id ?? '', { label: 'Think twice' })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved.map(inner)).toEqual([['Think twice']])
+    useDoc.getState().exitDiagram()
+    expect(useDoc.getState().doc.openDiagramId ?? null).toBeNull()
+
+    // Undo from the main diagram takes the edit back and the stage back inside the shape: the file follows.
+    useDoc.getState().undo()
+    expect(useDoc.getState().doc.openDiagramId).toBe('g1')
+    expect(useRemote.getState().state).toBe('unsaved')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved.map(inner)).toEqual([['Think twice'], ['Think']])
+    expect(useRemote.getState().state).toBe('saved')
+
+    // And Redo, which goes back out to the main diagram with the edit.
+    useDoc.getState().redo()
+    expect(useDoc.getState().doc.openDiagramId ?? null).toBeNull()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved.map(inner)).toEqual([['Think twice'], ['Think'], ['Think twice']])
+    expect(useRemote.getState().state).toBe('saved')
+  })
+})
+
+describe('shapes on their way after an agent moved them', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [] })
+  })
+
+  afterEach(() => {
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** Opens the diagram, lets an agent move Orders from 300 to 900 and stops a quarter of the way there. */
+  async function midGlide(before: ArchDocument, server: FakeServer): Promise<void> {
+    server.change(applyOps(before, [{ op: 'updateShape', shape: 'Orders', position: { x: 900, z: 0 } }]).doc)
+    await vi.advanceTimersByTimeAsync(100)
+    const x = useDoc.getState().doc.nodes.n2.position.x
+    expect(x).toBeGreaterThan(300)
+    expect(x).toBeLessThan(900)
+  }
+
+  it('are sent where they were going when the tab goes away with an edit still to be sent', async () => {
+    const before = workspaceDiagram()
+    const server = fakeServer(before)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+
+    // The person renamed the diagram a moment ago; before that is sent, an agent moves a shape.
+    useDoc.getState().renameDocument('Renamed, not sent yet')
+    await midGlide(before, server)
+    expect(server.saved).toEqual([])
+
+    window.dispatchEvent(new Event('pagehide'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(server.saved).toHaveLength(1)
+    expect(sent(server.saved[0]).name).toBe('Renamed, not sent yet')
+    expect(sent(server.saved[0]).nodes.n2.position).toEqual({ x: 900, z: 0 })
+    expect(useDoc.getState().doc.nodes.n2.position).toEqual({ x: 900, z: 0 })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved).toHaveLength(1)
+  })
+
+  it('arrive when the very shape is renamed on its way without a press, on the stage, in the history and in the file', async () => {
+    const before = workspaceDiagram()
+    const server = fakeServer(before)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    await midGlide(before, server)
+
+    // What a name typed on the stage does when Enter ends it: the text kept so far is put back without an undo
+    // step, then the name is written as one. Enter in a text field is not a press that lands the shapes.
+    useDoc.getState().apply(
+      (d) => {
+        d.nodes.n2.label = 'Ord'
+      },
+      { history: false },
+    )
+    useDoc.getState().updateNode('n2', { label: 'Orders DB' })
+    await vi.advanceTimersByTimeAsync(2000)
+
+    const { doc, past } = useDoc.getState()
+    expect(doc.nodes.n2).toMatchObject({ label: 'Orders DB', position: { x: 900, z: 0 } })
+    expect(past.map((step) => `${step.nodes.n2.label} at ${step.nodes.n2.position.x}`)).toEqual(['Orders at 300', 'Ord at 900'])
+    expect(server.saved).toHaveLength(1)
+    expect(sent(server.saved[0]).nodes.n2).toMatchObject({ label: 'Orders DB', position: { x: 900, z: 0 } })
+    expect(useRemote.getState().state).toBe('saved')
+  })
+
+  it('arrive underneath when the diagram inside a shape opens meanwhile (an agent opened it: not a press)', async () => {
+    const before = workspaceDiagram()
+    const server = fakeServer(before)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    await midGlide(before, server)
+
+    expect(useDoc.getState().enterDiagram('n1')).toBe(true)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(useDoc.getState().doc.openDiagramId).toBe('g1')
+    expect(flattenToRoot(useDoc.getState().doc).nodes.n2.position).toEqual({ x: 900, z: 0 })
+
+    // The person's next edit, inside: the main diagram goes to the file as the agent left it.
+    const think = Object.values(useDoc.getState().doc.nodes).find((node) => node.label === 'Think')
+    useDoc.getState().updateNode(think?.id ?? '', { label: 'Think twice' })
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(server.saved.length).toBeGreaterThan(0)
+    expect(server.saved.map((body) => sent(body).nodes.n2.position.x)).toEqual(server.saved.map(() => 900))
+    useDoc.getState().exitDiagram()
+    expect(useDoc.getState().doc.nodes.n2.position).toEqual({ x: 900, z: 0 })
+  })
+})
+
+describe('what a linked tab says it is looking at', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [], appMode: 'factory', factoryView: 'build', presenting: false })
+  })
+
+  afterEach(() => {
+    disconnectFromWorkspace()
+    stage.moving = false
+    stage.says = undefined
+    useUI.setState({ presenting: false, lens: { build: 'none', story: 'none', simulate: 'waiting', observe: 'time', bottleneck: 'waiting', movie: 'none', phases: 'none' } })
+    useRun.getState().setCallouts('build', [])
+    useRun.setState({ run: null, status: 'none', advice: [], whatIf: null, followCase: null, beats: 0 })
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /** Everything the tab told the server of its view, in order. */
+  function reports(): Array<Record<string, unknown>> {
+    const told: Array<Record<string, unknown>> = []
+    const server = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/diagrams/checkout/ui' && init?.method === 'PUT') told.push((JSON.parse(String(init.body)) as { view: Record<string, unknown> }).view)
+      return server(input, init)
+    })
+    return told
+  }
+
+  it('looks again while a step still glides: what waits at a step is laid when the glide is over, which changes no store', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    useUI.getState().select({ nodeIds: [] })
+    await vi.advanceTimersByTimeAsync(500)
+    const before = told.length
+
+    // A step: the store changes, the glide begins, and no sign is laid yet.
+    stage.moving = true
+    stage.says = null
+    useRun.setState({ beat: 2, beats: 9 })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
+    expect(told[told.length - 1]).toMatchObject({ beat: 2 })
+    expect('waiting' in told[told.length - 1]).toBe(false)
+
+    // The glide is over and the signs are laid: no store changed, and the server is told all the same.
+    stage.says = 'Reviewer holds up 1: closed until Mon 09:00.'
+    stage.moving = false
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 2)
+    expect(told[told.length - 1]).toMatchObject({ beat: 2, waiting: 'Reviewer holds up 1: closed until Mon 09:00.' })
+
+    // At rest nothing is looked at again: what changes without a store is told with the next change.
+    stage.says = 'Reviewer holds up 2: closed until Mon 09:00.'
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(told.length).toBe(before + 2)
+
+    // A stage that never comes to rest (a tab that draws no frames) is not looked at for ever.
+    stage.moving = true
+    useRun.setState({ beat: 3 })
+    await vi.advanceTimersByTimeAsync(60_000)
+    const after = told.length
+    expect(told[told.length - 1]).toMatchObject({ beat: 3, waiting: 'Reviewer holds up 2: closed until Mon 09:00.' })
+    stage.says = 'Reviewer holds up 3: closed until Mon 09:00.'
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(told.length).toBe(after)
+
+    // And while the scenario plays the playhead alone is no news, as before: nothing is looked at again.
+    stage.moving = true
+    useRun.setState({ playing: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    const playing = told.length
+    stage.says = 'Reviewer holds up 4: closed until Mon 09:00.'
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(told.length).toBe(playing)
+    useRun.setState({ playing: false })
+  })
+
+  it('says it again when the lens or presenting changes (docs/design/ai-factory-spec.md, 12.3)', async () => {
+    fakeServer(workspaceDiagram())
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    useUI.getState().select({ nodeIds: [] })
+    await vi.advanceTimersByTimeAsync(500)
+    const before = told.length
+
+    useUI.getState().setLens('memory')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 1)
+    expect(told[told.length - 1]).toMatchObject({ lens: 'memory', presenting: false })
+
+    useUI.getState().setPresenting(true)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 2)
+    expect(told[told.length - 1]).toMatchObject({ lens: 'memory', presenting: true })
+
+    // the same lens again is no news
+    useUI.getState().setLens('memory')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(before + 2)
+  })
+
+  it('applies the list the server relays as one request: what it opened is said once, after its last action (5.6)', async () => {
+    const scenario = (id: string, name: string) => ({ id, name, about: '', load: 'one' as const, starts: [], steps: [], changes: [], expects: [], clock: { day: 0, hour: 9, lasts: 0, seed: 1 }, whatIfs: [] })
+    const doc = workspaceDiagram()
+    doc.factory = { scenarios: [scenario('s1', 'A ticket'), scenario('s2', 'Month-end close')], kinds: [], office: { from: 9, to: 17, weekends: false }, kept: [] }
+    fakeServer(doc)
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    useUI.setState({ toasts: [] })
+    // To a view, and then another scenario taken in hand: two actions that each open something.
+    Stream.open[Stream.open.length - 1].emit('ui', { diagram: null, actions: [{ type: 'factory', view: 'story' }, { type: 'factory', scenario: 's2' }, { type: 'toast', message: 'Here it is.' }] })
+    await vi.advanceTimersByTimeAsync(500)
+    expect([useUI.getState().factoryView, useUI.getState().scenarioId]).toEqual(['story', 's2'])
+    expect(toasts()).toEqual(['Here it is.', 'The agent opened Month-end close in Story.'])
+    expect(told[told.length - 1]).toMatchObject({ factoryView: 'story', scenario: 's2' })
+  })
+
+  it('says it again when any of the seven things a tab reports of its stage changes, and when the interface does (12.3)', async () => {
+    // A scenario with a what-if, so that the what-if on the stage has a name to be said by.
+    const doc = workspaceDiagram()
+    doc.factory = {
+      scenarios: [
+        {
+          id: 's1',
+          name: 'A ticket',
+          about: '',
+          load: 'one',
+          starts: [],
+          steps: [],
+          changes: [],
+          expects: [],
+          clock: { day: 0, hour: 9, lasts: 0, seed: 1 },
+          whatIfs: [{ id: 'w1', name: 'A second reviewer', changes: [] }],
+        },
+      ],
+      kinds: [],
+      office: { from: 9, to: 17, weekends: false },
+      kept: [],
+    }
+    fakeServer(doc)
+    const told = reports()
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    useUI.getState().select({ nodeIds: [] })
+    await vi.advanceTimersByTimeAsync(500)
+    let count = told.length
+    /** One more report was made, and it says this. */
+    const reported = async (says: Record<string, unknown>): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(500)
+      expect(told.length).toBe(count + 1)
+      expect(told[told.length - 1]).toMatchObject(says)
+      count = told.length
+    }
+    const first = told[told.length - 1]
+    expect(first).toMatchObject({ appMode: 'factory', whatIf: null, lens: 'none', presenting: false, following: null, picked: null, toFix: 0 })
+
+    // the part
+    useRun.setState({ part: first.part === 'lead' ? 'load' : 'lead' })
+    await reported({ part: first.part === 'lead' ? 'load' : 'lead' })
+    // the what-if, by its name
+    useRun.getState().setWhatIf('w1')
+    await reported({ whatIf: 'A second reviewer' })
+    // … which is the document's: renamed there, it is said by its new name
+    useDoc.getState().setWhatIf('s1', { id: 'w1', name: 'Two reviewers', changes: [] })
+    await reported({ whatIf: 'Two reviewers' })
+    // the lens
+    useUI.getState().setLens('people')
+    await reported({ lens: 'people' })
+    // presenting
+    useUI.getState().setPresenting(true)
+    await reported({ presenting: true })
+    // what there is to fix
+    useRun.setState({ advice: [{ level: 'warning' }, { level: 'error' }, { level: 'hint' }] as unknown as ReturnType<typeof useRun.getState>['advice'] })
+    await reported({ toFix: 2 })
+    // the piece of work that is followed, by its name
+    const record = { items: [{ id: 0, case: 0, parent: null, label: 'Acme, March close', kinds: [[0, 'task']] }], totals: { started: 0 } }
+    useRun.setState({ run: record as unknown as ReturnType<typeof useRun.getState>['run'], status: 'ready', followCase: 0 })
+    await reported({ following: 'Acme, March close' })
+    useRun.setState({ followCase: null })
+    await reported({ following: null })
+    // what is picked: the first plate on the stage, in Build and in Observe
+    useRun.getState().setCallouts('build', [{ id: 'finding', at: { node: 'n1' }, title: 'Planner', text: 'Planner has no way on.' }])
+    await reported({ picked: 'Planner: Planner has no way on.' })
+    useRun.getState().setCallouts('build', [])
+    await reported({ picked: null })
+    // how many steps the run has, so that "step 12 of 12" can be said
+    useRun.setState({ beats: 12 })
+    await reported({ steps: 12 })
+    // and the interface, which the server reads to draw a connector as the person does
+    useUI.getState().setAppMode('basic')
+    await reported({ appMode: 'basic' })
+
+    // nothing changed: nothing is said
+    useRun.setState({ part: useRun.getState().part })
+    useUI.getState().setLens('people')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(count)
+  })
+})
+
+describe('what a linked tab says of the bottleneck on its card (ai-factory-toc.md, T8.2)', () => {
+  const startRun = useRun.getState()
+  const startDoc = useDoc.getState()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [], appMode: 'factory', factoryView: 'bottleneck', presenting: false })
+  })
+
+  afterEach(() => {
+    disconnectFromWorkspace()
+    useUI.setState({ factoryView: 'build', presenting: false })
+    useRun.setState(startRun, true)
+    useDoc.setState(startDoc, true)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('says it again when the bottleneck is read, when the trail gains the run it is compared with and when that run arrives: each comes after the record', async () => {
+    const fixture = lineAtReviewer()
+    const doc = structuredClone(fixture.doc)
+    fakeServer(doc)
+    const told: Array<Record<string, unknown>> = []
+    const server = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/diagrams/checkout/ui' && init?.method === 'PUT') told.push((JSON.parse(String(init.body)) as { view: Record<string, unknown> }).view)
+      return server(input, init)
+    })
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    // The record of the load is on the stage; its bottleneck is read in idle time afterwards (T9.4).
+    const record = { ...fixture.run, part: 'load' as const }
+    useRun.setState({ run: record, status: 'ready', part: 'load', problems: [], advice: [], whatIf: null, playing: false, time: 0, beat: -1, followCase: null, constraint: null, tried: [], comparing: null })
+    await vi.advanceTimersByTimeAsync(500)
+    expect('bottleneck' in told[told.length - 1]).toBe(false)
+    let count = told.length
+
+    // The bottleneck arrives, later than the report of the record: it is said.
+    useRun.setState({ constraint: AT_REVIEWER })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told.length).toBe(count + 1)
+    const alone = currentViewState().bottleneck
+    expect(alone).toMatch(/Reviewer/)
+    expect(told[told.length - 1].bottleneck).toBe(alone)
+    count = told.length
+
+    // A what-if goes on the stage (an agent's show_scenario): until the trail holds the run with no what-if on the
+    // same ground the sentence is the run's own; when that row arrives the card says where the bottleneck is now
+    // against it, and so does the report, with nothing else changing.
+    const ground = groundOf(openScenario())
+    const summary = summarize(record, 'No what-if', '2026-11-23T12:00:00.000Z')
+    const tried: TriedRun = { whatIf: 'w1', name: 'Two reviewers', ground, summary, constraint: AT_REVIEWER }
+    useRun.setState({ whatIf: 'w1', tried: [tried] })
+    await vi.advanceTimersByTimeAsync(500)
+    count = told.length
+    useRun.setState({ tried: [{ whatIf: null, name: 'No what-if', ground, summary, constraint: AT_REVIEWER }, tried] })
+    await vi.advanceTimersByTimeAsync(500)
+    const asCard = currentViewState().bottleneck
+    expect(asCard).not.toBe(alone)
+    expect(told.length).toBe(count + 1)
+    expect(told[told.length - 1].bottleneck).toBe(asCard)
+    count = told.length
+
+    // The run it is compared with arrives whole: the report is made anew from it, and sent only where it says something else.
+    useRun.setState({ comparing: { what: 'noWhatIf', name: 'No what-if', run: record, summary } as unknown as ReturnType<typeof useRun.getState>['comparing'] })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(told[told.length - 1].bottleneck).toBe(currentViewState().bottleneck)
+    expect(told.length).toBe(JSON.stringify(told[told.length - 1]) === JSON.stringify(told[count - 1]) ? count : count + 1)
+  })
+})
+
+describe('one turn of the agent is one step of Undo', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useUI.setState({ toasts: [] })
+  })
+
+  afterEach(() => {
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const shapes = (): number => Object.keys(useDoc.getState().doc.nodes).length
+  const steps = (): number => useDoc.getState().past.length
+
+  /** The agent adds one shape to what the file holds; the tab is told, and has shown it when `shown`. */
+  function agentAdds(server: FakeServer, label: string): void {
+    held = applyOps(held, [{ op: 'addShape', kind: 'box', label }]).doc
+    server.change(held)
+  }
+  /** What the file holds. */
+  let held: ArchDocument
+  const shown = async (): Promise<void> => {
+    await vi.advanceTimersByTimeAsync(50)
+  }
+
+  /** A linked tab on the workspace diagram, and how many shapes it has. */
+  async function linked(): Promise<{ server: FakeServer; count: number }> {
+    held = workspaceDiagram()
+    const server = fakeServer(held)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    return { server, count: shapes() }
+  }
+
+  it('takes back the last turn whole, then the turn before, and Redo puts them back turn by turn', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'First turn')
+    await shown()
+    agentTurnEnded()
+    agentAdds(server, 'Second turn, first call')
+    await shown()
+    agentAdds(server, 'Second turn, second call')
+    await shown()
+    agentTurnEnded()
+    expect(shapes()).toBe(count + 3)
+
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count + 1)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+    useDoc.getState().redo()
+    expect(shapes()).toBe(count + 1)
+    useDoc.getState().redo()
+    expect(shapes()).toBe(count + 3)
+  })
+
+  it('makes a step of the turn that follows an Undo', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'First turn')
+    await shown()
+    agentTurnEnded()
+    useDoc.getState().undo()
+    // The Undo is the person's own change: it is saved, and the agent's next turn is drawn on what it left.
+    await vi.advanceTimersByTimeAsync(2000)
+    held = sent(server.saved[server.saved.length - 1])
+    const before = steps()
+    agentAdds(server, 'Second turn')
+    await shown()
+    agentTurnEnded()
+    expect(shapes()).toBe(count + 1)
+    expect(steps()).toBe(before + 1)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('leaves no step for a turn that changed nothing', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'First turn')
+    await shown()
+    agentTurnEnded()
+    const before = steps()
+    agentTurnEnded()
+    agentTurnEnded()
+    expect(steps()).toBe(before)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('counts a change that is still being fetched when the turn ends as that turn’s', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'First turn, first call')
+    await shown()
+    agentAdds(server, 'First turn, last call')
+    agentTurnEnded()
+    await shown()
+    agentAdds(server, 'Second turn')
+    await shown()
+    agentTurnEnded()
+    expect(shapes()).toBe(count + 3)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count + 2)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('lays back, by its one step, the entry that a card of the agent\'s let go at a full table, with its bytes', async () => {
+    const bytes = new TextEncoder().encode('the file of a deleted card')
+    const deleted = entry('deleted card.txt', factsOf(bytes), { data: dataUrl(factsOf(bytes).type, bytes) })
+    const diagram = workspaceDiagram()
+    const named = namedTableOf(FILE_LIMITS.entries, ['f7'])
+    held = { ...diagram, files: { ...named.files, f7: deleted }, diagrams: { ...diagram.diagrams, ...named.diagrams } }
+    const server = fakeServer(held)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const files = (): FileTable => useDoc.getState().doc.files ?? {}
+    const added = `f${FILE_LIMITS.entries + 1}`
+    expect(files().f7).toEqual(deleted)
+
+    held = applyOps(held, [{ op: 'addShape', kind: 'image', label: 'From the agent', file: { hash: 'ab'.repeat(32), bytes: 5, type: 'image/png', name: 'From the agent.png' } }]).doc
+    server.change(held)
+    await shown()
+    agentTurnEnded()
+    expect(files().f7).toBeUndefined()
+    expect(files()[added]).toMatchObject({ name: 'From the agent.png' })
+    const before = steps()
+
+    useDoc.getState().undo()
+    expect(steps()).toBe(before - 1)
+    expect(files().f7).toEqual(deleted)
+    expect(files()[added]).toBeUndefined()
+  })
+
+  /**
+   * The calls that are left of a turn, and its end, as a page meets them: the chat's stream says that the turn
+   * ended before the diagram's stream brings the news of its last call (the page was drawing the call before).
+   */
+  async function restOfTurn(server: FakeServer, calls: number, turn: string): Promise<void> {
+    for (let call = 1; call < calls; call += 1) {
+      agentAdds(server, `${turn}, call ${call}`)
+      await shown()
+    }
+    held = applyOps(held, [{ op: 'addShape', kind: 'box', label: `${turn}, last call` }]).doc
+    const told = server.changeUntold(held)
+    agentTurnEnded()
+    await shown()
+    told()
+    await shown()
+  }
+
+  it('is one step for a turn of two calls, also where the page hears of its end before the news of its last call', async () => {
+    const { server, count } = await linked()
+    await restOfTurn(server, 2, 'The turn')
+    expect(shapes()).toBe(count + 2)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+    useDoc.getState().redo()
+    expect(shapes()).toBe(count + 2)
+  })
+
+  it('is one step for a turn of five calls', async () => {
+    const { server, count } = await linked()
+    const before = steps()
+    await restOfTurn(server, 5, 'The turn')
+    expect(shapes()).toBe(count + 5)
+    expect(steps()).toBe(before + 1)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('is two steps for two turns of two calls each', async () => {
+    const { server, count } = await linked()
+    await restOfTurn(server, 2, 'First turn')
+    await restOfTurn(server, 2, 'Second turn')
+    expect(shapes()).toBe(count + 4)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count + 2)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('keeps a change the person made and saved between two calls of a turn a step of its own: the turn is one step before it and one after', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'The turn, first call')
+    await shown()
+    useDoc.getState().renameDocument('Renamed between two calls')
+    await vi.advanceTimersByTimeAsync(2000)
+    held = sent(server.saved[server.saved.length - 1])
+    await restOfTurn(server, 2, 'The turn goes on')
+    expect(shapes()).toBe(count + 3)
+
+    useDoc.getState().undo()
+    expect([shapes(), useDoc.getState().doc.name]).toEqual([count + 1, 'Renamed between two calls'])
+    useDoc.getState().undo()
+    expect([shapes(), useDoc.getState().doc.name]).toEqual([count + 1, 'Checkout'])
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('takes back first a change the person has not sent yet when a call of the turn arrives under it, then the turn’s calls', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'The turn, first call')
+    await shown()
+    useDoc.getState().renameDocument('Renamed and not sent yet')
+    await restOfTurn(server, 1, 'The turn')
+    expect([shapes(), useDoc.getState().doc.name]).toEqual([count + 2, 'Renamed and not sent yet'])
+
+    useDoc.getState().undo()
+    expect([shapes(), useDoc.getState().doc.name]).toEqual([count + 2, 'Checkout'])
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count + 1)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+
+  it('keeps the changes of others one step for their whole run, where no turn of this page’s chat ends between them', async () => {
+    const { server, count } = await linked()
+    agentAdds(server, 'From outside, one')
+    await shown()
+    agentAdds(server, 'From outside, two')
+    await shown()
+    expect(shapes()).toBe(count + 2)
+    useDoc.getState().undo()
+    expect(shapes()).toBe(count)
+  })
+})

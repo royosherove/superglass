@@ -1,0 +1,73 @@
+/**
+ * What a file becomes when it is let go on the stage, by what it was told to be (`tell.ts`). Pure: the stage's
+ * rules for a whole drop (`src/scene/overlay/dropFiles.ts`) ask it for each file.
+ */
+import type { Told } from './tell'
+
+/**
+ * `artwork`: a shape drawn from an SVG; `image`: a picture shape; `figure`: a shape of parts that stands;
+ * `model`: a 3D model that is read and stands as a shape (an STL, a 3MF, a PLY, a GLB, a glTF, an OBJ, an AMF):
+ * every form of model that is told is read, so only its reader's refusal keeps a model as a file;
+ * `document`: a diagram, which is opened;
+ * `other`: no shape is drawn from it: it is kept as a file shape where a store may hold it (a CAD file, a PDF, a
+ * JSON that is no diagram: `withFileShapes` of src/scene/overlay/dropFiles.ts), and is nothing where it is empty.
+ */
+export type Becomes = 'artwork' | 'image' | 'figure' | 'model' | 'document' | 'other'
+
+const BECOMES: Partial<Record<Told, Becomes>> = {
+  svg: 'artwork',
+  picture: 'image',
+  parts: 'figure',
+  diagram: 'document',
+  glb: 'model',
+  gltf: 'model',
+  stl: 'model',
+  ply: 'model',
+  obj: 'model',
+  '3mf': 'model',
+  amf: 'model',
+  step: 'other',
+  iges: 'other',
+  empty: 'other',
+  'no-diagram': 'other',
+}
+
+/** The type a browser gives an SVG. */
+export const SVG_TYPE = 'image/svg+xml'
+
+/**
+ * The type a told file is handed on with. The roads for pictures read a file by its type, so a type that names
+ * another kind than the bytes tell is not passed on: an SVG says it is one, and any other picture says the type
+ * of its signature (`picture`: `pictureType` of its first bytes; null where only its name told).
+ */
+export function typeTold(told: Told, type: string, picture: string | null): string {
+  if (told === 'svg') return SVG_TYPE
+  if (told === 'picture' && (type === SVG_TYPE || !type.startsWith('image/'))) return picture ?? type
+  return type
+}
+
+/** The footprint of a file shape: a page that stands upright in the flat view. */
+export const FILE_SHAPE = { width: 96, depth: 120 } as const
+
+/**
+ * The most files that one drop adds. Each file is a step of Undo of its own, and the history keeps so many steps
+ * (`HISTORY_LIMIT` of src/store/docStore.ts, which this pure folder does not import: a row holds the two equal).
+ */
+export const MOST_FILES_OF_A_DROP = 200
+
+/** The clear space between two shapes of one drop that stand side by side. */
+const BESIDE = 20
+
+/**
+ * Where the file after `before` is aimed: beside the shape that file became, on its right, so that the files of
+ * one drop stand in a row in the order they were given. `width`: how wide the next shape will be, where that is
+ * known before it is made; where it is not, the next is aimed at the edge and makes way to the nearest free spot.
+ */
+export function besideLast(before: { x: number; z: number; width: number }, width = 0): { x: number; z: number } {
+  return { x: before.x + before.width / 2 + BESIDE + width / 2, z: before.z }
+}
+
+/** What a told file becomes; undefined where it was not told, and its type and name have the word. */
+export function becomes(told: Told): Becomes | undefined {
+  return BECOMES[told]
+}

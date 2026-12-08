@@ -1,0 +1,259 @@
+import { hexagonInset, nodeFootprint, parallelogramSkew } from '../../geometry/outline'
+import { nodeLabelPlacement } from '../../model/defaults'
+import type { NodeItem, ShapeKind, Size3, Vec2 } from '../../model/types'
+import { displayText } from './labelText'
+import { fontVariant, layoutText } from './textFit'
+
+/**
+ * Where labels go and how much room they have, in a shape's local frame.
+ *
+ * The inline label editor (scene/overlay/labelFrame.ts) lays its text box over the label, so the insets and
+ * gaps here must stay equal to the ones it uses: face labels 8 in from the west and east edges, captions 8
+ * south of the footprint and at least 140 wide, zone titles 12 in from the north-west corner, floating
+ * labels 10 above the top face.
+ */
+
+/** Inset of a face label from the footprint's west and east edges. */
+export const FACE_INSET = 8
+/** Gap between the footprint's south edge and a caption below it. */
+export const CAPTION_GAP = 8
+/** A caption is not confined to its footprint: it may run this wide before it wraps. */
+export const CAPTION_MIN_WIDTH = 140
+/** Inset of a zone's title from its north-west corner. */
+export const CORNER_INSET = 12
+/** How far above the top face a floating (camera-facing) label hovers, to the bottom of its text. */
+export const FLOAT_GAP = 10
+/** How far a flat label is raised off the surface it lies on, so the two never share a depth. */
+export const LABEL_LIFT = 0.5
+
+export interface LabelBox {
+  /** Width the text wraps at. */
+  maxWidth: number
+  /** Room for the text block along the shape's depth; the font shrinks to stay within it. */
+  maxHeight: number
+}
+
+/**
+ * Room for a label lying on the top face. Shapes with slanted or curved sides have less of it than their
+ * footprint suggests: the box is the largest comfortable rectangle around the centre.
+ */
+export function faceLabelBox(kind: ShapeKind, size: Size3, fontSize: number): LabelBox {
+  const { width, depth } = size
+  let maxWidth = width - FACE_INSET * 2
+  let maxHeight = depth - 12
+  switch (kind) {
+    case 'diamond':
+      maxWidth = width * 0.6
+      maxHeight = depth * 0.5
+      break
+    case 'ellipse':
+    case 'cylinder':
+      maxWidth = width * 0.74
+      maxHeight = depth * 0.64
+      break
+    case 'cloud':
+      maxWidth = width * 0.68
+      maxHeight = depth * 0.58
+      break
+    case 'hexagon':
+      maxWidth = width - hexagonInset(width, depth) * 0.8 - FACE_INSET * 2
+      break
+    case 'parallelogram':
+      maxWidth = width - parallelogramSkew(width, depth) * 1.25 - FACE_INSET * 2
+      break
+    case 'pipe':
+      // between the collars, on the flat-ish crown of the tube
+      maxWidth = width * 0.68
+      maxHeight = depth * 0.72
+      break
+    case 'text':
+      // Free text is its own box: it wraps at the footprint and is never shrunk.
+      maxHeight = Infinity
+      break
+    default:
+      break
+  }
+  return { maxWidth: Math.max(fontSize, maxWidth), maxHeight: Math.max(fontSize, maxHeight) }
+}
+
+/** Wrapping width of a floating label: it is not confined by the face, only kept about as wide as its shape. */
+export function floatingLabelWidth(size: Size3, fontSize: number): number {
+  return Math.max(fontSize, size.width - FACE_INSET * 2)
+}
+
+/**
+ * The block of text a standing tag is cut to (see `FloatingLabel`): as predicted from the label font, or, for
+ * a text that has said how large it was really drawn (one painted with the system's fonts, whose widths no
+ * prediction knows), exactly that. The tag is this block and a little padding, so it covers all of its text.
+ */
+export function tagBlock(
+  estimate: { width: number; height: number },
+  maxWidth: number,
+  drawn: { width: number; height: number } | null,
+): { width: number; height: number } {
+  if (drawn && drawn.width > 0 && drawn.height > 0) return { width: drawn.width, height: drawn.height }
+  return { width: Math.min(estimate.width, maxWidth), height: estimate.height }
+}
+
+/** Wrapping width of a caption below the footprint. */
+export function captionWidth(size: Size3): number {
+  return Math.max(size.width, CAPTION_MIN_WIDTH)
+}
+
+/** The block a caption takes under its shape; see `captionBlock`. */
+export interface CaptionBlock {
+  /** Width of its widest line. It is centred under the shape. */
+  width: number
+  /** Its extent southward: every line at the caption's line height. */
+  depth: number
+  /** From the south edge of the footprint's bounds to the top of the block. */
+  gap: number
+}
+
+/**
+ * The southernmost point of a shape's footprint, in its own frame (its z): what a caption's `gap` is measured
+ * from, so `footprintSouth(node) + captionBlock(node).gap` is the top of the caption. Pure, like `captionBlock`.
+ */
+export function footprintSouth(node: Pick<NodeItem, 'kind' | 'size' | 'art' | 'artSvg'>): number {
+  const half = node.size.depth / 2
+  // Every basic shape reaches the south edge of its box. A picture is fitted into its box, not stretched, and
+  // need not: its footprint follows what is drawn.
+  if (node.kind !== 'art') return half
+  let south = -Infinity
+  for (const p of nodeFootprint(node)) south = Math.max(south, p.z)
+  return Number.isFinite(south) ? Math.min(south, half) : half
+}
+
+/**
+ * The block a shape's name takes under it, in world units; null when the name is not under the shape or is empty.
+ *
+ * In the shape's own frame (it turns with the shape): the block is centred on the shape's x, its top is `gap`
+ * south of the south edge of the footprint's bounds (the largest z of `nodeFootprint(node)`: half the depth
+ * for every basic shape, less for a picture that stops short of the south edge of its box), and it runs
+ * `depth` further south. This is the caption exactly as the scene draws it: the same text (`displayText`),
+ * wrapped at `captionWidth`, at the shape's font size, weight and slant, every line `LINE_HEIGHT` tall.
+ * Connectors leaving southward start below it, and the flat exports and the examples' checks keep it clear.
+ */
+export function captionBlock(node: NodeItem): CaptionBlock | null {
+  if (nodeLabelPlacement(node) !== 'below') return null
+  const { size, style } = node
+  const text = displayText(node.label, style.font)
+  if (text === '') return null
+  const block = layoutText(text, style.fontSize, captionWidth(size), fontVariant(style.bold, style.italic), style.font)
+  return { width: block.width, depth: block.height, gap: size.depth / 2 + CAPTION_GAP - footprintSouth(node) }
+}
+
+/** The room the name under a shape takes on the sheet, in the shape's own frame (it turns with the shape); see `nameRoom`. */
+export interface NameRoom {
+  /** Half its width: it is centred under the shape. */
+  halfWidth: number
+  /** Where it begins and ends southward (z). */
+  top: number
+  bottom: number
+}
+
+/**
+ * The room the name written under a shape takes (`captionBlock`, from `footprintSouth` on), with `air` kept
+ * free west, east and south of it, or null when there is no such room: the name is elsewhere (on the face, in
+ * the corner) or empty, the text layout cannot measure it, or a number of the room is no use.
+ *
+ * The one answer for whatever must know where that name lies: the connection dots, the pointer and the reveal
+ * of a new shape (scene/interaction), the selection's bar (ui/inspector/anchor.ts), and, with the router's air
+ * (`ROUTE_METRICS.captionClear`), the router (geometry/routing.ts) and the ends of connectors (scene/handles,
+ * scene/interaction/gestures/connect.ts).
+ */
+export function nameRoom(node: NodeItem, air = 0): NameRoom | null {
+  let block: CaptionBlock | null
+  try {
+    block = captionBlock(node)
+  } catch {
+    // A name the text layout cannot measure is no name: neither the dots nor the routes go down with it.
+    return null
+  }
+  // No test of the depth: a width means a font size above nothing, and every line is as tall as its font.
+  if (!block || !(block.width > 0)) return null
+  const top = footprintSouth(node) + block.gap
+  const room = { halfWidth: block.width / 2 + air, top, bottom: top + block.depth + air }
+  // A top that is no number gives no bottom either, so these two hold all three.
+  return Number.isFinite(room.halfWidth) && Number.isFinite(room.bottom) ? room : null
+}
+
+/** Wrapping width of a zone's title. */
+export function cornerLabelWidth(size: Size3, fontSize: number): number {
+  return Math.max(fontSize, size.width - CORNER_INSET * 2)
+}
+
+/** Where a label lies when it is printed on the face of a shape made of artwork (`data-label="face"`). */
+export interface FaceSpot {
+  /** Centre of the room the label has, in the shape's local frame. */
+  x: number
+  z: number
+  /** Height of the surface the label lies on, above the shape's base. */
+  y: number
+  /** Room for the label, as in `LabelBox`. */
+  maxWidth: number
+  maxHeight: number
+  /** Height of the tallest part of the shape: a floating label hovers above this. */
+  top: number
+}
+
+/** One filled element of a relief, as far as placing a label is concerned (see `ReliefLayer` in src/art). */
+interface FaceLayer {
+  regions: ReadonlyArray<{ outer: readonly Vec2[]; holes: ReadonlyArray<readonly Vec2[]> }>
+  top: number
+  role: string
+}
+
+function insideRing(ring: readonly Vec2[], x: number, z: number): boolean {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]
+    const b = ring[j]
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside
+  }
+  return inside
+}
+
+/**
+ * The room for a name printed on an artwork shape: the middle of its body (the elements that take the
+ * shape's colour, or the whole footprint when there is none), inset like the face of a box, at the height of
+ * the tallest slab under it so the text is never buried.
+ */
+export function artFaceSpot(relief: { layers: readonly FaceLayer[]; height: number }, size: Size3, fontSize: number): FaceSpot {
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const layer of relief.layers) {
+    if (layer.role !== 'body') continue
+    for (const region of layer.regions) {
+      for (const p of region.outer) {
+        minX = Math.min(minX, p.x)
+        maxX = Math.max(maxX, p.x)
+        minZ = Math.min(minZ, p.z)
+        maxZ = Math.max(maxZ, p.z)
+      }
+    }
+  }
+  if (!(maxX > minX) || !(maxZ > minZ)) {
+    minX = -size.width / 2
+    maxX = size.width / 2
+    minZ = -size.depth / 2
+    maxZ = size.depth / 2
+  }
+  const x = (minX + maxX) / 2
+  const z = (minZ + maxZ) / 2
+  const maxWidth = Math.max(fontSize, maxX - minX - FACE_INSET * 2)
+  const maxHeight = Math.max(fontSize, maxZ - minZ - 12)
+  // The highest slab under the middle of the label and under the ends of a line of it.
+  let y = 0
+  const reach = Math.min(maxWidth / 2, fontSize * 3)
+  for (const dx of [-reach, -reach / 2, 0, reach / 2, reach]) {
+    for (const layer of relief.layers) {
+      if (layer.top <= y) continue
+      const covered = layer.regions.some((r) => insideRing(r.outer, x + dx, z) && !r.holes.some((hole) => insideRing(hole, x + dx, z)))
+      if (covered) y = layer.top
+    }
+  }
+  return { x, z, y: y > 0 ? y : Math.max(size.height, 1), maxWidth, maxHeight, top: relief.height }
+}

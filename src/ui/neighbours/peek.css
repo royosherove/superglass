@@ -1,0 +1,22 @@
+/* The map's one line of a neighbour it cannot show (PeekSays.tsx). It holds the map's foot and no room of its own. */
+.peek-says {
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 0;
+}
+
+.peek-says__line {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.25em 0.5em;
+  border: 1px solid var(--line-float);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: center;
+  pointer-events: none;
+}

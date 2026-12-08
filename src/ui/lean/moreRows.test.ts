@@ -1,0 +1,306 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp } from '../../commands/defs/testkit'
+import { commandUnavailable } from '../../commands/meta'
+import { getCommand } from '../../commands/registry'
+import { CLASSIC_BARS_HERE, CLASSIC_BARS_SAYS, howItIsTold, keepHere, MORE_OF_PRESSED_SAYS, MORE_ROWS, MORE_SAYS, moreOf, SAID_EARLIER, thePanel } from '../../factory/words/leanLines'
+import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
+import { createDocument, createNode } from '../../model/defaults'
+import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
+import type { ArchDocument } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { BASIC_PLACE } from '../chrome/leanPlace'
+import type { Place } from '../chrome/leanPlace'
+import { asWhereNoFolderCame } from '../chrome/leanStands'
+import { SHAPES_SHOW } from '../factory/shellWords'
+import { HOW_IT_IS_TOLD } from '../factory/story/storyWords'
+import { registerViewRow, viewRow } from '../factory/viewList'
+import type { MenuItem } from '../kit'
+import { startLeanCommands } from './leanCommands'
+import { MORE_OF, moreRows, placeName, pressedMoreList } from './moreRows'
+import type { CommandRow, MoreRow } from './moreRows'
+import { PLACES } from './places'
+
+/*
+ * The one table of the rows of "More", the list that ends the simple UI's (UI-v2's) place line: the table
+ * alone, as data. That every row's command is there and can run or says why is held where the app's commands
+ * and the views' own are loaded (src/commands/defs/leanMore.test.ts); what the list looks like is the browser
+ * cases'. And the list "More" of what is pressed, whose rows are the app's own commands and no view's: held
+ * here as the list a person opens, with those commands loaded.
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+/** The seven places in the top line's order, and Basic. */
+const EIGHT: readonly Place[] = [...PLACES.map((place) => place.view), BASIC_PLACE]
+/** A view that was added while the app runs. */
+const ADDED: Place = 'x-costs'
+
+const isCommand = (row: MoreRow): row is CommandRow => 'command' in row
+/** A row in one line: its words, or its command where it says that command's title; `?` where it is there only while it can run; its second line; its note; a small list's rows after `>`; a list of the menus' in brackets. */
+function written(row: MoreRow): string {
+  if ('rows' in row) return `${row.words} > ${row.rows.map(written).join(', ')}`
+  if (!isCommand(row)) return row.words === undefined ? `[${row.source}]` : `${row.words} [${row.source}]`
+  return `${row.words ?? `<${row.command}>`}${row.whileItCanRun ? '?' : ''}${row.says === undefined ? '' : ` | ${row.says}`}${row.under ? ' (under the drawing)' : ''}`
+}
+/** Every command a place's list names, those of its small lists among them, in the list's order. */
+function commandsIn(rows: readonly MoreRow[]): string[] {
+  return rows.flatMap((row) => ('rows' in row ? commandsIn(row.rows) : isCommand(row) ? [row.command] : []))
+}
+/** “Icon set” as `written` writes it: the menus’ own list of the sets, then the step to the next one. */
+const ICON_SET = `${MORE_ROWS.iconSet} > [shapeThemes], ${MORE_ROWS.nextIconSet}`
+const all = (place: Place): MoreRow[] => {
+  const { pages, own, last } = moreRows(place)
+  return [...pages, ...own, ...last]
+}
+
+let takeBack: (() => void) | undefined
+afterEach(() => {
+  takeBack?.()
+  takeBack = undefined
+})
+
+describe('the one table of the rows of “More”', () => {
+  it('begins every list with the pages that can stand at the right, the same everywhere: “Layers, all of them”, “Properties”, and third the place’s own page where it has one; and ends it in the last rows, in their order: “Shapes show” in every place of AI factory, Build among them, “Icon set” in every place, “Said earlier”, and the place’s lesson under the place’s own name', () => {
+    expect(EIGHT).toEqual(['build', 'observe', 'story', 'simulate', 'bottleneck', 'phases', 'movie', 'basic'])
+    expect(Object.keys(MORE_OF).sort()).toEqual([...EIGHT].sort())
+    const PAGE: Partial<Record<Place, string>> = { observe: MORE_ROWS.worthALook, story: howItIsTold(HOW_IT_IS_TOLD), simulate: MORE_ROWS.load, bottleneck: MORE_ROWS.beLed }
+    for (const place of EIGHT) {
+      const { pages, last } = moreRows(place)
+      expect(pages.map((row) => [row.words, row.command]), place).toEqual([
+        ['Layers, all of them', 'view.panel.layers'],
+        ['Properties', 'view.panel.inspector'],
+        ...(PAGE[place] === undefined ? [] : [[PAGE[place], place === 'bottleneck' ? 'bottleneck.find' : 'factory.panel']]),
+      ])
+      const lesson = `Help for ${placeName(place)}`
+      const lens = place === BASIC_PLACE ? [] : [`${SHAPES_SHOW} [lenses]`]
+      expect(last.map(written), place).toEqual([...lens, ICON_SET, `${SAID_EARLIER}?`, `${lesson} | A lesson, in the classic UI`, `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`])
+      // Basic has no lens.
+      expect(commandsIn(last), place).toEqual(['theme.next', 'help.messages', place === BASIC_PLACE ? 'help.tutorials' : 'help.learnView', 'view.shell.bars'])
+    }
+    expect(EIGHT.map(placeName)).toEqual(['Build', 'Observe', 'Story', 'Simulate', 'Bottleneck', 'Phases', 'Movie', 'Basic'])
+    // What the shapes show is one press deep in Build as in the six other places: its small list of the grid holds it no longer.
+    expect(written(moreRows('build').own[3])).toBe('Grid and names > <view.grid>, <view.snap>, <view.names>')
+  })
+
+  it('says each row’s words, its second line and its note to the letter, place by place; “…” ends the four worded rows that ask before they do anything, and no other', () => {
+    const own = (place: Place): string[] => moreRows(place).own.map(written)
+    expect(moreRows('build').pages.map(written)).toEqual(['Layers, all of them', 'Properties | With nothing pressed: the drawing’s own'])
+    expect(own('build')).toEqual([
+      'Scenario: A working day',
+      'Teams, lanes, a diagram inside > <teams.set>, <arrange.lanes.team>, <arrange.lanes.back>?, <diagram.open>?, <diagram.create>?',
+      'Notes, pictures and files > <insert.note>, <insert.image>, <insert.artwork>, <insert.file>, <insert.myShapes>',
+      'Grid and names > <view.grid>, <view.snap>, <view.names>',
+      'Check it for what would not run (under the drawing)',
+      'Keep “To fix” open here?',
+      'Basic: a plain diagram, data flow',
+    ])
+    expect(written(moreRows('observe').pages[2])).toBe('Observe: worth a look | With the run and what happened at a shape')
+    expect(own('observe')).toEqual(['The record? (under the drawing)', 'Keep the record open here?', 'Open a recorded run…', 'Keep this run > <run.keep>, <run.save>', 'A scenario from this path', 'Live events and AWS…', '<debug.watch>?', '<debug.watchAway>?'])
+    // Story's row says the heading of its page's fold, read from the Story view's own words.
+    // (The heading's own words are spelled by the Story tab's test file alone: here they are read, by the rule of one test file a word.)
+    expect(written(moreRows('story').pages[2]).toLowerCase()).toContain(HOW_IT_IS_TOLD.toLowerCase())
+    expect(written(moreRows('story').pages[2])).toBe('Story: how it is told, what the room sees at each step | With the steps and their words, problems, other ways')
+    expect(own('story')).toEqual(['Start with the first step, by hand', 'Another ending from this step', 'Problems: steps that can no longer happen', 'The storyboard? (under the drawing)', 'Keep the storyboard open here?'])
+    expect(written(moreRows('simulate').pages[2])).toBe('Simulate: the load, how much work arrives and for how long | With how sure, what it should reach, where the numbers come from')
+    expect(own('simulate')).toEqual(['Compare two runs…', 'The charts and the table? (under the drawing)', 'Keep the charts and the table open here?', 'A scenario from this path', 'Keep this run > <run.keep>, <run.save>'])
+    expect(written(moreRows('bottleneck').pages[2])).toBe('Bottleneck: be led through it, five steps')
+    // One name for a place's own page: its row begins with the name its head says, which is the place's.
+    for (const place of ['observe', 'story', 'simulate', 'bottleneck'] as const) expect(moreRows(place).pages[2].words, place).toMatch(new RegExp(`^${placeName(place)}: [a-z]`))
+    expect(own('bottleneck')).toEqual(['<bottleneck.prove>', 'Tried: everything so far (under the drawing)', 'Keep “Tried” open here?', 'The bottleneck as text', '<bottleneck.play.new>'])
+    expect(own('phases')).toEqual([
+      'Roadmap? (under the drawing)',
+      'Keep the roadmap open here?',
+      'Rename, add, move and remove phases > <phase.start>, <phase.add>, <phase.rename>, <phase.earlier>, <phase.later>, <phase.remove>',
+      'What a phase shows only?',
+      'The business case…',
+      'The phases’ window, movable > <phase.window>?, <phase.windowHide>?, <phase.windowMove>?, <phase.windowHome>?',
+    ])
+    expect(own('movie')).toEqual(['Spotlight while presenting'])
+    expect(moreRows(BASIC_PLACE).pages.map(written)).toEqual(['Layers, all of them', 'Properties | With nothing pressed: speed and packet limit'])
+    expect(own(BASIC_PLACE)).toEqual(['Packet counters', 'Saved views as slides > <view.saveView>, [savedViews]'])
+    // The six second lines stand once each in the words' file; "Properties" has one in Build and in Basic alone.
+    expect(Object.values(MORE_SAYS)).toHaveLength(6)
+    expect(EIGHT.filter((place) => moreRows(place).pages[1].says !== undefined)).toEqual(['build', BASIC_PLACE])
+    const asking = Object.values(MORE_ROWS).filter((words) => words.endsWith('…'))
+    expect(asking).toEqual(['Open a recorded run…', 'Live events and AWS…', 'Compare two runs…', 'The business case…'])
+    for (const words of Object.values(MORE_ROWS)) expect(words.replace(/…$/, ''), words).not.toMatch(/…|\.\.\./)
+  })
+
+  it('makes the first of Build’s own rows as the list is made: “Scenario: ” and the name of the scenario in hand, as its picker lists it, over the command that chooses one; no other place has such a row', () => {
+    const first = (): MoreRow => moreRows('build').own[0]
+    expect([written(first()), commandsIn([first()])]).toEqual(['Scenario: A working day', ['scenario.pick']])
+    const before = { doc: useDoc.getState().doc, scenarioId: useUI.getState().scenarioId }
+    try {
+      useUI.setState({ scenarioId: useDoc.getState().addScenario({ name: 'A chat message becomes a release' }) })
+      expect(written(first())).toBe('Scenario: A chat message becomes a release')
+      useUI.setState({ scenarioId: useDoc.getState().addScenario({ name: ' ' }) })
+      expect(written(first())).toBe('Scenario: Untitled scenario')
+    } finally {
+      useDoc.getState().setDocument(before.doc)
+      useUI.setState({ scenarioId: before.scenarioId })
+    }
+    for (const place of EIGHT.filter((one) => one !== 'build')) expect(commandsIn(all(place)), place).not.toContain('scenario.pick')
+    expect(MORE_OF.build?.own.map(written)).not.toContain(written(first()))
+  })
+
+  it('names nothing twice in one place’s list: no command stands twice, its small lists among them, and no words (a guard)', () => {
+    for (const place of [...EIGHT, ADDED]) {
+      const commands = commandsIn(all(place))
+      expect(commands.filter((id, at) => commands.indexOf(id) !== at), place).toEqual([])
+      const words = all(place).flatMap((row) => (row.words === undefined ? [] : [row.words]))
+      expect(words.filter((one, at) => words.indexOf(one) !== at), place).toEqual([])
+    }
+  })
+
+  it('puts the row that keeps the place’s panel under the drawing directly under the row that opens that panel, there only while the panel stands and under the panel’s own name; a place with no such panel has no such row; and every list ends in “Classic bars here”, which says under its words what it brings back', () => {
+    const KEEPS: Partial<Record<Place, string>> = {
+      build: 'Keep “To fix” open here',
+      observe: 'Keep the record open here',
+      story: 'Keep the storyboard open here',
+      simulate: 'Keep the charts and the table open here',
+      bottleneck: 'Keep “Tried” open here',
+      phases: 'Keep the roadmap open here',
+    }
+    const OPENS: Partial<Record<Place, string>> = { build: 'build.findings', observe: 'factory.dock', story: 'factory.dock', simulate: 'factory.dock', bottleneck: 'bottleneck.tried', phases: 'factory.dock', [ADDED]: 'factory.dock' }
+    for (const place of [...EIGHT, ADDED]) {
+      const { own, last } = moreRows(place)
+      const at = own.findIndex((row) => isCommand(row) && row.command === 'view.shell.keepUnder')
+      if (OPENS[place] === undefined) expect(at, place).toBe(-1)
+      else {
+        expect(own[at], place).toEqual({ command: 'view.shell.keepUnder', words: KEEPS[place] ?? keepHere(thePanel(PANEL_UNDER_DRAWING)), whileItCanRun: true })
+        expect(own[at - 1], place).toMatchObject({ command: OPENS[place], under: true })
+      }
+      expect(commandsIn(all(place)).filter((id) => id === 'view.shell.keepUnder').length, place).toBe(OPENS[place] === undefined ? 0 : 1)
+      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Classic bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend, a pressed shape’s long bar' })
+    }
+  })
+
+  it('lets no list have more than fourteen rows at its top, nor eleven as its place opens, but Observe’s, which is known at sixteen and twelve, and Build’s, at fourteen and twelve; and no small list more than seven rows of its own beside a list of the menus’ (a guard)', () => {
+    /** The rows that are there only at a stop, once something was said, or while the place's panel stands: not as a place opens. */
+    const LATER = new Set(['debug.watch', 'debug.watchAway', 'help.messages', 'view.shell.keepUnder'])
+    /** Observe's list with the row that keeps the record under the record's: a known exception to the eleven and fourteen that read at a glance; every list is a row longer since "Icon set" stands in each. */
+    const OBSERVE = { most: 16, opens: 12 }
+    /** Build's list with the row of the scenario, which left Build's place line and stands here: the second known exception, a row longer as it opens. */
+    const BUILD = { most: 14, opens: 12 }
+    const KNOWN: Partial<Record<Place, { most: number; opens: number }>> = { observe: OBSERVE, build: BUILD }
+    for (const place of [...EIGHT, ADDED]) {
+      const { most, opens } = KNOWN[place] ?? { most: 14, opens: 11 }
+      expect(all(place).length, place).toBeLessThanOrEqual(most)
+      expect(all(place).filter((row) => !(isCommand(row) && LATER.has(row.command))).length, place).toBeLessThanOrEqual(opens)
+      for (const row of all(place)) if ('rows' in row) expect(row.rows.filter(isCommand).length, row.words).toBeLessThanOrEqual(7)
+    }
+  })
+
+  it('gives a place that a view added the two pages, then that view’s own page and its panel under the drawing, each under its classic title and there only where the view brought it, and the last rows under the view’s name', () => {
+    takeBack = registerViewRow({ ...viewRow('observe')!, view: 'x-costs', name: 'Costs', command: 'factory.view.x-costs' })
+    const { pages, own, last } = moreRows(ADDED)
+    expect(pages.map(written)).toEqual(['Layers, all of them', 'Properties', '<factory.panel>'])
+    expect(own.map(written)).toEqual(['<factory.dock>? (under the drawing)', `${keepHere(thePanel(PANEL_UNDER_DRAWING))}?`])
+    expect(last.map(written)).toEqual([
+      'Shapes show [lenses]',
+      ICON_SET,
+      'Said earlier?',
+      'Help for Costs | A lesson, in the classic UI',
+      'Classic bars here | The tools and shapes at the left, the zoom buttons, the legend, a pressed shape’s long bar',
+    ])
+  })
+
+  it('names no command whose button stands in sight on the classic run bar: those rows wait for the step that takes the bar’s buttons (a guard)', () => {
+    const ON_THE_RUN_BAR = /^(run\.(follow|compare|sendOne|restart)|observe\.look\..+|aws\.playRecorded|story\.(record|export)|simulate\.whatIf\.new)$/
+    for (const place of [...EIGHT, ADDED]) expect(commandsIn(all(place)).filter((id) => ON_THE_RUN_BAR.test(id)), place).toEqual([])
+  })
+})
+
+describe('the list “More” of what is pressed', () => {
+  /** Three shapes: a box, a box that gets a diagram inside, and a Diagram shape, which links to another drawing. */
+  function drawing(): ArchDocument {
+    const doc = createDocument('Pressed')
+    const layerId = doc.layers[0].id
+    doc.nodes.a = createNode({ id: 'a', layerId, kind: 'box', label: 'Alpha' })
+    doc.nodes.b = createNode({ id: 'b', layerId, kind: 'box', x: 300, label: 'Beta' })
+    doc.nodes.d = createNode({ id: 'd', layerId, kind: 'box', x: 600, concept: LINKED_DIAGRAM_CONCEPT, label: 'Other drawing' })
+    return doc
+  }
+  const press = (id: string) => useUI.getState().select({ nodeIds: [id], edgeIds: [] })
+  const title = (id: string): string => getCommand(id)!.title
+  /** The list in one line a row: its head between brackets, a hairline as a dash, a row by its words, "(grey)" where it cannot run, and after a bar its second line, which is a grey row's reason. */
+  const read = (items: readonly MenuItem[]): string[] =>
+    items.map((item) => (item.type === 'label' ? `[${item.label}]` : item.type === 'separator' ? '-' : `${item.label}${item.disabled ? ' (grey)' : ''}${item.description === undefined ? '' : ` | ${item.description}`}`))
+  const pressable = (items: readonly MenuItem[]) => items.flatMap((item) => (item.type === 'separator' || item.type === 'label' ? [] : [item]))
+  const OPEN = 'diagram.open'
+  const LOWER = 'arrange.liftDown'
+  /** The list as it is ordered: under `says` Properties' quiet line, and `inside` the row of the diagram inside where the shape has one. */
+  const rows = (name: string, says: string, inside: readonly string[] = []): string[] => [
+    `[${moreOf(name)}]`,
+    `${MORE_ROWS.properties} | ${says}`,
+    title('edit.options'),
+    ...inside,
+    title('edit.lock'),
+    title('shape.turnInto'),
+    title('arrange.liftUp'),
+    // A shape that stands on its layer cannot be lowered: the row is grey and says its command's own reason.
+    `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
+    '-',
+    `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`,
+  ]
+
+  beforeEach(() => {
+    localStorage.clear()
+    resetApp(drawing())
+    registerAllCommands()
+    useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null })
+    // The list is the simple UI's, and its last row is that interface's own command: registered as its folder's file registers it.
+    startShell('lean')
+    startLeanCommands()
+  })
+
+  afterEach(() => {
+    startShell(null)
+    asWhereNoFolderCame()
+  })
+
+  it('More of a pressed shape: under its head by the shape’s name, Properties with its quiet line, Options..., Lock, Change shape..., Lift up, Lower, and last Classic bars here; Open the diagram inside only where the shape has one; no dead row, in Build, in Observe and on a plain diagram', () => {
+    const IN_FACTORY = MORE_OF_PRESSED_SAYS.properties
+    press('a')
+    expect(read(pressedMoreList('Alpha'))).toEqual(rows('Alpha', IN_FACTORY))
+    // Only where the bar's own "Open" stands: a shape with a diagram inside, and a Diagram shape; the command itself could run for any shape, and would make a diagram.
+    expect(getCommand(OPEN)!.enabled?.()).toBe(true)
+    useDoc.getState().createSubDiagram('b')
+    press('b')
+    expect(read(pressedMoreList('Beta'))).toEqual(rows('Beta', IN_FACTORY, [title(OPEN)]))
+    press('d')
+    expect(read(pressedMoreList('Other drawing'))).toEqual(rows('Other drawing', IN_FACTORY, [title(OPEN)]))
+    // "Lock" is ticked while the pressed shape is locked, by its command's own answer.
+    const lock = () => pressable(pressedMoreList('Alpha')).find((item) => item.command === 'edit.lock')?.checked
+    press('a')
+    expect(lock()).toBe(false)
+    useDoc.getState().updateNodes(['a'], { locked: true })
+    expect(lock()).toBe(true)
+    useDoc.getState().updateNodes(['a'], { locked: false })
+    // In a place where a run is read the rows are the same; on a plain diagram Properties says what its page holds there.
+    const places = [
+      { state: { appMode: 'factory', factoryView: 'build' }, says: IN_FACTORY },
+      { state: { appMode: 'factory', factoryView: 'observe' }, says: IN_FACTORY },
+      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.propertiesInBasic },
+    ] as const
+    for (const { state, says } of places) {
+      useUI.setState(state)
+      for (const [id, name, inside] of [['a', 'Alpha', []], ['b', 'Beta', [title(OPEN)]]] as const) {
+        press(id)
+        const list = pressedMoreList(name)
+        expect(read(list), JSON.stringify(state)).toEqual(rows(name, says, inside))
+        // No dead row: each is a registered command, and runs or says why.
+        for (const item of pressable(list)) {
+          expect(getCommand(item.command ?? ''), item.label).toBeDefined()
+          expect(!item.disabled || /\w/.test(item.description ?? (item as { title?: string }).title ?? ''), `${item.label} in ${JSON.stringify(state)}`).toBe(true)
+        }
+      }
+    }
+  })
+})

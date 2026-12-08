@@ -1,0 +1,7 @@
+{
+  "name": "Strands Box",
+  "hint": "A Strands sandbox that limits the files, programs, websites and credentials an agent can reach",
+  "group": "Tools",
+  "kind": "zone",
+  "order": 1930
+}

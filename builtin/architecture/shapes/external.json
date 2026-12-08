@@ -1,0 +1,11 @@
+{
+  "name": "External system",
+  "hint": "Something outside your control",
+  "group": "Architecture",
+  "kind": "cloud",
+  "glyph": "building-2",
+  "style": { "fill": "#dfe5ee" },
+  "words": "third party saas vendor partner",
+  "run": { "by": "system", "takes": 1 },
+  "order": 2120
+}

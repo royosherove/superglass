@@ -1,0 +1,50 @@
+{
+  "asks": "Where is flawed work caught, and how much gets through?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-caught",
+    "kind": "view",
+    "contract": 1,
+    "name": "Caught",
+    "about": "Where flawed work is caught.",
+    "content": {
+      "icon": "shield",
+      "lens": "outcomes",
+      "card": {
+        "say": "Shapes that caught flawed work: {count}. Flawed work that still ended as done: {measure.escaped}."
+      },
+      "dock": {
+        "title": "Caught",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "caught",
+              "arrived",
+              "ended"
+            ],
+            "sort": "caught",
+            "where": {
+              "field": "caught",
+              "is": "over",
+              "value": 0
+            }
+          }
+        ]
+      },
+      "plates": {
+        "by": "caught",
+        "top": 3,
+        "line": "Caught {caught} of {arrived}"
+      }
+    }
+  },
+  "expects": {
+    "shape": "Reviewer agent",
+    "field": "caught"
+  }
+}

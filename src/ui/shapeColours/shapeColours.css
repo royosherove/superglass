@@ -1,0 +1,238 @@
+/*
+ * A shape's two colours: the chip on the bar over a selection and the chooser it opens (ColoursChip.tsx,
+ * Chooser.tsx). Colours of the interface come from tokens.css, so both themes follow; the colours of the diagram
+ * come in through --shapecol-sample and --shapecol-letter.
+ */
+
+/* ------------------------------------------------------------------- chip */
+
+/* One control's box on the bar, as every button there has it. */
+.shapecol-chip {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: default;
+  transition: background-color var(--k-ease);
+}
+
+.shapecol-chip:hover {
+  background: var(--bg-hover);
+}
+
+.shapecol-chip[aria-expanded='true'] {
+  background: var(--bg-active);
+}
+
+/* After the quick fills it stands where their palette's button stood, to the pixel (inspector.css, "Quick fills"). */
+.shapecol-chip--fills {
+  margin-left: -2px;
+}
+
+.seltool[data-compact='true'] .shapecol-chip--fills {
+  margin-left: 0;
+}
+
+/*
+ * The sample: the background, round, 20 px across, inside a ring of 1 px that stands clear of it. The quick
+ * fills beside it are squares that touch their edge: a round sample in a ring with a letter on it is no ninth of
+ * them. The ring is drawn in the colour of the icons beside it, which reads on the bar in both themes, whatever
+ * the sample's colour.
+ */
+.shapecol-chip__sample {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--shapecol-sample, transparent);
+  box-shadow:
+    0 0 0 1px var(--k-surface, var(--bg-panel)),
+    0 0 0 2px var(--text-muted);
+}
+
+/* The shapes differ in their background: stripes, in no colour of the diagram. */
+.shapecol-chip__sample[data-sample='mixed'] {
+  background: repeating-linear-gradient(135deg, var(--text-faint) 0 2px, transparent 2px 6px);
+}
+
+/* The letter: the text's colour as the shape wears it, on the sample. */
+.shapecol-chip__letter {
+  color: var(--shapecol-letter, var(--text-muted));
+  font-family: var(--font-label);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* The shapes differ in their text: the letter in no colour of the diagram, struck through. */
+.shapecol-chip__letter[data-letter='mixed'] {
+  text-decoration: line-through;
+}
+
+/*
+ * No one background under the letter (free texts have none; shapes that differ show stripes): the letter is
+ * edged in the colour of the icons beside it, so that white words show on a light bar and dark ones on a dark bar.
+ */
+.shapecol-chip__sample:not([data-sample='one']) .shapecol-chip__letter {
+  font-size: var(--text-lg, 15px);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 1px var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- chooser */
+
+/*
+ * The rows lie under each other and each is ONE line: its word, the kit's palette, the code and the picker. So
+ * a chooser of three rows is about as high as one palette of the kit standing alone, and finds room beyond the
+ * bar or beyond the shapes where three palettes under each other would find none.
+ */
+.shapecol {
+  gap: 10px;
+}
+
+.shapecol__row {
+  display: grid;
+  grid-template-columns: 132px 252px auto;
+  column-gap: var(--sp-3);
+  align-items: center;
+}
+
+.shapecol__word {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.shapecol__name {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.shapecol__says {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+/* The kit's palette in a line: "Auto" before the colours, which keep their two lines of seven and their arrow keys. */
+.shapecol__row > .k-colorpop__palette {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.shapecol__row .k-colorpop__auto {
+  margin: 0 auto 0 -4px;
+}
+
+.shapecol__row > .k-colorpop__custom {
+  width: 124px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The kit says its keys under each palette: here they stand once, under the last row. */
+.shapecol__row > .k-colorpop__keys {
+  grid-column: 1 / -1;
+  margin-top: var(--sp-2);
+}
+
+.shapecol__row:not(:last-of-type) > .k-colorpop__keys {
+  display: none;
+}
+
+/*
+ * One row at a time (stand.ts: every row at once would lie on the bar or on a selected shape): the rows' words
+ * in a line, the open one marked, over its row.
+ */
+.shapecol__tabs {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.shapecol__tab {
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: default;
+}
+
+.shapecol__tab:hover {
+  background: var(--bg-hover);
+}
+
+.shapecol__tab[aria-selected='true'] {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.shapecol__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* "Background" where no selected shape has one: its word, dimmed, and the reason in the palette's place. */
+.shapecol__row--resting .shapecol__name {
+  color: var(--text-muted);
+}
+
+.shapecol__why {
+  grid-column: 2 / -1;
+  max-width: 388px;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* "As drawn" under a row's word: a small button, as wide as its words. */
+/*
+ * "As drawn" comes last in its row for Tab, after the row's colours, its code and its picker, and is drawn where
+ * it was: under the row's word, the palette beside both.
+ */
+.shapecol__row--asdrawn > .shapecol__word {
+  grid-area: 1 / 1;
+}
+
+.shapecol__row--asdrawn > .k-colorpop__palette {
+  grid-area: 1 / 2 / span 2;
+}
+
+.shapecol__row--asdrawn > .k-colorpop__custom {
+  grid-area: 1 / 3 / span 2;
+}
+
+.shapecol__asdrawn {
+  grid-area: 2 / 1;
+  justify-self: start;
+  margin-top: calc(var(--sp-1) + 2px);
+}
+
+/* What is said once under the rows (of a maker's icon; the quick way to the text): quiet, each sentence whole. */
+.shapecol__foot {
+  margin-top: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.shapecol__foot > p {
+  margin: 0;
+}

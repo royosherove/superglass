@@ -1,0 +1,238 @@
+/* "Open a recorded run…": the dialog with the table of names, and the block of a recorded run in Observe's tab. */
+
+.traces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+.traces__head {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+/* A name of a trace: one line, in its own direction, cut where it does not fit. Never more than text. */
+.traces-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.traces-name--inline {
+  max-width: 28ch;
+  color: var(--text);
+}
+
+/* A name that begins a sentence: the mark after it (":") stays on the name's line, and the sentence wraps after that. */
+.traces-name--lead {
+  max-width: calc(100% - 2ch);
+}
+
+/* A line that is a name of a trace and a few words of the app's own after it (", lap 1"): one line. The name
+   gives way where the line is short; the words stay whole. */
+.traces-named {
+  display: flex;
+  min-width: 0;
+}
+
+.traces-named > .traces-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.traces-named > span {
+  flex: none;
+  white-space: pre;
+}
+
+.traces-table {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: var(--text-md);
+}
+
+.traces-table__head,
+.traces-table__row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.2fr) 48px minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+}
+
+.traces-table__head {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--line);
+}
+
+.traces-table__rows[data-windowed] {
+  overflow-y: auto;
+}
+
+.traces-table__row {
+  height: 32px;
+  border-bottom: 1px solid var(--line);
+}
+
+.traces-table__what,
+.traces-table__how {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.traces-table__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.traces-table__count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.traces-table__shape {
+  min-width: 0;
+}
+
+.traces-table__shape .k-select {
+  width: 100%;
+}
+
+.traces-table__fold {
+  align-self: flex-start;
+  margin-top: var(--sp-2);
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.traces-table__fold:hover {
+  color: var(--text);
+}
+
+.traces-table__fold:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.traces__foot {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-4);
+}
+
+.traces__keep {
+  flex: 1;
+  min-width: 0;
+}
+
+.traces__note {
+  margin: var(--sp-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.traces__listed {
+  flex: none;
+  max-width: 180px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+/* The tab's block. */
+
+.traces-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.traces-block p {
+  margin: 0;
+}
+
+.traces-block__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.traces-block__item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.traces-block__say {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.traces-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.traces-block__refused {
+  color: var(--text);
+}
+
+/* The door's second button in Observe's empty states stands beside the first. */
+.traces-door {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
+
+/*
+ * A recorded run on the stage, told apart at a glance: the band at the head of the Trace dock's toolbar and the
+ * first line of the card on the stage. "Recorded 21 Nov, 14:02 UTC": never cut before the word that says it.
+ */
+.traces-band {
+  flex: 0 1 auto;
+  min-width: 9ch;
+  height: 20px;
+  margin-right: var(--sp-1);
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.traces-card-line {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

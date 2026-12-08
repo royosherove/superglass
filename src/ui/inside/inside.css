@@ -1,0 +1,36 @@
+/* The lists of "where a connector goes in and comes out" (src/ui/inside): the field in the panel and the rows
+   of "Ways in and out". Built from the kit; only what the kit does not say is here. */
+
+.inside-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* In the panel with nothing selected the list stands by itself, as the panel's first group does. */
+.inside-ways--through {
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+
+/* A field that opens the list wears what the kit's select wears: its box, and a caret at its end. Its words are
+   cut with an ellipsis rather than wrapped. */
+.inside-field.k-menubtn {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 22px 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-control);
+  background: var(--bg-inset)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a93a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 5px center;
+  line-height: calc(var(--control-h) - 2px);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inside-ways .inside-field.k-menubtn {
+  width: 100%;
+}

@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest'
+import { FILE_LIMITS } from '../files/limits'
+import { HANDED_MOST } from './bounds'
+import { fixtureText } from './fixtures/read'
+import { seemsSecret } from './secrets'
+import type { Seems } from './secrets'
+import { timesAsked, unitsAsked } from './testing/asked'
+import { HARMLESS, WITH_A_SECRET } from './testing/madeFiles'
+import type { MadeFile } from './testing/madeFiles'
+import { seemsSecretSays } from './words'
+
+/** The second line of a text of two lines. */
+const second = (line: string) => seemsSecret('a.yml', `name: x\n${line}`)
+
+/** A find on a line of the text, for which the way on may be offered. */
+const onLine = (line: number, looks: string): Seems => ({ line, looks, mayBeSent: true })
+
+// Put together here from two halves, as every key below is: no file of the repository holds a key of a provider's true shape.
+const KEY_LINE = `${'-----BEGIN RSA PRIVATE'} ${'KEY-----'}`
+const STATE = 'a Terraform state, which holds every secret of what it built'
+
+describe('a file that seems to hold a secret', () => {
+  it.each([
+    [KEY_LINE, 'a private key'],
+    [`aws_access_key_id = ${'AKIA'}${'ABCDEFGHIJKLMNOP'}`, 'an access key'],
+    [`GH: ${'ghp_'}${'a1B2c3D4e5F6g7H8i9J0k1L2'}`, 'a GitHub token'],
+    [`hook: ${'xoxb-'}${'1234567890-abcdefghij'}`, 'a Slack token'],
+    [`key: ${'sk-'}${'ant-abcdefghijklmnopqrstuv'}`, "a model provider's key"],
+    ['  POSTGRES_PASSWORD: postgres', 'a password set to a plain value'],
+    ['client_secret = "hunter2"', 'a secret set to a plain value'],
+    ['  "auth_token": "abc123",', 'a token set to a plain value'],
+    ['//registry.example.com/:_authToken=abc123', 'a token set to a plain value'],
+    ['api_key: abc123', 'a key set to a plain value'],
+    ["SECRET_KEY = 'abc123'", 'a secret set to a plain value'],
+    ['      client-key-data: TUFERS1VUA==', 'a key set to a plain value'],
+    ['  DATABASE_URL: postgres://app:hunter2@db.example.com:5432/app', 'a password inside an address'],
+    [`  - run: curl -H "Authorization: Bearer ${'abcdefghij'.repeat(2)}" https://ci.example.com/done`, 'a token sent with a request'],
+    ['  - run: docker login -u ci -p hunter2 registry.example.com', 'a password handed to a command'],
+    ['curl --user admin:hunter2 https://ci.example.com/job/build', 'a password handed to a command'],
+  ])('takes %s as a secret and names its line', (line, looks) => {
+    expect(second(line)).toEqual(onLine(2, looks))
+  })
+
+  it.each([
+    ['  password: ${{ secrets.DB_PASSWORD }}'],
+    ['  password = var.db_password'],
+    ['  MasterUserPassword: !Ref DbPassword'],
+    ['  token: $GITHUB_TOKEN'],
+    ['  secrets: inherit'],
+    ['  password:'],
+    ['  id-token: write'],
+    ['  api_key = data.vault.key'],
+    ['  DATABASE_URL: postgres://app:${DB_PASSWORD}@db.example.com/app'],
+    ['  - run: docker login -u ci -p "$REGISTRY_PASSWORD" registry.example.com'],
+    ['  - run: docker login -u ci --password-stdin registry.example.com'],
+    ['  - run: curl -s -u "$USER:$PW" https://api.example.com/token'],
+  ])('lets %s through: it points at where the secret is kept', (line) => {
+    expect(second(line)).toBeNull()
+  })
+
+  it.each([
+    ['            secretName: tls-cert'],
+    ['          tokenUrl: https://auth.example.com/token'],
+    ['          token_format: access_token'],
+    ['      MasterUsername: "{{resolve:secretsmanager:db:SecretString:username}}"'],
+    ['docs: https://docs.example.com:8443/start'],
+    ['clone: ssh://git@git.example.com:22/shop/shop.git'],
+    ['      description: "Send Authorization: Bearer <your token>"'],
+    ['  - run: mkdir -p build/login'],
+  ])('lets %s through: a word inside a name names something else, and no password stands in the address or after the option', (line) => {
+    expect(second(line)).toBeNull()
+  })
+
+  it.each([['password_hash: 5f4dcc3b5aa7'], ['secret_key_base: abc123'], ['secret_string = "abc123"'], ['SMTP_PASS=abc123'], ['mysql -u root -pabc123 shop']])(
+    'misses %s: a word counts only where a name ends in it, and a password joined to its option is not looked for',
+    (line) => {
+      expect(second(line)).toBeNull()
+    },
+  )
+
+  it('finds a plain value on a line of its own, within three lines under the name of what it is', () => {
+    expect(seemsSecret('variables.tf', ['variable "db_password" {', '  type    = string', '  default = "hunter2"', '}'].join('\n'))).toEqual(onLine(3, 'a password set to a plain value under its name'))
+    expect(seemsSecret('deployment.yaml', ['- name: API_TOKEN', '  value: abc123'].join('\n'))).toEqual(onLine(2, 'a token set to a plain value under its name'))
+  })
+
+  it('lets a value under a name through where it is a reference, is not named "default" or "value", or stands more than three lines under it', () => {
+    expect(seemsSecret('variables.tf', ['variable "db_password" {', '  default = var.other', '}'].join('\n'))).toBeNull()
+    expect(seemsSecret('deployment.yaml', ['- name: API_TOKEN', '  valueFrom:', '    secretKeyRef:', '      name: api'].join('\n'))).toBeNull()
+    expect(seemsSecret('a.yml', ['api_token:', 'a: 1', 'b: 2', 'c: 3', 'default: abc123'].join('\n'))).toBeNull()
+  })
+
+  it('takes the usual workflow with a test database, and a clean one not', () => {
+    expect(seemsSecret('ci-db.yml', fixtureText('ci-db.yml'))).toEqual(onLine(13, 'a password set to a plain value'))
+    expect(seemsSecret('ci.yml', fixtureText('ci.yml'))).toBeNull()
+    expect(seemsSecret('orders.yml', fixtureText('orders.yml'))).toBeNull()
+  })
+
+  it.each(['dev.tfvars', '.env', 'prod.env', '.env.local', 'server.pem', 'deploy.key', 'id_rsa', 'aws-credentials.txt', '.npmrc', 'kubeconfig.yaml'])('takes %s by its name, and keeps the way on', (name) => {
+    expect(seemsSecret(name, 'x: 1')).toMatchObject({ line: null, mayBeSent: true })
+  })
+
+  it("offers no way on for a Terraform state, by its name or by its form, and for a private key's file, by its first line", () => {
+    expect(seemsSecret('prod.tfstate', fixtureText('prod.tfstate'))).toEqual({ line: 14, looks: 'a secret set to a plain value', mayBeSent: false })
+    expect(seemsSecret('prod.tfstate', '{}')).toEqual({ line: null, looks: STATE, mayBeSent: false })
+    expect(seemsSecret('state.json', '{\n  "version": 4,\n  "terraform_version": "1.9.0"\n}')).toEqual({ line: 3, looks: STATE, mayBeSent: false })
+    expect(seemsSecret('deploy', `${KEY_LINE}\nTUFERS1VUA==`)).toEqual({ line: 1, looks: 'a private key', mayBeSent: false })
+  })
+
+  it('says the line and what it looks like, never the value, and of the two kinds with no way on that there is none', () => {
+    const said = seemsSecretSays('ci-db.yml', seemsSecret('ci-db.yml', fixtureText('ci-db.yml'))!, 'Claude Code')
+    expect(said).toBe('"ci-db.yml" seems to hold a secret (line 13: a password set to a plain value). Nothing was sent to Claude Code.')
+    expect(seemsSecretSays('prod.env', seemsSecret('prod.env', 'x: 1')!, 'Kiro')).toBe('"prod.env" seems to hold a secret (its name: a file of settings for a program). Nothing was sent to Kiro.')
+    expect(seemsSecretSays('prod.tfstate', seemsSecret('prod.tfstate', '{}')!, 'Kiro')).toBe(
+      `"prod.tfstate" seems to hold a secret (its name: ${STATE}). Nothing was sent to Kiro. A Terraform state and a private key's file are never handed to an agent: there is no way to send this one.`,
+    )
+  })
+
+  it('reads a file with Windows line ends like any other: the carriage return is white space', () => {
+    expect(seemsSecret('a.yml', 'name: x\r\n  POSTGRES_PASSWORD: postgres\r\n')).toEqual(onLine(2, 'a password set to a plain value'))
+    expect(seemsSecret('a.yml', 'name: x\r\n  password: ${{ secrets.DB_PASSWORD }}\r\n  password:\r\n')).toBeNull()
+  })
+})
+
+/** A file's verdict as the two tables below name it: where and what, or that it passes. */
+function verdict({ name, text }: MadeFile): string {
+  const seems = seemsSecret(name, text)
+  if (seems === null) return `${name}: passes`
+  return `${name}: ${seems.line === null ? 'its name' : `line ${seems.line}`}, ${seems.looks}${seems.mayBeSent ? '' : ', no way on'}`
+}
+
+describe('the rule for a secret on thirty-eight made-up files, as people write them', () => {
+  it('stops each of the twenty that hold a secret', () => {
+    expect(WITH_A_SECRET.map(verdict)).toEqual([
+      'deploy.yml: line 11, a key set to a plain value',
+      'ci.yml: line 9, a token sent with a request',
+      'test.yml: line 8, a password inside an address',
+      'release.yml: line 11, a password handed to a command',
+      'docker-compose.yml: line 7, a password set to a plain value',
+      'docker-compose.yml: line 8, a password set to a plain value',
+      'compose.yaml: line 6, a password inside an address',
+      'main.tf: line 6, a password set to a plain value',
+      'variables.tf: line 8, a password set to a plain value under its name',
+      'terraform.tfstate: line 7, a password set to a plain value, no way on',
+      'template.yaml: line 8, a password set to a plain value',
+      'template.json: line 6, a password set to a plain value under its name',
+      '.env: its name, a file of settings for a program',
+      '.env.production: its name, a file of settings for a program',
+      'config: line 11, a key set to a plain value',
+      'kubeconfig: line 7, a token set to a plain value',
+      '.npmrc: line 3, a token set to a plain value',
+      '.npmrc: its name, a file that holds the token of a package registry',
+      'notify.sh: line 4, a password handed to a command',
+      'backup.sh: line 4, a password set to a plain value',
+    ])
+  })
+
+  it('stops six of the eighteen that hold none, and says which: a test password, a placeholder, a made password, a prompt and two names', () => {
+    expect(HARMLESS.map(verdict)).toEqual([
+      'ci.yml: passes',
+      'ci-db.yml: line 13, a password set to a plain value',
+      'orders.yml: passes',
+      'notes.txt: passes',
+      'release.yml: passes',
+      'test.yml: line 10, a password inside an address',
+      'auth.yml: passes',
+      'docker-compose.yml: passes',
+      'main.tf: line 8, a password set to a plain value',
+      'db.tf: passes',
+      'template.yaml: passes',
+      'deployment.yaml: passes',
+      'openapi.yaml: passes',
+      'login.sh: line 3, a password set to a plain value',
+      '.npmrc: its name, a file that holds the token of a package registry',
+      '.env.example: its name, a file of settings for a program',
+      'README.md: passes',
+      'Jenkinsfile: passes',
+    ])
+  })
+})
+
+describe('the work of the rule for a secret, counted in the units of text its patterns are asked of', () => {
+  const N = HANDED_MOST
+  /** A text of the bound: `block` again and again, cut at the bound. */
+  const fill = (block: string): string => block.repeat(Math.ceil(N / block.length)).slice(0, N)
+  /** A secret's name, and three lines of 400 blanks under it: each is read for a value, as far as a line is read for one. */
+  const UNDER_A_NAME = `token\n${`${' '.repeat(400)}\n`.repeat(3)}`
+
+  it.each([
+    // The seven marks and the names: each is asked of every unit once.
+    ['one name of 60,000 letters', 'a'.repeat(N), 8 * N],
+    ['one name that holds "token" 12,000 times and is not set', 'token'.repeat(N / 5), 8 * N],
+    ['10,000 names that end in "token" and are not set', 'token '.repeat(N / 6), 8 * N],
+    ['30,000 lines of one letter', 'a\n'.repeat(N / 2), 8 * (N / 2)],
+    ['the first words of a private key and 59,989 capitals after them', `-----BEGIN ${'A'.repeat(N - 11)}`, 8 * N],
+    ['an address begun 20,000 times', '://'.repeat(N / 3), 8 * N],
+    ['an address with a name of 64 units, a password of 128 and no "@", again and again', fill(`://${'a'.repeat(64)}:${'b'.repeat(128)}`), 8 * N],
+    ['"Bearer " and 19 letters, one short of a token, again and again', fill(`Bearer ${'a'.repeat(19)} `), 8 * N],
+    // The value is asked three times: of its two quotes, and whether it is a reference.
+    ['a password set to 59,990 quotes', `password: ${'"'.repeat(N - 10)}`, 9 * N - 14],
+    ['a password set to 59,990 letters', `password: ${'a'.repeat(N - 10)}`, 10 * N - 22],
+    // Under a name a line is asked once more, for its first name: nine times for each of its 400 units.
+    ['49 names of a secret, each with three lines of 400 blanks under it', UNDER_A_NAME.repeat(49), 49 * (8 * 5 + 3 * 9 * 400)],
+    // What a command is handed is read for 200 units: here a reference of 198, asked of its two quotes and found one at its second unit.
+    ['a command handed a reference of 198 units, again and again', fill(`curl -u a:\${${'a'.repeat(196)} `), 8 * N + 2 * 198 + 2],
+  ])('asks its patterns of each unit ten times at the most, for these texts of the bound: %s', (_, text, units) => {
+    expect(text.length).toBeLessThanOrEqual(N)
+    expect(unitsAsked(() => seemsSecret('', text))).toBe(units)
+  })
+
+  it('asks 60,001 empty lines of no unit, eight times each: the slowest text of the bound is held by the count of its asks', () => {
+    const text = '\n'.repeat(N)
+    expect(unitsAsked(() => seemsSecret('', text))).toBe(0)
+    expect(timesAsked(() => seemsSecret('', text))).toBe(8 * (N + 1) + 8)
+  })
+
+  it('reads no more of a text than an agent is handed: a line past the bound is not looked at', () => {
+    const text = `${'a'.repeat(N)}\npassword: hunter2`
+    expect(seemsSecret('', text)).toBeNull()
+    expect(unitsAsked(() => seemsSecret('', text))).toBe(8 * N)
+  })
+
+  it('reads 240 units of a name at the most, by eight patterns: an ending past them is not seen', () => {
+    const long = 'x'.repeat(100_000)
+    expect(unitsAsked(() => seemsSecret(long, ''))).toBe(8 * 2 * FILE_LIMITS.name)
+    expect(seemsSecret(`${long}.tfstate`, '')).toBeNull()
+  })
+})

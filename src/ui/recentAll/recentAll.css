@@ -1,0 +1,72 @@
+/*
+ * "All recent diagrams…": every diagram of File, Recent diagrams as a row of two lines, the name and, quieter,
+ * where it lives and when it was open. The list scrolls inside the dialog; the title and the keys stand still.
+ */
+.recent-all {
+  display: flex;
+  flex-direction: column;
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  /* A row the keyboard reaches is brought in whole, with its ring. */
+  scroll-padding-block: var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1);
+}
+
+.recent-all__row {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-all__row:hover,
+.recent-all__row[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.recent-all__name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.recent-all__detail {
+  font-size: var(--text-md);
+  color: var(--text-muted);
+}
+
+/* Work that was never saved is told apart before its words are read: a dot in the accent colour. */
+.recent-all__row--unsaved .recent-all__detail::before {
+  content: '';
+  display: inline-block;
+  width: var(--sp-2);
+  height: var(--sp-2);
+  margin-right: var(--sp-2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.recent-all__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.recent-all__keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}

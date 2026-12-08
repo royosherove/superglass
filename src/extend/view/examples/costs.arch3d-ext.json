@@ -1,0 +1,38 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-costs",
+  "kind": "view",
+  "contract": 1,
+  "name": "Costs",
+  "about": "What each shape costs in a run.",
+  "content": {
+    "icon": "coins",
+    "plays": "load",
+    "lens": "cost",
+    "hint": "Click a row to find its shape on the stage.",
+    "card": {
+      "say": "{measure.cost} in all. Finished: {measure.done}, at {measure.costPerDone} each.",
+      "facts": [
+        { "name": "Dearest shape", "value": "{top.name}" },
+        { "name": "Its share", "value": "{top.share}" },
+        { "name": "Tokens", "value": "{measure.tokens}" }
+      ]
+    },
+    "dock": {
+      "title": "Costs",
+      "open": true,
+      "blocks": [
+        {
+          "block": "table",
+          "of": "shapes",
+          "columns": ["name", "kind", "cost", "share", "worked", "waited"],
+          "sort": "cost",
+          "order": "most",
+          "where": { "field": "arrived", "is": "over", "value": 0 }
+        }
+      ]
+    },
+    "plates": { "of": "shapes", "by": "cost", "order": "most", "top": 3, "line": "{cost}, {share} of the run" }
+  }
+}

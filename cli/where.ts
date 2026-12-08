@@ -1,0 +1,370 @@
+import { rm } from 'node:fs/promises'
+import path from 'node:path'
+import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
+import { recall, remember } from '../server/history'
+import type { ExportedFile, ExportRequestOptions } from '../server'
+import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
+import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
+import { showId } from '../src/api/fields'
+import { variableSet, variableValue } from '../src/api/variables.mjs'
+import { fileNameParts } from '../src/model/fileEnds'
+import { parseDocument, serializeDocument } from '../src/model/validate'
+import { NAME, TECH } from '../src/name.mjs'
+import type { ArchDocument } from '../src/model/types'
+import { ArchClient, defaultServerUrl } from './client'
+import type { Health } from './client'
+import { CliError, EXIT, toCliError, UsageError } from './errors'
+import { readDiagramFile, sameFolder, writeDiagramFile } from './files'
+import { startedInHand } from './host/found'
+import { commandName } from './host/installed'
+import type { Io } from './io'
+import { pathSaid } from './pathSaid'
+import { exportLocally } from './render'
+
+/**
+ * Where a command does its work, and on which diagram.
+ *
+ * A diagram argument is a FILE when it looks like a path (it ends in `.json`, or has a slash, or starts with
+ * `.` or `~`); the command then reads and writes that file itself, and no server is involved. Anything else is
+ * the ID of a diagram in a workspace: on the running server when there is one, otherwise in the workspace
+ * folder directly (the folder `superglass serve` would serve), so the CLI works the same with the server down.
+ *
+ * Which workspace, in order: `--server`, `--dir`, `ARCH3D_SERVER`, the server on the default address when it
+ * answers (and is someone's to share: see `resolveWhere`), the app `start` noted for a folder in hand where it
+ * answers (`startedInHand` of host/found.ts: an app on another port), `ARCH3D_DIR`, `./diagrams`.
+ *
+ * The last of these depends on the folder the shell happens to be in, which an agent's shell may change
+ * between two commands. So falling back to it is never silent: the command says on standard error which
+ * folder it is working on and how to fix one.
+ */
+
+export interface Globals {
+  /** The address of `--server`, as it is read (`normalizeServerUrl`): never the text that was typed. */
+  server?: string
+  dir?: string
+}
+
+export type DiagramRef = { kind: 'file'; path: string } | { kind: 'id'; id: string }
+
+export function expandHome(written: string, home: string): string {
+  return written === '~' ? home : written.startsWith('~/') || written.startsWith('~\\') ? path.join(home, written.slice(2)) : written
+}
+
+/** Tells a file path from a workspace id. Pure: nothing is looked up. */
+export function parseDiagramRef(written: string, cwd: string, home: string): DiagramRef {
+  const text = written.trim()
+  if (text === '') throw new UsageError(`The diagram argument is empty: give a workspace id (checkout) or a file (./checkout${TECH.drawing.written}).`)
+  const isPath = /\.json$/i.test(text) || /[\\/]/.test(text) || text.startsWith('.') || text.startsWith('~')
+  return isPath ? { kind: 'file', path: path.resolve(cwd, expandHome(text, home)) } : { kind: 'id', id: text }
+}
+
+export type Where = { kind: 'server'; client: ArchClient; health: Health } | { kind: 'folder'; workspace: Workspace }
+
+function clientFor(written: string, label: string): ArchClient {
+  try {
+    return new ArchClient(written, label)
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error))
+  }
+}
+
+/** The server a command was pointed at, which must be there. */
+async function mustAnswer(client: ArchClient, how: string): Promise<Where> {
+  const health = await client.ask(5000)
+  if (health === 'sign-in') throw new CliError(client.signInSaid(), EXIT.unavailable)
+  if (!health) {
+    throw new CliError(`No ${NAME.display} server is answering at ${client.url} (${how}). Start one with "${commandName()} serve --background", or work on a folder with --dir.`, EXIT.unavailable)
+  }
+  return { kind: 'server', client, health }
+}
+
+/** The workspace a command works in: a running server, or a folder of diagram files. */
+export async function resolveWhere(globals: Globals, io: Io, label = 'cli'): Promise<Where> {
+  if (globals.server !== undefined) return mustAnswer(clientFor(globals.server, label), 'given with --server')
+  if (globals.dir !== undefined) return { kind: 'folder', workspace: new Workspace(path.resolve(io.cwd, expandHome(globals.dir, io.home))) }
+  const named = variableSet(io.env, 'SERVER')
+  if (named?.value) return mustAnswer(clientFor(named.value, label), `from ${named.setAs}`)
+  const client = new ArchClient(defaultServerUrl(io.env), label)
+  const health = await client.health()
+  const folder = path.resolve(io.cwd, expandHome(variableValue(io.env, 'DIR') || 'diagrams', io.home))
+  // A server that an agent session started for itself (the MCP server does, when none is running) is that
+  // session's: it is used from here only when it serves the folder this command would work on anyway.
+  if (health && (health.startedBy === undefined || (await sameFolder(health.workspace, folder)))) return { kind: 'server', client, health }
+  // An app `start` put on another port is the app of its folder: never missed, and never given a second server.
+  const started = await startedInHand(globals, io, label)
+  if (started) return { kind: 'server', ...started }
+  if (health) {
+    io.err(
+      `Note: the ${NAME.display} server at ${client.url} belongs to an agent session and serves ${health.workspace}, so this command does not use it: ` +
+        `it works on the folder ${folder}. To work on that server's diagrams instead, add --server ${client.url}.`,
+    )
+  } else if (!variableValue(io.env, 'DIR')) {
+    io.err(
+      `Note: no ${NAME.display} server is running, so this command works on the folder ${folder} (./diagrams of the current folder). ` +
+        `To work on the same folder from anywhere, pass --dir <folder>, set ARCH3D_DIR, or start a server on it: ${commandName()} serve --dir <folder> --background`,
+    )
+  }
+  return { kind: 'folder', workspace: new Workspace(folder) }
+}
+
+/** `http://127.0.0.1:4317` or the folder path: where the work happened, for messages. */
+export function describeWhere(where: Where): string {
+  return where.kind === 'server' ? where.client.url : where.workspace.dir
+}
+
+export interface ReadDiagram {
+  document: ArchDocument
+  /** Null without a server: revisions are counted by the server, files on their own have none. */
+  revision: number | null
+  /** Repairs the validator made on the way in. */
+  warnings: string[]
+}
+
+export interface AppliedDiagram {
+  results: OpResult[]
+  warnings: string[]
+  revision: number | null
+  summary: DocumentSummary
+}
+
+export interface ApplyOptions {
+  ifRevision?: number
+  /** Try the operations and report what they would do; change nothing. */
+  dryRun?: boolean
+}
+
+/** One diagram, wherever it lives, with the things the commands do to diagrams. */
+export interface DiagramHandle {
+  kind: 'server' | 'folder' | 'file'
+  /** The workspace id; null for a file outside a workspace. */
+  id: () => string | null
+  /** The file on this machine, when the CLI knows it. */
+  file: () => string | null
+  /** The server it is on, when there is one. */
+  server: () => string | null
+  /** For messages: `"checkout" on http://127.0.0.1:4317`, or the file path. */
+  describe: () => string
+  read: () => Promise<ReadDiagram>
+  apply: (ops: readonly unknown[], options?: ApplyOptions) => Promise<AppliedDiagram>
+  /** What the check finds, and which diagrams it looked at: every one, or the one asked for. */
+  check: (asked?: CheckAsked) => Promise<CheckReport>
+  /** How the diagram will run as a factory: shapes with their numbers, connectors with their roles, what is left to fix with its fixes by name; or the part of it that was asked for. */
+  factory: (asked?: FactoryAsked) => Promise<FactoryPart>
+  /** Its scenarios: its own first, then the built-in ones. */
+  scenarios: () => Promise<{ scenarios: ScenarioInfo[]; text: string }>
+  /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. */
+  run: (request: RunRequest) => Promise<RunReport>
+  /** Takes back the last change made through Superglass. Returns how many more steps back are kept. */
+  undo: () => Promise<{ summary: DocumentSummary; revision: number | null; remaining: number }>
+  export: (format: string, options?: ExportRequestOptions) => Promise<ExportedFile>
+  remove: (ifRevision?: number) => Promise<void>
+  /** Address of the app showing the diagram; null when no server is serving it. */
+  url: (mode?: '2d' | '3d') => string | null
+}
+
+function isNotFound(error: unknown): boolean {
+  return toCliError(error).exit === EXIT.notFound
+}
+
+/**
+ * Lets a diagram be named by its name as well as by its id: "Checkout flow" finds `checkout-flow`.
+ *
+ * What was written is tried as the id a diagram of that name is given (ids are lower case, with dashes), and
+ * then exactly as written, which is how a file that was dropped into the folder under another name is reached.
+ * The id-shaped form goes first because on a file system that ignores case `Checkout` would otherwise open
+ * `checkout.arch3d.json` under a second id. The id that worked is used from then on.
+ */
+export function forgivingId(written: string): { current: () => string; run: <T>(action: (id: string) => Promise<T>) => Promise<T> } {
+  // Something that already has the shape of an id is an id, and nothing else is tried. Neither is a name with
+  // no letter or digit in it: there is nothing to make an id from ("???" must not find a diagram called "diagram").
+  const candidates = /^[a-z0-9][a-z0-9_-]*$/.test(written) || !/[a-z0-9]/i.test(written) ? [written] : [slugify(written), written]
+  let resolved: string | null = null
+  return {
+    current: () => resolved ?? candidates[0],
+    run: async (action) => {
+      if (resolved !== null) return action(resolved)
+      let failure: unknown
+      for (const candidate of candidates) {
+        try {
+          const result = await action(candidate)
+          resolved = candidate
+          return result
+        } catch (error) {
+          if (!isNotFound(error)) throw error
+          failure = error
+        }
+      }
+      // The last one tried is the id exactly as written: its message names what the person typed.
+      throw failure
+    },
+  }
+}
+
+function serverHandle(client: ArchClient, written: string): DiagramHandle {
+  const id = forgivingId(written)
+  return {
+    kind: 'server',
+    id: id.current,
+    file: () => null,
+    server: () => client.url,
+    describe: () => `${showId(id.current())} on ${client.url}`,
+    read: () => id.run(async (name) => {
+      const fetched = await client.get(name)
+      return { document: fetched.document, revision: fetched.revision, warnings: fetched.warnings }
+    }),
+    apply: (ops, options = {}) => id.run(async (name) => {
+      const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun)
+      return { results: applied.results, warnings: applied.warnings, revision: applied.revision, summary: applied.summary }
+    }),
+    check: (asked) => id.run((name) => client.check(name, asked)),
+    factory: (asked = {}) => id.run((name) => client.factory(name, asked)),
+    scenarios: () => id.run((name) => client.scenarios(name)),
+    run: (request) => id.run((name) => client.run(name, request)),
+    undo: () => id.run((name) => client.undo(name)),
+    export: (format, options) => id.run((name) => client.export(name, format, options)),
+    remove: (ifRevision) => id.run(async (name) => {
+      await client.remove(name, ifRevision)
+    }),
+    url: (mode) => client.urlOf(id.current(), mode),
+  }
+}
+
+function noRevisions(ifRevision: number | undefined): void {
+  if (ifRevision !== undefined) {
+    throw new UsageError('--if-revision needs a running server: revisions are counted by the server, and files on their own have none.')
+  }
+}
+
+function folderHandle(workspace: Workspace, written: string, cwd: string): DiagramHandle {
+  const id = forgivingId(written)
+  // The file that `remove` took away: an answer names it, and no longer finds it.
+  let removed: string | undefined
+  const file = (): string => removed ?? diagramFile(workspace.dir, id.current())
+  return {
+    kind: 'folder',
+    id: id.current,
+    file,
+    server: () => null,
+    describe: () => shown(file(), cwd),
+    // Revisions are counted by a running server. Here every command reads the file afresh, so there are none.
+    read: () => id.run(async (name) => {
+      const stored = await workspace.get(name)
+      return { document: stored.document, revision: null, warnings: stored.warnings }
+    }),
+    apply: async (ops, options = {}) => {
+      noRevisions(options.ifRevision)
+      return id.run(async (name) => {
+        const applied = await workspace.applyOps(name, ops, { by: 'cli', dryRun: options.dryRun })
+        return { results: applied.results, warnings: applied.warnings, revision: null, summary: summarize(applied.document) }
+      })
+    },
+    check: (asked) => id.run((name) => workspace.check(name, asked)),
+    factory: (asked = {}) => id.run(async (name) => factoryReport((await workspace.get(name)).document, asked)),
+    scenarios: () => id.run(async (name) => scenarioList((await workspace.get(name)).document)),
+    run: (request) => id.run(async (name) => {
+      const report = runScenario((await workspace.get(name)).document, request)
+      if (report.kept) await workspace.keepRun(name, report.kept, { by: 'cli' })
+      // The count over many lucks comes after the kept run is written, and writes nothing.
+      return withLucks(report, request.lucks)
+    }),
+    undo: () => id.run(async (name) => {
+      const undone = await workspace.undo(name, { by: 'cli' })
+      return { summary: summarize(undone.document), revision: null, remaining: undone.remaining }
+    }),
+    export: (format, options) => id.run(async (name) => exportLocally((await workspace.get(name)).document, format, options)),
+    remove: async (ifRevision) => {
+      noRevisions(ifRevision)
+      return id.run(async (name) => {
+        const lying = diagramFile(workspace.dir, name)
+        await workspace.remove(name, { by: 'cli' })
+        removed = lying
+      })
+    },
+    url: () => null,
+  }
+}
+
+/** A path as someone in `cwd` would write it: relative when the file is in or under that folder. */
+export function shown(file: string, cwd: string): string {
+  const relative = path.relative(cwd, file)
+  return pathSaid(relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative) ? relative : file)
+}
+
+/** What a diagram's file is called without its ending: the ending of a drawing's file, under today's word or an earlier one and in any capitals, or else `.json`. */
+export function fileStem(file: string): string {
+  const name = path.basename(file)
+  return fileNameParts('drawing', name, 'in any capitals')?.stem ?? name.replace(/\.json$/i, '')
+}
+
+/** The name a file's earlier states are kept under: what the file is called without its ending, so that a file renamed from one ending to another keeps them. */
+function historyName(file: string): string {
+  return fileStem(file) || 'diagram'
+}
+
+/** Refuses a file whose folder holds its diagram under another ending too: the earlier states of both are kept under one name, so neither is changed or undone by its path until one is renamed. */
+function refuseTwin(file: string): void {
+  refuseLyingTwice(path.dirname(file), historyName(file))
+}
+
+function fileHandle(file: string, cwd: string): DiagramHandle {
+  return {
+    kind: 'file',
+    id: () => null,
+    file: () => file,
+    server: () => null,
+    describe: () => shown(file, cwd),
+    read: async () => ({ ...(await readDiagramFile(file)), revision: null }),
+    apply: async (ops, options = {}) => {
+      noRevisions(options.ifRevision)
+      const { document, warnings } = await readDiagramFile(file)
+      const applied = applyOps(document, ops)
+      // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
+      const changed = serializeDocument(applied.doc) !== serializeDocument(document)
+      if (changed && !options.dryRun) {
+        refuseTwin(file)
+        // What the file held is kept next to it (.history), so the change can be undone.
+        await remember(path.dirname(file), historyName(file), serializeDocument(document))
+        await writeDiagramFile(file, applied.doc)
+      }
+      return { results: applied.results, warnings: [...warnings, ...applied.warnings], revision: null, summary: summarize(applied.doc) }
+    },
+    check: async (asked) => checkReport((await readDiagramFile(file)).document, asked),
+    factory: async (asked = {}) => factoryReport((await readDiagramFile(file)).document, asked),
+    scenarios: async () => scenarioList((await readDiagramFile(file)).document),
+    run: async (request) => {
+      const { document } = await readDiagramFile(file)
+      const report = runScenario(document, request)
+      // A kept run is a record of what was seen, not design: it is written, and it is not a step to undo.
+      if (report.kept) await writeDiagramFile(file, withKeptRun(document, report.kept))
+      // The count over many lucks comes after the kept run is written, and writes nothing.
+      return withLucks(report, request.lucks)
+    },
+    undo: async () => {
+      // Reading it first makes sure the file is a diagram before anything is written over it.
+      const { document } = await readDiagramFile(file)
+      refuseTwin(file)
+      const text = await recall(path.dirname(file), historyName(file))
+      if (text === null) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`, EXIT.refused)
+      // The runs kept in the file stay: an earlier state from before one was kept must not take it away.
+      const doc = withKeptRunsOf(parseDocument(text).doc, document)
+      await writeDiagramFile(file, doc)
+      return { summary: summarize(doc), revision: null, remaining: 0 }
+    },
+    export: async (format, options) => exportLocally((await readDiagramFile(file)).document, format, options),
+    remove: async (ifRevision) => {
+      noRevisions(ifRevision)
+      // Reading it first makes sure the file is a diagram: this command must not delete anything else.
+      await readDiagramFile(file)
+      await rm(file)
+    },
+    url: () => null,
+  }
+}
+
+/** The diagram a command line names: a file, or an id in the workspace the globals point at. */
+export async function openDiagram(written: string, globals: Globals, io: Io): Promise<DiagramHandle> {
+  const ref = parseDiagramRef(written, io.cwd, io.home)
+  if (ref.kind === 'file') return fileHandle(ref.path, io.cwd)
+  const where = await resolveWhere(globals, io)
+  return where.kind === 'server' ? serverHandle(where.client, ref.id) : folderHandle(where.workspace, ref.id, io.cwd)
+}

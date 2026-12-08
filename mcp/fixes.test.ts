@@ -1,0 +1,367 @@
+import path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import type { Io } from '../cli/io'
+import { run } from '../cli/run'
+import { CAPTION_LIMIT, CAPTION_RULE } from '../src/factory/story/captionFit'
+import { byApi, byMcp, closeThreeDoors, DIAGRAM, exportAsked, freshWorkspace, runAsked, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
+import type { Asked } from './threeDoors'
+
+/**
+ * ONE REQUEST, THREE DOORS, for what an outside agent met on the agent's surface:
+ * the check that says what it checked and takes "diagram", the sentence of a call
+ * alone, the warning for a caption that will be cut. Each is one function of src/api (`checkReport`,
+ * `setScenario`); here the same request goes through the API, the command line and the MCP tool, and the
+ * ability's part is held equal. The rules themselves are held by src/api/checkReport.test.ts,
+ * src/factory/advice/callAlone.test.ts and src/factory/story/captionFit.test.ts.
+ */
+
+afterAll(closeThreeDoors)
+
+/** T1 on the ticket line: two shapes with a diagram inside each; in "Inside Back" two connectors go round their own ends. */
+const LOOPS = [
+  { op: 'addShape', kind: 'roundedBox', label: 'Front', position: { x: 0, z: 1200 } },
+  { op: 'addShape', kind: 'roundedBox', label: 'Back', position: { x: 400, z: 1200 } },
+  { op: 'createSubDiagram', shape: 'Front', name: 'Inside Front' },
+  { op: 'createSubDiagram', shape: 'Back', name: 'Inside Back' },
+  { op: 'addShape', diagram: 'Inside Front', kind: 'roundedBox', label: 'F one', position: { x: 0, z: 0 } },
+  { op: 'addShape', diagram: 'Inside Back', kind: 'roundedBox', label: 'B one', position: { x: 0, z: 0 } },
+  { op: 'addShape', diagram: 'Inside Back', kind: 'roundedBox', label: 'B two', position: { x: 400, z: 0 } },
+  { op: 'addShape', diagram: 'Inside Back', kind: 'roundedBox', label: 'B three', position: { x: 0, z: 300 } },
+  { op: 'addShape', diagram: 'Inside Back', kind: 'roundedBox', label: 'B four', position: { x: 400, z: 300 } },
+  { op: 'connect', diagram: 'Inside Back', from: 'B one', to: 'B two', fromSide: 'e', toSide: 'w', label: 'sends' },
+  { op: 'connect', diagram: 'Inside Back', from: 'B three', to: 'B four', fromSide: 'e', toSide: 'w', waypoints: [{ x: 200, z: 380 }], label: 'asks' },
+  { op: 'updateShape', diagram: 'Inside Back', shape: 'B two', position: { x: -300, z: 40 } },
+  { op: 'updateShape', diagram: 'Inside Back', shape: 'B four', position: { x: -300, z: 260 } },
+]
+
+/** The check of one diagram (or of all, with none named) as each door asks it. */
+function checkAsked(diagram?: string): Asked {
+  return {
+    api: { method: 'GET', route: diagram === undefined ? '/check' : `/check?diagram=${encodeURIComponent(diagram)}` },
+    cli: { args: diagram === undefined ? ['check', DIAGRAM] : ['check', DIAGRAM, '--in', diagram] },
+    mcp: { tool: 'check_diagram', args: diagram === undefined ? {} : { diagram } },
+  }
+}
+
+/** The command line as a script meets it: its exit code with what it printed (threeDoors' `byCli` keeps what was printed only where the exit is 0, and the check exits 4 where it finds something). */
+async function arch3d(dir: string, args: string[], stdin = ''): Promise<{ code: number; out: string; err: string }> {
+  const out: string[] = []
+  const err: string[] = []
+  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')), readStdin: async () => stdin, env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: path.join(dir, '..'), home: path.join(dir, '..', 'home') }
+  const code = await run([...args, '--dir', dir], io)
+  return { code, out: out.join('\n'), err: err.join('\n') }
+}
+
+describe('the check, by all three doors', () => {
+  it('with no diagram named: the same text, which ends with every diagram that was checked', async () => {
+    const doors = await threeDoors(checkAsked())
+    expect(doors.api.text.trimEnd()).toBe(doors.mcp.text)
+    expect(doors.mcp.text).toMatch(/^Nothing to fix: .*\nChecked 1 diagram:\n- main: \d+ shapes, \d+ connectors: nothing to fix$/)
+    // The command line's check is the check and, after it, the factory's list: the check's part stands first.
+    expect(doors.cli.text.startsWith(doors.mcp.text)).toBe(true)
+    expect(doors.api.body.checked).toEqual([{ diagram: null, shapes: expect.any(Number), connectors: expect.any(Number), findings: 0 }])
+  })
+
+  it('"diagram" for a clean diagram inside: the same text, with what was not checked; the command line leaves the factory\'s list out and says so', async () => {
+    const doors = await threeDoors(checkAsked('Inside Front'), LOOPS)
+    expect(doors.mcp.text).toBe(
+      [
+        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.',
+        'Checked 1 diagram of 3:',
+        '- g1 "Inside Front" (inside "Front"): 1 shape, 0 connectors: nothing to fix',
+        'Not checked: main, g2 "Inside Back". Leave "diagram" out to check them all.',
+      ].join('\n'),
+    )
+    expect(doors.api.text.trimEnd()).toBe(doors.mcp.text)
+    expect(doors.cli.text).toBe(`${doors.mcp.text}\n\nThe factory's findings are of the whole drawing: npx superglass factory "ticket-line".`)
+  })
+
+  it('the two connectors that go round their own ends are found by every door, in the same words, each with its operation', async () => {
+    const dir = await freshWorkspace(LOOPS)
+    const api = await byApi(dir, checkAsked('g2').api)
+    const mcp = await byMcp(dir, checkAsked('g2').mcp)
+    const cli = await arch3d(dir, checkAsked('g2').cli.args)
+    expect(mcp.text).toMatch(/^2 things to look at: 2 connectors loop over themselves\.\n- \[g2\] Connector e\d+ "sends" .* goes round its own end: .*"toSide": "auto" \}\n- \[g2\] Connector e\d+ "asks" .*"waypoints": \[\] \}\nChecked 1 diagram of 3:\n- g2 "Inside Back" \(inside "Back"\): 4 shapes, 2 connectors: 2 to look at\nNot checked: main, g1 "Inside Front"\. Leave "diagram" out to check them all\.$/)
+    expect(api.text.trimEnd()).toBe(mcp.text)
+    // The command line exits with 4 where the check finds something, and prints the same.
+    expect(cli.code).toBe(4)
+    expect(cli.out.startsWith(mcp.text)).toBe(true)
+    expect(api.body.checked).toEqual([{ diagram: 'g2', name: 'Inside Back', inside: 'Back', shapes: 4, connectors: 2, findings: 2 }])
+    expect(api.body.notChecked.map((row: { diagram: string | null }) => row.diagram)).toEqual([null, 'g1'])
+    expect(api.body.findings).toHaveLength(2)
+  })
+
+  it('a "diagram" that names none is refused by all three with the diagrams\' ids and names', async () => {
+    const doors = await threeDoors(checkAsked('g9'), LOOPS)
+    for (const door of [doors.api, doors.cli, doors.mcp]) {
+      expect(door.ok).toBe(false)
+      expect(door.text).toContain('The check\'s "diagram" "g9" is no diagram of this drawing. It takes "main", or a diagram inside a shape by its id or its name. The diagrams inside shapes: g1 "Inside Front", g2 "Inside Back". Leave "diagram" out to check them all.')
+    }
+  })
+
+  it('a misspelt word is refused, not passed over, at each door in its own manner', async () => {
+    const dir = await freshWorkspace(LOOPS)
+    const api = await byApi(dir, { method: 'GET', route: '/check?diagrm=g2' })
+    expect(api.ok).toBe(false)
+    expect(api.text).toBe('The check takes "diagram" and nothing else: "diagrm" is not known. Leave it out to check every diagram.')
+    expect((await byMcp(dir, { tool: 'check_diagram', args: { diagrm: 'g2' } })).ok).toBe(false)
+    expect((await arch3d(dir, ['check', DIAGRAM, '--inn', 'g2'])).code).toBe(2)
+  })
+
+  it('layout without "force" on the diagram with the loops moves no shape and names check_diagram', async () => {
+    const dir = await freshWorkspace(LOOPS)
+    const told = await byMcp(dir, { tool: 'apply_ops', args: { ops: [{ op: 'layout', diagram: 'g2' }] } })
+    expect(told.ok).toBe(true)
+    expect(told.text).toContain('arranging does not straighten the 2 connectors that loop over themselves: check_diagram names the operation that does, for each.')
+    expect((await byMcp(dir, checkAsked('g2').mcp)).text).toContain('2 things to look at: 2 connectors loop over themselves.')
+  })
+})
+
+/** A shape with a diagram inside and a call of its own, beside the ticket line. */
+const WRAPPED = [
+  { op: 'addShape', kind: 'roundedBox', label: 'Asker', position: { x: 0, z: 1600 }, factory: { role: 'source' } },
+  { op: 'addShape', kind: 'roundedBox', label: 'Wrapped', position: { x: 300, z: 1600 } },
+  { op: 'addShape', kind: 'roundedBox', label: 'Helper', position: { x: 600, z: 1600 } },
+  { op: 'connect', from: 'Asker', to: 'Wrapped' },
+  { op: 'connect', from: 'Wrapped', to: 'Helper', label: 'asks', factory: { role: 'call' } },
+  { op: 'createSubDiagram', shape: 'Wrapped', name: 'Inside Wrapped' },
+  { op: 'addShape', diagram: 'Inside Wrapped', kind: 'roundedBox', label: 'In one', position: { x: 0, z: 0 } },
+  { op: 'addShape', diagram: 'Inside Wrapped', kind: 'roundedBox', label: 'In two', position: { x: 300, z: 0 } },
+  { op: 'connect', diagram: 'Inside Wrapped', from: 'In one', to: 'In two' },
+]
+
+/** `setScenario` with these fields; over HTTP what it tells is what was done and, after it, the operation's warnings. */
+function scenarioSet(scenario: string, fields: Record<string, unknown>): Asked {
+  return {
+    api: { method: 'POST', route: '/ops', body: { ops: [{ op: 'setScenario', scenario, ...fields }] }, text: (body) => [body.results?.[0]?.say ?? '', ...(body.warnings ?? [])].join('\n') },
+    cli: { args: ['scenario', DIAGRAM, scenario, '--from', '-'], stdin: JSON.stringify(fields) },
+    mcp: { tool: 'set_scenario', args: { scenario, ...fields } },
+  }
+}
+
+describe('a step that is a call and nothing else, by all three doors', () => {
+  it('says the cause in the same words at every door, and never "starts at X, but the work is at X then"', async () => {
+    const steps = [{ hop: 'Asker -> Wrapped', say: 'The request comes to the wrapped part.' }, { hop: 'Wrapped -> Helper', say: 'It asks the helper.' }]
+    const doors = await threeDoors(scenarioSet('A call alone', { starts: ['Asker'], steps }), WRAPPED)
+    for (const door of [doors.api, doors.cli, doors.mcp]) {
+      expect(door.ok).toBe(true)
+      expect(door.text).toContain('Step 2 is a call from Wrapped and nothing else, and Wrapped makes no call of its own in a run: it has a diagram inside, and the shapes inside do its work.')
+      expect(door.text).not.toMatch(/starts at (.+), but the work is at \1 then/)
+    }
+    // The fixes by name, where the door tells the scenario: the call is the last step, so it joins the step before.
+    for (const door of [doors.cli, doors.mcp]) expect(door.text).toContain('Fixes: "Make it a caption at Wrapped" · "Join it to the step before" · "Remove the step"')
+  })
+})
+
+/**
+ * What each door told of one `setScenario`, and the scenario it left. The command line says an operation's warnings
+ * on standard error, after what it prints: both are read here, as an agent's terminal shows them.
+ */
+async function toldBy(asked: Asked, scenario: string): Promise<Array<{ door: string; text: string; captions: number[] }>> {
+  const doors = await threeDoors(asked)
+  const cli = await arch3d(await freshWorkspace(), asked.cli.args, asked.cli.stdin)
+  expect([doors.api.ok, doors.mcp.ok, cli.code]).toEqual([true, true, 0])
+  const captions = (door: keyof typeof doors): number[] => (doors[door].document.factory?.scenarios.find((one) => one.name === scenario)?.steps ?? []).map((step) => step.say.length)
+  return [
+    { door: 'api', text: doors.api.text, captions: captions('api') },
+    { door: 'cli', text: `${cli.out}\n${cli.err}`, captions: captions('cli') },
+    { door: 'mcp', text: doors.mcp.text, captions: captions('mcp') },
+  ]
+}
+
+/** A caption of exactly so many characters of digits and spaces, as the readers' drawing 4 has them. */
+function digits(length: number): string {
+  let text = ''
+  for (let n = 5; text.length < length; n += 5) text += `${text === '' ? '' : ' '}${String(n).padStart(4, '0')}`
+  return `${text.slice(0, length - 1).replace(/ $/, '0')}.`
+}
+
+describe('a caption that will be cut, by all three doors', () => {
+  it('set_scenario warns for each step whose caption will be cut and for no other, then says the rule once; nothing is shortened', async () => {
+    const steps = [100, 170, 180, 181, 200, 400].map((length) => ({ say: digits(length), at: 'Ticket' }))
+    for (const { door, text, captions } of await toldBy(scenarioSet('Long captions', { steps }), 'Long captions')) {
+      expect(text, door).toContain('Step 5\'s caption will be cut: 200 characters, a picture shows it as far as "…0185 0190 019" (193).')
+      expect(text, door).toContain('Step 6\'s caption will be cut: 400 characters, a picture shows it as far as "…0185 0190 019" (193).')
+      expect(text, door).not.toMatch(/Step [1-4]'s caption will be cut/)
+      expect(text.split(CAPTION_RULE), door).toHaveLength(2)
+      expect(captions, door).toEqual([100, 170, 180, 181, 200, 400])
+    }
+  })
+
+  it('"setStep" and "addStep" with a long caption warn for that one step alone', async () => {
+    const reworded = await toldBy(scenarioSet(SCENARIO, { setStep: { step: 2, say: digits(400) } }), SCENARIO)
+    const added = await toldBy(scenarioSet(SCENARIO, { addStep: { say: digits(400), at: 'Ticket', after: 1 } }), SCENARIO)
+    for (const { door, text, captions } of [...reworded, ...added]) {
+      expect(text.match(/Step \d+'s caption will be cut/g), door).toEqual(['Step 2\'s caption will be cut'])
+      expect(text, door).toContain(CAPTION_RULE)
+      expect(captions[1], door).toBe(400)
+    }
+  })
+
+  it('a title of 80 characters is warned of too', async () => {
+    for (const { door, text } of await toldBy(scenarioSet(SCENARIO, { setStep: { step: 1, title: digits(80) } }), SCENARIO)) expect(text, door).toContain('Step 1\'s title will be cut: 80 characters')
+  })
+
+  it('the limit stands in the two descriptions a model reads, and check_diagram lists "diagram"', async () => {
+    const tools = await toolsOfMcp(await freshWorkspace())
+    const of = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {}
+    expect(of('set_scenario').steps.description).toContain(CAPTION_LIMIT)
+    expect(of('screenshot_diagram').scenario.description).toContain(CAPTION_LIMIT)
+    expect(Object.keys(of('check_diagram'))).toEqual(['id', 'diagram'])
+  })
+})
+
+/** The factory's answer, whole or in the part asked for ("only", "scenario"), as each door asks it. */
+function factoryAsked(asked: { only?: string; scenario?: string } = {}): Asked {
+  const query = new URLSearchParams(asked).toString()
+  return {
+    api: { method: 'GET', route: `/factory${query === '' ? '' : `?${query}`}` },
+    cli: { args: ['factory', DIAGRAM, ...Object.entries(asked).flatMap(([flag, word]) => [`--${flag}`, word])] },
+    mcp: { tool: 'get_factory', args: asked },
+  }
+}
+
+/** The ticket line with the wrapped shape beside it and a story whose second step is a call alone. */
+const WITH_CALL = [...WRAPPED, { op: 'setScenario', scenario: 'A call alone', starts: ['Asker'], steps: [{ hop: 'Asker -> Wrapped' }, { hop: 'Wrapped -> Helper' }] }]
+
+/** What a door told, without the line the MCP tool ends with (the diagram's id). */
+const told = (door: { text: string }): string => door.text.replace(/\n\(id "[^"]+"\)$/, '').trimEnd()
+
+describe('the factory\'s answer in parts, by all three doors', () => {
+  it('THE PAIR "only": "findings" with "scenario": the same short text at every door, with the call alone\'s fixes as operations', async () => {
+    const doors = await threeDoors(factoryAsked({ only: 'findings', scenario: 'A call alone' }), WITH_CALL)
+    expect([doors.api.ok, doors.cli.ok, doors.mcp.ok]).toEqual([true, true, true])
+    expect(told(doors.cli)).toBe(told(doors.api))
+    expect(told(doors.mcp)).toBe(told(doors.api))
+    expect(told(doors.api)).toContain('Step 2 is a call from Wrapped and nothing else')
+    expect(told(doors.api)).toContain('Fixes: "Make it a caption at Wrapped" · "Join it to the step before" · "Remove the step"')
+    expect(told(doors.api)).toMatch(/As operations, each in \{ "op": "setScenario", "scenario": "[^"]+", … \}: "setStep": \{ "step": 2, "hops": \[\], "at": "[^"]+", "say": "Wrapped calls Helper\." \} · "setStep": \{ "step": 1, "hops": \["[^"]+", "[^"]+"\] \} then "removeSteps": \[2\] · "removeSteps": \[2\]\. Joined, the story goes on; the call itself is not drawn\./)
+    expect(told(doors.api)).not.toMatch(/^(Parts|Scenarios)$/m)
+    expect(doors.api.body.problems.some((problem: { ops?: string }) => problem.ops?.startsWith('As operations'))).toBe(true)
+    expect(Object.keys(doors.api.body).sort()).toEqual(['id', 'problems', 'revision', 'scenarios', 'text'])
+  })
+
+  it('the findings of another scenario are left out, and "only": "scenarios" with "scenario" is that scenario told whole at every door', async () => {
+    const other = await threeDoors(factoryAsked({ only: 'findings', scenario: SCENARIO }), WITH_CALL)
+    for (const door of [other.api, other.cli, other.mcp]) expect(told(door)).not.toContain('Step 2 is a call from Wrapped')
+    const one = await threeDoors(factoryAsked({ only: 'scenarios', scenario: 'A call alone' }), WITH_CALL)
+    for (const door of [one.cli, one.mcp]) expect(told(door)).toBe(told(one.api))
+    expect(told(one.api).startsWith('Scenario "A call alone"')).toBe(true)
+    expect(told(one.api)).toContain('Cannot happen on the drawing as it is:')
+    expect(told(one.api)).not.toContain('To fix')
+  })
+
+  it('"scenario" alone ends with the line that names "only"; with nothing asked no door says it', async () => {
+    const alone = await threeDoors(factoryAsked({ scenario: 'A call alone' }), WITH_CALL)
+    for (const door of [alone.api, alone.cli, alone.mcp]) expect(told(door).split('\n').at(-1)).toBe('For less: "only": "findings" or "only": "scenarios".')
+    const whole = await threeDoors(factoryAsked(), WITH_CALL)
+    for (const door of [whole.api, whole.cli, whole.mcp]) {
+      expect(told(door)).toBe(told(whole.api))
+      expect(told(door)).not.toContain('For less')
+    }
+  })
+
+  it('a part that is none, a scenario that is none and a misspelt word are refused at every door, the scenario with the names there are', async () => {
+    const part = await threeDoors(factoryAsked({ only: 'finding' }))
+    expect([part.api.ok, part.cli.ok, part.mcp.ok]).toEqual([false, false, false])
+    for (const door of [part.api, part.cli]) expect(door.text).toContain('The factory\'s "only" must be "findings", "scenarios" or "movies", not "finding".')
+    const scenario = await threeDoors(factoryAsked({ only: 'findings', scenario: 'No such story' }))
+    for (const door of [scenario.api, scenario.cli, scenario.mcp]) {
+      expect(door.ok).toBe(false)
+      expect(door.text).toContain(SCENARIO)
+    }
+    const misspelt = await byApi(await freshWorkspace(), { method: 'GET', route: '/factory?onyl=findings' })
+    expect(misspelt.ok).toBe(false)
+    expect(misspelt.text).toContain('The factory\'s answer takes "only", "scenario" and nothing else: "onyl" is not known.')
+    expect((await byMcp(await freshWorkspace(), { tool: 'get_factory', args: { onyl: 'findings' } })).ok).toBe(false)
+  })
+})
+
+describe('a drawing marked as not meant to run as a factory, by all three doors', () => {
+  const MARKED = [...WITH_CALL, { op: 'setFactory', picture: true }]
+
+  it('the factory\'s answer opens with the mark at every door and still says what the story cannot do', async () => {
+    const doors = await threeDoors(factoryAsked({ only: 'findings' }), MARKED)
+    for (const door of [doors.api, doors.cli, doors.mcp]) {
+      expect(told(door)).toBe(told(doors.api))
+      expect(told(door)).toMatch(/^This drawing is marked as not meant to run as a factory: nothing is worked out about running it \(\d+ findings? rests?\); what a story cannot do is still said, and check_diagram still checks how it is drawn\. To run it as a factory: \{ "op": "setFactory", "picture": false \}\.\n/)
+      expect(told(door)).toContain('Step 2 is a call from Wrapped and nothing else')
+    }
+    expect(doors.api.body.problems.every((problem: { at: object }) => 'scenario' in problem.at)).toBe(true)
+  })
+
+  it('a load is refused in the same words at every door that runs one, and with no part asked the lead is told with the line that says why', async () => {
+    const load = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load']), MARKED)
+    for (const door of [load.api, load.cli, load.mcp]) {
+      expect(door.ok).toBe(false)
+      expect(door.text).toContain('This drawing is marked as not meant to run as a factory, so no load is worked out for it.')
+      expect(door.text).toContain('{ "op": "setFactory", "picture": false }')
+    }
+    const lead = await threeDoors(runAsked({}, []), MARKED)
+    for (const door of [lead.api, lead.cli, lead.mcp]) {
+      expect(door.ok).toBe(true)
+      expect(door.text).toContain('This drawing is marked as not meant to run as a factory: this is the scenario\'s lead alone, no load is worked out.')
+    }
+  })
+
+  it('the texts of a run and the view refuse a load in the same words: export_diagram, POST …/export, superglass export, show_scenario', async () => {
+    const refusal = 'This drawing is marked as not meant to run as a factory, so no load is worked out for it. For the scenario\'s first piece of work alone: "part": "lead". To run it as a factory: { "op": "setFactory", "picture": false }.'
+    const exported = await threeDoors(exportAsked('results', { scenario: SCENARIO, part: 'load' }, ['--scenario', SCENARIO, '--part', 'load']), MARKED)
+    for (const door of [exported.api, exported.cli, exported.mcp]) {
+      expect(door.ok).toBe(false)
+      expect(door.text).toContain(refusal)
+    }
+    const shown = await byMcp(await freshWorkspace(MARKED), { tool: 'show_scenario', args: { scenario: SCENARIO, part: 'load' } })
+    expect(shown.ok).toBe(false)
+    expect(shown.text).toContain(refusal)
+    // With no part asked the lead is told, and the story is still exported.
+    const story = await threeDoors(exportAsked('results', { scenario: SCENARIO }, ['--scenario', SCENARIO]), MARKED)
+    expect([story.api.ok, story.cli.ok, story.mcp.ok]).toEqual([true, true, true])
+  })
+
+  it('where "part" is left out of a marked drawing the lead is taken and one line says why: export_diagram and show_scenario', async () => {
+    const why = 'This drawing is marked as not meant to run as a factory: this is the scenario\'s lead alone, no load is worked out. To run it as a factory: { "op": "setFactory", "picture": false }.'
+    const exported = await byMcp(await freshWorkspace(MARKED), exportAsked('results', { scenario: SCENARIO }, ['--scenario', SCENARIO]).mcp)
+    expect(exported.ok).toBe(true)
+    expect(exported.text).toContain(why)
+    const shown = await byMcp(await freshWorkspace(MARKED), { tool: 'show_scenario', args: { scenario: SCENARIO } })
+    expect(shown.text).toContain(why)
+    const runs = await byMcp(await freshWorkspace(WITH_CALL), { tool: 'show_scenario', args: { scenario: SCENARIO } })
+    expect(runs.text).not.toContain('marked as not meant to run')
+  })
+
+  it('whoever comes later learns of the mark: the outline says it, and the command line\'s check says it where the factory\'s list stands', async () => {
+    const dir = await freshWorkspace(MARKED)
+    const line = 'This drawing is marked as not meant to run as a factory: nothing is worked out about running it. To run it as a factory: { "op": "setFactory", "picture": false }.'
+    expect((await byMcp(dir, { tool: 'get_diagram' })).text).toContain(line)
+    const checked = await arch3d(dir, ['check', DIAGRAM])
+    expect(checked.out).toContain(`\n\n${line}\n\nAs a factory, to fix (`)
+    expect(checked.out).toContain('Step 2 is a call from Wrapped and nothing else')
+    expect((await arch3d(await freshWorkspace(WITH_CALL), ['check', DIAGRAM])).out).not.toContain('marked as not meant to run')
+  })
+})
+
+describe('the colour of a shape\'s mark, by all three doors (B138)', () => {
+  it('addShape, updateShape and updateWhere set "style.markColor" at every door, and the outline reads it back', async () => {
+    const ops = [
+      { op: 'addShape', concept: 'agent', label: 'Planner', style: { fill: '#ff9900', markColor: '#ffffff' } },
+      { op: 'addShape', concept: 'agent', label: 'Coder' },
+      { op: 'updateShape', shape: 'Coder', style: { markColor: '#101820' } },
+      { op: 'updateWhere', shapes: { label: 'Planner' }, set: { style: { markColor: 'auto' } } },
+    ]
+    const doors = await threeDoors({
+      api: { method: 'POST', route: '/ops', body: { ops }, text: (body) => JSON.stringify(body.results ?? body) },
+      cli: { args: ['apply', DIAGRAM, '-'], stdin: JSON.stringify(ops) },
+      mcp: { tool: 'apply_ops', args: { ops } },
+    })
+    for (const door of [doors.api, doors.cli, doors.mcp]) {
+      expect(door.ok).toBe(true)
+      const style = (label: string) => Object.values(door.document.nodes).find((node) => node.label === label)?.style
+      expect(style('Planner')).toMatchObject({ fill: '#ff9900', markColor: 'auto' })
+      expect(style('Coder')?.markColor).toBe('#101820')
+    }
+    const outline = await byMcp(await freshWorkspace(ops), { tool: 'get_diagram' })
+    expect(outline.text).toContain('mark colour auto')
+    expect(outline.text).toContain('mark colour #101820')
+  })
+})

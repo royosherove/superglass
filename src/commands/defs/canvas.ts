@@ -1,0 +1,109 @@
+import { isInsideSubDiagram } from '../../model/diagrams'
+import { START_VIEW_NAME, startViewOf } from '../../model/startView'
+import { bridge } from '../../scene/bridge'
+import { MENU_COMMAND, openMenuByKey } from '../../scene/overlay/menuByKey'
+import { showCanvasProperties } from '../../scene/overlay/showProperties'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { openCanvasColour } from '../../ui/canvas/colourPanel'
+import { MENU_WHILE_PRESENTING } from '../../ui/modes/words'
+import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
+import { currentDoc, toast } from '../context'
+import type { CommandDef } from '../meta'
+import { ICON_SET, OLD_WORDS } from './themeWords'
+
+/**
+ * The canvas's own commands: the view a drawing opens with, any colour for the canvas, the way to the rest of
+ * its properties, and its right-click menu from the keyboard. "View" in "start view" is the camera (flat or 3D,
+ * its place and its zoom), never Build or Story. The canvas's ready-made colours and its switches are commands
+ * of ./view.ts.
+ */
+
+/** What opens with the start view of the diagram on the stage, as a message names it: the drawing at its top, the diagram inside a shape. */
+function opening(): string {
+  return isInsideSubDiagram(currentDoc()) ? 'This diagram' : 'This drawing'
+}
+
+/** The same, as the second line of a row names it. */
+function opens(): string {
+  return isInsideSubDiagram(currentDoc()) ? 'This diagram' : 'The drawing'
+}
+
+/** False while the stage is starting: there is no camera to keep and nowhere to open a panel. */
+function stageIsUp(): boolean {
+  return bridge.camera !== null
+}
+
+/** Keeps the camera as it is now as the view the diagram on the stage opens with, in the saved view "Start view". */
+function setStartView(): void {
+  const camera = bridge.camera
+  if (!camera) return
+  const before = startViewOf(currentDoc().views)
+  const marked = useDoc.getState().setStartView(camera.getPose())
+  const left = before && before.id !== marked ? `, no longer with “${before.name}”` : ''
+  toast(`${opening()} now opens with this view${left}. It is “${START_VIEW_NAME}” under Saved views.`, 'success')
+}
+
+/** Takes the mark off: the saved view stays, and the diagram on the stage opens as the app frames it. */
+function removeStartView(): void {
+  const before = startViewOf(currentDoc().views)
+  if (!before) return
+  useDoc.getState().setStartView(null)
+  toast(`${opening()} no longer opens with “${shortName(before.name, NAME_ROOM_ALONE)}”. That saved view is still there.`, 'success')
+}
+
+export function canvasCommands(): CommandDef[] {
+  return [
+    {
+      id: 'view.startView',
+      title: 'Set this view as the start view',
+      group: 'View',
+      keywords: 'canvas camera opens opening open with home default initial first begin landing remember',
+      run: setStartView,
+      enabled: stageIsUp,
+      meta: { hint: () => `${opens()} opens here: flat or 3D, this place, this zoom` },
+    },
+    {
+      id: 'view.startView.clear',
+      title: 'Remove the start view',
+      group: 'View',
+      // Its own words only. What describes a start view (canvas, home, opening) is the other command's, so
+      // that a look for the thing does not lead to taking it away.
+      keywords: 'forget clear reset unset off none',
+      run: removeStartView,
+      enabled: () => startViewOf(currentDoc().views) !== undefined,
+      meta: {
+        hint: () => `${opens()} opens as the app frames it`,
+        unavailable: () => `${opening()} has no start view`,
+      },
+    },
+    {
+      id: 'view.background.custom',
+      title: 'Choose a canvas colour…',
+      group: 'View',
+      keywords: 'background backdrop color hex custom picker more colours',
+      run: openCanvasColour,
+      enabled: stageIsUp,
+      meta: { hint: 'Any colour: type its code or pick it' },
+    },
+    {
+      id: 'view.canvas',
+      title: 'More canvas properties…',
+      group: 'View',
+      keywords: `canvas properties settings background grid ${OLD_WORDS}`,
+      run: showCanvasProperties,
+      meta: { hint: `Grid size, shadows, labels and the ${ICON_SET.toLowerCase()}, in the Design tab` },
+    },
+    {
+      id: MENU_COMMAND,
+      title: 'Open the right-click menu',
+      group: 'View',
+      keys: ['Alt+Shift+Enter', 'Shift+F10'],
+      keywords: 'context menu right click keyboard shape connector canvas',
+      run: openMenuByKey,
+      // While presenting a right click turns the slides (../present.ts): the menu and its key wait until it ends.
+      enabled: () => !useUI.getState().presenting,
+      meta: { hint: 'For what is selected, or for the canvas when nothing is', unavailable: MENU_WHILE_PRESENTING },
+    },
+  ]
+}

@@ -1,0 +1,213 @@
+/*
+ * The watch window (./WatchWindow.tsx): the kit's window (`.k-window` of src/styles/kit.css: its frame, its head,
+ * its body) with the class `.watch-window`. ONE WIDTH whatever it says, the hover's own at the desk, and as tall
+ * as what it holds: its height differs from stop to stop, its top left corner and its width do not.
+ *
+ * ITS SEAT is one element of the page's overlay, no larger than the window, laid by the component at the top
+ * left corner of the window's frame (the stage's free part: a sheet cannot know it). The seat takes no press: a
+ * window a person moved is drawn from its seat by a transform (the kit's `FloatWindow`), the seat's box stays at
+ * the first place, empty, and a press there must reach the drawing. The class is doubled so that this rule wins
+ * over the overlay's, which gives its children the pointer (`.app__overlay > *` of src/styles/shell.css),
+ * whatever order the sheets load in.
+ */
+.watch-seat.watch-seat {
+  position: absolute;
+  pointer-events: none;
+}
+
+.watch-window {
+  width: 324px;
+  font-size: var(--text-sm);
+  pointer-events: auto;
+}
+
+/*
+ * THE HEAD WHERE THE WINDOW'S NAME IS LONG. The kit's head is one line; a long name
+ * ("Watch: Short-term memory, inside Chief of staff") left the piece of work 16 px of it, and its name stood in
+ * twelve lines of two or three letters. Here the head wraps: whole, what the head holds asks 120 px, and where
+ * the window's name leaves it less it goes onto a line of its own under the name, as wide as the head. The x
+ * stays where every x is, at the head's upper right: it is laid there, and the head keeps its column free on
+ * every line. On a head of one line every box is where the kit lays it. Folded, what the head holds is the
+ * control alone and asks no width: the head is one line whatever the names are.
+ */
+.watch-window > .k-window__head {
+  position: relative;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-right: calc(var(--sp-1) + var(--control-h-sm) + var(--sp-2));
+}
+
+.watch-window > .k-window__head > .k-iconbtn {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--sp-1);
+}
+
+/* The window's name is as tall as the x beside it: alone on the head's first line it stands where it stands on a head of one line, clear of the grip. */
+.watch-window > .k-window__head > .k-window__title {
+  line-height: var(--control-h-sm);
+}
+
+.watch-window:not([data-folded]) .k-window__held {
+  flex-basis: 120px;
+}
+
+/*
+ * WHAT THE HEAD HOLDS: the piece of work, then the control that folds the window. One row that wraps: where the
+ * two fit on the head's line they share it; where they do not, the piece's name keeps the whole width (it breaks
+ * as it would with no control beside it) and the control stands on a line of its own under it. The control is
+ * at the right in both, just left of the x. Folded, the row holds the control alone and the head is one line.
+ */
+.watch-window__held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--sp-1);
+}
+
+/* The piece of work, quieter than the shape it stopped at. */
+.watch-window__work {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Never narrower than a control: where the window's name leaves the row less, it reaches into the gap before the x, never over the name. */
+.watch-window__fold {
+  flex: none;
+  margin-left: auto;
+}
+
+/*
+ * THE WINDOW KEEPS ITS KEYS. What the window says stands in ONE box of its
+ * own inside the kit's body, which Tab stops at and which holds the keyboard after a press on any line. The box
+ * lies on the body's padding and reaches the body's edges, so a press on those few px is a press in the box, and
+ * every box of the window is where it was without it.
+ */
+.watch-window__rows {
+  margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-2));
+  padding: var(--sp-1) var(--sp-2);
+  outline: none;
+}
+
+/* The box draws no ring of its own: with the rows it scrolls away. Two classes and the state, so that it wins over the app's ring and over the outline of forced colours, whatever order the sheets load in. */
+.watch-window .watch-window__rows:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/*
+ * THE RING IS INSIDE THE BODY, the box that stands still, the kit's own way for a box that scrolls: while the
+ * rows hold the keyboard, after a pointer's press too: with the window's own line (below) it is what says on the
+ * window where the keys go.
+ * Inside, it lies on nothing outside the window (the app's ring spreads 4 px outward: over the window's border,
+ * and folded onto a stop sign that stands just under the window). The second selector is the body holding the
+ * keyboard itself, should a browser ever put it there. The ring's width and colour are said here once: the rows'
+ * bands below read them.
+ */
+.watch-window > .k-window__body:has(> .watch-window__rows:focus),
+.watch-window > .k-window__body:focus-visible {
+  --watch-ring-wide: 2px;
+  --watch-ring: var(--accent);
+  box-shadow: inset 0 0 0 var(--watch-ring-wide) var(--watch-ring);
+}
+
+/* Forced colours throw a shadow away: the same ring as an outline inside the body, in a colour they keep. */
+@media (forced-colors: active) {
+  .watch-window > .k-window__body:has(> .watch-window__rows:focus),
+  .watch-window > .k-window__body:focus-visible {
+    --watch-ring: Highlight;
+    outline: var(--watch-ring-wide) solid var(--watch-ring);
+    outline-offset: calc(-1 * var(--watch-ring-wide));
+  }
+}
+
+/*
+ * THE RING NEVER MEETS A LETTER. The body cuts the rows at its own edge, on the
+ * ring: a line scrolled half out stood with the ring through its letters. So while the rows hold the keyboard TWO
+ * BANDS OF THEIRS stay at the body's top and at its foot and the rows scroll under them: each is as tall as the
+ * rows' padding, its outer part the ring's line, the rest the window's ground: the ring, then air, then letters,
+ * at every place of the scroll.
+ * - They are laid in the rows' flow and give their room back by a margin: the first stands on the padding over the
+ *   first line, the last on the padding under the last line, and no box of the window is another with them.
+ * - A box that scrolls keeps what stays in it out of its own padding (the kit's body's, which the rows' margin
+ *   above undoes by the same token): minus that padding brings each band onto the body's very edge, the house's
+ *   own answer for a band that stays (src/ui/neighbours/neighbours.css).
+ * - They reach from the inside of the ring's left side to the inside of its right: the corners and the sides stay
+ *   the body's own line.
+ * - They are over the letters because they are laid by `position` and the letters are not; the sheet gives them
+ *   no order of layers, which would be weighed among every bar of the page's overlay. So NOTHING INSIDE THE ROWS
+ *   IS LAID BY `position` OR IS A LAYER OF ITS OWN: it would be painted over the top band.
+ * - A press on a band is a press on the rows, whose bands they are.
+ * The ground is the kit's window's (`.k-window` of src/styles/kit.css).
+ */
+.watch-window__rows:focus::before,
+.watch-window__rows:focus::after {
+  position: sticky;
+  display: block;
+  height: var(--sp-1);
+  margin-inline: calc(var(--watch-ring-wide) - var(--sp-2));
+  border: 0 solid var(--watch-ring);
+  background: var(--bg-panel);
+  content: '';
+}
+
+.watch-window__rows:focus::before {
+  top: calc(-1 * var(--sp-1));
+  margin-top: calc(-1 * var(--sp-1));
+  border-top-width: var(--watch-ring-wide);
+}
+
+.watch-window__rows:focus::after {
+  bottom: calc(-1 * var(--sp-1));
+  margin-bottom: calc(-1 * var(--sp-1));
+  border-bottom-width: var(--watch-ring-wide);
+}
+
+/*
+ * THE WINDOW SAYS WHOSE THE KEYS ARE: while the rows hold the keyboard the first name
+ * of the window carries one line of words (`data-keys-here`, ./WatchWindow.tsx), shown at the right end of that
+ * name's own line, in the ring's colour and in the name's own letters, so that no line of the window steps.
+ * The name's line becomes a row laid from the right: the words first, the name's letters at its left, where they
+ * stood. Where the two do not fit beside each other the name's letters go onto a second line of the name's box,
+ * which is held at one line and cut: the words stand alone for the while. Where the words alone are wider than
+ * the line they end in an ellipsis. It is a line of the rows: it scrolls with them and passes under the top
+ * band; folded, there is no name and nothing is said here.
+ */
+.watch-window__rows:focus .watch-group__name[data-keys-here] {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  justify-content: space-between;
+  column-gap: var(--sp-2);
+  height: 1lh;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.watch-window__rows:focus .watch-group__name[data-keys-here]::before {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--watch-ring);
+  text-overflow: ellipsis;
+  content: attr(data-keys-here);
+}
+
+.watch-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  margin: 0;
+  padding-bottom: var(--sp-1);
+}
+
+/* What the rows under it are about: quiet, so that the values are what is read. */
+.watch-group__name {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.watch-group__row {
+  overflow-wrap: anywhere;
+}

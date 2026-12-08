@@ -1,0 +1,848 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUI } from '../store/uiStore'
+import { END_PRESENTING_COMMAND } from './presentIds'
+import {
+  canonicalChord,
+  chordConflicts,
+  chordFromEvent,
+  chordsFromEvent,
+  chordThatRuns,
+  COMMAND_GROUPS,
+  commandsForChord,
+  getCommand,
+  holdInput,
+  inputHeld,
+  installHotkeys,
+  IS_MAC,
+  isEnabled,
+  isHeldBack,
+  isSingleKey,
+  onCommandsChanged,
+  registerCommands,
+  runCommand,
+  setSingleKeysEnabled,
+  shortcutLabel,
+  shownOrder,
+  singleKeysEnabled,
+  unregisterCommands,
+} from './registry'
+
+function key(init: Partial<KeyboardEvent>): KeyboardEvent {
+  return { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, key: '', code: '', ...init } as KeyboardEvent
+}
+const mod = IS_MAC ? { metaKey: true } : { ctrlKey: true }
+
+describe('chords', () => {
+  it('normalises modifier order and letter case', () => {
+    expect(canonicalChord('mod+shift+z')).toBe('Shift+Mod+Z')
+    expect(canonicalChord('Shift+Mod+Z')).toBe('Shift+Mod+Z')
+    expect(canonicalChord('v')).toBe('V')
+    expect(canonicalChord('Alt+ArrowUp')).toBe('Alt+ArrowUp')
+  })
+
+  it('reads letters, digits, punctuation and named keys from events', () => {
+    expect(chordFromEvent(key({ key: 'v', code: 'KeyV' }))).toBe('V')
+    expect(chordFromEvent(key({ key: 'Z', code: 'KeyZ', shiftKey: true, ...mod }))).toBe('Shift+Mod+Z')
+    expect(chordFromEvent(key({ key: '?', code: 'Slash', shiftKey: true }))).toBe('Shift+/')
+    expect(chordFromEvent(key({ key: '!', code: 'Digit1', shiftKey: true }))).toBe('Shift+1')
+    expect(chordFromEvent(key({ key: ']', code: 'BracketRight' }))).toBe(']')
+    expect(chordFromEvent(key({ key: ' ', code: 'Space' }))).toBe('Space')
+    expect(chordFromEvent(key({ key: 'ArrowLeft', code: 'ArrowLeft', altKey: true }))).toBe('Alt+ArrowLeft')
+    expect(chordFromEvent(key({ key: 'Escape', code: 'Escape' }))).toBe('Escape')
+  })
+
+  it('falls back to the physical key when Alt turns a letter into a symbol', () => {
+    expect(chordFromEvent(key({ key: '¬', code: 'KeyL', altKey: true }))).toBe('Alt+L')
+  })
+
+  it('ignores bare modifier presses', () => {
+    expect(chordFromEvent(key({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }))).toBe('')
+  })
+})
+
+describe('registry', () => {
+  let ran: string[] = []
+  beforeEach(() => {
+    ran = []
+    registerCommands([
+      { id: 't.one', title: 'One', group: 'Edit', keys: ['Mod+J'], run: () => void ran.push('one') },
+      { id: 't.off', title: 'Off', group: 'Edit', keys: ['J'], run: () => void ran.push('off'), enabled: () => false },
+      { id: 't.on', title: 'On', group: 'Edit', keys: ['J'], run: () => void ran.push('on') },
+    ])
+  })
+
+  it('runs commands by id and refuses disabled ones', () => {
+    expect(runCommand('t.one')).toBe(true)
+    expect(runCommand('t.off')).toBe(false)
+    expect(runCommand('missing')).toBe(false)
+    expect(ran).toEqual(['one'])
+  })
+
+  it('indexes chords, including shared ones, in registration order', () => {
+    expect(commandsForChord('j').map((c) => c.id)).toEqual(['t.off', 't.on'])
+    expect(chordConflicts().some((c) => c.chord === 'J')).toBe(true)
+  })
+
+  it('formats shortcut labels', () => {
+    expect(shortcutLabel('t.one')).toBe(IS_MAC ? '⌘J' : 'Ctrl+J')
+    expect(shortcutLabel('missing')).toBeUndefined()
+    expect(getCommand('t.on')?.title).toBe('On')
+  })
+})
+
+/** Any letter key of a Latin layout: what the registry learns the layout from. */
+const typeLatinLetter = () => void chordsFromEvent(key({ key: 'e', code: 'KeyE' }))
+
+describe('keyboard layouts', () => {
+  const chords = (init: Partial<KeyboardEvent>) => chordsFromEvent(key(init))
+
+  beforeEach(typeLatinLetter)
+
+  it('leaves every key of a US keyboard as it was, whatever is held with it', () => {
+    expect(chords({ key: '/', code: 'Slash' })).toEqual(['/'])
+    expect(chords({ key: '?', code: 'Slash', shiftKey: true })).toEqual(['Shift+/'])
+    expect(chords({ key: '+', code: 'Equal', shiftKey: true, ...mod })).toEqual(['Shift+Mod+='])
+    expect(chords({ key: '{', code: 'BracketLeft', shiftKey: true })).toEqual(['Shift+['])
+    expect(chords({ key: '3', code: 'Digit3' })).toEqual(['3'])
+    // some browsers keep reporting the digit while Mod is held with Shift: the chord as held comes first
+    expect(chords({ key: '1', code: 'Digit1', shiftKey: true, ...mod })).toEqual(['Shift+Mod+1', 'Mod+1'])
+    expect(chords({ key: '=', code: 'Equal', altKey: true })).toEqual(['Alt+='])
+    expect(chords({ key: '+', code: 'NumpadAdd' })).toEqual(['='])
+    expect(chords({ key: '-', code: 'NumpadSubtract' })).toEqual(['-'])
+    expect(chords({ key: '7', code: 'Numpad7' })).toEqual(['7'])
+  })
+
+  it('reads a German keyboard by the characters on its caps', () => {
+    expect(chords({ key: '/', code: 'Digit7', shiftKey: true })).toEqual(['Shift+7', '/'])
+    expect(chords({ key: '?', code: 'Minus', shiftKey: true })).toEqual(['Shift+/'])
+    expect(chords({ key: '=', code: 'Digit0', shiftKey: true })).toEqual(['Shift+0', '='])
+    // off the digit row the character is all there is: "-" and "_" must not run what "/" and "?" run
+    expect(chords({ key: '-', code: 'Slash' })).toEqual(['-'])
+    expect(chords({ key: '_', code: 'Slash', shiftKey: true })).toEqual(['Shift+-'])
+    expect(chords({ key: '+', code: 'BracketRight' })).toEqual(['Shift+='])
+    expect(chords({ key: '<', code: 'IntlBackslash', ...mod })).toEqual(['Shift+Mod+,'])
+    expect(chords({ key: 'z', code: 'KeyY' })).toEqual(['Z'])
+    expect(chords({ key: 'y', code: 'KeyZ' })).toEqual(['Y'])
+    // a character that names no chord goes by the place of its key
+    expect(chords({ key: 'ü', code: 'BracketLeft' })).toEqual(['['])
+    expect(chords({ key: '#', code: 'Backslash', ...mod })).toEqual(['Mod+\\'])
+  })
+
+  it('reads a French keyboard by the characters on its caps, and its top row as digits either way', () => {
+    expect(chords({ key: '3', code: 'Digit3', shiftKey: true })).toEqual(['Shift+3', '3'])
+    expect(chords({ key: '"', code: 'Digit3' })).toEqual(['3', "Shift+'"])
+    expect(chords({ key: 'é', code: 'Digit2' })).toEqual(['2'])
+    expect(chords({ key: '-', code: 'Digit6' })).toEqual(['6', '-'])
+    expect(chords({ key: 'm', code: 'Semicolon' })).toEqual(['M'])
+    expect(chords({ key: 'a', code: 'KeyQ' })).toEqual(['A'])
+    expect(chords({ key: '.', code: 'Comma', shiftKey: true })).toEqual(['.'])
+    expect(chords({ key: '/', code: 'Period', shiftKey: true })).toEqual(['/'])
+    // the comma sits where M is on a US keyboard: it must never run what M runs
+    expect(chords({ key: ',', code: 'KeyM' })).toEqual([','])
+    expect(chords({ key: '?', code: 'KeyM', shiftKey: true })).toEqual(['Shift+/'])
+  })
+
+  it('goes by the place of every key once the layout types letters of another alphabet', () => {
+    expect(chords({ key: 'ש', code: 'KeyA' })).toEqual(['A'])
+    // a Hebrew keyboard types "/" on the Q key and "." on the slash key: the shortcuts stay where they are
+    expect(chords({ key: '/', code: 'KeyQ' })).toEqual(['Q'])
+    expect(chords({ key: '.', code: 'Slash' })).toEqual(['/'])
+    expect(chords({ key: ']', code: 'BracketLeft' })).toEqual(['['])
+    // Cmd types Latin letters on any layout, and says nothing about it
+    expect(chords({ key: 'z', code: 'KeyZ', ...mod })).toEqual(['Mod+Z'])
+    expect(chords({ key: '.', code: 'Slash' })).toEqual(['/'])
+    // a Cyrillic one, then back to a German one
+    expect(chords({ key: 'я', code: 'KeyZ' })).toEqual(['Z'])
+    expect(chords({ key: '/', code: 'Digit7', shiftKey: true })).toEqual(['Shift+7'])
+    expect(chords({ key: 'z', code: 'KeyY' })).toEqual(['Z'])
+    expect(chords({ key: '/', code: 'Digit7', shiftKey: true })).toEqual(['Shift+7', '/'])
+  })
+
+  it('stays with the place of every key when a Hebrew keyboard types a Latin capital', () => {
+    const capsLock = { getModifierState: (name: string) => name === 'CapsLock' } as Partial<KeyboardEvent>
+    expect(chords({ key: 'ר', code: 'KeyR' })).toEqual(['R'])
+    // Shift types Latin capitals there: the shortcut runs, and the layout is the same as before
+    expect(chords({ key: 'R', code: 'KeyR', shiftKey: true })).toEqual(['Shift+R'])
+    expect(chords({ key: '/', code: 'KeyQ' })).toEqual(['Q'])
+    expect(chords({ key: '.', code: 'Slash' })).toEqual(['/'])
+    expect(chords({ key: ']', code: 'BracketLeft' })).toEqual(['['])
+    // so does Caps Lock, with Shift (Windows types small letters then) and without
+    expect(chords({ key: 'R', code: 'KeyR', ...capsLock })).toEqual(['R'])
+    expect(chords({ key: 'r', code: 'KeyR', shiftKey: true, ...capsLock })).toEqual(['Shift+R'])
+    expect(chords({ key: '.', code: 'Slash' })).toEqual(['/'])
+    // a small Latin letter typed with neither is a Latin layout again
+    expect(chords({ key: 'r', code: 'KeyR' })).toEqual(['R'])
+    expect(chords({ key: '-', code: 'Slash' })).toEqual(['-'])
+  })
+
+  it('learns nothing from a letter typed with AltGr', () => {
+    // a German keyboard on Linux: AltGr+M types the micro sign, a letter that is not Latin, with no Alt reported
+    const altGr = { getModifierState: (name: string) => name === 'AltGraph' } as Partial<KeyboardEvent>
+    chords({ key: 'µ', code: 'KeyM', ...altGr })
+    expect(chords({ key: '-', code: 'Slash' })).toEqual(['-'])
+  })
+
+  it('takes AltGr as part of typing the character, not of the chord', () => {
+    const altGr = { altKey: true, ctrlKey: true, getModifierState: (name: string) => name === 'AltGraph' }
+    expect(chords({ key: ']', code: 'Digit9', ...altGr } as Partial<KeyboardEvent>)).toEqual([']', 'Alt+Mod+9'])
+    expect(chords({ key: '{', code: 'Digit7', ...altGr } as Partial<KeyboardEvent>)).toEqual(['Shift+[', 'Alt+Mod+7'])
+    // a plain Alt on Windows and Linux types nothing new: it stays in the chord
+    expect(chords({ key: '-', code: 'Slash', altKey: true })).toEqual(['Alt+-'])
+  })
+
+  it('has nothing to offer for a bare modifier press', () => {
+    expect(chords({ key: 'Alt', code: 'AltRight', altKey: true })).toEqual([])
+    expect(chords({ key: 'AltGraph', code: 'AltRight' })).toEqual([])
+  })
+
+  it('prefers the chord a command is bound to, and the character when none is', () => {
+    registerCommands([
+      { id: 't.slash', title: 'Slash', group: 'Help', keys: ['/'], run: () => {} },
+      { id: 't.three', title: 'Three', group: 'View', keys: ['3'], run: () => {} },
+    ])
+    expect(chordFromEvent(key({ key: '/', code: 'Digit7', shiftKey: true }))).toBe('/')
+    expect(chordFromEvent(key({ key: '"', code: 'Digit3' }))).toBe('3')
+    expect(chordFromEvent(key({ key: '_', code: 'Digit8' }))).toBe('8')
+  })
+})
+
+describe('what the lead added for the AI factory', () => {
+  it('shows the chord of a hidden twin where the command\'s own keys do not work', () => {
+    registerCommands([
+      { id: 't.step', title: 'Next step', group: 'Help', keys: ["'"], run: () => {} },
+      { id: 't.step.page', title: 'Next step', group: 'Help', keys: ['PageDown'], hidden: true, run: () => {} },
+    ])
+    expect(shortcutLabel('t.step')).toBe("'")
+    setSingleKeysEnabled(false)
+    try {
+      expect(shortcutLabel('t.step')).toBe(shortcutLabel('t.step.page'))
+      expect(shortcutLabel('t.step')).toBeDefined()
+    } finally {
+      setSingleKeysEnabled(true)
+    }
+  })
+
+  it('forgets a command for good', () => {
+    registerCommands([{ id: 't.gone', title: 'Gone', group: 'Help', keys: ['F9'], run: () => {} }])
+    expect(getCommand('t.gone')).toBeDefined()
+    unregisterCommands(['t.gone', 't.neverThere'])
+    expect(getCommand('t.gone')).toBeUndefined()
+    expect(commandsForChord('F9')).toEqual([])
+  })
+})
+
+describe('the chord a command shows', () => {
+  const mine: string[] = []
+  const show = (id: string, keys: string[]): string | undefined => {
+    registerCommands([{ id, title: id, group: 'Help', keys, run: () => {} }])
+    mine.push(id)
+    return shortcutLabel(id)
+  }
+  // Taken out again: a command left on F8 or F9 would be heard by the cases of the keys further down.
+  afterEach(() => unregisterCommands(mine.splice(0)))
+
+  it('is the first on no function key where the command has one: a Mac reaches a function key only with fn', () => {
+    expect(show('t.shown.pause', ['F9', 'Alt+P'])).toBe(IS_MAC ? '⌥P' : 'Alt+P')
+    expect(show('t.shown.out', ['Shift+F8', 'Alt+Shift+,'])).toBe(IS_MAC ? '⌥⇧,' : 'Alt+Shift+,')
+    expect(commandsForChord('Shift+F8').map((command) => command.id)).toEqual(['t.shown.out'])
+  })
+
+  it('is the function key where the command has no other, and the first chord where none is a function key', () => {
+    expect(show('t.shown.region', ['Shift+F6'])).toBe(IS_MAC ? '⇧F6' : 'Shift+F6')
+    expect(show('t.shown.rename', ['Shift+Enter', 'F2'])).toBe(IS_MAC ? '⇧⏎' : 'Shift+⏎')
+    expect(show('t.shown.none', [])).toBeUndefined()
+    expect(shownOrder(['F9', 'Alt+P', 'F4', 'Mod+B'])).toEqual(['Alt+P', 'Mod+B', 'F9', 'F4'])
+  })
+
+  it('with single keys off, is chosen among the chords that still work', () => {
+    expect(show('t.shown.three', ['B', 'F4', 'Alt+B'])).toBe('B')
+    show('t.shown.two', ['B', 'F4'])
+    setSingleKeysEnabled(false)
+    try {
+      expect(shortcutLabel('t.shown.three')).toBe(IS_MAC ? '⌥B' : 'Alt+B')
+      expect(shortcutLabel('t.shown.two')).toBe('F4')
+    } finally {
+      setSingleKeysEnabled(true)
+    }
+  })
+})
+
+describe('the keyboard layout of the last visit', () => {
+  afterEach(() => {
+    localStorage.removeItem('arch3d.keyboardLayout')
+    vi.resetModules()
+  })
+
+  it('is where a page starts from, before any letter is pressed', async () => {
+    chordsFromEvent(key({ key: 'ש', code: 'KeyA' }))
+    expect(localStorage.getItem('arch3d.keyboardLayout')).toBe('other')
+    vi.resetModules()
+    const reopened = await import('./registry')
+    // a Hebrew keyboard again: the slash key types "." and the Q key types "/"
+    expect(reopened.chordsFromEvent(key({ key: '.', code: 'Slash' }))).toEqual(['/'])
+    expect(reopened.chordsFromEvent(key({ key: '/', code: 'KeyQ' }))).toEqual(['Q'])
+    reopened.chordsFromEvent(key({ key: 'e', code: 'KeyE' }))
+    expect(localStorage.getItem('arch3d.keyboardLayout')).toBe('latin')
+    typeLatinLetter()
+  })
+})
+
+describe('keyboard layouts on a Mac', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  async function macChords(init: Partial<KeyboardEvent>): Promise<string[]> {
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    localStorage.removeItem('arch3d.keyboardLayout')
+    vi.resetModules()
+    const registry = await import('./registry')
+    expect(registry.IS_MAC).toBe(true)
+    return registry.chordsFromEvent(key(init))
+  }
+
+  it('matches Option with a letter by the key, since Option types another character there', async () => {
+    expect(await macChords({ key: 'œ', code: 'KeyQ', altKey: true })).toEqual(['Alt+Q'])
+    expect(await macChords({ key: 'Œ', code: 'KeyQ', altKey: true, shiftKey: true })).toEqual(['Alt+Shift+Q'])
+    expect(await macChords({ key: 'Dead', code: 'KeyE', altKey: true })).toEqual(['Alt+E'])
+    expect(await macChords({ key: 'ç', code: 'KeyC', altKey: true, metaKey: true })).toEqual(['Alt+Mod+C'])
+    expect(await macChords({ key: '≠', code: 'Equal', altKey: true })).toEqual(['Alt+='])
+    expect(await macChords({ key: '¡', code: 'Digit1', altKey: true })).toEqual(['Alt+1'])
+  })
+
+  it('hears the chords a Mac reaches in place of a function key by the key’s place, whatever Option types there', async () => {
+    expect(await macChords({ key: '≥', code: 'Period', altKey: true, metaKey: true })).toContain('Alt+Mod+.')
+    expect(await macChords({ key: '≤', code: 'Comma', altKey: true, metaKey: true })).toContain('Alt+Mod+,')
+    expect(await macChords({ key: '÷', code: 'Slash', altKey: true, metaKey: true })).toContain('Alt+Mod+/')
+    expect(await macChords({ key: '¿', code: 'Slash', altKey: true, shiftKey: true, metaKey: true })).toContain('Alt+Shift+Mod+/')
+    expect(await macChords({ key: '∏', code: 'KeyP', altKey: true, shiftKey: true })).toContain('Alt+Shift+P')
+    expect(await macChords({ key: 'Enter', code: 'Enter', altKey: true, shiftKey: true })).toContain('Alt+Shift+Enter')
+  })
+
+  it('takes Option as part of typing a character the layout keeps behind it', async () => {
+    // a German Mac keyboard: ] is Option+6, \ is Shift+Option+7
+    expect(await macChords({ key: ']', code: 'Digit6', altKey: true })).toEqual([']', 'Alt+6'])
+    expect(await macChords({ key: '\\', code: 'Digit7', altKey: true, shiftKey: true, metaKey: true })).toEqual([
+      'Mod+\\',
+      'Alt+Shift+Mod+7',
+    ])
+  })
+})
+
+describe('hotkeys', () => {
+  let ran: string[] = []
+  let selectable = true
+  let uninstall = () => {}
+
+  function press(init: KeyboardEventInit): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    document.body.dispatchEvent(event)
+    return event
+  }
+
+  beforeEach(() => {
+    typeLatinLetter()
+    ran = []
+    selectable = true
+    useUI.setState({ diagramTransition: null, dialog: null })
+    registerCommands([
+      { id: 't.edit', title: 'Edit', group: 'Edit', keys: ['F6'], run: () => void ran.push('edit') },
+      { id: 't.save', title: 'Save', group: 'File', keys: ['F7'], run: () => void ran.push('save') },
+      { id: 't.help', title: 'Help', group: 'Help', keys: ['F8'], run: () => void ran.push('help') },
+      { id: 't.chat', title: 'Chat', group: 'Agent', keys: ['F9'], run: () => void ran.push('chat') },
+      { id: 't.never', title: 'Never', group: 'Edit', keys: ['F4'], run: () => void ran.push('never'), enabled: () => false },
+      {
+        id: 't.next',
+        title: 'Next',
+        group: 'Select',
+        keys: ['Tab'],
+        run: () => void ran.push('next'),
+        enabled: () => selectable,
+      },
+      {
+        id: 't.previous',
+        title: 'Previous',
+        group: 'Select',
+        keys: ['Shift+Tab'],
+        run: () => void ran.push('previous'),
+        enabled: () => selectable,
+      },
+      { id: 't.slash', title: 'Palette', group: 'Help', keys: ['/'], run: () => void ran.push('palette') },
+      { id: 't.three', title: 'Three dimensions', group: 'View', keys: ['3'], run: () => void ran.push('3d') },
+      { id: 't.zoomOut', title: 'Zoom out', group: 'View', keys: ['-'], run: () => void ran.push('zoomOut') },
+      { id: 't.delete', title: 'Delete', group: 'Edit', keys: ['Backspace', 'Delete'], run: () => void ran.push('delete') },
+      { id: 't.layer', title: 'Layer', group: 'Layers', keys: ['Shift+L'], run: () => void ran.push('layer') },
+      { id: 't.bold', title: 'Bold', group: 'Style', keys: ['B', 'Mod+B'], run: () => void ran.push('bold') },
+      { id: 't.cancel', title: 'Cancel', group: 'Tools', keys: ['Escape'], run: () => void ran.push('cancel') },
+    ])
+    uninstall = installHotkeys(window)
+  })
+
+  afterEach(() => {
+    uninstall()
+    setSingleKeysEnabled(true)
+  })
+
+  it('says which chord is running a command for as long as it runs, and none where no key ran it', () => {
+    const chords: (string | null)[] = []
+    registerCommands([{ id: 't.asks', title: 'Asks', group: 'Help', keys: ['F2', 'F3'], run: () => void chords.push(chordThatRuns()) }])
+    press({ key: 'F3', code: 'F3' })
+    press({ key: 'F2', code: 'F2' })
+    runCommand('t.asks')
+    expect(chords).toEqual(['F3', 'F2', null])
+    expect(chordThatRuns()).toBeNull()
+    unregisterCommands(['t.asks'])
+  })
+
+  it('leaves Mod+C to the browser while text is selected on the page, and takes it otherwise', () => {
+    registerCommands([{ id: 't.copy', title: 'Copy', group: 'Edit', keys: ['Mod+C'], run: () => void ran.push('copy') }])
+    const answer = document.createElement('p')
+    answer.textContent = 'Inside CI pipeline there is now a line of four steps.'
+    document.body.append(answer)
+    const copyKey = () => press({ key: 'c', code: 'KeyC', metaKey: true, ctrlKey: true })
+
+    // Nothing selected: the chord is the command's, and the browser does not get it.
+    expect(copyKey().defaultPrevented).toBe(true)
+    expect(ran).toEqual(['copy'])
+
+    // A sentence of the answer selected with the mouse: the browser copies it, and no command runs.
+    const range = document.createRange()
+    range.selectNodeContents(answer)
+    const selection = window.getSelection() as Selection
+    selection.removeAllRanges()
+    selection.addRange(range)
+    expect(selection.toString()).toContain('four steps')
+    expect(copyKey().defaultPrevented).toBe(false)
+    expect(ran).toEqual(['copy'])
+
+    // The selection let go (a click on the stage): the chord is the command's again.
+    selection.removeAllRanges()
+    expect(copyKey().defaultPrevented).toBe(true)
+    expect(ran).toEqual(['copy', 'copy'])
+    answer.remove()
+  })
+
+  describe('text selected on the page, and the person back at the stage', () => {
+    let answer: HTMLElement
+    const selectAnswer = () => {
+      const range = document.createRange()
+      range.selectNodeContents(answer)
+      const selection = window.getSelection() as Selection
+      selection.removeAllRanges()
+      selection.addRange(range)
+    }
+    const selectedText = () => String(window.getSelection())
+    const escapeKey = () => press({ key: 'Escape', code: 'Escape' })
+
+    beforeEach(() => {
+      answer = document.createElement('p')
+      answer.textContent = 'CI pipeline waits 12 min for a runner.'
+      document.body.append(answer)
+      useUI.setState({ presenting: false, selection: { nodeIds: [], edgeIds: [] } })
+      registerCommands([
+        { id: 't.copy', title: 'Copy', group: 'Edit', keys: ['Mod+C'], run: () => void ran.push('copy') },
+        {
+          id: 't.all',
+          title: 'Select all',
+          group: 'Select',
+          keys: ['Mod+A'],
+          run: () => {
+            ran.push('all')
+            useUI.getState().select({ nodeIds: ['a', 'b', 'c'], edgeIds: [] })
+          },
+        },
+      ])
+    })
+
+    afterEach(() => {
+      window.getSelection()?.removeAllRanges()
+      answer.remove()
+      unregisterCommands(['t.copy', 't.all'])
+      useUI.setState({ presenting: false, dialog: null, selection: { nodeIds: [], edgeIds: [] } })
+    })
+
+    it('Escape ends the selection of text and does nothing else; the next Escape is the command\'s (case e)', () => {
+      selectAnswer()
+      const first = escapeKey()
+      expect(selectedText()).toBe('')
+      expect(first.defaultPrevented).toBe(true)
+      expect(ran).toEqual([])
+
+      expect(escapeKey().defaultPrevented).toBe(true)
+      expect(ran).toEqual(['cancel'])
+    })
+
+    it('Select all ends it, and Mod+C then copies the shapes (case c)', () => {
+      selectAnswer()
+      expect(press({ key: 'a', code: 'KeyA', ...mod }).defaultPrevented).toBe(true)
+      expect(useUI.getState().selection.nodeIds).toEqual(['a', 'b', 'c'])
+      expect(selectedText()).toBe('')
+      expect(press({ key: 'c', code: 'KeyC', ...mod }).defaultPrevented).toBe(true)
+      expect(ran).toEqual(['all', 'copy'])
+    })
+
+    it('a key that changes no selection of shapes leaves the text selected', () => {
+      selectAnswer()
+      press({ key: 'F6', code: 'F6' })
+      expect(ran).toEqual(['edit'])
+      expect(selectedText()).toBe(answer.textContent)
+      // ... and Mod+C is still the browser's.
+      expect(press({ key: 'c', code: 'KeyC', ...mod }).defaultPrevented).toBe(false)
+      expect(ran).toEqual(['edit'])
+    })
+
+    it('nothing of this runs while the AI factory is presenting or a dialog is open (case h)', () => {
+      // Presenting: Escape is at once the command's that ends presenting, and Select all, which no key runs in
+      // front of a room (./presentKeys.ts), takes no text away.
+      registerCommands([{ id: END_PRESENTING_COMMAND, title: 'Stop presenting', group: 'Factory', keys: ['Escape'], run: () => void ran.push('end') }])
+      useUI.setState({ presenting: true })
+      selectAnswer()
+      expect(escapeKey().defaultPrevented).toBe(true)
+      expect(press({ key: 'a', code: 'KeyA', ...mod }).defaultPrevented).toBe(true)
+      expect(ran).toEqual(['end'])
+      expect(selectedText()).toBe(answer.textContent)
+      unregisterCommands([END_PRESENTING_COMMAND])
+
+      // A dialog: its keys are its own, as before, and the text stays selected.
+      ran = []
+      useUI.setState({ presenting: false, dialog: 'export' })
+      expect(escapeKey().defaultPrevented).toBe(false)
+      expect(ran).toEqual([])
+      expect(selectedText()).toBe(answer.textContent)
+    })
+  })
+
+  it('leaves Backspace and Delete to a control that has the keyboard', () => {
+    const slider = document.createElement('input')
+    slider.type = 'range'
+    document.body.append(slider)
+    for (const name of ['Backspace', 'Delete']) {
+      const event = new KeyboardEvent('keydown', { key: name, code: name, bubbles: true, cancelable: true })
+      slider.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    slider.remove()
+    expect(ran).toEqual([])
+    // with nothing focused they delete, as ever
+    expect(press({ key: 'Backspace', code: 'Backspace' }).defaultPrevented).toBe(true)
+    press({ key: 'Delete', code: 'Delete' })
+    expect(ran).toEqual(['delete', 'delete'])
+  })
+
+  it('can turn the single-character shortcuts off, and remembers it', () => {
+    let notified = 0
+    const stop = onCommandsChanged(() => void notified++)
+    expect(singleKeysEnabled()).toBe(true)
+    setSingleKeysEnabled(false)
+    stop()
+    expect(notified).toBe(1)
+    expect(singleKeysEnabled()).toBe(false)
+    expect(localStorage.getItem('arch3d.singleKeys')).toBe('off')
+
+    // characters on their own are typing again, and are left to the browser
+    expect(press({ key: '/', code: 'Slash' }).defaultPrevented).toBe(false)
+    expect(press({ key: 'b', code: 'KeyB' }).defaultPrevented).toBe(false)
+    expect(press({ key: 'L', code: 'KeyL', shiftKey: true }).defaultPrevented).toBe(false)
+    expect(press({ key: '3', code: 'Digit3' }).defaultPrevented).toBe(false)
+    expect(ran).toEqual([])
+
+    // chords with a modifier and the named keys work as before
+    press({ key: 'b', code: 'KeyB', ...mod })
+    press({ key: 'F6', code: 'F6' })
+    press({ key: 'Delete', code: 'Delete' })
+    press({ key: 'Tab', code: 'Tab' })
+    expect(ran).toEqual(['bold', 'edit', 'delete', 'next'])
+
+    // hints show a chord that still works, or none
+    expect(shortcutLabel('t.bold')).toBe(IS_MAC ? '⌘B' : 'Ctrl+B')
+    expect(shortcutLabel('t.layer')).toBeUndefined()
+    expect(shortcutLabel('t.delete')).toBe('⌫')
+
+    setSingleKeysEnabled(true)
+    expect(localStorage.getItem('arch3d.singleKeys')).toBe('on')
+    expect(shortcutLabel('t.bold')).toBe('B')
+    press({ key: 'L', code: 'KeyL', shiftKey: true })
+    expect(ran).toEqual(['bold', 'edit', 'delete', 'next', 'layer'])
+  })
+
+  it('tells which chords are a single character, for whatever lists chords itself', () => {
+    // one character on its own, with or without Shift, however the chord is written
+    for (const chord of ['V', 'r', '3', '/', '[', '`', 'Shift+L', 'shift+/', 'Shift+]']) expect(isSingleKey(chord), chord).toBe(true)
+    // a strong modifier, or a named key, works whether single-character shortcuts are on or off
+    for (const chord of ['Mod+B', 'Alt+Q', 'Shift+Alt+Q', 'Ctrl+J', 'Shift+Mod+Z', 'Tab', 'Shift+Tab', 'Delete', 'Escape', 'F2', 'ArrowUp', 'Space'])
+      expect(isSingleKey(chord), chord).toBe(false)
+  })
+
+  it('knows the Agent group', () => {
+    expect(COMMAND_GROUPS).toContain('Agent')
+  })
+
+  it('runs the command of the character a key types on another layout', () => {
+    // German: "/" is Shift+7, and "-" sits where a US keyboard has "/"
+    expect(press({ key: '/', code: 'Digit7', shiftKey: true }).defaultPrevented).toBe(true)
+    press({ key: '-', code: 'Slash' })
+    // French: the digits take Shift, and the same key without it still stands for its digit
+    press({ key: '3', code: 'Digit3', shiftKey: true })
+    press({ key: '"', code: 'Digit3' })
+    expect(ran).toEqual(['palette', 'zoomOut', '3d', '3d'])
+  })
+
+  it('keeps the shortcuts where they are after a name was typed in another alphabet', () => {
+    // typed into a field that keeps its keys to itself: the hotkeys still learn the layout from it
+    const field = document.createElement('input')
+    document.body.append(field)
+    field.addEventListener('keydown', (e) => e.stopPropagation())
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ש', code: 'KeyA', bubbles: true }))
+    field.remove()
+    // the slash key of a Hebrew keyboard types "."
+    press({ key: '.', code: 'Slash' })
+    expect(ran).toEqual(['palette'])
+  })
+
+  it('swallows a chord whose command is disabled, so the browser does not act on it', () => {
+    expect(press({ key: 'F4', code: 'F4' }).defaultPrevented).toBe(true)
+    expect(ran).toEqual([])
+  })
+
+  it('leaves a chord to the browser on which only hidden commands stand, none of which can run', () => {
+    let presenting = false
+    registerCommands([
+      { id: 't.start', title: 'Back to the start while presenting', group: 'View', keys: ['Home'], hidden: true, run: () => void ran.push('start'), enabled: () => presenting },
+      { id: 't.savePage', title: 'Save a copy', group: 'File', keys: ['Mod+S'], run: () => void ran.push('savePage'), enabled: () => false },
+      { id: 't.neverTwin', title: 'Never', group: 'Edit', keys: ['F4'], hidden: true, run: () => void ran.push('neverTwin'), enabled: () => false },
+    ])
+    try {
+      // No menu, palette or cheat sheet ever showed Home as the app's: at rest it is the browser's, as End is, which nothing stands on.
+      expect(press({ key: 'Home', code: 'Home' }).defaultPrevented).toBe(false)
+      expect(press({ key: 'End', code: 'End' }).defaultPrevented).toBe(false)
+      // A listed command that cannot run still keeps its chord from the browser, and so does a chord it shares with a hidden one.
+      expect(press({ key: 's', code: 'KeyS', ...mod }).defaultPrevented).toBe(true)
+      expect(press({ key: 'F4', code: 'F4' }).defaultPrevented).toBe(true)
+      expect(ran).toEqual([])
+      // The hidden one, once it can run, runs and keeps the key.
+      presenting = true
+      expect(press({ key: 'Home', code: 'Home' }).defaultPrevented).toBe(true)
+      expect(ran).toEqual(['start'])
+      // And while input is held it is the app's key still, though it does not run: it would have, but for the hold.
+      useUI.setState({ diagramTransition: 'leaving' })
+      expect(press({ key: 'Home', code: 'Home' }).defaultPrevented).toBe(true)
+      expect(ran).toEqual(['start'])
+    } finally {
+      unregisterCommands(['t.start', 't.savePage', 't.neverTwin'])
+    }
+  })
+
+  it('takes no editing keys while one diagram is swapped for another, and takes them again afterwards', () => {
+    useUI.setState({ diagramTransition: 'leaving' })
+    expect(inputHeld()).toBe(true)
+    const event = press({ key: 'F6', code: 'F6' })
+    expect(ran).toEqual([])
+    // still consumed: the key must not reach the browser either
+    expect(event.defaultPrevented).toBe(true)
+
+    press({ key: 'F7', code: 'F7' })
+    press({ key: 'F8', code: 'F8' })
+    press({ key: 'F9', code: 'F9' })
+    expect(ran).toEqual(['save', 'help', 'chat'])
+
+    useUI.setState({ diagramTransition: null })
+    expect(inputHeld()).toBe(false)
+    press({ key: 'F6', code: 'F6' })
+    expect(ran).toEqual(['save', 'help', 'chat', 'edit'])
+  })
+
+  it('keeps an Escape pressed while one diagram is swapped for another, and runs it once when the swap is over', () => {
+    vi.useFakeTimers()
+    try {
+      useUI.setState({ diagramTransition: 'leaving' })
+      expect(press({ key: 'Escape', code: 'Escape' }).defaultPrevented).toBe(true)
+      // a second one in the same swap is not kept as well, and no other key is kept at all
+      press({ key: 'Escape', code: 'Escape' })
+      press({ key: 'F6', code: 'F6' })
+      expect(ran).toEqual([])
+
+      useUI.setState({ diagramTransition: null })
+      // not inside the update that ended the swap, but straight after it
+      expect(ran).toEqual([])
+      vi.runAllTimers()
+      expect(ran).toEqual(['cancel'])
+
+      // nothing is left over for the next swap
+      useUI.setState({ diagramTransition: 'entering' })
+      useUI.setState({ diagramTransition: null })
+      vi.runAllTimers()
+      expect(ran).toEqual(['cancel'])
+
+      // an Escape held down repeats: the repeats are not kept
+      useUI.setState({ diagramTransition: 'leaving' })
+      press({ key: 'Escape', code: 'Escape', repeat: true })
+      useUI.setState({ diagramTransition: null })
+      vi.runAllTimers()
+      expect(ran).toEqual(['cancel'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops the kept Escape when it would land in a dialog, in a text field, or where input is held again', () => {
+    vi.useFakeTimers()
+    const field = document.createElement('input')
+    document.body.append(field)
+    try {
+      // a dialog opened in the meantime
+      useUI.setState({ diagramTransition: 'leaving' })
+      press({ key: 'Escape', code: 'Escape' })
+      useUI.setState({ diagramTransition: null, dialog: 'export' })
+      vi.runAllTimers()
+      expect(ran).toEqual([])
+      useUI.setState({ dialog: null })
+
+      // the cursor went into a field (the name of the shape that was just dropped, say)
+      useUI.setState({ diagramTransition: 'leaving' })
+      press({ key: 'Escape', code: 'Escape' })
+      field.focus()
+      useUI.setState({ diagramTransition: null })
+      vi.runAllTimers()
+      expect(ran).toEqual([])
+      field.blur()
+
+      // the graphics went while the swap was on
+      useUI.setState({ diagramTransition: 'leaving' })
+      press({ key: 'Escape', code: 'Escape' })
+      const release = holdInput('test')
+      useUI.setState({ diagramTransition: null })
+      vi.runAllTimers()
+      release()
+      expect(ran).toEqual([])
+
+      // and the hotkeys taken away forget it
+      useUI.setState({ diagramTransition: 'leaving' })
+      press({ key: 'Escape', code: 'Escape' })
+      uninstall()
+      useUI.setState({ diagramTransition: null })
+      vi.runAllTimers()
+      expect(ran).toEqual([])
+    } finally {
+      field.remove()
+      vi.useRealTimers()
+    }
+  })
+
+  it('takes no editing keys while someone holds the input, until every hold is released', () => {
+    const releaseGraphics = holdInput('graphics')
+    const releaseOther = holdInput('other')
+    holdInput('graphics')
+    expect(press({ key: 'F6', code: 'F6' }).defaultPrevented).toBe(true)
+    releaseGraphics()
+    expect(inputHeld()).toBe(true)
+    releaseOther()
+    expect(inputHeld()).toBe(false)
+    expect(ran).toEqual([])
+    press({ key: 'F6', code: 'F6' })
+    expect(ran).toEqual(['edit'])
+  })
+
+  it('makes editing commands unavailable everywhere while someone holds the input', () => {
+    let notified = 0
+    const stop = onCommandsChanged(() => void notified++)
+    const release = holdInput('graphics')
+    expect(notified).toBe(1)
+    // the palette, the menus and the buttons ask here, and run commands by id
+    expect(isEnabled(getCommand('t.edit')!)).toBe(false)
+    expect(isHeldBack(getCommand('t.edit')!)).toBe(true)
+    expect(runCommand('t.edit')).toBe(false)
+    expect(isEnabled(getCommand('t.save')!)).toBe(true)
+    expect(isHeldBack(getCommand('t.save')!)).toBe(false)
+    expect(runCommand('t.save')).toBe(true)
+    expect(runCommand('t.help')).toBe(true)
+    expect(runCommand('t.chat')).toBe(true)
+    expect(ran).toEqual(['save', 'help', 'chat'])
+    // nothing on the stage to walk through: Tab moves keyboard focus, to the button that reloads the page
+    expect(press({ key: 'Tab', code: 'Tab' }).defaultPrevented).toBe(false)
+    release()
+    release()
+    stop()
+    expect(notified).toBe(2)
+    expect(isHeldBack(getCommand('t.edit')!)).toBe(false)
+    expect(runCommand('t.edit')).toBe(true)
+
+    // a swap of diagrams stops key presses only: a command run by id during it is the caller's to decide
+    useUI.setState({ diagramTransition: 'leaving' })
+    expect(isEnabled(getCommand('t.edit')!)).toBe(true)
+    expect(runCommand('t.edit')).toBe(true)
+  })
+
+  /** A key press at a given time, in milliseconds. */
+  function pressAt(time: number, init: KeyboardEventInit): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    document.body.dispatchEvent(event)
+    return event
+  }
+
+  /** One key of a word is pressed while a diagram is swapped, at time 1000; the swap is over after it. */
+  function typeIntoSwap(): void {
+    useUI.setState({ diagramTransition: 'leaving' })
+    pressAt(1000, { key: 'b', code: 'KeyB' })
+    useUI.setState({ diagramTransition: null })
+  }
+
+  it('drops a word typed across a swap of diagrams whole', () => {
+    typeIntoSwap()
+    // the rest of the word arrives when the swap is over: no shortcut runs, and a correction deletes nothing
+    expect(pressAt(1200, { key: 'b', code: 'KeyB' }).defaultPrevented).toBe(true)
+    pressAt(1500, { key: 'Backspace', code: 'Backspace' })
+    // a key that is no shortcut keeps the word going
+    pressAt(1800, { key: 'q', code: 'KeyQ' })
+    pressAt(2100, { key: 'B', code: 'KeyB', shiftKey: true })
+    pressAt(2400, { key: '3', code: 'Digit3' })
+    expect(ran).toEqual([])
+    // after a pause a key is a shortcut again
+    pressAt(2800, { key: 'b', code: 'KeyB' })
+    expect(ran).toEqual(['bold'])
+  })
+
+  it('ends the dropped word at a press of the pointer', () => {
+    typeIntoSwap()
+    window.dispatchEvent(new Event('pointerdown'))
+    pressAt(1100, { key: 'b', code: 'KeyB' })
+    expect(ran).toEqual(['bold'])
+  })
+
+  it('ends the dropped word at a key that is not typing, and never holds up Tab', () => {
+    typeIntoSwap()
+    pressAt(1100, { key: 'Tab', code: 'Tab' })
+    pressAt(1200, { key: 'b', code: 'KeyB' })
+    expect(ran).toEqual(['next', 'bold'])
+
+    typeIntoSwap()
+    pressAt(3100, { key: 'b', code: 'KeyB', ...mod })
+    pressAt(3200, { key: 'b', code: 'KeyB' })
+    expect(ran).toEqual(['next', 'bold', 'bold', 'bold'])
+  })
+
+  it('still opens help in the middle of a dropped word', () => {
+    typeIntoSwap()
+    pressAt(1100, { key: '/', code: 'Slash' })
+    expect(ran).toEqual(['palette'])
+  })
+
+  it('gives Tab back to the browser when there is nothing for it to select', () => {
+    expect(press({ key: 'Tab', code: 'Tab' }).defaultPrevented).toBe(true)
+    expect(press({ key: 'Tab', code: 'Tab', shiftKey: true }).defaultPrevented).toBe(true)
+    expect(ran).toEqual(['next', 'previous'])
+
+    selectable = false
+    expect(press({ key: 'Tab', code: 'Tab' }).defaultPrevented).toBe(false)
+    expect(press({ key: 'Tab', code: 'Tab', shiftKey: true }).defaultPrevented).toBe(false)
+    expect(ran).toEqual(['next', 'previous'])
+  })
+
+  it('keeps Tab while the input is held: the selection is only out of reach for a moment', () => {
+    useUI.setState({ diagramTransition: 'entering' })
+    expect(press({ key: 'Tab', code: 'Tab' }).defaultPrevented).toBe(true)
+    expect(ran).toEqual([])
+  })
+})

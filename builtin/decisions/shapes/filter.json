@@ -1,0 +1,12 @@
+{
+  "name": "Filter",
+  "hint": "A rule in code that keeps or drops an item",
+  "group": "Decisions",
+  "kind": "diamond",
+  "glyph": "funnel",
+  "style": { "fill": "#c6ccd8" },
+  "sim": { "delay": 0.1, "routing": "random" },
+  "words": "predicate",
+  "run": { "outcomes": { "kept": 0.3, "dropped": 0.7 } },
+  "order": 1070
+}

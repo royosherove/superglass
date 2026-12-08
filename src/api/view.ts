@@ -1,0 +1,1017 @@
+import type { CaseSummary } from '../factory/engine'
+import { LENSES } from '../factory/lenses'
+import { formatClock, formatCount, formatSpan, nameNow } from '../factory/words'
+import { isExtensionId } from '../extend/id'
+import { known, knownById } from '../extend/known'
+import { flattenToRoot } from '../model/diagrams'
+import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
+import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } from '../model/types'
+import { partWhileMarked } from '../factory/picture'
+import { NAME } from '../name.mjs'
+import { closest, isRecord, show } from './fields'
+
+/**
+ * The VIEW of a diagram in an open tab, as an agent sees and steers it (docs/ARCHITECTURE.md §4.16): the
+ * actions that change what a person is looking at, and the state a tab reports back. Pure, so that the server,
+ * the CLI and the MCP server can read and check them; `src/remote/uiActions.ts` applies them in the browser.
+ *
+ * None of this changes the document, but for one thing: a shape that is picked on a hidden layer has its layer
+ * shown, as when a person shows it. Actions are not saved and are not undone.
+ */
+
+export type UiViewMode = '2d' | '3d'
+export type UiViewpoint = 'top' | 'front' | 'side' | 'iso'
+/**
+ * The four views of the AI factory interface, and the lens the shapes are seen through in them
+ * (docs/design/ai-factory-spec.md, 2.7). This file runs on the server, where there is no store, so the two
+ * unions are its own copies of `FactoryView` and `FactoryLens` (5.1); `src/remote/uiActions.ts` fails to compile
+ * and `src/remote/uiActions.test.ts` fails when they drift from the store's.
+ */
+export type UiFactoryView = 'build' | 'story' | 'simulate' | 'observe' | 'bottleneck' | 'movie' | 'phases'
+export type UiFactoryLens =
+  | 'none' | 'setup' | 'by' | 'memory' | 'unattended' | 'record' | 'people'
+  | 'waiting' | 'load' | 'cost' | 'time' | 'outcomes'
+  | 'teams'
+export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek'
+
+export const FACTORY_VIEW_IDS: readonly UiFactoryView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases']
+/**
+ * A view that was added to the app (docs/extensions.md), by the id of its extension: `x-...`. Which views are
+ * added only the server and the tab know: this file takes the shape of the id, and the server judges it.
+ */
+export type AddedViewId = `x-${string}`
+/** A view a script may name and a tab may report: one of the five, or one that was added. */
+export type UiView = UiFactoryView | AddedViewId
+
+/**
+ * Whether a text has the shape of an added view's id: an extension's (src/extend/id.ts, a file with nothing of
+ * the door in it, so that this file, which is in the app's first download, brings no door along).
+ */
+export function isAddedViewId(value: unknown): value is AddedViewId {
+  return isExtensionId(value)
+}
+
+/** The kind whose members stand on the strip of views. */
+const VIEW_KIND = 'view'
+
+/** An added view as a sentence names it: its name in quotes, then its id; the id alone where this process does not know it. */
+export function addedViewSaid(id: AddedViewId): string {
+  const name = knownById(id)?.extension?.name
+  return name === undefined ? id : `${JSON.stringify(name)} (${id})`
+}
+
+/**
+ * Why a script may not use what this process keeps under `id` as one of the kind `kind`, in a sentence: it is
+ * offered and the person has not added it, or it is switched off. `called` is what the kind is called in a
+ * sentence: "view", "shape theme". Null where no member of the kind waits under the id: it is added and on, or
+ * the list holds none. The one place for both sentences, whatever the kind: a view a script opens (below), a
+ * shape theme an operation sets (`setSettings` of ./ops.ts).
+ */
+export function keptExtensionRefused(id: string, kind: string, called: string): string | null {
+  const kept = knownById(id)?.extension
+  if (kept?.kind !== kind || (kept.accepted && kept.on)) return null
+  const named = `The ${called} ${JSON.stringify(kept.name)}`
+  if (!kept.accepted) return `${named} is offered and not added yet: the person adds it with the button on its card.`
+  return `${named} is switched off: set_extension or "${NAME.command} extension on ${id}" switches it on, and so does File, Extensions in the app.`
+}
+
+/**
+ * Why a script may not open the view `id` now, in a sentence; null for a view that is added and on. Judged on
+ * this process's own list of extensions, so it is the server's to ask: the command line and the MCP server
+ * know of none.
+ */
+export function addedViewRefused(id: AddedViewId): string | null {
+  const on = known().flatMap(({ extension: e }) => (e && e.kind === VIEW_KIND && e.accepted && e.on ? [e] : []))
+  if (on.some((view) => view.id === id)) return null
+  const added = on.length > 0 ? `; added: ${on.map((view) => `${view.id} (${JSON.stringify(view.name)})`).join(', ')}` : ''
+  return keptExtensionRefused(id, VIEW_KIND, 'view') ?? `There is no view "${id}" in this app. Views: ${FACTORY_VIEW_IDS.join(', ')}${added}.`
+}
+
+/** The part of a scenario an added view plays, as its description says; the load where it says nothing. */
+export function addedViewPlays(id: AddedViewId): 'lead' | 'load' | 'keep' {
+  const content = knownById(id)?.extension?.content
+  const plays = isRecord(content) ? content.plays : undefined
+  return plays === 'lead' || plays === 'keep' ? plays : 'load'
+}
+export const FACTORY_LENS_IDS: readonly UiFactoryLens[] = ['none', 'setup', 'by', 'memory', 'unattended', 'record', 'people', 'waiting', 'load', 'cost', 'time', 'outcomes', 'teams']
+export const PLAYBACK_VERBS: readonly UiPlayback[] = ['play', 'pause', 'restart', 'step', 'back', 'seek']
+
+/**
+ * The piece of work a `playback` action follows (12.3): the scenario's lead; the first of the list of all work
+ * in one of Observe's orders (11.3); or a piece of work by its number in the order of entering, 1 the first,
+ * which is the number in its name ("Pull request 27").
+ */
+export const FOLLOW_ORDERS = ['lead', 'slowest', 'costliest', 'failed'] as const
+export type UiFollow = (typeof FOLLOW_ORDERS)[number] | number
+
+/**
+ * While a page presents, an action that changes the person's view is held back and said (`HELD_FOR_TALK_SAID`): the
+ * room's screen is the presenter's. One that carries `evenPresenting: true` is obeyed all the same.
+ */
+interface EvenPresenting {
+  evenPresenting?: true
+}
+
+export type UiAction =
+  /** Selects shapes and connectors (both empty: clears the selection). */
+  | ({ type: 'select'; shapes?: ID[]; connectors?: ID[] } & EvenPresenting)
+  /** Shows only these shapes and the connectors between them. An empty list shows everything again. */
+  | ({ type: 'showOnly'; shapes: ID[] } & EvenPresenting)
+  | { type: 'showAll' }
+  /**
+   * Puts these layers in focus (the others are dimmed). An empty list turns focus off. `hide`: sets these layers
+   * aside on every page that has the diagram open at that moment, with nothing saved (an empty list ends it).
+   */
+  | ({ type: 'focusLayers'; layers?: ID[]; hide?: ID[] } & EvenPresenting)
+  /**
+   * Changes how the diagram is looked at: the flat or the 3D view, a viewpoint, and what to frame (`fit`, and
+   * `layers`: the shapes of those layers); `keepZoom`: the least move that brings what is framed into the
+   * window, at the zoom the person has. `saved`: a saved view of the diagram (by id; from outside by its name
+   * too), which the person's camera flies to, in the 2D or the 3D view it was saved in. Then `zoom` (one step in or out, as the person's key, or a percent as the
+   * status bar shows it) and `pan` (one step sideways, as the person's arrow key).
+   */
+  | ({ type: 'view'; mode?: UiViewMode; preset?: UiViewpoint; fit?: 'all' | 'selection' | ID[]; layers?: ID[]; keepZoom?: boolean; saved?: ID; zoom?: UiZoom; pan?: UiPan } & EvenPresenting)
+  /** Opens the diagram inside a shape (the shape must have one). */
+  | ({ type: 'openDiagram'; shape: ID } & EvenPresenting)
+  /** Closes the open inner diagram and goes back to the one it belongs to. */
+  | ({ type: 'closeDiagram' } & EvenPresenting)
+  /** Shows a short message. */
+  | { type: 'toast'; message: string; tone?: 'info' | 'success' | 'error' }
+  /**
+   * The interface (AI factory or Basic), the AI factory view, the scenario in hand (by id), the part of it on the
+   * stage, the what-if on the stage (by id; null for none), the lens, and presenting (12.3). From outside, a
+   * what-if is named by its name or its id, and `overlay` is still read, as `lens`.
+   */
+  | { type: 'factory'; mode?: 'factory' | 'basic'; view?: UiView; scenario?: string;
+      part?: 'lead' | 'load'; whatIf?: string | null; lens?: UiFactoryLens; present?: boolean }
+  /**
+   * Plays, pauses or steps the scenario in hand, or goes to a step (`beat`, 0 the first) or a moment (`time`,
+   * seconds into the run); `follow` a piece of work; `pick` a shape (by id): it is selected and brought into
+   * view, and in Observe its first row is picked (12.3). From outside, a shape is named by what is written on
+   * it or by its id, and `follow: 'first'` is still read, as `'lead'`.
+   */
+  | { type: 'playback'; do: UiPlayback; beat?: number; time?: Seconds;
+      follow?: UiFollow; pick?: string }
+
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback'] as const
+
+/** A zoom an action asks for: one step of the person's key, or the percent the status bar shows. */
+export type UiZoom = 'in' | 'out' | number
+/** The percents a zoom may be asked to: what the status bar can show a person. */
+export const ZOOM_PERCENT = { least: 5, most: 800 } as const
+/** The ways of one step sideways, as the person's arrow keys. */
+export const PAN_WAYS = ['left', 'right', 'up', 'down'] as const
+export type UiPan = (typeof PAN_WAYS)[number]
+
+/** What a person's hand is doing on a page, as the page says it: a view command waits for a hand that is not free. */
+export const HAND_SAID = ['free', 'dragging', 'typing', 'turning the view', 'in a dialog'] as const
+export type HandSaid = (typeof HAND_SAID)[number]
+/** Where a page looks from: one of the four viewpoints, or a view the person turned themselves. */
+export const VIEWPOINTS_SAID = ['iso', 'top', 'front', 'side', 'free'] as const
+export type ViewpointSaid = (typeof VIEWPOINTS_SAID)[number]
+
+/**
+ * The waits of a view command, in one order, read by the page and by the server alike. A page holds a list for a
+ * busy hand for `HAND_WAIT_MS` at the most, then drops it whole; it says what it shows once the view is still, or
+ * after `SETTLE_MS`. The server waits for that word for `REPORT_WAIT_MS`: written as the sum, so that it never
+ * gives up before a page has dropped. A report of a page nobody looks at does not take the place of one that is
+ * looked at for `SEEN_HOLDS_MS`.
+ */
+export const HAND_WAIT_MS = 3000
+export const SETTLE_MS = 800
+export const REPORT_WAIT_MS = HAND_WAIT_MS + SETTLE_MS + 700
+export const SEEN_HOLDS_MS = 10_000
+
+/** What became of one action of a numbered request on a page, in words an agent reads. */
+export const DID = {
+  done: 'done',
+  nothing: 'nothing to do',
+  waited: 'waited then done',
+  busy: 'dropped: the hand was busy',
+  held: 'held back',
+} as const
+
+/** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
+export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram']
+/** What an agent is told of an action that was held back because the person presents. */
+export const HELD_FOR_TALK_SAID = 'The person is presenting: their view was left alone. Use show_scenario to drive the talk.'
+/** `did` of an action held back while the person presents. */
+export const HELD_PRESENTING = `${DID.held}: ${HELD_FOR_TALK_SAID}`
+
+/** Most actions one request may carry. */
+export const MAX_UI_ACTIONS = 50
+/** Longest message a toast shows. */
+export const MAX_TOAST = 300
+const MAX_IDS = 5000
+
+/** What a tab says a person is looking at. Ids are of the diagram that is on the stage. */
+export interface ViewState {
+  selection: { shapes: ID[]; connectors: ID[] }
+  /** The shapes "show only" is limited to, or null when everything is shown. */
+  shown: ID[] | null
+  /** Layers in focus (the others are dimmed); empty when focus is off. */
+  focusLayers: ID[]
+  activeLayer: ID | null
+  /** The sub-diagram that is open on the stage, or null at the main diagram. */
+  openDiagram: ID | null
+  viewMode: UiViewMode
+  /** The interface the tab is in: AI factory or Basic. */
+  appMode: 'factory' | 'basic'
+  /** The AI factory view that is open (also remembered while the tab is in Basic): one of the five, or one that was added. */
+  factoryView: UiView
+  /** The scenario in hand, by id; null before one is chosen. */
+  scenario: ID | null
+  /** Whether the scenario is playing, and where the playhead is: seconds into the run, and the step (-1 before the first). */
+  playing: boolean
+  time: Seconds
+  beat: number
+  /** How many steps the run on the stage has: a step that was asked for past the last one is the last. Absent from a tab of a build before it. */
+  steps?: number
+  /** The run on the stage: none, working, ready or old, and its one-line headline ("Done in 49 min, $1.47"). */
+  run: { status: 'none' | 'working' | 'ready' | 'old'; headline: string }
+  /** The part of the scenario on the stage (2.3): its lead, or its load. */
+  part: 'lead' | 'load'
+  /** The what-if on the stage, by its name; null for none. */
+  whatIf: string | null
+  /** The lens of the open view (2.7). */
+  lens: UiFactoryLens
+  /** Whether the tab is presenting (2.8). */
+  presenting: boolean
+  /** The name of the piece of work that is followed; null for none. */
+  following: string | null
+  /** The picked row's sentence, or the open finding's; null for none. */
+  picked: string | null
+  /** How many things there are to fix. */
+  toFix: number
+  /** The sentence of the Bottleneck view's card: what limits how much gets done (ai-factory-toc.md, T8.2). Absent while none is read. */
+  bottleneck?: string
+  /** What work waits for at the playhead's moment: the legend's sentence. Absent while nothing waits or nothing says so. */
+  waiting?: string
+  /** The zoom, as the percent the status bar shows. This and the fields below: absent from a tab of a build before them. */
+  zoom?: number
+  viewpoint?: ViewpointSaid
+  /** The camera, as the operation `saveView` takes it: "keep this view as Overview" is this, then that operation. */
+  camera?: ViewCamera
+  /** Layers set aside on this page by an agent (`focusLayers.hide`): not on the stage, and nothing of it saved. */
+  hiddenHere?: ID[]
+  /** How many of the shapes on the stage are in the window, and their ids when they are `NAMED_IN_WINDOW` or fewer. */
+  inWindow?: { shapes: number; of: number; ids?: ID[] }
+  hand?: HandSaid
+  /** Whether a person can see the page: it is shown and its window has the keyboard. */
+  seen?: boolean
+}
+
+/** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
+export interface ViewCamera {
+  position: [number, number, number]
+  target: [number, number, number]
+  projection: 'perspective' | 'orthographic'
+  zoom: number
+}
+
+/** A page names the shapes in its window while they are this many or fewer. */
+export const NAMED_IN_WINDOW = 12
+
+/**
+ * What a page says back of a numbered request (`"report": true`), beside its view: what became of each action
+ * (`DID`, or a sentence), or `waiting` while the list is held for the person's hand.
+ */
+export interface ViewAnswer {
+  request: number
+  did?: string[]
+  waiting?: HandSaid
+}
+
+/** A refusal with a message for whoever sent the actions. */
+export class UiActionError extends Error {
+  /** Position of the action in the list. */
+  readonly index: number
+
+  constructor(index: number, message: string) {
+    super(message)
+    this.name = 'UiActionError'
+    this.index = index
+  }
+}
+
+function normal(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+function strings(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > MAX_IDS) return null
+  return value.every((item) => typeof item === 'string' && item.trim() !== '') ? (value as string[]) : null
+}
+
+/** The diagram of a document that actions are about: a sub-diagram by id or name, else the main diagram. */
+function scopeOf(doc: ArchDocument, diagram: string | null | undefined, fail: (message: string) => never): { content: DiagramContent; where: string; id: ID | null } {
+  if (diagram === undefined || diagram === null || diagram === 'root') return { content: doc, where: 'the diagram', id: null }
+  const subs = Object.values(doc.diagrams ?? {})
+  const found = subs.find((s) => s.id === diagram) ?? subs.find((s) => normal(s.name) === normal(diagram))
+  if (!found) {
+    return fail(
+      `"diagram" ${show(diagram)} is not a sub-diagram of this document.` +
+        (subs.length > 0 ? ` Sub-diagrams: ${subs.map((s) => `${show(s.name)} (${s.id})`).join(', ')}.` : ' It has no sub-diagrams.'),
+    )
+  }
+  return { content: found, where: `sub-diagram ${show(found.name)} (${found.id})`, id: found.id }
+}
+
+/**
+ * The sub-diagram a caller named (by id or by name), as its id; null for the main diagram ("root", or nothing).
+ * @throws UiActionError when the document has no such sub-diagram
+ */
+export function diagramNamed(document: ArchDocument, diagram: string | null | undefined): ID | null {
+  return scopeOf(flattenToRoot(document), diagram, (message) => {
+    throw new UiActionError(0, message)
+  }).id
+}
+
+/**
+ * The shapes to open, one inside the other from the main diagram down, to get to a sub-diagram: empty for the
+ * main diagram itself, null when no shape leads there. The shortest way when there are several.
+ */
+export function wayToDiagram(document: ArchDocument, diagram: ID | null): ID[] | null {
+  if (diagram === null) return []
+  const doc = flattenToRoot(document)
+  const seen = new Set<ID>()
+  let level: Array<{ nodes: Record<ID, NodeItem>; way: ID[] }> = [{ nodes: doc.nodes, way: [] }]
+  while (level.length > 0) {
+    const next: typeof level = []
+    for (const { nodes, way } of level) {
+      for (const node of Object.values(nodes)) {
+        const inner = node.explodesTo
+        if (inner === undefined || seen.has(inner) || !doc.diagrams?.[inner]) continue
+        if (inner === diagram) return [...way, node.id]
+        seen.add(inner)
+        next.push({ nodes: doc.diagrams[inner].nodes, way: [...way, node.id] })
+      }
+    }
+    level = next
+  }
+  return null
+}
+
+export interface ResolveOptions {
+  /**
+   * The diagram the tab has on its stage, which is the one the ids must belong to: a sub-diagram id or name.
+   * Default: the main diagram.
+   */
+  diagram?: string | null
+  /**
+   * The scenario the tab has in hand, by its id (what the tab last reported, `ViewState.scenario`): the one a
+   * what-if is looked for in, and whose load is asked for, when the actions name no scenario themselves.
+   * Default: the document's first scenario, which is what a tab has in hand before a person chooses another.
+   */
+  scenario?: string | null
+}
+
+/**
+ * `follow` as it was written, read (12.3): one of the four words, `'first'` as the lead by the name it had
+ * before, or the number of a piece of work, 1 the first to enter (a number written as text is read as one).
+ * Undefined for anything else.
+ */
+export function readFollow(value: unknown): UiFollow | undefined {
+  if (value === 'first') return 'lead'
+  const word = FOLLOW_ORDERS.find((id) => id === value)
+  if (word) return word
+  const number = typeof value === 'string' && /^\d{1,9}$/.test(value.trim()) ? Number(value.trim()) : value
+  return typeof number === 'number' && Number.isInteger(number) && number >= 1 && number <= 1_000_000_000 ? number : undefined
+}
+
+/** Failures first (11.3): failed, then still open, then done, then dropped. */
+const FATE_RANK: Record<CaseSummary['fate'], number> = { failed: 0, open: 1, done: 2, dropped: 3 }
+
+/**
+ * The piece of work a `follow` names, among those of a run (`RunReader.cases()`): the one the reader marks as
+ * the lead; the one with that number in the order of entering; or the first of the list of all work in that
+ * order, as Observe lists it (11.3). Slowest: by how long it took, from entering to its end, or to `end`, the
+ * end of the record, while it is still open. Costliest: by what it cost. Failed: failures first (failed, then
+ * still open, then done, then dropped), the longest first within each. Pieces of work that are equal keep the
+ * order of entering. Undefined when the run has no such piece of work (a tour has no lead).
+ */
+export function workToFollow(cases: readonly CaseSummary[], follow: UiFollow, end: Seconds): CaseSummary | undefined {
+  if (follow === 'lead') return cases.find((one) => one.lead)
+  if (typeof follow === 'number') return cases.find((one) => one.number === follow)
+  const took = (one: CaseSummary): Seconds => Math.max(0, (one.ended ?? end) - one.born)
+  const before =
+    follow === 'slowest'
+      ? (a: CaseSummary, b: CaseSummary): number => took(b) - took(a) || a.number - b.number
+      : follow === 'costliest'
+        ? (a: CaseSummary, b: CaseSummary): number => b.cost - a.cost || a.number - b.number
+        : (a: CaseSummary, b: CaseSummary): number => FATE_RANK[a.fate] - FATE_RANK[b.fate] || took(b) - took(a) || a.number - b.number
+  let first: CaseSummary | undefined
+  for (const one of cases) if (first === undefined || before(one, first) < 0) first = one
+  return first
+}
+
+/**
+ * Checks a list of actions against a document and returns them ready to send to a tab: every shape is named
+ * by its id (a label is accepted and looked up, as in an operation), every layer by its id, and a scenario and
+ * a what-if by theirs. What names something that is not there is refused with what is there, before anything
+ * is sent: nothing of the list is applied then.
+ *
+ * @throws UiActionError saying which action, which field and what would have been accepted
+ */
+export function resolveUiActions(document: ArchDocument, input: unknown, options: ResolveOptions = {}): UiAction[] {
+  const list: unknown[] = Array.isArray(input) ? input : [input]
+  if (list.length === 0) throw new UiActionError(0, 'Send at least one action, like { "type": "showOnly", "shapes": ["n1", "n2"] }.')
+  if (list.length > MAX_UI_ACTIONS) throw new UiActionError(0, `${list.length} actions is more than one request may hold (${MAX_UI_ACTIONS}).`)
+  const doc = flattenToRoot(document)
+  // The diagram on the stage changes as the list goes: an action after "openDiagram" is about the diagram
+  // that was opened, one after "closeDiagram" about the diagram it was opened from.
+  let current: string | null = options.diagram ?? null
+  const parentOf = (id: ID): ID | null => {
+    if (Object.values(doc.nodes).some((n) => n.explodesTo === id)) return null
+    return Object.values(doc.diagrams ?? {}).find((s) => s.id !== id && Object.values(s.nodes).some((n) => n.explodesTo === id))?.id ?? null
+  }
+  // So does the scenario in hand: a what-if and a load after a "factory" action that names a scenario are that scenario's.
+  const everyScenario = scenariosOf(doc)
+  const reported = typeof options.scenario === 'string' ? scenarioIdFromOutside(options.scenario) : null
+  let inHand: Scenario | undefined = everyScenario.find((s) => s.id === reported) ?? everyScenario[0]
+  /** Every diagram of the document with its shapes, the main one first: where `pick` looks for a shape that is not on the stage. */
+  const everyDiagram: Array<{ id: ID | null; where: string; nodes: Record<ID, NodeItem> }> = [
+    { id: null, where: 'the main diagram', nodes: doc.nodes },
+    ...Object.values(doc.diagrams ?? {}).map((s) => ({ id: s.id as ID | null, where: `sub-diagram ${show(s.name)} (${s.id})`, nodes: s.nodes })),
+  ]
+  /** The shapes of one diagram that a reference names: the one with that id, else those with that label as written, else whatever the case and the spacing. */
+  const shapesNamed = (nodes: Record<ID, NodeItem>, reference: string): NodeItem[] => {
+    if (Object.hasOwn(nodes, reference)) return [nodes[reference]]
+    const all = Object.values(nodes)
+    const exact = all.filter((n) => n.label === reference)
+    return exact.length > 0 ? exact : all.filter((n) => normal(n.label) !== '' && normal(n.label) === normal(reference))
+  }
+
+  return list.map((raw, index): UiAction => {
+    const type = isRecord(raw) && typeof raw.type === 'string' ? raw.type : ''
+    const fail = (message: string): never => {
+      throw new UiActionError(index, `actions[${index}]${type ? ` (${type})` : ''}: ${message}`)
+    }
+    if (!isRecord(raw)) return fail(`an action is an object like { "type": "select", "shapes": ["n1"] }, not ${show(raw)}.`)
+    if (!(UI_ACTION_TYPES as readonly string[]).includes(type)) {
+      return fail(`${type ? `there is no action called "${type}".` : 'the "type" field is missing.'} Actions: ${UI_ACTION_TYPES.join(', ')}.`)
+    }
+    const { content, where, id: scopeId } = scopeOf(doc, current, fail)
+    current = scopeId
+    const known = (allowed: readonly string[]): void => {
+      const extra = Object.keys(raw).find((key) => key !== 'type' && !allowed.includes(key))
+      if (extra !== undefined) fail(`unknown field "${extra}". Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`)
+    }
+    /** `evenPresenting` as it was written: true is passed on, false is the same as leaving it out. */
+    const even = (): EvenPresenting => {
+      if (raw.evenPresenting !== undefined && typeof raw.evenPresenting !== 'boolean') fail(`"evenPresenting" must be true (do it although the person is presenting) or false, not ${show(raw.evenPresenting)}.`)
+      return raw.evenPresenting === true ? { evenPresenting: true } : {}
+    }
+    /** `listed`: when nothing there is close to what was written, the refusal says what is there (the first dozen). */
+    const shape = (reference: string, field: string, listed = false): NodeItem => {
+      if (Object.hasOwn(content.nodes, reference)) return content.nodes[reference]
+      const nodes = Object.values(content.nodes)
+      const exact = nodes.filter((n) => n.label === reference)
+      const found = exact.length > 0 ? exact : nodes.filter((n) => normal(n.label) !== '' && normal(n.label) === normal(reference))
+      if (found.length === 1) return found[0]
+      if (found.length > 1) return fail(`"${field}" ${show(reference)} is ambiguous: ${found.length} shapes in ${where} have that label (${found.map((n) => n.id).join(', ')}). Use the id.`)
+      const near = closest(reference, nodes.flatMap((n) => (n.label.trim() ? [n.label.trim(), n.id] : [n.id])))
+      const elsewhere = [{ id: null as ID | null, nodes: doc.nodes }, ...Object.values(doc.diagrams ?? {}).map((s) => ({ id: s.id as ID | null, nodes: s.nodes }))].find(
+        (other) => other.nodes !== content.nodes && (Object.hasOwn(other.nodes, reference) || Object.values(other.nodes).some((n) => normal(n.label) === normal(reference))),
+      )
+      const there = listed && near.length === 0 && nodes.length > 0 ? ` Shapes there: ${named(nodes.map((n) => (n.label.trim() ? show(n.label.replace(/\s+/g, ' ').trim()) : n.id)))}.` : ''
+      return fail(
+        `"${field}" ${show(reference)} is not the id or the label of a shape in ${where}.` +
+          (near.length > 0 ? ` Did you mean ${near.map((n) => show(n)).join(' or ')}?` : '') +
+          there +
+          (elsewhere ? ` There is one in ${elsewhere.id ? `sub-diagram ${elsewhere.id}: open it first (openDiagram), or name it with "diagram"` : 'the main diagram: close the inner diagram first (closeDiagram)'}.` : ''),
+      )
+    }
+    const shapes = (value: unknown, field: string): ID[] => {
+      const written = strings(value)
+      if (!written) return fail(`"${field}" must be a list of shape ids or labels, not ${show(value)}.`)
+      return [...new Set(written.map((reference, i) => shape(reference, `${field}[${i}]`).id))]
+    }
+    /** The layers a list names, by id or by name, as ids; `empty` says what a list with nothing in it does. */
+    const layersNamed = (value: unknown, field: string, empty: string): ID[] => {
+      const written = strings(value)
+      if (!written) return fail(`"${field}" must be a list of layer names or ids (${empty}), not ${show(value)}.`)
+      const found = written.map((reference) => {
+        const layer = content.layers.find((l) => l.id === reference) ?? content.layers.find((l) => normal(l.name) === normal(reference))
+        if (!layer) return fail(`"${field}": ${show(reference)} is not the id or the name of a layer in ${where}. Layers there, top first: ${[...content.layers].reverse().map((l) => `${show(l.name)} (${l.id})`).join(', ')}.`)
+        return layer.id
+      })
+      return [...new Set(found)]
+    }
+
+    switch (type) {
+      case 'select': {
+        known(['shapes', 'connectors', 'evenPresenting'])
+        const connectors = raw.connectors === undefined ? [] : strings(raw.connectors)
+        if (!connectors) return fail(`"connectors" must be a list of connector ids, not ${show(raw.connectors)}.`)
+        const missing = connectors.find((id) => !Object.hasOwn(content.edges, id))
+        if (missing !== undefined) return fail(`"connectors": ${show(missing)} is not the id of a connector in ${where}.`)
+        return { type: 'select', shapes: raw.shapes === undefined ? [] : shapes(raw.shapes, 'shapes'), connectors, ...even() }
+      }
+      case 'showOnly': {
+        known(['shapes', 'evenPresenting'])
+        const ids = shapes(raw.shapes, 'shapes')
+        if (ids.length === 0) return fail('"shapes" is empty: name the shapes to show, or use { "type": "showAll" } to show everything again.')
+        return { type: 'showOnly', shapes: ids, ...even() }
+      }
+      case 'showAll':
+        known([])
+        return { type: 'showAll' }
+      case 'focusLayers': {
+        known(['layers', 'hide', 'evenPresenting'])
+        // `layers` alone is the action as it was; with `hide` it may be left out: the focus is then left as it is.
+        if (raw.hide === undefined) return { type: 'focusLayers', layers: layersNamed(raw.layers, 'layers', 'an empty list turns focus off'), ...even() }
+        const hide = layersNamed(raw.hide, 'hide', 'an empty list ends the hiding')
+        return raw.layers === undefined ? { type: 'focusLayers', hide, ...even() } : { type: 'focusLayers', layers: layersNamed(raw.layers, 'layers', 'an empty list turns focus off'), hide, ...even() }
+      }
+      case 'view': {
+        known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'zoom', 'pan', 'evenPresenting'])
+        const action: Extract<UiAction, { type: 'view' }> = { type: 'view' }
+        if (raw.mode !== undefined) {
+          if (raw.mode !== '2d' && raw.mode !== '3d') return fail(`"mode" must be "2d" (flat, from above) or "3d", not ${show(raw.mode)}.`)
+          action.mode = raw.mode
+        }
+        if (raw.preset !== undefined) {
+          if (raw.preset !== 'top' && raw.preset !== 'front' && raw.preset !== 'side' && raw.preset !== 'iso') return fail(`"preset" must be "iso", "top", "front" or "side", not ${show(raw.preset)}.`)
+          action.preset = raw.preset
+        }
+        if (raw.fit !== undefined) {
+          if (raw.fit === 'all' || raw.fit === 'selection') action.fit = raw.fit
+          else if (Array.isArray(raw.fit) && raw.fit.length > 0) action.fit = shapes(raw.fit, 'fit')
+          else return fail(`"fit" must be "all", "selection" or a list of shapes to frame, not ${show(raw.fit)}.`)
+        }
+        if (raw.layers !== undefined) {
+          action.layers = layersNamed(raw.layers, 'layers', 'the shapes of those layers are framed')
+          if (action.layers.length === 0) return fail('"layers" is empty: name the layers whose shapes to frame, or use "fit": "all".')
+          if (action.fit === 'all' || action.fit === 'selection') return fail(`"layers" frames the shapes of those layers: give it alone or with a list of shapes in "fit", not with "fit": "${action.fit}".`)
+        }
+        if (raw.keepZoom !== undefined) {
+          if (typeof raw.keepZoom !== 'boolean') return fail(`"keepZoom" must be true (the least move that brings what is framed into the window, at the zoom the person has) or false, not ${show(raw.keepZoom)}.`)
+          if (raw.keepZoom && !Array.isArray(action.fit) && action.layers === undefined) return fail('"keepZoom" needs what to bring into the window: a list of shapes in "fit", or "layers".')
+          if (raw.keepZoom && raw.zoom !== undefined) return fail('give either "keepZoom" (the zoom stays as it is) or "zoom", not both.')
+          if (raw.keepZoom) action.keepZoom = true
+        }
+        if (raw.saved !== undefined) {
+          const written = raw.saved
+          const view = typeof written === 'string' ? (content.views.find((one) => one.id === written) ?? content.views.find((one) => normal(one.name) === normal(written))) : undefined
+          if (!view) return fail(`"saved": ${show(written)} is not the name or the id of a saved view in ${where}. ${content.views.length > 0 ? `Saved views there: ${content.views.map((one) => `${show(one.name)} (${one.id})`).join(', ')}.` : 'It has no saved views: the operation saveView makes one.'}`)
+          if (Object.keys(action).length > 1) return fail('"saved" goes to a saved view as it was saved, in its own 2D or 3D view: give it alone, or with "zoom" or "pan".')
+          action.saved = view.id
+        }
+        if (raw.zoom !== undefined) {
+          const { least, most } = ZOOM_PERCENT
+          if (raw.zoom === 'in' || raw.zoom === 'out') action.zoom = raw.zoom
+          else if (typeof raw.zoom === 'number' && raw.zoom >= least && raw.zoom <= most) action.zoom = raw.zoom
+          else return fail(`"zoom" must be "in" or "out" (one step, as the person's key) or a percent from ${least} to ${most} (what the status bar shows), not ${show(raw.zoom)}.`)
+        }
+        if (raw.pan !== undefined) {
+          const pan = PAN_WAYS.find((way) => way === raw.pan)
+          if (!pan) return fail(`"pan" (one step sideways, as the person's arrow key) must be one of ${PAN_WAYS.map((way) => `"${way}"`).join(', ')}, not ${show(raw.pan)}.`)
+          action.pan = pan
+        }
+        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "preset", "fit", "layers", "saved", "zoom" and "pan".')
+        return { ...action, ...even() }
+      }
+      case 'openDiagram': {
+        known(['shape', 'evenPresenting'])
+        if (typeof raw.shape !== 'string' || raw.shape.trim() === '') return fail(`"shape" must be the id or the label of a shape that has a sub-diagram, not ${show(raw.shape)}.`)
+        // A sub-diagram may be named instead: any shape on the stage that opens it will do.
+        const opener = Object.values(content.nodes).find((n) => n.explodesTo !== undefined && (n.explodesTo === raw.shape || normal(doc.diagrams?.[n.explodesTo]?.name ?? '') === normal(raw.shape as string)))
+        const node = Object.hasOwn(content.nodes, raw.shape) || !opener ? shape(raw.shape, 'shape') : opener
+        if (!node.explodesTo || !doc.diagrams?.[node.explodesTo]) {
+          return fail(`${node.id} ${show(node.label)} has no sub-diagram to open. Give it one with the operation { "op": "createSubDiagram", "shape": "${node.id}" }.`)
+        }
+        current = node.explodesTo
+        return { type: 'openDiagram', shape: node.id, ...even() }
+      }
+      case 'closeDiagram':
+        known(['evenPresenting'])
+        if (current === null) return fail('no inner diagram is open: the main diagram is on the stage.')
+        current = parentOf(current)
+        return { type: 'closeDiagram', ...even() }
+      case 'factory': {
+        // `overlay` is the lens by the name it had before (12.3): what was written against the tools as built still reads.
+        known(['mode', 'view', 'scenario', 'part', 'whatIf', 'lens', 'overlay', 'present'])
+        const action: Extract<UiAction, { type: 'factory' }> = { type: 'factory' }
+        if (raw.mode !== undefined) {
+          if (raw.mode !== 'factory' && raw.mode !== 'basic') return fail(`"mode" must be "factory" (the AI factory interface) or "basic", not ${show(raw.mode)}.`)
+          action.mode = raw.mode
+        }
+        if (raw.view !== undefined) {
+          const view = FACTORY_VIEW_IDS.find((id) => id === raw.view) ?? (isAddedViewId(raw.view) ? raw.view : undefined)
+          if (!view) return fail(`"view" must be one of ${FACTORY_VIEW_IDS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.view)}.`)
+          action.view = view
+        }
+        if (raw.scenario !== undefined) {
+          if (typeof raw.scenario !== 'string' || raw.scenario.trim() === '') return fail(`"scenario" must be the id or the name of a scenario, not ${show(raw.scenario)}.`)
+          const all = everyScenario
+          const wanted = normal(raw.scenario)
+          // "builtin:one" was a built-in scenario for a while: its id is read as "builtin:day".
+          const id = scenarioIdFromOutside(raw.scenario)
+          const found =
+            all.find((s) => s.id === id) ??
+            all.find((s) => normal(s.name) === wanted) ??
+            // And its name, "One piece of work", where no scenario of the document is called so (as `scenarioNamed` of factory.ts reads it for a run).
+            (wanted === 'one piece of work' ? all.find((s) => s.id === scenarioIdFromOutside('builtin:one')) : undefined)
+          if (!found) {
+            const near = closest(raw.scenario, all.flatMap((s) => [s.name, s.id]))
+            return fail(
+              `"scenario" ${show(raw.scenario)} is not the id or the name of a scenario of this diagram.` +
+                (near.length > 0 ? ` Did you mean ${near.map((n) => show(n)).join(' or ')}?` : '') +
+                ` Scenarios: ${all.map((s) => `${show(s.name)} (${s.id})`).join(', ')}.`,
+            )
+          }
+          action.scenario = found.id
+          inHand = found
+        }
+        // The part and the what-if are of the scenario in hand: the one this action names, else the one the tab has.
+        const scenario = inHand
+        const ofScenario = scenario ? `the scenario ${show(scenario.name)} (${scenario.id})` : 'the scenario in hand'
+        if (raw.part !== undefined) {
+          if (raw.part !== 'lead' && raw.part !== 'load') return fail(`"part" must be "lead" (the scenario's first piece of work, alone) or "load" (everything the scenario sends), not ${show(raw.part)}.`)
+          // A drawing marked as not meant to run has no load worked out, at this door as at every other (src/factory/picture.ts).
+          const marked = partWhileMarked(doc, raw.part)
+          if (marked && 'refused' in marked) return fail(marked.refused)
+          if (raw.part === 'load' && scenario && !hasLoad(scenario)) {
+            // A tour tells the drawing and has no lead either (2.3): it sends nothing until it is given a stream.
+            const sends = isTour(scenario) ? 'it is a tour, which tells the drawing and sends no work, so there is no load to put on the stage' : 'it sends one piece of work, so only its lead can be on the stage'
+            return fail(
+              `"part": ${ofScenario} has no load: ${sends}. ` +
+                `Give it a load first, with the operation { "op": "setScenario", "scenario": "${scenario.id}", "load": "stream" } or with more than one piece of work in its "starts"; or leave "part" out.`,
+            )
+          }
+          action.part = raw.part
+        }
+        if (raw.whatIf !== undefined) {
+          const whatIfs = scenario?.whatIfs ?? []
+          const listed = whatIfs.length > 0 ? ` What-ifs there: ${whatIfs.map((w) => `${show(w.name)} (${w.id})`).join(', ')}; null for none.` : ''
+          if (raw.whatIf === null) action.whatIf = null
+          else if (typeof raw.whatIf !== 'string' || raw.whatIf.trim() === '') return fail(`"whatIf" must be the name or the id of a what-if of ${ofScenario}, or null for none, not ${show(raw.whatIf)}.${listed}`)
+          else {
+            const written = raw.whatIf
+            const wanted = normal(written)
+            const byId = whatIfs.filter((w) => w.id === written)
+            const byName = byId.length > 0 ? byId : whatIfs.filter((w) => normal(w.name) === wanted)
+            // A name the app gave a what-if before still finds it: a script that learned that name is served as before.
+            const found = byName.length > 0 ? byName : whatIfs.filter((w) => normal(w.name) === normal(nameNow(written)))
+            if (found.length === 1) action.whatIf = found[0].id
+            else if (found.length > 1) return fail(`"whatIf" ${show(written)} is ambiguous: ${found.length} what-ifs of ${ofScenario} have that name (${found.map((w) => w.id).join(', ')}). Use the id.`)
+            // "none" is how a run is asked for without one (12.3): read here as null, unless a what-if is called that.
+            else if (wanted === 'none') action.whatIf = null
+            else {
+              const near = closest(written, whatIfs.flatMap((w) => [w.name, w.id]))
+              return fail(
+                `"whatIf" ${show(written)} is not the name or the id of a what-if of ${ofScenario}.` +
+                  (near.length > 0 ? ` Did you mean ${near.map((n) => show(n)).join(' or ')}?` : '') +
+                  (listed ||
+                    ` It has no what-ifs: add one with the operation { "op": "setScenario", "scenario": "${scenario?.id ?? '…'}", "addWhatIf": { "name": "…", "changes": […] } }, or send null for none.`),
+              )
+            }
+          }
+        }
+        if (raw.lens !== undefined && raw.overlay !== undefined && raw.lens !== raw.overlay) return fail('"overlay" is the older name of "lens": give "lens" alone.')
+        const written = raw.lens !== undefined ? 'lens' : 'overlay'
+        if (raw[written] !== undefined) {
+          const lens = FACTORY_LENS_IDS.find((id) => id === raw[written])
+          if (!lens) return fail(`"${written}" (what the shapes show and what is lit) must be one of ${FACTORY_LENS_IDS.map((id) => `"${id}"`).join(', ')}, not ${show(raw[written])}.`)
+          action.lens = lens
+        }
+        if (raw.present !== undefined) {
+          if (typeof raw.present !== 'boolean') return fail(`"present" must be true (the stage alone, for an audience) or false (the interface back), not ${show(raw.present)}.`)
+          action.present = raw.present
+        }
+        if (Object.keys(action).length === 1) return fail('give at least one of "mode", "view", "scenario", "part", "whatIf", "lens" and "present".')
+        return action
+      }
+      case 'playback': {
+        known(['do', 'beat', 'time', 'follow', 'pick'])
+        const verb = PLAYBACK_VERBS.find((id) => id === raw.do)
+        if (!verb) return fail(`"do" must be one of ${PLAYBACK_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+        const action: Extract<UiAction, { type: 'playback' }> = { type: 'playback', do: verb }
+        if (raw.beat !== undefined) {
+          if (typeof raw.beat !== 'number' || !Number.isInteger(raw.beat) || raw.beat < 0 || raw.beat > 1_000_000) return fail(`"beat" must be the number of a step, 0 for the first, not ${show(raw.beat)}.`)
+          action.beat = raw.beat
+        }
+        if (raw.time !== undefined) {
+          if (typeof raw.time !== 'number' || !Number.isFinite(raw.time) || raw.time < 0) return fail(`"time" must be a moment of the run in seconds from its start, not ${show(raw.time)}.`)
+          action.time = raw.time
+        }
+        if (action.beat !== undefined && action.time !== undefined) return fail('give either "beat" (a step) or "time" (a moment), not both.')
+        if (verb === 'seek' && action.beat === undefined && action.time === undefined) return fail('"seek" needs where to go: "beat" (the number of a step, 0 for the first) or "time" (seconds into the run).')
+        if (raw.follow !== undefined) {
+          // `'first'` is the lead by the name it had before (12.3).
+          const follow = readFollow(raw.follow)
+          if (follow === undefined) {
+            return fail(
+              `"follow" must be ${FOLLOW_ORDERS.map((id) => `"${id}"`).join(', ')} or the number of a piece of work (1 for the first that entered, as in "Pull request 27"), not ${show(raw.follow)}.`,
+            )
+          }
+          action.follow = follow
+        }
+        if (raw.pick !== undefined) {
+          if (typeof raw.pick !== 'string' || raw.pick.trim() === '') return fail(`"pick" must be what is written on a shape, or its id, not ${show(raw.pick)}.`)
+          const reference = raw.pick
+          const here = shapesNamed(content.nodes, reference)
+          if (here.length === 1) action.pick = here[0].id
+          else if (here.length > 1) return fail(`"pick" ${show(reference)} is ambiguous: ${here.length} shapes in ${where} have that label (${here.map((n) => n.id).join(', ')}). Use the id.`)
+          else {
+            // Not on the stage: the tab goes to the one diagram of the document that has it, when a shape leads there.
+            const elsewhere = everyDiagram.filter((other) => other.nodes !== content.nodes).flatMap((other) => shapesNamed(other.nodes, reference).map((node) => ({ other, node })))
+            const places = elsewhere.map(({ other, node }) => `${node.id} in ${other.where}`).join(', ')
+            // With nothing of that name anywhere, the usual sentence, and what is on the stage when nothing is close.
+            if (elsewhere.length === 0) action.pick = shape(reference, 'pick', true).id
+            else if (elsewhere.length > 1) return fail(`"pick" ${show(reference)} is not on the stage (${where}), and ${elsewhere.length} shapes of other diagrams have that label: ${places}. Use the id of the one you mean.`)
+            else {
+              const [{ other, node }] = elsewhere
+              if (wayToDiagram(doc, other.id) === null) return fail(`"pick" ${show(reference)} is ${places}, and no shape opens that sub-diagram, so it cannot be brought into view.`)
+              // The tab finds the shape by its id, on its stage first: an id that names another shape there would be picked instead.
+              if (Object.hasOwn(content.nodes, node.id)) return fail(`"pick" ${show(reference)} is ${places}, but ${where} has another shape with the id ${node.id}. Open its diagram first (openDiagram), then pick it.`)
+              action.pick = node.id
+              current = other.id
+            }
+          }
+        }
+        return action
+      }
+      default: {
+        known(['message', 'tone'])
+        if (typeof raw.message !== 'string' || raw.message.trim() === '') return fail(`"message" must be a short text, not ${show(raw.message)}.`)
+        if (raw.tone !== undefined && raw.tone !== 'info' && raw.tone !== 'success' && raw.tone !== 'error') return fail(`"tone" must be "info", "success" or "error", not ${show(raw.tone)}.`)
+        const message = raw.message.replace(/\s+/g, ' ').trim().slice(0, MAX_TOAST)
+        return raw.tone === undefined ? { type: 'toast', message } : { type: 'toast', message, tone: raw.tone }
+      }
+    }
+  })
+}
+
+/** The view state a tab sent, cleaned: anything that is not as expected becomes its empty value. Never throws. */
+export function readViewState(input: unknown): ViewState {
+  const raw = isRecord(input) ? input : {}
+  const list = (value: unknown): ID[] => (Array.isArray(value) ? value.filter((v): v is ID => typeof v === 'string').slice(0, MAX_IDS) : [])
+  const text = (value: unknown): ID | null => (typeof value === 'string' && value !== '' ? value.slice(0, 120) : null)
+  // Words a tab says of what is on its stage: one line, cut to a length, null when there are none.
+  const line = (value: unknown, most: number): string | null => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, most) || null : null)
+  const selection = isRecord(raw.selection) ? raw.selection : {}
+  const run = isRecord(raw.run) ? raw.run : {}
+  const steps = typeof raw.steps === 'number' && Number.isInteger(raw.steps) && raw.steps >= 0 ? raw.steps : undefined
+  const bottleneck = line(raw.bottleneck, 600)
+  const waiting = line(raw.waiting, 400)
+  const zoom = typeof raw.zoom === 'number' && Number.isFinite(raw.zoom) && raw.zoom > 0 ? Math.round(raw.zoom) : undefined
+  const viewpoint = VIEWPOINTS_SAID.find((id) => id === raw.viewpoint)
+  const camera = readCamera(raw.camera)
+  const within = isRecord(raw.inWindow) ? raw.inWindow : undefined
+  const count = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined)
+  const [shapes, of] = [count(within?.shapes), count(within?.of)]
+  const hand = HAND_SAID.find((id) => id === raw.hand)
+  // Said only by a tab that says them: an older tab's report reads as it did.
+  const reach: Partial<ViewState> = {
+    ...(zoom === undefined ? {} : { zoom }),
+    ...(viewpoint === undefined ? {} : { viewpoint }),
+    ...(camera === undefined ? {} : { camera }),
+    ...(Array.isArray(raw.hiddenHere) ? { hiddenHere: list(raw.hiddenHere) } : {}),
+    ...(shapes === undefined || of === undefined ? {} : { inWindow: { shapes, of, ...(Array.isArray(within?.ids) ? { ids: list(within.ids).slice(0, NAMED_IN_WINDOW) } : {}) } }),
+    ...(hand === undefined ? {} : { hand }),
+    ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
+  }
+  return {
+    ...reach,
+    selection: { shapes: list(selection.shapes), connectors: list(selection.connectors) },
+    shown: Array.isArray(raw.shown) ? list(raw.shown) : null,
+    focusLayers: list(raw.focusLayers),
+    activeLayer: text(raw.activeLayer),
+    openDiagram: text(raw.openDiagram),
+    viewMode: raw.viewMode === '3d' ? '3d' : '2d',
+    // A tab that knows nothing of the AI factory interface (an older build) is in what is now called Basic.
+    appMode: raw.appMode === 'factory' ? 'factory' : 'basic',
+    factoryView: FACTORY_VIEW_IDS.find((id) => id === raw.factoryView) ?? (isAddedViewId(raw.factoryView) ? raw.factoryView : 'build'),
+    scenario: text(raw.scenario),
+    playing: raw.playing === true,
+    time: typeof raw.time === 'number' && Number.isFinite(raw.time) && raw.time >= 0 ? raw.time : 0,
+    beat: typeof raw.beat === 'number' && Number.isInteger(raw.beat) && raw.beat >= -1 ? raw.beat : -1,
+    // Said only by a tab that says it: an older tab's report reads as it did.
+    ...(steps === undefined ? {} : { steps }),
+    run: {
+      status: run.status === 'working' || run.status === 'ready' || run.status === 'old' ? run.status : 'none',
+      headline: typeof run.headline === 'string' ? run.headline.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
+    },
+    // A tab of a build before these says none of them: the load, no what-if, no lens, nothing followed or picked.
+    part: raw.part === 'lead' ? 'lead' : 'load',
+    whatIf: line(raw.whatIf, 120),
+    lens: FACTORY_LENS_IDS.find((id) => id === raw.lens) ?? 'none',
+    presenting: raw.presenting === true,
+    following: line(raw.following, 120),
+    picked: line(raw.picked, 400),
+    toFix: typeof raw.toFix === 'number' && Number.isInteger(raw.toFix) && raw.toFix >= 0 ? raw.toFix : 0,
+    // Said only by a tab that has something to say of them: the bottleneck of the load on its stage, and what work waits for at its playhead.
+    ...(bottleneck === null ? {} : { bottleneck }),
+    ...(waiting === null ? {} : { waiting }),
+  }
+}
+
+/** A camera a tab sent, cleaned; undefined for anything that is not one. */
+function readCamera(input: unknown): ViewCamera | undefined {
+  if (!isRecord(input)) return undefined
+  const point = (value: unknown): [number, number, number] | undefined =>
+    Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n)) ? [value[0], value[1], value[2]] : undefined
+  const [position, target] = [point(input.position), point(input.target)]
+  if (!position || !target || typeof input.zoom !== 'number' || !Number.isFinite(input.zoom)) return undefined
+  return { position, target, projection: input.projection === 'orthographic' ? 'orthographic' : 'perspective', zoom: input.zoom }
+}
+
+/** The view and where it is looked from, as a person would say it: "the 3D view, from iso", "the 2D view (flat, from above)". */
+function lookSaid(view: ViewState): string {
+  if (view.viewMode !== '3d') return 'the 2D view (flat, from above)'
+  return `the 3D view${view.viewpoint === undefined ? '' : view.viewpoint === 'free' ? ', turned by hand' : `, from ${view.viewpoint}`}`
+}
+
+/**
+ * What is known of a page that says `seen: false`: its window is hidden or the keyboard is elsewhere. Whether the
+ * person can see it is not known: someone who types to their own agent in a terminal has the browser in sight.
+ */
+const NOT_AT_PAGE = 'does not have the keyboard: the person may be at another window'
+
+/** "12 of 30 shapes", of what a page says is in its window. */
+function inWindowSaid(inWindow: NonNullable<ViewState['inWindow']>): string {
+  return `${inWindow.shapes} of ${inWindow.of} ${inWindow.of === 1 ? 'shape' : 'shapes'}`
+}
+
+/**
+ * What the person now sees, in the one sentence that ends the answer of a view command by every door: the view,
+ * the zoom, how much is in the window, and the layers an agent set aside, by their names where the document is given.
+ */
+export function personNowSees(view: ViewState, document?: ArchDocument): string {
+  const doc = document ? flattenToRoot(document) : undefined
+  const layers = (view.openDiagram ? doc?.diagrams?.[view.openDiagram] : doc)?.layers ?? []
+  const layerName = (id: ID): string => layers.find((layer) => layer.id === id)?.name ?? id
+  const parts = [lookSaid(view)]
+  if (view.zoom !== undefined) parts.push(`at ${view.zoom} %`)
+  if (view.inWindow) parts.push(`${inWindowSaid(view.inWindow)} in the window`)
+  const hidden = view.hiddenHere && view.hiddenHere.length > 0 ? ` Hidden here, not saved: ${named(view.hiddenHere.map(layerName))}.` : ''
+  return `The person now sees: ${parts.join(', ')}.${hidden}${view.seen === false ? ` That page ${NOT_AT_PAGE}.` : ''}`
+}
+
+/** What `POST …/ui` adds to its answer for a request that asked for a report (`"report": true`) and that a page answered. */
+export interface ViewReport {
+  /** What became of each action on the page (`DID`, or a sentence); null when no page said so in time. */
+  did?: string[] | null
+  view?: ViewState
+  /** The view in lines, as `GET …/ui` gives it. */
+  text?: string
+  /** "The person now sees: …" (`personNowSees`). */
+  sees?: string
+  /** Said in the place of a page's word when none came in time. */
+  note?: string
+}
+
+/** What a page says of layers an agent set aside on it: what went, by whom, and the way back. In a message when they go, and in the status bar while they are away. */
+export function asideSaid(names: readonly string[]): string {
+  return `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} hidden here by an agent. Show everything brings ${names.length === 1 ? 'it' : 'them'} back.`
+}
+
+/**
+ * The sentence of a list of which nothing was done: dropped whole because the person's hand stayed busy, or
+ * held back whole because the person presents; null for any other.
+ */
+export function droppedSaid(report: ViewReport): string | null {
+  const did = report.did ?? []
+  if (did.length > 0 && did.every((one) => one === HELD_PRESENTING)) return HELD_FOR_TALK_SAID
+  const busy = did.find((one) => one.startsWith(DID.busy))
+  return busy === undefined ? null : busy.slice(DID.busy.length).replace(/^\.\s*/, '')
+}
+
+/**
+ * How the answer of a view command ends, by the MCP server and the command line alike: that it waited for the
+ * person's hand, or what became of the actions where that is more than "done"; then what the person now sees.
+ * Empty for an answer with no report in it.
+ */
+export function toldBack(report: ViewReport): string {
+  const did = report.did ?? []
+  const lines: string[] = []
+  if (did.length > 0 && did.every((one) => one === DID.waited)) lines.push("Waited for the person's hand, then done.")
+  else if (did.some((one) => one !== DID.done)) lines.push(`What became of it: ${did.join('; ').replace(/\.$/, '')}.`)
+  if (report.sees) lines.push(report.sees)
+  if (report.note) lines.push(report.note)
+  return lines.join('\n')
+}
+
+/** The lines of what a page says of its camera, its window, the layers set aside and the person's hand; none from a tab that says none of it. */
+function reachLines(view: ViewState, shapeName: (id: ID) => string, layerName: (id: ID) => string): string[] {
+  const lines: string[] = []
+  if (view.zoom !== undefined) lines.push(`Zoom ${view.zoom} %${view.viewpoint === undefined ? '' : view.viewpoint === 'free' ? ', turned by hand' : `, from ${view.viewpoint}`}.`)
+  if (view.inWindow) lines.push(`In the window: ${inWindowSaid(view.inWindow)}${view.inWindow.ids && view.inWindow.ids.length > 0 ? `: ${named(view.inWindow.ids.map(shapeName))}` : ''}.`)
+  if (view.hiddenHere && view.hiddenHere.length > 0) lines.push(`Hidden here, not saved: ${named(view.hiddenHere.map(layerName))}. { "type": "showAll" } brings them back.`)
+  if (view.hand !== undefined && view.hand !== 'free') lines.push(`The person is ${view.hand}: a view command waits for their hand.`)
+  if (view.seen === false) lines.push(`This page ${NOT_AT_PAGE}.`)
+  return lines
+}
+
+function named(items: string[], limit = 12): string {
+  return items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
+}
+
+/**
+ * The views whose playhead moves in steps; in Simulate, Observe and Bottleneck it moves in time. The view says which when it
+ * opens (`motionOf` in src/factory/runStore.ts): this file runs on the server and keeps the rule itself, and
+ * `src/remote/uiActions.run.test.ts` fails when the two part.
+ */
+const STEP_VIEWS: readonly UiFactoryView[] = ['build', 'story']
+
+/**
+ * Where the playhead is, after "at", as the open view's read-out says it (`playheadWords` in
+ * src/ui/factory/readout.ts, which the playback bar and the status bar print). A view that moves in time says
+ * the clock and never a step: "Mon 09:00, at the start" under half a second in, "Mon 09:42, 42 min in" after
+ * it, in whole minutes within the first hour, as the clock counts. A view that moves in steps says the step of
+ * how many there are, with the moment that step stands at ("Tue 09:00, 1 day in, step 4 of 12": a step that was
+ * asked for past the last one is the last, and this says so), and before the first step "the start, 12 steps".
+ *
+ * The read-out rounds ("5 days in" is Sat 08:45 and Sat 09:00 alike), and this text is all `get_view` answers:
+ * so from a minute on the moment's whole seconds follow in brackets, grouped as a run's text gives a moment
+ * ("Sat 08:45, 5 days in (431,100 s)"). They are what `run_scenario` takes as "at" and `show_scenario` as
+ * "time" (ai-factory-toc.md, T8.1 and T8.4: the agent reads the playhead here and asks what waits then). Under a
+ * minute the read-out says the seconds itself. Never past the playhead: a moment after the end of a run is refused.
+ */
+function playheadSaid(view: ViewState, scenario: Scenario | undefined): string {
+  const time = Math.max(0, view.time)
+  const clock = scenario ? `${formatClock(scenario.clock, time)}, ` : ''
+  const seconds = time >= 60 ? ` (${formatCount(Math.floor(time))} s)` : ''
+  if (!STEP_VIEWS.some((id) => id === view.factoryView)) {
+    if (time < 0.5) return `${clock}at the start`
+    return `${clock}${formatSpan(time >= 60 && time < 3600 ? Math.floor(time / 60) * 60 : time)} in${seconds}`
+  }
+  if (view.beat < 0) return `the start${view.steps === undefined ? '' : view.steps === 0 ? ', no steps' : `, ${view.steps} ${view.steps === 1 ? 'step' : 'steps'}`}`
+  return `${clock}${formatSpan(view.time)} in${seconds}, step ${view.beat + 1}${view.steps !== undefined && view.steps > view.beat ? ` of ${view.steps}` : ''}`
+}
+
+/** How the summary's line of the interface ends while the tab presents, in either interface. */
+const PRESENTING_SAID = ', presenting (the interface is hidden: only the stage shows)'
+
+/**
+ * What a person is looking at, in a few plain lines for a language model: the view, the diagram on the stage,
+ * what is selected, what is shown and which layers are in focus, with labels next to the ids; and in the AI
+ * factory interface the view that is open, the scenario in hand and the part of it on the stage, the what-if,
+ * the lens, the run and where the playhead is, the piece of work that is followed, what is picked, the
+ * bottleneck of the load and what work waits for at the playhead (ai-factory-toc.md, T8.2), and how much there
+ * is to fix, each in the words the screen says it in (12.3).
+ */
+export function describeView(view: ViewState | null, document?: ArchDocument): string {
+  if (!view) return 'No tab has this diagram open, so there is no view to report.'
+  const doc = document ? flattenToRoot(document) : undefined
+  const sub = view.openDiagram ? doc?.diagrams?.[view.openDiagram] : undefined
+  const content: DiagramContent | undefined = view.openDiagram ? sub : doc
+  const shapeName = (id: ID): string => (content?.nodes[id] ? `${id} ${JSON.stringify(content.nodes[id].label)}` : id)
+  const layerName = (id: ID): string => {
+    const layer = content?.layers.find((l) => l.id === id)
+    return layer ? `${JSON.stringify(layer.name)} (${id})` : id
+  }
+  const lines = [`View: ${view.viewMode === '3d' ? '3D' : '2D (flat, from above)'}`]
+  lines.push(view.openDiagram ? `On the stage: sub-diagram ${view.openDiagram}${sub ? ` ${JSON.stringify(sub.name)}` : ''} (ids below are of that diagram; operations on it take "diagram": "${view.openDiagram}")` : 'On the stage: the main diagram')
+  const { shapes, connectors } = view.selection
+  if (shapes.length + connectors.length === 0) lines.push('Selected: nothing')
+  else {
+    const parts: string[] = []
+    if (shapes.length > 0) parts.push(`${shapes.length === 1 ? 'shape' : `${shapes.length} shapes:`} ${named(shapes.map(shapeName))}`)
+    if (connectors.length > 0) parts.push(`${connectors.length === 1 ? 'connector' : `${connectors.length} connectors:`} ${named(connectors)}`)
+    lines.push(`Selected: ${parts.join('; ')}`)
+  }
+  lines.push(view.shown === null ? 'Shown: everything' : `Shown: only ${view.shown.length} ${view.shown.length === 1 ? 'shape' : 'shapes'}: ${named(view.shown.map(shapeName))}`)
+  if (view.focusLayers.length > 0) lines.push(`Layers in focus: ${named(view.focusLayers.map(layerName))}`)
+  if (view.activeLayer) lines.push(`Active layer (new shapes go here): ${layerName(view.activeLayer)}`)
+  lines.push(...reachLines(view, shapeName, layerName))
+  if (view.appMode === 'factory') {
+    const names: Record<UiFactoryView, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
+    const inView = isAddedViewId(view.factoryView) ? `the view ${addedViewSaid(view.factoryView)}, which was added to the app` : `the ${names[view.factoryView]} view`
+    lines.push(`Interface: AI factory, ${inView}${view.presenting ? PRESENTING_SAID : ''}`)
+    const all = doc ? scenariosOf(doc) : []
+    // Before a person chooses one, the scenario in hand is the document's first: the picker shows its name, and so does this.
+    const scenario = view.scenario ? all.find((s) => s.id === view.scenario) : all[0]
+    if (scenario) lines.push(`Scenario in hand: ${JSON.stringify(scenario.name)} (${scenario.id})`)
+    else if (view.scenario) lines.push(`Scenario in hand: ${view.scenario}`)
+    // A tour tells the drawing: it has no lead, and nothing travels unless it is given a stream (2.3).
+    const part =
+      scenario && view.part === 'lead' && isTour(scenario)
+        ? `a tour of the drawing (${JSON.stringify(scenario.name)} has no lead: nothing travels)`
+        : `the ${view.part}${scenario ? ` of ${JSON.stringify(scenario.name)}` : ''}`
+    lines.push(`Part on the stage: ${part}, ${view.whatIf ? `with the what-if ${JSON.stringify(view.whatIf)}` : 'with no what-if'}`)
+    // As the legend and the palette say it after "Lens:" ("memory and context"), with the id an action takes.
+    const lens = LENSES.find((one) => one.id === view.lens)?.name ?? view.lens
+    lines.push(`Lens: ${lens.charAt(0).toLowerCase()}${lens.slice(1)} ("${view.lens}")`)
+    if (view.run.status === 'none') lines.push('Run: none on the stage yet')
+    else {
+      const state = { working: 'being worked out', ready: 'on the stage', old: 'out of date (the factory or the scenario changed since)' }[view.run.status]
+      lines.push(`Run: ${state}${view.run.headline ? `: ${view.run.headline}` : ''}`)
+      lines.push(`Playback: ${view.playing ? 'playing' : 'paused'} at ${playheadSaid(view, scenario)}`)
+    }
+    if (view.following) lines.push(`Following: ${JSON.stringify(view.following)}`)
+    // What is picked is a row in Observe, and in Build the finding that is open.
+    if (view.picked) lines.push(`${view.factoryView === 'build' ? 'Open finding' : 'Picked row'}: ${view.picked}`)
+    // What limits how much the load on the stage gets done, in the sentence of the Bottleneck view's card (in that
+    // view it is what the person has in hand), and what work waits for at the playhead, as the legend says it.
+    if (view.bottleneck) lines.push(`${view.factoryView === 'bottleneck' ? 'The bottleneck on their card' : 'The bottleneck'}: ${view.bottleneck}`)
+    if (view.waiting) lines.push(`Waiting at the playhead: ${view.waiting}`)
+    lines.push(view.toFix > 0 ? `To fix: ${view.toFix} (what will not run and what is worth fixing; ideas are not counted)` : 'To fix: nothing')
+  } else if (view.presenting) {
+    // Basic says nothing of its interface at rest; while it presents (the drawing's saved views, one after another) it says so.
+    lines.push(`Interface: Basic${PRESENTING_SAID}`)
+  }
+  return lines.join('\n')
+}

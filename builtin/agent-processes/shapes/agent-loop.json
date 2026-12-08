@@ -1,0 +1,11 @@
+{
+  "name": "Agent loop",
+  "hint": "Think, act, look at the result, repeat until the job is done",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#7fe0b0" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.6 },
+  "words": "react cycle",
+  "order": 120
+}

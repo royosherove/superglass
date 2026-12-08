@@ -1,0 +1,530 @@
+import { defaultShapeTheme, isShapeTheme, shapeThemes } from '../art/registry'
+import { AWS_TODAY } from '../model/aws'
+import { AWS_RESOURCE_ROWS } from '../model/awsResources'
+import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
+import { cfnTypesByName, namesCfnType, soughtCfnTypes } from '../model/cfnFind'
+import { AWS_CATEGORIES, AWS_CONCEPTS, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE } from '../model/defaults'
+import { MARK_FORMS } from '../model/choices'
+import type { ConceptSpec } from '../model/defaults'
+import type { ShapeKind, Size3 } from '../model/types'
+import { awsResourcesNamed } from './awsResourceIcons'
+import { show } from './fields'
+import { ARROW_HEADS, DASHES, NODE_ROLES, NODE_ROUTINGS, OP_NAMES, ROUTINGS, SHAPE_KINDS, SIDES, VIEW_LOOKS } from './ops'
+import { askedOfAws, isTooLongToSearch, LONGEST_SEARCH, wholeText, wordsOf } from './searchWords'
+
+export { isTooLongToSearch, LONGEST_SEARCH }
+
+/**
+ * What can be drawn, as plain data: the shape kinds, the concept catalogue (ready-made shapes for software
+ * factories and architecture), the named colours and the values the enumerated fields of an op accept.
+ * For listing in a CLI, an MCP tool or a prompt.
+ */
+
+export interface KindInfo {
+  kind: ShapeKind
+  name: string
+  hint: string
+  /** Default size: width (x), depth (z, the "height" in a 2D diagram), height (how tall it stands). */
+  size: Size3
+  defaultLabel: string
+}
+
+export interface ConceptInfo {
+  id: string
+  name: string
+  group: string
+  kind: ShapeKind
+  label: string
+  hint: string
+  /** The size a new shape of this concept has in the catalogue's shape theme: what placing by hand needs. */
+  size: Size3
+  /** True when that theme draws the concept as a picture (an artwork shape, its name underneath) rather than as its basic shape. */
+  picture: boolean
+  /** Its fill colour, `#rrggbb`. */
+  fill: string
+}
+
+/**
+ * A concept that is a service of AWS, or a part of one. Every shape theme that has pictures draws it with AWS's
+ * own icon, at one size (100 by 100); `classic` draws its basic shape. Its `name` is AWS's whole name ("AWS
+ * Simple Storage Service"), its `label` what a new shape is labelled ("AWS S3").
+ */
+export interface AwsConceptInfo extends ConceptInfo {
+  /** Where AWS shelves it: one of the catalogue's `aws.categories`. */
+  category: string
+  /** What people say and type for it: "S3", "Lambda". A search finds it by this; an operation takes its id or its name. */
+  short: string
+}
+
+export interface NamedColor {
+  id: string
+  name: string
+  color: string
+}
+
+export interface ThemeInfo {
+  id: string
+  name: string
+  description: string
+}
+
+export interface Catalogue {
+  /** The shape theme the concepts' sizes and fills are given for: the one asked for, else the one new diagrams start with. */
+  theme: string
+  /** Every shape theme a document can be drawn in (`setSettings { shapeTheme }`); `classic` is the plain basic shapes. */
+  themes: ThemeInfo[]
+  kinds: KindInfo[]
+  /** In catalogue order: the software-factory groups first, then Flow and Architecture. */
+  concepts: ConceptInfo[]
+  groups: string[]
+  /**
+   * AWS's services and their parts: a list of its own beside `concepts`, which is what it was. The categories in
+   * AWS's order, Artificial Intelligence first, and every concept in the order the AWS part of the library lists
+   * it. AWS Bedrock, AWS CodePipeline and the SageMaker endpoint are concepts of the catalogue too and stand in
+   * both lists, under the ids they always had.
+   */
+  aws: { categories: string[]; concepts: AwsConceptInfo[] }
+  /** Names accepted wherever an op takes a fill colour. */
+  colors: NamedColor[]
+  /** Names accepted for connector, outline and text colours. */
+  lineColors: NamedColor[]
+  /** Names accepted for the `background` setting. */
+  backgrounds: NamedColor[]
+  values: {
+    sides: readonly string[]
+    routings: readonly string[]
+    dashes: readonly string[]
+    arrowHeads: readonly string[]
+    roles: readonly string[]
+    nodeRoutings: readonly string[]
+    looks: readonly string[]
+    /** The forms a mark may give the tile of what leaves a shape (`mark.form`). */
+    markForms: readonly string[]
+  }
+  ops: readonly string[]
+}
+
+export function listKinds(): KindInfo[] {
+  return SHAPE_KINDS.map((kind) => {
+    const spec = KINDS[kind]
+    return { kind, name: spec.name, hint: spec.hint, size: { ...spec.size }, defaultLabel: spec.label }
+  })
+}
+
+/** The shape theme a catalogue is for: the one named when it exists, else the one new diagrams start with. */
+function themeOf(theme: string | undefined): string {
+  return theme !== undefined && isShapeTheme(theme) ? theme : defaultShapeTheme()
+}
+
+/** The concepts as a shape theme draws them (default: the theme new diagrams start with). */
+export function listConcepts(theme?: string): ConceptInfo[] {
+  const themeId = themeOf(theme)
+  return CONCEPTS.map(({ id, name, group, kind, label, hint }) => {
+    // Made the way addShape makes it, so the size is the one a new shape really has.
+    const made = createNode({ concept: id, theme: themeId, layerId: 'catalogue' })
+    return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
+  })
+}
+
+let awsOrder: ConceptSpec[] | undefined
+
+/**
+ * Every concept of the AWS part in the order the library lists it: the table's rows, with the concepts of the
+ * catalogue that are AWS's (AWS Bedrock, AWS CodePipeline, the SageMaker endpoint) at their places.
+ */
+function awsListed(): readonly ConceptSpec[] {
+  if (awsOrder) return awsOrder
+  const out = [...AWS_CONCEPTS]
+  for (const [id, , , category, before] of AWS_TODAY) {
+    const concept = conceptById(id)
+    if (!concept) continue
+    let at = before === '' ? -1 : out.findIndex((other) => other.id === before)
+    // Else the end of its category.
+    if (at < 0) at = out.findLastIndex((other) => other.aws?.category === category) + 1 || out.length
+    out.splice(at, 0, concept)
+  }
+  awsOrder = out
+  return out
+}
+
+/** AWS's concepts as each shape theme draws them: made once for a theme, and kept. */
+/** A concept of AWS's as the catalogue answers it, sized and coloured as a shape theme draws a new shape of it. */
+function awsInfo(spec: ConceptSpec, themeId: string): AwsConceptInfo {
+  const { id, name, group, kind, label, hint } = spec
+  const made = createNode({ concept: id, theme: themeId, layerId: 'catalogue' })
+  const category = spec.aws?.category ?? AWS_CATEGORIES[0].name
+  return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill, category, short: spec.aws?.short ?? name }
+}
+
+const awsMade = new Map<string, AwsConceptInfo[]>()
+
+/**
+ * AWS's services and their parts as a shape theme draws them (default: the theme new diagrams start with), in the
+ * order the AWS part of the library lists them. A theme that has pictures draws each with AWS's own icon: `picture`
+ * is true, the size is 100 by 100 and the fill is AWS's colour of the category; `classic` gives the basic shape.
+ * The shapes are made once for a theme and the answer is kept, so a search does not make them again.
+ */
+export function listAwsConcepts(theme?: string): AwsConceptInfo[] {
+  const themeId = themeOf(theme)
+  let kept = awsMade.get(themeId)
+  if (!kept) {
+    kept = awsListed().map((spec) => awsInfo(spec, themeId))
+    awsMade.set(themeId, kept)
+  }
+  // Copies: what is kept is nobody's to change.
+  return kept.map((concept) => ({ ...concept, size: { ...concept.size } }))
+}
+
+/** True for a concept of AWS's set: it says where AWS shelves it. */
+export function isAwsConcept(concept: ConceptInfo): concept is AwsConceptInfo {
+  return typeof (concept as Partial<AwsConceptInfo>).category === 'string'
+}
+
+/**
+ * How many resource types of AWS CloudFormation one answer lists, and how many of AWS's resource icons: whoever
+ * asked reads every row, and one service has some 150 types and some 50 icons.
+ */
+export const TYPES_IN_AN_ANSWER = 40
+
+/** What a longer search is told, by whichever door it came in. It says nothing of the search back. */
+export const SEARCH_TOO_LONG = `A search has ${LONGEST_SEARCH} letters at the most: write a few words ("vector store"), or a resource type's name ("AWS::S3").`
+
+/** The resource types of AWS CloudFormation that a search named. */
+export interface CfnTypesFound {
+  /** The first forty, as AWS lists them: each a concept by AWS's own name of it. */
+  types: AwsConceptInfo[]
+  /** How many more the search named. */
+  more: number
+}
+
+/** How many resource types of AWS CloudFormation are concepts, each by AWS's own name of it. */
+export function cfnTypeCount(): number {
+  return cfnTypes().length
+}
+
+/**
+ * The resource types of AWS CloudFormation that a search names, sized as `theme` draws them. Only a search
+ * written as AWS writes a type's name finds any: the types of one service where it is that service ("AWS::S3"),
+ * else every type whose name holds what was written ("AWS::S3::Buck", "::Bucket"). A search by words finds
+ * none: the services answer it, as they did. Nor does a search too long to be a name, which is not read at all:
+ * whoever searches may send megabytes.
+ */
+export function findCfnTypes(query: string, theme?: string): CfnTypesFound {
+  if (isTooLongToSearch(query)) return { types: [], more: 0 }
+  const written = withoutClosingColons(query.trim().toLowerCase())
+  if (!namesCfnType(written)) return { types: [], more: 0 }
+  const ofService = soughtCfnTypes().filter(({ name }) => name.startsWith(`${written}${BETWEEN_TYPE_WORDS}`))
+  const found = ofService.length > 0 ? ofService : cfnTypesByName(soughtCfnTypes(), written)
+  const themeId = themeOf(theme)
+  const types = found.slice(0, TYPES_IN_AN_ANSWER).flatMap(({ type }) => {
+    const spec = conceptById(type)
+    return spec ? [awsInfo(spec, themeId)] : []
+  })
+  return { types, more: Math.max(0, found.length - TYPES_IN_AN_ANSWER) }
+}
+
+/**
+ * A text without the colons at its end. Counted off one by one: a pattern for them begins again at every colon
+ * of a run that does not reach the end, which costs the square of the run's length.
+ */
+function withoutClosingColons(text: string): string {
+  let end = text.length
+  while (end > 0 && text[end - 1] === ':') end -= 1
+  return text.slice(0, end)
+}
+
+/** The one line of an answer that lists forty resource types, for those it does not list. */
+export function moreCfnTypes(more: number): string {
+  return `${more.toLocaleString('en-US')} more resource ${more === 1 ? 'type matches' : 'types match'}. Write more of a type's name to see them.`
+}
+
+/** AWS's resource icons that a search named: the signs that AWS draws for the parts of its services (a bucket, a role, a table). */
+export interface AwsResourcesFound {
+  /** The first forty, the nearest first: each a concept, by the id that the app gives AWS's file of it. */
+  resources: AwsConceptInfo[]
+  /** How many more the search named. */
+  more: number
+}
+
+/**
+ * AWS's resource icons that a search by words names (`awsResourcesNamed`: which, and the nearest first), sized
+ * as `theme` draws them: the first forty, and how many more there are.
+ */
+export function findAwsResources(query: string, theme?: string): AwsResourcesFound {
+  const nearest = awsResourcesNamed(query)
+  const themeId = themeOf(theme)
+  return { resources: nearest.slice(0, TYPES_IN_AN_ANSWER).map((spec) => awsInfo(spec, themeId)), more: Math.max(0, nearest.length - TYPES_IN_AN_ANSWER) }
+}
+
+/**
+ * How a search's answer heads its rows, by whichever door it is written: the search said back as a refusal says a
+ * text (cut, on one line, in letters alone), that the rows are ranked, and that AWS's resource icons follow the
+ * others where the answer lists any.
+ */
+export function searchedSays(search: string, concepts: readonly ConceptInfo[]): string {
+  const icons = concepts.some((concept) => isAwsResourceIcon(concept.id)) ? "; then AWS's resource icons that match, the nearest first" : ''
+  return `Concepts matching ${show(search)}, best first${icons}`
+}
+
+/** The one line of an answer that lists forty resource icons, for those it does not list. */
+export function moreAwsResources(more: number): string {
+  return `${more.toLocaleString('en-US')} more of AWS's resource icons match. Write another word of the one you look for to see it.`
+}
+
+let resourceIds: ReadonlySet<string> | undefined
+
+/** True for the id of one of AWS's resource icons: a part of a service, which no list of the catalogue holds and a search finds. */
+function isAwsResourceIcon(id: string): boolean {
+  resourceIds ??= new Set(AWS_RESOURCE_ROWS.map(([row]) => row))
+  return resourceIds.has(id)
+}
+
+/**
+ * What a concept is, in one line: its hint. One of AWS's says where AWS shelves it as well, and its name where
+ * nobody has written a hint yet; a resource type, whose id is AWS's name of it, says its label; a resource icon
+ * says its name, which names its service and its part.
+ */
+export function conceptAbout(concept: ConceptInfo): string {
+  if (!isAwsConcept(concept)) return concept.hint
+  if (namesCfnType(concept.id)) return `${concept.name} (AWS CloudFormation, ${concept.category})`
+  if (isAwsResourceIcon(concept.id)) return `${concept.name} (AWS resource icon, ${concept.category})`
+  return `${concept.hint === '' ? concept.name : concept.hint} (AWS, ${concept.category})`
+}
+
+/**
+ * Words people use for things the catalogue calls something else. A request says "nightly" and "cron"; the
+ * catalogue says "schedule". Each word of a query is also tried as the words it stands for.
+ */
+const ALSO: Record<string, readonly string[]> = {
+  // The app says "AWS" where AWS writes "Amazon" before a name (`awsWording` of src/model/aws.ts).
+  amazon: ['aws'],
+  nightly: ['schedule'],
+  cron: ['schedule'],
+  timer: ['schedule'],
+  daily: ['schedule'],
+  db: ['database'],
+  sql: ['database'],
+  postgres: ['database'],
+  redis: ['cache'],
+  kafka: ['queue'],
+  sqs: ['queue'],
+  topic: ['queue'],
+  bucket: ['storage'],
+  s3: ['storage'],
+  lambda: ['function'],
+  api: ['gateway', 'service'],
+  microservice: ['service'],
+  backend: ['service'],
+  frontend: ['client'],
+  browser: ['client'],
+  app: ['client'],
+  llm: ['model', 'inference'],
+  ai: ['model', 'agent'],
+  vector: ['rag'],
+  embeddings: ['embedding'],
+  knowledge: ['rag', 'memory'],
+  bot: ['agent'],
+  subagent: ['ephemeral'],
+  worker: ['ephemeral', 'agent'],
+  always: ['always-on', 'orchestrator'],
+  pr: ['pull-request'],
+  merge: ['pull-request'],
+  ticket: ['task', 'new-ticket'],
+  issue: ['task', 'new-ticket'],
+  jira: ['task', 'new-ticket'],
+  ci: ['ci-pipeline', 'build'],
+  cd: ['cd-pipeline', 'deploy'],
+  pipeline: ['ci-pipeline', 'cd-pipeline'],
+  test: ['tests'],
+  prod: ['production'],
+  stage: ['staging'],
+  human: ['developer', 'user', 'human-in-the-loop'],
+  person: ['developer', 'user', 'product-person'],
+  engineer: ['developer'],
+  pm: ['product-person'],
+  chat: ['slack', 'teams', 'web-chat', 'chat-message'],
+  message: ['chat-message', 'slack'],
+  hook: ['webhook', 'hook'],
+  trigger: ['webhook', 'schedule'],
+  logs: ['traces', 'monitoring'],
+  observability: ['traces', 'monitoring'],
+  container: ['sandbox'],
+  vm: ['sandbox'],
+  isolation: ['sandbox'],
+  group: ['boundary'],
+  zone: ['boundary', 'sandbox'],
+  tool: ['mcp-server', 'skill'],
+  plugin: ['mcp-server', 'skill'],
+  prompt: ['steering', 'spec'],
+  rules: ['steering', 'guardrail'],
+  policy: ['guardrail'],
+  judge: ['evaluator', 'evals'],
+  review: ['code-review', 'reviewer'],
+  approve: ['approval-gate'],
+  git: ['github', 'repo'],
+}
+
+/** One number for how each word of a query was found: the concepts that have every word first, then the ones with most. */
+function tally(hits: readonly number[]): { score: number; every: boolean } {
+  const matched = hits.filter((score) => score > 0).length
+  const sum = hits.reduce<number>((total, score) => total + score, 0)
+  const every = matched > 0 && matched === hits.length
+  return { score: matched === 0 ? 0 : (every ? 1000 : 0) + matched * 20 + sum, every }
+}
+
+/** What a word of a query also stands for. Asked of the table's own words alone: every object answers to "constructor". */
+function alsoMeant(word: string): readonly string[] {
+  return Object.hasOwn(ALSO, word) ? ALSO[word] : []
+}
+
+/** How well a concept of the catalogue matches the words of a query: a word is found anywhere in its texts. */
+function scoreOf(words: readonly string[], title: string, rest: string): { score: number; every: boolean } {
+  const hit = (word: string): number => (title.includes(word) ? 4 : rest.includes(word) ? 2 : 0)
+  // A word found as it was written counts for more than one found through what it stands for.
+  return tally(words.map((word) => Math.max(hit(word), ...alsoMeant(word).map((other) => (title.includes(other) ? 3 : 0)))))
+}
+
+interface AwsSearched {
+  id: string
+  /** The words of its id, name, label and short word; of its hint; of its category. Lower case, without "Amazon" and "AWS". */
+  title: string[]
+  hint: string[]
+  category: string[]
+  short: string
+  /** Its label, its name and its id as they are compared whole. */
+  names: string[]
+}
+
+let awsSearched: AwsSearched[] | undefined
+
+/** What an AWS concept is found by, in list order. The words do not depend on a shape theme: made once. */
+function awsForSearch(): readonly AwsSearched[] {
+  awsSearched ??= awsListed().map((spec) => {
+    const short = spec.aws?.short ?? spec.name
+    return {
+      id: spec.id,
+      title: [...new Set(wholeText(`${spec.id} ${spec.name} ${spec.label} ${short}`).split(' '))],
+      hint: wholeText(spec.hint).split(' '),
+      category: wholeText(spec.aws?.category ?? '').split(' '),
+      short: wholeText(short),
+      names: [wholeText(spec.label), wholeText(spec.name), wholeText(spec.id)],
+    }
+  })
+  return awsSearched
+}
+
+/**
+ * How well one of AWS's matches the words of a query. The set is larger than the catalogue and its names share
+ * their words ("Amazon … Service"), so a word is found only where it BEGINS a word: of the concept's id, name,
+ * label or short word, or of what it is for; and where it IS a word of its category ("storage" lists Storage,
+ * "tool" does not list Developer Tools). One or two letters say too little to look through what things are for:
+ * such a word is held against the names alone. The catalogue's stand-in words ("api" for a service) are not
+ * tried: one of AWS's is found by what it is called.
+ */
+function awsScoreOf(words: readonly string[], entry: AwsSearched): { score: number; every: boolean } {
+  return tally(
+    words.map((word) => {
+      if (entry.title.some((own) => own.startsWith(word))) return 4
+      if (word.length > 2 && entry.hint.some((own) => own.startsWith(word))) return 2
+      return entry.category.includes(word) ? 2 : 0
+    }),
+  )
+}
+
+/** The id of the AWS concept whose short word, label, name or id was typed whole (the short word first), if any. */
+function typedWhole(query: string): string | undefined {
+  const typed = wholeText(query)
+  if (typed === '') return undefined
+  const all = awsForSearch()
+  return (all.find((entry) => entry.short === typed) ?? all.find((entry) => entry.names.includes(typed)))?.id
+}
+
+/**
+ * Concepts that match the words of a query, best matches first, from the catalogue and from AWS's set. A word
+ * also matches as the catalogue's own word for it ("nightly" finds `schedule`). A concept of the catalogue is
+ * found by its id, name, label, section, hint and basic shape, a word anywhere in them; one of AWS's by its id,
+ * name, label, short word ("S3"), category and hint, a word where it begins one of theirs (`awsScoreOf`).
+ * "Amazon" and "AWS" find none of AWS's: with other words they are passed over ("aws lambda" is looked for as
+ * "lambda"), so that such a query is answered by AWS's concepts first.
+ *
+ * Who leads is the rule of the app's library:
+ * 1. A concept of the catalogue that the words name (each begins a word of its id, name or label) leads as it
+ *    always did ("bedrock", "queue", "claude").
+ * 2. Else one of AWS's leads when the query is, whole, its short word, its label, its name or its id, ignoring
+ *    case, "Amazon" and "AWS": "s3", "lambda", "agentcore runtime".
+ * 3. Then, as it always was: the concepts of the catalogue that match every word, AWS's that match every word,
+ *    and those that match some, the catalogue's first. Among AWS's of one score the order is the library's.
+ *
+ * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query
+ * of more than `LONGEST_SEARCH` letters is not read: it is refused (a `RangeError` that says `SEARCH_TOO_LONG`).
+ */
+export function findConcepts(query: string, theme?: string): ConceptInfo[] {
+  if (isTooLongToSearch(query)) throw new RangeError(SEARCH_TOO_LONG)
+  const words = wordsOf(query)
+  const all = listConcepts(theme)
+  if (words.length === 0) return all
+  const own = all
+    .map((concept) => {
+      const title = `${concept.id} ${concept.name} ${concept.label}`.toLowerCase()
+      const rest = `${concept.group} ${concept.hint} ${concept.kind}`.toLowerCase()
+      // Named, as the library has it: every word begins a word of its id, name or label ("ecr" is in "secret"
+      // and names nothing). An id typed with its hyphens is taken as it stands.
+      const own = title.split(/[^a-z0-9]+/)
+      const named = words.every((word) => (word.includes('-') ? title.includes(word) : own.some((part) => part.startsWith(word))))
+      return { concept, named, ...scoreOf(words, title, rest) }
+    })
+    .filter((entry) => entry.score > 0)
+  // Array.prototype.sort is stable, so equal scores keep catalogue order (and AWS's the library's).
+  own.sort((a, b) => b.score - a.score)
+  const named = own.some((entry) => entry.named)
+
+  // AWS's own concepts (the three the catalogue has are found above, as they always were). An id that was
+  // typed ("aws-lambda") is looked for by its words.
+  const asked = askedOfAws(words)
+  const infos = new Map(listAwsConcepts(theme).map((concept) => [concept.id, concept]))
+  const ownIds = new Set(all.map((concept) => concept.id))
+  const aws =
+    asked.length === 0
+      ? []
+      : awsForSearch()
+          .filter((entry) => !ownIds.has(entry.id))
+          .flatMap((entry) => {
+            const concept = infos.get(entry.id)
+            const scored = awsScoreOf(asked, entry)
+            return concept && scored.score > 0 ? [{ concept: concept as ConceptInfo, ...scored }] : []
+          })
+  aws.sort((a, b) => b.score - a.score)
+
+  const found = [...own.filter((entry) => entry.every), ...aws.filter((entry) => entry.every), ...own.filter((entry) => !entry.every), ...aws.filter((entry) => !entry.every)].map((entry) => entry.concept)
+  const lead = named ? undefined : typedWhole(query)
+  if (lead === undefined) return found
+  const leader = all.find((concept) => concept.id === lead) ?? infos.get(lead)
+  return leader ? [leader, ...found.filter((concept) => concept.id !== lead)] : found
+}
+
+/** The catalogue, with the concepts sized as `theme` draws them (default: the theme new diagrams start with). */
+export function catalogue(theme?: string): Catalogue {
+  const named = (list: readonly NamedColor[]): NamedColor[] => list.map(({ id, name, color }) => ({ id, name, color }))
+  return {
+    theme: themeOf(theme),
+    themes: shapeThemes().map(({ id, name, description }) => ({ id, name, description })),
+    kinds: listKinds(),
+    concepts: listConcepts(theme),
+    groups: [...CONCEPT_GROUPS],
+    aws: { categories: AWS_CATEGORIES.map((category) => category.name), concepts: listAwsConcepts(theme) },
+    colors: named(PALETTE),
+    lineColors: named(LINE_COLORS),
+    backgrounds: named(BACKGROUNDS),
+    values: {
+      sides: SIDES,
+      routings: ROUTINGS,
+      dashes: DASHES,
+      arrowHeads: ARROW_HEADS,
+      roles: NODE_ROLES,
+      nodeRoutings: NODE_ROUTINGS,
+      looks: VIEW_LOOKS,
+      markForms: MARK_FORMS,
+    },
+    ops: OP_NAMES,
+  }
+}

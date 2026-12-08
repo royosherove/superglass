@@ -1,0 +1,94 @@
+import * as THREE from 'three'
+
+/**
+ * The grid, drawn by a fragment shader on a single quad: lines stay one pixel wide and crisp at any zoom, fade out
+ * instead of turning to moiré when cells get too small (far away in perspective, or zoomed out), and cost the
+ * same whether the whiteboard is 600 units wide or endless.
+ *
+ * Lines sit on multiples of the grid step in world space, with a stronger line every fifth step. Zoomed far out,
+ * when single steps are too fine to draw, the fifth-step lines become the fine grid and every twenty-fifth
+ * becomes the strong one, so there is always a grid to judge distances by.
+ */
+
+const vertexShader = /* glsl */ `
+  varying vec2 vPlane;
+
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vPlane = world.xz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`
+
+const fragmentShader = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uStep;
+  uniform float uMinor;
+  uniform float uMajor;
+  uniform vec4 uRect;
+  uniform float uConfine;
+  uniform float uOpacity;
+  varying vec2 vPlane;
+
+  // x: how much of this pixel the nearest line of a grid with cells of 'size' covers.
+  // y: 0 when those cells are too small on screen to draw as a grid, 1 when they are comfortably large.
+  vec2 lines(float size) {
+    vec2 coord = vPlane / size;
+    vec2 pixel = max(fwidth(coord), vec2(1e-6));
+    vec2 away = abs(fract(coord - 0.5) - 0.5) / pixel;
+    float cell = 1.0 / max(pixel.x, pixel.y);
+    return vec2(1.0 - min(min(away.x, away.y), 1.0), smoothstep(5.0, 12.0, cell));
+  }
+
+  void main() {
+    vec2 fine = lines(uStep);
+    vec2 fifth = lines(uStep * 5.0);
+    vec2 coarse = lines(uStep * 25.0);
+    // Each level is drawn at the quiet strength while it is the finest one visible, at the strong one otherwise.
+    float alpha = fine.x * fine.y * uMinor;
+    alpha = max(alpha, fifth.x * fifth.y * mix(uMinor, uMajor, fine.y));
+    alpha = max(alpha, coarse.x * coarse.y * mix(uMinor, uMajor, fifth.y));
+
+    // In the 3D view the grid belongs to its sheet; in the 2D view it is an endless whiteboard.
+    vec2 pixel = max(fwidth(vPlane), vec2(1e-6));
+    vec2 low = (vPlane - uRect.xy) / pixel;
+    vec2 high = (uRect.zw - vPlane) / pixel;
+    float inside = clamp(min(min(low.x, low.y), min(high.x, high.y)) + 0.5, 0.0, 1.0);
+    alpha *= mix(1.0, inside, uConfine) * uOpacity;
+
+    if (alpha < 0.003) discard;
+    gl_FragColor = vec4(uColor, alpha);
+    #include <colorspace_fragment>
+  }
+`
+
+export interface GridUniforms {
+  uColor: THREE.IUniform<THREE.Color>
+  uStep: THREE.IUniform<number>
+  uMinor: THREE.IUniform<number>
+  uMajor: THREE.IUniform<number>
+  /** minX, minZ, maxX, maxZ of the sheet the grid belongs to. */
+  uRect: THREE.IUniform<THREE.Vector4>
+  /** 0 = endless, 1 = only inside `uRect`. */
+  uConfine: THREE.IUniform<number>
+  uOpacity: THREE.IUniform<number>
+}
+
+/** Constructor parameters for one grid `ShaderMaterial`, with its own set of uniforms. */
+export function gridShader(): THREE.ShaderMaterialParameters {
+  const uniforms: GridUniforms = {
+    uColor: { value: new THREE.Color('#ffffff') },
+    uStep: { value: 20 },
+    uMinor: { value: 0.06 },
+    uMajor: { value: 0.12 },
+    uRect: { value: new THREE.Vector4(-1, -1, 1, 1) },
+    uConfine: { value: 0 },
+    uOpacity: { value: 1 },
+  }
+  return { uniforms: { ...uniforms }, vertexShader, fragmentShader }
+}
+
+/** The uniforms of a material made from `gridShader()`. */
+export function gridUniforms(material: THREE.ShaderMaterial): GridUniforms {
+  return material.uniforms as unknown as GridUniforms
+}

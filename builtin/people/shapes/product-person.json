@@ -1,0 +1,11 @@
+{
+  "name": "Product person",
+  "label": "Product",
+  "hint": "Someone who decides what gets built and why",
+  "group": "People",
+  "kind": "person",
+  "style": { "fill": "#8f7df2", "fontSize": 13, "bold": false },
+  "words": "pm manager owner",
+  "run": { "role": "source", "every": 3600, "makes": "request" },
+  "order": 260
+}

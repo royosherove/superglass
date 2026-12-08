@@ -1,0 +1,11 @@
+{
+  "name": "Voice",
+  "hint": "People talk to agents out loud, on a call or a device",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff7eb6" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "words": "phone speech",
+  "order": 420
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Customer need",
+  "hint": "Something a customer asked for",
+  "group": "Work and code",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffffff" },
+  "sim": { "role": "source" },
+  "words": "request feature ask",
+  "run": { "role": "source", "every": 3600, "makes": "request" },
+  "order": 1320
+}

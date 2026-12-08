@@ -1,0 +1,169 @@
+import { nodeStandingHeight } from './nodeStanding'
+import type { ID, Layer, NodeItem } from './types'
+
+/**
+ * How high each layer stands in the 3D view: the one rule, which `layerElevation` of ./layers answers from.
+ *
+ * The rule: when a shape is made taller than the room under the layer above it,
+ * that layer moves up to make room, and the shape never sticks out through it. The
+ * layer moves as the height changes, for as long as the shape reaches beyond the
+ * usual room, and comes back to its usual place as the shape is made lower again.
+ *
+ * A shape's REACH is its lift plus how tall it stands. A layer's NEED is the greatest reach of its shapes plus
+ * the air; the GAP above a layer is the Spread or its need, whichever is more; the lowest layer stands where the
+ * Spread alone puts it and every other layer on the one beneath, higher by that one's gap. So only the layers ABOVE a
+ * tall shape move for it, and its own layer stays under the hand that makes it taller. Nothing of this is
+ * stored: it follows from the layers' order, the ground layer, the Spread and each shape's layer, lift and
+ * height. Every shape that names a layer counts, whether its layer is shown or not: one layer has one height
+ * whatever the view shows.
+ */
+
+/** The clear space kept between the top of a layer's tallest shape and the layer above. */
+export const ROOM_AIR = 24
+
+/** The reach up to which a drawing stands at every Spread as it would with no rule of space at all. */
+export const USUAL_REACH = 56
+
+/**
+ * The Spread from which the space is made in full. Under it the need counts in proportion, so that the stack
+ * still folds flat smoothly as the Spread goes to 0; the price is that a tall shape passes the layer above there.
+ */
+export const ROOM_FULL_FROM = USUAL_REACH + ROOM_AIR
+
+/** What the rule reads of a drawing: a document, or the diagram inside a shape. */
+export interface LayerStack {
+  layers: readonly Pick<Layer, 'id'>[]
+  groundLayerId: ID
+  nodes: Readonly<Record<ID, NodeItem>>
+}
+
+/** What a need was reckoned from, of one shape: kept for a list of shapes that can be written in place. */
+interface ShapeRead {
+  id: ID
+  layerId: ID
+  lift: number
+  height: number
+  kind: NodeItem['kind']
+  art: NodeItem['art']
+  artSvg: NodeItem['artSvg']
+}
+
+/** The heights of one stack at one Spread, with what they were summed for. */
+interface Table {
+  ids: readonly ID[]
+  groundLayerId: ID
+  spread: number
+  heights: ReadonlyMap<ID, number>
+}
+
+/** What one walk of a list of shapes found, and the table last summed from it. */
+interface Walk {
+  /** Each layer's need, by the layer's id. A layer no shape names has none. */
+  needs: ReadonlyMap<ID, number>
+  /** What was read of each shape, in the list's order. Null for a frozen list, which cannot hold anything else. */
+  read: readonly ShapeRead[] | null
+  table: Table | null
+}
+
+/**
+ * A walk is kept by the list of shapes itself: the heights are asked for every shape and every layer at every
+ * write of the store, and a document made from the real one (layers switched off, another Spread) shares its
+ * list. How tall a picture stands is asked in the walk alone: pictures that come after it move no layer until
+ * the list changes, so that every reader of one document sees one height.
+ */
+const walks = new WeakMap<object, Walk>()
+
+function walk(nodes: LayerStack['nodes']): Walk {
+  const needs = new Map<ID, number>()
+  const read: ShapeRead[] | null = Object.isFrozen(nodes) ? null : []
+  for (const id in nodes) {
+    const node = nodes[id]
+    const need = node.lift + nodeStandingHeight(node) + ROOM_AIR
+    if (need > (needs.get(node.layerId) ?? -Infinity)) needs.set(node.layerId, need)
+    read?.push({ id, layerId: node.layerId, lift: node.lift, height: node.size.height, kind: node.kind, art: node.art, artSvg: node.artSvg })
+  }
+  return { needs, read, table: null }
+}
+
+/** Whether a list that can be written in place still holds what was read of it. Asks no picture. */
+function holdsStill(read: readonly ShapeRead[], nodes: LayerStack['nodes']): boolean {
+  let at = 0
+  for (const id in nodes) {
+    const was = read[at++]
+    const node = nodes[id]
+    if (
+      was === undefined ||
+      was.id !== id ||
+      was.layerId !== node.layerId ||
+      was.lift !== node.lift ||
+      was.height !== node.size.height ||
+      was.kind !== node.kind ||
+      was.art !== node.art ||
+      was.artSvg !== node.artSvg
+    ) {
+      return false
+    }
+  }
+  return at === read.length
+}
+
+function walkOf(nodes: LayerStack['nodes']): Walk {
+  let kept = walks.get(nodes)
+  if (!kept || (kept.read !== null && !holdsStill(kept.read, nodes))) {
+    kept = walk(nodes)
+    walks.set(nodes, kept)
+  } else if (kept.read !== null && Object.isFrozen(nodes)) {
+    // The store freezes a drawing at its first edit: from then on the list cannot hold anything else.
+    kept.read = null
+  }
+  return kept
+}
+
+/** The gap above a layer with that need, at that Spread. One expression for every Spread: at 0 it is 0. */
+function gapFor(need: number, spread: number): number {
+  return Math.max(spread, need * Math.min(1, spread / ROOM_FULL_FROM))
+}
+
+function sameStack(table: Table, stack: LayerStack, spread: number): boolean {
+  if (table.spread !== spread || table.groundLayerId !== stack.groundLayerId || table.ids.length !== stack.layers.length) return false
+  return stack.layers.every((layer, index) => layer.id === table.ids[index])
+}
+
+/**
+ * How many layers above the ground layer a layer stands, by the stack's order (below 0: under it). 0 for a
+ * layer that is not there, and a stack whose ground layer is not there counts from its lowest layer. The one
+ * place that says it: `layerStorey` of ./layers answers from here.
+ */
+export function storeyOf(stack: Pick<LayerStack, 'layers' | 'groundLayerId'>, layerId: ID): number {
+  const place = (id: ID) => stack.layers.findIndex((layer) => layer.id === id)
+  const index = place(layerId)
+  return index < 0 ? 0 : index - Math.max(0, place(stack.groundLayerId))
+}
+
+/**
+ * Each layer stands where the Spread alone puts it (its storey times the Spread), higher by what the layers
+ * beneath it need beyond the Spread. Where none needs more the answer is that product itself, to the bit.
+ */
+function summed(needs: Walk['needs'], stack: LayerStack, spread: number): Table {
+  const ids = stack.layers.map((layer) => layer.id)
+  const heights = new Map<ID, number>()
+  let risen = 0
+  ids.forEach((id) => {
+    const usual = storeyOf(stack, id) * spread
+    heights.set(id, risen > 0 ? usual + risen : usual)
+    risen += gapFor(needs.get(id) ?? 0, spread) - spread
+  })
+  return { ids, groundLayerId: stack.groundLayerId, spread, heights }
+}
+
+/** The height of every layer of a stack at a Spread, by the layer's id. Walks the shapes once for a list of them. */
+export function layerHeights(stack: LayerStack, spread: number): ReadonlyMap<ID, number> {
+  const kept = walkOf(stack.nodes)
+  if (!kept.table || !sameStack(kept.table, stack, spread)) kept.table = summed(kept.needs, stack, spread)
+  return kept.table.heights
+}
+
+/** How far over a layer the next one stands, or would stand if one were made there. */
+export function gapAbove(doc: LayerStack & { settings: { layerSpacing: number } }, layerId: ID): number {
+  return gapFor(walkOf(doc.nodes).needs.get(layerId) ?? 0, doc.settings.layerSpacing)
+}

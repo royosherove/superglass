@@ -1,0 +1,11 @@
+{
+  "name": "Cache",
+  "hint": "An in-memory cache",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": { "fill": "#ff6b63" },
+  "size": { "width": 96, "depth": 96, "height": 56 },
+  "words": "redis memcached memory",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 2080
+}

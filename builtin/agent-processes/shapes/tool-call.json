@@ -1,0 +1,12 @@
+{
+  "name": "Tool call",
+  "hint": "Calls a tool and reads what comes back",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#c6ccd8" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.3 },
+  "words": "function calling",
+  "run": { "by": "system", "tokens": 0, "cost": 0, "takes": 2 },
+  "order": 140
+}

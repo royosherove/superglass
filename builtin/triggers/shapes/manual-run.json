@@ -1,0 +1,11 @@
+{
+  "name": "Manual run",
+  "hint": "A person starts it by hand",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffffff" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "run": { "makes": "request" },
+  "order": 620
+}

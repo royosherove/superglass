@@ -1,0 +1,8 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Strands",
+  "about": "Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a decider, a stash, Labs and the Factory.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Orchestrator",
+  "hint": "Plans the work and hands it out to other agents",
+  "group": "Agents",
+  "kind": "cloud",
+  "style": { "fill": "#1fc8b8" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.3 },
+  "words": "planner coordinator supervisor router lead",
+  "run": { "takes": 60, "tokens": 8000, "cost": 0.12, "flaws": 0 },
+  "order": 30
+}

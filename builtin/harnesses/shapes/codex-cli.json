@@ -1,0 +1,10 @@
+{
+  "name": "Codex CLI",
+  "hint": "OpenAI Codex as a coding agent in the terminal",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#0d8266" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "words": "openai",
+  "order": 830
+}

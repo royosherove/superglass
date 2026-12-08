@@ -1,0 +1,15 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-lens",
+  "kind": "view",
+  "contract": 1,
+  "name": "Lens",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "What the run cost: {measure.cost}."
+    },
+    "lens": "money"
+  }
+}

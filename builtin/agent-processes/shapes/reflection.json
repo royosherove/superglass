@@ -1,0 +1,11 @@
+{
+  "name": "Reflection",
+  "hint": "Checks its own work and tries again when it falls short",
+  "group": "Agent processes",
+  "kind": "ellipse",
+  "style": { "fill": "#ffd98a" },
+  "size": { "width": 150, "depth": 84 },
+  "sim": { "delay": 0.4 },
+  "words": "critique retry",
+  "order": 150
+}

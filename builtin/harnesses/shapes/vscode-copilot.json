@@ -1,0 +1,11 @@
+{
+  "name": "VS Code with Copilot",
+  "label": "VS Code + Copilot",
+  "hint": "GitHub Copilot agents inside VS Code",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#0078d4" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "github microsoft",
+  "order": 870
+}

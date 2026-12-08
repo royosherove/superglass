@@ -1,0 +1,93 @@
+/*
+ * The offers beside a shape in hand (./Offers.tsx): floating buttons of the page, the same size at every zoom.
+ * A GHOST BY ITS DASHES AND ITS PLUS, never by colour or by seeing through: a dashed line on an OPAQUE ground,
+ * so that the word reads over a sheet, a shape or a connector in both themes.
+ *
+ * They are in the page for as long as they are for a shape and are seen only once they have a place
+ * (`data-shown`): a first frame at the overlay's corner is never painted.
+ */
+.app__overlay .offers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-auto-flow: row;
+  gap: var(--sp-1);
+  visibility: hidden;
+}
+
+.app__overlay .offers[data-shown] {
+  visibility: visible;
+}
+
+/* Side by side every offer is as wide as the widest, as in a column: the row's room is reckoned so (./Offers.tsx). */
+.app__overlay .offers[data-form='row'] {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+/* Two abreast (`ABREAST` of ./Offers.tsx), each as wide as the widest. */
+.app__overlay .offers[data-form='block'] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* The room of the item a press has just made (./MadeRoom.tsx): never seen, never pressed. */
+.app__overlay .offers--made {
+  pointer-events: none;
+}
+
+.offers__one {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border: 1.5px dashed var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.offers__one:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.offers__one:active {
+  background: var(--bg-active);
+}
+
+.offers__picture {
+  display: inline-flex;
+  flex: none;
+}
+
+.offers__plus {
+  color: var(--accent);
+  font-size: var(--text-lg);
+}
+
+.offers__key {
+  display: inline-flex;
+  margin-left: auto;
+  padding-left: var(--sp-2);
+}
+
+/* While the shape's name is typed the key is the name's: its cap keeps its room and is not shown. */
+.offers__key[data-kept] {
+  visibility: hidden;
+}
+
+/* The place of an offer that was taken while the pointer is on the offers: it keeps its room and takes no press. */
+.offers__gap {
+  box-sizing: border-box;
+  height: 30px;
+}

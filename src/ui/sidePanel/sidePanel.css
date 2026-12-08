@@ -1,0 +1,71 @@
+/*
+ * The two buttons that hide the side panel and bring it back (./SideButtons.tsx). Both are the kit's icon button
+ * and both have the same box in the window: the last 28 px of the panel's tab strip, 4 px under its top. So the
+ * one that was pressed leaves the other under the pointer.
+ */
+
+/* The tab strip with the button at its end. The strip keeps its own box and its hairline (kit.css). */
+.side__head {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/* The tabs take what the button leaves; names too long for that are cut at the button, never laid under it. */
+.side__head > .k-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* As tall as the strip, with the strip's hairline under it. */
+.side-hide {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  box-sizing: border-box;
+  padding-top: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+/*
+ * A floating thing of the page, with the edge every floating thing has, flush with the window's right edge like
+ * the handle of a drawer: the panel is behind that edge. Its frame is one pixel round the button, so the frame
+ * begins 3 px under the stage's top. In the 3D view the view cube stands under it (its centre 68 px from the
+ * corner, 52 px to its farthest point when turned): this box ends 52.4 px from that centre.
+ */
+.side-door {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  display: flex;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+}
+
+/* The one thing in that corner, and the way back: drawn in the text's own colour, not the quiet one of a tool. */
+.side-door > .k-iconbtn {
+  color: var(--text);
+}
+
+/* Both stand against the window's edge, which cuts an outer ring: the ring is drawn inside the button. */
+.side-hide > .k-iconbtn:focus-visible,
+.side-door > .k-iconbtn:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+@media (forced-colors: active) {
+  :root .side-hide > .k-iconbtn:focus-visible,
+  :root .side-door > .k-iconbtn:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* A floating surface loses its shadow there: the frame is its edge. */
+  .side-door {
+    border-color: CanvasText;
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Plugin",
+  "hint": "A bundle of skills, tools and settings an agent can install",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "size": { "width": 124, "depth": 60 },
+  "words": "extension addon",
+  "run": { "takes": 0.1 },
+  "order": 1210
+}

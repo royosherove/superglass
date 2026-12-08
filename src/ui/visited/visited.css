@@ -1,0 +1,56 @@
+/*
+ * The two arrows of the places visited in AI factory's strip of views: one pair, 2 px apart, that never gives
+ * way in a strip that is full. A hairline stands after it, in the strip's own gap and so in no room of its own:
+ * the pair is its own thing, not the stepper of the scenario named beside it.
+ */
+.visited-arrows--strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.visited-arrows--strip::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: -3px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+/* A lit arrow is told from a greyed one from the back of a room: it wears the full ink, where a button of the kit is muted until a pointer comes. */
+.visited-arrows .k-iconbtn:not([aria-disabled='true']) {
+  color: var(--text);
+}
+
+/*
+ * An arrow that has nowhere to go. It is greyed for a person and not disabled for the browser, so that Tab and
+ * a resting pointer still reach it and its tooltip, which says why. It looks as a disabled button of the kit
+ * does, and lights up under no pointer and no press.
+ */
+.visited-arrows .k-iconbtn[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.visited-arrows .k-iconbtn[aria-disabled='true']:hover,
+.visited-arrows .k-iconbtn[aria-disabled='true']:active {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/*
+ * Basic's pair: a bar of its own at the stage's top left corner, with the breadcrumb directly after it while a
+ * diagram inside a shape is open (src/ui/chrome/chrome.css reads --visited-corner: the bar's 68 px and a gap of
+ * 8). The class is doubled so that this rule wins over the overlay's rule for its children, as the breadcrumb's does.
+ */
+.visited-corner.visited-corner {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+}
+
+.visited-corner ~ .chrome-crumbs {
+  --visited-corner: 76px;
+}

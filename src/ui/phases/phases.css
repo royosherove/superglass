@@ -1,0 +1,420 @@
+/*
+ * The phases' window (./PhaseBar.tsx): the kit's window (`.k-window` of src/styles/kit.css: its frame, its head,
+ * its body) with the class `.ph-bar`. It stands in the band at the top of the stage that the "Show only" bar has
+ * (src/scene/overlay/overlay.css), centred: it is drawn in the view Phases alone, while a person has not put it
+ * away. The window is one width whatever it says, so that no control moves under the pointer when a line comes
+ * or goes. What stands under it (the "Show only" bar, the app's floating bars) starts where it ends, whatever it
+ * holds: the window tells the stage its height as it is drawn (`--ph-h`, `useHeightTold` of ./PhaseBar.tsx).
+ *
+ * MOVED BY A PERSON, the window keeps this seat and is drawn from it where they put it (the kit's `FloatWindow`),
+ * and its seat is `.ph-moved`, not the band: the same layer, which takes no press, but no strip of the stage's
+ * top (the rules of `:has(.ph-band)` at the foot of this sheet hold at the window's first place alone).
+ */
+.ph-band,
+.ph-moved {
+  position: absolute;
+  top: var(--sp-3);
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(var(--sp-3), 1fr);
+  pointer-events: none;
+}
+
+.ph-bar {
+  grid-column: 2;
+  width: 640px;
+  max-width: 100%;
+  font-size: var(--text-md);
+  pointer-events: auto;
+}
+
+/* Its body: the rows, one under another, straight under the head's line. */
+.ph-bar > .k-window__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-top: 0;
+}
+
+/* Its head holds the phase in hand by name: the window's name and the x stand on the name's line. */
+.ph-bar > .k-window__head {
+  align-items: baseline;
+}
+
+.ph-bar > .k-window__head > .k-iconbtn {
+  align-self: center;
+}
+
+/* The head's words stand clear of the grip's mark on the window's top edge (the kit's: 3 px tall, 4 px down): a
+   step under it, inside the height the x gives the head, so the window is no taller for it. */
+.ph-bar > .k-window__head > .k-window__title,
+.ph-bar > .k-window__head > .k-window__held {
+  margin-top: var(--sp-1);
+}
+
+/*
+ * THE PHASE IN HAND, NAMED IN THE WINDOW'S HEAD by the plate's own part (`PhaseNamed` of ./Plate.tsx) AT THE
+ * APP'S OWN SIZES: its name, its place and its one number on ONE line. The name is as large as the drawing's name
+ * in the top bar of the interface in use and never larger (the classic UI's `.chrome-title__name`; the simple
+ * UI's, under `.app--lean`, is at the text beside it), bold, with no line under it: it is no link, a press on it
+ * picks nothing. Its place and its number are at the size of the window's other words. Tokens, not figures: the
+ * head follows the size of text a person chose in the status bar, as the top bar does. A name or a number too
+ * long for the line is cut, its whole in its tooltip and on the dock's row. A room reads the phase on the plate,
+ * while presenting: the plate keeps its own sizes (at the foot of this sheet).
+ * The phase's own sentence is the head's tooltip and the dock's row: it was the first thing to give way.
+ */
+.ph-named {
+  --ph-name: var(--text-lg);
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  min-width: 0;
+  /* One height whatever the head holds (a name alone; a name, its place and its number): the window never steps. */
+  height: calc(var(--ph-name) * 1.2);
+  white-space: nowrap;
+}
+
+.ph-named > .ph-plate__head {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.app--lean .ph-named {
+  --ph-name: var(--text-md);
+}
+
+.ph-named .ph-plate__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--ph-name);
+  line-height: 1.1;
+  text-overflow: ellipsis;
+}
+
+.ph-named .ph-plate__at {
+  flex: none;
+  font-size: var(--text-md);
+}
+
+/* The number gives way before the name does: it has what the name leaves, and is cut there, inside the window. */
+.ph-named > .ph-plate__fact {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+}
+
+.ph-named .ph-in-room {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ph-named .ph-in-room > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ph-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  height: 30px;
+  white-space: nowrap;
+}
+
+/* The row of the news and the parts: one line, as every row, whatever a part says. */
+.ph-row--quiet {
+  color: var(--text-muted);
+}
+
+/* The story in hand cannot be told as of this phase: said in the accent, never as an error (nothing is broken).
+   Two lines at the most, always two lines tall; a longer sentence is whole in its tooltip. Beside it, the one
+   press that takes the story that fits in hand. */
+.ph-row--warn {
+  height: auto;
+  min-height: 36px;
+  color: var(--accent);
+  white-space: normal;
+}
+
+.ph-warn__says {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ph-row--warn .k-btn {
+  flex: none;
+}
+
+/* "Present" with its key (the view's part: src/ui/factory/phases/Present.tsx), at the row's end: the news beside it gives way. */
+.ph-present {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+/* The roadmap's number stands in the window's head, and its chooser here, on the row's one line: what the
+   number is from is said once, on the head line of the dock's table. Every row of the window is one line in every
+   state, so the window is one height whatever phase is in hand. */
+.ph-bar .roadmap-fact {
+  flex: 0 1000 auto;
+  align-items: stretch;
+  min-width: 120px;
+  padding: 0;
+}
+
+/* The news beside the chooser stands whole: the chooser gives way first, cut at its end (its sentence is the
+   head's, and each choice is whole in its list). */
+.ph-bar .roadmap-number,
+.ph-bar .roadmap-number .k-select {
+  min-width: 0;
+}
+
+.ph-bar .roadmap-fact__from {
+  display: none;
+}
+
+.ph-news {
+  min-width: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+/* The names between their two arrows, on one line. */
+.ph-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* The names to press, at the size of the window's other words (one above the kit's small letters), and the phase in hand in the accent. */
+.ph-picker .k-seg__opt {
+  font-size: var(--text-md);
+}
+
+.ph-picker .k-seg__opt[aria-checked='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 700;
+}
+
+/* The phase in hand with the keyboard on it: the ring AND its line. Both are shadows: the line alone took the ring's place,
+   and the phase a person presents in looked the same with the keyboard on it as without. */
+.ph-picker .k-seg__opt[aria-checked='true']:focus-visible {
+  box-shadow: var(--focus-ring), inset 0 -2px 0 var(--accent);
+}
+
+.ph-compact {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  border-radius: var(--radius-md);
+  font-weight: 700;
+}
+
+.ph-compact:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* In the window an arrow is a pointer's target of 24 px at the least, however thin its sign. */
+.ph-bar .ph-step {
+  min-width: 24px;
+}
+
+/* The two arrows beside the names and the "+" after them are signs, not words: in the kit's frame, bold and at the
+   size of the names (never larger than the phase in hand), so that each reads as a thing to press. */
+.ph-picker > .ph-step .k-btn__label,
+.ph-add .k-btn__label {
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* "All phases at once" stands apart from the phases: it is no phase. */
+.ph-all {
+  margin-left: var(--sp-3);
+}
+
+.ph-all[aria-pressed='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.ph-all[aria-pressed='true']:focus-visible {
+  box-shadow: var(--focus-ring), inset 0 -2px 0 var(--accent);
+}
+
+.ph-name {
+  width: 200px;
+}
+
+.ph-mark {
+  color: var(--text-muted);
+}
+
+.ph-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  max-width: 540px;
+  padding: var(--sp-2) 0 var(--sp-1);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  white-space: normal;
+}
+
+/* "Got it" keeps its words whole: the sentence beside it gives way. */
+.ph-card > button {
+  flex: none;
+}
+
+.ph-card__says {
+  display: grid;
+  flex: 1;
+  gap: var(--sp-2);
+  justify-items: start;
+}
+
+.ph-card p,
+.ph-question p {
+  margin: 0;
+}
+
+.ph-question {
+  display: grid;
+  gap: var(--sp-2);
+  line-height: 1.45;
+}
+
+/* One way of merging the removed phase's changes: its name over what it does. */
+.ph-question__way {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.ph-question__way h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+/* The plate a room reads (./Plate.tsx), at the upper left of the stage while presenting, where a slide has its
+   title. The top of the stage is presenting's own: its line with "Back" and "Next" (src/ui/modes/modes.css: from
+   the right, one line or two, for three seconds after every slide) and its messages ("Presenting. Right click
+   or → for the next phase…"). So the plate starts under them: 64 px, two lines of that line. The letters grow
+   with the window, and are never under 28 px for the name, 24 px for the fact and 18 px for what cannot happen.
+   The plate stands in a band as wide as the stage that ends 12 px under it: the room the camera's fit leaves
+   (`PlateRoom` of ./Plate.tsx), so no shape is framed under the plate. */
+.ph-plate-band {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: calc(var(--sp-3) + 64px) var(--sp-4) var(--sp-3);
+  pointer-events: none;
+}
+
+.ph-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  max-width: min(92%, 1100px);
+  padding: var(--sp-2) var(--sp-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+
+.ph-plate__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+
+.ph-plate__name {
+  font-size: clamp(28px, 2.6vw, 56px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ph-plate__at {
+  color: var(--text-muted);
+  font-size: clamp(18px, 1.5vw, 30px);
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-plate__fact {
+  font-size: clamp(24px, 2vw, 40px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+/* A sentence that stands in for another for a moment (./InRoomOf.tsx): the two in one cell, the one that stood
+   unseen, so the line is as high as it was and nothing under it steps. */
+.ph-in-room {
+  display: grid;
+}
+
+.ph-in-room > span,
+.ph-in-room::after {
+  grid-area: 1 / 1;
+}
+
+.ph-in-room::after {
+  content: attr(data-stood);
+  visibility: hidden;
+}
+
+.ph-plate__from {
+  color: var(--text-muted);
+  font-size: clamp(14px, 1.1vw, 22px);
+}
+
+.ph-plate__cannot {
+  color: var(--accent);
+  font-size: clamp(18px, 1.5vw, 30px);
+  line-height: 1.3;
+}
+
+/* The slide after the last phase (the roadmap's table, which brings its own width): in the middle of the stage. */
+.ph-closing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* Both bars stand, in the view Phases: the phases' first, "Show only" under it. Before
+   the bar has told its height (no layout yet) it is the bar's two rows. */
+.app__stage:has(.ph-band) .so-shown {
+  top: calc(var(--sp-3) + var(--ph-h, 74px) + var(--sp-2));
+}
+
+/* The band is the bar's: the app's floating bars (the bar over a selection) start under it, as under "Show only". */
+.app__stage:has(.ph-band) > .app__overlay:not(:has(.scene-overlay)) {
+  top: calc(var(--sp-3) + var(--ph-h, 74px));
+}
+
+.app__stage:has(.ph-band):has(.so-shown) > .app__overlay:not(:has(.scene-overlay)) {
+  top: calc(var(--sp-3) + var(--ph-h, 74px) + var(--sp-2) + 34px);
+}

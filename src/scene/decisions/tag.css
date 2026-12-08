@@ -1,0 +1,51 @@
+/*
+ * The tag of a decision, "D1": on the stage beside its shape (./DecisionMarks.tsx), in the list, the fold and
+ * the card (src/ui/decisions). ONE colour, `--goto`: not the warning's (the accent), not a flag's (the danger
+ * red), not the cloud's. Filled for "decided", outlined for "proposed", struck through for "replaced".
+ */
+.decision-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0 0.35em;
+  border: 1px solid var(--goto);
+  border-radius: var(--radius-sm);
+  background: var(--goto);
+  color: var(--bg-app);
+  font-family: var(--font-label);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+[data-theme='light'] .decision-tag {
+  color: #ffffff;
+}
+
+.decision-tag--proposed,
+[data-theme='light'] .decision-tag--proposed {
+  background: var(--bg-panel);
+  color: var(--goto);
+}
+
+.decision-tag--replaced,
+[data-theme='light'] .decision-tag--replaced {
+  border-style: dashed;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/*
+ * On the stage: placed from its shape's corner and moved beside it, where it alone takes the pointer. A block of
+ * its own, so the box it is placed by is exactly as tall as the tag: a small tag stands level with its corner.
+ */
+.decision-tag--on-stage {
+  display: flex;
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--bg-app);
+}

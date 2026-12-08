@@ -1,0 +1,572 @@
+import { bodyOf, hasCaption, labelBox, legsOf, segmentHits, SHARED_MIN, sharedLength, shrink, SLACK } from '../../../api/check'
+import type { Leg } from '../../../api/check'
+import type { RoutedEdge } from '../../../geometry/routeTypes'
+import { getRoutes, routeEdge } from '../../../geometry/routing'
+import { footprintBounds } from '../../../model/geometry'
+import type { Rect2 } from '../../../model/geometry'
+import { isLoop } from '../../../model/loopLogic'
+import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../../../model/types'
+import { cutsBetween, drawnConnectors, planLegs } from './crossings'
+import type { PlanLeg } from './crossings'
+
+/**
+ * "Tidy the connectors": the plan of one press. Pure: the document is read and never written.
+ *
+ * A connector is GIVEN UP first: it loses its bend points, and each end on a side (n, s, e, w) goes back to
+ * automatic and loses its place along that side with it. An end on a top or bottom face stays: which face is a
+ * thing the app cannot guess. Then, for a right-angled connector, the best of the 25 pairs of automatic and
+ * the four sides is its CANDIDATE: each pair is routed alone by the app's own router and rated as
+ * `chooseSides` (api/reroute.ts) rates one, plus a price for every crossing with another connector. A straight
+ * or curved connector's candidate is the connector given up and no more: a straight line is straight whatever
+ * stands on it.
+ *
+ * Whether a candidate is TAKEN is judged on the whole drawing, routed by the document's own router with the
+ * candidate in it: by what the app's check counts about connectors, by the crossings, and by the cost. Two ways:
+ *  - a selection (`whole`) is given up whole, and each right-angled connector then takes its candidate where the
+ *    drawing's cost falls;
+ *  - with nothing selected the pass starts from the drawing as it is, and a candidate is taken only when the
+ *    drawing then has no more connectors through a shape, no more crossings and no higher cost than with the
+ *    connector as it stood (a tie goes to the app's route), and no more of the two other things the app's
+ *    check counts: pairs of connectors on one line, and labels on a shape. Else that connector stays exactly
+ *    as it was. A pair on one line that is still there is then mended, as a selection's is, where that leaves
+ *    no more labels on a shape and no more crossings than the drawing had before the press, and the pass
+ *    settles once more. So a press with nothing selected never leaves the check more to find, nor more
+ *    crossings, than it found before: a promise of the press, not of each of its steps.
+ * Connectors are tried in one fixed order, in rounds, until a round changes nothing: a selection in the order of
+ * its ids; with nothing selected the connectors whose two shapes stand closest first (then by id), so that a
+ * short connector, which has few ways to go, takes its own before the long ones are led round it. A selection
+ * that is left with something for the check is tried once more in the opposite order, and the cheaper drawing
+ * is kept. A pair of connectors on one line that either way still holds is then mended: two connectors that
+ * have nothing to do with each other and run along one line read as one connector, which is worse than a few
+ * crossings (`mended`).
+ *
+ * The same drawing always gives the same plan, and the plan of a planned drawing changes nothing.
+ */
+
+/** What each thing costs. `chooseSides` has the first six; a crossing is this pass's own. */
+export interface TidyWeights {
+  /** A shape the connector runs through. */
+  through: number
+  /** A line shared with a connector it has nothing to do with. */
+  shared: number
+  /** Its label on a shape. */
+  label: number
+  /** A head-to-tail meeting: it arrives at a shape along the line on which another leaves it. */
+  opposed: number
+  /** A name written under a shape that it leaves or arrives through. */
+  caption: number
+  /** An end that is given a side. */
+  chosen: number
+  /** A crossing with another connector. */
+  crossing: number
+}
+
+export const TIDY_WEIGHTS: TidyWeights = { through: 1000, shared: 100, label: 60, opposed: 40, caption: 10, chosen: 4, crossing: 30 }
+
+/** How many rounds a press takes at most. */
+export const TIDY_ROUNDS = 8
+
+const SIDES: readonly AnchorSide[] = ['auto', 'n', 's', 'e', 'w']
+
+/** What the whole drawing is judged by. */
+export interface TidyMeasure {
+  /** Connectors that run through a shape they are not attached to. */
+  through: number
+  /** Pairs of connectors that share no shape and run along one line. */
+  shared: number
+  /** Connectors whose label lies on a shape. */
+  label: number
+  /** Crossings on the plan (./crossings.ts). */
+  crossings: number
+  cost: number
+}
+
+export interface TidyPlan {
+  /** The connectors that change, as they will be, by id. Empty when the set is tidy already. */
+  edges: Record<ID, EdgeItem>
+  /** Connectors of the set that had bend points and lose them. */
+  handMadeGone: number
+  /** Connectors of the set that had bend points and keep them: the app found no better way. */
+  handMadeKept: number
+  /** Straight and curved connectors that lose their bend points: nothing more is done for them. */
+  freedOnly: number
+  /** Connectors of the set that run through a shape afterwards. */
+  through: number
+  /** The whole drawing before the press and after it. */
+  before: TidyMeasure
+  after: TidyMeasure
+  /** The rounds of its longest settling, the one that changed nothing included. */
+  rounds: number
+  /** The pairs of sides it rated, each a route worked out: what the work of a press is counted by. */
+  rated: number
+}
+
+/** A hand-made route, in every count of this seat: a connector that has bend points. */
+export function isHandMade(edge: EdgeItem): boolean {
+  return (edge.waypoints?.length ?? 0) > 0
+}
+
+function isFace(side: AnchorSide): boolean {
+  return side === 'up' || side === 'down'
+}
+
+/** An end given up: a side goes back to automatic and its place along the side goes with it. Every other field stays. */
+function freeEnd(end: EdgeEnd): EdgeEnd {
+  if (isFace(end.side) || (end.side === 'auto' && end.offset === undefined)) return end
+  const next: EdgeEnd = { ...end, side: 'auto' }
+  delete next.offset
+  return next
+}
+
+/**
+ * A connector given up: no bend points, no side but a top or bottom face, no place along a side. The kind of
+ * line, the look, the label and the role are what they were. The connector itself when it has nothing to give up.
+ */
+export function givenUp(edge: EdgeItem): EdgeItem {
+  const source = freeEnd(edge.source)
+  const target = freeEnd(edge.target)
+  if (source === edge.source && target === edge.target && edge.waypoints === undefined) return edge
+  const next: EdgeItem = { ...edge, source, target }
+  delete next.waypoints
+  return next
+}
+
+function sameEnd(a: EdgeEnd, b: EdgeEnd): boolean {
+  return a.side === b.side && a.offset === b.offset
+}
+
+function sameBends(a: EdgeItem['waypoints'], b: EdgeItem['waypoints']): boolean {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  return a.every((p, i) => p.x === b[i].x && p.z === b[i].z)
+}
+
+/** True when two versions of one connector say the same route: all a tidy ever writes. */
+export function sameRoute(a: EdgeItem, b: EdgeItem): boolean {
+  return a === b || (sameEnd(a.source, b.source) && sameEnd(a.target, b.target) && sameBends(a.waypoints, b.waypoints))
+}
+
+/* ------------------------------------------------------------ the drawing, read */
+
+/** A shape as the check sees it: what a connector must not run through, and what a label must not lie on. */
+interface Body {
+  id: ID
+  /** The shape with the name under it, a little smaller: what `through` is measured against. */
+  body: Rect2
+  /** The footprint, a little smaller: what a label is measured against. */
+  face: Rect2
+}
+
+/** One connector as the document's router draws it. */
+interface Line {
+  edge: EdgeItem
+  legs: Leg[]
+  plan: PlanLeg[]
+  bounds: Rect2
+  through: boolean
+  label: boolean
+}
+
+interface Reading extends TidyMeasure {
+  lines: Line[]
+  /** The pairs of connectors on one line, each by its two connectors in the document's order. */
+  pairs: Array<[ID, ID]>
+}
+
+/** What one press holds: the shapes, what was worked out for a route, and the count of its work. */
+interface Ground {
+  bodies: Body[]
+  weights: TidyWeights
+  lines: WeakMap<RoutedEdge, Line>
+  /** The pairs of sides rated so far. */
+  rated: number
+}
+
+function groundOf(doc: ArchDocument, weights: TidyWeights): Ground {
+  const hidden = new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
+  const bodies: Body[] = []
+  for (const node of Object.values(doc.nodes)) {
+    if (node.kind === 'zone' || node.kind === 'text' || hidden.has(node.layerId)) continue
+    bodies.push({ id: node.id, body: shrink(bodyOf(node), SLACK + 2), face: shrink(footprintBounds(node), SLACK) })
+  }
+  return { bodies, weights, lines: new WeakMap(), rated: 0 }
+}
+
+function boundsOf(points: readonly Vec3[]): Rect2 {
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const p of points) {
+    if (p.x < minX) minX = p.x
+    if (p.x > maxX) maxX = p.x
+    if (p.z < minZ) minZ = p.z
+    if (p.z > maxZ) maxZ = p.z
+  }
+  return { minX, maxX, minZ, maxZ }
+}
+
+function overlap(a: Rect2, b: Rect2): boolean {
+  return a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ
+}
+
+/** Whether two routes come near each other at all: a margin wider than "the same line" of the check. */
+function near(a: Rect2, b: Rect2): boolean {
+  return a.minX <= b.maxX + 4 && a.maxX + 4 >= b.minX && a.minZ <= b.maxZ + 4 && a.maxZ + 4 >= b.minZ
+}
+
+/** The shapes a path runs through, its own two aside: the check's rule for "through". */
+function crossedBodies(path: readonly Vec3[], bounds: Rect2, edge: EdgeItem, bodies: readonly Body[]): number {
+  let crossed = 0
+  for (const { id, body } of bodies) {
+    if (id === edge.source.nodeId || id === edge.target.nodeId || !overlap(bounds, body)) continue
+    for (let i = 1; i < path.length; i++) {
+      if (!segmentHits(path[i - 1], path[i], body)) continue
+      crossed++
+      break
+    }
+  }
+  return crossed
+}
+
+/** Whether a connector as it is drawn runs through a shape that is not one of its own two. */
+function runsThrough(edge: EdgeItem, route: RoutedEdge, bodies: readonly Body[]): boolean {
+  // The drawn path for curves, the corner points otherwise: as the check measures.
+  const path = edge.routing === 'curved' ? route.samples : route.points
+  return crossedBodies(path, boundsOf(path), edge, bodies) > 0
+}
+
+function lineOf(edge: EdgeItem, route: RoutedEdge, ground: Ground): Line {
+  const box = labelBox(edge.label, route.labelAt)
+  return {
+    edge,
+    legs: legsOf(route.points),
+    plan: planLegs(route.points),
+    bounds: boundsOf(route.points),
+    through: runsThrough(edge, route, ground.bodies),
+    label: !!box && ground.bodies.some(({ face }) => overlap(box, face)),
+  }
+}
+
+function sharesShape(a: EdgeItem, b: EdgeItem): boolean {
+  return a.source.nodeId === b.source.nodeId || a.source.nodeId === b.target.nodeId || a.target.nodeId === b.source.nodeId || a.target.nodeId === b.target.nodeId
+}
+
+/** The whole drawing as the document's own router draws it, measured as the check and the crossings count it. */
+function read(doc: ArchDocument, ground: Ground): Reading {
+  const routes = getRoutes(doc)
+  const lines: Line[] = []
+  let through = 0
+  let label = 0
+  for (const edge of drawnConnectors(doc)) {
+    const route = routes.get(edge.id)
+    if (!route) continue
+    let line = ground.lines.get(route)
+    if (!line || line.edge !== edge) {
+      line = lineOf(edge, route, ground)
+      ground.lines.set(route, line)
+    }
+    lines.push(line)
+    if (line.through) through++
+    if (line.label) label++
+  }
+  const pairs: Array<[ID, ID]> = []
+  let crossings = 0
+  for (let i = 0; i < lines.length; i++) {
+    const a = lines[i]
+    for (let j = i + 1; j < lines.length; j++) {
+      const b = lines[j]
+      if (!near(a.bounds, b.bounds)) continue
+      crossings += cutsBetween(a.plan, b.plan)
+      // Connectors that share a shape may share a line on their way to it: a bracket.
+      if (!sharesShape(a.edge, b.edge) && sharedLength(a.legs, b.legs) >= SHARED_MIN) pairs.push([a.edge.id, b.edge.id])
+    }
+  }
+  const { weights } = ground
+  const shared = pairs.length
+  return { lines, pairs, through, shared, label, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + crossings * weights.crossing }
+}
+
+function measureOf({ through, shared, label, crossings, cost }: Reading): TidyMeasure {
+  return { through, shared, label, crossings, cost }
+}
+
+/** The whole drawing as a tidy judges it: the check's three counts about connectors, the crossings, and the cost. */
+export function measureDrawing(doc: ArchDocument, weights: TidyWeights = TIDY_WEIGHTS): TidyMeasure {
+  return measureOf(read(doc, groundOf(doc, weights)))
+}
+
+/**
+ * The connectors of the whole drawing that run through a shape they are not attached to, as the app's check
+ * finds them. Whoever moves a shape asks this before and after: a shape may be set down on the line of a
+ * connector that nobody touched.
+ */
+export function connectorsThrough(doc: ArchDocument): Set<ID> {
+  const { bodies } = groundOf(doc, TIDY_WEIGHTS)
+  const routes = getRoutes(doc)
+  const through = new Set<ID>()
+  for (const edge of drawnConnectors(doc)) {
+    const route = routes.get(edge.id)
+    if (route && runsThrough(edge, route, bodies)) through.add(edge.id)
+  }
+  return through
+}
+
+/* ---------------------------------------------------------------- the candidate */
+
+/**
+ * What one pair of sides costs a connector: routed alone, the others as they stand. `chooseSides`' own cost
+ * (a second copy: its `rate` is a closure), plus the price of every crossing with another connector.
+ */
+function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: AnchorSide, others: readonly Line[], ground: Ground, weights: TidyWeights): number | null {
+  ground.rated++
+  // A connector object that is not the document's own is routed afresh, on its own.
+  const route = routeEdge(doc, { ...base, source: { ...base.source, side: source }, target: { ...base.target, side: target } })
+  if (!route) return null
+  const { bodies } = ground
+  const bounds = boundsOf(route.points)
+  const crossed = crossedBodies(route.points, bounds, base, bodies)
+  const own = legsOf(route.points)
+  const mine = planLegs(route.points)
+  const from = base.source.nodeId
+  const to = base.target.nodeId
+  let shared = 0
+  let opposed = 0
+  let crossings = 0
+  for (const other of others) {
+    if (!near(bounds, other.bounds)) continue
+    crossings += cutsBetween(mine, other.plan)
+    const theirs = other.edge
+    if (sharesShape(base, theirs)) {
+      // One that arrives at a shape along the line on which another leaves it reads as one arrow with two
+      // heads; two connectors between the same two shapes, there and back, are a pair and may look like one.
+      const meets = theirs.source.nodeId === to || theirs.target.nodeId === from
+      const pair = theirs.source.nodeId === to && theirs.target.nodeId === from
+      if (meets && !pair && sharedLength(own, other.legs) >= SHARED_MIN) opposed++
+      continue
+    }
+    if (sharedLength(own, other.legs) >= SHARED_MIN) shared++
+  }
+  // A connector that leaves or arrives underneath a shape whose name is written there runs through the name.
+  const caption = (route.sourceSide === 's' && hasCaption(doc.nodes[from]) ? 1 : 0) + (route.targetSide === 's' && hasCaption(doc.nodes[to]) ? 1 : 0)
+  const box = labelBox(base.label, route.labelAt)
+  const covered = box && bodies.some(({ body }) => overlap(box, body)) ? 1 : 0
+  const chosen = (source === 'auto' ? 0 : 1) + (target === 'auto' ? 0 : 1)
+  return (
+    crossed * weights.through +
+    shared * weights.shared +
+    covered * weights.label +
+    opposed * weights.opposed +
+    caption * weights.caption +
+    chosen * weights.chosen +
+    crossings * weights.crossing +
+    route.points.length +
+    route.length / 1000
+  )
+}
+
+function withSides(base: EdgeItem, source: AnchorSide, target: AnchorSide): EdgeItem {
+  if (base.source.side === source && base.target.side === target) return base
+  return {
+    ...base,
+    source: base.source.side === source ? base.source : { ...base.source, side: source },
+    target: base.target.side === target ? base.target : { ...base.target, side: target },
+  }
+}
+
+function candidate(doc: ArchDocument, edge: EdgeItem, reading: Reading, ground: Ground, weights: TidyWeights = ground.weights): EdgeItem {
+  const base = givenUp(edge)
+  if (base.routing !== 'orthogonal') return base
+  const others = reading.lines.filter((line) => line.edge.id !== edge.id)
+  let best: [AnchorSide, AnchorSide] | null = null
+  let least = Infinity
+  for (const source of isFace(base.source.side) ? [base.source.side] : SIDES) {
+    for (const target of isFace(base.target.side) ? [base.target.side] : SIDES) {
+      const cost = rate(doc, base, source, target, others, ground, weights)
+      if (cost === null || cost >= least - 1e-9) continue
+      least = cost
+      best = [source, target]
+    }
+  }
+  return best ? withSides(base, best[0], best[1]) : base
+}
+
+/**
+ * The candidate of one connector of a document: the connector given up, a right-angled one with the best of
+ * the 25 pairs of sides, the other connectors as they stand. With a crossing weighted 0 it chooses as
+ * `chooseSides` does.
+ */
+export function candidateOf(doc: ArchDocument, id: ID, weights: TidyWeights = TIDY_WEIGHTS): EdgeItem | null {
+  const edge = doc.edges[id]
+  if (!edge) return null
+  const ground = groundOf(doc, weights)
+  return candidate(doc, edge, read(doc, ground), ground)
+}
+
+/* --------------------------------------------------------------------- the plan */
+
+function withEdges(doc: ArchDocument, changed: readonly EdgeItem[]): ArchDocument {
+  if (changed.length === 0) return doc
+  const edges = { ...doc.edges }
+  for (const edge of changed) edges[edge.id] = edge
+  return { ...doc, edges }
+}
+
+/**
+ * The order of the careful way: the connectors whose two shapes stand closest come first, then by id. On the
+ * brief's five examples, as they stood on 23 November, it left less than the order of the ids did (the
+ * reference: nothing for the check and 56 crossings, where by id 5 pairs shared a line and 58 crossed; a
+ * selection gained nothing by it and keeps the order of its ids). Since the robots of Icon tiles stand level
+ * the two orders leave the same on all five. A tidy moves no shape, so a second press asks in the same order.
+ */
+function nearestFirst(doc: ArchDocument, ids: readonly ID[]): ID[] {
+  const apart = new Map<ID, number>()
+  for (const id of ids) {
+    const from = doc.nodes[doc.edges[id].source.nodeId]
+    const to = doc.nodes[doc.edges[id].target.nodeId]
+    apart.set(id, from && to ? Math.hypot(from.position.x - to.position.x, from.position.z - to.position.z) : Infinity)
+  }
+  // The sort is stable: connectors as far apart as each other stay in the order of their ids.
+  return [...ids].sort((a, b) => apart.get(a)! - apart.get(b)!)
+}
+
+/** A drawing on its way through a press: the document, and how it reads. */
+interface Drawing {
+  now: ArchDocument
+  reading: Reading
+}
+
+/** A pair on one line weighed above any number of crossings, and a shape run through above any number of pairs. */
+function pairsFirst(weights: TidyWeights): TidyWeights {
+  return { ...weights, through: weights.through * 1e6, shared: weights.shared * 1e3 }
+}
+
+/**
+ * The pairs of connectors on one line that a drawing holds, mended. A candidate is rated alone, the others
+ * as they stand, so the tries can come to rest on a pair that one of its two connectors could leave for a few
+ * crossings. Each of the two that `may` change chooses its sides once more with a pair weighed first, and of
+ * the two drawings the cheaper is taken (a tie goes to the connector that comes first in the document),
+ * where it has fewer pairs and no more connectors through a shape. A pair that neither can leave stays.
+ * `careful`: the drawing as it was before a press with nothing selected, whose mend may leave no more labels
+ * on a shape than there are, and no more crossings than that drawing had.
+ */
+function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?: TidyMeasure): Drawing {
+  const weights = pairsFirst(ground.weights)
+  const stays = new Set<string>()
+  let { now, reading } = drawing
+  for (;;) {
+    const pair = reading.pairs.find((ids) => !stays.has(ids.join(' ')) && ids.some((id) => may.has(id)))
+    if (!pair) return { now, reading }
+    let best: Drawing | null = null
+    for (const id of pair) {
+      if (!may.has(id)) continue
+      const next = candidate(now, now.edges[id], reading, ground, weights)
+      if (sameRoute(next, now.edges[id])) continue
+      const tried = withEdges(now, [next])
+      const then = read(tried, ground)
+      if (then.through > reading.through || then.shared >= reading.shared) continue
+      if (careful && (then.label > reading.label || then.crossings > careful.crossings)) continue
+      if (!best || then.shared < best.reading.shared || (then.shared === best.reading.shared && then.cost < best.reading.cost)) best = { now: tried, reading: then }
+    }
+    if (best) ({ now, reading } = best)
+    else stays.add(pair.join(' '))
+  }
+}
+
+/**
+ * The plan of one press for the connectors `ids` of the open diagram (the ones a person can reach).
+ * `whole`: they were pointed at, and are given up whatever comes of it; otherwise the careful way.
+ * A loop among them is passed over: it stands on one shape, so there is no pair of sides to choose for it, and
+ * the dot it leaves by or the bend points it has are a person's own. The drawing is still read with it in it.
+ */
+export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, weights: TidyWeights = TIDY_WEIGHTS): TidyPlan {
+  const set = [...new Set(ids)].filter((id) => !!doc.edges[id] && !isLoop(doc.edges[id])).sort()
+  const ground = groundOf(doc, weights)
+  const before = read(doc, ground)
+
+  let start = doc
+  let startReading = before
+  if (whole) {
+    start = withEdges(doc, set.map((id) => givenUp(doc.edges[id])).filter((edge) => edge !== doc.edges[edge.id]))
+    startReading = start === doc ? before : read(start, ground)
+  }
+  // A selection's straight and curved connectors are given up and that is all; the careful way asks of each
+  // connector, of whatever kind, whether the drawing is no worse without what was made by hand.
+  const order = whole ? set.filter((id) => start.edges[id].routing === 'orthogonal') : nearestFirst(doc, set)
+
+  /** One try: in rounds, each connector of `asking` takes its candidate where the drawing gains by it. */
+  const settle = (asking: readonly ID[], from: Drawing = { now: start, reading: startReading }): Drawing & { rounds: number } => {
+    let { now, reading } = from
+    // A connector is asked again only when the drawing has changed since it was asked: the answer would be the same.
+    const asked = new Map<ID, ArchDocument>()
+    let rounds = 0
+    while (rounds < TIDY_ROUNDS) {
+      rounds++
+      let taken = 0
+      for (const id of asking) {
+        if (asked.get(id) === now) continue
+        asked.set(id, now)
+        const edge = now.edges[id]
+        const next = candidate(now, edge, reading, ground)
+        if (sameRoute(next, edge)) continue
+        const tried = withEdges(now, [next])
+        const then = read(tried, ground)
+        // The careful way takes nothing that leaves more for the check, more crossings or a higher cost.
+        const better = whole
+          ? then.cost < reading.cost
+          : then.through <= reading.through && then.shared <= reading.shared && then.label <= reading.label && then.crossings <= reading.crossings && then.cost <= reading.cost
+        if (!better) continue
+        now = tried
+        reading = then
+        taken++
+      }
+      if (taken === 0) break
+    }
+    return { now, reading, rounds }
+  }
+
+  let settled = settle(order)
+  // A selection that is left with something for the check to find is tried once more, in the opposite order,
+  // and the cheaper drawing is kept (a tie goes to the first try). Where one order ends on a pair of
+  // connectors on one line the other often does not, or ends on less: the reference ends with 60 crossings, a
+  // pair on one line and a label on a shape one way, with 59 crossings and a pair on one line the other.
+  if (whole && settled.reading.through + settled.reading.shared + settled.reading.label > 0) {
+    const other = settle([...order].reverse())
+    if (other.reading.cost < settled.reading.cost) settled = other
+  }
+  // A pair on one line that the drawing still holds is mended: the reference, where both tries end on a pair,
+  // is left with 62 crossings and nothing for the check.
+  const may = new Set(order)
+  /** The careful way settles once more after a mend, until there is nothing to mend: a second press finds nothing to do. */
+  const mendedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {
+    const next = mended(from, may, ground, before)
+    if (next.now === from.now) return from
+    const again = settle(order, next)
+    return mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
+  }
+  const { now, reading, rounds } = whole ? { ...mended(settled, may, ground), rounds: settled.rounds } : mendedWithCare(settled)
+
+  const edges: Record<ID, EdgeItem> = {}
+  let handMadeGone = 0
+  let handMadeKept = 0
+  let freedOnly = 0
+  for (const id of set) {
+    const was = doc.edges[id]
+    const is = now.edges[id]
+    if (!sameRoute(was, is)) edges[id] = is
+    if (!isHandMade(was)) continue
+    if (isHandMade(is)) handMadeKept++
+    else {
+      handMadeGone++
+      if (was.routing !== 'orthogonal') freedOnly++
+    }
+  }
+  const inSet = new Set(set)
+  const through = reading.lines.filter((line) => line.through && inSet.has(line.edge.id)).length
+  return { edges, handMadeGone, handMadeKept, freedOnly, through, before: measureOf(before), after: measureOf(reading), rounds, rated: ground.rated }
+}
+
+/** The document a plan leaves: for tests and for whoever goes on from a tidy. The document itself when nothing changes. */
+export function tidied(doc: ArchDocument, plan: TidyPlan): ArchDocument {
+  return withEdges(doc, Object.values(plan.edges))
+}

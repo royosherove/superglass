@@ -1,0 +1,591 @@
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { startServer } from '../server'
+import type { RunningServer } from '../server'
+import { variableNames } from '../src/api/variables.mjs'
+import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../src/model/loopLogic'
+import { parseDocument } from '../src/model/validate'
+import { NAME } from '../src/name.mjs'
+import { resolveGroup, selectCatalogue } from './commands/catalogue'
+import { nameFromFile } from './commands/diagrams'
+import { exportOptions, formatFromFile } from './commands/output'
+import { mcpConfig } from './commands/running'
+import { catalogue } from '../src/api'
+import { EXIT } from './errors'
+import type { Io } from './io'
+import { COMMANDS, commandHelp, run, topHelp } from './run'
+
+/**
+ * The command line, run in-process: each test hands `run` an argument list and a stand-in for the terminal,
+ * and looks at what was printed, the exit code and the files.
+ */
+
+let root: string
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'arch3d-cli-'))
+})
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+interface Ran {
+  code: number
+  out: string
+  err: string
+  json: () => any
+}
+
+/** Runs one command line. Nothing listens on port 1, so no test ever finds a server it was not pointed at. */
+async function arch3d(args: string[], options: { cwd?: string; stdin?: string; env?: NodeJS.ProcessEnv } = {}): Promise<Ran> {
+  const out: string[] = []
+  const err: string[] = []
+  const io: Io = {
+    out: (text) => out.push(text),
+    err: (text) => err.push(text),
+    outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
+    readStdin: async () => options.stdin ?? '',
+    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...options.env },
+    cwd: options.cwd ?? root,
+    home: path.join(root, 'home'),
+  }
+  const code = await run(args, io)
+  return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }
+}
+
+async function folder(name: string): Promise<string> {
+  const dir = path.join(root, name)
+  await mkdir(dir, { recursive: true })
+  return dir
+}
+
+describe('help', () => {
+  it('lists every command, by group', async () => {
+    const ran = await arch3d(['--help'])
+    expect(ran.code).toBe(EXIT.ok)
+    for (const command of COMMANDS) expect(ran.out).toContain(`  ${command.name}`)
+    expect(ran.out).toBe(topHelp())
+    expect((await arch3d([])).out).toBe(topHelp())
+    expect((await arch3d(['help'])).out).toBe(topHelp())
+  })
+
+  it('has the commands it began with', () => {
+    const names = COMMANDS.map((command) => command.name)
+    for (const name of ['serve', 'list', 'new', 'show', 'outline', 'catalogue', 'add-shape', 'connect', 'add-layer', 'apply', 'layout', 'export', 'screenshot', 'open', 'mcp', 'skill']) {
+      expect(names).toContain(name)
+    }
+  })
+
+  it.each(COMMANDS.map((command) => [command.name, command] as const))('%s --help shows its usage, its options and examples', async (name, command) => {
+    const ran = await arch3d([name, '--help'])
+    expect(ran.code).toBe(EXIT.ok)
+    expect(ran.out).toBe(commandHelp(command))
+    expect(ran.out.startsWith(`superglass ${name}`)).toBe(true)
+    expect(ran.out).toContain('Examples')
+    expect(ran.out).toContain('--help')
+    // Every option the command takes is in its help.
+    for (const option of Object.keys(command.options)) expect(ran.out).toContain(`--${option === 'arrows' ? 'no-arrows' : option}`)
+    expect((await arch3d(['help', name])).out).toBe(ran.out)
+  })
+
+  it("the help of connect and of update-connector names every kind of logic of the model's table, by the word a file keeps and the words a person reads; update-connector says how it is taken off", async () => {
+    const connect = (await arch3d(['connect', '--help'])).out
+    const update = (await arch3d(['update-connector', '--help'])).out
+    for (const kind of LOOP_LOGIC_KINDS) {
+      expect(connect).toContain(`${kind} ("${LOOP_LOGICS[kind].words}")`)
+      expect(update).toContain(`${kind} ("${LOOP_LOGICS[kind].words}")`)
+    }
+    expect(update).toContain('none takes it off')
+    expect(connect).not.toContain('none takes it off')
+  })
+
+  it('prints the version', async () => {
+    expect((await arch3d(['--version'])).out).toMatch(/^\d+\.\d+\.\d+/)
+    expect((await arch3d(['--version', '--json'])).json()).toMatchObject({ name: NAME.command })
+  })
+})
+
+describe('mistakes on the command line exit with 2 and say what to do', () => {
+  it('an unknown command', async () => {
+    const ran = await arch3d(['conect', 'a', 'b', 'c'])
+    expect(ran.code).toBe(EXIT.usage)
+    expect(ran.out).toBe('')
+    expect(ran.err).toContain('There is no command called "conect". Did you mean "connect"?')
+    expect(ran.err).toContain('superglass --help')
+  })
+
+  it('an unknown option', async () => {
+    const ran = await arch3d(['layout', 'x.arch3d.json', '--lyer', 'a'])
+    expect(ran.code).toBe(EXIT.usage)
+    expect(ran.err).toContain('"layout" has no option "--lyer". Did you mean "--layer"?')
+    expect(ran.err).toContain('superglass layout --help')
+  })
+
+  it('too few and too many arguments', async () => {
+    const few = await arch3d(['connect', 'x.arch3d.json', 'A'])
+    expect(few.code).toBe(EXIT.usage)
+    expect(few.err).toContain('"connect" needs 3 arguments; got 2.')
+    const many = await arch3d(['add-layer', 'x.arch3d.json', 'Data', 'layer'])
+    expect(many.code).toBe(EXIT.usage)
+    expect(many.err).toContain('"layer" is one too many')
+  })
+
+  it('an option with no value, and an option before the command', async () => {
+    expect((await arch3d(['add-shape', 'x.arch3d.json', '--label'])).err).toContain('--label needs a value.')
+    const early = await arch3d(['--json', 'list'])
+    expect(early.code).toBe(EXIT.usage)
+    expect(JSON.parse(early.err)).toMatchObject({ exit: EXIT.usage, error: expect.stringContaining('The command comes first') })
+  })
+
+  it('options that contradict each other', async () => {
+    expect((await arch3d(['connect', 'x.arch3d.json', 'A', 'B', '--dashed', '--dotted'])).code).toBe(EXIT.usage)
+    expect((await arch3d(['add-layer', 'x.arch3d.json', 'L', '--above', 'A', '--bottom'])).code).toBe(EXIT.usage)
+    expect((await arch3d(['add-shape', 'x.arch3d.json'])).err).toContain('Say what to add')
+    expect((await arch3d(['export', 'x.arch3d.json'])).err).toContain('Say which format')
+    expect((await arch3d(['export', 'x.arch3d.json', '--format', 'bmp'])).err).toContain('--format must be one of')
+    expect((await arch3d(['screenshot', 'x.arch3d.json', '--out', 'x.pdf'])).err).toContain('A screenshot is a .png, .jpg or .webp file')
+    expect((await arch3d(['export', 'x.arch3d.json', '--format', 'png', '--view', 'iso'])).err).toContain('--view must be 2d or 3d')
+  })
+})
+
+describe('on a file, with no server', () => {
+  let dir: string
+  const file = 'factory.arch3d.json'
+
+  beforeAll(async () => {
+    dir = await folder('file-mode')
+  })
+
+  it('builds a diagram from nothing', async () => {
+    const created = await arch3d(['new', 'Software factory', '--file', file], { cwd: dir })
+    expect(created.code).toBe(EXIT.ok)
+    expect(created.out).toContain(`Created ${file} (1 layer, 0 shapes, 0 connectors)`)
+    expect(existsSync(path.join(dir, file))).toBe(true)
+
+    expect((await arch3d(['add-layer', file, 'Tools', '--bottom'], { cwd: dir })).out).toContain('Added layer l2')
+    expect((await arch3d(['add-layer', file, 'People', '--above', 'Layer 1'], { cwd: dir })).out).toContain('Added layer l3')
+    const renamed = await arch3d(['apply', file, '-'], { cwd: dir, stdin: '[{ "op": "updateLayer", "layer": "l1", "name": "Agents" }]' })
+    expect(renamed.out).toContain('Updated layer l1')
+
+    const added = await arch3d(['add-shape', file, '--concept', 'developer', '--label', 'Dev', '--layer', 'People'], { cwd: dir })
+    expect(added.out.split('\n')).toEqual(['Added shape n1 at 0,0', `${file}: 3 layers, 1 shape, 0 connectors`])
+    await arch3d(['add-shape', file, '--concept', 'orchestrator', '--label', 'Planner', '--layer', 'Agents'], { cwd: dir })
+    await arch3d(['add-shape', file, '--concept', 'claude-code', '--label', 'Coding agent', '--layer', 'Agents'], { cwd: dir })
+    const placed = await arch3d(['add-shape', file, '--kind', 'cylinder', '--label', 'Ledger', '--layer', 'Tools', '--at', '-40,-280', '--size', '200x100x60', '--fill', 'violet', '--json'], { cwd: dir })
+    expect(placed.json()).toMatchObject({ file: path.join(dir, file), revision: null, results: [{ op: 'addShape', id: 'n4', position: { x: -40, z: -280 } }], warnings: [] })
+
+    expect((await arch3d(['connect', file, 'Dev', 'Planner', '--label', 'asks'], { cwd: dir })).out).toContain('Added connector e1')
+    expect((await arch3d(['connect', file, 'Planner', 'n3', '--dashed', '--routing', 'curved', '--both-ways'], { cwd: dir })).out).toContain('Added connector e2')
+    expect((await arch3d(['connect', file, 'Coding agent', 'Ledger', '--no-arrows', '--color', 'orange'], { cwd: dir })).code).toBe(EXIT.ok)
+    expect((await arch3d(['layout', file], { cwd: dir })).out).toContain('Arranged 3 layers')
+
+    const { doc } = parseDocument(await readFile(path.join(dir, file), 'utf8'))
+    expect(doc.name).toBe('Software factory')
+    expect(doc.layers.map((layer) => layer.name)).toEqual(['Tools', 'Agents', 'People'])
+    expect(doc.nodes.n4).toMatchObject({ kind: 'cylinder', label: 'Ledger', size: { width: 200, depth: 100, height: 60 }, style: { fill: '#8f7df2' } })
+    expect(doc.edges.e2).toMatchObject({ routing: 'curved', style: { dash: 'dashed', arrowStart: 'arrow' } })
+    expect(doc.edges.e3.style).toMatchObject({ arrowEnd: 'none', color: '#f08a24' })
+  })
+
+  it('reads it back as an outline and as JSON', async () => {
+    const outline = await arch3d(['outline', file], { cwd: dir })
+    expect(outline.out).toContain('Diagram "Software factory"')
+    // The kind a concept is drawn as belongs to the shape theme, so only the concept is checked.
+    expect(outline.out).toMatch(/n1 "Dev" \[developer, \w+\]/)
+    expect(outline.out).toContain('-> n2 "Planner" on "Agents" (e1 "asks")')
+    expect((await arch3d(['outline', file, '--json'], { cwd: dir })).json()).toMatchObject({ file: path.join(dir, file), revision: null, summary: { layers: 3, shapes: 4, connectors: 3 } })
+
+    const shown = await arch3d(['show', file], { cwd: dir })
+    expect(shown.out).toBe(await readFile(path.join(dir, file), 'utf8'))
+    expect((await arch3d(['show', file, '--json'], { cwd: dir })).json().document).toMatchObject({ format: 'arch3d', name: 'Software factory' })
+  })
+
+  it('exports what Node can make', async () => {
+    const svg = await arch3d(['export', file, '--format', 'svg', '--out', 'out/factory.svg'], { cwd: dir })
+    expect(svg.code).toBe(EXIT.ok)
+    expect(svg.out).toMatch(/^Wrote .*out\/factory\.svg \(.* kB, rendered in Node\)$/)
+    expect(await readFile(path.join(dir, 'out/factory.svg'), 'utf8')).toMatch(/^<svg [^>]*>\s*<title>Software factory<\/title>/)
+
+    const deck = await arch3d(['export', file, '--out', 'out/factory.pptx', '--no-include-inside', '--json'], { cwd: dir })
+    expect(deck.json()).toMatchObject({ format: 'pptx', out: path.join(dir, 'out/factory.pptx'), renderer: 'node' })
+    expect((await readFile(path.join(dir, 'out/factory.pptx'))).subarray(0, 2).toString()).toBe('PK')
+
+    // Without --out the file takes the diagram's name; with --out - it goes to standard output.
+    expect((await arch3d(['export', file, '--format', 'json'], { cwd: dir })).out).toContain(path.join(dir, 'Software factory.arch3d.json'))
+    const piped = await arch3d(['export', file, '--format', 'svg', '--out', '-', '--option', 'embedFont=false'], { cwd: dir })
+    expect(piped.out.startsWith('<svg')).toBe(true)
+    expect(piped.err).toContain('to standard output')
+    expect((await arch3d(['export', file, '--format', 'svg', '--out', '-', '--json'], { cwd: dir })).code).toBe(EXIT.usage)
+  })
+
+  it('refuses what cannot be applied, changes nothing, and exits with 4', async () => {
+    const before = await readFile(path.join(dir, file), 'utf8')
+    const typo = await arch3d(['connect', file, 'Dev', 'Plannr'], { cwd: dir })
+    expect(typo.code).toBe(EXIT.refused)
+    expect(typo.err).toContain('superglass: "to" "Plannr" is not the id or the label of a shape in the diagram. Did you mean "Planner"?')
+    const batch = await arch3d(['apply', file, '-', '--json'], { cwd: dir, stdin: '[{"op":"layout"},{"op":"addShape","concept":"servce"}]' })
+    expect(batch.code).toBe(EXIT.refused)
+    expect(JSON.parse(batch.err)).toMatchObject({ exit: EXIT.refused, opIndex: 1, error: expect.stringContaining('ops[1] (addShape)') })
+    expect(await readFile(path.join(dir, file), 'utf8')).toBe(before)
+    expect((await arch3d(['apply', file, '-', '--if-revision', '3'], { cwd: dir, stdin: '[]' })).err).toContain('--if-revision needs a running server')
+  })
+
+  it('reports warnings on standard error, and in the JSON', async () => {
+    const twice = await arch3d(['connect', file, 'Dev', 'Planner'], { cwd: dir })
+    expect(twice.code).toBe(EXIT.ok)
+    expect(twice.err).toMatch(/^Warning: .*were already connected \(e1\)/)
+    const json = await arch3d(['add-shape', file, '--label', 'Dev', '--json'], { cwd: dir })
+    expect(json.err).toBe('')
+    expect(json.json().warnings[0]).toContain('already exists')
+  })
+
+  it('does not overwrite a file, a missing file is exit 3, a file that is not a diagram is exit 4', async () => {
+    const again = await arch3d(['new', 'Other', '--file', file], { cwd: dir })
+    expect(again.code).toBe(EXIT.refused)
+    expect(again.err).toContain('already exists. Use --force')
+    expect((await arch3d(['new', file, '--force', '--from-ops', '-'], { cwd: dir, stdin: '[{"op":"addShape","concept":"service"}]' })).out).toContain('1 layer, 1 shape')
+    expect(parseDocument(await readFile(path.join(dir, file), 'utf8')).doc.name).toBe('Factory')
+
+    expect((await arch3d(['outline', 'nope.arch3d.json'], { cwd: dir })).code).toBe(EXIT.notFound)
+    await writeFile(path.join(dir, 'notes.json'), '{"hello":"world"}')
+    const wrong = await arch3d(['outline', './notes.json'], { cwd: dir })
+    expect(wrong.code).toBe(EXIT.refused)
+    expect(wrong.err).toContain('cannot be opened')
+    expect((await arch3d(['delete', './notes.json'], { cwd: dir })).code).toBe(EXIT.refused)
+    expect(existsSync(path.join(dir, 'notes.json'))).toBe(true)
+    expect((await arch3d(['open', file, '--print'], { cwd: dir })).code).toBe(EXIT.unavailable)
+  })
+
+  it('connects a shape to itself: one shape named twice makes a loop in the file, and the command says so', async () => {
+    const loops = 'loops.arch3d.json'
+    await arch3d(['new', 'Loops', '--file', loops], { cwd: dir })
+    await arch3d(['add-shape', loops, '--kind', 'roundedBox', '--label', 'Tests'], { cwd: dir })
+    const looped = await arch3d(['connect', loops, 'Tests', 'Tests'], { cwd: dir })
+    expect(looped.code).toBe(EXIT.ok)
+    expect(looped.out).toContain('Connected "Tests" to itself (e1): a loop.')
+    const { doc } = parseDocument(await readFile(path.join(dir, loops), 'utf8'))
+    expect(doc.edges.e1).toMatchObject({ source: { nodeId: 'n1', side: 'auto' }, target: { nodeId: 'n1', side: 'auto' } })
+    expect((await arch3d(['outline', loops], { cwd: dir })).out).toContain('-> itself (e1')
+  })
+
+  it('says the logic of a loop by apply: the file keeps the word, the command says what was laid, the outline names it, and a word that is neither of the two is refused', async () => {
+    const whiles = 'whiles.arch3d.json'
+    await arch3d(['new', 'Whiles', '--file', whiles], { cwd: dir })
+    await arch3d(['add-shape', whiles, '--kind', 'roundedBox', '--label', 'Tests'], { cwd: dir })
+    await arch3d(['connect', whiles, 'Tests', 'Tests'], { cwd: dir })
+    const kept = async () => parseDocument(await readFile(path.join(dir, whiles), 'utf8'))
+    const said = await arch3d(['apply', whiles, '-'], { cwd: dir, stdin: '[{ "op": "updateConnector", "connector": "e1", "logic": "while" }]' })
+    expect(said.code).toBe(EXIT.ok)
+    expect(said.out).toContain('Updated e1 ("Tests" to itself): a loop that says "while". The loop is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
+    expect((await kept()).warnings).toEqual([])
+    expect((await kept()).doc.edges.e1).toMatchObject({ logic: 'while', factory: { role: 'flow', on: 'failed' } })
+    expect((await arch3d(['outline', whiles], { cwd: dir })).out).toContain('logic while)')
+    const refused = await arch3d(['apply', whiles, '-'], { cwd: dir, stdin: '[{ "op": "updateConnector", "connector": "e1", "logic": "until" }]' })
+    expect(refused.code).toBe(EXIT.refused)
+    expect(refused.err).toContain('"logic" must be one of "while", "recursive", not "until".')
+    const off = await arch3d(['apply', whiles, '-'], { cwd: dir, stdin: '[{ "op": "updateConnector", "connector": "e1", "logic": null }]' })
+    expect(off.out).toContain('Updated e1 ("Tests" to itself): a loop that no longer says "while".')
+    expect(Object.hasOwn((await kept()).doc.edges.e1, 'logic')).toBe(false)
+  })
+
+  describe('--logic on connect and on update-connector', () => {
+    /** A drawing in a file of its own: the shapes "Tests" (n1) and "Merge" (n2), joined by e1. */
+    async function twoShapes(name: string): Promise<string> {
+      const drawing = `${name}.arch3d.json`
+      await arch3d(['new', name, '--file', drawing], { cwd: dir })
+      for (const label of ['Tests', 'Merge']) await arch3d(['add-shape', drawing, '--kind', 'roundedBox', '--label', label], { cwd: dir })
+      await arch3d(['connect', drawing, 'Tests', 'Merge'], { cwd: dir })
+      return drawing
+    }
+    const edges = async (drawing: string) => parseDocument(await readFile(path.join(dir, drawing), 'utf8')).doc.edges
+    /** What the operation says of a word that is no kind: made from the model's table, as the operation makes it. */
+    const noKind = (word: string): string => `"logic" must be one of ${LOOP_LOGIC_KINDS.map((kind) => `"${kind}"`).join(', ')}, not "${word}".`
+    const ONLY_ON_A_LOOP = 'A connector says its logic only on a loop, a connector from a shape to itself.'
+
+    it('the word reaches the operation from both commands: the file keeps it, and the answer says what the operation laid', async () => {
+      const drawing = await twoShapes('logic-reaches')
+      const made = await arch3d(['connect', drawing, 'Tests', 'Tests', '--logic', 'recursive'], { cwd: dir })
+      expect(made.code).toBe(EXIT.ok)
+      expect(made.out).toContain('Connected "Tests" to itself (e2): a loop that says "recursive".')
+      expect((await edges(drawing)).e2.logic).toBe('recursive')
+      const changed = await arch3d(['update-connector', drawing, 'e2', '--logic', 'while'], { cwd: dir })
+      expect(changed.code).toBe(EXIT.ok)
+      expect(changed.out).toContain('Updated e2 ("Tests" to itself): a loop that says "while". The loop is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
+      expect((await edges(drawing)).e2).toMatchObject({ logic: 'while', factory: { role: 'flow', on: 'failed' } })
+    })
+
+    it("a word that is no kind is refused in the operation's own sentence by both commands, and nothing is laid", async () => {
+      const drawing = await twoShapes('logic-no-kind')
+      for (const word of ['until', 'none']) {
+        const made = await arch3d(['connect', drawing, 'Tests', 'Tests', '--logic', word], { cwd: dir })
+        expect(made.code).toBe(EXIT.refused)
+        expect(made.err).toContain(noKind(word))
+      }
+      expect(Object.keys(await edges(drawing))).toEqual(['e1'])
+      await arch3d(['connect', drawing, 'Tests', 'Tests'], { cwd: dir })
+      const changed = await arch3d(['update-connector', drawing, 'e2', '--logic', 'until'], { cwd: dir })
+      expect(changed.code).toBe(EXIT.refused)
+      expect(changed.err).toContain(noKind('until'))
+      expect(Object.hasOwn((await edges(drawing)).e2, 'logic')).toBe(false)
+    })
+
+    it("a logic on a connector between two shapes is refused in the operation's own sentence by both commands", async () => {
+      const drawing = await twoShapes('logic-two-shapes')
+      const made = await arch3d(['connect', drawing, 'Merge', 'Tests', '--logic', 'while'], { cwd: dir })
+      expect(made.code).toBe(EXIT.refused)
+      expect(made.err).toContain(`"logic" cannot be said here: "from" and "to" are two shapes ("Merge" (n2) and "Tests" (n1)). ${ONLY_ON_A_LOOP}`)
+      const changed = await arch3d(['update-connector', drawing, 'e1', '--logic', 'while'], { cwd: dir })
+      expect(changed.code).toBe(EXIT.refused)
+      expect(changed.err).toContain(`"logic" cannot be said here: e1 joins two shapes ("Tests" (n1) and "Merge" (n2)). ${ONLY_ON_A_LOOP}`)
+      expect(Object.keys(await edges(drawing))).toEqual(['e1'])
+    })
+
+    it("update-connector --logic none takes a loop's logic off, as the operation's null does", async () => {
+      const drawing = await twoShapes('logic-off')
+      await arch3d(['connect', drawing, 'Tests', 'Tests', '--logic', 'recursive'], { cwd: dir })
+      const off = await arch3d(['update-connector', drawing, 'Tests', 'Tests', '--logic', 'none'], { cwd: dir })
+      expect(off.code).toBe(EXIT.ok)
+      expect(off.out).toContain('Updated e2 ("Tests" to itself): a loop that no longer says "recursive".')
+      expect(Object.hasOwn((await edges(drawing)).e2, 'logic')).toBe(false)
+    })
+
+    it('update-connector with nothing to change names --logic among what it changes', async () => {
+      const drawing = await twoShapes('logic-nothing-asked')
+      expect((await arch3d(['update-connector', drawing, 'e1'], { cwd: dir })).err).toContain('--color, --logic, --reverse or --remove.')
+    })
+  })
+})
+
+describe('on a workspace folder, with no server', () => {
+  let dir: string
+
+  beforeAll(async () => {
+    dir = await folder('folder-mode')
+  })
+
+  it('creates, lists, changes and deletes diagrams by id', async () => {
+    expect((await arch3d(['list'], { cwd: dir })).out).toContain('No diagrams yet in')
+    const created = await arch3d(['new', 'Checkout flow', '--from-ops', '-', '--json'], { cwd: dir, stdin: '[{"op":"addShape","concept":"gateway","label":"API"}]' })
+    expect(created.json()).toMatchObject({ id: 'checkout-flow', file: path.join(dir, 'diagrams', 'checkout-flow.arch3d.json'), revision: null, results: [{ op: 'addShape', id: 'n1' }] })
+    expect(existsSync(path.join(dir, 'diagrams', 'checkout-flow.arch3d.json'))).toBe(true)
+
+    // By id, and by name.
+    expect((await arch3d(['add-shape', 'checkout-flow', '--concept', 'service', '--label', 'Orders'], { cwd: dir })).out).toContain('2 shapes')
+    expect((await arch3d(['connect', 'Checkout flow', 'API', 'Orders', '--json'], { cwd: dir })).json()).toMatchObject({ id: 'checkout-flow', results: [{ op: 'connect', id: 'e1' }] })
+    const listed = await arch3d(['list'], { cwd: dir })
+    expect(listed.out).toMatch(/checkout-flow\s+Checkout flow\s+1\s+2\s+1/)
+    expect((await arch3d(['list', '--json'], { cwd: dir })).json().diagrams).toHaveLength(1)
+
+    // --dir and ARCH3D_DIR name the folder from anywhere.
+    expect((await arch3d(['outline', 'checkout-flow', '--dir', path.join(dir, 'diagrams')])).out).toContain('"Orders"')
+    expect((await arch3d(['outline', 'checkout-flow'], { env: { ARCH3D_DIR: path.join(dir, 'diagrams') } })).out).toContain('"Orders"')
+
+    expect((await arch3d(['new', 'Other', '--id', 'checkout-flow'], { cwd: dir })).code).toBe(EXIT.refused)
+    expect((await arch3d(['outline', 'no-such'], { cwd: dir })).code).toBe(EXIT.notFound)
+    // Revisions are a server's: without one, asking for a revision is a mistake rather than a silent pass.
+    expect((await arch3d(['apply', 'checkout-flow', '-', '--if-revision', '1'], { cwd: dir, stdin: '[{"op":"layout"}]' })).code).toBe(EXIT.usage)
+    expect((await arch3d(['apply', 'checkout-flow', '-'], { cwd: dir, stdin: '[{"op":"layout"}]' })).out).not.toContain('revision')
+    expect((await arch3d(['export', 'checkout-flow', '--out', 'flow.svg'], { cwd: dir })).code).toBe(EXIT.ok)
+    expect((await arch3d(['delete', 'checkout-flow'], { cwd: dir })).out).toContain('Deleted')
+    expect(existsSync(path.join(dir, 'diagrams', 'checkout-flow.arch3d.json'))).toBe(false)
+  })
+
+  it('status says there is no server, and exits with 5', async () => {
+    const ran = await arch3d(['status', '--json'], { cwd: dir })
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.json()).toEqual({ running: false, url: 'http://127.0.0.1:1', folder: path.join(dir, 'diagrams') })
+  })
+
+  it('status names the folder of the variable where no server answers, under today\'s name before the earlier one', async () => {
+    const [todays, earlier] = variableNames('DIR')
+    const folderSaid = async (env: NodeJS.ProcessEnv): Promise<unknown> => (await arch3d(['status', '--json'], { cwd: dir, env })).json().folder
+    expect(await folderSaid({ [earlier]: 'of-before' })).toBe(path.join(dir, 'of-before'))
+    expect(await folderSaid({ [todays]: 'of-today', [earlier]: 'of-before' })).toBe(path.join(dir, 'of-today'))
+  })
+
+  it('a server that was asked for and is not there is exit 5', async () => {
+    const ran = await arch3d(['list', '--server', 'http://127.0.0.1:1'])
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.err).toContain('No Superglass server is answering at http://127.0.0.1:1 (given with --server)')
+    expect((await arch3d(['list'], { env: { ARCH3D_SERVER: '127.0.0.1:1' } })).err).toContain('from ARCH3D_SERVER')
+    expect((await arch3d(['list', '--server', 'ftp://nope'])).code).toBe(EXIT.usage)
+  })
+
+  it('a server that the variable names under today\'s word and that is not there is exit 5, and the sentence says the name that was set', async () => {
+    const [todays, earlier] = variableNames('SERVER')
+    const ran = await arch3d(['list'], { env: { [todays]: '127.0.0.1:1', [earlier]: '127.0.0.1:2' } })
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.err).toContain(`No Superglass server is answering at http://127.0.0.1:1 (from ${todays})`)
+  })
+})
+
+describe('against a running server', () => {
+  let running: RunningServer
+  let dir: string
+  let server: string[]
+
+  beforeAll(async () => {
+    dir = await folder('server-mode')
+    const appDir = await folder('server-app')
+    await writeFile(path.join(appDir, 'index.html'), '<!doctype html><html><head><title>Superglass test app</title></head><body></body></html>')
+    running = await startServer({ dir: path.join(dir, 'workspace'), port: 0, appDir, watch: false })
+    server = ['--server', running.url]
+  })
+
+  afterAll(async () => {
+    await running.close()
+  })
+
+  it('does the same things over the API', async () => {
+    const status = await arch3d(['status', ...server, '--json'])
+    expect(status.code).toBe(EXIT.ok)
+    expect(status.json()).toMatchObject({ running: true, url: running.url, workspace: running.workspace.dir, app: true })
+
+    const created = await arch3d(['new', 'Checkout', ...server, '--json'])
+    expect(created.json()).toMatchObject({ id: 'checkout', server: running.url, revision: 1, url: `${running.url}/?doc=checkout` })
+    expect((await arch3d(['add-shape', 'checkout', '--concept', 'service', '--label', 'Orders', ...server])).out).toBe(
+      `Added shape n1 at 0,0\n"checkout" on ${running.url}: 1 layer, 1 shape, 0 connectors (revision 2)`,
+    )
+    await arch3d(['add-shape', 'Checkout', '--concept', 'database', '--label', 'Orders DB', ...server])
+    expect((await arch3d(['connect', 'checkout', 'Orders', 'Orders DB', '--label', 'SQL', ...server, '--json'])).json()).toMatchObject({ id: 'checkout', revision: 4, results: [{ op: 'connect', id: 'e1' }] })
+    expect((await arch3d(['layout', 'checkout', ...server])).code).toBe(EXIT.ok)
+
+    // The server is where the work happened: its workspace has the file, and everyone watching was told who did it.
+    const stored = await running.workspace.get('checkout')
+    expect(Object.values(stored.document.nodes).map((node) => node.label)).toEqual(['Orders', 'Orders DB'])
+    expect((await arch3d(['list', ...server])).out).toContain(`1 diagram on ${running.url}`)
+    expect((await arch3d(['outline', 'checkout', ...server])).out).toContain('-> n2 "Orders DB" (e1 "SQL")')
+    expect((await arch3d(['show', 'checkout', ...server, '--json'])).json()).toMatchObject({ id: 'checkout', revision: stored.revision })
+  })
+
+  it('honours --if-revision, and passes the server\'s refusals on', async () => {
+    const stale = await arch3d(['apply', 'checkout', '-', '--if-revision', '1', ...server, '--json'], { stdin: '[{"op":"layout"}]' })
+    expect(stale.code).toBe(EXIT.refused)
+    expect(JSON.parse(stale.err)).toMatchObject({ exit: EXIT.refused, revision: expect.any(Number), error: expect.stringContaining('has changed since revision 1') })
+    expect((await arch3d(['connect', 'checkout', 'Orders', 'Nowhere', ...server])).err).toContain('"to" "Nowhere" is not the id or the label of a shape')
+    const missing = await arch3d(['outline', 'no-such', ...server])
+    expect(missing.code).toBe(EXIT.notFound)
+    expect(missing.err).toContain('There is no diagram called "no-such"')
+    expect((await arch3d(['new', 'Again', '--id', 'checkout', ...server])).code).toBe(EXIT.refused)
+  })
+
+  it('exports through the server and prints the address of the app', async () => {
+    const out = path.join(dir, 'checkout.svg')
+    expect((await arch3d(['export', 'checkout', '--out', out, ...server, '--json'])).json()).toMatchObject({ format: 'svg', out, renderer: 'node', mime: 'image/svg+xml' })
+    expect(await readFile(out, 'utf8')).toContain('<title>Checkout</title>')
+
+    const opened = await arch3d(['open', 'checkout', '--view', '2d', ...server])
+    expect(opened.out).toBe(`${running.url}/?doc=checkout&mode=2d`)
+    expect((await arch3d(['open', 'checkout', '--print', ...server, '--json'])).json()).toMatchObject({ url: `${running.url}/?doc=checkout`, opened: false })
+    expect((await arch3d(['open', 'no-such', ...server])).code).toBe(EXIT.notFound)
+    // A file in the folder the server serves has an address too.
+    const viaFile = await arch3d(['open', path.join(running.workspace.dir, 'checkout.arch3d.json'), '--print'], { env: { ARCH3D_SERVER: running.url } })
+    expect(viaFile.out).toBe(`${running.url}/?doc=checkout`)
+  })
+
+  it('serve says so when the server is already running, instead of failing', async () => {
+    const again = await arch3d(['serve', '--port', String(running.port), '--json'])
+    expect(again.code).toBe(EXIT.ok)
+    expect(again.json()).toMatchObject({ url: running.url, started: false })
+    const other = await arch3d(['serve', '--port', String(running.port), '--dir', path.join(dir, 'elsewhere')])
+    expect(other.code).toBe(EXIT.refused)
+    expect(other.err).toContain('is already running')
+  })
+
+  it('deletes', async () => {
+    expect((await arch3d(['delete', 'checkout', ...server])).out).toBe(`Deleted "checkout" on ${running.url}`)
+    expect(await running.workspace.list()).toEqual([])
+  })
+})
+
+describe('catalogue', () => {
+  it('lists kinds and concepts with no server', async () => {
+    const all = await arch3d(['catalogue'])
+    expect(all.code).toBe(EXIT.ok)
+    expect(all.out).toContain('Shape kinds (--kind)')
+    expect(all.out).toMatch(/roundedBox\s+160x80x28/)
+    expect(all.out).toMatch(/Architecture\n\s+CONCEPT/)
+    expect(all.out).toMatch(/claude-code\s+\w+\s+\d+x\d+\s+#[0-9a-f]{6}\s+Claude as a coding agent/)
+    expect((await arch3d(['catalogue', '--json'])).json()).toEqual(JSON.parse(JSON.stringify(catalogue())))
+  })
+
+  it('filters by section and by words', async () => {
+    const group = await arch3d(['catalogue', '--group', 'arch', '--json'])
+    expect(group.json().groups).toEqual(['Architecture'])
+    expect(group.json().concepts.map((c: { id: string }) => c.id)).toContain('database')
+    expect(group.json().kinds).toEqual([])
+    const search = await arch3d(['catalogue', '--search', 'vector store'])
+    expect(search.out).toContain('Concepts matching "vector store"')
+    expect(search.out).toContain('rag-db')
+    expect((await arch3d(['catalogue', '--kinds', '--json'])).json().concepts).toEqual([])
+    expect((await arch3d(['catalogue', '--search', 'zzzz'])).out).toContain('Nothing in the catalogue matches')
+    const unknown = await arch3d(['catalogue', '--group', 'Wizards'])
+    expect(unknown.code).toBe(EXIT.usage)
+    expect(unknown.err).toContain('There is no concept section called "Wizards". Sections: Agents')
+  })
+
+  it('selectCatalogue and resolveGroup', () => {
+    const full = catalogue()
+    expect(resolveGroup(full.groups, 'ci/cd')).toBe('CI/CD')
+    expect(resolveGroup(full.groups, 'Agent p')).toBe('Agent processes')
+    expect(selectCatalogue(full, {}).concepts).toHaveLength(full.concepts.length)
+    expect(selectCatalogue(full, { search: 'cylinder' }).kinds.map((kind) => kind.kind)).toEqual(['cylinder'])
+    const both = selectCatalogue(full, { group: 'Tests', search: 'load' })
+    expect(both.concepts.map((concept) => concept.id)).toEqual(['performance-tests'])
+  })
+})
+
+describe('the pure parts of the commands', () => {
+  it('nameFromFile', () => {
+    expect(nameFromFile('./docs/software-factory.arch3d.json')).toBe('Software factory')
+    expect(nameFromFile('agent_flow.json')).toBe('Agent flow')
+    expect(nameFromFile('.arch3d.json')).toBe('Untitled diagram')
+  })
+
+  it('formatFromFile', () => {
+    expect(formatFromFile('a/b/checkout.SVG')).toBe('svg')
+    expect(formatFromFile('x.jpg')).toBe('jpeg')
+    expect(formatFromFile('x.jpeg')).toBe('jpeg')
+    expect(formatFromFile('x.arch3d.json')).toBe('json')
+    expect(formatFromFile('x.txt')).toBeUndefined()
+    expect(formatFromFile('noextension')).toBeUndefined()
+  })
+
+  it('exportOptions: flags become the options of docs/api.md, and --option wins', () => {
+    const values = { view: '2D', camera: 'Overview', width: '1920', height: '1080', 'include-inside': false, 'per-layer': true, in: 'g1', option: ['quality=0.9', 'width=800', 'viewport.width=1200'] }
+    expect(exportOptions({ values, positionals: [] }, 'export')).toEqual({
+      mode: '2d',
+      view: 'Overview',
+      width: 800,
+      height: 1080,
+      includeSubDiagrams: false,
+      perLayer: true,
+      diagram: 'g1',
+      quality: 0.9,
+      viewport: { width: 1200 },
+    })
+    expect(exportOptions({ values: {}, positionals: [] }, 'export')).toEqual({})
+    expect(() => exportOptions({ values: { width: 'wide' }, positionals: [] }, 'export')).toThrow(/--width must be a number/)
+    expect(() => exportOptions({ values: { theme: 'sepia' }, positionals: [] }, 'export')).toThrow(/--theme must be one of dark, light/)
+  })
+
+  it('mcpConfig starts this installation', async () => {
+    expect(mcpConfig('/opt/superglass')).toEqual({ mcpServers: { arch3d: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } })
+    expect(mcpConfig('/opt/superglass', '/data').mcpServers.arch3d.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data'])
+    const printed = (await arch3d(['mcp', '--config'])).json()
+    expect(printed.mcpServers.arch3d.command).toBe('node')
+    expect(existsSync(printed.mcpServers.arch3d.args[0])).toBe(true)
+  })
+
+  it('"mcp --config" with no --server prints what it always printed, and keeps a --server it is given', async () => {
+    const script = (await arch3d(['mcp', '--config'])).json().mcpServers.arch3d.args[0]
+    expect((await arch3d(['mcp', '--config'])).out).toBe(JSON.stringify({ mcpServers: { arch3d: { command: 'node', args: [script, 'mcp'] } } }, null, 2))
+    const named = (await arch3d(['mcp', '--config', '--server', 'http://127.0.0.1:5861'])).json()
+    expect(named.mcpServers.arch3d.args).toEqual([script, 'mcp', '--server', 'http://127.0.0.1:5861'])
+    expect(mcpConfig('/opt/superglass', '/data', 'http://127.0.0.1:5861').mcpServers.arch3d.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data', '--server', 'http://127.0.0.1:5861'])
+  })
+})

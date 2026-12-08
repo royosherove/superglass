@@ -1,0 +1,177 @@
+import { isValidElement } from 'react'
+import type { ReactElement } from 'react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { canvasCommands } from '../../commands/defs/canvas'
+import { fakeCamera } from '../../commands/defs/testkit'
+import { viewCommands } from '../../commands/defs/view'
+import { splitDefs } from '../../commands/meta'
+import type { CommandDef } from '../../commands/meta'
+import { isSingleKey, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import { BACKGROUNDS } from '../../model/defaults'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { closeCanvasColour, useCanvasColour } from '../../ui/canvas/colourPanel'
+import { Chip } from '../../ui/kit'
+import type { MenuActionItem, MenuItem } from '../../ui/kit'
+import { bridge } from '../bridge'
+import { canvasRows } from './canvasRows'
+import { buildContextMenu } from './contextMenu'
+import { mountFakeStage } from './testing/fakeStage'
+
+/**
+ * The canvas's rows of the empty stage's menu, against the REAL commands of the View group: a row is its
+ * command, so what a row shows and does is read off the document and the registry here, not off a stand-in.
+ */
+
+const AT = { x: 400, y: 300 }
+const settings = () => useDoc.getState().doc.settings
+const colourOf = (id: string) => BACKGROUNDS.find((preset) => preset.id === id)!.color
+
+/** The canvas's commands: the five colours, the four switches and the canvas's own (./canvas.ts), as the app registers them. */
+const CANVAS: CommandDef[] = [...viewCommands().filter((def) => /^view\.(background\.|grid$|snap$|sheets$|shadows$)/.test(def.id)), ...canvasCommands()]
+const CANVAS_IDS = CANVAS.map((def) => def.id)
+/** One command of “Auto arrange”, the group the canvas’s rows follow: a stand-in, registered by the test that needs it. */
+const ARRANGE = 'arrange.tidyConnectors'
+
+function row(items: readonly MenuItem[], label: string): MenuActionItem {
+  const found = items.find((item): item is MenuActionItem => item.type !== 'separator' && item.type !== 'label' && item.label === label)
+  if (!found) throw new Error(`No menu entry "${label}"`)
+  return found
+}
+const labels = (items: readonly MenuItem[]) => items.map((item) => (item.type === 'separator' ? '-' : item.label))
+const colours = () => row(canvasRows(AT), 'Canvas colour').submenu!
+const switches = () => row(canvasRows(AT), 'Canvas properties').submenu!
+/** The rows of the ready-made colours, and of the four switches: what stands before each submenu's line. */
+const presets = () => colours().slice(0, BACKGROUNDS.length) as MenuActionItem[]
+const four = () => switches().slice(0, 4) as MenuActionItem[]
+/** The two commands that lead on from the submenus. */
+const MORE = ['view.background.custom', 'view.canvas']
+
+beforeEach(() => {
+  useDoc.getState().newDocument('Test')
+  useUI.setState({ appMode: 'factory', factoryView: 'build', selection: { nodeIds: [], edgeIds: [] }, toasts: [] })
+  setSingleKeysEnabled(true)
+  bridge.camera = fakeCamera()
+  bridge.store = null
+  closeCanvasColour()
+  unregisterCommands([ARRANGE])
+  registerCommands(splitDefs(CANVAS))
+})
+
+describe('the canvas’s rows on a right click', () => {
+  it('are the colour, the properties and the start view, in their settled order', () => {
+    expect(labels(canvasRows(AT))).toEqual(['Canvas colour', 'Canvas properties', 'Set this view as the start view'])
+  })
+
+  it('stand in the empty stage’s menu as a group of their own, after “Auto arrange” and before “Export”', () => {
+    registerCommands([{ id: ARRANGE, title: 'Tidy connectors', group: 'Arrange', run: () => undefined }])
+    expect(labels(buildContextMenu({ type: 'empty' }, AT)).slice(-7)).toEqual(['Auto arrange', '-', 'Canvas colour', 'Canvas properties', 'Set this view as the start view', '-', 'Export'])
+  })
+
+  it('are the same in Basic', () => {
+    const factory = labels(buildContextMenu({ type: 'empty' }, AT))
+    useUI.setState({ appMode: 'basic' })
+    expect(labels(buildContextMenu({ type: 'empty' }, AT))).toEqual(factory)
+  })
+
+  it('leave the menu as it was while their commands are not registered', () => {
+    unregisterCommands(CANVAS_IDS)
+    expect(canvasRows(AT)).toEqual([])
+    expect(labels(buildContextMenu({ type: 'empty' }, AT)).slice(-3)).toEqual(['Zoom to fit', '-', 'Export'])
+  })
+})
+
+describe('“Canvas colour”', () => {
+  it('lists the preset colours by their names, in their order, and after a line “More colours…”', () => {
+    expect(labels(colours())).toEqual([...BACKGROUNDS.map((preset) => preset.name), '-', 'More colours…'])
+  })
+
+  it('lists the preset colours alone, with no line, while “Choose a canvas colour…” is not registered', () => {
+    unregisterCommands(MORE)
+    expect(labels(colours())).toEqual(BACKGROUNDS.map((preset) => preset.name))
+  })
+
+  it('“More colours…” opens the colour’s panel where the canvas was right-clicked', () => {
+    mountFakeStage({ box: { left: 0, top: 0, width: 1200, height: 700 } })
+    row(colours(), 'More colours…').onSelect?.()
+    expect(useCanvasColour.getState().at).toEqual(AT)
+  })
+
+  it('shows a sample of each colour beside its name', () => {
+    const samples = presets().map((item) => {
+      const icon = item.icon
+      return isValidElement(icon) && icon.type === Chip ? (icon as ReactElement<{ color: string }>).props.color : undefined
+    })
+    expect(samples).toEqual(BACKGROUNDS.map((preset) => preset.color))
+  })
+
+  it('ticks the colour the drawing has, and no other', () => {
+    useDoc.getState().updateSettings({ background: colourOf('graphite') })
+    expect(presets().map((item) => item.checked)).toEqual([false, false, true, false, false])
+  })
+
+  it('colours the canvas in one undo step', () => {
+    row(colours(), 'Paper').onSelect?.()
+    expect(settings().background).toBe(colourOf('paper'))
+    useDoc.getState().undo()
+    expect(settings().background).toBe(colourOf('blueprint'))
+  })
+})
+
+describe('“Canvas properties”', () => {
+  it('lists the four switches under their commands’ own words, and after a line “More canvas properties…”', () => {
+    expect(labels(switches())).toEqual(['Show grid', 'Snap to grid', 'Show layer sheets', 'Show shadows', '-', 'More canvas properties…'])
+  })
+
+  it('lists the four switches alone, with no line, while “More canvas properties…” is not registered', () => {
+    unregisterCommands(MORE)
+    expect(labels(switches())).toEqual(['Show grid', 'Snap to grid', 'Show layer sheets', 'Show shadows'])
+  })
+
+  it('“More canvas properties…” leaves nothing selected and shows the Design tab', () => {
+    useUI.setState({ selection: { nodeIds: ['n1'], edgeIds: [] }, sidePanel: 'agent' })
+    row(switches(), 'More canvas properties…').onSelect?.()
+    expect([useUI.getState().selection.nodeIds, useUI.getState().sidePanel]).toEqual([[], 'design'])
+  })
+
+  it('ticks each switch as the drawing has it', () => {
+    useDoc.getState().updateSettings({ showGrid: false, snapToGrid: true, showLayerPlanes: false, showShadows: true })
+    expect(four().map((item) => item.checked)).toEqual([false, true, false, true])
+  })
+
+  it('turns the grid off, and the tick with it', () => {
+    expect(settings().showGrid).toBe(true)
+    row(switches(), 'Show grid').onSelect?.()
+    expect(settings().showGrid).toBe(false)
+    expect(row(switches(), 'Show grid').checked).toBe(false)
+  })
+
+  it('shows the key of each switch that has one', () => {
+    expect(four().map((item) => item.shortcut)).toEqual(['G', 'Shift+G', undefined, 'Shift+W'])
+  })
+
+  it('names no key that does nothing while single keys are off', () => {
+    setSingleKeysEnabled(false)
+    const named = four().map((item) => item.shortcut)
+    expect(named.filter((chord) => chord !== undefined && isSingleKey(chord))).toEqual([])
+    expect(named).toEqual([undefined, undefined, undefined, undefined])
+  })
+})
+
+describe('“Set this view as the start view”', () => {
+  const start = () => row(canvasRows(AT), 'Set this view as the start view')
+
+  it('keeps the camera as the view the drawing opens with', () => {
+    start().onSelect?.()
+    expect(useDoc.getState().doc.views).toEqual([expect.objectContaining({ name: 'Start view', pose: bridge.camera?.getPose(), start: true })])
+  })
+
+  it('works inside a shape’s diagram: it keeps the camera as the view that diagram opens with', () => {
+    const shape = useDoc.getState().addNode({ layerId: useDoc.getState().doc.layers[0].id })
+    useDoc.getState().createSubDiagram(shape)
+    useDoc.getState().enterDiagram(shape)
+    expect(start().disabled).toBeFalsy()
+    start().onSelect?.()
+    expect(useDoc.getState().doc.views).toEqual([expect.objectContaining({ name: 'Start view', start: true })])
+  })
+})

@@ -1,0 +1,12 @@
+{
+  "name": "Chief of staff",
+  "hint": "An agent that runs the other agents and keeps the whole factory on course",
+  "group": "Agents",
+  "kind": "cloud",
+  "style": { "fill": "#0f9d6b" },
+  "size": { "width": 190, "height": 56 },
+  "sim": { "delay": 0.3 },
+  "words": "cos manager boss director head supervisor oversees governs runs factory",
+  "run": { "takes": 60, "tokens": 8000, "cost": 0.12, "flaws": 0 },
+  "order": 40
+}

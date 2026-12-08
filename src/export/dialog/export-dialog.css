@@ -1,0 +1,446 @@
+/*
+ * The export dialog: formats on the left, the chosen format's options on the right.
+ * Built from kit controls; this file only lays them out and draws the two parts the kit does not have
+ * (the format list and the preview). Tokens only, as everywhere in the chrome.
+ */
+
+.xd {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  column-gap: var(--sp-4);
+  /* Tall enough to show every format without scrolling; shorter only when the window is. */
+  height: min(566px, calc(100vh - 180px));
+  min-height: 240px;
+  transition: opacity var(--dur) var(--ease);
+}
+
+/* While an export runs the choices are locked; the footer carries the progress and the way out. */
+.xd[inert],
+.xd__what[inert] {
+  opacity: 0.5;
+}
+
+/*
+ * AI factory: the switch "What to export" is one row above the two columns. The columns give it its height
+ * (the row and the gap under it), so the dialog is as tall as it was and still fits a window of 720.
+ */
+.xd__what {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 28px;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.xd__what-label {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.xd--switch {
+  height: min(566px, calc(100vh - 180px - 28px - var(--sp-2)));
+}
+
+/* Said, not shown: the line that tells a screen reader an export started and how far along it is. */
+.xd__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ formats */
+
+.xd__formats {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Room for the focus ring of the first and last rows, which a scrolling box would otherwise clip. */
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.xd__group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.xd__group + .xd__group {
+  margin-top: 6px;
+}
+
+.xd__group-title {
+  padding: 0 var(--sp-2) 2px;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.xd__format {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: var(--sp-2);
+  padding: 4px var(--sp-2) 5px;
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: default;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.xd__format:hover {
+  background: var(--bg-hover);
+}
+
+.xd__format[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.xd__format-icon {
+  margin-top: 1px;
+  color: var(--text-muted);
+}
+
+.xd__format-name {
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.xd__format[aria-selected='true'] .xd__format-icon,
+.xd__format[aria-selected='true'] .xd__format-name {
+  color: var(--accent);
+}
+
+.xd__format-about {
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.xd__format-note {
+  grid-column: 2;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+/* In a short window every format still fits: the rows sit a little closer rather than the last one being cut. */
+@media (max-height: 760px) {
+  .xd__format {
+    padding-block: 3px 4px;
+  }
+
+  .xd__group + .xd__group {
+    margin-top: 3px;
+  }
+
+  /* Under the switch the list has a row less of room: closer again, so the diagram's ten formats still fit. */
+  .xd--switch .xd__format {
+    padding-block: 1px 2px;
+  }
+
+  .xd--switch .xd__group + .xd__group {
+    margin-top: 2px;
+  }
+
+  .xd--switch .xd__group-title {
+    padding-bottom: 0;
+  }
+}
+
+/*
+ * Where a list is longer than its room after all, its cut edge fades out, so it is plain that there is more
+ * (scrollbars are drawn only while scrolling on a Mac). The fade follows the scroll position: none at the top
+ * edge of a list that starts at its top, none at the bottom of one scrolled to its end, and none at all on a
+ * list that fits. Browsers without scroll-driven animations show the plain, unfaded list.
+ */
+@property --xd-cut-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --xd-cut-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes xd-cut {
+  0% {
+    --xd-cut-top: 0px;
+    --xd-cut-bottom: 28px;
+  }
+
+  12%,
+  88% {
+    --xd-cut-top: 28px;
+    --xd-cut-bottom: 28px;
+  }
+
+  100% {
+    --xd-cut-top: 28px;
+    --xd-cut-bottom: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .xd__formats,
+  .xd__options {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--xd-cut-top),
+      #000 calc(100% - var(--xd-cut-bottom)),
+      transparent
+    );
+    animation: xd-cut linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+/* ------------------------------------------------------------------ options */
+
+.xd__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.xd__lead {
+  margin: 0 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.xd__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* A colour chip beside the background choice keeps its own width. */
+.xd__chip {
+  flex: none;
+}
+
+.xd__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.xd__error svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+/* What an entry other than the diagram is of, and what will be made of it, said before it is made. */
+.xd__about {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.xd__about-title {
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xd__about-summary {
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------------ text */
+
+/* The first lines of a text export, as the file will have them. It takes the room the preview and the options leave. */
+.xd__text {
+  position: relative;
+  display: flex;
+  flex: 1 1 208px;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-height: 120px;
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+}
+
+.xd__text-lines {
+  margin: 0;
+  outline: none;
+  color: var(--text);
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.xd__text-lines:focus-visible {
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+
+.xd__text-more {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* ------------------------------------------------------------------ preview */
+
+.xd__preview {
+  position: relative;
+  display: grid;
+  /*
+   * Its full height when there is room; it gives way before an option is pushed out of sight. Down to 88px: in a
+   * 720px window that is what the longest list needs (a see-through GIF of a dark diagram with lower layers out
+   * of sight, three hints of three lines), and the picture in it is still one to judge the framing by.
+   */
+  flex: 0 1 208px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 88px;
+  margin-bottom: var(--sp-1);
+  padding: var(--sp-2);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+}
+
+.xd__preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  /* The edge of the exported frame, which would otherwise melt into a background of the same colour. */
+  outline: 1px solid var(--line-strong);
+  transition: opacity var(--dur) var(--ease);
+}
+
+/* See-through parts of the picture show the classic checkerboard. */
+.xd__preview--clear img {
+  background-color: var(--bg-panel);
+  background-image: conic-gradient(var(--line) 25%, transparent 0 50%, var(--line) 0 75%, transparent 0);
+  background-size: 14px 14px;
+}
+
+.xd__preview[aria-busy='true'] img {
+  opacity: 0.6;
+}
+
+.xd__preview-wait {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+}
+
+.xd__preview-note {
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/*
+ * What the preview on show leaves out of the drawing's pictures. Empty, it lies at the lower edge of the preview's
+ * own box and takes no room. While it speaks it is a row of the box's own grid under the picture, from edge to
+ * edge: one line of text, cut where the box is narrower than the sentence (the whole sentence is its title, and is
+ * read out). The picture is drawn in the room above it, 21 pixels less, and nothing covers it. The box keeps its
+ * height: no line of the window moves when the line comes and when it goes.
+ */
+.xd__preview-lacks {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-align: center;
+}
+
+.xd__preview-lacks:not(:empty) {
+  position: static;
+  grid-row: 2;
+  justify-self: stretch;
+  /* Out to the box's edges, over its padding. */
+  margin: var(--sp-1) calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2));
+  padding: var(--sp-1) var(--sp-2);
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.xd__file {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  /* The file's name takes the room that is left and never asks for any: with no width of its own the dialog
+     would count a long name whole in the least it needs, and grow past a narrow window (it has `flex: 1`). */
+  width: 0;
+  min-width: 0;
+  margin-right: auto;
+  line-height: 1.3;
+}
+
+.xd__file-name,
+.xd__file-about {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xd__file-name {
+  font-size: var(--text-md);
+}
+
+.xd__file-about {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.xd__progress {
+  flex: 1;
+  min-width: 0;
+}

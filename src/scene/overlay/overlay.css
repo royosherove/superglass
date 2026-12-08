@@ -1,0 +1,263 @@
+/*
+ * HTML drawn over the stage by the overlay module: the inline label editor, the drop hint and the hints on an
+ * empty diagram. (The context menu is the kit's and lives in a portal.)
+ *
+ * The stage's document colours are set on the root by SceneOverlay:
+ *   --so-page     the diagram's background
+ *   --so-select   the selection colour the scene uses on that background
+ */
+
+/* One box over the whole stage. It takes no pointer events itself (the stage does); the few things inside
+   that need them ask for them. Two classes, to outrank `.app__overlay > *` whatever the stylesheet order. */
+.app__overlay > .scene-overlay {
+  position: absolute;
+  inset: 0;
+  /* clip, not hidden: a clipped box cannot be scrolled at all, so typing in a field that pokes out of view
+     can never drag the stage sideways the way "scroll the caret into view" otherwise would. */
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ label editor */
+
+/* Size, position, alignment, wrapping, corner radius and the two paddings are written every frame by LabelEditor. */
+.so-editor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  /* A field that is only as wide as its text stays wide enough to see and click into when it is empty. */
+  min-width: 3.5em;
+  /* Invisible until the first frame has put it on the label. */
+  opacity: 0;
+  pointer-events: none;
+  /* The scene's labels are set at this line height (scene/nodes/textFit.ts, scene/edges/look.ts). */
+  line-height: 1.2;
+  letter-spacing: 0;
+  /* The selection colour, with a faint line in the text's own colour inside it: the selection colour alone
+     disappears on a fill of its own hue (an amber frame on a yellow note), the text colour never does. */
+  outline: 1px solid color-mix(in srgb, var(--so-select) 75%, transparent);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* The field and an invisible copy of its text share one grid cell, so the box is always exactly as big as
+   the text needs: no scrollbars, no measuring. */
+.so-editor::after,
+.so-editor__input {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: var(--so-pad-y, 0) var(--so-pad-x, 0);
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  white-space: var(--so-wrap, pre-wrap);
+  overflow-wrap: break-word;
+}
+
+.so-editor::after {
+  /* The trailing space gives a last, empty line its height. */
+  content: attr(data-value) ' ';
+  visibility: hidden;
+}
+
+.so-editor__input {
+  /* No size of its own (a textarea would insist on 20 columns): it fills the cell the copy has sized. */
+  width: 0;
+  min-width: 100%;
+  height: 0;
+  min-height: 100%;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  caret-color: currentColor;
+  outline: none;
+}
+
+/* The box already says "you are typing here"; the app-wide focus ring on top of it would shout. */
+.so-editor__input:focus-visible {
+  box-shadow: none;
+}
+
+/* Tinted with the text's own colour, which is the one colour sure to show against whatever is behind it. */
+.so-editor__input::selection {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+  color: inherit;
+}
+
+.so-editor__input::placeholder {
+  color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* Text that does not lie on its shape gets a backing in the colour it is normally read against
+   (--so-backing, set by LabelEditor): a connector's label sits on a plate in the page colour, a floating
+   label on a tag in its shape's fill. */
+.so-editor[data-backed] {
+  background: var(--so-backing);
+}
+
+/* Zoomed far out, the label is too small to type into: the editor becomes a small field of its own. */
+.so-editor[data-cramped] {
+  background: var(--so-backing);
+  outline-color: var(--so-select);
+  box-shadow: var(--shadow-pop);
+}
+
+/* A shape's name that stands up floats on a tag in the shape's own colour, in the ink for that (--so-tag and
+   --so-tag-ink, set by LabelEditor), also when lying down it is a caption read against the sheet. */
+.so-editor[data-tag] {
+  background: var(--so-tag, var(--so-backing));
+  color: var(--so-tag-ink, inherit);
+}
+
+/* --------------------------------------------------------------------- drop hint */
+
+/* Shown while files are held over the stage. A frame says "the whole stage takes this"; the note says what
+   letting go will do. It sits at the top so it is never under the spot being aimed at. */
+.so-drop {
+  position: absolute;
+  inset: var(--sp-2);
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding-top: var(--sp-4);
+  border: 1.5px dashed color-mix(in srgb, var(--so-select) 75%, transparent);
+  border-radius: var(--radius-lg);
+  animation: so-appear var(--dur-fast) var(--ease);
+}
+
+.so-drop__note {
+  padding: 6px var(--sp-3);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--text-md);
+  box-shadow: var(--shadow-pop);
+}
+
+/* The way out for an SVG that lost something as it became a shape: one line where the hint above stood, with its
+   button. A floating surface of the interface, so it takes the app's theme, not the diagram's. */
+.so-drop-offer {
+  position: absolute;
+  top: calc(var(--sp-2) + var(--sp-4));
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - var(--sp-5));
+  margin-inline: auto;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--text-md);
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+  animation: so-appear var(--dur) var(--ease);
+}
+
+/* Its shape stands so near the top of the stage that the plate would lie on it: the plate stands above the
+   stage's bottom bars, which hang var(--sp-3) from the stage's bottom edge and are 38 px tall. */
+.so-drop-offer[data-place='bottom'] {
+  top: auto;
+  bottom: calc(var(--sp-3) + 38px + var(--sp-2));
+}
+
+/* --------------------------------------------------------------------- show only */
+
+/* Says that "show only" is on, and offers the way back. Top centre: the view bar, the flow bar and the toasts
+   have the bottom of the stage. A floating surface of the interface, so it takes the app's theme, not the
+   diagram's. One line, always 34px tall: the band it takes is kept clear for it (see below). */
+.so-shown {
+  position: absolute;
+  top: var(--sp-3);
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - var(--sp-5));
+  height: 34px;
+  margin-inline: auto;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+  animation: so-appear var(--dur) var(--ease);
+}
+
+/*
+ * The bar's band belongs to the bar. The selection toolbar floats just above whatever is selected, and right
+ * after "Show only the selection" something always is: near the top of the stage it would land on the bar and
+ * take the press meant for "Show everything". So for as long as the bar is up, the box the app's own floating
+ * bars are laid out in (the other `.app__overlay` of the stage, the one this module is not drawn in) starts
+ * below it. The toolbar keeps inside that box, so it goes under the selection sooner instead; the view bar and
+ * the flow bar hang from its bottom edge and do not move.
+ */
+.app__stage:has(.so-shown) > .app__overlay:not(:has(.scene-overlay)) {
+  /* The bar's own offset from the top of the stage, and its height. */
+  top: calc(var(--sp-3) + 34px);
+}
+
+/* Tabular figures: the bar must not twitch as shapes come and go. */
+.so-shown__count {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+/* ----------------------------------------------------------- empty-diagram hints */
+
+/* Plain words on the empty page: how to start a new diagram, or where this is when it is the inside of a
+   shape. The element carries its own data-theme (the one that reads on the diagram's background), so the
+   tokens below resolve against the page, not the app chrome. */
+.so-hints {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  text-align: center;
+  /* The hint inside a shape quotes names that people typed: one long word must wrap, not run off the stage. */
+  overflow-wrap: anywhere;
+  animation: so-appear var(--dur) var(--ease);
+}
+
+.so-hints__title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-label);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.so-hints__list {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@keyframes so-appear {
+  from {
+    opacity: 0;
+  }
+}

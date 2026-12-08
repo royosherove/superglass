@@ -1,0 +1,13 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Factory floor",
+  "about": "The concepts as equipment on a factory floor: robots, operators, machines and stations.",
+  "release": "1.0.0",
+  "brings": {
+    "iconSet": {
+      "contract": 1,
+      "order": 6
+    }
+  }
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 101" data-height="22">
+  <path d="M1 73L1 9A8 8 0 0 1 9 1L119 1A8 8 0 0 1 127 9L127 73A8 8 0 0 1 119 81L75 81A1 1 0 0 0 74 82L74 92A1 1 0 0 0 75 93L93 92.99A3 3 0 0 1 96.04 96.19A0.3 0.3 0 0 1 96.04 96.81A3 3 0 0 1 93 100.01L35 100.01A3 3 0 0 1 31.96 96.81A0.3 0.3 0 0 1 31.96 96.19A3 3 0 0 1 35 92.99L53 93A1 1 0 0 0 54 92L54 82A1 1 0 0 0 53 81L9 81A8 8 0 0 1 1 73Z" fill="#8a94a6" stroke="#505660" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="0"/>
+  <path d="M11 68L11 14A3 3 0 0 1 14 11L114 11A3 3 0 0 1 117 14L117 68A3 3 0 0 1 114 71L14 71A3 3 0 0 1 11 68Z" fill="#14304f" stroke="#6d7f92" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="1"/>
+  <path d="M84.83 41H79.67A4.17 4.17 0 0 0 75.65 44.04L70.75 61.46A0.52 0.52 0 0 1 69.75 61.46L58.25 20.54A0.52 0.52 0 0 0 57.25 20.54L52.35 37.96A4.17 4.17 0 0 1 48.35 41H43.17" fill="none" stroke="#5ee08a" stroke-width="4.79" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

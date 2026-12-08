@@ -1,0 +1,359 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLASSIC_THEME } from '../../art'
+import { registerAllCommands } from '../../commands/defs'
+import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
+import { allCommands, formatChord, getCommand, registerCommands, runCommand } from '../../commands/registry'
+import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
+import { useDoc } from '../../store/docStore'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { asWhereNoFolderCame, openShapes } from '../chrome/leanStands'
+import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
+import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
+import { forgetLastUsed } from '../rail/lastUsed'
+import { RECENT_SECTION } from '../rail/library'
+import { forgetRecentConcepts } from '../rail/recent'
+import { ShapeList } from './ShapeList'
+import { familiesOf, stripOf, typedKinds } from './shapeRows'
+
+/*
+ * “Shape…” of the simple UI's (UI-v2's) tool line and the list of shapes it opens, in a page without layout. The
+ * stores and the registry are the app's own; the document is the tests' sample: "Client", "Route" and "Store"
+ * on the layer "Base", which is in hand; nothing was used before. Where the list stands in the window is the browser cases'
+ * (e2e/lean-build.spec.ts).
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+/** The registry's command of AWS's door, the list's last name. */
+const AWS_DOOR = 'insert.aws'
+let page: { host: HTMLDivElement; root: Root }
+const button = () => page.host.querySelector<HTMLButtonElement>('button')!
+const list = () => document.querySelector<HTMLElement>('.lean-shapes')
+const field = () => list()!.querySelector<HTMLInputElement>('input')!
+const rows = () => [...(list()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+const rowIds = () => rows().map((row) => row.getAttribute('data-command'))
+const lit = () => rows().findIndex((row) => row.getAttribute('aria-selected') === 'true')
+const lands = () => list()?.querySelector('.lean-shapes__lands')?.textContent
+const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
+const key = (name: string, held: KeyboardEventInit = {}) => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...held })))
+const shapes = (): number => Object.keys(doc().nodes).length
+const draw = () => act(() => page.root.render(<ShapeList />))
+/** What the page hears of a pointer: its press goes down on an element, and the window hears it move and end. */
+const pointer = (type: string, pointerType = 'mouse', x = 0, y = 0) => Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }), { pointerId: 1, pointerType })
+const down = (on: Element, pointerType?: string) => act(() => void on.dispatchEvent(pointer('pointerdown', pointerType)))
+const hears = (type: 'pointermove' | 'pointerup', x: number, y: number) => act(() => void window.dispatchEvent(pointer(type, 'mouse', x, y)))
+
+/** Letters typed into the list's field, as a keyboard types them. */
+function type(text: string): void {
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  act(() => {
+    setValue?.call(field(), text)
+    field().dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+beforeAll(() => {
+  // A press captures no pointer in a page without layout: a row that asks is told so.
+  Element.prototype.hasPointerCapture = () => false
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  resetApp()
+  registerAllCommands()
+  forgetRecentConcepts()
+  forgetLastUsed()
+  useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null })
+  startShell('lean')
+  page = placeInPage()
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  takeOutOfPage(page)
+  startShell(null)
+  asWhereNoFolderCame()
+})
+
+describe('“Shape…” and the list of shapes it opens', () => {
+  it('is the kit’s framed button with its word and no key printed on it; at a rest it says what a press does; a press opens the kit’s panel under the list’s name with the keyboard in its field, which says what to type; the line under it says that a kind lands in the middle of what is in sight, and the list says its keys', () => {
+    draw()
+    expect(button().className).toMatch(/\bk-btn\b.*\bk-btn--default\b/)
+    expect([button().querySelector('.k-btn__label')?.textContent, button().querySelector('kbd'), button().title, list()]).toEqual([SHAPE, null, SHAPE_SAYS, null])
+    press(button())
+    expect([list()?.getAttribute('role'), list()?.getAttribute('aria-label'), button().getAttribute('aria-expanded')]).toEqual(['dialog', SHAPES, 'true'])
+    expect([document.activeElement === field(), field().placeholder, field().getAttribute('aria-label')]).toEqual([true, SHAPE_FIELD, SHAPE_FIELD])
+    expect([lands(), list()!.querySelector('[data-status-hint]')?.getAttribute('data-status-hint')]).toEqual([LANDS_IN_THE_MIDDLE, SHAPE_LIST_KEYS])
+    expect(useUI.getState().dialog, 'the list of commands is not opened').toBeNull()
+  })
+
+  it('is lit while a kind of shape is in the hand, by whatever road it came there, and not while a text is in the hand or the hand is empty', () => {
+    draw()
+    expect(button().getAttribute('aria-pressed')).toBe('false')
+    act(() => void runCommand('insert.concept.agent'))
+    expect([ui().tool, button().getAttribute('aria-pressed')]).toEqual(['place', 'true'])
+    act(() => void runCommand('insert.text'))
+    expect([ui().tool, button().getAttribute('aria-pressed')]).toEqual(['place', 'false'])
+    act(() => void runCommand('tool.select'))
+    expect(button().getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('shows under typed letters the kinds that the list of commands gives for them, in its order, each keyed by its command, the first lit; the arrows move the light and stop at the first and the last row, and the field names the lit row to a screen reader', () => {
+    draw()
+    press(button())
+    type('agent')
+    const wanted = typedKinds(allCommands(), 'agent').map((row) => row.command.id)
+    expect(wanted[0]).toBe('insert.concept.agent')
+    expect([rowIds(), lit()]).toEqual([wanted, 0])
+    expect(rows()[0].querySelector('.lean-shapes__name')?.textContent).toBe('AI agent')
+    key('ArrowUp')
+    expect(lit()).toBe(0)
+    key('ArrowDown')
+    key('ArrowDown')
+    expect([lit(), field().getAttribute('aria-activedescendant')]).toEqual([2, rows()[2].id])
+    for (let n = 0; n < wanted.length + 3; n++) key('ArrowDown')
+    expect(lit()).toBe(wanted.length - 1)
+    type('agent l')
+    expect(lit(), 'new letters light the first row again').toBe(0)
+    expect(document.activeElement).toBe(field())
+  })
+
+  it('lands the lit kind at Return: the list closes, the keyboard is not left on the button, and the kind stands on the drawing, selected, with its name open; a press on another row lands that row’s kind', () => {
+    draw()
+    press(button())
+    type('agent')
+    const before = shapes()
+    key('Enter')
+    const [added] = ui().selection.nodeIds
+    expect([list(), document.activeElement === button(), shapes(), node(added).concept, ui().editing, ui().tool]).toEqual([null, false, before + 1, 'agent', { type: 'node', id: added }, 'select'])
+    act(() => useUI.setState({ editing: null }))
+    press(button())
+    type('agent')
+    const second = rows()[1]
+    const kind = second.getAttribute('data-command')!.replace('insert.concept.', '')
+    press(second)
+    expect([list(), shapes(), node(ui().selection.nodeIds[0]).concept]).toEqual([null, before + 2, kind])
+  })
+
+  it('says under the field, before the press, which of the two it will be: at the right of the one selected shape, connected to it, by that shape’s name; and in the middle again once the light is on a zone', () => {
+    act(() => select(['c']))
+    draw()
+    press(button())
+    expect(lands()).toBe(landsConnected('Store', formatChord(PICK_ON_ITS_OWN_CHORD)))
+    type('zone')
+    const zone = rows().findIndex((row) => row.getAttribute('data-command') === 'insert.zone')
+    expect(zone).toBeGreaterThanOrEqual(0)
+    act(() => void rows()[zone].dispatchEvent(new MouseEvent('mousemove', { bubbles: true })))
+    expect([lit(), lands()]).toEqual([zone, LANDS_IN_THE_MIDDLE])
+  })
+
+  it('lands the lit kind on its own at Return with Option held while a shape is selected: the list closes, no connector is made, the shape that was selected is let go, and the kind stands selected with its name open and nothing in the hand; Return alone connects the next one from the selected shape', () => {
+    act(() => select(['c']))
+    draw()
+    press(button())
+    type('agent')
+    const before = { shapes: shapes(), connectors: Object.keys(doc().edges).length }
+    key('Enter', { altKey: true })
+    const [alone] = ui().selection.nodeIds
+    expect([list(), ui().selection.nodeIds, shapes(), Object.keys(doc().edges).length, node(alone).concept, ui().editing, ui().tool, ui().placing]).toEqual([null, [alone], before.shapes + 1, before.connectors, 'agent', { type: 'node', id: alone }, 'select', null])
+    act(() => useUI.setState({ editing: null }))
+    act(() => select(['c']))
+    press(button())
+    type('agent')
+    key('Enter')
+    const [joined] = ui().selection.nodeIds
+    expect([shapes(), connectorsFrom('c', joined).length, Object.keys(doc().edges).length]).toEqual([before.shapes + 2, 1, before.connectors + 1])
+  })
+
+  it('says why nothing can land while the layer in hand is hidden; Return then lands nothing, leaves nothing in the hand, and the house says its sentence', () => {
+    act(() => useDoc.getState().apply((draft) => void (draft.layers.find((layer) => layer.id === ui().activeLayerId)!.visible = false)))
+    draw()
+    press(button())
+    type('agent')
+    expect(lands()).toBe(layerTakesNone('Base', 'hidden'))
+    const before = shapes()
+    key('Enter')
+    expect([shapes(), ui().tool, ui().placing, list()]).toEqual([before, 'select', null, null])
+    expect(toasts().at(-1)).toMatch(/^Base is hidden\./)
+  })
+
+  it('says that no shape is found where the letters fit none, with the letters, three words to try and AWS’s door by its name', () => {
+    draw()
+    press(button())
+    type('  zzqx ')
+    expect([rows(), list()!.querySelector('.lean-shapes__none')?.textContent]).toEqual([[], noShapeFound('zzqx', getCommand(AWS_DOOR)!.title)])
+    expect(noShapeFound('zzqx', 'AWS services')).toBe('No shape is found by “zzqx”. Try “database”, “queue” or “agent”, or look in “AWS services”.')
+  })
+
+  it('closes at Esc and lands nothing; opened by the keyboard, the keyboard is back on “Shape…”', () => {
+    draw()
+    const before = shapes()
+    button().focus()
+    Object.defineProperty(button(), 'matches', { value: (selector: string) => (selector === ':focus-visible' ? true : HTMLElement.prototype.matches.call(button(), selector)), configurable: true })
+    press(button())
+    type('agent')
+    key('Escape')
+    expect([list(), shapes(), document.activeElement === button(), button().getAttribute('aria-expanded')]).toEqual([null, before, true, 'false'])
+  })
+
+  it('lays the door of the list of shapes for as long as the button is in the page: a card outside the folder opens the list through it, the keyboard in its field; where the button is not in the page the door answers no', () => {
+    expect(openShapes()).toBe(false)
+    draw()
+    let opened = false
+    act(() => void (opened = openShapes()))
+    expect([opened, document.activeElement === field(), useUI.getState().dialog]).toEqual([true, true, null])
+    act(() => page.root.render(null))
+    expect([openShapes(), list()]).toEqual([false, null])
+  })
+
+  it('lets a row be carried off the list: the press alone takes nothing; once it has left the list with the button held the list is closed and the row’s kind is in the hand, for the stage to drop where the press ends, while the selected shape stays selected; a press that then ends off the drawing lands nothing and leaves nothing in the hand', () => {
+    act(() => select(['c']))
+    draw()
+    press(button())
+    type('agent')
+    const before = shapes()
+    down(rows()[0])
+    expect([list() !== null, ui().tool]).toEqual([true, 'select'])
+    hears('pointermove', 900, 300)
+    expect([list(), ui().tool, ui().placing, shapes(), ui().selection.nodeIds]).toEqual([null, 'place', { concept: 'agent' }, before, ['c']])
+    hears('pointerup', 900, 680)
+    expect([ui().tool, ui().placing, shapes()]).toEqual(['select', null, before])
+  })
+
+  it('with Shift held at the click on a row closes the list and leaves the kind in the hand: the drop is not run, so nothing lands, no name opens and the selected shape stays selected', () => {
+    act(() => select(['c']))
+    draw()
+    press(button())
+    type('agent')
+    const before = shapes()
+    act(() => void rows()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true })))
+    expect([list(), shapes(), ui().tool, ui().placing, ui().selection.nodeIds, ui().editing]).toEqual([null, before, 'place', { concept: 'agent' }, ['c'], null])
+  })
+
+  it('lands the kind at a finger’s tap on a row as at a press: the tap arms and drops, the list closes, and the shape stands selected with its name open and nothing left in the hand', () => {
+    draw()
+    press(button())
+    type('agent')
+    const before = shapes()
+    const [row] = rows()
+    down(row, 'touch')
+    hears('pointerup', 0, 0)
+    press(row)
+    const [added] = ui().selection.nodeIds
+    expect([list(), shapes(), node(added).concept, ui().editing, ui().tool, ui().placing]).toEqual([null, before + 1, 'agent', { type: 'node', id: added }, 'select', null])
+  })
+})
+
+describe('the families in the list of shapes', () => {
+  const names = () => [...(list()?.querySelectorAll<HTMLElement>('.lean-shapes__groups .lean-shapes__group') ?? [])]
+  const nameWords = () => names().map((name) => [name.querySelector('.lean-shapes__group-name')?.textContent, Number(name.querySelector('.lean-shapes__count')?.textContent)])
+  const litName = () => names().find((name) => name.getAttribute('aria-current') === 'true')?.querySelector('.lean-shapes__group-name')?.textContent
+  const door = () => list()!.querySelector<HTMLButtonElement>('.lean-shapes__door')!
+  const doorWords = () => [door().querySelector('.lean-shapes__group-name')?.textContent, Number(door().querySelector('.lean-shapes__count')?.textContent)]
+  const strip = () => [...(list()?.querySelectorAll('.lean-shapes__strip > *') ?? [])].map((part) => part.textContent)
+  const titles = () => rows().map((row) => row.querySelector('.lean-shapes__name')?.textContent)
+  const FACTORY = familiesOf(false, CLASSIC_THEME)
+
+  it('with nothing typed shows the families’ names at the left with their counts, the first lit and its kinds at the right, each with what it is and no family at its end; AWS’s door is the last name, the registry’s command under its own title with the count of AWS’s services; a press on another name shows that family’s kinds and lights the name, the keyboard stays in the field, and the names stand as they stood', () => {
+    draw()
+    press(button())
+    expect(nameWords()).toEqual(FACTORY.map((family) => [family.name, family.kinds.length]))
+    expect([litName(), titles(), lit()]).toEqual([FACTORY[0].name, FACTORY[0].kinds.map((entry) => entry.name), 0])
+    expect([rows()[0].querySelector('.lean-shapes__is')?.textContent, rows()[0].querySelector('.lean-shapes__family')]).toEqual([FACTORY[0].kinds[0].hint, null])
+    expect([...doorWords(), door().getAttribute('data-command'), door().closest('.lean-shapes__groups')]).toEqual([getCommand(AWS_DOOR)!.title, awsListed().length, AWS_DOOR, null])
+    const before = nameWords()
+    press(names()[3])
+    expect([litName(), titles(), lit(), nameWords(), document.activeElement === field()]).toEqual([FACTORY[3].name, FACTORY[3].kinds.map((entry) => entry.name), 0, before, true])
+  })
+
+  it('on a plain diagram leads with the basic shapes and the two general sets, and what opens is the basic shapes’ own kinds', () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    draw()
+    press(button())
+    expect(nameWords().slice(0, 3).map(([name]) => name)).toEqual([BASIC_SHAPES, ...GENERAL_GROUPS])
+    expect([litName(), titles()]).toEqual([BASIC_SHAPES, basicEntries().map((entry) => entry.name)])
+    expect(nameWords().length).toBe(FACTORY.length)
+  })
+
+  it('shows “Recently used” as the first name once something was used, and its kinds are what opens; a kind used while the list is open moves no name', () => {
+    act(() => {
+      runCommand('insert.concept.database')
+      runCommand('tool.select')
+    })
+    draw()
+    press(button())
+    expect([nameWords()[0], litName(), titles()]).toEqual([[RECENT_SECTION, 1], RECENT_SECTION, ['Database']])
+    const before = nameWords()
+    act(() => {
+      runCommand('insert.concept.queue')
+      runCommand('tool.select')
+    })
+    expect(nameWords()).toEqual(before)
+  })
+
+  it('keeps the names as they stand while letters are typed, none of them lit, and counts at the door what AWS’s own search finds for the letters; a press on a name empties the field and shows that family', () => {
+    draw()
+    press(button())
+    const before = nameWords()
+    type('lambda')
+    expect([nameWords(), litName(), doorWords()[1]]).toEqual([before, undefined, searchAws(awsForLibrary(CLASSIC_THEME), 'lambda').entries.length])
+    expect(rows()[0].querySelector('.lean-shapes__family')?.textContent, 'under typed letters a row says its family').toBe(AWS_SECTION)
+    press(names()[1])
+    expect([field().value, litName(), titles(), doorWords()[1]]).toEqual(['', FACTORY[1].name, FACTORY[1].kinds.map((entry) => entry.name), awsListed().length])
+  })
+
+  it('steps from name to name by Right and Left while the field is empty, and stops at the first and the last; with letters typed the two keys are the field’s own', () => {
+    draw()
+    press(button())
+    key('ArrowRight')
+    key('ArrowRight')
+    expect([litName(), titles()[0]]).toEqual([FACTORY[2].name, FACTORY[2].kinds[0].name])
+    for (let n = 0; n < 4; n++) key('ArrowLeft')
+    expect(litName()).toBe(FACTORY[0].name)
+    for (let n = 0; n < FACTORY.length + 2; n++) key('ArrowRight')
+    expect(litName()).toBe(FACTORY.at(-1)!.name)
+    type('a')
+    const right = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })
+    act(() => void field().dispatchEvent(right))
+    expect([right.defaultPrevented, field().value, litName()]).toEqual([false, 'a', undefined])
+  })
+
+  it('says in a strip under the rows what the lit kind is called, what it is and what it goes with, as the arrows and the pointer move the light; no card stands on a row', () => {
+    draw()
+    press(button())
+    const says = (row: number) => Object.values(stripOf(typedKinds(allCommands(), titles()[row]!).find((one) => one.command.title === titles()[row])!)).filter((part) => part !== undefined)
+    expect(strip()).toEqual(says(0))
+    expect(strip()[0]).toBe(titles()[0])
+    key('ArrowDown')
+    expect([lit(), strip()]).toEqual([1, says(1)])
+    act(() => void rows()[3].dispatchEvent(new MouseEvent('mousemove', { bubbles: true })))
+    expect([lit(), strip()]).toEqual([3, says(3)])
+    expect([rows()[3].getAttribute('aria-describedby'), document.querySelector('[role="tooltip"]')]).toEqual([list()!.querySelector('.lean-shapes__strip')!.id, null])
+  })
+
+  it('gives each line of the strip its whole sentence as its title, for where a larger text cuts the line', () => {
+    draw()
+    press(button())
+    const said = [...list()!.querySelectorAll('.lean-shapes__strip > *')].map((line) => line.getAttribute('title'))
+    expect(said.length).toBeGreaterThan(1)
+    expect(said).toEqual(strip())
+  })
+
+  it('opens AWS’s door from the last name: the registry’s own command runs, and the list closes', () => {
+    const ran: string[] = []
+    act(() => registerCommands([{ ...getCommand(AWS_DOOR)!, run: () => void ran.push(AWS_DOOR) }]))
+    draw()
+    press(button())
+    press(door())
+    expect([ran, list()]).toEqual([[AWS_DOOR], null])
+  })
+})

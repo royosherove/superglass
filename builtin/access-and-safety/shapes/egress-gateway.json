@@ -1,0 +1,12 @@
+{
+  "name": "Egress gateway",
+  "hint": "The only way out of a sandbox to the network: everything is refused unless allowed",
+  "group": "Access and safety",
+  "kind": "hexagon",
+  "glyph": "external-link",
+  "style": { "fill": "#ff9a3d" },
+  "sim": { "delay": 0.1 },
+  "words": "firewall allowlist outbound",
+  "run": { "by": "code", "outcomes": { "allowed": 0.99, "denied": 0.01 } },
+  "order": 1860
+}

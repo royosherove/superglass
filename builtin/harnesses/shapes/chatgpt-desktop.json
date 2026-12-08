@@ -1,0 +1,10 @@
+{
+  "name": "ChatGPT Desktop",
+  "hint": "The ChatGPT desktop app",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#10a37f" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "openai gpt",
+  "order": 820
+}

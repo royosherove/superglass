@@ -1,0 +1,61 @@
+{
+  "asks": "Where does work wait longest?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-waits",
+    "kind": "view",
+    "contract": 1,
+    "name": "Waits",
+    "about": "Where work waits, the longest first.",
+    "content": {
+      "icon": "hourglass",
+      "lens": "waiting",
+      "card": {
+        "say": "Work waits longest at {top.name}: {top.waited} in all.",
+        "facts": [
+          {
+            "name": "Longest single wait",
+            "value": "{measure.longestWait}"
+          },
+          {
+            "name": "Its longest line",
+            "value": "{top.longestLine}"
+          }
+        ]
+      },
+      "dock": {
+        "title": "Waits",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "waited",
+              "waitedClosed",
+              "longestWait",
+              "longestLine"
+            ],
+            "sort": "waited",
+            "where": {
+              "field": "waited",
+              "is": "over",
+              "value": 0
+            }
+          }
+        ]
+      },
+      "plates": {
+        "by": "waited",
+        "top": 3,
+        "line": "Waited {waited}, longest {longestWait}"
+      }
+    }
+  },
+  "expects": {
+    "shape": "Reviewer",
+    "field": "waited"
+  }
+}

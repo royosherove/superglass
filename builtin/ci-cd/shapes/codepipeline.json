@@ -1,0 +1,12 @@
+{
+  "name": "AWS CodePipeline",
+  "hint": "Pipelines on AWS CodePipeline and CodeBuild",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "size": { "height": 40 },
+  "words": "codebuild",
+  "run": { "takes": 600, "outcomes": { "passed": 0.8, "failed": 0.2 }, "catches": 0.3 },
+  "aws": { "category": "Developer Tools", "short": "CodePipeline" },
+  "order": 1490
+}

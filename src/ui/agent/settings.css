@@ -1,0 +1,305 @@
+/*
+ * What answers in the agent chat: the three selects of the chat's header (the agent, its model, its effort),
+ * the words under them, the line of an empty chat, and the line on each answer that says what answered it.
+ * The rest of the chat is laid out in src/styles/agent.css; the tokens are the kit's.
+ *
+ * Choosing moves nothing. Whatever agent, model or effort is chosen, every part of the header, the conversation
+ * and the message box stands where it stood, to the pixel: only the text inside the select that was changed and
+ * the words under the selects change, and nothing is taken out and put back.
+ *
+ * - The three selects are there for every agent. Where the agent in use offers no models, or no efforts, that
+ *   select is switched off and says "Its own". So the header is laid out by the column's width alone: at its
+ *   narrowest the three stand under each other, each as wide as the column; with room they stand beside each
+ *   other.
+ * - A select is one line high whatever name it shows. A name that is too long for it is cut with an ellipsis:
+ *   the open list shows every name whole, and a pointer that rests on the select is told the whole name.
+ * - The words under the selects are one line, cut the same way, the whole of them for a resting pointer.
+ * - What there is to know about the agent in use (nobody is signed in to it, its recipe was never tried) hangs
+ *   under the header, over the conversation, in no line's way. It is as high as its words (so one agent's note
+ *   exchanged for another's changes its height, and nothing else), it can be put away, and the conversation
+ *   keeps a head of its height to be read under it (States.tsx, "what hangs over the conversation").
+ */
+
+/*
+ * The three selects and, at their right, the chat's own doors: New chat, History and the chat's menu. The row
+ * tells what stands in it how wide it is, so that the doors are laid out by the header's width alone, as the
+ * selects are.
+ */
+.agent__who-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+  container: agent-who / inline-size;
+}
+
+/*
+ * New chat and History, each with its word, and the chat's menu. In a narrow panel they stand under each other,
+ * in a column as wide as its widest word and as high as the three selects beside it (three controls, two gaps):
+ * the header is no higher for them, and each select keeps its 152px.
+ */
+.agent__doors {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+/* The chat's menu is an icon: it keeps its square, at the column's outer edge. */
+.agent__doors > .agent__menu {
+  align-self: flex-end;
+}
+
+/*
+ * From the width where two columns of selects (2 x 152px and their gap) fit beside them, New chat stands over
+ * History and the chat's menu: two lines, as high as the two lines of selects beside them.
+ */
+@container agent-who (min-width: 440px) {
+  .agent__doors {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+
+  .agent__doors > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* With room for the three in one line beside those two columns, they stand in one line. */
+@container agent-who (min-width: 556px) {
+  .agent__doors {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/*
+ * Columns of equal width, as many as fit at 152px each: one in a narrow panel (the three stand under each
+ * other), two or three with room. There are always three selects to place, so only the column's width decides.
+ * 152px is what "As it is set up", the words every select starts with, needs beside the longest of the three
+ * words in front (at 150px its last two letters were cut where two or three columns were at their narrowest).
+ */
+.agent__who {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+  gap: 6px var(--sp-2);
+  min-width: 0;
+}
+
+/* One of the three: its word, then its select. */
+.agent__pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agent__pick-name {
+  flex: none;
+  /* The three words line up when the selects stand under each other. */
+  min-width: 2.9em;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+/*
+ * As wide as the room beside its word, whatever it shows, and as high as every select of the kit: one line. The
+ * kit cuts a name that is too long with an ellipsis; nothing here lets it wrap.
+ */
+.agent__pick .k-select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/*
+ * The folder the agent works in: a row of its own under the three selects, as wide as the header. Its word
+ * lines up with the three above (it is one of their words), and the text field takes the rest. One line
+ * whatever it holds: the field is as high as every field of the kit, a long path scrolls inside it, and
+ * nothing wraps.
+ */
+.agent__folder {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/*
+ * The place of a list the agent in use does not have: the select stands there switched off and says "Its own".
+ * Quieter than one that can be chosen from (no fill, the faint line of a divider, no arrows), and still read at
+ * a glance. The line is solid: a dashed one makes a graphics card draw the page in another way, and the outlines
+ * of things that have nothing to do with the choice (the top bar, the message box) then change by a shade
+ * whenever an agent with no lists is chosen or left.
+ */
+.agent__pick .k-select:disabled {
+  border-color: var(--line);
+  background: transparent;
+  opacity: 1;
+}
+
+.agent__pick .k-select:disabled .k-select__caret {
+  visibility: hidden;
+}
+
+/*
+ * The open lists of the three selects show every name whole: a name longer than a list may be wide takes a
+ * second line there, where the select itself cuts it. The lists are the kit's and are drawn at the end of the
+ * page, not inside the header, so they are found by the name each select gives its list.
+ */
+.k-listbox[aria-label='Agent'] .k-menu__item:not(.k-menu__item--two),
+.k-listbox[aria-label='Model'] .k-menu__item:not(.k-menu__item--two),
+.k-listbox[aria-label='Effort'] .k-menu__item:not(.k-menu__item--two) {
+  height: auto;
+  min-height: 26px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.k-listbox[aria-label='Agent'] .k-menu__label,
+.k-listbox[aria-label='Model'] .k-menu__label,
+.k-listbox[aria-label='Effort'] .k-menu__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* What will answer, in words: read at a glance, so it is the header's own text colour. One line, always. */
+.agent__answers {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * What there is to know about the agent in use, and the file that adds another: under the header, over the top
+ * of the conversation. It is out of the header's flow, so that choosing an agent that has such a note moves
+ * neither the conversation nor the message box. It is as high as its words, and never so high that fewer than
+ * two lines of the conversation stay in view under it (--agent-room is the height between the header and the
+ * foot, measured in States.tsx): beyond that it scrolls in itself.
+ */
+.agent__head-note {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: max(min(var(--agent-room, 100vh), 44px), min(30vh, 240px, var(--agent-room, 100vh) - var(--agent-two-lines)));
+  padding: 6px var(--sp-3) var(--sp-2);
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+/* The note's sentence and, at its right, the button that puts the note away: in view however long the note is. */
+.agent__head-note-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.agent__head-note-top > .k-status {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.agent__head-note-top > .k-btn {
+  flex: none;
+}
+
+/*
+ * The note about the folder the next message asks for: a block of the header, under its lines, as high as its
+ * words. Nothing of it hangs: the conversation begins under the header. Its words run on in one flow, the sign
+ * at their start and "Put away" at the right of their last line where it has room there, else under it: with an
+ * agent's own sentence and a long path the note must still be whole in the narrowest panel of a low window.
+ */
+.agent__next-note {
+  display: flow-root;
+  min-width: 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.agent__next-note > .k-status {
+  display: inline;
+}
+
+.agent__next-note > .k-status > .k-status__mark {
+  display: inline-block;
+  margin: 0 5px 0 0;
+  vertical-align: -2px;
+}
+
+.agent__next-note > .k-btn {
+  float: right;
+  margin: 2px 0 0 var(--sp-2);
+}
+
+/*
+ * In an empty chat while the agent in use cannot answer: that it cannot, and where another is chosen. Quiet,
+ * and the last thing of the empty chat: it comes and goes under everything else, so a choice moves nothing above
+ * it. It is as high as its words; an agent's name that makes it longer than three lines is cut there, the whole
+ * of it for a resting pointer.
+ *
+ * It is whole in view however low the empty chat's box is: where the things to ask are higher than the box (in
+ * Basic, which lists them here) it keeps to the foot of the box, above the box's own padding, on the panel's
+ * background, and they scroll under it. The two shadows are that background over the gap above it and over the
+ * padding below it.
+ */
+.agent__start-who {
+  position: sticky;
+  bottom: 0;
+  display: -webkit-box;
+  flex: none;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg-panel);
+  box-shadow:
+    0 calc(-1 * var(--sp-2)) 0 var(--bg-panel),
+    0 var(--sp-3) 0 var(--bg-panel);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* On each answer: what answered it. Quiet, above the answer, and text a person can select like the rest. */
+.agent__by {
+  margin: 0 0 2px;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Where no agent can answer: the file a person edits to add one. */
+.agent__notice-more {
+  margin: 0;
+  padding-left: 19px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.agent__notice-more code {
+  font-family: var(--agent-mono);
+  font-size: 0.95em;
+}

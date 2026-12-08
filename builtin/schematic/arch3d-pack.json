@@ -1,0 +1,13 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Schematic",
+  "about": "Outlined frames and line symbols in one pen weight; the pen's colour says who does the work.",
+  "release": "1.0.0",
+  "brings": {
+    "iconSet": {
+      "contract": 1,
+      "order": 3
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Strands Harness SDK",
+  "hint": "A harness of your own built with the Strands Harness SDK: your loop, tools, model and memory",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#115e59" },
+  "size": { "width": 150, "depth": 84, "height": 30 },
+  "order": 910
+}

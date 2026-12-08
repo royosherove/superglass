@@ -1,0 +1,13 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Slate",
+  "about": "Slate tiles. Corners: thing, activity, rule. Band colour: whose work; its cut: piece, queue, store.",
+  "release": "1.0.0",
+  "brings": {
+    "iconSet": {
+      "contract": 1,
+      "order": 4
+    }
+  }
+}

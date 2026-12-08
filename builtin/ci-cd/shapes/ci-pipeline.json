@@ -1,0 +1,9 @@
+{
+  "name": "CI pipeline",
+  "hint": "Builds, tests and checks every change",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "run": { "takes": 600, "outcomes": { "passed": 0.8, "failed": 0.2 }, "catches": 0.3 },
+  "order": 1500
+}

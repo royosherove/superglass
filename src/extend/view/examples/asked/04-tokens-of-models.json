@@ -1,0 +1,50 @@
+{
+  "asks": "How many tokens does each model use?",
+  "can": true,
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-tokens",
+    "kind": "view",
+    "contract": 1,
+    "name": "Tokens",
+    "about": "The tokens each shape uses in a run.",
+    "content": {
+      "icon": "cpu",
+      "lens": "cost",
+      "card": {
+        "say": "The run used {measure.tokens}. {top.name} used most: {top.tokens}."
+      },
+      "dock": {
+        "title": "Tokens",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "kind",
+              "tokens",
+              "cost"
+            ],
+            "sort": "tokens",
+            "where": {
+              "field": "tokens",
+              "is": "over",
+              "value": 0
+            }
+          }
+        ]
+      },
+      "plates": {
+        "by": "tokens",
+        "top": 3,
+        "line": "{tokens}, {cost}"
+      }
+    }
+  },
+  "expects": {
+    "shape": "AWS Bedrock",
+    "field": "tokens"
+  }
+}

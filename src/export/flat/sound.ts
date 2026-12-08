@@ -1,0 +1,76 @@
+import { ARROW_HEADS, DASHES, ICON_MODES, SHAPE_FONTS } from '../../model/choices'
+import { isHexColor, parseHex, toHex } from '../../model/colors'
+import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defaults'
+import type { AutoColor, Color, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
+
+/**
+ * Copies of a shape or connector in which every number is finite and in range and every colour is a colour.
+ *
+ * Documents are validated when they are loaded, so this should never change anything. But what the exporters
+ * write is read by programs that give up on a whole file over one bad value (a NaN in a path, a colour that
+ * is not hex in a slide), so nothing reaches the output unchecked.
+ */
+
+function number(value: unknown, fallback: number, min = -Infinity, max = Infinity): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
+}
+
+function color(value: unknown, fallback: Color): Color {
+  return isHexColor(value) ? toHex(parseHex(value)) : fallback
+}
+
+function autoColor(value: unknown): AutoColor {
+  return isHexColor(value) ? toHex(parseHex(value)) : 'auto'
+}
+
+export function soundNode(node: NodeItem): NodeItem {
+  const kind: ShapeKind = Object.hasOwn(KINDS, node.kind) ? node.kind : 'roundedBox'
+  const spec = KINDS[kind]
+  const style = { ...DEFAULT_NODE_STYLE, ...spec.style, ...node.style }
+  const sound: NodeItem = {
+    ...node,
+    kind,
+    label: typeof node.label === 'string' ? node.label : '',
+    position: { x: number(node.position?.x, 0), z: number(node.position?.z, 0) },
+    lift: number(node.lift, 0),
+    size: {
+      width: number(node.size?.width, spec.size.width, 1),
+      depth: number(node.size?.depth, spec.size.depth, 1),
+      height: number(node.size?.height, spec.size.height, 0),
+    },
+    rotation: number(node.rotation, 0),
+    style: {
+      fill: color(style.fill, spec.style.fill ?? DEFAULT_NODE_STYLE.fill),
+      stroke: autoColor(style.stroke),
+      strokeWidth: number(style.strokeWidth, DEFAULT_NODE_STYLE.strokeWidth, 0, 200),
+      textColor: autoColor(style.textColor),
+      ...(style.markColor !== undefined && { markColor: autoColor(style.markColor) }),
+      ...(style.iconMode !== undefined && ICON_MODES.includes(style.iconMode) && { iconMode: style.iconMode }),
+      fontSize: number(style.fontSize, DEFAULT_NODE_STYLE.fontSize, 1, 2000),
+      bold: style.bold === true,
+      italic: style.italic === true,
+      ...(style.font !== undefined && SHAPE_FONTS.includes(style.font) && { font: style.font }),
+      opacity: number(style.opacity, 1, 0, 1),
+    },
+  }
+  if (typeof node.imageSrc !== 'string' || !node.imageSrc) delete sound.imageSrc
+  if (typeof node.art !== 'string' || !node.art) delete sound.art
+  if (typeof node.artSvg !== 'string' || !node.artSvg) delete sound.artSvg
+  return sound
+}
+
+export function soundEdge(edge: EdgeItem): EdgeItem {
+  const style = { ...DEFAULT_EDGE_STYLE, ...edge.style }
+  return {
+    ...edge,
+    label: typeof edge.label === 'string' ? edge.label : '',
+    style: {
+      color: autoColor(style.color),
+      width: number(style.width, DEFAULT_EDGE_STYLE.width, 0.25, 200),
+      dash: DASHES.includes(style.dash) ? style.dash : 'solid',
+      arrowStart: ARROW_HEADS.includes(style.arrowStart) ? style.arrowStart : 'none',
+      arrowEnd: ARROW_HEADS.includes(style.arrowEnd) ? style.arrowEnd : 'none',
+      opacity: number(style.opacity, 1, 0, 1),
+    },
+  }
+}

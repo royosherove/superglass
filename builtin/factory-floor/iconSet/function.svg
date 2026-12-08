@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 104" data-height="16">
+  <rect x="1" y="93" width="94" height="10" rx="3" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="44" y="14" width="8" height="12" fill="#8a94a6" stroke="#4b5362" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="36" y="4" width="24" height="12" fill="#45b6ff" stroke="#286a94" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M37 8L59 8M37 12L59 12" fill="none" stroke="#286a94" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M33 1L35 1A2 2 0 0 1 37 3L37 17A2 2 0 0 1 35 19L33 19A2 2 0 0 1 31 17L31 3A2 2 0 0 1 33 1ZM61 1L63 1A2 2 0 0 1 65 3L65 17A2 2 0 0 1 63 19L61 19A2 2 0 0 1 59 17L59 3A2 2 0 0 1 61 1Z" fill="#2b303b" stroke="#b4bac6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <rect x="14" y="40" width="68" height="6" fill="#8a94a6" stroke="#4b5362" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="24" y="72" width="48" height="6" rx="1.5" fill="#5d6778" stroke="#363c46" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="41" y="60" width="16" height="12" rx="1.5" fill="#45b6ff" stroke="#286a94" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M42 64L56 64M42 68L56 68" fill="none" stroke="#286a94" stroke-width="1.5" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M38 38Q38 35 41 35L57 35Q60 35 60 38L60 48Q60 51 57 51L53 51L51 57L47 57L45 51L41 51Q38 51 38 48Z" fill="#2b303b" stroke="#b4bac6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M12 24L84 24A8 8 0 0 1 92 32L92 87A8 8 0 0 1 84 95L12 95A8 8 0 0 1 4 87L4 32A8 8 0 0 1 12 24ZM19 34A3 3 0 0 0 16 37L16 75A3 3 0 0 0 19 78L77 78A3 3 0 0 0 80 75L80 37A3 3 0 0 0 77 34Z" fill="#ffd23f" stroke="#947a25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="2"/>
+  <rect x="14" y="82" width="28" height="9" rx="2" fill="#2b303b" stroke="#b4bac6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+  <circle cx="74" cy="86.5" r="4.6" fill="#aeb6c4" stroke="#4b5362" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="3"/>
+</svg>

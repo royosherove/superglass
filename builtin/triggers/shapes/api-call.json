@@ -1,0 +1,12 @@
+{
+  "name": "API call",
+  "hint": "Another program calls the agent directly",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#9fe3d8" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "request invoke",
+  "run": { "makes": "request" },
+  "order": 610
+}

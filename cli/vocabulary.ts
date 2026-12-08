@@ -1,0 +1,318 @@
+import type { OpName } from '../src/api'
+import { EXPLANATION_MOST } from '../src/api/explanationField'
+import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+
+/**
+ * The operation vocabulary, written out once for readers: `superglass apply --help` prints it and the MCP server's
+ * `apply_ops` tool carries it in its description. docs/api.md is the full reference; `applyOps` in src/api is
+ * what actually reads an operation.
+ *
+ * vocabulary.test.ts holds this table to the implementation: every operation is here, every field listed is
+ * one the operation reads and none is missing, and every example applies.
+ */
+export interface OpDoc {
+  op: OpName
+  /** What it does, in a few words. */
+  does: string
+  /** The fields the operation reads (besides `op` and `diagram`), by name. */
+  fields: readonly string[]
+  /** The same fields as someone would write them: `!` marks a required one, braces show what is inside. */
+  signature: string
+  example: Record<string, unknown>
+}
+
+const SHAPE_STYLE = 'style {fill, stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, font: mono|none (mono: the words of a text shape or a note in a monospace font, so that columns line up; none: the usual font again), iconMode: mono|none (how the shape\'s icon is drawn, as "Icons in one colour" sets it: mono for one colour, its sign in one ink on the shape\'s own fill; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill)}'
+const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
+const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: dot|diamond|triangle} (what leaves the shape is drawn this way through every later shape)'
+const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end), opacity}'
+const LINE_FLOW = 'flow {enabled, speed, weight, color, size}'
+const SHAPE_FACTORY =
+  'factory {role: source|work|wait|none, by: agent|code|person|system, workers (at once; 0 = no limit), takes (seconds), varies: 0..1, hours: always|office|closed (closed: it does no work), holds, patience, gathers, joins, outcomes {name: share}, sends: one|all, laps, makes (a kind of work), every (a source: seconds between arrivals), cost, costPerHour, tokens, fails: 0..1, resumes, flaws: 0..1 (the share of visits that leave the work flawed with nobody knowing), catches: 0..1 (the chance that flawed work is caught here), budget, facts {key: text; "intended.<code>": "yes" marks a finding of that code as intended}} (what it does in a run; null for a field puts it back to its concept\'s default)'
+const LINE_FACTORY =
+  'factory {role: flow|call|uses|link (a hand-off, a call, uses, a relation), carries (a kind of work), on (the outcome that sends work this way), share (a call: the share of visits that make it, 0..1; a hand-off: its weight among the hand-offs for the same outcome, 0..100), times (a call: how many times a visit makes it), parks, only (a hand-off: taken only by work of this kind; "" = any)} (what it is in a run; null for a field puts it back to its default)'
+const SIDES = 'auto|n|s|e|w|up|down'
+/** The words a loop may say as its logic, as a signature lists a choice: the model's one table. */
+const LOOP_LOGIC = LOOP_LOGIC_KINDS.join('|')
+/** The words a card shows: one field, the same for a shape and a connector, by the name a person knows it by. */
+const EXPLANATION = `explanation (words of your own that show on its card when the pointer rests on it, and in the side panel under "Explanation": a text of ${EXPLANATION_MOST.toLocaleString('en-US')} characters at the most, written as a person types it there: **strong**, *emphasis*, \`code\`, "# " a heading, "- " or "1. " a list, an empty line between paragraphs; a table is not drawn, its lines show as written: use sentences or a list; a link is kept as plain words; the mark of a picture is refused; facts and notes show on no card)`
+
+export const OPS: readonly OpDoc[] = [
+  {
+    op: 'addLayer',
+    does: 'add a layer to the stack',
+    fields: ['name', 'where', 'relativeTo', 'color', 'visible', 'locked', 'id'],
+    signature: 'name, where: above|below (default above), relativeTo (a layer; without it: top or bottom of the stack), color, visible, locked, id',
+    example: { op: 'addLayer', name: 'Infrastructure', where: 'below' },
+  },
+  {
+    op: 'updateLayer',
+    does: 'rename, recolour, hide, lock or move a layer, or make its sheet solid or outline only',
+    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly'],
+    signature:
+      'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back)',
+    example: { op: 'updateLayer', layer: 'Layer 1', name: 'Clients', color: 'teal' },
+  },
+  {
+    op: 'removeLayer',
+    does: 'remove a layer with its shapes and their connectors',
+    fields: ['layer'],
+    signature: 'layer!',
+    example: { op: 'removeLayer', layer: 'Scratch' },
+  },
+  {
+    op: 'mergeLayers',
+    does: 'merge layers into one, as the layers pane does: the shapes of the others move to the layer that stays, where they stood; the result says which layer stays and how many shapes moved',
+    fields: ['layers', 'into'],
+    signature: 'layers! [..] (two or more, by id or name), into (the one of them that stays; default: the topmost of them)',
+    example: { op: 'mergeLayers', layers: ['Scratch', 'Agents'], into: 'Agents' },
+  },
+  {
+    op: 'addShape',
+    does: 'add a shape, from a concept or as a bare kind',
+    fields: ['kind', 'concept', 'label', 'layer', 'position', 'in', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'image', 'file', 'artSvg', 'parts', 'id'],
+    signature: `concept (catalogue id; drawn the way the document's shape theme draws it) and / or kind, label, layer (default: the ground layer), position {x, z} or "auto" (default), in (a zone to put it inside: its label or id), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, ${SHAPE_FACTORY}, ${SHAPE_MARK}, locked, ${EXPLANATION}, image (data URL, for kind image), file (for kind image, in place of image: a stored file, as an id of the document's files or the card an upload answered: { "hash", "bytes", "type", "name" }), artSvg (a picture of your own as SVG text: a viewBox and plain filled shapes), parts (a shape of your own that stands in 3D, in place of a concept and a kind: { "arch3d": "shape/1", "parts": [ { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [..], "colour": "#rrggbb" } ] }; the answer says its size), id`,
+    example: { op: 'addShape', concept: 'claude-code', label: 'Coding agent', layer: 'Agents' },
+  },
+  {
+    op: 'updateShape',
+    does: 'change a shape, or several the same way; "layer" moves it, "in" puts it in a zone, "concept" turns it into something else',
+    fields: ['shape', 'shapes', 'label', 'artSvg', 'parts', 'kind', 'concept', 'position', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'layer', 'in'],
+    signature: `shape or shapes [..] or shapes: "all", label, artSvg (a new picture for ONE shape that is artwork, judged as addShape's: the shape keeps its id, its connectors and its steps in the scenarios, and takes the picture's size unless its size was set by hand), parts (new parts for ONE shape that is a picture or a figure of its own, judged as addShape's: the shape keeps its id, its connectors and its steps, and the figure is fitted into the size the shape has), kind (takes the new kind's size and look where the old kind's were untouched), concept (becomes that concept as the shape theme draws it, keeping what was changed by hand; null clears the tag), position {x, z} (either or both), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, factory (run properties, as in addShape: the fields given are merged in; null for a field, or for all of it, goes back to the defaults), ${SHAPE_MARK}; the parts given are set, null for glyph or form takes it off, null for all of it takes the mark away, locked, explanation (as in addShape; several shapes named here share the one explanation; null takes it off), layer, in (a zone; null takes it out)`,
+    example: { op: 'updateShape', shape: 'Ledger', label: 'General ledger', style: { fill: 'violet' } },
+  },
+  {
+    op: 'updateWhere',
+    does: 'change every shape, or every connector, that matches a rule, in one step; the result says how many matched',
+    fields: ['shapes', 'connectors', 'set', 'everywhere'],
+    signature:
+      'shapes {concept, kind, family (a catalogue section), does (who works there: agent, code, person or system), layer, label ("*db", * is any text), labelMatches (a regular expression), fill, in (a zone), connected, hasSubDiagram, locked, among [..], not {..}} ' +
+      'or connectors {label, labelMatches, from, to, touches (a shape, or a shape rule), routing, dash, color, crossLayer, not {..}}; every field given must hold, a list means any of its values, {} matches all. ' +
+      'set! (shapes: kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer; connectors: label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory), everywhere: true (every diagram of the document, not one)',
+    example: { op: 'updateWhere', shapes: { concept: 'service' }, set: { style: { fill: 'teal' } } },
+  },
+  {
+    op: 'removeShape',
+    does: 'remove shapes and their connectors',
+    fields: ['shape', 'shapes'],
+    signature: 'shape or shapes [..]',
+    example: { op: 'removeShape', shapes: ['Ledger', 'n7'] },
+  },
+  {
+    op: 'moveToLayer',
+    does: 'move shapes to another layer, keeping their positions',
+    fields: ['shape', 'shapes', 'layer'],
+    signature: 'shape or shapes [..], layer!',
+    example: { op: 'moveToLayer', shapes: ['Orders DB', 'Sessions'], layer: 'Data' },
+  },
+  {
+    op: 'connect',
+    does: 'draw a connector between two shapes (on the same layer or across layers); the same shape as "from" and "to" makes a loop (a zone takes none)',
+    fields: ['from', 'to', 'label', 'labelAlong', 'routing', 'fromSide', 'toSide', 'fromOffset', 'toOffset', 'style', 'flow', 'factory', 'waypoints', 'explanation', 'logic', 'fromInside', 'toInside', 'id'],
+    signature: `from!, to!, label, labelAlong: 0..1 (where the label stands along the line: 0 its start, 1 its end; left out: where the router puts it), routing: orthogonal|straight|curved, fromSide, toSide: ${SIDES}, fromOffset, toOffset: -1..1 (where along a side of n, s, e or w the end attaches; 0 is the middle, -1 the west or north end), ${LINE_STYLE}, ${LINE_FLOW}, ${LINE_FACTORY}; for a person who works in AI factory the connector gets the look of what it is read as (a call thinner, uses dashed with a dot, a relation dotted) and no data flow along a use or a relation, with or without a role, and style and flow given here win; in Basic only a role given here brings a look, waypoints [{x, z}], ${EXPLANATION}, logic: ${LOOP_LOGIC} (only where "from" and "to" are one shape: what the loop says, "while" for again and again while something holds, "recursive" for a shape that calls itself; in AI factory "while" also makes a run go round the loop, as in updateConnector), fromInside, toInside (a shape of the diagram inside "from" or "to", by id or label: the shape inside that the connector comes out of, or goes in at; without it a run goes in where the app chooses and leaves when the inside is done), id`,
+    example: { op: 'connect', from: 'Web shop', to: 'API gateway', label: 'HTTPS' },
+  },
+  {
+    op: 'updateConnector',
+    does: 'change a connector: its label, look, route, where its ends attach, which shapes it joins, or the logic a loop says',
+    fields: ['connector', 'from', 'to', 'label', 'labelAlong', 'routing', 'fromSide', 'toSide', 'fromOffset', 'toOffset', 'style', 'flow', 'factory', 'waypoints', 'explanation', 'logic', 'fromInside', 'toInside', 'reverse'],
+    signature: `connector! (id, label or {from, to}), from, to (re-attach that end to another shape), label, labelAlong: 0..1 (as in connect; null gives the label's place back to the router), routing, fromSide, toSide, fromOffset, toOffset: -1..1 (null lets the router place the end again), ${LINE_STYLE}, ${LINE_FLOW}, factory (what it is in a run, as in connect: merged in; null for a field, or for all of it, goes back to the defaults; the look stays), waypoints (null removes them), explanation (as in connect; null takes it off), logic: ${LOOP_LOGIC} (only on a loop, a connector whose two ends are one shape when the operation is done: what the loop says; null takes it off; for a person who works in AI factory "while" makes the loop a hand-off for the first way its shape ends that says no, a shape with none is given "failed" at 10%, and the shape gives up after 3 laps where it had no number, and the result says what was laid; what was set by hand stays: a call, a use, or a hand-off with an outcome that says yes, a share or a kind of work keeps all of it and gets the word, and the laps where the shape had none; any other value, on a loop that said "while", takes off only a hand-off that is to the letter what "while" lays (its factory is the role and the outcome "while" asks for, nothing more), and the result says what went and what stays; in Basic the word alone is laid), fromInside, toInside (the shape inside that it comes out of or goes in at, as in connect; null takes it off, and an end that is given another shape lets go of it), reverse: true (swaps the ends whole: a way in becomes a way out; in AI factory the result says what the turn did to a run)`,
+    example: { op: 'updateConnector', connector: { from: 'Orders', to: 'Orders DB' }, label: 'SQL', style: { dash: 'dashed' } },
+  },
+  {
+    op: 'removeConnector',
+    does: 'remove a connector',
+    fields: ['connector'],
+    signature: 'connector! (id, label or {from, to})',
+    example: { op: 'removeConnector', connector: 'e4' },
+  },
+  {
+    op: 'setSettings',
+    does: 'document settings (takes no "diagram")',
+    fields: ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'sim'],
+    signature: 'background (a colour, or blueprint|paper|graphite|white|black), layerSpacing (0 flattens the stack), showLayerPlanes, showGrid, showShadows, gridSize, snapToGrid, labelMode: flat|billboard, shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|classic (the pictures concept shapes are drawn with; switching restyles them all), dimLevel: auto|0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit: auto reckons it from the background so that names can still be read; 0.1 the rest nearly gone, 0.9 almost as drawn; 0.25 is what every drawing had before), sim {speed, maxPackets, seed, showCounters}',
+    example: { op: 'setSettings', background: 'paper', layerSpacing: 320 },
+  },
+  {
+    op: 'rename',
+    does: 'rename the document, or the sub-diagram named by "diagram"',
+    fields: ['name'],
+    signature: 'name!',
+    example: { op: 'rename', name: 'Checkout, as built' },
+  },
+  {
+    op: 'createSubDiagram',
+    does: 'give a shape a diagram of its own to explode into; returns its id (g1)',
+    fields: ['shape', 'name'],
+    signature: 'shape!, name',
+    example: { op: 'createSubDiagram', shape: 'Orders', name: 'Inside Orders' },
+  },
+  {
+    op: 'linkSubDiagram',
+    does: 'point more shapes at an existing sub-diagram, or unlink them',
+    fields: ['shape', 'shapes', 'to'],
+    signature: 'shape or shapes [..], to! (a sub-diagram, or null to unlink)',
+    example: { op: 'linkSubDiagram', shapes: ['Payments', 'Shipping'], to: 'g1' },
+  },
+  {
+    op: 'wrapShapes',
+    does: 'wrap shapes in one new shape that holds them as its diagram inside: they and the connectors between them go inside under their ids, the connectors to other shapes end at the new shape, and the scenarios follow; the result says what was wrapped',
+    fields: ['shapes', 'concept', 'kind', 'label', 'layer', 'id'],
+    signature: 'shapes! [..] (two or more, by id or label), concept or kind (what the new shape is; default: a rounded box), label, layer (the one of their layers it stands on; default: the one that holds most of them), id',
+    example: { op: 'wrapShapes', shapes: ['Orders', 'Payments'], concept: 'step', label: 'Billing' },
+  },
+  {
+    op: 'unwrapShape',
+    does: 'unwrap a shape, the reverse of wrapShapes: the diagram inside it comes back onto the diagram the shape stands on, each connector that ended at the shape ends at the shape inside it said, the scenarios follow, and the shape goes; the result lists the shapes that came out and says what was done',
+    fields: ['shape'],
+    signature: 'shape! (one with a diagram inside that no other shape opens)',
+    example: { op: 'unwrapShape', shape: 'Payments' },
+  },
+  {
+    op: 'saveView',
+    does: 'save a camera position to come back to or to export from, or make it the start view: the view the drawing opens with',
+    fields: ['name', 'look', 'position', 'target', 'projection', 'zoom', 'start'],
+    signature:
+      'name, look: iso|top|front|side (default iso), or position [x, y, z] and target [x, y, z] (y is up), projection: perspective|orthographic, zoom, ' +
+      'start: true (the drawing opens with this view from now on; false: no longer. One view at the most for each diagram: with diagram, the view from which a person who goes inside that shape is shown its diagram. With start and nothing of the camera, a view that is there keeps its camera)',
+    example: { op: 'saveView', name: 'Overview', look: 'iso' },
+  },
+  {
+    op: 'removeView',
+    does: 'remove a saved view',
+    fields: ['view'],
+    signature: 'view!',
+    example: { op: 'removeView', view: 'Overview' },
+  },
+  {
+    op: 'layout',
+    does: 'arrange the diagram: a flow on the grid, a band per layer, zones around their shapes; warns about what is left to fix',
+    fields: ['layer', 'direction', 'spacing', 'force'],
+    signature: 'layer (default: every layer), direction: right|down (default right), spacing {rank, node}, force: true (arrange even a diagram the check finds nothing wrong with; without it such a diagram is left as it is)',
+    example: { op: 'layout' },
+  },
+  {
+    op: 'setScenario',
+    does: 'make a scenario, or change the one with that id or name: what enters, the told path step by step, what is different, what should hold, the changes to try',
+    fields: ['scenario', 'name', 'about', 'load', 'starts', 'steps', 'changes', 'expects', 'whatIfs', 'addWhatIf', 'addStep', 'setStep', 'removeSteps', 'removeWhatIf', 'clock', 'index'],
+    signature:
+      'scenario! (its id or name; a new name makes it, a built-in one is copied into the document), name, about, load: one|stream, ' +
+      'starts [a shape, or {at, when (seconds), count, kind, label (what the piece of work is called, 80 characters at most), diagram (the sub-diagram the shape is in)}], ' +
+      'steps [a hop as text "A -> B", or {hop or hops [..] (a connector: "A -> B", its id or label, {from, to, back, label, diagram}, {connector, back, label, diagram} or, as stored, {edge, back, label, diagram}), say (the caption), title, at (a shape a caption points at), ' +
+      'notes (for the presenter), shows [shapes that come onto the stage with the step], diagram (the sub-diagram the step is in), shot ("whole" or a camera, as stored), id (kept for the step; unique in the scenario; default st1, st2…)}], ' +
+      'changes [{shape or connector or concept (or, as stored, target), set {run properties}, from, until (seconds), say, diagram (the sub-diagram the shape or connector is in)}], ' +
+      'expects [{measure: done|failed|dropped|open|leadTime|leadTimeSlow|waiting|line|busy|cost|costPerDone|tokens|peopleTime|touches|laps|longestWait|doneShare|escaped, at (a shape), is: under|over, value, say, diagram (the sub-diagram the shape is in)}], ' +
+      'whatIfs [{name (1 to 60 characters, unique in the scenario), about, changes [a change as above, or a ready-made one: {preset: "Twice the work"|"A second reviewer"|"No human review"|"A slower model"|"Free their place while waiting for people"} or {preset: "Skip it", at (a shape), diagram (the sub-diagram that shape is in)}], id}] (24 at most, 40 changes in each; a name that stays keeps its id; ' +
+      'a ready-made change is worked out from the numbers in force where it is put: the changes before it in its what-if, else the scenario\'s own changes, else what is drawn), ' +
+      'addWhatIf {name, about, play (the id of the thing to try that made it, as the text of a run gives it), changes (as above), id} (ONE what-if added, or the one of that name changed; the scenario\'s others are left alone; ' +
+      'a scenario that holds 24 takes no more: nothing is dropped, say that it is full; also taken as one change with "play" beside it, the line a run\'s text gives for a thing to try: {preset, at, play}; not together with the whole list), ' +
+      'addStep {a step as in steps, after (the step it follows: its number, 1 the first, or its id; 0 puts it first; left out: after the last)} (ONE step added, the others left alone), ' +
+      'setStep {step! (its number or its id), the fields of a step to replace (null takes one off), after} (ONE step changed or moved: what is not given stays, its id, notes, shot and shows too), ' +
+      'removeSteps [a step by its number or its id] (50 at most; all found or none removed), removeWhatIf (the name or the id of a what-if, or a list of them; all found or none removed) ' +
+      '(none of addStep, setStep, removeSteps together with steps, nor removeWhatIf with whatIfs; in one operation the order is remove, change, add, and every number means the story as it was before it; ' +
+      'the result says in "say" what was done and the ids of all steps in order), ' +
+      'clock {day: 0 Monday..6 Sunday, hour: 0..24, lasts (seconds; 0 = until the work has ended), seed}, index (its place among the scenarios). A list given replaces the whole list. ' +
+      'A step on a connector that is not there is refused; one that cannot happen on the drawing comes back as a warning. ' +
+      'A document holds 200,000 hops and 200,000 starts over all its scenarios: send many pieces of work with "count" or "load": "stream". ' +
+      'A story goes inside a shape step by step: a step is looked for in the diagram its hop names, else the one the step names, else the operation\'s, and when it is in none of these, in the one diagram of the document where it is (a warning then says which); a story that stays outside lets the inside run by itself',
+    example: { op: 'setScenario', scenario: 'Order to ledger', steps: [{ hop: 'API gateway -> Orders', say: 'The order arrives.' }, { hop: 'Orders -> Payments', say: 'It is paid.', notes: 'Say who pays.' }], whatIfs: [{ name: 'Two at payments', changes: [{ shape: 'Payments', set: { workers: 2 } }] }] },
+  },
+  {
+    op: 'removeScenario',
+    does: 'remove a scenario of the document (takes no "diagram")',
+    fields: ['scenario'],
+    signature: 'scenario! (its id or name)',
+    example: { op: 'removeScenario', scenario: 'Checkout' },
+  },
+  {
+    op: 'setMovie',
+    does: 'make a movie of a story or of a run, a film with its camera, as "Make a movie of this story" makes it in the app; or rename a movie and set its opening, ending, picture and captions (takes no "diagram")',
+    fields: ['movie', 'story', 'run', 'make', 'name', 'mode', 'shape', 'opening', 'ending', 'captions', 'addMark', 'setMark', 'removeMarks'],
+    signature:
+      'movie! (the name to make it under, or the name or id of one that is there), story or run (a scenario by its name or id) with make: auto (made anew where it is there), ' +
+      'name (a new name), mode: 3d|2d, shape: 16:9|1:1|9:16, opening and ending (seconds, 0 to 30), captions: false (true shows them again); ' +
+      'one of addMark { at: start|end|{ step: number or id, part: 0 to 1 }|{ time: seconds }, view: whole|step|{ position, target }|{ frame: [shapes], viewpoint: iso|top|front|side }|{ saved: a saved view }, ' +
+      'way: cut, seconds, then: orbit|follow, orbit: { about: a shape, degreesPerSecond } }, setMark { mark: its number in the film or id, and what changes }, removeMarks [numbers or ids]',
+    example: { op: 'setMovie', movie: 'Launch film', story: 'Checkout', make: 'auto' },
+  },
+  {
+    op: 'removeMovie',
+    does: 'remove a movie of the document (takes no "diagram")',
+    fields: ['movie'],
+    signature: 'movie! (its id or name)',
+    example: { op: 'removeMovie', movie: 'Launch film' },
+  },
+  {
+    op: 'adoptWhatIf',
+    does: 'write every change of a what-if into the shapes and connectors it names, and remove the what-if; the result says what was written, as the app says it (a what-if that names nothing that is there stays, and the result says so; takes no "diagram")',
+    fields: ['scenario', 'whatIf'],
+    signature: 'scenario! (its id or name), whatIf! (the id or name of one of its what-ifs)',
+    example: { op: 'adoptWhatIf', scenario: 'Checkout', whatIf: 'Two at payments' },
+  },
+  {
+    op: 'setWorkKind',
+    does: 'add a kind of work of the document\'s own, or change it (takes no "diagram")',
+    fields: ['id', 'name', 'color', 'glyph'],
+    signature: 'id! (lower case with dashes: tax-form), name (singular, lower case: "tax form"), color, glyph (an icon name: file-text, git-pull-request, wrench…)',
+    example: { op: 'setWorkKind', id: 'tax-form', name: 'tax form', color: 'yellow', glyph: 'file-text' },
+  },
+  {
+    op: 'removeWorkKind',
+    does: 'remove one of the document\'s own kinds of work; what named it goes back to its default (takes no "diagram")',
+    fields: ['id'],
+    signature: 'id!',
+    example: { op: 'removeWorkKind', id: 'parcel' },
+  },
+  {
+    op: 'setFactory',
+    does: 'what holds for the whole document as a factory: its office hours (when shapes whose hours are "office" work), and the mark of a drawing that is not meant to run as a factory ("picture": true: the findings about running it rest and no load is worked out; false takes the mark off). One of the two at least (takes no "diagram")',
+    fields: ['office', 'picture'],
+    signature: 'office {from, to (hours of the day, 0..24), weekends}, picture (true|false)',
+    example: { op: 'setFactory', office: { from: 8, to: 18, weekends: false } },
+  },
+  {
+    op: 'setDecision',
+    does: 'record a decision on the drawing (what was decided, why, what else was considered, what follows), or with "decision" change the one of that tag: a part that is left out stays, "" takes why, follows, by or on off, [] the options. The outline lists the decisions with their tags, D1, D2 …',
+    fields: ['decision', 'title', 'state', 'replacedBy', 'why', 'considered', 'follows', 'by', 'on', 'shapes', 'connectors'],
+    signature:
+      'decision (the tag "D2" or the id of the one to change; left out: a new one), title (what was decided, 140 characters at the most), state: decided|proposed|replaced, replacedBy (a tag, with the state replaced), ' +
+      'why and follows (1,200 each), considered [an option in words (140), or {what, why (400)}; eight at the most], by (who decided, 80), on (a day as 2026-11-27), ' +
+      'shapes [ids or labels] and connectors [ids, labels or {from, to}] that it is about, 24 together at the most, of "diagram" or of the main one (neither: the whole drawing). ' +
+      'A part that is too long, or that holds a mark that nobody sees (a zero-width letter, a mark that turns the writing), is refused',
+    example: { op: 'setDecision', title: 'Every order comes in through the gateway', why: 'One place for keys and limits.', shapes: ['API gateway'] },
+  },
+  {
+    op: 'removeDecision',
+    does: 'take a decision off the drawing; its number is not given again (takes no "diagram")',
+    fields: ['decision'],
+    signature: 'decision (its tag, as in "D2", or its id)',
+    example: { op: 'removeDecision', decision: 'D1' },
+  },
+]
+
+/** The rules that hold for every operation, in the fewest words that are still exact. */
+export const OPS_RULES = [
+  'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
+  'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
+  'A batch is applied as a whole or not at all; the message of a refused batch names the operation by its position.',
+  'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
+  'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',
+  'Positions are the centre of a shape on its layer: x runs right, z runs down the page. One unit is about a pixel; a box is 160 x 80; the grid is 20. The catalogue gives the size of every kind and concept.',
+  'A zone holds the shapes whose centre is inside it: put a shape in with "in": "<zone>" on addShape or updateShape. layout keeps a zone and its shapes together.',
+  'To change many things by a rule ("every database", "all connectors into a queue") use updateWhere, not one updateShape per shape: it is one step, and it says how many matched.',
+  'layout places shapes and picks connector sides; it does not route around everything. Its warnings say what is left (a connector through a shape, two on one line, a label on a shape): fix those with updateShape position, or updateConnector fromSide / toSide / waypoints.',
+  'How a factory behaves in a run is its "factory" fields, not its labels: on a shape who works there, how many at once, how long, how a visit can end; on a connector whether it is a hand-off (flow), a call, uses or a relation (link). Times are seconds, money dollars, shares 0 to 1 (the share of a hand-off is a weight: 1 and 3 send a quarter one way and three quarters the other). A shape made from a concept already has sensible numbers: set only what differs.',
+  'A path is told as a scenario (setScenario) whose steps are hops along connectors that exist; removing a shape or a connector takes it out of the scenarios too.',
+  'A story goes inside a shape by naming the connectors of the diagram inside it, as steps like any other, after the step that arrives at the shape: no "diagram" is needed while a connector is in one diagram only (else put "diagram" on that step or hop, never on the whole setScenario). A story that stays outside lets the inside run by itself.',
+  'To try a change without changing the drawing, add a what-if to the scenario (setScenario "addWhatIf": a name and changes, or a ready-made one by "preset") and run the scenario with it; adoptWhatIf writes a what-if into the drawing. "whatIfs" replaces the whole list: use it only to give the list anew, with the ones it has.',
+] as const
+
+/** The vocabulary as text: one entry per operation, with its fields and one example. */
+export function opsReference(indent = ''): string {
+  const lines: string[] = []
+  for (const doc of OPS) {
+    lines.push(`${indent}${doc.op}: ${doc.does}.`)
+    lines.push(`${indent}  ${doc.signature}`)
+    lines.push(`${indent}  ${JSON.stringify(doc.example)}`)
+  }
+  return lines.join('\n')
+}

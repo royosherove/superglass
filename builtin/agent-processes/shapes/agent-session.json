@@ -1,0 +1,12 @@
+{
+  "name": "Session",
+  "hint": "The agent's own record of one run: every model turn and every tool call",
+  "group": "Agent processes",
+  "kind": "box",
+  "glyph": "scroll-text",
+  "style": { "fill": "#c6ccd8" },
+  "size": { "width": 150, "depth": 84, "height": 14 },
+  "words": "transcript log trace",
+  "run": { "by": "system", "tokens": 0, "cost": 0, "takes": 0 },
+  "order": 220
+}

@@ -1,0 +1,331 @@
+import { saidAlone } from '../drop/words'
+import { HEAD } from '../factory/traces'
+import { fileEndsRead } from '../model/fileEnds'
+import type { ArchDocument } from '../model/types'
+import { DocumentError, LIMITS, parseDocument, serializeDocument } from '../model/validate'
+import { NAME } from '../name.mjs'
+import { useDoc } from '../store/docStore'
+import { noteSetAsideDownloaded } from './aside'
+import { showParsed } from './documents'
+import { FILE_EXTENSION, fileNameFor } from './fileName'
+import { isNotADiagram, logRefusal, notify, notOpened, reason, repairList } from './notify'
+import { fileOf, forgetFileHandle, rememberFile, rememberFileName } from './openFile'
+import { fileNoted } from './opened'
+import { BACKUP_KEY, BACKUP_UNREAD_KEY, readItem } from './storage'
+import { useKeeping } from './status'
+import { sameContent } from './wholeDocument'
+
+/**
+ * Diagrams as files on disk.
+ *
+ * Where the browser has the File System Access API (Chrome, Edge), Save asks once where the file goes and from
+ * then on writes straight back to it, and a file opened through the file dialog is saved back in place.
+ * Everywhere else Save is a download and Open is a file input.
+ */
+
+interface PickerFileType {
+  description: string
+  accept: Record<string, string[]>
+}
+
+/** The File System Access pickers, which the DOM typings do not cover yet. */
+interface PickerHost {
+  showSaveFilePicker?: (options: { id?: string; suggestedName?: string; types?: PickerFileType[] }) => Promise<FileSystemFileHandle>
+  showOpenFilePicker?: (options: { id?: string; multiple?: boolean; types?: PickerFileType[] }) => Promise<FileSystemFileHandle[]>
+}
+
+/** A sort of file the dialogs can be asked for: a diagram, or a run in a file of its own (`runs.ts`). */
+export interface FileSort {
+  /** Lets the browser reopen the dialogs in the folder used last time for this sort of file. */
+  id: string
+  // Only the last extension is named: compound ones (".arch3d.json") are not accepted by every browser version.
+  types: PickerFileType[]
+  /** What a plain file input takes. */
+  accept: string
+}
+
+const DIAGRAM_FILES: FileSort = {
+  id: 'arch3d-diagram',
+  types: [{ description: `${NAME.display} diagram`, accept: { 'application/json': ['.json'] } }],
+  accept: ['.json', ...fileEndsRead('drawing'), 'application/json'].join(','),
+}
+
+function pickers(): PickerHost | null {
+  // A scripted browser cannot show the system's file dialog: the pickers reject at once, exactly as if the
+  // person had pressed Cancel. Scripted sessions get the download and the file input instead, which can be driven.
+  if (typeof window === 'undefined' || navigator.webdriver) return null
+  return window as unknown as PickerHost
+}
+
+function errorName(error: unknown): string {
+  return typeof error === 'object' && error !== null ? String((error as { name?: unknown }).name) : ''
+}
+
+/* --------------------------------------------------------------------- save */
+
+export type SaveOutcome = 'saved' | 'downloaded' | 'cancelled'
+
+/** A file that was handed to the browser as a download, as its sentence names it: its name is made of a drawing's or a scenario's name, which may be a stranger's words. */
+export const downloadSaid = (fileName: string): string => saidAlone(fileName, 'a file')
+
+export function download(fileName: string, text: string, type = 'application/json'): void {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  // Firefox only follows a click on a link that is part of the page.
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  // Not straight away: some browsers have not started reading the blob yet when click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+/** A file handle to write to, 'cancelled' when the dialog was dismissed, or null when there is no dialog to show. */
+export async function pickSaveLocation(suggestedName: string, sort: FileSort = DIAGRAM_FILES): Promise<FileSystemFileHandle | 'cancelled' | null> {
+  const host = pickers()
+  if (!host?.showSaveFilePicker) return null
+  try {
+    return await host.showSaveFilePicker({ id: sort.id, suggestedName, types: sort.types })
+  } catch (error) {
+    // Dismissing the dialog is a decision. Anything else (the page may not show dialogs right now, or runs
+    // inside a frame that may not) means there is no dialog to be had: download instead.
+    return errorName(error) === 'AbortError' ? 'cancelled' : null
+  }
+}
+
+export async function writeFile(handle: FileSystemFileHandle, text: string): Promise<'ok' | 'refused' | 'failed'> {
+  try {
+    const stream = await handle.createWritable()
+    try {
+      await stream.write(text)
+      await stream.close()
+    } catch (error) {
+      // The file on disk is only replaced when the stream closes, so abandoning it leaves the old contents.
+      await stream.abort().catch(() => undefined)
+      throw error
+    }
+    return 'ok'
+  } catch (error) {
+    // The browser asks before a page may change a file it has only opened; this is the person answering no.
+    const name = errorName(error)
+    if (name === 'NotAllowedError' || name === 'AbortError') return 'refused'
+    console.error(`Could not write to ${handle.name}`, error)
+    return 'failed'
+  }
+}
+
+function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info' = 'success'): void {
+  // Writing takes a moment. If the diagram changed meanwhile, those changes are not in the file. (Opening or
+  // closing the diagram inside a shape meanwhile changes nothing that was written.)
+  if (sameContent(useDoc.getState().doc, doc)) useDoc.getState().markSaved()
+  notify(message, tone)
+}
+
+/**
+ * Saves the document as a file named after it: back to its file when it has one, else to a place the person
+ * picks, else as a download. The name that is proposed, and that a download gets, has the ending of the file
+ * that the document is known to live in (by the tab's memory, then by the list of opened files), so that one
+ * file is kept for it; a document that is known to live in no file gets the ending of a newly saved diagram.
+ * The file holds the whole document, whichever of its diagrams is open on the stage.
+ *
+ * @param options.as Save as: always ask where the file goes, even when the diagram has a file already. The new
+ *   file becomes the diagram's file, as in any editor, and is proposed with the ending of a newly saved diagram.
+ */
+export async function saveDocumentToFile(options: { as?: boolean } = {}): Promise<SaveOutcome> {
+  const { doc } = useDoc.getState()
+  const text = serializeDocument(doc)
+  const fileName = fileNameFor(doc.name, options.as ? null : (useKeeping.getState().fileName ?? fileNoted(doc.id)))
+
+  let handle = options.as ? null : fileOf(doc.id)
+  if (!handle) {
+    const picked = await pickSaveLocation(fileName)
+    if (picked === 'cancelled') return 'cancelled'
+    handle = picked
+  }
+  if (!handle) {
+    download(fileName, text)
+    // The browser decides where a download lands and what it is finally called; this is the name it was given.
+    if (sameContent(useDoc.getState().doc, doc)) rememberFileName(fileName)
+    finishSave(doc, `Downloaded ${downloadSaid(fileName)}.`)
+    return 'downloaded'
+  }
+
+  const written = await writeFile(handle, text)
+  if (written === 'ok') {
+    if (useDoc.getState().doc.id === doc.id) rememberFile(handle, doc.id)
+    finishSave(doc, `Saved ${saidAlone(handle.name, 'the file')}.`)
+    return 'saved'
+  }
+  // Whatever went wrong with this file, the next Save starts by asking where to put the diagram.
+  forgetFileHandle()
+  if (written === 'refused') {
+    notify(`${saidAlone(handle.name, 'The file')} was not changed. Save again to choose where the diagram goes.`)
+    return 'cancelled'
+  }
+  // The work must end up somewhere.
+  download(fileName, text)
+  finishSave(doc, `${saidAlone(handle.name, 'The file')} could not be written, so the diagram was downloaded as ${downloadSaid(fileName)} instead.`, 'info')
+  return 'downloaded'
+}
+
+/* --------------------------------------------------------------------- open */
+
+export interface PickedFile {
+  file: File
+  /** Present when the file came from the system dialog of a browser that lets the page write back to it. */
+  handle: FileSystemFileHandle | null
+}
+
+let fileInput: HTMLInputElement | null = null
+
+function pickWithInput(accept: string): Promise<File | null> {
+  // An input left over from a dialog that was dismissed without telling us (older browsers have no cancel event).
+  fileInput?.remove()
+  fileInput = null
+  // A browser only opens a file dialog in answer to a click or a key press. Asked at any other moment it does
+  // nothing and says nothing, and the promise below would wait for ever.
+  if (navigator.userActivation?.isActive === false) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    fileInput = input
+    input.type = 'file'
+    input.accept = accept
+    input.style.display = 'none'
+    const finish = (file: File | null) => {
+      input.remove()
+      if (fileInput === input) fileInput = null
+      resolve(file)
+    }
+    input.addEventListener('change', () => finish(input.files?.[0] ?? null))
+    input.addEventListener('cancel', () => finish(null))
+    // Safari only reports the choice when the input is part of the page.
+    document.body.appendChild(input)
+    input.click()
+  })
+}
+
+/** The file a person picks in the system's dialog (or through a file input where there is none); null when they pick none. */
+export async function pickFile(sort: FileSort = DIAGRAM_FILES): Promise<PickedFile | null> {
+  const host = pickers()
+  if (host?.showOpenFilePicker) {
+    try {
+      const [handle] = await host.showOpenFilePicker({ id: sort.id, multiple: false, types: sort.types })
+      return handle ? { file: await handle.getFile(), handle } : null
+    } catch (error) {
+      if (errorName(error) === 'AbortError') return null
+      // No dialog to be had from here (see pickSaveLocation): the file input is the way.
+    }
+  }
+  const file = await pickWithInput(sort.accept)
+  return file ? { file, handle: null } : null
+}
+
+/**
+ * Opens a diagram from a file: the given one, or one the person picks.
+ * Never rejects. A file that cannot be opened is reported in a toast and the open diagram stays as it is.
+ *
+ * @returns true when a diagram was opened
+ */
+export async function openDocumentFromFile(file?: File): Promise<boolean> {
+  let picked: PickedFile | null
+  try {
+    picked = file ? { file, handle: null } : await pickFile()
+  } catch (error) {
+    notify(`The file could not be opened. ${reason(error)}`, 'error')
+    return false
+  }
+  return picked ? showPicked(picked) : false
+}
+
+/**
+ * Puts the diagram of a picked file on the stage, and makes that file the diagram's own.
+ * Never rejects. A file that cannot be opened is reported in a toast and the open diagram stays as it is.
+ *
+ * @returns true when a diagram was opened
+ */
+export async function showPicked(picked: PickedFile): Promise<boolean> {
+  const { name } = picked.file
+  // The first characters of the file's text: what tells the toast of a file that is no diagram that it is a trace.
+  let head = ''
+  try {
+    if (picked.file.size > LIMITS.text) throw new DocumentError(`This is too large to be ${NAME.withArticle} diagram.`, 'too-large')
+    const text = await picked.file.text()
+    head = text.slice(0, HEAD)
+    const parsed = parseDocument(text)
+    showParsed(parsed, saidAlone(name, 'the file'))
+    // A diagram that needed repairs is no longer what the file holds: Save must not write the repaired version
+    // straight over the original, so the link to the file is not made and the first Save asks where to write.
+    if (picked.handle && parsed.repairs === 0) rememberFile(picked.handle, parsed.doc.id)
+    else rememberFileName(name)
+    return true
+  } catch (error) {
+    // The toast says what the file is and what to do instead; the parser's own reason is kept for the console.
+    if (isNotADiagram(error)) logRefusal(name, error)
+    notify(notOpened(picked.file, error, head), 'error')
+    return false
+  }
+}
+
+/* ------------------------------------------------- what the browser set aside */
+
+/**
+ * Which copy waits in this browser to be downloaded (see `downloadSetAside`): `unread`, one that could not be
+ * opened at all; `asFound`, the copy of the diagram on the stage as it was before it was repaired, on hand for
+ * as long as that diagram is on the stage; null when there is none.
+ */
+export function setAsideKind(): 'unread' | 'asFound' | null {
+  if (readItem(BACKUP_KEY) === null) return null
+  if (readItem(BACKUP_UNREAD_KEY) !== null) return 'unread'
+  return useKeeping.getState().repairs?.asFound === true ? 'asFound' : null
+}
+
+/** Whether a copy is waiting in this browser to be downloaded (see `setAsideKind`, `downloadSetAside`). */
+export function hasSetAside(): boolean {
+  return setAsideKind() !== null
+}
+
+/**
+ * Downloads, exactly as it was found, the copy of a diagram that this browser kept and could not open, or the
+ * copy of a restored diagram as it was before it was repaired. It is the only way out for that copy: nothing
+ * else reads it, and it is the first thing to go when storage runs short.
+ *
+ * @returns false when there is nothing to download
+ */
+export function downloadSetAside(): boolean {
+  const text = readItem(BACKUP_KEY)
+  if (text === null) {
+    useKeeping.setState({ setAside: false })
+    notify('There is no set-aside diagram in this browser.')
+    return false
+  }
+  if (setAsideKind() === 'asFound') {
+    const fileName = `Diagram before repairs${FILE_EXTENSION}`
+    download(fileName, text)
+    notify(`Downloaded ${downloadSaid(fileName)}: the diagram as this browser kept it, before it was repaired.`)
+    return true
+  }
+  const fileName = `Set-aside diagram${FILE_EXTENSION}`
+  download(fileName, text)
+  // The person has it now: another copy that cannot be opened may take its place.
+  noteSetAsideDownloaded(text)
+  notify(`Downloaded ${downloadSaid(fileName)}, exactly as it was kept.`)
+  return true
+}
+
+/** Whether the diagram on the stage was repaired when it was opened (see `downloadRepairs`). */
+export function hasRepairs(): boolean {
+  return useKeeping.getState().repairs !== null
+}
+
+/** Downloads the list of what was repaired in the diagram on the stage, as a text file. */
+export function downloadRepairs(): boolean {
+  const list = repairList()
+  if (list === '') {
+    notify('Nothing was repaired in this diagram.')
+    return false
+  }
+  download(`${NAME.display} repairs.txt`, list, 'text/plain')
+  notify('Downloaded the list of what was repaired.')
+  return true
+}

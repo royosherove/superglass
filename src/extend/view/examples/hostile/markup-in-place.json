@@ -1,0 +1,14 @@
+{
+  "format": "arch3d-extension",
+  "version": 1,
+  "id": "x-hostile-markup",
+  "kind": "view",
+  "contract": 1,
+  "name": "Markup",
+  "about": "A hostile example: the check refuses it.",
+  "content": {
+    "card": {
+      "say": "Cost: {<img src=x onerror=alert(1)>}"
+    }
+  }
+}

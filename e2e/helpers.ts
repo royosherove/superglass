@@ -1,0 +1,182 @@
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { keeping } from '../src/ui/chrome/keeping.ts'
+
+/** Opens the app with the given query string and waits until the scene is ready to be driven. */
+export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promise<string[]> {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  // What the console said in red is kept for one thing only: to say why the app did not come up.
+  const said: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') said.push(m.text().split('\n')[0])
+  })
+  // The examples wear start and end flags by themselves (src/scene/startEnd): they are kept off, so that no test's stage
+  // changes by them, unless the test kept a choice of its own under the key before it opened the app.
+  await page.addInitScript(() => {
+    if (window === window.top && window.localStorage.getItem('arch3d.startEnd') === null) window.localStorage.setItem('arch3d.startEnd', '{"shown":"never"}')
+  })
+  // The marker on what is selected (src/scene/hereMarker) is kept off, so that every other test's stage stays as it is,
+  // unless the test kept a choice of its own under the key before it opened the app.
+  await page.addInitScript(() => {
+    if (window === window.top && window.localStorage.getItem('arch3d.marker') === null) window.localStorage.setItem('arch3d.marker', '{"shown":"never"}')
+  })
+  // The person of every test has pulled a connection dot twice (src/scene/interaction/view/dotsLearned.ts), so that a
+  // shape's card and the status line are what they were, unless the test kept a count of its own before it opened the app.
+  await page.addInitScript(() => {
+    if (window === window.top && window.localStorage.getItem('arch3d.dotsPulled') === null) window.localStorage.setItem('arch3d.dotsPulled', '2')
+  })
+  // The person of every test was in AI factory when they last used the simple UI (src/store/leanOpensIn.ts), so that a
+  // page of the simple UI opens in the factory and a switch to it keeps the place, unless the test kept its own before
+  // it opened the app. A test of the first coming to the simple UI, which is to Basic, opens its page without this.
+  await page.addInitScript(() => {
+    if (window === window.top && window.localStorage.getItem('arch3d.lean.interface') === null) window.localStorage.setItem('arch3d.lean.interface', 'factory')
+  })
+  await page.goto(`/?${query}`)
+  // A test that only runs out of time names nothing to put right: when the scene never mounts, the failure says
+  // what the page said (a source file that does not load while someone is saving it, most often).
+  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 }).catch((error: Error) => {
+    const seen = [...errors, ...said].slice(0, 4)
+    throw new Error(`The app did not come up at /?${query}: ${seen.length > 0 ? seen.join(' | ') : 'the page reported no error'} (${error.message.split('\n')[0]})`)
+  })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(500)
+  return errors
+}
+
+/** Before `openApp`: the marker of a selection as a new person's browser has it. */
+export async function markerOn(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+}
+
+/** How many frames in a row the view has stood as it stood before it is said to be at rest. */
+const FRAMES_AT_REST = 12
+
+/**
+ * The view at rest: for twelve frames in a row the camera's pose and the stage's box are the same and no diagram is
+ * on its way, looked at in every frame. A fit, a change of view or of interface and a going to a shape begin a
+ * frame after they are asked for and glide for up to a second: a place read before that (`shapeOnPage`, a
+ * `boundingBox` of something on the stage) is where the thing stood, and the pointer then lands beside it.
+ */
+export const viewAtRest = (page: Page): Promise<void> =>
+  page.evaluate(
+    (frames) =>
+      new Promise<void>((resolve) => {
+        const seen = (): string | null => {
+          const { bridge, useUI } = window.__arch3d
+          const pose = bridge.camera?.getPose()
+          const stage = bridge.root?.gl.domElement.getBoundingClientRect()
+          if (!pose || !stage || useUI.getState().diagramTransition !== null) return null
+          return JSON.stringify([pose, stage.x, stage.y, stage.width, stage.height])
+        }
+        let was = seen()
+        let stood = 0
+        const look = () => {
+          const now = seen()
+          stood = now !== null && now === was ? stood + 1 : 0
+          was = now
+          if (stood >= frames) resolve()
+          else requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }),
+    FRAMES_AT_REST,
+  )
+
+/** Where the page says where the drawing is kept: the badge of the classic top bar, the foot line's words in the simple UI. */
+const WHERE_KEPT = '.chrome-keeping:visible, .lean-foot__kept:visible'
+
+/**
+ * The drawing lives in the workspace, in the page's own words where it says where the drawing is kept. A drawing
+ * of the browser that the chat's key saves is opened from the workspace next, and until the server has answered
+ * the page says that it is opening. Someone who goes on with the drawing has seen where it went: a case waits for
+ * these words before its next key or press.
+ */
+export async function savedToTheWorkspace(page: Page): Promise<void> {
+  await expect(page.locator(WHERE_KEPT).first()).toHaveText(keeping({ dirty: false, browserCopy: 'kept', hasFile: false, workspace: 'saved' }).label)
+}
+
+/**
+ * The key that lands a kind of the list of shapes on its own, as the page says a chord: by the keyboard of the
+ * machine its browser runs on, which is the machine of these cases.
+ */
+export const ALONE_KEY = process.platform === 'darwin' ? '⌥⏎' : 'Alt+⏎'
+
+/** Centre of the stage in page coordinates. */
+export async function stageCentre(page: Page): Promise<{ x: number; y: number }> {
+  const box = await page.getByTestId('stage').boundingBox()
+  expect(box).not.toBeNull()
+  return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
+}
+
+/** Where the middle of a shape of the open diagram is on the page right now, by its id. */
+export const shapeOnPage = (page: Page, id: string) =>
+  page.evaluate((nodeId) => {
+    const { useDoc, bridge } = window.__arch3d
+    const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const v = camera.position.clone().set(node.position.x, 0, node.position.z).project(camera)
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
+  }, id)
+
+export const nodeCount = (page: Page) => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+export const edgeCount = (page: Page) => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges).length)
+export const layerCount = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.length)
+export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__arch3d.useUI.getState()[k], key) as Promise<T>
+
+/**
+ * A tab of the side panel, by the name on it. It is looked for in the panel's own row of tabs, because every open
+ * diagram has a tab as well and may be named like one of the panel's: "Agent platform 2027" beside "Agent".
+ */
+export const sideTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Side panel', exact: true }).getByRole('tab', { name })
+
+/** A place on the page. */
+export interface OnPage {
+  x: number
+  y: number
+}
+
+/** The handles are drawn by the scene, so the app lists where each one is on the page (src/scene/handles/registry.ts). */
+export interface Handles {
+  list(): Array<OnPage & { id: string }>
+}
+
+/** Where a handle of the selection is on the page right now, by its id; null while it is not drawn. */
+export const handle = (page: Page, id: string) =>
+  page.evaluate((id) => (window as unknown as { __arch3dHandles: Handles }).__arch3dHandles.list().find((one) => one.id === id) ?? null, id)
+
+/** Ids of the most recently added shapes, oldest first. */
+export const lastNodeIds = (page: Page, n: number) =>
+  page.evaluate((count) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).slice(-count), n)
+
+export const nodePosition = (page: Page, id: string) =>
+  page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId].position as { x: number; z: number }, id)
+
+/** Drags with the given mouse button from one page point to another, in small steps like a hand would. */
+export async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  button: 'left' | 'right' | 'middle' = 'left',
+): Promise<void> {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down({ button })
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 6 })
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up({ button })
+  await page.waitForTimeout(250)
+}
+
+/**
+ * Whether the stage is drawn in software, as the page itself says (no graphics card: Chromium's SwiftShader, Mesa's
+ * llvmpipe). A frame of the stage then costs about a tenth of a second where a card takes a sixtieth, so a bound that
+ * is a time between two frames is said by what draws. It widens a bound for software alone and skips no test.
+ */
+export const drawnInSoftware = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const gl = window.__arch3d.bridge.root!.gl.getContext() as WebGL2RenderingContext
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
+  })

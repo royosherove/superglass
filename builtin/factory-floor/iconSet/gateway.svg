@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 106" data-height="22">
+  <rect x="1" y="95" width="116" height="10" rx="3" fill="#5d6778" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <rect x="16" y="21" width="86" height="76" fill="#2b303b" data-role="accent" data-raise="0"/>
+  <path d="M59 90L59 71M50 79L59 70L68 79" fill="none" stroke="#f5f7fb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="16" y="21" width="86" height="34" fill="#aeb6c4" stroke="#363c46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="1"/>
+  <path d="M19 31L99 31M19 40L99 40M19 49L99 49" fill="none" stroke="#5d6778" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round"/>
+  <rect x="16" y="53" width="86" height="8" fill="#ffd23f" stroke="#947a25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="2"/>
+  <path d="M4 9Q4 1 12 1L106 1Q114 1 114 9L114 97L100 97L100 23L18 23L18 97L4 97Z" fill="#1fc8b8" stroke="#12746b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="body" data-raise="3"/>
+  <circle cx="59" cy="12" r="5" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+  <rect x="103" y="46" width="8" height="14" rx="2" fill="#ffffff" stroke="#5d6778" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="4"/>
+</svg>

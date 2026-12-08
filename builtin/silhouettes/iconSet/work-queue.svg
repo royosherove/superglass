@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 142 62" data-height="10">
+  <path d="M1 23.57L1 7A6 6 0 0 1 7 1L57 1A6 6 0 0 1 63 7L63 23.57A7.5 7.5 0 0 0 63 38.43L63 55A6 6 0 0 1 57 61L7 61A6 6 0 0 1 1 55L1 38.43A7.5 7.5 0 0 0 1 23.57Z" fill="#ff9a3d" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="0"/>
+  <path d="M27 23.57L27 7A6 6 0 0 1 33 1L83 1A6 6 0 0 1 89 7L89 23.57A7.5 7.5 0 0 0 89 38.43L89 55A6 6 0 0 1 83 61L33 61A6 6 0 0 1 27 55L27 38.43A7.5 7.5 0 0 0 27 23.57Z" fill="#ff9a3d" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="1"/>
+  <path d="M53 23.57L53 7A6 6 0 0 1 59 1L109 1A6 6 0 0 1 115 7L115 23.57A7.5 7.5 0 0 0 115 38.43L115 55A6 6 0 0 1 109 61L59 61A6 6 0 0 1 53 55L53 38.43A7.5 7.5 0 0 0 53 23.57Z" fill="#ff9a3d" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="2"/>
+  <path d="M79 23.57L79 7A6 6 0 0 1 85 1L135 1A6 6 0 0 1 141 7L141 23.57A7.5 7.5 0 0 0 141 38.43L141 55A6 6 0 0 1 135 61L85 61A6 6 0 0 1 79 55L79 38.43A7.5 7.5 0 0 0 79 23.57Z" fill="#ff9a3d" stroke="#945923" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="body" data-raise="3"/>
+</svg>

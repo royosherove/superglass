@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 78" data-height="16">
+  <path d="M46.61 26.35L27.14 13 7 13A6 6 0 0 1 1 7 6 6 0 0 1 7 1L28.94 1A6.19 6.19 0 0 1 32.44 2.09L53.39 16.45A6 6 0 0 1 54.95 24.79 6 6 0 0 1 46.61 26.35Z" fill="#ffc533" stroke="#94721e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="accent" data-raise="0"/>
+  <path d="M46 45L7 45A6 6 0 0 1 1 39 6 6 0 0 1 7 33L46 33A6 6 0 0 1 52 39 6 6 0 0 1 46 45Z" fill="#ffc533" stroke="#94721e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="accent" data-raise="0"/>
+  <path d="M7 77A6 6 0 0 1 1 71 6 6 0 0 1 7 65L27.14 65 46.61 51.65A6 6 0 0 1 54.95 53.21 6 6 0 0 1 53.39 61.55L32.42 75.93A6.11 6.11 0 0 1 28.96 77L7 77Z" fill="#ffc533" stroke="#94721e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="accent" data-raise="0"/>
+  <path d="M91 50L91 45 85 45A6 6 0 0 1 79 39 6 6 0 0 1 85 33L91 33 91 28A2 2 0 0 1 94.24 26.43L108.24 37.43A2 2 0 0 1 108.24 40.57L94.24 51.57A2 2 0 0 1 91 50Z" fill="#ffc533" stroke="#94721e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="accent" data-raise="0"/>
+  <path d="M88 39A25 25 0 0 1 63 64 25 25 0 0 1 38 39 25 25 0 0 1 63 14 25 25 0 0 1 88 39ZM72 39A9 9 0 0 1 63 48 9 9 0 0 1 54 39 9 9 0 0 1 63 30 9 9 0 0 1 72 39Z" fill="#a79cfa" stroke="#615a91" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="1"/>
+</svg>

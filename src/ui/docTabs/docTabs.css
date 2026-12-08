@@ -1,0 +1,162 @@
+/*
+ * The strip of open diagrams: a row of 30px directly under the top bar (in the simple UI, under the top line),
+ * with one diagram open too. It is drawn inside the top area, which then has two rows, and the height every
+ * other part of the window reads for "where the top ends" (--topbar-h) grows by the row for as long as it stands.
+ */
+
+/* Not where the top area itself is off the screen (presenting, "Hide the interface", the distraction-free build). */
+:root:has(.app:not(.app--stage-only):not(.app--build-only) .doc-tabs) {
+  --topbar-h: 74px;
+}
+
+.app:not(.app--stage-only):not(.app--build-only) .app__top:has(.doc-tabs) {
+  display: grid;
+  grid-template-rows: 44px 30px;
+}
+
+.doc-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--sp-3);
+  border-top: 1px solid var(--line);
+  background: var(--bg-inset);
+  /* Every tab at its narrowest and "+" need about 790px: in a narrower window the row rolls sideways rather than cutting a tab off. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+/* A card: filled, round at the top, standing on the row's lower edge. */
+.doc-tabs__tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  /* Names give way together, down to 90px a tab. */
+  min-width: 90px;
+  max-width: 220px;
+  height: 26px;
+  padding-right: 3px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  color: var(--text-muted);
+}
+
+.doc-tabs__tab + .doc-tabs__tab:not([data-front]) {
+  border-left-color: var(--line);
+}
+
+.doc-tabs__tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* The one in front has the colour of what it shows, and its name in the full text colour. */
+.doc-tabs__tab[data-front] {
+  background: var(--bg-panel);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.doc-tabs__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: var(--radius-md) 0 0 0;
+  background: none;
+  color: inherit;
+  font: 600 var(--text-md) / 1 var(--font-label);
+  cursor: pointer;
+}
+
+.doc-tabs__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-tabs__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.doc-tabs__tab[data-front] .doc-tabs__dot {
+  background: var(--text);
+}
+
+/* Changes that are in the page's memory alone: the warning colour, in front or not. */
+.doc-tabs__tab .doc-tabs__dot[data-mark='pageOnly'] {
+  background: var(--danger);
+}
+
+.doc-tabs__close,
+.doc-tabs__new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.doc-tabs__close {
+  width: 20px;
+  height: 20px;
+  /* Always on the tab in front; on the others under the pointer or the keyboard. */
+  opacity: 0;
+}
+
+.doc-tabs__tab[data-front] .doc-tabs__close,
+.doc-tabs__tab:hover .doc-tabs__close,
+.doc-tabs__tab:focus-within .doc-tabs__close {
+  opacity: 1;
+}
+
+.doc-tabs__new {
+  width: 28px;
+  height: 26px;
+  color: var(--text-muted);
+}
+
+.doc-tabs__new[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.doc-tabs__close:hover,
+.doc-tabs__new:not([aria-disabled='true']):hover {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.doc-tabs__name:focus-visible,
+.doc-tabs__new:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.doc-tabs__tip {
+  display: grid;
+  gap: 2px;
+  max-width: 320px;
+}
+
+/* The rule of where an opening lands, at the foot of a dialog that opens diagrams. */
+.doc-tabs-rule {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

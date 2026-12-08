@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 86" data-height="18">
+  <path d="M4 25L130 25A3 3 0 0 1 133 28L133 58A3 3 0 0 1 130 61L4 61A3 3 0 0 1 1 58L1 28A3 3 0 0 1 4 25Z" fill="#2b303b" stroke="#c6ccd8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="0"/>
+  <path d="M9 37L15 43L9 49M57 37L63 43L57 49M67 37L73 43L67 49M119 37L125 43L119 49" fill="none" stroke="#f5f7fb" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M39 1.5L95 1.5A14 14 0 0 1 109 15.5L109 70.5A14 14 0 0 1 95 84.5L39 84.5A14 14 0 0 1 25 70.5L25 15.5A14 14 0 0 1 39 1.5ZM51 30A6 6 0 0 0 45 36L45 50A6 6 0 0 0 51 56L83 56A6 6 0 0 0 89 50L89 36A6 6 0 0 0 83 30Z" fill="#ffffff" stroke="#5d6778" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="5"/>
+  <path d="M37.5 10L37.5 19M42.5 10L42.5 19M47.5 10L47.5 19M52.5 10L52.5 19" fill="none" stroke="#8a94a6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="96" cy="14.5" r="4.2" fill="#2fc55e" stroke="#1b7237" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" data-role="accent" data-raise="5"/>
+</svg>

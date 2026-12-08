@@ -1,0 +1,243 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentApi } from '../../remote/agent'
+import type { AgentHarness, AgentHarnessList } from '../../remote/agent'
+import { memoryStorage } from '../../store/testkit'
+import { useUI } from '../../store/uiStore'
+import { agent } from '../agent/agent'
+import { AgentHeader } from '../agent/AgentHeader'
+import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import type { AgentService } from '../agent/store'
+import { AGENT_STYLE_PART_ID } from './agentStyleWords'
+import { CONNECTIONS_TITLE, CONNECTIONS_WHOSE, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, NOT_LOOKED_YET } from './connectionsWords'
+import { allAtDefaults, resetAll, SETTINGS_PARTS } from './parts'
+import { SettingsDialog } from './SettingsDialog'
+
+/**
+ * The part "Connections" as Settings draws it: where it stands, that it asks the server nothing by itself, what
+ * it says by what a look found, its three lists, and that they and the chat's header are one choice.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const CLAUDE: AgentHarness = {
+  id: 'claude',
+  name: 'Claude Code',
+  installed: true,
+  version: '2.1.330 (Claude Code)',
+  models: [
+    { id: 'fable', name: 'Fable' },
+    { id: 'opus', name: 'Opus' },
+  ],
+  efforts: [
+    { id: 'high', name: 'High' },
+    { id: 'xhigh', name: 'Extra high' },
+  ],
+}
+const MINE: AgentHarness = { id: 'mine', name: 'My agent', installed: true, models: [{ id: 'small', name: 'Small' }] }
+const KIRO: AgentHarness = { id: 'kiro', name: 'Kiro CLI', installed: false, note: 'Install it from kiro.dev, then look again.' }
+const SEVERAL: AgentHarnessList = { default: 'claude', harnesses: [CLAUDE, MINE, KIRO] }
+
+let page: { host: HTMLDivElement; root: Root }
+
+const part = () => document.querySelector<HTMLElement>(`section[aria-label="${CONNECTIONS_TITLE}"]`)!
+const rowNames = () => [...part().querySelectorAll('.settings__flag-row .k-field__label')].map((label) => label.textContent)
+const lists = () => [...part().querySelectorAll<HTMLButtonElement>('.k-select')]
+const chosen = () => lists().map((list) => list.querySelector('.k-select__value')?.textContent)
+const hints = () => [...part().querySelectorAll('.k-field__hint')].map((hint) => hint.textContent)
+/** The lines of the part under its first: what a look found, then the server's note of the agent in use. */
+const lines = () => [...part().querySelectorAll('.settings__flag-whose')].slice(1).map((line) => line.textContent)
+const button = () => part().querySelector<HTMLButtonElement>('button.settings__flag-reset')!
+const press = (el: HTMLElement): void => act(() => el.click())
+const offered = () => [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')]
+/** What the chat's header shows in one of its three lists. */
+const inHeader = (which: string) => document.querySelector(`[data-agent-setting="${which}"] .k-select__value`)?.textContent
+
+/** Picks a choice of a row: 0 is "Agent", 1 is "Model", 2 is "Effort". */
+function pick(row: number, name: string): void {
+  press(lists()[row])
+  press(offered().find((one) => (one.querySelector('.k-menu__label') ?? one).textContent === name)!)
+}
+
+/** What the chat knows of its server, as a look left it. */
+function found(service: AgentService, list: AgentHarnessList = { default: '', harnesses: [] }): void {
+  act(() => agent.store.setState({ service, refreshing: false, serviceError: service === 'failed' ? 'The server answered 500.' : null, harnesses: list.harnesses, defaultHarness: list.default || null }))
+}
+
+/** The server's two answers to a look, for a test to count and to hold back. */
+function server(list: AgentHarnessList = SEVERAL) {
+  const there = vi.spyOn(agentApi, 'serverIsThere').mockResolvedValue(true)
+  const asked = vi.spyOn(agentApi, 'harnesses').mockResolvedValue(list)
+  return { there, asked }
+}
+
+/** The look that a press began, to its end. */
+const looked = (): Promise<void> => act(async () => void (await agent.check()))
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', memoryStorage())
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  // The page this test runs in has no 2D canvas for the pictures of the other parts.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.scrollIntoView ??= () => {}
+  countWhatIsInThePageAsOnScreen()
+  agent.store.setState({ service: 'unknown', refreshing: false, serviceError: null, harnesses: [], defaultHarness: null, harnessChoice: null, modelChoices: {}, effortChoices: {}, configError: null })
+  page = placeInPage()
+  act(() => useUI.getState().openDialog('settings'))
+  act(() =>
+    page.root.render(
+      <>
+        <SettingsDialog />
+        <AgentHeader diagram="checkout" started={false} />
+      </>,
+    ),
+  )
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  act(() => useUI.getState().openDialog(null))
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('the part "Connections" of Settings', () => {
+  it('stands seventh, right before the agent\'s style guide, under its heading, and says what it holds and where else it stands', () => {
+    expect(SETTINGS_PARTS.map((one) => one.title).indexOf(CONNECTIONS_TITLE)).toBe(6)
+    expect(SETTINGS_PARTS.map((one) => one.id).slice(6)).toEqual(['connections', AGENT_STYLE_PART_ID])
+    expect(part().querySelector('.settings__part-head')?.textContent).toBe('Connections')
+    expect(part().querySelector('.settings__flag-whose')?.textContent).toBe(CONNECTIONS_WHOSE)
+  })
+
+  it('asks the server nothing as Settings opens: it says that the app has not looked yet, and offers the look as its one button', () => {
+    const { there, asked } = server()
+    expect(there).not.toHaveBeenCalled()
+    expect(asked).not.toHaveBeenCalled()
+    expect(agent.store.getState().service).toBe('unknown')
+    expect(lines()).toEqual([NOT_LOOKED_YET])
+    expect(rowNames()).toEqual([])
+    expect([...part().querySelectorAll('button')].map((one) => one.textContent)).toEqual([LOOK])
+  })
+
+  it('before the first look it says one sentence, "The app has not looked for agents yet.": how to look is the button\'s own word', () => {
+    expect(lines()).toEqual(['The app has not looked for agents yet.'])
+    expect(button().textContent).toBe('Look for agents')
+  })
+
+  it('makes the look of the chat\'s own door at a press: the button stays the element it was, greyed and saying "Looking", and then the three rows stand', async () => {
+    const { asked } = server()
+    const pressed = button()
+    press(pressed)
+    expect(lines()).toEqual([LOOKING_FOR_AGENTS])
+    expect([button(), button().textContent, button().getAttribute('aria-disabled'), button().disabled]).toEqual([pressed, LOOKING, 'true', false])
+    // A second press while the server is asked asks nothing more.
+    press(pressed)
+    await looked()
+    expect(asked.mock.calls).toEqual([[false]])
+    expect(rowNames()).toEqual(['Agent', 'Model', 'Effort'])
+    expect(chosen()).toEqual(['Claude Code', 'As it is set up', 'As it is set up'])
+    expect(lines()).toEqual(['Claude Code, as it is set up'])
+    expect([button(), button().textContent, button().getAttribute('aria-disabled')]).toEqual([pressed, LOOK_AGAIN, null])
+  })
+
+  it('looks again as the chat\'s "Check again" does: the server is asked to look and not to answer from memory', async () => {
+    const { asked } = server()
+    found('ready', SEVERAL)
+    press(button())
+    expect(button().textContent).toBe(LOOKING)
+    expect(rowNames()).toEqual(['Agent', 'Model', 'Effort'])
+    await looked()
+    expect(asked.mock.calls).toEqual([[true]])
+    expect(button().textContent).toBe(LOOK_AGAIN)
+  })
+
+  it('offers the header\'s own lists: each agent with what is known of it, and "As it is set up" before the agent\'s models and efforts', () => {
+    found('ready', SEVERAL)
+    press(lists()[0])
+    expect(offered().map((one) => one.textContent)).toEqual(['Claude CodeInstalled, version 2.1.330, the default', 'My agentInstalled', 'Kiro CLINot installed'])
+    press(offered()[0])
+    press(lists()[1])
+    expect(offered().map((one) => one.textContent)).toEqual(['As it is set upThe model Claude Code is set up with', 'Fable', 'Opus'])
+    press(offered()[0])
+    press(lists()[2])
+    expect(offered().map((one) => one.textContent)).toEqual(['As it is set upThe effort Claude Code is set up with', 'High', 'Extra highxhigh'])
+  })
+
+  it('is one choice with the chat\'s header: what is picked here stands there, and what is picked there stands here', () => {
+    found('ready', SEVERAL)
+    pick(1, 'Opus')
+    pick(2, 'High')
+    expect(agent.store.getState().modelChoices).toEqual({ claude: 'opus' })
+    expect([inHeader('agent'), inHeader('model'), inHeader('effort')]).toEqual(['Claude Code', 'Opus', 'High'])
+    expect(lines()).toEqual(['Claude Code · Opus · high effort'])
+    expect(document.querySelector('[data-agent-answers]')?.textContent).toBe('What will answer: Claude Code · Opus · high effort')
+    pick(0, 'My agent')
+    expect(inHeader('agent')).toBe('My agent')
+    expect(chosen()).toEqual(['My agent', 'As it is set up', 'Its own'])
+    expect(lines()).toEqual(['My agent, as it is set up'])
+  })
+
+  it('greys the list of an agent that offers no such choice, and says why under it in the header\'s sentence', () => {
+    found('ready', SEVERAL)
+    pick(0, 'My agent')
+    expect(lists().map((list) => list.disabled)).toEqual([false, false, true])
+    expect(hints()).toEqual(['My agent offers no choice of effort: it answers with the effort it is set up with.'])
+  })
+
+  it('says of an agent that cannot answer that it cannot, in the header\'s words, and then the server\'s own note of it', () => {
+    found('ready', SEVERAL)
+    pick(0, 'Kiro CLI')
+    expect(chosen()).toEqual(['Kiro CLI', 'Its own', 'Its own'])
+    expect(lines()).toEqual(['Kiro CLI cannot answer yet', 'Install it from kiro.dev, then look again.'])
+    expect(hints()).toEqual(['Kiro CLI offers no choice of model.', 'Kiro CLI offers no choice of effort.'])
+  })
+
+  it('lays the server\'s words in as text: a tag in an agent\'s name and note makes no element, and the two lines say them to the letter', () => {
+    const tagged: AgentHarness = { id: 'tagged', name: 'Agent <img src=x>', installed: true, note: 'See <img src=x> for <u>how</u>.' }
+    found('ready', { default: 'tagged', harnesses: [tagged] })
+    expect(part().querySelector('img, u')).toBeNull()
+    expect(chosen()[0]).toBe('Agent <img src=x>')
+    expect(lines()).toEqual(['Agent <img src=x>, as it is set up', 'See <img src=x> for <u>how</u>.'])
+  })
+
+  it('shows one agent as it shows several: the three rows, its list of one', () => {
+    found('ready', { default: 'mine', harnesses: [MINE] })
+    expect(chosen()).toEqual(['My agent', 'As it is set up', 'Its own'])
+    press(lists()[0])
+    expect(offered().map((one) => one.textContent)).toEqual(['My agentInstalled, the default'])
+  })
+
+  it('says "No agent" in all three where the server lists none, the last two greyed', () => {
+    found('ready')
+    expect(chosen()).toEqual(['No agent', 'No agent', 'No agent'])
+    expect(lists().map((list) => list.disabled)).toEqual([false, true, true])
+    expect(lines()).toEqual([NO_AGENT_LISTED])
+  })
+
+  it('says where no server is behind the page, in the chat\'s own words for it, and keeps the button', () => {
+    found('absent')
+    expect(NO_SERVER_HERE).toMatch(/ server is not running\. The chat says how to start it\.$/)
+    expect(lines()).toEqual([NO_SERVER_HERE])
+    expect(rowNames()).toEqual([])
+    expect(button().textContent).toBe(LOOK_AGAIN)
+  })
+
+  it('says that the server gave no list where it is older than the app, or failed', () => {
+    for (const service of ['unavailable', 'failed'] as const) {
+      found(service)
+      expect(lines()).toEqual([NO_LIST])
+      expect(rowNames()).toEqual([])
+    }
+  })
+
+  it('is at its defaults to the dialog\'s foot whatever is chosen, and "Reset to defaults" leaves the three choices', () => {
+    found('ready', SEVERAL)
+    pick(0, 'My agent')
+    pick(1, 'Small')
+    expect(allAtDefaults()).toBe(true)
+    act(() => resetAll())
+    expect([agent.store.getState().harnessChoice, agent.store.getState().modelChoices]).toEqual(['mine', { mine: 'small' }])
+  })
+})

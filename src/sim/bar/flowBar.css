@@ -1,0 +1,94 @@
+/*
+ * The flow bar: the transport floating at the bottom centre of the stage, and its live feed popover.
+ * Built from kit parts; only placement and the few things the kit does not have are styled here.
+ */
+
+/* Bottom centre of the stage. Two classes, to outrank `.app__overlay > *` whatever the stylesheet order.
+   The box itself lets the pointer through: only the bar takes it, never the gap around the readout. */
+.flowbar.flowbar {
+  /* What the view controls take of the bottom right corner of the stage: the width of their two bars
+     (258px, see `.chrome-viewbar` in ui/chrome/chrome.css), their margin, and a gap to keep from them. */
+  --flowbar-clear-of-view: calc(258px + var(--sp-3) + var(--sp-2));
+  position: absolute;
+  left: 50%;
+  bottom: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  /* The readout sits level with the camera bar, so it may be no wider than the room between the view controls
+     and, since it is centred, as much again on the other side: past that it wraps (see below). The bar itself
+     is never squeezed; where it is the wider of the two it simply reaches out of this box. */
+  max-width: calc(100% - 2 * var(--flowbar-clear-of-view));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.flowbar__bar {
+  pointer-events: auto;
+}
+
+/* The readout sits above the bar instead of inside it, so the buttons never move when it comes and goes:
+   the control just pressed must still be under the pointer for the next press. */
+.flowbar__readout {
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  /* The numbers change four times a second: equal-width digits keep the words from shivering. */
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  /* One line while there is room for it. With every remark it has to make it is longer than a narrow stage
+     has room for beside the view controls: it then takes a second line, in even halves, rather than cover them. */
+  text-align: center;
+  text-wrap: balance;
+  animation: flowbar-appear var(--dur) var(--ease);
+}
+
+/* A line of the readout only ever ends between two of its phrases: "0.0 per second" is never torn apart. */
+.flowbar__phrase {
+  white-space: nowrap;
+}
+
+@keyframes flowbar-appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Fixed width and tabular figures: the bar must not change size between 1× and 0.25×. */
+.flowbar__speed {
+  justify-content: center;
+  min-width: 50px;
+  padding-inline: var(--sp-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a narrow stage the centre is where the view controls reach to: dock at the left instead. */
+@media (max-width: 1240px) {
+  .flowbar.flowbar {
+    left: var(--sp-3);
+    align-items: flex-start;
+    /* From its own margin at the left to the view controls at the right. */
+    max-width: calc(100% - var(--sp-3) - var(--flowbar-clear-of-view));
+    transform: none;
+  }
+
+  .flowbar__readout {
+    text-align: start;
+  }
+}
+
+/*
+ * The popover of live events: its box. What stands in it is the panel's own (./liveFeed.css). Wide enough for
+ * the command to copy to stand in three lines: at 1280 x 720 the whole panel then stands between the top bar and
+ * the flow bar (at 332 px it was as tall as the window).
+ */
+
+.flowfeed {
+  width: 460px;
+}

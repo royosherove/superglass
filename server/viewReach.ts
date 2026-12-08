@@ -1,0 +1,82 @@
+import { REPORT_WAIT_MS, SEEN_HOLDS_MS } from '../src/api/view'
+import type { ViewState } from '../src/api/view'
+
+/**
+ * What a view command is told back (docs/api.md, "The view"): a request that
+ * asks for a report is given a number, every page that takes it up answers that number when its list is done,
+ * held back or dropped, and the server answers the request with the word of a page a person is looking at.
+ */
+
+/** A page's last word for a numbered request: what it shows now, and what became of each action. */
+export interface PageAnswer {
+  view: ViewState
+  did: string[]
+}
+
+export interface ViewAnswers {
+  /** A number for a request that is about to be relayed. */
+  number: () => number
+  /**
+   * The answer to that request from `pages` pages: the first that a person is looking at; else, once every page
+   * has answered or `REPORT_WAIT_MS` have passed, the last that came. Null when no page answered in that time.
+   */
+  answer: (request: number, pages: number) => Promise<PageAnswer | null>
+  /** A page has said its last word for a request. One for a request nobody waits for is dropped. */
+  heard: (request: number, answer: PageAnswer) => void
+}
+
+/** The numbered view requests of one server. `wait`: how long an answer is waited for, in milliseconds. */
+export function createViewAnswers(wait: number = REPORT_WAIT_MS): ViewAnswers {
+  let last = 0
+  const waiting = new Map<number, { pages: number; said: PageAnswer[]; settle: (answer: PageAnswer | null) => void }>()
+  return {
+    number: () => ++last,
+    answer: (request, pages) =>
+      new Promise((resolve) => {
+        if (pages === 0) return resolve(null)
+        const timer = setTimeout(() => settle(waiting.get(request)?.said.at(-1) ?? null), wait)
+        const settle = (answer: PageAnswer | null): void => {
+          clearTimeout(timer)
+          waiting.delete(request)
+          resolve(answer)
+        }
+        waiting.set(request, { pages, said: [], settle })
+      }),
+    heard: (request, answer) => {
+      const asked = waiting.get(request)
+      if (!asked) return
+      asked.said.push(answer)
+      // A page that says nothing of who looks at it (a build before `seen`) counts as looked at.
+      if (answer.view.seen !== false || asked.said.length >= asked.pages) asked.settle(answer)
+    },
+  }
+}
+
+/** The report a server keeps for a diagram: what a page said, when, and which page. */
+export interface KeptReport {
+  view: ViewState
+  at: string
+  by: string
+}
+
+/**
+ * Whether the report that is kept stays when another page reports: one of a page nobody looks at does not take
+ * the place of one of a page that is looked at, for `SEEN_HOLDS_MS`. A page always replaces its own report.
+ */
+export function keptReportStays(kept: KeptReport | undefined, view: ViewState, by: string, now: number): boolean {
+  if (!kept || kept.by === by) return false
+  return kept.view.seen === true && view.seen === false && now - Date.parse(kept.at) < SEEN_HOLDS_MS
+}
+
+/** How the answer to a numbered request ends when more than one page has the diagram open. */
+export function pagesSaid(pages: number): string {
+  return pages > 1 ? ` ${pages} pages have it open and each obeys; this is the one that answered.` : ''
+}
+
+/** The last line of what `GET …/ui` says of a diagram that more than one page has open: whose view the text is. Nothing for one page or none. */
+export function keptOfSaid(pages: number): string {
+  return pages > 1 ? `\n${pages} pages have it open and each obeys a view command; this is the one that answered last.` : ''
+}
+
+/** What is said in the place of a page's word when none came in time. */
+export const NO_PAGE_SAID = `No page said what it did within ${REPORT_WAIT_MS / 1000} s: it may be behind another window, or still at work.`

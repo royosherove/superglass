@@ -1,0 +1,10 @@
+{
+  "name": "RAG DB",
+  "hint": "A vector store or knowledge base searched for relevant context",
+  "group": "Context",
+  "kind": "cylinder",
+  "style": { "fill": "#1fc8b8" },
+  "size": { "width": 120, "depth": 120, "height": 70 },
+  "words": "retrieval search",
+  "order": 1110
+}

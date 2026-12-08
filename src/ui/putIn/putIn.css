@@ -1,0 +1,12 @@
+/*
+ * "Put in…" on the bar over ONE shape (PutInButton.tsx, `givesWay`) is the first thing that bar does without: it
+ * is not drawn from the bar's first step on (`plain`, src/ui/inspector/barSteps.ts), which every further step
+ * keeps. A bar's place follows its width, and the button makes this one 30 px wider: where the stage has no room,
+ * or no place, for the bar with it, the bar gives the button up before it gives up anything else or stands
+ * elsewhere, and is then to the pixel the bar it was without it. The way in is
+ * then the first row of the bar's "More actions", and the command's key. Over several shapes the button stays:
+ * that bar has no such row.
+ */
+.seltool[data-plain='true'] .put-in-gives-way {
+  display: none;
+}

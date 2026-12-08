@@ -1,0 +1,287 @@
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { createNode } from '../../model/defaults'
+import { footprintBounds, footprintCorners } from '../../model/geometry'
+import type { Vec3 } from '../../model/types'
+import { DOT_OFFSET_PX, DOT_RADIUS_PX } from '../interaction/dots'
+import { gizmoStand } from './crowding'
+import {
+  heightHandleAt,
+  heightCorner,
+  heightDraws,
+  heightReach,
+  knobSaysSide,
+  liftSaysSide,
+  looksDownTheUpright,
+  plateRise,
+  plateSide,
+  underOneHandle,
+} from './heightStand'
+import { HEIGHT_NEAR, HEIGHT_OUTSET, HEIGHT_REACH, HEIGHT_SIZE, KNOB_EAST, KNOB_NORTH, KNOB_SIZE, PLATE_ASIDE, PLATE_LINE, PLATE_WRAP } from './metrics'
+
+const box = (rotation = 0) => createNode({ layerId: 'l', kind: 'box', x: 100, z: 50, size: { width: 160, depth: 80 }, rotation })
+
+const SHAPE = box()
+const BOUNDS = footprintBounds(SHAPE)
+const TOP = SHAPE.size.height
+const STAGE = { width: 1280, height: 720 }
+
+/** A camera `far` from the middle of the shape, `azimuth` degrees round it from the south and `elevation` up. */
+function cameraFrom(azimuth: number, elevation: number, far: number): THREE.PerspectiveCamera {
+  const camera = new THREE.PerspectiveCamera(40, STAGE.width / STAGE.height, 1, 20000)
+  const a = (azimuth * Math.PI) / 180
+  const e = (elevation * Math.PI) / 180
+  camera.position.set(100 + far * Math.cos(e) * Math.sin(a), TOP / 2 + far * Math.sin(e), 50 + far * Math.cos(e) * Math.cos(a))
+  camera.lookAt(100, TOP / 2, 50)
+  camera.updateMatrixWorld()
+  return camera
+}
+/** The direction on the layer plane that runs to the right on screen, as crowding.ts reads it from the camera's turn. */
+function rightOf(camera: THREE.Camera): { x: number; z: number } {
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+  return { x: right.x, z: right.z }
+}
+function onStage(camera: THREE.Camera, p: Vec3): { x: number; y: number } {
+  const v = new THREE.Vector3(p.x, p.y, p.z).project(camera)
+  return { x: ((v.x + 1) / 2) * STAGE.width, y: ((1 - v.y) / 2) * STAGE.height }
+}
+/** The corners of a shape's top face as a camera draws them. */
+const topCorners = (camera: THREE.Camera, shape = SHAPE) => footprintCorners(shape).map((c) => onStage(camera, { x: c.x, y: TOP, z: c.z }))
+/** The handle of a shape for a camera, as everything that draws it or keeps clear of it asks for it. */
+const handleFor = (camera: THREE.Camera, shape = SHAPE, right = rightOf(camera)) =>
+  heightHandleAt(shape, TOP, { camera, viewportHeight: STAGE.height }, right)
+
+/** A camera in each quarter, with the corner of the shape that is drawn furthest right from there (as crowding.test.ts has them). */
+const QUARTERS = [
+  { from: 'south-east', azimuth: 35, corner: { x: 180, z: 10 } },
+  { from: 'south-west', azimuth: 305, corner: { x: 180, z: 90 } },
+  { from: 'north-west', azimuth: 215, corner: { x: 20, z: 90 } },
+  { from: 'north-east', azimuth: 125, corner: { x: 20, z: 10 } },
+]
+
+describe("where the height's handle stands", () => {
+  it('outside the north-east corner as the 3D view opens: its outset straight to the right of it on screen, level with the top face', () => {
+    const camera = cameraFrom(35, 35, 900)
+    const at = handleFor(camera)!
+    const corner = onStage(camera, { x: 180, y: TOP, z: 10 })
+    const foot = onStage(camera, at.foot)
+    expect(at.foot.y).toBe(TOP)
+    expect(foot.x - corner.x).toBeCloseTo(HEIGHT_OUTSET, 3)
+    expect(foot.y).toBeCloseTo(corner.y, 3)
+  })
+
+  it("from wherever the camera looks, at the corner opposite the move controls': the one furthest right on screen", () => {
+    for (const view of QUARTERS) {
+      const camera = cameraFrom(view.azimuth, 35, 900)
+      const arrows = gizmoStand(BOUNDS, rightOf(camera))
+      const corner = onStage(camera, { x: view.corner.x, y: TOP, z: view.corner.z })
+      const foot = onStage(camera, handleFor(camera)!.foot)
+      // Straight to the right of that corner as it is drawn, which no corner of the shape is further right than…
+      expect(foot.x - corner.x, view.from).toBeCloseTo(HEIGHT_OUTSET, 3)
+      expect(foot.y, view.from).toBeCloseTo(corner.y, 3)
+      for (const c of topCorners(camera)) expect(c.x, view.from).toBeLessThanOrEqual(corner.x + 1e-9)
+      // …and that is the corner at the other end from the arrows', in x and in z.
+      expect(view.corner.x, view.from).not.toBe(arrows.corner.x)
+      expect(view.corner.z, view.from).not.toBe(arrows.corner.z)
+    }
+  })
+
+  it('looking along an axis too, where two corners are as far right as each other: level with the one opposite the arrows', () => {
+    const ALONG = [
+      { azimuth: 0, right: { x: 1, z: 0 } },
+      { azimuth: 270, right: { x: 0, z: 1 } },
+      { azimuth: 180, right: { x: -1, z: 0 } },
+      { azimuth: 90, right: { x: 0, z: -1 } },
+    ]
+    for (const { azimuth, right } of ALONG) {
+      const arrows = gizmoStand(BOUNDS, right)
+      const { foot } = handleFor(cameraFrom(azimuth, 30, 900), SHAPE, right)!
+      // Its outset runs along the axis the view looks across, so across it the foot is where its corner is.
+      const [level, arrowsLevel, sides] = right.x !== 0 ? [foot.z, arrows.corner.z, [BOUNDS.minZ, BOUNDS.maxZ]] : [foot.x, arrows.corner.x, [BOUNDS.minX, BOUNDS.maxX]]
+      expect(sides, `from ${azimuth} degrees`).toContain(level)
+      expect(level, `from ${azimuth} degrees`).not.toBe(arrowsLevel)
+    }
+    // From the south the corner is the far one on the right, the north-east one.
+    expect(handleFor(cameraFrom(0, 30, 900), SHAPE, { x: 1, z: 0 })!.foot.z).toBe(10)
+  })
+
+  it('seen along a side from near, its outset right of the near corner, which perspective draws further right: still level with its own', () => {
+    const camera = cameraFrom(0, 30, 260)
+    const far = onStage(camera, { x: 180, y: TOP, z: 10 })
+    const near = onStage(camera, { x: 180, y: TOP, z: 90 })
+    expect(near.x).toBeGreaterThan(far.x + 20)
+    const foot = onStage(camera, handleFor(camera)!.foot)
+    expect(foot.x - near.x).toBeCloseTo(HEIGHT_OUTSET, 3)
+    expect(foot.y).toBeCloseTo(far.y, 3)
+  })
+
+  it('never on the shape: its outset or more to the right of every corner of the top face, from every side, far and near', () => {
+    for (const far of [9000, 900, 400, 260]) {
+      for (const elevation of [6, 20, 45]) {
+        for (let azimuth = 0; azimuth < 360; azimuth += 15) {
+          const camera = cameraFrom(azimuth, elevation, far)
+          const at = handleFor(camera)
+          const where = `from ${azimuth} degrees, ${elevation} up, ${far} away`
+          expect(at, where).not.toBeNull()
+          const rightmost = Math.max(...topCorners(camera).map((c) => c.x))
+          expect(onStage(camera, at!.foot).x - rightmost, where).toBeGreaterThan((at!.roomy ? HEIGHT_OUTSET : HEIGHT_NEAR) - 0.001)
+        }
+      }
+    }
+  })
+
+  it('never on the shape, however it is turned', () => {
+    const camera = cameraFrom(35, 35, 900)
+    for (const rotation of [0, 30, 45, 90, 135, 200, 315]) {
+      const turned = box(rotation)
+      const at = handleFor(camera, turned)!
+      const rightmost = Math.max(...topCorners(camera, turned).map((c) => c.x))
+      expect(onStage(camera, at.foot).x - rightmost, `turned ${rotation} degrees`).toBeGreaterThan((at.roomy ? HEIGHT_OUTSET : HEIGHT_NEAR) - 0.001)
+    }
+  })
+
+  it('at its full outset on a shape with room on screen for its corner handles', () => {
+    const camera = cameraFrom(30, 35, 600)
+    const at = handleFor(camera)!
+    expect(at.roomy).toBe(true)
+    expect(onStage(camera, at.foot).x - onStage(camera, { x: 180, y: TOP, z: 10 }).x).toBeCloseTo(HEIGHT_OUTSET, 3)
+  })
+
+  it('and nearer, at the same corner, with the word that it has no room, on a shape too small on screen for them', () => {
+    const camera = cameraFrom(30, 35, 9000)
+    const at = handleFor(camera)!
+    const corner = onStage(camera, { x: 180, y: TOP, z: 10 })
+    const foot = onStage(camera, at.foot)
+    expect(at.roomy).toBe(false)
+    expect(foot.x - corner.x).toBeCloseTo(HEIGHT_NEAR, 3)
+    expect(foot.y).toBeCloseTo(corner.y, 3)
+    expect(HEIGHT_NEAR).toBeLessThan(HEIGHT_OUTSET)
+  })
+
+  it('and nowhere where the camera looks along the upright', () => {
+    expect(handleFor(cameraFrom(0, 89, 600))).toBeNull()
+  })
+
+  it('keeps what is drawn of it 5 px off the rotate knob at rest', () => {
+    // The knob's middle is never further from its corner on screen than its two offsets together, and nearest
+    // the capsule when it stands straight to the right of the corner, level with the capsule's foot. The
+    // capsule's lower end is a half disc whose middle is half its width above its foot. Reckoned flat; a
+    // camera's perspective takes up to 0.7 px of it (5.3 px at the least, measured in the app from 1,728 sides).
+    const knobOut = Math.hypot(KNOB_EAST, KNOB_NORTH)
+    const between = Math.hypot(HEIGHT_OUTSET - knobOut, HEIGHT_SIZE / 2) - KNOB_SIZE / 2 - HEIGHT_SIZE / 2
+    expect(between).toBeGreaterThanOrEqual(5)
+  })
+
+  it('keeps what is drawn of it 5 px off a connection dot where it has come in: seen along a side, the corner and that dot are one place', () => {
+    // The dot stands DOT_OFFSET_PX outside the middle of the side, level with the top face, as the capsule's foot is.
+    const between = Math.hypot(HEIGHT_NEAR - DOT_OFFSET_PX, HEIGHT_SIZE / 2) - DOT_RADIUS_PX - HEIGHT_SIZE / 2
+    expect(between - 1).toBeGreaterThanOrEqual(5)
+  })
+
+  it('a view looks down the upright from straight above and from nearly so, as the Top view does, and from no slant', () => {
+    expect(looksDownTheUpright(cameraFrom(0, 89.9, 600))).toBe(true)
+    expect(looksDownTheUpright(cameraFrom(140, 80, 600))).toBe(true)
+    expect(looksDownTheUpright(cameraFrom(0, 70, 600))).toBe(false)
+    expect(looksDownTheUpright(cameraFrom(30, 35, 600))).toBe(false)
+    expect(looksDownTheUpright(cameraFrom(0, 0, 600))).toBe(false)
+  })
+})
+
+describe('which shapes follow one handle for their heights', () => {
+  const shape = (id: string, kind: 'box' | 'text' | 'zone') => createNode({ id, layerId: 'l', kind, x: 0, z: 0 })
+
+  it('those that have a height, and first the one selected last: the handle stands at it', () => {
+    const [a, b, c] = [shape('a', 'box'), shape('b', 'zone'), shape('c', 'box')]
+    expect(underOneHandle([a, b, c]).map((node) => node.id)).toEqual(['c', 'a', 'b'])
+    expect(underOneHandle([c, a]).map((node) => node.id)).toEqual(['a', 'c'])
+  })
+
+  it('never free text, which lies flat: the handle stands at the last shape before it', () => {
+    const [a, b, t] = [shape('a', 'box'), shape('b', 'box'), shape('t', 'text')]
+    expect(underOneHandle([a, b, t]).map((node) => node.id)).toEqual(['b', 'a'])
+    expect(underOneHandle([t, a]).map((node) => node.id)).toEqual(['a'])
+    expect(underOneHandle([t])).toEqual([])
+  })
+})
+
+describe('where the plates of the handles beside it stand, so that neither lies on it', () => {
+  const PLATE = PLATE_ASIDE + PLATE_WRAP
+
+  it("the lift arrow's sentence stands left of the arrow wherever a plate has room there", () => {
+    expect(liftSaysSide(PLATE, 0)).toBe('aboveLeft')
+    expect(liftSaysSide(400, 400)).toBe('aboveLeft')
+  })
+
+  it('else right of the arrow, where a plate ends before the handle it names', () => {
+    expect(liftSaysSide(PLATE - 1, PLATE)).toBe('above')
+    // A text has no such handle: nothing on the right to lie on.
+    expect(liftSaysSide(20, Infinity)).toBe('above')
+  })
+
+  it('and nowhere where neither side holds a plate', () => {
+    expect(liftSaysSide(PLATE - 1, PLATE - 1)).toBeNull()
+    expect(liftSaysSide(120, 0)).toBeNull()
+  })
+
+  it("the rotate knob's angle stands beside the knob while no capsule stands there", () => {
+    const knob = { x: 440, y: 272 }
+    expect(knobSaysSide(knob, null)).toBe('beside')
+    // The capsule at another corner of the shape: far to the right, to the left, or well below.
+    expect(knobSaysSide(knob, { x: 640, y: 270 })).toBe('beside')
+    expect(knobSaysSide(knob, { x: 300, y: 270 })).toBe('beside')
+    expect(knobSaysSide(knob, { x: 470, y: 360 })).toBe('beside')
+  })
+
+  it('and up and to the left of the knob where the capsule stands beside it, as the 3D view opens', () => {
+    // As measured on "Client" of the sample "tiny" at 1280 x 720: the knob's middle and the capsule's foot.
+    expect(knobSaysSide({ x: 440.2, y: 271.5 }, { x: 460.7, y: 269.8 })).toBe('aboveLeft')
+    // At the two ends of where the capsule stands when the two share a corner.
+    const reach = HEIGHT_OUTSET + KNOB_EAST + KNOB_NORTH
+    expect(knobSaysSide({ x: 440, y: 272 }, { x: 440 + reach, y: 272 })).toBe('aboveLeft')
+    expect(knobSaysSide({ x: 440, y: 272 }, { x: 440 + reach + 1, y: 272 })).toBe('beside')
+  })
+})
+
+describe('on which side of the handle its plate stands', () => {
+  it('up and to the right, away from the shape, and up and to the left only where a plate has no room on the right', () => {
+    const plate = PLATE_ASIDE + PLATE_WRAP
+    expect(plateSide(200, 900)).toBe('above')
+    expect(plateSide(900 - plate, 900)).toBe('above')
+    expect(plateSide(900 - plate + 1, 900)).toBe('aboveLeft')
+    expect(plateSide(880, 900)).toBe('aboveLeft')
+  })
+
+  it('on the right it begins a line under the capsule\'s middle, beside it; on the left at the middle, clear of the rotate knob', () => {
+    expect(plateRise('above')).toBe(HEIGHT_SIZE - PLATE_LINE)
+    expect(plateRise('aboveLeft')).toBe(HEIGHT_SIZE)
+    // The knob reaches this far above the level of the corner it stands at: a plate on the left ends above it.
+    expect(plateRise('aboveLeft') + 12).toBeGreaterThan(KNOB_NORTH + KNOB_SIZE / 2 + 2)
+  })
+
+  it('what keeps clear of the handle keeps clear of the plate where it stands: a line more where it stands on the left', () => {
+    expect(heightReach('above')).toBe(HEIGHT_REACH)
+    expect(heightReach('aboveLeft')).toBe(HEIGHT_REACH + PLATE_LINE)
+  })
+
+  it('says the room the capsule and its plate take at their most: a box each, from the foot up', () => {
+    const capsule = { left: 500 - HEIGHT_SIZE / 2, right: 500 + HEIGHT_SIZE / 2, top: 300 - 2 * HEIGHT_SIZE, bottom: 300 }
+    expect(heightDraws({ x: 500, y: 300 }, 'above')).toEqual([
+      capsule,
+      { left: 500 + PLATE_ASIDE, right: 500 + PLATE_ASIDE + PLATE_WRAP, top: 300 - HEIGHT_REACH, bottom: 300 },
+    ])
+    expect(heightDraws({ x: 500, y: 300 }, 'aboveLeft')).toEqual([
+      capsule,
+      { left: 500 - PLATE_ASIDE - PLATE_WRAP, right: 500 - PLATE_ASIDE, top: 300 - HEIGHT_REACH - PLATE_LINE, bottom: 300 },
+    ])
+  })
+
+  it('names the corner of the top face it stands outside of in every view: also straight down, where it is not offered', () => {
+    const node = createNode({ id: 'a', layerId: 'l', kind: 'box', x: 100, z: 40 })
+    const bounds = footprintBounds(node)
+    // As the 3D view opens the screen's right runs east and north: the far corner is the north-east one.
+    expect(heightCorner(node, 34, { x: 0.7, z: -0.7 })).toEqual({ x: bounds.maxX, y: 34, z: bounds.minZ })
+    // Straight down, north at the top of the screen: the corner furthest right, and of those the one furthest up.
+    expect(heightCorner(node, 34, { x: 1, z: 0 })).toEqual({ x: bounds.maxX, y: 34, z: bounds.minZ })
+    expect(heightCorner(node, 34, { x: -0.7, z: 0.7 })).toEqual({ x: bounds.minX, y: 34, z: bounds.maxZ })
+  })
+})

@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerAllCommands } from '../../commands/defs'
+import { resetApp } from '../../commands/defs/testkit'
+import { commandMeta, commandUnavailable } from '../../commands/meta'
+import { paletteRows } from '../../commands/palette/model'
+import { allCommands, getCommand, isEnabled, runCommand, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { CLASSIC_BARS_SAYS, KEEPING_SAYS } from '../../factory/words/leanLines'
+import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
+import { startShell } from '../../store/shellChoice'
+import { useUI } from '../../store/uiStore'
+import { classicBarsHere } from '../chrome/leanPlace'
+import { asWhereNoFolderCame, folderHasCome } from '../chrome/leanStands'
+import { leanGivesDocksBack } from '../factory/leanDocks'
+import { registerFactoryView } from '../factory/slots'
+import { leanGivesSidePanelBack, leanStartsSidePanel } from '../sidePanel/away'
+import { startLeanCommands } from './leanCommands'
+import { keptOpen } from './placesKeep'
+
+/*
+ * The commands that exist only while the simple UI (UI-v2) is in use: the registry is the app's own, the choice
+ * of interface is made as the page's start makes it, and the button that "More of this place" presses stands
+ * in for the place line's.
+ */
+
+vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
+
+const MORE = 'view.shell.more'
+const [BARS, KEEP_SIDE, KEEP_UNDER] = ['view.shell.bars', 'view.shell.keepSide', 'view.shell.keepUnder']
+/** The simple UI's own four, in the order of their letters. */
+const OWN = [BARS, KEEP_SIDE, KEEP_UNDER, MORE]
+/** The title of the command that keeps a panel: it names the panel by the app's one word for it. */
+const KEEPS_THE_PANEL = `Keep the ${PANEL_UNDER_DRAWING} open here`
+const ui = () => useUI.getState()
+/** What was said since the last reading: each message is let go as it is read, as the page lets it go. */
+function said(): string[] {
+  const messages = ui().toasts.map((toast) => toast.message)
+  for (const toast of ui().toasts) ui().dismissToast(toast.id)
+  return messages
+}
+let takeBack: Array<() => void> = []
+/** The ids of the simple UI's own commands that the registry holds now, in the order of their letters. */
+const ownIds = () => allCommands().map((command) => command.id).filter((id) => id.startsWith('view.shell.') && id !== 'view.shell.lean' && id !== 'view.shell.full').sort()
+
+// As the folder's file does, once in a page: from here on the commands follow the choice of interface.
+beforeAll(() => startLeanCommands())
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  localStorage.clear()
+  resetApp()
+  registerAllCommands()
+  useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  document.body.replaceChildren()
+  for (const undo of takeBack.splice(0)) undo()
+  // No later case meets the simple UI: the classic UI is in use, no folder has come, and none of its commands is registered.
+  startShell(null)
+  asWhereNoFolderCame()
+  leanGivesSidePanelBack()
+  leanGivesDocksBack()
+})
+
+describe('the commands of the simple UI', () => {
+  it('holds “More of this place” while the simple UI is in use: in the group View, in sentence case, with no key; it presses “More” after the current event, as a key does, so the list opens with its first row lit; where the place line is away it cannot run and says why, with the interface hidden too', () => {
+    startShell('lean')
+    folderHasCome()
+    const command = getCommand(MORE)!
+    expect([command.title, command.group, command.keys, shortcutLabel(MORE)]).toEqual(['More of this place', 'View', undefined, undefined])
+    expect(command.title).toMatch(/^[A-Z][^A-Z]*$/)
+    expect(isEnabled(command)).toBe(true)
+    // The button of the place line, stood in: a scripted press is how the kit tells a key from a pointer.
+    const holder = document.createElement('span')
+    holder.setAttribute('data-testid', 'lean-more')
+    const button = document.createElement('button')
+    const presses: number[] = []
+    button.addEventListener('click', (event) => presses.push(event.detail))
+    holder.append(button)
+    document.body.append(holder)
+    expect(runCommand(MORE)).toBe(true)
+    expect(presses).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(presses).toEqual([0])
+
+    // The distraction-free build has the place line off the screen: the mode's own sentence.
+    useUI.setState({ buildOnly: true })
+    expect([isEnabled(command), commandUnavailable(MORE)]).toEqual([false, commandUnavailable('scenario.pick')])
+    expect(commandUnavailable(MORE)).toMatch(/\w/)
+    // The interface hidden: the way to bring it back, with its key.
+    useUI.setState({ buildOnly: false, showUI: false })
+    expect([isEnabled(command), commandUnavailable(MORE)]).toEqual([false, `Show the interface first (${shortcutLabel('view.ui')})`])
+    expect(runCommand(MORE)).toBe(false)
+  })
+
+  it('forgets it at the switch back to the classic UI, with what it says of itself, and has it again at the next switch there', () => {
+    startShell('lean')
+    folderHasCome()
+    expect([ownIds(), commandMeta(MORE) !== undefined]).toEqual([OWN, true])
+    startShell('full')
+    expect([ownIds(), getCommand(MORE), commandMeta(MORE), commandUnavailable(MORE)]).toEqual([[], undefined, undefined, undefined])
+    expect([BARS, KEEP_SIDE, KEEP_UNDER].map((id) => [getCommand(id), commandMeta(id)])).toEqual([[undefined, undefined], [undefined, undefined], [undefined, undefined]])
+    startShell('lean')
+    expect([ownIds(), getCommand(MORE)?.title]).toEqual([OWN, 'More of this place'])
+  })
+
+  it('holds the three that keep, each in the group View, in sentence case, with no key and a second line: “Use the classic bars here” runs always, is ticked while on and says which; “Keep the side panel open here” runs while a page that is no chat stands at the right, else says what to open first, is ticked while that page is kept and says what stays; “Keep the panel under the drawing open here” the same for the open place’s panel', () => {
+    startShell('lean')
+    folderHasCome()
+    leanStartsSidePanel()
+    takeBack.push(registerFactoryView('observe', { Panel: () => null, Dock: () => null }))
+    const [bars, side, under] = [BARS, KEEP_SIDE, KEEP_UNDER].map((id) => getCommand(id)!)
+    expect([bars, side, under].map((command) => [command.title, command.group, command.keys])).toEqual([
+      ['Use the classic bars here', 'View', undefined],
+      ['Keep the side panel open here', 'View', undefined],
+      [KEEPS_THE_PANEL, 'View', undefined],
+    ])
+    for (const command of [bars, side, under]) expect(command.title).toMatch(/^[A-Z][^A-Z]*$/)
+    expect([BARS, KEEP_SIDE, KEEP_UNDER].map((id) => commandMeta(id)?.hint)).toEqual([CLASSIC_BARS_SAYS, KEEPING_SAYS, KEEPING_SAYS])
+
+    // The classic bars: for the open place alone.
+    expect([isEnabled(bars), bars.checked?.()]).toEqual([true, false])
+    runCommand(BARS)
+    expect([said(), bars.checked?.(), classicBarsHere('build'), classicBarsHere('observe')]).toEqual([['Classic bars are on in Build. “Classic bars here” in More takes them off again.'], true, true, false])
+    runCommand(BARS)
+    expect([said(), bars.checked?.(), classicBarsHere('build')]).toEqual([['Classic bars are off in Build.'], false, false])
+
+    // The page at the right: nothing stands, so nothing can be kept, and it says what to open first.
+    expect([isEnabled(side), commandUnavailable(KEEP_SIDE), runCommand(KEEP_SIDE)]).toEqual([false, 'Open Layers, Properties or this view’s panel first', false])
+    ui().togglePanel('layers')
+    expect([isEnabled(side), side.checked?.()]).toEqual([true, false])
+    runCommand(KEEP_SIDE)
+    expect([said(), side.checked?.(), keptOpen('build'), keptOpen('observe')]).toEqual([['Layers stays open in Build, after a reload too.'], true, { side: 'layers' }, {}])
+    // Properties in the same place is not the kept page: kept in its turn it takes the place of Layers.
+    ui().togglePanel('inspector')
+    expect(side.checked?.()).toBe(false)
+    runCommand(KEEP_SIDE)
+    expect([said(), keptOpen('build')]).toEqual([['Properties stays open in Build, after a reload too.'], { side: 'properties' }])
+    runCommand(KEEP_SIDE)
+    expect([said(), side.checked?.(), keptOpen('build')]).toEqual([['Properties is no longer kept open in Build.'], false, {}])
+    // The chat is no place's page.
+    useUI.setState({ sidePanel: 'agent' })
+    expect([isEnabled(side), side.checked?.()]).toEqual([false, false])
+
+    // The panel under the drawing: while the open place's own is on the screen.
+    ui().setFactoryView('observe')
+    expect([isEnabled(under), commandUnavailable(KEEP_UNDER), runCommand(KEEP_UNDER)]).toEqual([false, `Open the ${PANEL_UNDER_DRAWING} first`, false])
+    ui().setDock({ open: true })
+    expect([isEnabled(under), under.checked?.()]).toEqual([true, false])
+    runCommand(KEEP_UNDER)
+    expect([said(), under.checked?.(), keptOpen('observe')]).toEqual([['The record stays open in Observe, after a reload too.'], true, { under: true }])
+    runCommand(KEEP_UNDER)
+    expect([said(), under.checked?.(), keptOpen('observe')]).toEqual([['The record is no longer kept open in Observe.'], false, {}])
+    expect(said()).toEqual([])
+  })
+
+  it('leaves the words a person types into the list of commands leading with the row they led with: “here”, “keep”, “panel”, “classic”, “bars”, “legend” and “side panel” lead with the same row with the three that keep registered as with “More of this place” alone: the three stand behind what leads (src/commands/palette/stepsAside.ts)', () => {
+    const TYPED = ['here', 'keep', 'panel', 'classic', 'bars', 'legend', 'side panel']
+    const leads = () => TYPED.map((words) => paletteRows(allCommands(), words).find((row) => row.type === 'command')?.command.id)
+    startShell('lean')
+    expect(ownIds()).toEqual(OWN)
+    const withThem = leads()
+    unregisterCommands([BARS, KEEP_SIDE, KEEP_UNDER])
+    const without = leads()
+    const other = TYPED.flatMap((words, at) => (withThem[at] === without[at] ? [] : [`“${words}” leads with ${withThem[at]} where it led with ${without[at]}`]))
+    expect(other, other.join('; ')).toEqual([])
+    // Their own phrases find them all the same.
+    startShell('full')
+    startShell('lean')
+    expect(['classic bars', 'keep open'].map((words) => paletteRows(allCommands(), words).find((row) => row.type === 'command')?.command.id)).toEqual([BARS, KEEP_SIDE])
+  })
+
+  it('is found by what its classic bars bring back at the window’s left: “rail”, “tools”, “shapes” and “left” typed into the list of commands each find “Use the classic bars here”, whose title names none of them', () => {
+    startShell('lean')
+    const finds = (words: string): boolean => paletteRows(allCommands(), words).some((row) => row.type === 'command' && row.command.id === BARS)
+    expect(['rail', 'tools', 'shapes', 'left'].map(finds)).toEqual([true, true, true, true])
+  })
+
+  it('leaves the registry without any of them while the classic UI is in use (a guard)', () => {
+    expect(ownIds()).toEqual([])
+    expect(allCommands().filter((command) => ['More of this place', 'Use the classic bars here', 'Keep the side panel open here', KEEPS_THE_PANEL].includes(command.title))).toEqual([])
+  })
+})

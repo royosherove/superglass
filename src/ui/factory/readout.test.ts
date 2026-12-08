@@ -1,0 +1,267 @@
+import { describe, expect, it } from 'vitest'
+import { chipWords } from '../../factory'
+import { simulate } from '../../factory/engine'
+import { factory, scenario } from '../../factory/engine/testkit'
+import type { ConnectorSpec, ShapeSpec } from '../../factory/engine/testkit'
+import type { FactoryRun, RunTotals } from '../../model/types'
+import { chipButton, MOST_NOTCHES, playheadWords, runOnStage, scrubberOf, scrubStep, speedLabel, whatIfName } from './readout'
+
+const MIN = 60
+const HOUR = 3600
+
+const totals: RunTotals = {
+  started: 1,
+  done: 1,
+  failed: 0,
+  dropped: 0,
+  open: 0,
+  leadTime: { typical: 49 * MIN, slow: 49 * MIN },
+  time: { working: 0, withPeople: 0, forPeople: 0, closed: 0, inLine: 0, forMachines: 0, held: 0 },
+  escaped: 0,
+  cost: 1.47,
+  tokens: 0,
+  costPerDone: 1.47,
+  peopleTime: 0,
+  touches: 0,
+  laps: 0,
+  bottleneck: null,
+}
+
+/** A record with what the words read from it: its totals, its length and the clock it started on. */
+/** A record of a story: its scenario has a step of its own. `steps`: none, for a scenario nobody told. */
+const run = (change: Partial<RunTotals> = {}, ended = 49 * MIN, steps: unknown[] = [{ id: 's1', hops: [], say: 'It begins.' }]): FactoryRun =>
+  ({ totals: { ...totals, ...change }, ended, scenario: { clock: { day: 0, hour: 9, lasts: 0, seed: 1 }, steps } }) as FactoryRun
+
+/**
+ * Whether a run is on the stage for the playback bar (2.2, 6.3), on drawings and records the engine makes: the
+ * bar is three buttons while this says no.
+ */
+describe('runOnStage', () => {
+  const LINE: ShapeSpec[] = [
+    { id: 'in', role: 'source', by: 'system', makes: 'request' },
+    { id: 'agent', by: 'agent', takes: 60 },
+  ]
+  const HAND_OFF: ConnectorSpec[] = [{ id: 'e1', from: 'in', to: 'agent' }]
+  /** Shapes of the drawing that take no part in a run: a note beside a frame. */
+  const SCENERY: ShapeSpec[] = [
+    { id: 'note', role: 'none' },
+    { id: 'frame', role: 'none' },
+  ]
+  /** What the strip says of the same drawing and record: the bar and the chip must not disagree. */
+  const chip = (graph: ReturnType<typeof factory>, run: FactoryRun | null) =>
+    chipWords({ run, status: run ? 'ready' : 'none', graph, scenario: scenario(), part: 'lead', advice: [], whatIf: null, alone: false, lastChange: null, now: 0 }).text
+
+  it('is not, while the store holds no record', () => {
+    expect(runOnStage(null, factory(LINE, HAND_OFF))).toBe(false)
+    expect(runOnStage(null, factory([], []))).toBe(false)
+  })
+
+  it('is, once a piece of work has run', () => {
+    const graph = factory(LINE, HAND_OFF)
+    const run = simulate(graph, scenario())
+    expect(run.totals.started).toBe(1)
+    expect(runOnStage(run, graph)).toBe(true)
+  })
+
+  it('is not, for the record a press of Play leaves on an empty diagram: nothing started and no shape takes part', () => {
+    const graph = factory([], [])
+    const run = simulate(graph, scenario())
+    expect([run.totals.started, run.items.length]).toEqual([0, 0])
+    expect(runOnStage(run, graph)).toBe(false)
+    // The strip says so of the same record: nothing ran, and nothing can.
+    expect(chip(graph, run)).toBe('Nothing to run yet')
+  })
+
+  it('is not, on a drawing of scenery alone: shapes that take no part in a run', () => {
+    const graph = factory(SCENERY, [])
+    const run = simulate(graph, scenario())
+    expect(run.totals.started).toBe(0)
+    expect(runOnStage(run, graph)).toBe(false)
+    expect(chip(graph, run)).toBe('Nothing to run yet')
+  })
+
+  it('is, where a shape takes part and no work came in: that is a run, and the strip speaks of one', () => {
+    // An agent nothing leads to, and a scenario that starts its work at a shape that is not there.
+    const graph = factory([{ id: 'agent', by: 'agent', takes: 60 }, ...SCENERY], [])
+    const run = simulate(graph, scenario({ starts: [{ at: { node: 'gone' }, when: 0 }] }))
+    expect(run.totals.started).toBe(0)
+    expect(runOnStage(run, graph)).toBe(true)
+    expect(chip(graph, run)).not.toBe('Nothing to run yet')
+  })
+
+  it('is, for a record that is still being worked out: it has work in it and no totals yet', () => {
+    const graph = factory([], [])
+    const whole = simulate(factory(LINE, HAND_OFF), scenario())
+    const working = { ...whole, totals: { ...whole.totals, started: 0 } }
+    expect(working.items.length).toBeGreaterThan(0)
+    expect(runOnStage(working, graph)).toBe(true)
+  })
+})
+
+describe('playheadWords', () => {
+  it('says nothing while no run is on the stage', () => {
+    expect(playheadWords({ run: null, motion: 'time', time: 0, beat: -1, beats: 0 })).toBeNull()
+  })
+
+  it('says the day, the hour and how far in, in time', () => {
+    expect(playheadWords({ run: run(), motion: 'time', time: 42 * MIN, beat: 3, beats: 14 })).toBe('Mon 09:42, 42 min in')
+    expect(playheadWords({ run: run(), motion: 'time', time: 30 * HOUR, beat: 3, beats: 14 })).toBe('Tue 15:00, 1.3 days in')
+  })
+
+  it('counts whole minutes with the clock in the first hour, so the two never disagree', () => {
+    expect(playheadWords({ run: run(), motion: 'time', time: 1907, beat: 3, beats: 14 })).toBe('Mon 09:31, 31 min in')
+    expect(playheadWords({ run: run(), motion: 'time', time: 119, beat: 3, beats: 14 })).toBe('Mon 09:01, 1 min in')
+    expect(playheadWords({ run: run(), motion: 'time', time: 42, beat: 3, beats: 14 })).toBe('Mon 09:00, 42 s in')
+    expect(playheadWords({ run: run(), motion: 'time', time: 5400, beat: 3, beats: 14 })).toBe('Mon 10:30, 1.5 h in')
+  })
+
+  it('calls the first half second the start', () => {
+    expect(playheadWords({ run: run(), motion: 'time', time: 0, beat: -1, beats: 14 })).toBe('Mon 09:00, at the start')
+    expect(playheadWords({ run: run(), motion: 'time', time: 0.4, beat: 0, beats: 14 })).toBe('Mon 09:00, at the start')
+    expect(playheadWords({ run: run(), motion: 'time', time: -3, beat: 0, beats: 14 })).toBe('Mon 09:00, at the start')
+  })
+
+  it('counts steps from one, in beats', () => {
+    expect(playheadWords({ run: run(), motion: 'beats', time: 0, beat: 3, beats: 14 })).toBe('Step 4 of 14')
+    expect(playheadWords({ run: run(), motion: 'beats', time: 0, beat: 13, beats: 14 })).toBe('Step 14 of 14')
+    // A beat past the last (a record that got shorter under the playhead) is still the last step.
+    expect(playheadWords({ run: run(), motion: 'beats', time: 0, beat: 20, beats: 14 })).toBe('Step 14 of 14')
+  })
+
+  it('calls the place before the first step the start, and says how many steps there are', () => {
+    expect(playheadWords({ run: run(), motion: 'beats', time: 0, beat: -1, beats: 14 })).toBe('The start, 14 steps')
+    expect(playheadWords({ run: run(), motion: 'beats', time: 0, beat: -1, beats: 1 })).toBe('The start, 1 step')
+    expect(playheadWords({ run: run(), motion: 'beats', time: 0, beat: -1, beats: 0 })).toBe('No steps')
+  })
+
+  it('counts stops, not steps, for a scenario with no steps of its own: the stage steps through the work\'s own path', () => {
+    const untold = run({}, 49 * MIN, [])
+    expect(playheadWords({ run: untold, motion: 'beats', time: 0, beat: -1, beats: 52 })).toBe('The start, 52 stops')
+    expect(playheadWords({ run: untold, motion: 'beats', time: 0, beat: -1, beats: 1 })).toBe('The start, 1 stop')
+    expect(playheadWords({ run: untold, motion: 'beats', time: 0, beat: 2, beats: 52 })).toBe('Stop 3 of 52')
+    expect(playheadWords({ run: untold, motion: 'beats', time: 0, beat: 60, beats: 52 })).toBe('Stop 52 of 52')
+    expect(playheadWords({ run: untold, motion: 'beats', time: 0, beat: -1, beats: 0 })).toBe('No steps')
+    // In time the bar says the clock, whoever told what.
+    expect(playheadWords({ run: untold, motion: 'time', time: 42 * MIN, beat: 3, beats: 52 })).toBe('Mon 09:42, 42 min in')
+  })
+})
+
+describe('scrubberOf', () => {
+  it('is disabled while there is no run', () => {
+    expect(scrubberOf({ run: null, motion: 'time', time: 0, beat: -1, beats: 0 }, 0)).toMatchObject({ disabled: true, value: 0 })
+  })
+
+  it('goes over the length of the run, in time', () => {
+    const scrub = scrubberOf({ run: run(), motion: 'time', time: 600, beat: 2, beats: 14 }, 49 * MIN)
+    expect(scrub).toMatchObject({ min: 0, max: 49 * MIN, value: 600, notches: 0, disabled: false })
+    expect(scrub.step).toBe(scrubStep(49 * MIN))
+  })
+
+  it('keeps the playhead inside the run', () => {
+    expect(scrubberOf({ run: run(), motion: 'time', time: 99_999, beat: 2, beats: 14 }, 100).value).toBe(100)
+    expect(scrubberOf({ run: run(), motion: 'time', time: -5, beat: 2, beats: 14 }, 100).value).toBe(0)
+  })
+
+  it('has one stop a beat and one before the first, in beats', () => {
+    const scrub = scrubberOf({ run: run(), motion: 'beats', time: 0, beat: 3, beats: 14 }, 49 * MIN)
+    expect(scrub).toMatchObject({ min: 0, max: 14, step: 1, value: 4, notches: 14, disabled: false })
+    expect(scrubberOf({ run: run(), motion: 'beats', time: 0, beat: -1, beats: 14 }, 0).value).toBe(0)
+    expect(scrubberOf({ run: run(), motion: 'beats', time: 0, beat: 13, beats: 14 }, 0).value).toBe(14)
+  })
+
+  it('draws no notches where there would be too many to tell apart, and none without beats', () => {
+    expect(scrubberOf({ run: run(), motion: 'beats', time: 0, beat: 0, beats: MOST_NOTCHES }, 0).notches).toBe(MOST_NOTCHES)
+    expect(scrubberOf({ run: run(), motion: 'beats', time: 0, beat: 0, beats: MOST_NOTCHES + 1 }, 0).notches).toBe(0)
+    expect(scrubberOf({ run: run(), motion: 'beats', time: 0, beat: -1, beats: 0 }, 0)).toMatchObject({ notches: 0, disabled: true })
+  })
+})
+
+describe('scrubStep', () => {
+  it('is a round number of seconds, about three hundred stops in the run', () => {
+    expect(scrubStep(20)).toBe(0.1)
+    expect(scrubStep(49 * MIN)).toBe(10)
+    expect(scrubStep(8 * HOUR)).toBe(300)
+    expect(scrubStep(7 * 24 * HOUR)).toBe(3600)
+    expect(scrubStep(0)).toBe(1)
+    expect(scrubStep(Number.NaN)).toBe(1)
+  })
+})
+
+describe('speedLabel', () => {
+  it('prints a speed with its sign', () => {
+    expect(speedLabel(1)).toBe('1×')
+    expect(speedLabel(0.25)).toBe('0.25×')
+    expect(speedLabel(16)).toBe('16×')
+  })
+})
+
+describe('whatIfName', () => {
+  const scenario = { whatIfs: [{ id: 'w1', name: 'A second reviewer' }, { id: 'w2', name: 'Reviewer: 2 at once' }] }
+
+  it('names the what-if on the stage as the scenario in hand names it', () => {
+    expect(whatIfName(scenario, 'w1')).toBe('A second reviewer')
+    expect(whatIfName(scenario, 'w2')).toBe('Reviewer: 2 at once')
+  })
+
+  it('has no name for none on the stage, nor for one the scenario does not have', () => {
+    expect(whatIfName(scenario, null)).toBeNull()
+    expect(whatIfName(scenario, 'gone')).toBeNull()
+    expect(whatIfName({}, 'w1')).toBeNull()
+  })
+})
+
+describe('chipButton', () => {
+  const advice = [
+    { id: 'idea:a', level: 'hint' },
+    { id: 'worth:a', level: 'warning' },
+    { id: 'broken:a', level: 'error' },
+    { id: 'worth:b', level: 'warning' },
+    { id: 'broken:b', level: 'error' },
+  ] as const
+
+  it('is nothing where the words say nothing is to fix', () => {
+    expect(chipButton({ toFix: false, tone: 'plain', after: '' }, advice, false)).toBeNull()
+    expect(chipButton({ toFix: false, tone: 'bad', after: '3 worth fixing' }, advice, true)).toBeNull()
+  })
+
+  it('before a run, is the words that say what will not run, on the first finding that will not', () => {
+    expect(chipButton({ toFix: true, tone: 'bad', after: '' }, advice, false)).toEqual({ part: 'text', finding: 'broken:a', level: 'error' })
+    // "2 will not run" with "2 worth fixing" after it: what will not run comes first.
+    expect(chipButton({ toFix: true, tone: 'bad', after: '2 worth fixing' }, advice, false)).toEqual({ part: 'text', finding: 'broken:a', level: 'error' })
+  })
+
+  it('otherwise is what stands after the headline, on the first finding worth fixing', () => {
+    const worth = [advice[0], advice[1], advice[3]]
+    expect(chipButton({ toFix: true, tone: 'plain', after: '2 worth fixing' }, worth, false)).toEqual({ part: 'after', finding: 'worth:a', level: 'warning' })
+    expect(chipButton({ toFix: true, tone: 'plain', after: '2 worth fixing' }, worth, true)).toEqual({ part: 'after', finding: 'worth:a', level: 'warning' })
+    // A run whose headline is in the bad tone (a lead that failed) is not what says there is something to fix.
+    expect(chipButton({ toFix: true, tone: 'bad', after: '2 worth fixing' }, advice, true)).toEqual({ part: 'after', finding: 'worth:a', level: 'warning' })
+  })
+
+  it('with a run on the stage and nothing after the headline, is the headline, on what will not run', () => {
+    const broken = [advice[0], advice[2]]
+    expect(chipButton({ toFix: true, tone: 'plain', after: '' }, broken, true)).toEqual({ part: 'text', finding: 'broken:a', level: 'error' })
+  })
+
+  it('opens the other level only when the advice has none of the level the words speak of, and never an idea', () => {
+    expect(chipButton({ toFix: true, tone: 'bad', after: '' }, [advice[0], advice[1]], false)).toEqual({ part: 'text', finding: 'worth:a', level: 'warning' })
+    expect(chipButton({ toFix: true, tone: 'plain', after: '1 worth fixing' }, [advice[0], advice[2]], true)).toEqual({ part: 'after', finding: 'broken:a', level: 'error' })
+    expect(chipButton({ toFix: true, tone: 'plain', after: '1 worth fixing' }, [advice[0]], true)).toBeNull()
+    expect(chipButton({ toFix: true, tone: 'bad', after: '' }, [], false)).toBeNull()
+  })
+
+  it('with no headline before a run the button is the words after it, never an empty headline', () => {
+    const graph = factory([{ id: 'in', role: 'source', by: 'system', makes: 'request' }, { id: 'agent', by: 'agent', takes: 60 }], [{ id: 'e1', from: 'in', to: 'agent' }])
+    /** The chip's words before a run, as `chipWords` writes them of these findings. */
+    const said = (found: ReadonlyArray<(typeof advice)[number]>) =>
+      chipWords({ run: null, status: 'none', graph, scenario: scenario(), part: 'lead', advice: found, whatIf: null, alone: false, lastChange: null, now: 0 })
+    const worth = [advice[0], advice[1], advice[3]]
+    expect(said(worth)).toMatchObject({ text: '', after: '2 worth fixing', toFix: true })
+    expect(chipButton(said(worth), worth, false)).toEqual({ part: 'after', finding: 'worth:a', level: 'warning' })
+    // Each mix of an idea, a finding worth fixing and one that will not run: where no headline is written, the headline is not the button.
+    for (const bits of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const mix = advice.slice(0, 3).filter((_, at) => (bits >> at) % 2 === 1)
+      expect([said(mix).text, chipButton(said(mix), mix, false)?.part], JSON.stringify(mix)).not.toEqual(['', 'text'])
+    }
+  })
+})

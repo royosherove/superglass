@@ -1,0 +1,70 @@
+# Adding to the app itself: extensions
+
+Read this when the person asks for something the APP should have, not the diagram: "add a view that lists every
+shape with what it costs", "give me a tab that shows where work waits". An **extension** is data that the app
+reads (a description), never a program. `superglass extension list` (over MCP: `get_extensions`) names the kinds
+this build can add; the first of them is a **view**: a tab of the AI factory beside Build, Story,
+Simulate, Observe and Bottleneck.
+
+## The path, every time
+
+1. **Read the contract first.** It says every word a description may hold, what a view cannot be yet, and what
+   to say then.
+
+   ```bash
+   superglass extension contract view
+   ```
+
+   Over MCP: `get_extensions` with `"kind": "view"`. With nothing, `get_extensions` (or `superglass extension list`)
+   says which kinds can be added, what is built in, what is added and what is offered.
+
+2. **Write the extension to that contract** as a file: an id that begins `x-`, a name of 24 characters at most,
+   one sentence that says what it is, and the content.
+
+3. **Try it before you offer it.** The try keeps nothing. It answers "It passes." and what the view would show
+   on a diagram's run, or every fault at once, each in a sentence that names the field and what is allowed.
+   Mend what the sentences say and try again, until it passes AND shows what the person asked for.
+
+   ```bash
+   superglass extension try costs.arch3d-ext.json --diagram "Ticket to merged pull request"
+   ```
+
+   Over MCP: `try_extension` with `"extension"` and `"diagram"`.
+
+4. **Offer it.** A new extension is kept as offered and shows nowhere until the person adds it.
+
+   ```bash
+   superglass extension add costs.arch3d-ext.json
+   ```
+
+   Over MCP: `set_extension` with `"extension"`.
+
+5. **Tell the person where the button is**: a card on the stage of the app names what you made, and its button
+   "Add to my app" adds it. Say what you made, and what it leaves out when the contract could not say all of
+   what was asked.
+
+## Offer; never accept
+
+The button is the person's. Offer what you made and say where the button is. Do not add an extension for the
+person in any other way, and do not write the workspace's folder `extensions/` yourself: what stands on a
+person's screen is theirs to decide. Over MCP no tool can accept, and the server refuses the attempt.
+
+## After it is added
+
+- **A change** ("also show the tokens"): send the whole extension again with the same id (`superglass extension add`
+  again, or `set_extension`). The person sees the change at once and can put it back.
+- **Switch off, switch on, take out**, when the person asks: `superglass extension off x-costs`, `on x-costs`,
+  `remove x-costs`; over MCP `set_extension` with `"id"` and `"on"`, and `remove_extension`. The person can put
+  back what was taken out in File, Extensions.
+- What is built in cannot be switched off or taken out.
+
+## What not to promise
+
+A view of contract 1 is a report over a run: a sentence and facts on a card, tables of the shapes that take
+part, plates on shapes, a lens. It draws nothing new on the stage, computes nothing the contract has no word
+for, and never changes the drawing or a scenario. When the person asks for more than that, follow the
+contract's own words: make the nearest view that CAN be made and say in one sentence what is missing; where
+nothing near can be made (a button, something that acts), make no view and say what the app has for it instead.
+Never press a wish into a table and call it done.
+
+More: `docs/extensions.md` in the package holds the same contract and what an extension is.

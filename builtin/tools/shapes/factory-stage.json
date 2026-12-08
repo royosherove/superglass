@@ -1,0 +1,10 @@
+{
+  "name": "Factory stage",
+  "label": "Stage",
+  "hint": "One stage of the factory: plan, build, verify or ship",
+  "group": "Tools",
+  "kind": "zone",
+  "words": "phase lane step",
+  "run": { "role": "none" },
+  "order": 1940
+}

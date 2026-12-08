@@ -1,0 +1,552 @@
+/*
+ * The frame of the AI factory interface: the strip under the top bar, the interface switch, the playback bar,
+ * the dock, and the card a view puts on the stage (docs/design/ai-factory-core.md, section 1).
+ * Controls come from the UI kit (k-*); this file only lays them out. Where a rule adjusts a kit control it is
+ * written to outrank the kit's own (an element name or a second class), whatever order the stylesheets load in.
+ */
+
+/* --------------------------------------------------------------- the strip */
+
+.factory-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--sp-3) 0 var(--sp-1);
+}
+
+/* The tabs stand on the strip's own hairline (the app shell draws it): the open one is underlined across it. */
+.factory-tabs.k-tabs {
+  flex: none;
+  align-self: stretch;
+  height: auto;
+  margin-bottom: -1px;
+  padding: 0 var(--sp-1);
+  border-bottom: 0;
+}
+
+/*
+ * The scenario: a quiet word, then the name, which is the button that opens the list. In a strip too narrow
+ * for everything it is the name that shortens (to the word and a few letters at the least) before the run's
+ * headline loses anything: the shrink factor is that much larger than the chip's, which is 1.
+ */
+.factory-picker {
+  display: flex;
+  flex: 0 100000 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 112px;
+}
+
+.factory-picker__word {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.factory-picker__wrap {
+  display: flex;
+  min-width: 0;
+}
+
+/* A long name is cut with an ellipsis; the mark that says "this opens a list" always stays. */
+button.factory-picker__button {
+  position: relative;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 320px;
+  padding-right: 24px;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: var(--control-h);
+  text-overflow: ellipsis;
+}
+
+button.factory-picker__button::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 5px;
+  height: 5px;
+  margin-top: -4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(45deg);
+}
+
+.factory-strip .factory-picker__field {
+  flex: 0 1 260px;
+  width: 260px;
+  min-width: 96px;
+}
+
+/*
+ * The run chip, against the right end of the strip (docs/design/ai-factory-spec.md, 2.5): what stands before
+ * the headline (the what-if on the stage), the headline in its tone, and after it in muted ink what is worth
+ * fixing. Every word is `chipWords`' (src/factory/words); this only lays them out.
+ */
+.factory-chip {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin-left: auto;
+  font-size: var(--text-sm);
+  /* The numbers change as the factory is edited: equal-width digits keep the words from shivering. */
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+/*
+ * "What if: A second reviewer": a quiet tag, so that it reads as what the headline is about and not as part
+ * of it. In a strip with no room for everything it is the first of the chip's words to be cut.
+ */
+.factory-chip__before {
+  flex: 0 100 auto;
+  box-sizing: border-box;
+  min-width: 48px;
+  padding: 2px 6px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factory-chip__run {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+}
+
+.factory-chip__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factory-chip__text[data-tone='bad'] {
+  color: var(--danger);
+}
+
+.factory-chip__text[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.factory-chip__text[data-tone='good'] {
+  color: var(--ok);
+}
+
+.factory-chip__after {
+  flex: none;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/*
+ * The words that say there is something to fix are a button (it opens Build's dock on the finding): the kit's
+ * quiet button, in the colour the words have, drawn into the strip's row so that the words stand where plain
+ * words would.
+ */
+button.factory-chip__fix {
+  flex: none;
+  margin: 0 calc(-1 * var(--sp-1));
+  padding: 0 var(--sp-1);
+  font-size: inherit;
+  font-weight: inherit;
+  font-variant-numeric: inherit;
+}
+
+/*
+ * The headline as a button (a run on the stage, something that will not run and nothing after the headline)
+ * shortens as the plain headline does: in a strip with no room its words are cut, and the strip stays whole.
+ */
+button.factory-chip__fix.factory-chip__text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+button.factory-chip__fix.factory-chip__text[data-tone='bad'] {
+  color: var(--danger);
+}
+
+button.factory-chip__fix.factory-chip__after {
+  color: var(--text-muted);
+}
+
+button.factory-chip__fix.factory-chip__after:enabled:hover,
+button.factory-chip__fix.factory-chip__after:focus-visible {
+  color: var(--text);
+}
+
+/* A narrow window: the tabs keep their icons, the word before the scenario goes, and its name shortens. */
+@media (max-width: 900px) {
+  .factory-strip {
+    gap: var(--sp-2);
+  }
+
+  .factory-tabs .k-tabs__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .factory-tabs .k-tabs__tab {
+    padding: 0 var(--sp-2);
+  }
+
+  .factory-picker__word {
+    display: none;
+  }
+
+  /* Without the word the least is the few letters alone. */
+  .factory-picker {
+    min-width: 64px;
+  }
+
+  button.factory-picker__button {
+    max-width: 200px;
+  }
+}
+
+/* ------------------------------------------------------ the interface switch */
+
+/*
+ * In a top bar too narrow for both words the switch keeps its icons. The top bar is a container of its own
+ * (chrome.css: `chrome-top`) and adapts to its own width, so the switch does too; anywhere else it goes by
+ * the window. The words stay in the buttons' names.
+ */
+@container chrome-top (max-width: 1400px) {
+  .factory-interface .k-seg__opt > span:not([aria-hidden='true']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* As narrow as the kit's own icon-only option: the room goes to the diagram's name. */
+  .factory-interface .k-seg__opt {
+    min-width: 28px;
+    padding: 0 5px;
+  }
+}
+
+@media (max-width: 900px) {
+  .factory-interface .k-seg__opt > span:not([aria-hidden='true']) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .factory-interface .k-seg__opt {
+    min-width: 28px;
+    padding: 0 5px;
+  }
+}
+
+/* ---------------------------------------------------------- the playback bar */
+
+/*
+ * Along the bottom of the stage, as wide as the stage (the side panel takes a column of its own). Two classes,
+ * to outrank `.app__overlay > *` whatever the stylesheet order. The box itself lets the pointer through: only
+ * the bar takes it.
+ */
+.factory-playback.factory-playback {
+  position: absolute;
+  right: 0;
+  bottom: var(--sp-3);
+  left: 0;
+  pointer-events: none;
+}
+
+/*
+ * The room the bar has: from its own margin at the left to the view controls at the right, which take the
+ * width of their two bars (258px, see `.chrome-viewbar` in ui/chrome/chrome.css), their margin, and a gap.
+ * The bar stands in the middle of that room. PlaybackBar.tsx reads both paddings to know how much room that is.
+ */
+.factory-playback__room {
+  --clear-of-view: calc(258px + var(--sp-3) + var(--sp-2));
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--clear-of-view) 0 var(--sp-3);
+}
+
+/*
+ * Bottom centre, where Basic has its flow bar: where the bar can stand at the centre of the stage and keep
+ * clear of the view controls (PlaybackBar.tsx measures it and says so), the room is made as narrow on the left
+ * as the view controls make it on the right, and the bar is in the middle of the stage.
+ */
+.factory-playback__room[data-place='centre'] {
+  padding-left: var(--clear-of-view);
+}
+
+/*
+ * The surface of a floating toolbar, around two toolbars and the scrubber between them. It is as wide as its
+ * room lets it be and never narrower than what is in it: its least width is set by PlaybackBar.tsx, which
+ * takes parts out of the bar before the room is narrower than that (barFit.ts).
+ */
+.factory-playback__bar {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--sp-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  pointer-events: auto;
+  --k-surface: var(--bg-panel);
+}
+
+.factory-playback__bar > .k-toolbar {
+  flex: none;
+}
+
+/*
+ * A button of the bar whose command cannot run. It is greyed for a person and not disabled for the browser, so
+ * that the pointer and the arrow keys still reach it and its tooltip, which says why. It looks as a disabled
+ * button of the kit does, and lights up under no pointer and no press.
+ */
+.factory-playback__bar .k-iconbtn[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.factory-playback__bar .k-iconbtn[aria-disabled='true']:not(.is-active):hover,
+.factory-playback__bar .k-iconbtn[aria-disabled='true']:not(.is-active):active {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.factory-playback__scrub {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* The scrubber is what gives way when room runs out, down to a width that can still be aimed at. */
+.factory-playback__track {
+  position: relative;
+  display: flex;
+  flex: 1 1 220px;
+  /* A width as well as a basis: the bar is as wide as its content, and a basis alone is not content. */
+  width: 220px;
+  min-width: 72px;
+}
+
+.factory-playback__track > .k-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/*
+ * In beats: one notch a beat, and one for the start. The marker's centre travels from 4px inside the track's
+ * left end to 4px inside its right end (the kit's marker is 8px wide), and so do the notches; the box is one
+ * px wider than that travel so that the last notch, which begins exactly at its end, is drawn too.
+ */
+.factory-playback__track[data-notches]::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  left: 4px;
+  height: 8px;
+  margin-top: -4px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--line-control) 0 1px,
+    transparent 1px calc((100% - 1px) / var(--notches))
+  );
+  pointer-events: none;
+}
+
+/*
+ * Where the playhead is. Its room is kept, so the buttons after it never move while something plays. The ruler
+ * is the same words while the bar has no room to show them: as wide as they would be, so that PlaybackBar.tsx
+ * knows when they fit again.
+ */
+.factory-playback__readout,
+.factory-playback__ruler {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 19ch;
+  padding-right: var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.factory-playback__bar[data-motion='beats'] .factory-playback__readout,
+.factory-playback__bar[data-motion='beats'] .factory-playback__ruler {
+  min-width: 12ch;
+}
+
+/* Out of the bar's row and not drawn: it takes no room and nothing can point at it. */
+.factory-playback__ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.factory-playback__speed-wrap {
+  display: inline-flex;
+}
+
+/* Fixed width and tabular figures: the bar must not change size between 1× and 0.25×. */
+button.factory-playback__speed {
+  justify-content: center;
+  min-width: 50px;
+  padding-inline: var(--sp-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ the dock */
+
+/*
+ * As wide as the stage, under it. Its height is set by Dock.tsx (120 px to 60% of the room the stage and the
+ * dock share); the two limits are here as well, from the app shell's own rows, so that a height remembered
+ * from a taller window can never push the stage out before it has been measured.
+ */
+.factory-dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 120px;
+  max-height: calc((100vh - var(--topbar-h) - var(--strip-h, 36px) - var(--statusbar-h)) * 0.6);
+  border-top: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+/* The top edge, to drag: a strip six px tall with a line that shows on hover, while dragged and with focus. */
+.factory-dock__edge {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.factory-dock__edge::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.factory-dock__edge:hover::after,
+.factory-dock__edge:active::after,
+.factory-dock__edge:focus-visible::after {
+  opacity: 1;
+}
+
+/* The line is its focus mark too: the app's ring round a strip six px tall would be two more lines beside it. */
+.factory-dock__edge:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.factory-dock__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* ------------------------------------------------------- the card on the stage */
+
+/*
+ * Top left of the stage, at most 360 px wide, and never taller than the stage leaves it above the bars at the
+ * bottom. Two classes, to outrank `.app__overlay > *` whatever the stylesheet order.
+ */
+.factory-card.factory-card {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100% - 2 * var(--sp-3)));
+  max-height: calc(100% - 2 * var(--sp-3) - 96px);
+  /* The same room inside for every view's card, and text that reads right when a card is only a few words. */
+  padding: var(--sp-2) var(--sp-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+/* A view whose card has nothing to show just now draws nothing: no empty frame is left on the stage. */
+.factory-card.factory-card:empty {
+  display: none;
+}
+
+/* Under the breadcrumb of an inner diagram: a floating toolbar (a control, its padding, its hairlines) and a gap. */
+.factory-card.factory-card--under-crumbs {
+  --crumbs-h: calc(var(--control-h) + 2 * var(--sp-1) + 2px);
+  top: calc(var(--sp-3) + var(--crumbs-h) + var(--sp-2));
+  max-height: calc(100% - 2 * var(--sp-3) - 96px - var(--crumbs-h) - var(--sp-2));
+}
+
+/* --------------------------------------------------- the view's own side panel */
+
+.factory-viewpanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .factory-dock__edge::after {
+    transition: none;
+  }
+}

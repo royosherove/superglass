@@ -1,0 +1,121 @@
+/*
+ * "Connect this shape to…" and "Select a shape by its name…": the search field over the list of shapes, and the
+ * line of keys under it. The rows are the rail's (`.pick`, rail.css); only what this dialog adds is here.
+ */
+
+/*
+ * The dialog hangs from the top of the window at its right-hand edge, over the side panel, and the stage is not
+ * darkened under it. Its rows are shapes of the stage and the highlighted row's shape is marked there: in the
+ * middle of the window, or hung from the top middle as the list of commands is, the dialog lay on nearly every
+ * shape of a drawing that fills the stage (43 and 42 of 43 on the reference at 1280 x 720). And hung from a place
+ * the window alone decides, its search field stands still while the list under it grows and shrinks.
+ */
+.k-scrim:has(> .connect-to-dialog) {
+  place-items: start end;
+  padding-top: min(12vh, 96px);
+  background: none;
+}
+
+/*
+ * The floating bar of the shape in hand is not drawn while the dialog is open: it lay on shapes beside that one
+ * (on five to eight of the reference's fifty at 1280 x 720), and the mark of the highlighted row was lost under
+ * it. It cannot be used meanwhile anyway: a press beside the dialog closes the dialog.
+ */
+body:has(.connect-to-dialog) .seltool {
+  visibility: hidden;
+}
+
+/*
+ * A long name is read whole, with no pointer: the title and a row's name run on to a second and a third line
+ * where the kit's title and the rail's row are cut to one. Two long names that begin alike are then two rows
+ * that can be told apart. (Past three lines a name is cut: a paragraph in a shape must not push the list away.)
+ */
+.connect-to__title,
+.connect-to__list .pick__name {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.connect-to {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+}
+
+.connect-to > .k-input {
+  flex: none;
+}
+
+.connect-to__list {
+  max-height: min(46vh, 340px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-1);
+  scroll-padding-top: 28px;
+}
+
+/*
+ * The shapes that cannot be chosen (a connector already leads there, or the keyboard cannot reach them): greyed,
+ * each saying why on its row, so the heading of their group is not drawn. It is the one group of this list that
+ * has a heading (choices.ts), and is found by that: its words stand in words.ts alone.
+ */
+.connect-to__list .picks__group[data-section] .picks__title {
+  display: none;
+}
+
+.connect-to__list .pick[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Under the last row where more shapes are found than are drawn: what brings the others. */
+.connect-to__more {
+  margin: 0;
+  padding: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* Why Enter chooses nothing, under the search field. Empty, it takes no room. */
+.connect-to__says {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.connect-to__says:empty {
+  display: none;
+}
+
+.connect-to__none {
+  margin: 0;
+  padding: var(--sp-4) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  text-align: center;
+}
+
+.connect-to__keys {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.connect-to__keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}

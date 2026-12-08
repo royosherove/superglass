@@ -1,0 +1,292 @@
+/*
+ * The card that steps a piece of work (./RunDebugCard.tsx): a floating thing of the page that stands still above
+ * the playback bar. RunDebugCard.tsx measures where (./place.ts) and hands in three values: its left edge, its
+ * width, and how far above the stage's foot its own foot stands.
+ *
+ * Its root reaches from the card's top down to the stage's foot and is the box the stage's bars are read by
+ * (`data-stage-bar`): a box that lies along the foot takes its height from every fit and from the camera's
+ * hold, so nothing the card names comes to lie under it. The root itself takes no pointer: under the card it
+ * is the playback bar's row. The overlay gives its children the pointer back (src/styles/shell.css), so the
+ * rule that takes it away again is written with the overlay's name.
+ */
+.app__overlay .run-debug {
+  position: absolute;
+  bottom: 0;
+  left: var(--run-debug-left, var(--sp-3));
+  box-sizing: border-box;
+  width: var(--run-debug-width, 560px);
+  max-width: calc(100% - 2 * var(--sp-3));
+  padding-bottom: var(--run-debug-foot, 58px);
+  pointer-events: none;
+}
+
+/* On one row (./form.ts: folded, and in Observe): the card's line and its buttons share a row where the card is wide enough (below). */
+.app__overlay .run-debug[data-form='folded'],
+.app__overlay .run-debug[data-form='row'] {
+  container: run-debug-row / inline-size;
+}
+
+/*
+ * In Observe the root is the card's own box, a gap above the playback bar's row or above the camera's bar
+ * (./place.ts), and not a box along the stage's foot: a fit gives it nothing, as it gives the camera's bar on that row nothing.
+ */
+.app__overlay .run-debug[data-form='row'] {
+  bottom: var(--run-debug-foot, 58px);
+  padding-bottom: 0;
+}
+
+/* The words give way before any button: a card narrower than its buttons with their words keeps the pictures and the keys. */
+.run-debug__card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: var(--sp-2) var(--sp-2) var(--sp-1) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  pointer-events: auto;
+  --k-surface: var(--bg-panel);
+}
+
+.run-debug__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/*
+ * A line of the card: one row of words with its room whether it says something or not, so that the card is one
+ * height at every step. What does not fit on the row is cut with a mark; the name's tooltip says it whole.
+ */
+.run-debug__line {
+  flex: none;
+  height: 20px;
+  margin: 0;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What is said about a step, in the room of the second and third lines with the gap between them: up to two rows of words. */
+.run-debug__said {
+  flex: none;
+  height: 42px;
+  margin: 0;
+  overflow: hidden;
+  line-height: 21px;
+}
+
+.run-debug__line--first {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-lg);
+}
+
+.run-debug__line--quiet {
+  color: var(--text-muted);
+}
+
+/* The name gives way to where the work stands: that is what a step changes. */
+.run-debug__name {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.run-debug__where {
+  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The kind's tile, as the legend draws it. */
+.run-debug__tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--kind);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+  color: var(--kind-ink);
+  forced-color-adjust: none;
+}
+
+.run-debug__tile > svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* The cross with its key, at the head's far end. */
+.run-debug__away {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+.run-debug__buttons {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0 0 calc(-1 * var(--sp-1));
+}
+
+/*
+ * A button of the card: its picture and its word on one row, the key that works under them, so that six of
+ * them stand on one row of a card 560 px wide and every key is on the screen.
+ */
+.run-debug__button.k-btn {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-auto-rows: auto;
+  align-content: center;
+  justify-content: center;
+  flex: none;
+  gap: 2px 5px;
+  height: 40px;
+  padding: 0 6px;
+  font-size: var(--text-sm);
+}
+
+/* A word of a button is never cut: where the card has no room for the words they are not drawn at all (below). */
+.run-debug__button > .k-btn__label {
+  overflow: visible;
+}
+
+.run-debug__button > .k-btn__kbd {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 0;
+}
+
+/* A button with no word: its picture alone on the first row, over its key. */
+.run-debug__button > .k-icon:has(+ .k-btn__kbd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin-left: 0;
+}
+
+.run-debug__button[data-active] {
+  background: var(--bg-active);
+  color: var(--accent);
+}
+
+/*
+ * A button whose command cannot run is greyed for a person and not disabled for the browser, so that the
+ * pointer and Tab still reach it and its reason (as the playback bar's): it lights up under no pointer.
+ */
+.run-debug__button[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.run-debug__button[aria-disabled='true']:hover,
+.run-debug__button[aria-disabled='true']:active {
+  background: transparent;
+}
+
+/* The button of the command that has just run, by a key too: a ring for a moment, so that a key is seen on the card. */
+.run-debug__button[data-ran] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+@container (max-width: 500px) {
+  .run-debug__word {
+    display: none;
+  }
+}
+
+/*
+ * One row (`CARD_ONE_ROW` of ./place.ts): the card's line, then its six buttons, each its picture over its key,
+ * then the cross with its key. The buttons' words are their names and their tooltips', as in a narrow card.
+ */
+@container run-debug-row (min-width: 600px) {
+  .run-debug__card {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--sp-2);
+    padding-block: var(--sp-1);
+  }
+
+  .run-debug__head {
+    display: contents;
+  }
+
+  /* Beside the buttons the line is short: the name gives way first, and wholly; only then does where the work stands end in a mark. */
+  .run-debug__name {
+    flex-shrink: 1000000;
+    min-width: 0;
+  }
+
+  .run-debug__where {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .run-debug__buttons {
+    margin: 0;
+  }
+
+  .run-debug__away {
+    order: 1;
+    margin-left: 0;
+  }
+
+  .run-debug__word {
+    display: none;
+  }
+}
+
+/*
+ * Two rows of three: the card in a corner too narrow for its six buttons on one row (`CARD_TWO_ROWS` of
+ * ./place.ts). A button is its picture alone: its name and its key are its tooltip's, and a key that is pressed
+ * is seen on its button (`data-ran`). The cross keeps its key in its tooltip too. The first line is where the
+ * piece of work is and nothing else, in the size of the card's other words: "at" and a shape's name have their
+ * room without the kind's tile, which the stage draws on the piece itself; what is longer ends in a mark and is
+ * read whole under a resting pointer.
+ */
+@container (max-width: 200px) {
+  .run-debug__buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .run-debug__button.k-btn {
+    height: 28px;
+  }
+
+  .run-debug__button > .k-btn__label,
+  .run-debug__button > .k-btn__kbd,
+  .run-debug__away > .k-kbd {
+    display: none;
+  }
+
+  .run-debug__line--first {
+    font-size: var(--text-md);
+  }
+
+  .run-debug__tile {
+    display: none;
+  }
+
+  .run-debug__where {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+}

@@ -1,0 +1,683 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AgentApiError, agentApi } from '../../remote/agent'
+import type { AgentHarness, FolderDialogAnswer } from '../../remote/agent'
+import { useRemote } from '../../remote/status'
+import { useUI } from '../../store/uiStore'
+import { goToAgentFolder } from './actions'
+import { agent } from './agent'
+import { beginTurn, emptyChat, turnRefused } from './chat'
+import { AgentHeader } from './AgentHeader'
+import type { AgentHeaderProps } from './AgentHeader'
+import { FOLDER_KEY } from './folderMemory'
+import { recentFolders, rememberFolder } from './recentFolders'
+import { Suggestions } from './States'
+import { CLAUDE_FOLDER_NOTE } from './testing/fakeAgent'
+import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from './testing/panelDom'
+
+/**
+ * The folder the agent works in, in the chat's header (docs/agent.md, "The folder the agent works in"), in a DOM
+ * without layout: the row and its words, where it is drawn and where not, the ways to its field, the note that
+ * says what leaves the computer, and the empty chat's sentence. How it looks, and a real server, are tried in
+ * the running app.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const CLAUDE: AgentHarness = { id: 'claude', name: 'Claude Code', installed: true, version: '2.1.330 (Claude Code)', models: [{ id: 'opus', name: 'Opus' }], folderNote: CLAUDE_FOLDER_NOTE }
+const MINE: AgentHarness = { id: 'mine', name: 'My agent', installed: true }
+const KIRO: AgentHarness = { id: 'kiro', name: 'Kiro CLI', installed: true, note: 'Not tried with a whole turn yet.' }
+
+const DESCRIPTION =
+  'The agent is started in this folder, on the computer that runs Superglass, and may read the files in it. What it reads is sent to its provider. Write the whole path: /Users/you/code/project or ~/code/project. Empty: the agent sees the diagram and no files.'
+const NOTE =
+  'Your next message asks to start the agent in ~/code/shop, if it is there and may be used. What it reads there is sent to its provider, as your messages are, and may be quoted in its answers, kept with this chat.'
+
+let host: HTMLDivElement
+let root: Root
+
+const row = () => host.querySelector<HTMLElement>('[data-agent-setting="folder"]')
+const field = () => row()?.querySelector<HTMLInputElement>('input') ?? null
+const chooseButton = () => row()?.querySelector<HTMLButtonElement>('[data-agent-choose-folder]') ?? null
+const box = () => host.querySelector<HTMLTextAreaElement>('[data-agent-message]')
+const hanging = () => [...host.querySelectorAll<HTMLElement>('.agent__head-note')]
+const toasts = () => useUI.getState().toasts.map((toast) => toast.message)
+const state = () => agent.store.getState()
+const menuRows = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((item) => item.querySelector('.k-menu__label')?.textContent)
+
+function show(props: Partial<AgentHeaderProps> = {}): void {
+  act(() =>
+    root.render(
+      <section data-agent-panel="">
+        <AgentHeader diagram="checkout" started={false} {...props} />
+        <textarea data-agent-message="" aria-label="Message" />
+      </section>,
+    ),
+  )
+}
+
+/** Writes into the field as a person's keys do. */
+function type(text: string): void {
+  const input = field()
+  if (!input) throw new Error('The header has no field for the folder.')
+  act(() => {
+    input.focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function press(key: string): Promise<void> {
+  await act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  })
+}
+
+/** The header as text, without the names React gives its elements and without the folder's row. */
+function drawn(): string {
+  const header = host.querySelector('.agent__head')?.cloneNode(true) as HTMLElement
+  header.querySelector('[data-agent-setting="folder"]')?.remove()
+  return header.outerHTML.replace(/ (id|aria-describedby|aria-labelledby|aria-controls)="[^"]*"/g, '')
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  countWhatIsInThePageAsOnScreen()
+  HTMLElement.prototype.scrollIntoView = () => {}
+  window.localStorage?.clear?.()
+  useRemote.setState({ documentId: 'checkout' })
+  useUI.setState({ sidePanel: 'agent', showUI: true, toasts: [] })
+  agent.store.setState({ service: 'ready', harnesses: [CLAUDE, MINE, KIRO], defaultHarness: 'claude', harnessChoice: null, modelChoices: {}, effortChoices: {}, configError: null, chats: {}, drafts: {}, takesFolders: true, folders: {} })
+  ;({ host, root } = placeInPage())
+})
+
+afterEach(() => {
+  takeOutOfPage({ host, root })
+  useRemote.setState({ documentId: null })
+  agent.store.setState({ takesFolders: false, folders: {} })
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('the row of the folder in the chat\'s header', () => {
+  it('stands between the three selects and the line of what will answer, with its word, its name, nothing in it while no folder is chosen, and its description', () => {
+    show()
+    expect([...(host.querySelector('.agent__head')?.children ?? [])].map((child) => child.className)).toEqual(['agent__who-row', 'agent__folder', 'agent__answers', 'agent__diagram'])
+    expect(row()?.querySelector('.agent__pick-name')?.textContent).toBe('Folder')
+    expect(field()?.getAttribute('aria-label')).toBe('Folder the agent works in')
+    expect(field()?.value).toBe('')
+    expect(field()?.hasAttribute('placeholder')).toBe(false)
+    expect(field()?.getAttribute('spellcheck')).toBe('false')
+    expect(field()?.getAttribute('autocomplete')).toBe('off')
+    // The description is an element that is not drawn, there the whole time; a resting pointer is told the same.
+    const described = document.getElementById(field()?.getAttribute('aria-describedby') ?? '')
+    expect(described?.textContent).toBe(DESCRIPTION)
+    expect(described?.hidden).toBe(true)
+    expect(row()?.getAttribute('title')).toBe(DESCRIPTION)
+  })
+
+  it('with a folder set a resting pointer is told the text whole and what the next message does with it', () => {
+    const long = `~/code/${'deep/'.repeat(40)}shop`
+    agent.store.setState({ folders: { checkout: { folder: long } } })
+    show()
+    expect(field()?.value).toBe(long)
+    expect(row()?.getAttribute('title')).toBe(`${long}. With your next message the agent is started in this folder, if it is there, and may read the files in it. What it reads is sent to its provider.`)
+    expect(document.getElementById(field()?.getAttribute('aria-describedby') ?? '')?.textContent).toBe(DESCRIPTION)
+  })
+
+  it('is the same element whichever agent is chosen, and whatever it holds', () => {
+    show()
+    const first = [row(), field()]
+    expect(first.every((element) => element !== null)).toBe(true)
+    for (const id of ['mine', 'kiro', 'claude']) {
+      act(() => agent.store.setState({ harnessChoice: id }))
+      expect([row(), field()], id).toEqual(first)
+      expect(row(), id).toBe(first[0])
+      expect(field(), id).toBe(first[1])
+    }
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(row()).toBe(first[0])
+    expect(field()).toBe(first[1])
+    expect(field()?.value).toBe('~/code/shop')
+  })
+
+  it('is not drawn where the server takes no folder, nor for a chat about a tutorial: the header is then what it was, element for element', () => {
+    show()
+    const withRow = drawn()
+    act(() => agent.store.setState({ takesFolders: false }))
+    expect(row()).toBeNull()
+    expect([...(host.querySelector('.agent__head')?.children ?? [])].map((child) => child.className)).toEqual(['agent__who-row', 'agent__answers', 'agent__diagram'])
+    // But for the row itself, a header with the row is the header without it.
+    expect(drawn()).toBe(withRow)
+    // A folder that is remembered changes nothing where the server takes none: no note hangs.
+    act(() => agent.store.setState({ folders: { checkout: { folder: '~/code/shop' } } }))
+    expect(drawn()).toBe(withRow)
+    expect(hanging()).toEqual([])
+
+    act(() => agent.store.setState({ takesFolders: true }))
+    show({ diagram: '(tutorial)', tutorial: 'First steps' })
+    expect(row()).toBeNull()
+    expect(host.querySelector('[data-agent-tutorial]')).not.toBeNull()
+  })
+
+  it('Enter hands the text over and the keyboard to the message box; leaving the field hands the text over too', async () => {
+    show()
+    type('  ~/code/shop ')
+    await press('Enter')
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+    expect(window.localStorage.getItem(FOLDER_KEY)).toBe('{"checkout":{"folder":"~/code/shop"}}')
+    expect(field()?.value).toBe('~/code/shop')
+    expect(document.activeElement).toBe(box())
+    expect(state().announcement.text).toBe('Folder for this diagram: ~/code/shop. It is checked when you send a message.')
+
+    type('~/code/other')
+    act(() => field()?.blur())
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/other' } })
+    // Emptied: no folder, and nothing is remembered.
+    type('')
+    await press('Enter')
+    expect(state().folders).toEqual({})
+    expect(window.localStorage.getItem(FOLDER_KEY)).toBeNull()
+    expect(state().announcement.text).toBe('No folder for this diagram: the agent sees the diagram and no files.')
+  })
+
+  it('Enter in the field is taken whole there: the key goes no further, so that no line break lands in the message box, which has the keyboard by then', () => {
+    show()
+    type('~/code/shop')
+    const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    act(() => void field()?.dispatchEvent(key))
+    expect(key.defaultPrevented).toBe(true)
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+    // A key that an input method is putting a word together with is its own.
+    const composing = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true })
+    act(() => void field()?.dispatchEvent(composing))
+    expect(composing.defaultPrevented).toBe(false)
+  })
+
+  it('shows the folder of the diagram the chat is about', () => {
+    agent.store.setState({ folders: { checkout: { folder: '~/code/shop' }, flow: { folder: '/Volumes/work/flow' } } })
+    show()
+    expect(field()?.value).toBe('~/code/shop')
+    show({ diagram: 'flow' })
+    expect(field()?.value).toBe('/Volumes/work/flow')
+    show({ diagram: 'empty' })
+    expect(field()?.value).toBe('')
+  })
+})
+
+describe('the folder button and the computer\'s own folder dialog', () => {
+  const NO_DIALOG = "This computer has no folder dialog that Superglass can open. Type or paste the folder's whole path, or take one chosen before."
+  const answers = (answer: FolderDialogAnswer) => vi.spyOn(agentApi, 'chooseFolder').mockResolvedValue(answer)
+
+  /** A press on the button, and what the server answers has come and been taken. */
+  async function pressButton(): Promise<void> {
+    await act(async () => {
+      chooseButton()?.click()
+      await vi.advanceTimersByTimeAsync(50)
+    })
+  }
+
+  it('the folder chosen in the dialog stands in the field as the diagram\'s folder and a recent one, and the keyboard goes to the message box', async () => {
+    const asked = answers({ dialog: 'chosen', folder: '/Users/you/code/shop' })
+    show()
+    await pressButton()
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(field()?.value).toBe('/Users/you/code/shop')
+    expect(state().folders).toEqual({ checkout: { folder: '/Users/you/code/shop' } })
+    expect(recentFolders()).toEqual(['/Users/you/code/shop'])
+    expect(document.activeElement).toBe(box())
+    expect(toasts()).toEqual([])
+  })
+
+  it('a dialog that was closed changes nothing and says nothing', async () => {
+    agent.store.setState({ folders: { checkout: { folder: '~/code/shop' } } })
+    answers({ dialog: 'closed' })
+    show()
+    await pressButton()
+    expect(field()?.value).toBe('~/code/shop')
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+    expect(recentFolders()).toEqual([])
+    expect(document.activeElement).not.toBe(field())
+    expect(toasts()).toEqual([])
+  })
+
+  it('on a computer with no folder dialog the app says so, and the keyboard is in the field with the folders chosen before open under it', async () => {
+    for (const folder of ['~/code/shop', '/Volumes/work/flow']) rememberFolder(folder)
+    answers({ dialog: 'none' })
+    show()
+    await pressButton()
+    expect(toasts()).toEqual([NO_DIALOG])
+    expect(document.activeElement).toBe(field())
+    expect([...(row()?.querySelectorAll('[role="option"]') ?? [])].map((one) => one.textContent)).toEqual(['/Volumes/work/flow', '~/code/shop'])
+  })
+
+  it('where the server refuses, the app says the server\'s sentence and the keyboard is in the field', async () => {
+    const open = 'A folder dialog is open on this computer already. Choose a folder there, or close it, then ask again.'
+    vi.spyOn(agentApi, 'chooseFolder').mockRejectedValue(new AgentApiError('busy', open, 409))
+    show()
+    await pressButton()
+    expect(toasts()).toEqual([open])
+    expect(document.activeElement).toBe(field())
+    expect(state().folders).toEqual({})
+  })
+
+  it('while the dialog is open the button says that it is busy, and a second press opens no second dialog and says where the first is', async () => {
+    let end: (answer: FolderDialogAnswer) => void = () => undefined
+    const asked = vi.spyOn(agentApi, 'chooseFolder').mockReturnValue(
+      new Promise<FolderDialogAnswer>((resolve) => {
+        end = resolve
+      }),
+    )
+    show()
+    expect(chooseButton()?.getAttribute('aria-busy')).toBe('false')
+    act(() => chooseButton()?.click())
+    expect(chooseButton()?.getAttribute('aria-busy')).toBe('true')
+    act(() => chooseButton()?.click())
+    expect(asked).toHaveBeenCalledTimes(1)
+    expect(toasts()).toEqual(['The folder dialog is open on this computer. Look for it among your windows.'])
+    await act(async () => {
+      end({ dialog: 'closed' })
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(chooseButton()?.getAttribute('aria-busy')).toBe('false')
+  })
+})
+
+describe('the list of recent folders under the field', () => {
+  const list = () => row()?.querySelector<HTMLElement>('[role="listbox"]') ?? null
+  const rows = () => [...(list()?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
+  const paths = () => rows().map((one) => one.textContent)
+  const focusField = () => act(() => field()?.focus())
+
+  beforeEach(() => {
+    for (const folder of ['~/code/first', '~/code/shop', '/Volumes/work/flow']) rememberFolder(folder)
+  })
+
+  it('hangs from the field while it has the keyboard: the folders chosen before, the newest first, without the one that is set', () => {
+    agent.store.setState({ folders: { checkout: { folder: '~/code/shop' } } })
+    show()
+    expect(list()).toBeNull()
+    focusField()
+    expect(list()?.getAttribute('aria-label')).toBe('Recent folders')
+    expect(paths()).toEqual(['/Volumes/work/flow', '~/code/first'])
+    expect(field()?.getAttribute('aria-controls')).toBe(list()?.id)
+    // The field is a text field as it was, and the list is no line of the header: it hangs inside the field's own row.
+    expect(field()?.getAttribute('role')).toBeNull()
+    expect(list()?.closest('.agent__head > *')).toBe(row())
+    act(() => field()?.blur())
+    expect(list()).toBeNull()
+  })
+
+  it('Down and Return take a row: it is the diagram\'s folder, the field shows it and the keyboard is in the message box', async () => {
+    show()
+    focusField()
+    expect(rows().map((one) => one.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false'])
+    await press('ArrowDown')
+    expect(rows().map((one) => one.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false'])
+    expect(field()?.getAttribute('aria-activedescendant')).toBe(rows()[0].id)
+    // Up from the first row goes round to the last, and Down from there back to the first.
+    await press('ArrowUp')
+    expect(field()?.getAttribute('aria-activedescendant')).toBe(rows()[2].id)
+    await press('ArrowDown')
+    await press('ArrowDown')
+    await press('Enter')
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+    expect(field()?.value).toBe('~/code/shop')
+    expect(document.activeElement).toBe(box())
+    expect(list()).toBeNull()
+    expect(recentFolders()).toEqual(['~/code/shop', '/Volumes/work/flow', '~/code/first'])
+  })
+
+  it('a press on a row takes it, and leaves the keyboard where it was until the row is taken', () => {
+    show()
+    focusField()
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    act(() => void rows()[2].dispatchEvent(down))
+    expect(down.defaultPrevented).toBe(true)
+    act(() => rows()[2].click())
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/first' } })
+    expect(field()?.value).toBe('~/code/first')
+    expect(list()).toBeNull()
+  })
+
+  it('what is typed narrows the rows, and Return with no row chosen hands the typed text over as it always did', async () => {
+    show()
+    type('~/CODE/')
+    expect(paths()).toEqual(['~/code/shop', '~/code/first'])
+    type('~/code/new')
+    expect(list()).toBeNull()
+    await press('Enter')
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/new' } })
+    expect(recentFolders()[0]).toBe('~/code/new')
+  })
+
+  it('a letter typed after an arrow leaves no row chosen: Return hands the text over, not the row', async () => {
+    show()
+    focusField()
+    await press('ArrowDown')
+    type('~/code/')
+    expect(field()?.hasAttribute('aria-activedescendant')).toBe(false)
+    await press('Enter')
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/' } })
+  })
+
+  it('Esc puts the list away and leaves the keyboard and the text in the field; Down brings it back', async () => {
+    show()
+    type('~/code/')
+    await press('Escape')
+    expect(list()).toBeNull()
+    expect(document.activeElement).toBe(field())
+    expect(field()?.value).toBe('~/code/')
+    await press('ArrowDown')
+    expect(paths()).toEqual(['~/code/shop', '~/code/first'])
+  })
+
+  it('with no folder chosen before there is no list, and the arrows are the field\'s own keys', () => {
+    window.localStorage.clear()
+    show()
+    focusField()
+    expect(list()).toBeNull()
+    const key = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    act(() => void field()?.dispatchEvent(key))
+    expect(key.defaultPrevented).toBe(false)
+  })
+})
+
+describe('the ways to the field', () => {
+  it('the chat\'s menu has the folder\'s row only with the row, and it puts the keyboard in the field with its text selected', () => {
+    agent.store.setState({ folders: { checkout: { folder: '~/code/shop' } } })
+    show()
+    act(() => host.querySelector<HTMLElement>('[aria-label="Chat menu"]')?.click())
+    expect(menuRows()).toEqual(['Copy the conversation', 'New chat', 'Chat history…', 'Agent, model and effort…', 'Folder the agent works in…', 'Style guide…'])
+    act(() => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')][4].click())
+    act(() => void vi.advanceTimersByTime(50))
+    expect(document.activeElement).toBe(field())
+    expect([field()?.selectionStart, field()?.selectionEnd]).toEqual([0, '~/code/shop'.length])
+    expect(toasts()).toEqual([])
+
+    act(() => agent.store.setState({ takesFolders: false }))
+    act(() => host.querySelector<HTMLElement>('[aria-label="Chat menu"]')?.click())
+    expect(menuRows()).toEqual(['Copy the conversation', 'New chat', 'Chat history…', 'Agent, model and effort…', 'Style guide…'])
+  })
+
+  it('a folder button of the kit stands in the row after the field, named "Choose a folder…"', () => {
+    show()
+    const button = chooseButton()
+    expect(button?.getAttribute('aria-label')).toBe('Choose a folder…')
+    expect(button?.classList.contains('k-iconbtn')).toBe(true)
+    expect(button?.closest('[data-agent-setting="folder"]')).toBe(row())
+    expect(field()?.compareDocumentPosition(button as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('going to the field from another tab opens the Agent tab and puts the keyboard in the field', () => {
+    useUI.setState({ sidePanel: 'design', showUI: false })
+    show()
+    act(() => goToAgentFolder())
+    act(() => void vi.advanceTimersByTime(50))
+    expect(useUI.getState().sidePanel).toBe('agent')
+    expect(useUI.getState().showUI).toBe(true)
+    expect(document.activeElement).toBe(field())
+  })
+
+  it('run while the Agent tab is not in front, with the header in the page and not yet on the screen, it tries again and says nothing', () => {
+    // The side panel keeps the Agent tab in the page, not shown, and draws it a moment after the tab is switched:
+    // this page knows what is on the screen, and until `onScreen` nothing is.
+    let onScreen = false
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
+      return (onScreen && this.isConnected ? [{}] : []) as unknown as DOMRectList
+    })
+    useUI.setState({ sidePanel: 'design' })
+    show()
+    act(() => goToAgentFolder())
+    expect(useUI.getState().sidePanel).toBe('agent')
+    expect(toasts()).toEqual([])
+    expect(document.activeElement).not.toBe(field())
+    expect(document.activeElement).not.toBe(box())
+    onScreen = true
+    act(() => void vi.advanceTimersByTime(50))
+    expect(toasts()).toEqual([])
+    expect(document.activeElement).toBe(field())
+  })
+
+  it('where the header has no such row the app says why, and the keyboard goes to the message box', () => {
+    agent.store.setState({ takesFolders: false })
+    show()
+    act(() => goToAgentFolder())
+    act(() => void vi.advanceTimersByTime(50))
+    expect(toasts()).toEqual(['This server starts the agent in no folder of yours: it is an older server, or one that other computers can reach.'])
+    expect(document.activeElement).toBe(box())
+
+    useUI.setState({ toasts: [] })
+    agent.store.setState({ takesFolders: true })
+    show({ diagram: '(tutorial)', tutorial: 'First steps' })
+    act(() => goToAgentFolder())
+    act(() => void vi.advanceTimersByTime(50))
+    expect(toasts()).toEqual(['A chat about a tutorial works in no folder.'])
+  })
+
+  it('where the chat has no header at all the keyboard goes to that state\'s way out, and nothing is said', () => {
+    act(() =>
+      root.render(
+        <section data-agent-panel="">
+          <button type="button" data-agent-focus="">
+            Save to the workspace and continue
+          </button>
+        </section>,
+      ),
+    )
+    act(() => goToAgentFolder())
+    act(() => void vi.advanceTimersByTime(50))
+    expect(toasts()).toEqual([])
+    expect(document.activeElement).toBe(host.querySelector('[data-agent-focus]'))
+  })
+})
+
+describe('the note about the folder', () => {
+  it('stands in the header, its last block, while a folder is set, with what the agent in use is given there, and can be put away: nothing hangs over the conversation', () => {
+    agent.chooseFolder('~/code/shop')
+    show()
+    expect(hanging()).toEqual([])
+    const note = host.querySelector<HTMLElement>('[data-agent-folder-note]')
+    expect(note?.parentElement).toBe(host.querySelector('.agent__head'))
+    expect(note?.nextElementSibling).toBeNull()
+    expect(note?.querySelector('.k-status')?.textContent).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+    expect(note?.querySelector('button')?.textContent).toBe('Put away')
+    // An agent the server says nothing of: the note is the same for it, without that sentence.
+    act(() => agent.store.setState({ harnessChoice: 'mine' }))
+    expect(host.querySelector('[data-agent-folder-note] .k-status')?.textContent).toBe(NOTE)
+
+    act(() => host.querySelector<HTMLElement>('[data-agent-folder-note] button')?.click())
+    expect(host.querySelector('[data-agent-folder-note]')).toBeNull()
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/shop', noted: true } })
+    // It comes again with another folder.
+    act(() => agent.chooseFolder('~/code/other'))
+    expect(host.querySelector('[data-agent-folder-note] .k-status')?.textContent).toBe(NOTE.replace('~/code/shop', '~/code/other'))
+  })
+
+  it('put away under an agent that is given nothing of its own there, the note comes again when another agent\'s sentence belongs to it', () => {
+    const note = () => host.querySelector('[data-agent-folder-note] .k-status')?.textContent
+    agent.chooseFolder('~/code/shop')
+    agent.store.setState({ harnessChoice: 'mine' })
+    show()
+    expect(note()).toBe(NOTE)
+    act(() => host.querySelector<HTMLElement>('[data-agent-folder-note] button')?.click())
+    expect(note()).toBeUndefined()
+    // Claude Code's sentence was not on the note that was put away: the note hangs again, with it.
+    act(() => agent.store.setState({ harnessChoice: 'claude' }))
+    expect(note()).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+    act(() => host.querySelector<HTMLElement>('[data-agent-folder-note] button')?.click())
+    expect(note()).toBeUndefined()
+    // Put away with that sentence on it, it stays away for the agent it was said of and for one with none.
+    act(() => agent.store.setState({ harnessChoice: 'mine' }))
+    expect(note()).toBeUndefined()
+    act(() => agent.store.setState({ harnessChoice: 'claude' }))
+    expect(note()).toBeUndefined()
+  })
+
+  it('a long path is cut in its middle for the eyes, and whole for a resting pointer and a screen reader', () => {
+    const long = `/Users/ada/code/${'a'.repeat(200)}/shop`
+    agent.store.setState({ harnessChoice: 'mine' })
+    agent.chooseFolder(long)
+    show()
+    const note = host.querySelector<HTMLElement>('[data-agent-folder-note]')
+    const whole = NOTE.replace('~/code/shop', long)
+    const cut = '/Users/ada/code/aaaa…aaaaaaaaaaaaaa/shop'
+    expect(cut).toHaveLength(40)
+    expect(note?.getAttribute('title')).toBe(whole)
+    expect(note?.querySelector('.k-status__text > [aria-hidden="true"]')?.textContent).toBe(NOTE.replace('~/code/shop', cut))
+    expect(note?.querySelector('[data-agent-folder-note-whole]')?.textContent).toBe(whole)
+    // A path that needs no cut is said once.
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(host.querySelector('[data-agent-folder-note] .k-status')?.textContent).toBe(NOTE)
+    expect(host.querySelector('[data-agent-folder-note]')?.hasAttribute('title')).toBe(false)
+  })
+
+  it('is not there once the server has refused that very text for the agent in use: it says nothing of starting then, and is back with another text', () => {
+    agent.chooseFolder('~/code/shpo')
+    show()
+    expect(host.querySelector('[data-agent-folder-note]')).not.toBeNull()
+    act(() => agent.store.setState({ refusedFolders: { checkout: { folder: '~/code/shpo', harness: 'claude' } } }))
+    expect(host.querySelector('[data-agent-folder-note]')).toBeNull()
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(host.querySelector('[data-agent-folder-note] .k-status')?.textContent).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+  })
+
+  it('is not there while a message the server refused for its folder waits for "Try again", also with the field corrected; the row then says nothing of starting for the refused text', () => {
+    agent.chooseFolder('~/code/shpo')
+    show()
+    // The server refused the chat's one message for its folder.
+    const asked = beginTurn(emptyChat('c1', 'checkout'), 'Document this codebase', 0)
+    const refusedChat = turnRefused(asked, asked.turns[0].key, 'There is no folder at "~/code/shpo" on the computer this server runs on.')
+    act(() => agent.store.setState({ chats: { checkout: refusedChat }, refusedFolders: { checkout: { folder: '~/code/shpo', harness: 'claude' } } }))
+    expect(host.querySelector('[data-agent-folder-note]')).toBeNull()
+    expect(row()?.getAttribute('title')).toBe('~/code/shpo. The server did not take your last message with this folder: its sentence under the message says why. Nothing is started in it until a message is taken.')
+    // The field corrected: no note comes over the refusal, and the row says of the new text what the next message asks.
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(host.querySelector('[data-agent-folder-note]')).toBeNull()
+    expect(row()?.getAttribute('title')).toBe('~/code/shop. With your next message the agent is started in this folder, if it is there, and may read the files in it. What it reads is sent to its provider.')
+    // The chat left for a new one: no message waits, and the note of the corrected folder is due.
+    act(() => agent.store.setState({ chats: { checkout: emptyChat('c2', 'checkout') } }))
+    expect(host.querySelector('[data-agent-folder-note] .k-status')?.textContent).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+  })
+
+  it('neither comes, goes nor changes while a pointer is down: a press that hands the field\'s text over finds the header as high at its release as at the press', () => {
+    const note = () => host.querySelector('[data-agent-folder-note] .k-status')?.textContent ?? null
+    const pointer = (what: 'pointerdown' | 'pointerup'): void => act(() => void window.dispatchEvent(new Event(what)))
+    /** The pointer let go, and the task after it, in which the click it made has been given. */
+    const letGo = (): void => {
+      pointer('pointerup')
+      act(() => void vi.advanceTimersByTime(0))
+    }
+    show()
+    // A press takes the keyboard from the field, which hands its text over: the note of that folder waits for the release.
+    pointer('pointerdown')
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(note()).toBeNull()
+    letGo()
+    expect(note()).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+    // A note that stands is the same note until the release, whatever the press hands over: another folder, or none.
+    pointer('pointerdown')
+    act(() => agent.chooseFolder('~/code/other'))
+    expect(note()).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+    letGo()
+    expect(note()).toBe(`${NOTE.replace('~/code/shop', '~/code/other')} ${CLAUDE_FOLDER_NOTE}`)
+    pointer('pointerdown')
+    act(() => agent.chooseFolder(''))
+    expect(note()).not.toBeNull()
+    letGo()
+    expect(note()).toBeNull()
+    // A press whose release never reaches the page keeps no note back: it is over when the browser's own menu
+    // opens, and when the pointer is next seen with no button down.
+    for (const over of [new Event('contextmenu'), Object.assign(new Event('pointermove'), { buttons: 0 })]) {
+      pointer('pointerdown')
+      act(() => void window.dispatchEvent(over))
+      act(() => void vi.advanceTimersByTime(0))
+      act(() => agent.chooseFolder('~/code/shop'))
+      expect(note(), over.type).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+      act(() => agent.chooseFolder(''))
+    }
+    // The pointer seen moving with its button down is still pressed.
+    pointer('pointerdown')
+    act(() => void window.dispatchEvent(Object.assign(new Event('pointermove'), { buttons: 1 })))
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(note()).toBeNull()
+    letGo()
+    expect(note()).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+  })
+
+  it('"Put away" pressed while the field hands another folder over puts away nothing of the new folder: its note stands when the pointer is let go', () => {
+    const note = () => host.querySelector('[data-agent-folder-note] .k-status')?.textContent ?? null
+    agent.chooseFolder('~/code/shop')
+    show()
+    // The press on "Put away" takes the keyboard from the field, which hands "~/code/other" over; the note shown is still the first folder's.
+    act(() => void window.dispatchEvent(new Event('pointerdown')))
+    act(() => agent.chooseFolder('~/code/other'))
+    expect(note()).toBe(`${NOTE} ${CLAUDE_FOLDER_NOTE}`)
+    act(() => host.querySelector<HTMLElement>('[data-agent-folder-note] button')?.click())
+    act(() => void window.dispatchEvent(new Event('pointerup')))
+    act(() => void vi.advanceTimersByTime(0))
+    expect(state().folders).toEqual({ checkout: { folder: '~/code/other' } })
+    expect(note()).toBe(`${NOTE.replace('~/code/shop', '~/code/other')} ${CLAUDE_FOLDER_NOTE}`)
+  })
+
+  it('listens for a press only where a folder can be set: on a server that takes none, and in a chat about a tutorial, the header hears no pointer', () => {
+    const heard = vi.spyOn(window, 'addEventListener')
+    const presses = (): number => heard.mock.calls.filter(([type]) => type === 'pointerdown').length
+    agent.store.setState({ takesFolders: false })
+    show()
+    expect(presses()).toBe(0)
+    act(() => agent.store.setState({ takesFolders: true }))
+    expect(presses()).toBe(1)
+  })
+
+  it('one block at a time: the folder\'s note in the header first, then the agent\'s own, hanging as it always did', () => {
+    agent.store.setState({ harnessChoice: 'kiro', folders: { checkout: { folder: '~/code/shop' } } })
+    show()
+    expect(hanging()).toEqual([])
+    expect(host.querySelector('[data-agent-folder-note]')).not.toBeNull()
+    expect(host.querySelector('[data-agent-note]')).toBeNull()
+    act(() => host.querySelector<HTMLElement>('[data-agent-folder-note] button')?.click())
+    expect(hanging()).toHaveLength(1)
+    expect(host.querySelector('[data-agent-folder-note]')).toBeNull()
+    expect(host.querySelector('[data-agent-note]')?.textContent).toContain('Not tried with a whole turn yet.')
+    // With no folder set the agent's note hangs as it always did.
+    act(() => agent.chooseFolder(''))
+    expect(host.querySelector('[data-agent-note]')).not.toBeNull()
+    expect(hanging()).toHaveLength(1)
+  })
+})
+
+describe('the empty chat', () => {
+  const hint = () => host.querySelector('.agent__start-hint')?.textContent?.replace(/\s+/g, ' ').trim()
+  const TODAY = 'The agent sees the diagram, what you have selected and what you change as you go, and you can keep working while it does.'
+
+  it('says a second sentence where the server starts the agent in a folder, whatever the field holds', () => {
+    act(() => root.render(<Suggestions />))
+    expect(hint()).toBe(`${TODAY} It reads a folder you name.`)
+    act(() => agent.chooseFolder('~/code/shop'))
+    expect(hint()).toBe(`${TODAY} It reads a folder you name.`)
+    act(() => agent.store.setState({ takesFolders: false }))
+    expect(hint()).toBe(TODAY)
+  })
+})
+
+describe('the stylesheet', () => {
+  it('lays the row out in one rule that lets nothing wrap, and changes no rule of the three selects or the doors', () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'settings.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = (selector: string) => css.split('}').find((block) => block.split('{')[0].trim() === selector)?.split('{')[1] ?? ''
+    expect(rule('.agent__folder')).toMatch(/white-space:\s*nowrap/)
+    expect(rule('.agent__folder')).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\)/)
+    expect(rule('.agent__folder')).not.toMatch(/height/)
+    // One rule names the row, and none names its field: the field is the kit's, one line high.
+    expect(css.split('}').filter((block) => block.split('{')[0].includes('agent__folder'))).toHaveLength(1)
+    expect(css).not.toMatch(/\.k-input/)
+    // The selects' grid and the doors' column are what they were.
+    expect(rule('.agent__who')).toMatch(/grid-template-columns:\s*repeat\(auto-fit, minmax\(152px, 1fr\)\)/)
+    expect(rule('.agent__doors')).toMatch(/flex-direction:\s*column/)
+  })
+})

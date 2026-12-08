@@ -1,0 +1,12 @@
+{
+  "name": "Incoming email",
+  "hint": "A message arrives in a mailbox the agent watches",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ffd98a" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "mail inbox",
+  "run": { "makes": "event" },
+  "order": 580
+}

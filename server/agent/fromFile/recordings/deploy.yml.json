@@ -1,0 +1,26 @@
+{
+  "comment": "A script for the stand-in agent of Superglass's tests, written by hand for the made-up file deploy.yml (src/fromFile/draft/fixtures): no model said it. It is drawn as the guide says.",
+  "says": "This is a GitHub Actions workflow that builds on every push to main and deploys to production.",
+  "leftOut": "9 steps inside the jobs, the runner, the matrix, concurrency, timeout-minutes.",
+  "couldNotTell": "how long a job takes, how often it fails, what it costs, who approves production.",
+  "ops": [
+    {"op": "updateLayer", "layer": "Layer 1", "name": "Environments"},
+    {"op": "addLayer", "name": "Pipeline"},
+    {"op": "addLayer", "name": "Starts"},
+    {"op": "addShape", "concept": "code-push", "label": "Push to main", "layer": "Starts", "factory": {"facts": {"Made from": "deploy.yml, line 4", "Not known": "how much work arrives"}}},
+    {"op": "addShape", "concept": "manual-run", "label": "Run by hand", "layer": "Starts", "factory": {"facts": {"Made from": "deploy.yml, line 6", "Not known": "how much work arrives"}}},
+    {"op": "addShape", "concept": "unit-tests", "label": "test", "layer": "Pipeline", "factory": {"facts": {"Made from": "deploy.yml, job test (judged from its name)", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "addShape", "concept": "build", "label": "build", "layer": "Pipeline", "factory": {"facts": {"Made from": "deploy.yml, job build (judged from its name)", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "addShape", "concept": "deploy", "label": "deploy-staging", "layer": "Pipeline", "factory": {"facts": {"Made from": "deploy.yml, job deploy-staging (judged from its name)", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "addShape", "concept": "deploy", "label": "deploy-production", "layer": "Pipeline", "factory": {"facts": {"Made from": "deploy.yml, job deploy-production (judged from its name)", "Not known": "how long it takes, how often it fails, what it costs"}}},
+    {"op": "addShape", "concept": "staging", "label": "staging", "layer": "Environments", "factory": {"facts": {"Made from": "deploy.yml, line 32 (judged from its name)", "Not known": "who approves it"}}},
+    {"op": "addShape", "concept": "production", "label": "production", "layer": "Environments", "factory": {"facts": {"Made from": "deploy.yml, line 38 (judged from its name)", "Not known": "who approves it"}}},
+    {"op": "connect", "from": "Push to main", "to": "test"},
+    {"op": "connect", "from": "Run by hand", "to": "test"},
+    {"op": "connect", "from": "test", "to": "build"},
+    {"op": "connect", "from": "build", "to": "deploy-staging"},
+    {"op": "connect", "from": "deploy-staging", "to": "deploy-production"},
+    {"op": "connect", "from": "deploy-staging", "to": "staging"},
+    {"op": "connect", "from": "deploy-production", "to": "production"}
+  ]
+}

@@ -1,0 +1,31 @@
+/* The question before a linked diagram is downloaded (LinkedQuestion.tsx). */
+
+.linked-ask__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.linked-ask__body p {
+  margin: 0;
+}
+
+/* A host or an address: in the code font, so that l, 1 and I differ, and whole however long it is. It breaks
+   at any letter and is never cut. */
+.linked-ask__place {
+  padding: var(--sp-2);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: text;
+}
+
+/* "Download" in the question's first moment: it takes no press yet, and looks as a button that is off does. */
+.linked-ask .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}

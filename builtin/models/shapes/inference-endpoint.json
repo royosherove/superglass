@@ -1,0 +1,11 @@
+{
+  "name": "Inference endpoint",
+  "hint": "A model you host yourself, such as a SageMaker endpoint or a Bedrock custom model",
+  "group": "Models",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff7eb6" },
+  "size": { "height": 56 },
+  "sim": { "delay": 0.5 },
+  "words": "self hosted serving",
+  "order": 990
+}

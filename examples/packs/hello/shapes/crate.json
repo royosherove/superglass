@@ -1,0 +1,9 @@
+{
+  "name": "Crate",
+  "hint": "A box of work that travels as one",
+  "group": "Work and code",
+  "kind": "box",
+  "style": { "fill": "#c98a2b" },
+  "size": { "width": 110, "depth": 80, "height": 40 },
+  "order": 2
+}

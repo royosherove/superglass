@@ -1,0 +1,11 @@
+{
+  "name": "Agent runtime",
+  "hint": "One agent's own isolated runtime: its loop, its state and its session, walled off from the others",
+  "group": "Agents",
+  "kind": "zone",
+  "style": { "fill": "#2fc55e" },
+  "size": { "width": 460, "depth": 300 },
+  "words": "isolation",
+  "run": { "role": "none" },
+  "order": 50
+}

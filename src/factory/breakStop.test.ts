@@ -1,0 +1,688 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The way into and out of a shape's diagram is the stage's, with its veil and its camera; here it is the bare
+// move, at once or, as on the real stage, after `transition.ms` of travelling.
+const transition = vi.hoisted(() => ({ ms: 0 }))
+vi.mock('../scene/diagramTransition', async () => {
+  const { useDoc: docs } = await import('../store/docStore')
+  const travel = async (): Promise<void> => {
+    if (transition.ms > 0) await new Promise<void>((resolve) => setTimeout(resolve, transition.ms))
+  }
+  return {
+    openDiagramOf: async (nodeId: string) => {
+      await travel()
+      return docs.getState().enterDiagram(nodeId)
+    },
+    closeTo: async (depth: number) => {
+      await travel()
+      while ((docs.getState().doc.trail?.length ?? 0) > depth) docs.getState().exitDiagram()
+      return true
+    },
+  }
+})
+
+import { DEFAULT_FACTORY_DOC } from '../model/factory'
+import type { ArchDocument, Scenario } from '../model/types'
+import { arrivalsAt } from '../runDebug/arrivals'
+import type { Arrival } from '../runDebug/arrivals'
+import { useDoc } from '../store/docStore'
+import { breakpointsNow, clearAllBreakpoints, setBreakpoints, useRunDebug } from '../store/runDebug'
+import { useUI } from '../store/uiStore'
+import { installBreakStops, sentenceOf } from '../ui/breakpoints/onStop'
+import { breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, goToNextBreak, pauseFlowAtBreak, runStandsAtStop } from './breakStop'
+import { doorway } from './engine/testcases'
+import { factoryDoc, scenario } from './engine/testkit'
+import { advancePlayback } from './playback'
+import { BEAT_SECONDS, factoryGraph, playhead, runBeats, runInternals, showDiagram, stageScope, useRun } from './runStore'
+
+/**
+ * The clock and the breakpoints (the brief's rules 3 to 6), on the product's engine and by the playback's own
+ * means: a document on the stage, a view opened, and `advancePlayback` called frame by frame.
+ *
+ * A line of five shapes. The story tells one ticket through it, step by step; the load sends three.
+ */
+function told(): Scenario {
+  return scenario({
+    id: 's_told',
+    name: 'One ticket',
+    steps: [
+      { id: 's1', hops: [{ edge: 'e1' }], say: 'A ticket reaches the agent.' },
+      { id: 's2', hops: [{ edge: 'e2' }], say: 'CI runs.' },
+      { id: 's3', hops: [{ edge: 'e3' }], say: 'A person reads it.' },
+      { id: 's4', hops: [{ edge: 'e4' }], say: 'Done.' },
+    ],
+  })
+}
+
+function three(): Scenario {
+  return scenario({
+    id: 's_three',
+    name: 'Three tickets',
+    starts: [
+      { at: { node: 'tickets' }, when: 0, count: 1 },
+      { at: { node: 'tickets' }, when: 40, count: 1 },
+      { at: { node: 'tickets' }, when: 90, count: 1 },
+    ],
+  })
+}
+
+function line(): ArchDocument {
+  const doc = factoryDoc(
+    [
+      { id: 'tickets', label: 'Tickets', role: 'source', every: 600 },
+      { id: 'agent', label: 'Agent', takes: 100, workers: 3 },
+      { id: 'ci', label: 'CI', takes: 200, workers: 3 },
+      { id: 'review', label: 'Review', takes: 300, workers: 3 },
+      { id: 'done', label: 'Done' },
+      // No work reaches the diagram inside the notes.
+      { id: 'notes', label: 'Notes', role: 'none', inside: 'aside' },
+    ],
+    [
+      { id: 'e1', from: 'tickets', to: 'agent' },
+      { id: 'e2', from: 'agent', to: 'ci' },
+      { id: 'e3', from: 'ci', to: 'review' },
+      { id: 'e4', from: 'review', to: 'done' },
+    ],
+    { aside: { shapes: [{ id: 'start', role: 'source' }, { id: 'step', takes: 10 }], connectors: [{ id: 'a1', from: 'start', to: 'step' }] } },
+  )
+  doc.factory = { scenarios: [told(), three()], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [] }
+  return doc
+}
+
+const FRAME = 1 / 60
+const run = () => useRun.getState()
+const ui = () => useUI.getState()
+const doc = () => useDoc.getState().doc
+const stopped = () => useRunDebug.getState().stopped
+
+/** Another view, as the views' lifecycle opens it: the scenario in hand, the part the view plays, and its run. */
+function open(view: 'story' | 'simulate', scenarioId: string): void {
+  useUI.setState({ scenarioId })
+  ui().setFactoryView(view)
+  run().wantPart(view === 'simulate' ? 'load' : 'lead')
+  run().ensure()
+}
+
+/** Frames until the playback stops playing by itself; fails when it never does. */
+function playOn(most = 60 * 240): number {
+  let frames = 0
+  while (run().playing && frames < most) {
+    advancePlayback(FRAME, true)
+    frames++
+  }
+  expect(run().playing, 'the playback stopped by itself').toBe(false)
+  return frames
+}
+
+/** The arrivals at the breakpoints as the record has them, by the pure reading. */
+function arrivals(): readonly Arrival[] {
+  const record = run().run
+  if (!record) throw new Error('no run is on the stage')
+  return arrivalsAt(record, factoryGraph(), breakpointsNow(doc()))
+}
+
+beforeAll(() => {
+  installBreakStops()
+})
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  transition.ms = 0
+  useUI.setState({ appMode: 'factory', factoryView: 'build', scenarioId: null, toasts: [], presenting: false, exporting: false, shownNodeIds: null, shownBy: null })
+  useRunDebug.setState({ kept: [], stopped: null, byStop: null })
+  useDoc.getState().setDocument(line())
+  useRun.setState({ speed: 1, caption: null })
+  run().follow(null)
+})
+
+afterEach(() => {
+  run().pause()
+  useUI.setState({ presenting: false, exporting: false })
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('in time the playhead never passes an arrival at a breakpoint', () => {
+  it.each([1, 16])('at %ix it stands exactly at the first arrival, not playing', (speed) => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const [first] = arrivals()
+    expect(first.time).toBeGreaterThan(0)
+    run().setSpeed(speed)
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(first.time)
+    expect(run().time).toBe(first.time)
+    expect(stopped()).toMatchObject({ why: 'breakpoint', shape: 'ci', station: 'ci', scope: '', case: first.case, item: first.item, time: first.time, beat: null, does: 'stays' })
+    expect(runStandsAtStop()).toBe(true)
+  })
+
+  it('takes the piece that arrived in hand, and going on stops at the NEXT arrival, of whichever piece: the stop’s own taking narrows nothing', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const [first, second] = arrivals()
+    expect(second.case).not.toBe(first.case)
+    run().play()
+    playOn()
+    expect(run().followCase).toBe(first.case)
+    expect(useRunDebug.getState().byStop).toBe(first.case)
+    run().play()
+    const frames = playOn()
+    // It did not stop again where it stood: it played on to the next arrival.
+    expect(frames).toBeGreaterThan(1)
+    expect(playhead().time).toBe(second.time)
+    expect(stopped()).toMatchObject({ case: second.case, time: second.time })
+    expect(run().followCase).toBe(second.case)
+  })
+
+  it('with a piece the person follows, only that piece’s arrivals stop the run; after “Stop following” every piece’s again', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    const all = arrivals()
+    const last = all[all.length - 1].case
+    const own = all.filter((arrival) => arrival.case === last)
+    expect(all[0].case).not.toBe(last)
+    run().follow(last)
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(own[0].time)
+    expect(stopped()?.case).toBe(last)
+    // The person lets go: the next arrival of any piece stops it.
+    run().follow(null)
+    const next = all.find((arrival) => arrival.time > own[0].time)
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(next?.time)
+  })
+
+  it('hands the picture no glide at the stop; once the run goes on the glide is the time gone since, then whole again', () => {
+    open('simulate', 's_three')
+    const whole = playhead().cursor
+    if (whole.at !== 'time') throw new Error('Simulate goes in time')
+    expect(whole.glide).toBeGreaterThan(0)
+    setBreakpoints(doc(), ['ci'], true)
+    const [first] = arrivals()
+    run().play()
+    playOn()
+    expect(playhead().cursor).toMatchObject({ at: 'time', glide: 0 })
+    run().play()
+    advancePlayback(FRAME, true)
+    const gone = playhead().time - first.time
+    expect(gone).toBeGreaterThan(0)
+    expect(gone).toBeLessThan(whole.glide)
+    expect(playhead().cursor).toMatchObject({ at: 'time', glide: gone })
+    // A whole glide later it is as it was.
+    while (playhead().time - first.time < whole.glide && run().playing) advancePlayback(FRAME, true)
+    expect(playhead().cursor).toMatchObject({ at: 'time', glide: whole.glide })
+  })
+
+  it('a pause on the way on keeps the picture; a stop that is over shortens no glide: a seek from it and the run played through its moment again hand it whole', () => {
+    open('simulate', 's_three')
+    const whole = playhead().cursor
+    if (whole.at !== 'time') throw new Error('Simulate goes in time')
+    const glide = (): number => {
+      const { cursor } = playhead()
+      return cursor.at === 'time' ? cursor.glide : Number.NaN
+    }
+    setBreakpoints(doc(), ['ci'], true)
+    const [first] = arrivals()
+    run().play()
+    playOn()
+    clearAllBreakpoints(doc())
+    // Gone on for two frames and paused: the work that stood at the shape still stands there.
+    run().play()
+    advancePlayback(FRAME, true)
+    advancePlayback(FRAME, true)
+    run().pause()
+    const gone = playhead().time - first.time
+    expect(gone).toBeGreaterThan(0)
+    expect(glide()).toBe(gone)
+    // The scrubber puts the playhead elsewhere within a glide of the old stop: nothing went on from it to there.
+    run().seek(first.time + whole.glide / 2)
+    expect(glide()).toBe(whole.glide)
+    // Played through the old stop's moment again, with no breakpoint left: every frame is as it was.
+    run().seek(first.time - whole.glide / 8)
+    run().play()
+    while (playhead().time < first.time + whole.glide / 2) {
+      advancePlayback(FRAME, true)
+      expect(run().playing).toBe(true)
+      expect(glide()).toBe(whole.glide)
+    }
+  })
+
+  it('stops for nothing while a picture or a film is made', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    useUI.setState({ exporting: true })
+    run().setSpeed(16)
+    run().play()
+    playOn()
+    expect(stopped()).toBeNull()
+    expect(playhead().time).toBe(runInternals.limit())
+  })
+
+  it('stops before a room as anywhere: a breakpoint that was prepared holds while presenting', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const [first] = arrivals()
+    useUI.setState({ presenting: true })
+    run().setSpeed(16)
+    run().play()
+    playOn()
+    expect(stopped()).toMatchObject({ why: 'breakpoint', shape: 'ci', time: first.time })
+    expect(playhead().time).toBe(first.time)
+  })
+
+  it('a seek and a step by hand stop nowhere', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const [first] = arrivals()
+    run().seek(first.time + 1)
+    run().stepForward()
+    run().stepBack()
+    expect(stopped()).toBeNull()
+  })
+
+  it('a breakpoint inside a diagram that is not open stops the run, and the stage goes into that diagram', async () => {
+    const spec = doorway()
+    const inside = factoryDoc(spec.shapes, spec.connectors, spec.inner)
+    inside.factory = { scenarios: [scenario({ id: 's_in', name: 'Changes', starts: [{ at: { node: 'src' }, when: 0, count: 3 }] })], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [] }
+    useDoc.getState().setDocument(inside)
+    open('simulate', 's_in')
+    setBreakpoints({ ...doc(), nodes: doc().diagrams!.in.nodes }, ['build'], true)
+    expect(stageScope()).toBe('')
+    // The first arrival, in the run's first moment here: work that is at a breakpoint as the run begins stops it there.
+    const [first] = arrivals()
+    expect(first.time).toBe(0)
+    expect(first.scope).not.toBe('')
+    run().play()
+    playOn()
+    expect(stopped()).toMatchObject({ shape: 'build', station: first.station, scope: first.scope, time: first.time })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(stageScope()).toBe(first.scope)
+  })
+})
+
+describe('in time, work that is at a breakpoint as the run begins stops the run at its first moment, once', () => {
+  /** Two tickets in the run’s first moment, and one later. */
+  function pair(): Scenario {
+    return scenario({
+      id: 's_pair',
+      name: 'Two tickets at once',
+      starts: [
+        { at: { node: 'tickets' }, when: 0, count: 2 },
+        { at: { node: 'tickets' }, when: 40, count: 1 },
+      ],
+    })
+  }
+
+  it('stops at 0, not playing, for the work that is there, and says where as every stop does', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    const [first] = arrivals()
+    expect(first.time).toBe(0)
+    run().play()
+    expect(playOn()).toBe(1)
+    expect(playhead().time).toBe(0)
+    expect(stopped()).toMatchObject({ why: 'breakpoint', shape: 'tickets', case: first.case, item: first.item, time: 0, beat: null })
+    expect(runStandsAtStop()).toBe(true)
+    expect(sentenceOf(stopped()!)).toBe('Work begins at Tickets: task 1.')
+  })
+
+  it('Play at that stop always moves the clock: it goes on, and stops next at the next arrival, never there again for the same work', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    const [, second] = arrivals()
+    expect(second.time).toBeGreaterThan(0)
+    run().play()
+    playOn()
+    run().play()
+    advancePlayback(FRAME, true)
+    expect(playhead().time).toBeGreaterThan(0)
+    expect(run().playing).toBe(true)
+    playOn()
+    expect(playhead().time).toBe(second.time)
+    expect(stopped()).toMatchObject({ case: second.case, time: second.time })
+  })
+
+  it('two pieces of work at one shape in the first moment: ONE stop, which names the first, as a later stop does', () => {
+    const drawing = line()
+    drawing.factory!.scenarios.push(pair())
+    useDoc.getState().setDocument(drawing)
+    open('simulate', 's_pair')
+    setBreakpoints(doc(), ['tickets'], true)
+    const [first, second, third] = arrivals()
+    expect([first.time, second.time]).toEqual([0, 0])
+    expect(second.case).not.toBe(first.case)
+    run().play()
+    playOn()
+    expect(stopped()).toMatchObject({ case: first.case, time: 0 })
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(third.time)
+    expect(third.time).toBeGreaterThan(0)
+  })
+
+  it('a run that is played again from its start stops there again', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    run().play()
+    playOn()
+    const before = stopped()
+    run().play()
+    advancePlayback(FRAME, true)
+    run().restart()
+    run().play()
+    expect(playOn()).toBe(1)
+    expect(playhead().time).toBe(0)
+    expect(stopped()).not.toBe(before)
+    expect(stopped()).toMatchObject({ shape: 'tickets', time: 0 })
+  })
+
+  it('with a piece the person follows, only that piece stops the run at its first moment', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    const all = arrivals()
+    const later = all[all.length - 1]
+    expect(later.time).toBeGreaterThan(0)
+    run().follow(later.case)
+    run().play()
+    playOn()
+    expect(playhead().time).toBe(later.time)
+  })
+
+  it('stops for nothing there while a picture or a film is made', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['tickets'], true)
+    useUI.setState({ exporting: true })
+    run().play()
+    advancePlayback(FRAME, true)
+    expect(run().playing).toBe(true)
+    expect(playhead().time).toBeGreaterThan(0)
+    expect(stopped()).toBeNull()
+  })
+})
+
+describe('in steps the telling stops on the step whose work arrived at a breakpoint', () => {
+  /** Plays until the playback stops, and says on which step and after how many frames of that step. */
+  function playToStop(): { beat: number; framesOfStep: number } {
+    let framesOfStep = 0
+    let beat = run().beat
+    for (let frames = 0; run().playing && frames < 60 * 60; frames++) {
+      advancePlayback(FRAME, true)
+      if (run().beat !== beat) {
+        beat = run().beat
+        framesOfStep = 0
+      }
+      framesOfStep++
+    }
+    expect(run().playing).toBe(false)
+    return { beat, framesOfStep }
+  }
+
+  it('when the step’s glide has ended, and nothing is followed', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    const steps = runBeats()
+    run().play()
+    const { beat, framesOfStep } = playToStop()
+    // "CI runs." is the second step: its own hop reaches CI.
+    expect(beat).toBe(1)
+    expect(runInternals.head.progress).toBe(1)
+    expect(Math.abs(framesOfStep * FRAME - BEAT_SECONDS)).toBeLessThan(3 * FRAME)
+    expect(stopped()).toMatchObject({ why: 'breakpoint', shape: 'ci', beat: 1, time: playhead().time })
+    expect(runStandsAtStop()).toBe(true)
+    expect(run().followCase).toBeNull()
+    expect(runBeats()).toBe(steps)
+  })
+
+  it('with less motion asked, at once: a step lands with no glide', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    run().play()
+    const { beat, framesOfStep } = playToStop()
+    expect(beat).toBe(1)
+    expect(framesOfStep).toBeLessThanOrEqual(2)
+  })
+
+  it('going on rests and leaves as ever, and a telling that comes back to the step stops there again', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    run().play()
+    playToStop()
+    run().play()
+    for (let frames = 0; run().beat < 2 && frames < 60 * 30; frames++) advancePlayback(FRAME, true)
+    // It left the step by itself: it was playing all the way.
+    expect(run().beat).toBe(2)
+    expect(run().playing).toBe(true)
+    run().pause()
+    run().seekBeat(0)
+    run().play()
+    expect(playToStop().beat).toBe(1)
+  })
+
+  it('Play on a step that was reached by hand plays on: its work had arrived already', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    run().seekBeat(1)
+    run().play()
+    for (let frames = 0; run().beat < 2 && frames < 60 * 30; frames++) advancePlayback(FRAME, true)
+    expect(run().beat).toBe(2)
+    expect(stopped()).toBeNull()
+  })
+
+  it('stops for nothing while a picture or a film is made', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    useUI.setState({ exporting: true })
+    run().play()
+    for (let frames = 0; run().playing && frames < 60 * 60; frames++) advancePlayback(FRAME, true)
+    expect(run().beat).toBe(runBeats().length - 1)
+    expect(stopped()).toBeNull()
+  })
+
+  it('stops a telling that is presented too: on the step whose work arrives at a breakpoint that was prepared', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    useUI.setState({ presenting: true })
+    run().play()
+    expect(playToStop().beat).toBe(1)
+    expect(stopped()).toMatchObject({ why: 'breakpoint', shape: 'ci', beat: 1 })
+  })
+})
+
+describe('Basic’s data flow asks after each step it played', () => {
+  /** A flow as its engine answers: the clock as it stands, and the clock at the last arrival at each shape. */
+  const flow = (time: number, arrivals: Record<string, number>) => ({ stats: { time }, arrivedAt: (shape: string) => arrivals[shape] })
+  const flowStopped = () => useRunDebug.getState().flowStopped
+
+  const pause = vi.fn()
+
+  beforeEach(() => {
+    useRunDebug.setState({ flowStopped: null })
+    pause.mockClear()
+  })
+
+  it('pauses the flow where a packet reached a shape that has a breakpoint in the step just played, and then writes the stop', () => {
+    setBreakpoints(doc(), ['ci', 'review'], true)
+    const pausedWhenWritten: boolean[] = []
+    const off = useRunDebug.subscribe(() => pausedWhenWritten.push(pause.mock.calls.length === 1))
+    pauseFlowAtBreak(flow(2.5, { agent: 2.5, ci: 2.5, review: 1 }), pause)
+    off()
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(flowStopped()).toEqual({ shape: 'ci', time: 2.5 })
+    expect(pausedWhenWritten).toEqual([true])
+  })
+
+  it('pauses for no arrival of an earlier step, for no shape without a breakpoint, and for nothing with none set', () => {
+    pauseFlowAtBreak(flow(2.5, { ci: 2.5 }), pause)
+    setBreakpoints(doc(), ['ci'], true)
+    pauseFlowAtBreak(flow(2.5, { agent: 2.5, ci: 2.4 }), pause)
+    pauseFlowAtBreak(flow(2.5, {}), pause)
+    expect(pause).not.toHaveBeenCalled()
+    expect(flowStopped()).toBeNull()
+  })
+
+  it('pauses for nothing while a picture or a film is made, and before a room as anywhere', () => {
+    setBreakpoints(doc(), ['ci'], true)
+    useUI.setState({ exporting: true })
+    pauseFlowAtBreak(flow(2.5, { ci: 2.5 }), pause)
+    expect(pause).not.toHaveBeenCalled()
+    useUI.setState({ exporting: false, presenting: true })
+    pauseFlowAtBreak(flow(2.5, { ci: 2.5 }), pause)
+    expect(pause).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the breakpoints Basic’s data flow never pauses at', () => {
+  /** A flow graph as the flow's engine has it: the shapes that send by themselves, and each connector from its shape to the one it leads to. */
+  function graph(sources: string[], connectors: Record<string, readonly [from: string, to: string]>) {
+    const nodes = new Map<string, { out: string[] }>()
+    for (const [id, [from]] of Object.entries(connectors)) nodes.set(from, { out: [...(nodes.get(from)?.out ?? []), id] })
+    return { sources, nodes, edges: new Map(Object.entries(connectors).map(([id, [, to]]) => [id, { to }])) }
+  }
+  /** Tickets send to the agent, the agent to CI. */
+  const sends = { e1: ['tickets', 'agent'], e2: ['agent', 'ci'] } as const
+
+  it('are the one where the flow begins, one that no connector leads to from a shape that sends, and one in a diagram that is not open', () => {
+    setBreakpoints(doc(), ['tickets', 'ci', 'review', 'notes'], true)
+    // "step" is a shape of the diagram inside the notes: set while that diagram was the open one.
+    setBreakpoints({ ...doc(), nodes: doc().diagrams!.aside.nodes }, ['step'], true)
+    // The notes send nothing, so their connector brings no packet to the review.
+    expect(breaksOutOfFlow(graph(['tickets'], { ...sends, e9: ['notes', 'review'] }))).toEqual(['tickets', 'review', 'notes', 'step'])
+  })
+
+  it('are not the shape the flow begins at where a connector leads back to it', () => {
+    setBreakpoints(doc(), ['tickets'], true)
+    expect(breaksOutOfFlow(graph(['tickets'], { ...sends, back: ['ci', 'tickets'] }))).toEqual([])
+  })
+
+  it('are none with no breakpoint set, and none while a picture or a film is made', () => {
+    expect(breaksOutOfFlow(graph([], {}))).toEqual([])
+    setBreakpoints(doc(), ['tickets'], true)
+    useUI.setState({ exporting: true })
+    expect(breaksOutOfFlow(graph([], {}))).toEqual([])
+  })
+})
+
+describe('the breakpoints no step of a telling stops at', () => {
+  it('are the one where its work begins and the one its work never comes to; none in a run that goes in time', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['tickets', 'ci', 'notes'], true)
+    expect(breaksOutOfTelling()).toEqual(['tickets', 'notes'])
+    open('simulate', 's_three')
+    expect(breaksOutOfTelling()).toEqual([])
+  })
+})
+
+describe('the breakpoints a run in time never stops at (said in Simulate and Observe as Story says its own)', () => {
+  const warning = (): string[] => ui().toasts.map((toast) => toast.message).filter((message) => /will not stop this run/.test(message))
+
+  it('are those no work arrives at in the whole record; none in a telling, none while a picture or a film is made, none with none set', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['notes', 'ci'], true)
+    expect(breaksOutOfRun()).toEqual(['notes'])
+    useUI.setState({ exporting: true })
+    expect(breaksOutOfRun()).toEqual([])
+    useUI.setState({ exporting: false })
+    open('story', 's_told')
+    expect(breaksOutOfRun()).toEqual([])
+    clearAllBreakpoints(doc())
+    open('simulate', 's_three')
+    expect(breaksOutOfRun()).toEqual([])
+  })
+
+  it('are said once as the run starts to play, in the run’s own words, where one was set before the run was in hand; not again for the same run and the same breakpoints', () => {
+    setBreakpoints(doc(), ['notes'], true)
+    open('simulate', 's_three')
+    expect(warning()).toEqual([])
+    run().play()
+    expect(warning()).toEqual(['A breakpoint on Notes will not stop this run: no work arrives there.'])
+    run().pause()
+    useUI.setState({ toasts: [] })
+    run().play()
+    expect(warning()).toEqual([])
+  })
+
+  it('are said when one is set while the run is in hand, and nothing is said of one that work arrives at', () => {
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    expect(warning()).toEqual([])
+    setBreakpoints(doc(), ['notes'], true)
+    expect(warning()).toEqual(['A breakpoint on Notes will not stop this run: no work arrives there.'])
+  })
+})
+
+describe('“Go on to the next breakpoint” puts the run at the next arrival, playing nothing', () => {
+  it('in time, also with less motion asked, where nothing plays by itself', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    open('simulate', 's_three')
+    setBreakpoints(doc(), ['ci'], true)
+    const all = arrivals()
+    for (const arrival of all) {
+      expect(goToNextBreak()).toBe(true)
+      expect(run().playing).toBe(false)
+      expect(playhead().time).toBe(arrival.time)
+      expect(stopped()).toMatchObject({ case: arrival.case, time: arrival.time, why: 'breakpoint' })
+    }
+    // No work arrives at one after the last: nothing moves.
+    expect(goToNextBreak()).toBe(false)
+    expect(playhead().time).toBe(all[all.length - 1].time)
+  })
+
+  it('in steps, on the next step that shows one, at rest; Play then plays on', () => {
+    open('story', 's_told')
+    setBreakpoints(doc(), ['ci'], true)
+    expect(goToNextBreak()).toBe(true)
+    expect(run().beat).toBe(1)
+    expect(runInternals.head.progress).toBe(1)
+    expect(stopped()).toMatchObject({ beat: 1, shape: 'ci' })
+    expect(goToNextBreak()).toBe(false)
+    expect(run().beat).toBe(1)
+    run().play()
+    for (let frames = 0; run().beat < 2 && frames < 60 * 30; frames++) advancePlayback(FRAME, true)
+    expect(run().beat).toBe(2)
+  })
+})
+
+describe('showDiagram takes the stage to a diagram of the run', () => {
+  function inside(): void {
+    const spec = doorway()
+    const withDiagrams = factoryDoc(spec.shapes, spec.connectors, spec.inner)
+    withDiagrams.factory = { scenarios: [scenario({ id: 's_in', name: 'Changes', starts: [{ at: { node: 'src' }, when: 0, count: 3 }] })], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [] }
+    useDoc.getState().setDocument(withDiagrams)
+    open('simulate', 's_in')
+  }
+
+  it('into the diagram inside a shape, and back out to the main one', async () => {
+    inside()
+    showDiagram('first')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(stageScope()).toBe('first')
+    showDiagram('')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(stageScope()).toBe('')
+  })
+
+  it('of two asks before the first has arrived, the stage ends in the second’s', async () => {
+    inside()
+    transition.ms = 50
+    showDiagram('first')
+    showDiagram('second')
+    expect(runInternals.isTravelling()).toBe(true)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(runInternals.isTravelling()).toBe(false)
+    expect(stageScope()).toBe('second')
+  })
+
+  it('does nothing for a run of the open diagram alone: the main diagram would close the diagram the run is of', async () => {
+    useDoc.getState().enterDiagram('notes')
+    open('simulate', 's_three')
+    expect(run().alone).toBe(true)
+    showDiagram('')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(runInternals.isTravelling()).toBe(false)
+    expect(stageScope()).toBe('notes')
+  })
+})

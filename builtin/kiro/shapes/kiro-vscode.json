@@ -1,0 +1,9 @@
+{
+  "name": "Kiro for VS Code",
+  "hint": "Kiro as an extension inside VS Code",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#9b6bff" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "order": 780
+}

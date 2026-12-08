@@ -1,0 +1,12 @@
+{
+  "name": "Alarm",
+  "hint": "Monitoring raises an alarm or an incident opens",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#ff6b63" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "alert incident pager",
+  "run": { "makes": "incident" },
+  "order": 570
+}

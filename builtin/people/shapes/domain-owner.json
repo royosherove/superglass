@@ -1,0 +1,11 @@
+{
+  "name": "Domain owner",
+  "hint": "The named person who must see any change to a sensitive area: sign-in, money, schemas, migrations",
+  "group": "People",
+  "kind": "person",
+  "glyph": "user-check",
+  "style": { "fill": "#e0669b", "fontSize": 13, "bold": false },
+  "words": "codeowner approver steward",
+  "run": { "by": "person", "workers": 1, "hours": "office", "takes": 1800, "varies": 1, "outcomes": { "approved": 0.8, "changed": 0.2 }, "catches": 0.7 },
+  "order": 320
+}

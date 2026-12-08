@@ -1,0 +1,10 @@
+{
+  "name": "GitHub",
+  "hint": "Source control on GitHub",
+  "group": "Work and code",
+  "kind": "box",
+  "style": { "fill": "#1d1f24" },
+  "size": { "height": 44 },
+  "words": "git",
+  "order": 1370
+}

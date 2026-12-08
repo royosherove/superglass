@@ -1,0 +1,10 @@
+{
+  "name": "Factory engineer",
+  "hint": "Someone who builds and tunes the factory itself: its skills, prompts, gates and budgets",
+  "group": "People",
+  "kind": "person",
+  "glyph": "user-cog",
+  "style": { "fill": "#1fc8b8", "fontSize": 13, "bold": false },
+  "words": "platform harness devex",
+  "order": 330
+}

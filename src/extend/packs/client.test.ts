@@ -1,0 +1,197 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TECH } from '../../name.mjs'
+import { askIcons, askPacks, askShapes, ICONS_A_REQUEST, PACKS_ADDRESS, SHAPES_A_REQUEST } from './client'
+import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
+
+/** A page the server marked: all the tab's side asks of a document. */
+function markThePage(): void {
+  vi.stubGlobal('document', { querySelector: (query: string) => (query === 'meta[name="arch3d-packs"]' ? {} : null) })
+}
+
+/** The server stood in: every address asked is kept, and each gets `answer`. */
+function serverAnswers(answer: unknown, ok = true): string[] {
+  const asked: string[] = []
+  vi.stubGlobal('fetch', async (address: string) => {
+    asked.push(address)
+    return { ok, json: async () => answer }
+  })
+  return asked
+}
+
+const HELLO = { id: 'hello', name: 'Hello pack', about: 'Three icons.', release: '1.0.0', from: null, mark: 'm1', icons: ['router', 'queue'], shapes: [], left: [], faults: [] }
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the list of packs', () => {
+  it('is not asked for on a page without the mark', async () => {
+    const asked = serverAnswers({ folder: '/w/packs', packs: [HELLO] })
+    expect(await askPacks()).toBeNull()
+    expect(asked).toEqual([])
+  })
+
+  it('is asked once on a page with the mark, and holds of each pack what the list shows', async () => {
+    markThePage()
+    const asked = serverAnswers({ folder: '/w/packs', packs: [HELLO], left: ['2 pictures lie loose in "packs".'] })
+    expect(await askPacks()).toEqual({ folder: '/w/packs', packs: [{ id: 'hello', name: 'Hello pack', byHand: true, icons: ['router', 'queue'], shapes: [], mark: 'm1', left: [], faults: [] }], left: ['2 pictures lie loose in "packs".'], unread: null })
+    expect(asked).toEqual([PACKS_ADDRESS])
+  })
+
+  it('is asked once on a page with the mark of today\'s word', async () => {
+    const [todays] = TECH.pageMark.read
+    vi.stubGlobal('document', { querySelector: (question: string) => (question === `meta[name="${todays}packs"]` ? {} : null) })
+    const asked = serverAnswers({ folder: '/w/packs', packs: [] })
+    await askPacks()
+    expect(asked).toEqual([PACKS_ADDRESS])
+  })
+
+  it('leaves out what is no pack, and of a pack what is no text', async () => {
+    markThePage()
+    serverAnswers({ folder: '/w/packs', packs: [null, 'hello', { id: 7, name: 'No id' }, { id: 'bare', name: 'Bare', from: { repository: 'a/b' }, icons: ['a', 3, null], faults: 'none' }] })
+    expect((await askPacks())?.packs).toEqual([{ id: 'bare', name: 'Bare', byHand: false, icons: ['a'], shapes: [], mark: '', left: [], faults: [] }])
+  })
+
+  it('holds the shapes a pack brings by their ids: the names the server lists, and none where it lists none', async () => {
+    markThePage()
+    serverAnswers({ folder: '/w/packs', packs: [{ ...HELLO, shapes: ['router', 'crate', 7] }, { ...HELLO, id: 'older', shapes: 'two' }] })
+    expect((await askPacks())?.packs.map((pack) => pack.shapes)).toEqual([['router', 'crate'], []])
+  })
+
+  it('holds no sentence of the folder itself where the server says none, and none that is no text', async () => {
+    markThePage()
+    serverAnswers({ folder: '/w/packs', packs: [] })
+    expect((await askPacks())?.left).toEqual([])
+    serverAnswers({ folder: '/w/packs', packs: [], left: ['A sentence.', 7, null] })
+    expect((await askPacks())?.left).toEqual(['A sentence.'])
+  })
+
+  it('takes four sentences of 200 characters at the most of whatever the server says, and ends one it cut with …: of the folder, and of a pack what was left and why it is not read', async () => {
+    markThePage()
+    const said = ['x'.repeat(300), 'Two.', 'Three.', 'Four.', 'Five.']
+    serverAnswers({ folder: '/w/packs', packs: [{ ...HELLO, left: said, faults: said }], left: said })
+    const list = await askPacks()
+    const taken = [`${'x'.repeat(199)}…`, 'Two.', 'Three.', 'Four.']
+    expect(list?.left).toEqual(taken)
+    expect(list?.packs[0]).toMatchObject({ left: taken, faults: taken })
+  })
+
+  it('holds why no pack is read where the server says so, as one sentence of 200 characters at the most', async () => {
+    markThePage()
+    serverAnswers({ folder: '/w/packs', packs: [], left: [], unread: '"packs" of this workspace is a link.' })
+    expect((await askPacks())?.unread).toBe('"packs" of this workspace is a link.')
+    serverAnswers({ folder: '/w/packs', packs: [], left: [], unread: 'y'.repeat(300) })
+    expect((await askPacks())?.unread).toBe(`${'y'.repeat(199)}…`)
+    for (const none of [undefined, null, 7, '']) {
+      serverAnswers({ folder: '/w/packs', packs: [], left: [], unread: none })
+      expect((await askPacks())?.unread, String(none)).toBeNull()
+    }
+  })
+
+  it.each([['an answer that is no list', { packs: [HELLO] }, true], ['a refusal', { folder: '/w/packs', packs: [HELLO] }, false]])('is null for %s', async (_, answer, ok) => {
+    markThePage()
+    serverAnswers(answer, ok)
+    expect(await askPacks()).toBeNull()
+  })
+
+  it('is null where the server does not answer', async () => {
+    markThePage()
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Failed to fetch')))
+    expect(await askPacks()).toBeNull()
+  })
+})
+
+describe('the icons of a pack', () => {
+  const names = Array.from({ length: 30 }, (_, index) => `icon ${index}`)
+
+  it(`are asked by their names, ${ICONS_A_REQUEST} at the most in one request, the pack by its folder's name`, async () => {
+    const asked = serverAnswers({ icons: [] })
+    await askIcons('hello & co', names)
+    expect(asked).toHaveLength(1)
+    const address = new URL(asked[0], 'http://127.0.0.1')
+    expect(address.pathname).toBe('/api/packs/hello%20%26%20co/icons')
+    expect(address.searchParams.getAll('name')).toEqual(names.slice(0, ICONS_A_REQUEST))
+  })
+
+  it('are the ones asked for and no other, in the order asked, each once', async () => {
+    serverAnswers({ icons: [{ name: 'b', svg: '<svg id="b"/>' }, { name: 'never-asked', svg: '<svg/>' }, { name: 'a', svg: '<svg id="a"/>' }, { name: 'a', svg: '<svg id="again"/>' }, { name: 'c', svg: 7 }, null] })
+    expect(await askIcons('hello', ['a', 'b', 'c'])).toEqual([
+      { name: 'a', svg: '<svg id="a"/>' },
+      { name: 'b', svg: '<svg id="b"/>' },
+    ])
+  })
+
+  it('are null where no answer came', async () => {
+    serverAnswers({ icons: [] }, false)
+    expect(await askIcons('hello', ['a'])).toBeNull()
+  })
+})
+
+describe('the shapes of a pack', () => {
+  it(`are asked by their ids, ${SHAPES_A_REQUEST} at the most in one request, as its icons are`, async () => {
+    const asked = serverAnswers({ shapes: [] })
+    await askShapes('hello', Array.from({ length: 30 }, (_, index) => `shape-${index}`))
+    const address = new URL(asked[0], 'http://127.0.0.1')
+    expect(address.pathname).toBe('/api/packs/hello/shapes')
+    expect(address.searchParams.getAll('name')).toHaveLength(SHAPES_A_REQUEST)
+  })
+
+  it('are the ones asked for and no other, each once, as text: a file\'s and its picture\'s, or no picture', async () => {
+    serverAnswers({ shapes: [{ id: 'b', text: '{"b":1}', svg: 7 }, { id: 'never-asked', text: '{}', svg: null }, { id: 'a', text: '{"a":1}', svg: '<svg/>' }, { id: 'c', text: { c: 1 }, svg: null }, null] })
+    expect(await askShapes('hello', ['a', 'b', 'c'])).toEqual([
+      { id: 'a', text: '{"a":1}', picture: true, svg: '<svg/>' },
+      { id: 'b', text: '{"b":1}', picture: false, svg: null },
+    ])
+  })
+
+  it('say whether each has a picture of its own as the server says it, and by the picture\'s text where an older server says no such thing', async () => {
+    // A server of today, asked for no picture: it says which shape has one and hands no text.
+    serverAnswers({ shapes: [{ id: 'a', text: '{}', picture: true }, { id: 'b', text: '{}', picture: false, svg: null }] })
+    expect(await askShapes('hello', ['a', 'b'])).toEqual([
+      { id: 'a', text: '{}', picture: true, svg: null },
+      { id: 'b', text: '{}', picture: false, svg: null },
+    ])
+    // A server from before: every picture's text at every request, and no word `picture`.
+    serverAnswers({ shapes: [{ id: 'a', text: '{}', svg: '<svg/>' }, { id: 'b', text: '{}', svg: null }] })
+    expect(await askShapes('hello', ['a', 'b'])).toEqual([
+      { id: 'a', text: '{}', picture: true, svg: '<svg/>' },
+      { id: 'b', text: '{}', picture: false, svg: null },
+    ])
+  })
+
+  it('are asked for with their pictures\' text only where the caller says so: svg=1 after the names', async () => {
+    const asked = serverAnswers({ shapes: [] })
+    await askShapes('hello', ['router'])
+    await askShapes('hello', ['router'], 5_000, true)
+    expect(asked.map((address) => new URL(address, 'http://127.0.0.1').search)).toEqual(['?name=router', '?name=router&svg=1'])
+  })
+
+  it('are null once a request that says how long it waits has waited that long; one that says nothing waits as it did', async () => {
+    const signals: (AbortSignal | undefined)[] = []
+    // A server that never answers: the request ends only where its signal ends it.
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
+      signals.push(init.signal ?? undefined)
+      return new Promise((_, refuse) => init.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
+    })
+    expect(await askShapes('hello', ['a'], 30)).toBeNull()
+    void askShapes('hello', ['a'])
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, undefined])
+  })
+
+  it('are null where no answer came, or one that is no list of shapes', async () => {
+    serverAnswers({ shapes: [] }, false)
+    expect(await askShapes('hello', ['a'])).toBeNull()
+    serverAnswers({ icons: [] })
+    expect(await askShapes('hello', ['a'])).toBeNull()
+  })
+})
+
+describe('what the tab takes of a list, whatever a server sends', () => {
+  it("has the bounds of the server's own list: so many rows, and of each pack so many shapes and icons", async () => {
+    markThePage()
+    const names = (count: number): string[] => Array.from({ length: count }, (_, index) => `n${index}`)
+    serverAnswers({ folder: '/w/packs', packs: Array.from({ length: 50 }, (_, index) => ({ ...HELLO, id: `p${index}`, icons: names(PACK_LIMITS.icons + 5), shapes: names(PACK_LIMITS.shapes + 5) })) })
+    const list = await askPacks()
+    expect(list?.packs).toHaveLength(PACK_ROWS_MOST)
+    expect(list?.packs[0].shapes).toHaveLength(PACK_LIMITS.shapes)
+    expect(list?.packs[0].icons).toHaveLength(PACK_LIMITS.icons)
+  })
+})

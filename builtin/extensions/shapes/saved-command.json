@@ -1,0 +1,11 @@
+{
+  "name": "Command",
+  "hint": "A saved prompt people run by name",
+  "group": "Extensions",
+  "kind": "roundedBox",
+  "style": { "fill": "#c6ccd8" },
+  "size": { "width": 124, "depth": 60 },
+  "words": "slash prompt",
+  "run": { "takes": 0.1 },
+  "order": 1270
+}

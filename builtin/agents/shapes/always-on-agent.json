@@ -1,0 +1,11 @@
+{
+  "name": "Always-on agent",
+  "hint": "Runs all the time and picks up work as it arrives (OpenClaw style)",
+  "group": "Agents",
+  "kind": "cloud",
+  "style": { "fill": "#2fc55e" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "words": "daemon persistent background",
+  "order": 20
+}

@@ -1,0 +1,10 @@
+{
+  "name": "IDE",
+  "hint": "Any editor with an agent built in",
+  "group": "Harnesses",
+  "kind": "box",
+  "style": { "fill": "#5b6478" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "editor",
+  "order": 920
+}

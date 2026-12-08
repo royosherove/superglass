@@ -1,0 +1,36 @@
+/*
+ * Basic's block of marks (FlowMarks.tsx): a small panel above the data flow's bar, like the readout under it,
+ * one mark after another. It takes no press: the pointer goes through it to the stage, as through the box of
+ * the bar itself (`.flowbar`).
+ */
+.flow-marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px var(--sp-3);
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  /* A size above the readout under it: these words are what explains the colours on the stage. */
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.flow-marks__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A long name ends in an ellipsis: the block never grows wider than the room beside the view controls. */
+.flow-marks__name {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

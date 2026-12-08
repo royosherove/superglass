@@ -1,0 +1,82 @@
+/** The three words that say the product's name: see ./name.mjs. */
+export interface NameWords {
+  /** The name as a person reads it. */
+  display: string
+  /** Its article in a sentence: "a" or "an". */
+  article: string
+  /** The command as a person types it, which is the package's name too. */
+  command: string
+}
+
+/** Every form of a name that a sentence or a line to type needs. */
+export interface NameForms extends NameWords {
+  /** The name after its article, inside a sentence. */
+  withArticle: string
+  /** The name after its article, where a sentence begins. */
+  withCapitalArticle: string
+  /** The name as an owner: the name, an apostrophe and an s. */
+  possessive: string
+  /** The command after `npx`. */
+  npx: string
+  /** The file that a release starts by, as a shell names it: `./` and the command. */
+  launcher: string
+  /** The file that a release starts by on Windows: the command and `.cmd`. */
+  launcherCmd: string
+  /** What a failure of the command begins with: the command, a colon and a space. */
+  failure: string
+  /** The two words as a pattern needs them: with a pattern's marks escaped. */
+  pattern: Readonly<{ display: string; command: string }>
+}
+
+/** Every form of a name, made from its three words. It throws, saying why, where the words may not be held. */
+export function nameForms(words: NameWords): Readonly<NameForms>
+
+/** The names that the product had before this one, each as its three words. */
+export const EARLIER: readonly NameWords[]
+
+/** The name: its three words, and every form of them. */
+export const NAME: Readonly<NameForms>
+
+/** The three technical words: see ./name.mjs. */
+export interface TechWords {
+  /** The word inside the spellings that files and programs know: small letters and digits, with a letter first. */
+  word: string
+  /** The words that it was before, the newest first. */
+  earlier: readonly string[]
+  /** The keys of the forms that are still written with the newest earlier word. */
+  notYet: readonly string[]
+}
+
+/** One form of the technical word. */
+export interface TechForm {
+  /** The spelling that is written today. */
+  written: string
+  /** Every spelling that is read: today's word first, then each earlier one. */
+  read: readonly string[]
+}
+
+/** The technical words, and every form of them. */
+export interface TechForms extends TechWords {
+  /** The folder of a person's diagrams in their home. */
+  homeFolder: Readonly<TechForm>
+  /** The ending of a drawing's file. */
+  drawing: Readonly<TechForm>
+  /** The name that the server's health answers. */
+  healthName: Readonly<TechForm>
+  /** The head of a header that the server and its callers send, in small letters. */
+  header: Readonly<TechForm>
+  /** The head of a mark in the page that the server hands out. */
+  pageMark: Readonly<TechForm>
+  /** The word as a mark inside a file. */
+  fileMark: Readonly<TechForm>
+  /** What a key of the browser's storage begins with: the word and a dot. */
+  browserPrefix: Readonly<TechForm>
+  /** What a variable of the environment begins with: the word in capitals and an underscore. */
+  variable: Readonly<TechForm>
+}
+
+/** The technical words, and every form of them. It throws, saying why, where the words may not be held. */
+export function techForms(words: TechWords): Readonly<TechForms>
+
+/** The technical words, and every form of them. */
+export const TECH: Readonly<TechForms>

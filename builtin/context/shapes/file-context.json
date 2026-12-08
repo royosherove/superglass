@@ -1,0 +1,11 @@
+{
+  "name": "File-based context",
+  "label": "File context",
+  "hint": "Rules, specs and notes kept in files, such as AGENTS.md or skills",
+  "group": "Context",
+  "kind": "note",
+  "style": { "fill": "#ffe58a", "bold": true },
+  "size": { "width": 130, "depth": 130 },
+  "words": "docs markdown instructions",
+  "order": 1130
+}

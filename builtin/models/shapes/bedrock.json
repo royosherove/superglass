@@ -1,0 +1,12 @@
+{
+  "name": "AWS Bedrock",
+  "hint": "LLM inference on AWS Bedrock",
+  "group": "Models",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "size": { "height": 40 },
+  "sim": { "delay": 0.6 },
+  "words": "aws",
+  "aws": { "category": "Artificial Intelligence", "short": "Bedrock" },
+  "order": 960
+}

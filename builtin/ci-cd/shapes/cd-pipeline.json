@@ -1,0 +1,10 @@
+{
+  "name": "Deploy pipeline",
+  "hint": "Takes a passing build through the environments to production",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#7a5af5" },
+  "words": "cd delivery release",
+  "run": { "takes": 600 },
+  "order": 1510
+}

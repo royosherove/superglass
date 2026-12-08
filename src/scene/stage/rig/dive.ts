@@ -1,0 +1,248 @@
+import { Vector3 } from 'three'
+import type { ArchDocument, ID } from '../../../model/types'
+import { getDoc } from '../../../store/docStore'
+import { useUI } from '../../../store/uiStore'
+import type { UIState } from '../../../store/uiStore'
+import {
+  diveFollowsCamera,
+  ghostedLayerIds,
+  pinnedLayers,
+  protectedLayers,
+  resetDive,
+  restoreDive,
+  setDiveFollowsCamera,
+  snapshotDive,
+  stepDive,
+} from '../../layerDive'
+import type { DiveSnapshot, ZoomDirection } from '../../layerDive'
+import { aimedLayers } from './aim'
+import type { RigCamera } from './RigCamera'
+
+/**
+ * Diving through layers (docs/ARCHITECTURE.md §4.9): as the user zooms down through a stack, the layers they
+ * pass turn to ghosts. The rules and the live presences live in `src/scene/layerDive.ts`; the stage is what
+ * drives them, because it is the stage that knows where the camera is in each frame and, more to the point,
+ * WHY it is there: the fade follows the user's own zooming and nothing else, so the rig says here when the
+ * user zoomed (`noteZoom`, and `zoom` in `driveDive`) and when the camera was put somewhere by other means
+ * (`cleanStart`).
+ */
+
+/** The canvas renders on demand, so the first frame after an idle spell reports the whole spell as its delta. */
+const FIRST_STEP = 1 / 60
+const MAX_STEP = 0.1
+/** A step this long is the whole way: the layers of a diagram that has just come onto the stage do not ease in. */
+const WHOLE_STEP = 1000
+/** Zoom input closer together than this, in milliseconds, is one zoom: it keeps the aim it started with. */
+const ZOOM_RUN_GAP = 400
+/** …unless the pointer has moved further than this since, in CSS pixels: then it is aimed afresh. */
+const AIM_SLOP = 6
+
+const NO_LAYERS: ReadonlySet<ID> = new Set()
+const sight = new Vector3()
+
+let diving = false
+let revealing = false
+/** Nothing was fading in the last frame: whatever time has passed since, none of it was part of a fade. */
+let settled = true
+/** The camera was placed by something other than the user's zooming, and the fade has yet to start clean for it. */
+let cleanDue = true
+/** A diagram has just come onto the stage: its layers are shown as they should be at once, without easing. */
+let fresh = true
+/** The layers the zoom in progress leaves alone: what it is aimed at, and everything below. */
+let protect: ReadonlySet<ID> = NO_LAYERS
+/** The zoom in progress: its direction, when its last input came, and where it was aimed from. */
+let run = { direction: 'out' as ZoomDirection, at: -Infinity, x: 0, y: 0 }
+/** While an export renders: where the camera was when it began, and the fade to put back afterwards. */
+let exportFrom: { y: number; forwardY: number; snapshot: DiveSnapshot; cleanDue: boolean } | null = null
+/** While a view is kept (rig/viewKept.ts): the fade the person left, to put back when the view is home. */
+let keptFrom: { snapshot: DiveSnapshot; cleanDue: boolean } | null = null
+
+let pinKey: readonly unknown[] = []
+let pins: ReadonlySet<ID> = NO_LAYERS
+
+/** The layers the user is working on (rule 3), worked out again only when something it depends on has changed. */
+function pinnedNow(doc: ArchDocument, ui: UIState): ReadonlySet<ID> {
+  const key = [
+    doc.nodes,
+    doc.edges,
+    ui.selection,
+    ui.editing,
+    ui.gesture,
+    ui.hoveredNodeId,
+    ui.focusLayerIds,
+    ui.tool,
+    ui.placing,
+    ui.activeLayerId,
+    ui.pinnedLayerId,
+  ]
+  if (key.length !== pinKey.length || key.some((value, i) => value !== pinKey[i])) {
+    pinKey = key
+    pins = pinnedLayers(doc, ui)
+  }
+  return pins
+}
+
+let shownKey: readonly ID[] | null = null
+let shownIds: ReadonlySet<ID> | null = null
+
+/** `useUI.shownNodeIds` ("show only", §4.17) as a set, or null when everything is on the stage. */
+export function shownSet(ids: readonly ID[] | null): ReadonlySet<ID> | null {
+  if (ids !== shownKey) {
+    shownKey = ids
+    shownIds = ids ? new Set(ids) : null
+  }
+  return shownIds
+}
+
+export interface DiveFrame {
+  /** Layers may fade at all right now: the 3D view, through the lens, with diving switched on. */
+  dive: boolean
+  /** The companion effect is on: lower layers stay out of sight until the user has zoomed in to them. */
+  reveal: boolean
+  /** The user is zooming in this frame, and which way. Nothing else fades or returns a layer. */
+  zoom: ZoomDirection | null
+  /** The camera is on its way somewhere it was sent (a fit, a saved view, a preset…), not by the user's zooming. */
+  travelling: boolean
+}
+
+/**
+ * Advances the dive by one frame. Call after the camera has been placed for the frame and before anything
+ * draws: shapes, connectors, packets and sheets read the presences in their own frame callbacks.
+ */
+export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): void {
+  diving = frame.dive
+  revealing = frame.reveal
+  const ui = useUI.getState()
+  const doc = getDoc()
+  const eye = camera.active.position
+  const forwardY = camera.forward(sight).y
+  // The fade depends on how large a layer looks, so it needs the lens: its field of view and the stage's shape.
+  const lens = camera.active as { fov?: number; aspect?: number }
+  const optics =
+    typeof lens.fov === 'number' ? { tanHalfFov: Math.tan((lens.fov * Math.PI) / 360), aspect: lens.aspect } : {}
+
+  // An export that takes the camera to another height or tilt is flying a path of its own (a dive, a fitted
+  // frame): the fade follows it. One that leaves the camera be, or only turns it, shows the stage as it is.
+  if (exportFrom && !diveFollowsCamera() && (Math.abs(eye.y - exportFrom.y) > 0.5 || Math.abs(forwardY - exportFrom.forwardY) > 1e-3)) {
+    setDiveFollowsCamera(true)
+  }
+
+  const whole = fresh
+  // Rule 6: nothing fades or returns while a shape explodes or collapses. The diagram that comes onto the stage
+  // half way through starts out as it should look, though.
+  const frozen = ui.diagramTransition !== null && !whole
+  const step = whole ? WHOLE_STEP : Math.min(delta, settled ? FIRST_STEP : MAX_STEP)
+  const moving = stepDive(doc, { y: eye.y, forwardY, ...optics }, { dive: frame.dive, reveal: frame.reveal }, step, {
+    zoom: frame.zoom,
+    clean: cleanDue,
+    pinned: pinnedNow(doc, ui),
+    protect,
+    frozen,
+  })
+  if (!frozen) {
+    // While the camera is still travelling the reveal keeps being read from where it is: it is set for where
+    // the move ends.
+    if (!frame.travelling) cleanDue = false
+    if (whole) fresh = false
+  }
+  settled = !moving
+  // The store compares before it publishes, so this costs nothing while the set stays the same. Not during a
+  // capture: the layers a clip dives through are not ones the user left, and the selection must outlive it.
+  if (!exportFrom) ui.setGhostLayers(ghostedLayerIds())
+  if (moving) camera.invalidate()
+}
+
+/**
+ * The camera was placed by something other than the user's zooming (rule 2): a fit, a saved view, a preset, the
+ * switch between the flat and the 3D view, another diagram. Every layer is solid again, and stays so until the
+ * user zooms in. An export's own camera moves are not the stage's: they leave the stage's fade alone. Nor are
+ * the moves that go out from a view that is kept: the layers are as the person left them, out and home.
+ */
+export function cleanStart(): void {
+  if (exportFrom || keptFrom) return
+  cleanDue = true
+  protect = NO_LAYERS
+  run.at = -Infinity
+}
+
+/** Another document or another diagram came onto the stage: nothing of the old one's fading carries over. */
+export function forgetDive(): void {
+  resetDive()
+  settled = true
+  cleanDue = true
+  fresh = true
+  protect = NO_LAYERS
+  run.at = -Infinity
+  useUI.getState().setGhostLayers([])
+}
+
+/**
+ * The user is zooming (wheel, pinch, zoom keys and buttons), toward or about a client position. A zoom-in that
+ * starts with the pointer over a shape, a connector or a name tab of a solid layer is a closer look at that
+ * thing: its layer and every layer below are left alone for that zoom (rule 4). One that starts anywhere else
+ * dives, and lets go of the layer the user last made active (`useUI.pinnedLayerId`).
+ */
+export function noteZoom(camera: RigCamera, direction: ZoomDirection, clientX: number, clientY: number): void {
+  const now = performance.now()
+  const same = direction === run.direction && now - run.at < ZOOM_RUN_GAP && Math.hypot(clientX - run.x, clientY - run.y) <= AIM_SLOP
+  run.at = now
+  if (same) return
+  run = { direction, at: now, x: clientX, y: clientY }
+  protect = NO_LAYERS
+  if (direction !== 'in' || !(diving || revealing) || exportFrom) return
+  const ui = useUI.getState()
+  const doc = getDoc()
+  const aimed = aimedLayers(camera, doc, clientX, clientY, ghostLayers(), shownSet(ui.shownNodeIds))
+  protect = protectedLayers(doc, aimed)
+  if (ui.pinnedLayerId !== null && !aimed.includes(ui.pinnedLayerId)) ui.setPinnedLayer(null)
+}
+
+/** A capture began: remember the stage's fade, and where the camera was, for `exportEnded`. */
+export function exportBegan(camera: RigCamera): void {
+  if (exportFrom) return
+  exportFrom = { y: camera.active.position.y, forwardY: camera.forward(sight).y, snapshot: snapshotDive(), cleanDue }
+}
+
+/** The capture is over: whatever its camera did to the layers, the stage's own fade is back, at once. */
+export function exportEnded(): void {
+  if (!exportFrom) return
+  setDiveFollowsCamera(false)
+  restoreDive(exportFrom.snapshot)
+  cleanDue = exportFrom.cleanDue
+  exportFrom = null
+  settled = true
+  useUI.getState().setGhostLayers(ghostedLayerIds())
+}
+
+/** A view is kept: remember the stage's fade for `keptViewHome`. Once: the fade of the first view is the one that comes back. */
+export function keptViewBegan(): void {
+  keptFrom ??= { snapshot: snapshotDive(), cleanDue }
+}
+
+/** The kept view is home: the layers the person had zoomed down through are ghosts again, at once. */
+export function keptViewHome(): void {
+  if (!keptFrom) return
+  restoreDive(keptFrom.snapshot)
+  cleanDue = keptFrom.cleanDue
+  keptFrom = null
+  settled = true
+  useUI.getState().setGhostLayers(ghostedLayerIds())
+}
+
+/** The kept view is dropped where the camera was sent: that place is the person's now, and the fade starts clean there, as after any fit. */
+export function keptViewLetGo(): void {
+  if (!keptFrom) return
+  keptFrom = null
+  cleanStart()
+}
+
+/** True while layers fade as the camera passes them: zooming then has to be able to carry the camera through. */
+export function isDiving(): boolean {
+  return diving
+}
+
+/** The layers that are ghosts in this frame: see-through, and nothing on them is aimed at or picked. */
+export function ghostLayers(): ReadonlySet<ID> {
+  const ids = ghostedLayerIds()
+  return ids.length > 0 ? new Set(ids) : NO_LAYERS
+}

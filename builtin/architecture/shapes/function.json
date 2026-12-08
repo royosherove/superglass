@@ -1,0 +1,10 @@
+{
+  "name": "Function",
+  "hint": "A small serverless function",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ffd23f" },
+  "size": { "width": 120, "depth": 64 },
+  "words": "lambda serverless faas",
+  "order": 2060
+}

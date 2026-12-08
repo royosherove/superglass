@@ -1,0 +1,11 @@
+{
+  "name": "Automation",
+  "label": "Pipeline",
+  "hint": "An automated stage such as CI or a deploy pipeline",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "ci cd build deploy job workflow",
+  "run": { "workers": 4, "takes": 300 },
+  "order": 1980
+}

@@ -1,0 +1,194 @@
+import type { DocumentSummary, OpResult } from '../src/api'
+import { showLines } from '../src/api/fields'
+
+/** Wording shared by the commands' plain-text output. */
+
+/**
+ * JSON as the command line prints it. JSON writes the controls before DEL as escapes and leaves every other mark
+ * as it is: here each mark that a message writes out (`showLines`: what a terminal obeys and what no person
+ * sees, but for the joiners and the selectors of an emoji) is written as its escape too (`\u009b`; a mark of two
+ * halves as two). A parser reads the same value.
+ */
+export function jsonPrinted(json: string): string {
+  return showLines(json)
+}
+
+/**
+ * A value as the command line prints it in JSON: `null` for one that JSON does not write (nothing at all, a
+ * function, a symbol). `indent`: as `JSON.stringify` takes it.
+ */
+export function jsonSaid(value: unknown, indent?: number): string {
+  // The typings of JSON.stringify promise a text always: for a value that JSON does not write, nothing comes back.
+  const json: string | undefined = JSON.stringify(value, null, indent)
+  return jsonPrinted(json ?? 'null')
+}
+
+export function plural(count: number, one: string): string {
+  return `${count} ${one}${count === 1 ? '' : 's'}`
+}
+
+/** Columns padded to line up; the last column is left ragged. */
+export function table(header: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
+  const all = [header, ...rows]
+  const widths = header.map((_, column) => Math.max(...all.map((row) => (row[column] ?? '').length)))
+  return all
+    .map((row) =>
+      row
+        .map((cell, column) => (column === row.length - 1 ? cell : cell.padEnd(widths[column])))
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n')
+}
+
+/** `3 layers, 8 shapes, 7 connectors, 1 sub-diagram` */
+export function counts(summary: DocumentSummary): string {
+  const parts = [plural(summary.layers, 'layer'), plural(summary.shapes, 'shape'), plural(summary.connectors, 'connector')]
+  if (summary.subDiagrams > 0) {
+    parts.push(plural(summary.subDiagrams, 'sub-diagram'))
+    const inside = summary.totalShapes - summary.shapes
+    if (inside > 0) parts.push(`${plural(inside, 'shape')} inside them`)
+  }
+  return parts.join(', ')
+}
+
+export function bytes(size: number): string {
+  if (size < 1000) return `${size} bytes`
+  if (size < 1_000_000) return `${Math.round(size / 100) / 10} kB`
+  return `${Math.round(size / 100_000) / 10} MB`
+}
+
+function ids(list: readonly string[] | undefined): string {
+  return (list ?? []).join(', ')
+}
+
+/** The sentence an operation's result brings with it, without its full stop; undefined when it brings none. */
+function said(result: OpResult): string | undefined {
+  const sentence = result.say?.trim().replace(/\.$/, '')
+  return sentence ? sentence : undefined
+}
+
+/** Where a connector's label stands along its line, after what the operation did: only where the operation put it there or turned it round. */
+function labelPlace(result: OpResult): string {
+  return result.labelAlong === undefined ? '' : `; its label stands ${result.labelAlong} of the way along its line`
+}
+
+/** What one operation did, as a line: `added shape n3 at 240,0`. */
+export function resultLine(result: OpResult): string {
+  switch (result.op) {
+    case 'addLayer':
+      return `added layer ${result.id}`
+    case 'updateLayer':
+      return `updated layer ${result.id}`
+    case 'removeLayer': {
+      const gone = [plural(result.removedShapes?.length ?? 0, 'shape'), plural(result.removedConnectors?.length ?? 0, 'connector')]
+      return `removed layer ${result.id} (with ${gone.join(' and ')})${said(result) ? `; ${said(result)}` : ''}`
+    }
+    case 'addShape':
+      return `added shape ${result.id}${result.position ? ` at ${result.position.x},${result.position.z}` : ''}${said(result) ? `; ${said(result)}` : ''}`
+    case 'updateShape':
+      return result.ids ? `updated ${plural(result.ids.length, 'shape')}` : `updated shape ${result.id}${said(result) ? `; ${said(result)}` : ''}`
+    case 'updateWhere': {
+      const matched = result.matched ?? result.ids?.length ?? 0
+      if (matched === 0) return 'the rule matched nothing'
+      const shown = (result.ids ?? []).slice(0, 12)
+      return `changed ${matched} that matched the rule: ${shown.join(', ')}${matched > shown.length ? ` and ${matched - shown.length} more` : ''}`
+    }
+    case 'removeShape':
+      return `removed ${ids(result.ids)}${result.removedConnectors?.length ? ` (and ${plural(result.removedConnectors.length, 'connector')}: ${ids(result.removedConnectors)})` : ''}${said(result) ? `; ${said(result)}` : ''}`
+    case 'moveToLayer':
+      return `moved ${ids(result.ids)} to layer ${result.id}`
+    // A connector says what it did in a sentence only where an end says a shape inside, or no longer does.
+    case 'connect':
+      return `${said(result) ?? `added connector ${result.id}`}${labelPlace(result)}`
+    case 'updateConnector':
+      return `${said(result) ?? `updated connector ${result.id}`}${labelPlace(result)}`
+    case 'removeConnector':
+      return `removed connector ${result.id}`
+    case 'setSettings':
+      return 'changed the settings'
+    case 'rename':
+      return result.id ? `renamed sub-diagram ${result.id}` : 'renamed the document'
+    case 'createSubDiagram':
+      return result.created === false ? `sub-diagram ${result.id} was already there` : `created sub-diagram ${result.id}`
+    case 'linkSubDiagram':
+      return `${result.id ? `linked ${ids(result.ids)} to ${result.id}` : `unlinked ${ids(result.ids)}`}${said(result) ? `; ${said(result)}` : ''}`
+    // A saved view says in a sentence that it is the start view, or no longer is: only where "start" was given.
+    case 'saveView':
+      return said(result) ?? `saved view ${result.id}`
+    case 'removeView':
+      return `removed view ${result.id}`
+    case 'layout':
+      if (result.kept) return 'left the arrangement as it is (the check finds nothing to fix)'
+      return `arranged ${plural(result.layers?.length ?? 0, 'layer')} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''})`
+    case 'setScenario':
+      return `${result.created === false ? 'changed' : 'made'} scenario ${result.id}${said(result) ? `: ${said(result)}` : ''}`
+    case 'removeScenario':
+      return `removed scenario ${result.id}${said(result) ? `: ${said(result)}` : ''}`
+    // A movie's operation says what it made, changed or removed in its own sentence, with the film's length.
+    case 'setMovie':
+      return said(result) ?? `set movie ${result.id}`
+    case 'removeMovie':
+      return said(result) ?? `removed movie ${result.id}`
+    case 'setWorkKind':
+      return `${result.created === false ? 'changed' : 'added'} the kind of work ${result.id}`
+    case 'removeWorkKind':
+      return `removed the kind of work ${result.id}${result.ids?.length ? ` (${ids(result.ids)} no longer name it)` : ''}`
+    case 'setFactory':
+      // The mark of a drawing that is not meant to run says itself (src/api/ops.ts); the hours alone are said here.
+      return said(result) ?? 'set the office hours'
+    // A decision's operation says which decision it recorded, changed or removed in its own sentence, by its tag.
+    case 'setDecision':
+      return said(result) ?? `${result.created === false ? 'changed' : 'recorded'} decision ${result.id}`
+    case 'removeDecision':
+      return said(result) ?? `removed decision ${result.id}`
+    // These two say what they did in a sentence of their own, where the ids alone do not: it is quoted.
+    case 'mergeLayers':
+      return said(result) ?? `merged ${plural((result.removedLayers?.length ?? 0) + 1, 'layer')} into ${result.id ?? 'one'}${result.ids ? ` (${plural(result.ids.length, 'shape')} moved)` : ''}`
+    case 'adoptWhatIf':
+      return said(result) ?? `wrote the what-if into the drawing${result.ids?.length ? ` (${ids(result.ids)})` : ''}`
+    case 'wrapShapes':
+      return said(result) ?? `wrapped ${plural(result.ids?.length ?? 0, 'shape')} in ${result.id ?? 'a new shape'}`
+    case 'unwrapShape':
+      return said(result) ?? `unwrapped ${plural(result.ids?.length ?? 0, 'shape')}`
+    default:
+      return String((result as { op: string }).op)
+  }
+}
+
+/**
+ * The sentence for a step that is not there, in the numbering of the command line and of the tools (1 is the
+ * first; the server counts from 0). `option` is the option as its caller writes it (`--beat`, `"beat"`), `of`
+ * the scenario in words, `instead` what to do when the run has no steps at all.
+ */
+export function noSuchStep(option: string, beat: number, steps: number, of: string, instead = '', following?: string): string {
+  // While a piece of work is followed the steps are its own hops, as on the stage.
+  if (following !== undefined) {
+    const has = steps === 0 ? 'it has none' : `${steps} of them, and ${option} numbers them from 1${steps === 1 ? '' : ` to ${steps}`}`
+    return `${option} ${beat} is not a step of ${of}: ${JSON.stringify(following)} is followed, and the steps are then its own hops: ${has}.`
+  }
+  if (steps === 0) return `${option} ${beat} is not a step of ${of}: no work travels in its run, so it has no steps.${instead}`
+  return `${option} ${beat} is not a step of ${of}: its run has ${plural(steps, 'step')}, and ${option} numbers them from 1${steps === 1 ? '' : ` to ${steps}`}.`
+}
+
+/** The first letter in upper case, for the start of a sentence. */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** Words as comma-separated lines no wider than `width`, each indented by `indent` spaces: for lists in help text. */
+export function wrapped(words: readonly string[], indent: number, width: number): string {
+  const lines: string[] = []
+  let line = ''
+  words.forEach((word, index) => {
+    const piece = index === words.length - 1 ? word : `${word},`
+    if (line !== '' && indent + line.length + 1 + piece.length > width) {
+      lines.push(line)
+      line = piece
+    } else {
+      line = line === '' ? piece : `${line} ${piece}`
+    }
+  })
+  if (line !== '') lines.push(line)
+  return lines.map((text) => `${' '.repeat(indent)}${text}`).join('\n')
+}

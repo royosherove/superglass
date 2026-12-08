@@ -1,0 +1,47 @@
+{
+  "asks": "Which pieces of work failed, and where?",
+  "can": false,
+  "says": "I cannot list single pieces of work yet: a view lists shapes, and rows of work are not built in this app. The nearest view I can make shows how visits ended at each shape, the shapes where most ended badly first.",
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-endings",
+    "kind": "view",
+    "contract": 1,
+    "name": "Endings",
+    "about": "How visits ended at each shape.",
+    "content": {
+      "icon": "flag",
+      "lens": "outcomes",
+      "card": {
+        "say": "Failed: {measure.failed}. Dropped: {measure.dropped}. Done: {measure.done}.",
+        "facts": [
+          {
+            "name": "Ends badly most",
+            "value": "{top.name}: {top.ended}"
+          }
+        ]
+      },
+      "dock": {
+        "title": "Endings",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "ended",
+              "finished",
+              "caught"
+            ],
+            "sort": "ended"
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "shape": "CI pipeline",
+    "field": "ended"
+  }
+}

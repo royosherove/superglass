@@ -1,0 +1,421 @@
+/*
+ * The Simulate view's card on the stage (docs/design/ai-factory-spec.md, 10.3). The shell draws the surface
+ * (`.factory-card`: its place, border, padding and shadow); this is what stands on it. With the shell's padding
+ * and hairline the card is 340 px wide.
+ */
+.sim-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: calc(340px - 2 * var(--sp-3) - 2px);
+  max-width: 100%;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The browser's own margins, taken off without outranking any class below. */
+:where(.sim-card) :where(p, dl, dt, dd, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+/* A line of the card: what it says at the left, what can be pressed at the right. */
+.sim-card-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  min-height: var(--control-h-sm);
+}
+
+.sim-card-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sim-card-muted {
+  color: var(--text-muted);
+}
+
+/* Read out, not shown: where colour or place says something to the eye alone. */
+.sim-card-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The card's own text that can be pressed: no frame, the kit's focus ring. */
+.sim-card-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sim-card-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.sim-card-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* ------------------------------------------------------------ parts 1 to 3 */
+
+.sim-card-scenario {
+  overflow: hidden;
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-card-covers {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.sim-card-load {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-card-whatif .sim-card-link,
+.sim-card-whatif .sim-card-grow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sim-card-steps {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+/* The list of what-ifs: the "+" after the two arrows. */
+.sim-card-new {
+  display: inline-flex;
+}
+
+/* ------------------------------------------------ parts 4 to 10: the result */
+
+.sim-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+/* The last numbers while the next are worked out. */
+.sim-card--working .sim-card-body {
+  opacity: 0.55;
+}
+
+/* A thin bar along the top edge of the surface, over the shell's padding. */
+.sim-card-progress {
+  position: absolute;
+  top: calc(-1 * var(--sp-2));
+  right: calc(-1 * var(--sp-3));
+  left: calc(-1 * var(--sp-3));
+}
+
+.sim-card-problems {
+  color: var(--danger);
+}
+
+.sim-card-verdict {
+  padding-inline-start: var(--sp-2);
+  border-inline-start: 3px solid var(--line-strong);
+}
+
+.sim-card-say {
+  font-weight: 600;
+}
+
+.sim-card-changed {
+  color: var(--text-muted);
+}
+
+.sim-card-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
+.sim-card-above {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+}
+
+.sim-card-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/*
+ * A row: its name, its number, what it was; under the number, what says more about it. What it was goes to a
+ * line of its own, at the right, when it is too long to stand beside the number.
+ */
+.sim-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-2);
+  align-items: baseline;
+}
+
+.sim-card-label {
+  flex: 0 0 76px;
+  color: var(--text-muted);
+}
+
+/* As wide as its words when they fit beside the name, and never wider than what the name leaves. */
+.sim-card-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: calc(100% - 76px - var(--sp-2));
+  overflow-wrap: break-word;
+}
+
+.sim-card-was {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+  color: var(--text-faint);
+  text-align: end;
+}
+
+/*
+ * A row of two lines: the number fills its line, so what says more about it starts the next one, under the
+ * number and not under the name, with what it was at the end of that line.
+ */
+.sim-card-row--two .sim-card-value {
+  flex: 0 0 calc(100% - 76px - var(--sp-2));
+}
+
+.sim-card-detail {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-inline-start: calc(76px + var(--sp-2));
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.sim-card-mark {
+  display: inline-block;
+  margin-inline-start: var(--sp-1);
+  font-size: var(--text-xs);
+}
+
+.sim-card-mark[data-better='yes'] {
+  color: var(--ok);
+}
+
+.sim-card-mark[data-better='no'] {
+  color: var(--danger);
+}
+
+.sim-card-see {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--accent);
+}
+
+/*
+ * Part 9: a finding of the run: its mark, its sentence, and what to do about it at the right. "See" stands at
+ * the end of the sentence's first line; a fix, whose name is long, goes to a line of its own under the
+ * sentence, at the right, and never squeezes it.
+ */
+.sim-card-finding {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-1);
+  align-items: baseline;
+}
+
+.sim-card-dot {
+  flex: none;
+  width: 12px;
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.sim-card-findingsay {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.sim-card-findingfix {
+  display: flex;
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.sim-card-findingfix .k-btn__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-card-dropped,
+.sim-card-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A scenario with no load: what it sends, and how its one piece of work ended. */
+.sim-card-noload {
+  color: var(--text-muted);
+}
+
+.sim-card-headline {
+  font-weight: 600;
+}
+
+.sim-card-fold {
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- the foot */
+
+/*
+ * One height whatever is in it: the name, two of Build's rows, what is drawn, the ready-made changes. So the
+ * card does not jump when the selection changes. `--sim-row-h` is the height of one compact row of Build's.
+ * On a stage too low for the card the shell's surface scrolls and the foot goes with the rest: the result is
+ * never behind it.
+ */
+.sim-card-foot {
+  --sim-row-h: 28px;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-1);
+  box-sizing: content-box;
+  height: calc(3 * var(--control-h-sm) + 2 * var(--sim-row-h) + 4 * var(--sp-1));
+  padding-top: var(--sp-1);
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+}
+
+.sim-card-here {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The two lines of numbers: Build's rows, as the Design tab draws them. */
+.sim-card-numbers {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-1);
+  height: calc(2 * var(--sim-row-h) + var(--sp-1));
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sim-card-rowof {
+  flex: none;
+  min-width: 0;
+  /* A number that takes the cursor on a low stage comes into view with a little room under it. */
+  scroll-margin-block: var(--sp-2);
+}
+
+/*
+ * What is drawn, where a number in force is not; then the way back to it. The way back keeps its words whole:
+ * a line too long for the room ("Scenario: every 7.5 min (drawn: every 15 min), holds at most…") is cut short beside it and says all of
+ * itself in its tooltip.
+ */
+.sim-card-drawnline > .k-btn {
+  flex: none;
+}
+
+.sim-card-drawn {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-card-herename {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 10.6, rule 7: a number of Build's row is muted while it is as drawn and in ink once something holds it; the
+ * what-if's own is in the accent colour as well.
+ */
+.sim-card-rowof[data-from='whatIf'] input {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sim-card-nothing {
+  color: var(--text-muted);
+}
+
+/* ----------------------------------------------------------------- part 11 */
+
+.sim-card-model {
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+.sim-card-luck {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-card-body {
+    transition: none;
+  }
+}
+
+/* Where backgrounds and colours are dropped, the verdict keeps its bar and a pressed button its frame. */
+@media (forced-colors: active) {
+  .sim-card-verdict {
+    border-inline-start-color: CanvasText;
+  }
+}

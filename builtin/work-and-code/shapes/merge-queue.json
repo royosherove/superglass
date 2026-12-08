@@ -1,0 +1,11 @@
+{
+  "name": "Merge queue",
+  "hint": "Finished changes waiting their turn to land, each tested on top of those ahead",
+  "group": "Work and code",
+  "kind": "pipe",
+  "glyph": "git-merge",
+  "style": { "fill": "#2fc55e" },
+  "words": "train",
+  "run": { "role": "work", "by": "code", "workers": 1, "takes": 420, "varies": 0.5, "outcomes": { "passed": 0.95, "failed": 0.05 }, "catches": 0.1 },
+  "order": 1430
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 73" data-height="34" data-label="face">
+  <path d="M51 13L51 2A1 1 0 0 1 52 1L68 1A1 1 0 0 1 69 2L69 13A1 1 0 0 1 68 14L52 14A1 1 0 0 1 51 13Z" fill="#d9a55b" stroke="#7e6035" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="0"/>
+  <path d="M83 13L83 2A1 1 0 0 1 84 1L100 1A1 1 0 0 1 101 2L101 13A1 1 0 0 1 100 14L84 14A1 1 0 0 1 83 13Z" fill="#d9a55b" stroke="#7e6035" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="0"/>
+  <path d="M115 13L115 2A1 1 0 0 1 116 1L132 1A1 1 0 0 1 133 2L133 13A1 1 0 0 1 132 14L116 14A1 1 0 0 1 115 13Z" fill="#d9a55b" stroke="#7e6035" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" data-role="accent" data-raise="0"/>
+  <path d="M26 65A25 25 0 0 1 26 15L158 15A25 25 0 0 1 158 65L150.5 65A1 1 0 0 0 149.53 66.24L151 72L125 72L126.47 66.24A1 1 0 0 0 125.5 65L58.5 65A1 1 0 0 0 57.53 66.24L59 72L33 72L34.47 66.24A1 1 0 0 0 33.5 65ZM35 40A9 9 0 1 0 17 40A9 9 0 1 0 35 40ZM167 40A9 9 0 1 0 149 40A9 9 0 1 0 167 40Z" fill="#38404c" stroke="#b4bcc9" stroke-width="2" stroke-linecap="round" stroke-linejoin="miter" fill-rule="evenodd" data-role="body" data-raise="1"/>
+</svg>

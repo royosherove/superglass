@@ -1,0 +1,67 @@
+import { SHOWN } from '../../startEnd/flag/choice'
+import { Button, Field, Select, Slider } from '../kit'
+import { DEFAULT_WALLS, isDefaultWalls, WALL_SIZES, wallsOf } from './zoneWallChoice'
+import { chooseZoneWalls, resetZoneWalls, useZoneWalls } from './zoneWallChoices'
+import { ZoneWallPicture } from './ZoneWallPicture'
+
+/** The part's heading in Settings (its row is in ./parts.ts). */
+export const ZONE_WALLS_TITLE = 'Zone walls'
+
+/** The part's id in ./parts.ts: what opens Settings at this part names it by this. */
+export const ZONE_WALLS_PART = 'zoneWalls'
+
+/** What follows the part's choices, and what never does. */
+export const ZONE_WALLS_WHOSE =
+  'A picture or a film of the stage shows the walls as you see them; SVG, slides, the flat PDF, a 3D model and a picture an agent asks for always have the usual size.'
+
+/** Said under "Size". */
+export const SIZE_OF_WALLS = 'How high and how thick the walls are. The arrow keys change it, and the picture shows the walls as you choose them.'
+
+/** Said under "Size" while the walls are never shown: the slider is greyed. */
+export const WALLS_NOT_SHOWN = 'The walls are not shown, so a zone is a flat frame.'
+
+/** The part's own reset: the walls' defaults come back, and every other part of Settings stays as it is. */
+export const RESET_WALLS = 'Reset the walls'
+
+/** What the slider says beside its track: the size's name, and which one is the usual. */
+function sizeSaid(stop: number): string {
+  const { value, label } = WALL_SIZES[stop]
+  return value === DEFAULT_WALLS.size ? `${label} (usual)` : label
+}
+
+/**
+ * The part "Zone walls" of Settings (the walls' size is a person's to choose, with a preview of the choice):
+ * whether a zone's walls show and how large they are. A choice
+ * holds at once and the stage follows as the slider moves; beside the rows stands a walled zone with two shapes
+ * as the choice draws it. Under the rows the part's own reset, greyed while both choices are their defaults.
+ */
+export function ZoneWallPart() {
+  const chosen = useZoneWalls()
+  const atDefaults = isDefaultWalls(chosen)
+  const hidden = chosen.shown === 'never'
+  return (
+    <>
+      <p className="settings__flag-whose">{ZONE_WALLS_WHOSE}</p>
+      {/* A row that takes the keyboard brings the whole part into view: the picture beside it shows what the keys do. */}
+      <div className="settings__flag-rows" onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest' })}>
+        <Field label="Shown" className="settings__flag-row">
+          <Select value={chosen.shown} options={[...SHOWN]} onChange={(shown) => chooseZoneWalls('shown', shown)} />
+        </Field>
+        <Field label="Size" hint={hidden ? WALLS_NOT_SHOWN : SIZE_OF_WALLS} className="settings__flag-row">
+          <Slider
+            value={WALL_SIZES.findIndex((size) => size.value === chosen.size)}
+            max={WALL_SIZES.length - 1}
+            format={sizeSaid}
+            disabled={hidden}
+            onChange={(stop) => chooseZoneWalls('size', WALL_SIZES[stop].value)}
+          />
+        </Field>
+        <ZoneWallPicture walls={wallsOf(chosen)} />
+      </div>
+      {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}
+      <Button size="sm" className="settings__flag-reset" aria-disabled={atDefaults || undefined} onClick={() => !atDefaults && resetZoneWalls()}>
+        {RESET_WALLS}
+      </Button>
+    </>
+  )
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Telegram",
+  "hint": "People talk to agents through a Telegram bot",
+  "group": "Channels",
+  "kind": "roundedBox",
+  "style": { "fill": "#27a7e7" },
+  "size": { "width": 130, "depth": 70, "height": 34 },
+  "sim": { "role": "source" },
+  "order": 370
+}

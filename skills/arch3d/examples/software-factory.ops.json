@@ -1,0 +1,38 @@
+[
+  { "op": "addLayer", "name": "People" },
+  { "op": "addLayer", "name": "Agents", "where": "below" },
+  { "op": "addLayer", "name": "Platform", "where": "below" },
+
+  { "op": "addShape", "concept": "product-person", "label": "Product", "layer": "People" },
+  { "op": "addShape", "concept": "slack", "label": "Slack", "layer": "People" },
+  { "op": "addShape", "concept": "developer", "label": "Developer", "layer": "People" },
+  { "op": "addShape", "concept": "reviewer", "label": "Reviewer", "layer": "People" },
+
+  { "op": "addShape", "concept": "orchestrator", "label": "Planner", "layer": "Agents" },
+  { "op": "addShape", "concept": "claude-code", "label": "Coding agent", "layer": "Agents" },
+  { "op": "addShape", "concept": "pull-request", "label": "Pull request", "layer": "Agents" },
+  { "op": "addShape", "concept": "evaluator", "label": "Checks pass?", "layer": "Agents" },
+
+  { "op": "addShape", "concept": "rag-db", "label": "Knowledge base", "layer": "Platform" },
+  { "op": "addShape", "concept": "bedrock", "label": "Bedrock", "layer": "Platform" },
+  { "op": "addShape", "concept": "github", "label": "GitHub", "layer": "Platform" },
+  { "op": "addShape", "concept": "ci-pipeline", "label": "CI pipeline", "layer": "Platform" },
+  { "op": "addShape", "concept": "production", "label": "Production", "layer": "Platform" },
+
+  { "op": "connect", "from": "Product", "to": "Slack", "label": "asks" },
+  { "op": "connect", "from": "Slack", "to": "Planner", "label": "new task" },
+  { "op": "connect", "from": "Planner", "to": "Coding agent", "label": "hands out" },
+  { "op": "connect", "from": "Developer", "to": "Coding agent", "label": "pairs with", "style": { "dash": "dashed" } },
+  { "op": "connect", "from": "Planner", "to": "Knowledge base", "label": "looks up", "style": { "dash": "dashed" } },
+  { "op": "connect", "from": "Coding agent", "to": "Bedrock", "label": "model calls", "style": { "dash": "dashed" } },
+  { "op": "connect", "from": "Coding agent", "to": "Pull request", "label": "opens" },
+  { "op": "connect", "from": "Pull request", "to": "GitHub" },
+  { "op": "connect", "from": "GitHub", "to": "CI pipeline", "label": "runs" },
+  { "op": "connect", "from": "Pull request", "to": "Checks pass?" },
+  { "op": "connect", "from": "Checks pass?", "to": "Reviewer", "label": "yes: review" },
+  { "op": "connect", "from": "Checks pass?", "to": "Coding agent", "label": "no: fix", "fromSide": "s", "toSide": "s" },
+  { "op": "connect", "from": "CI pipeline", "to": "Production", "label": "deploys" },
+
+  { "op": "layout" },
+  { "op": "saveView", "name": "Overview", "look": "iso" }
+]

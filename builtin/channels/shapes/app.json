@@ -1,0 +1,11 @@
+{
+  "name": "App",
+  "hint": "A screen kept as files that people and agents can change",
+  "group": "Channels",
+  "kind": "box",
+  "glyph": "app-window",
+  "style": { "fill": "#9fc5ff" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "words": "page artifact",
+  "order": 460
+}

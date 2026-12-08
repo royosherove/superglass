@@ -1,0 +1,265 @@
+/*
+ * The sheet "Roadmap" (the owner's feature 9): a plain table, a row a phase, and under it the lists of the row
+ * in hand. Tokens only. Every word is --text-lg (15 px): a client reads this over a shoulder.
+ */
+
+.roadmap {
+  font-size: var(--text-lg);
+}
+
+.roadmap__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-2);
+}
+
+.roadmap__head p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.roadmap__scenario {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+
+/* The kit's own parts inside the sheet are read at the sheet's size too. */
+.roadmap .k-btn__label,
+.roadmap .k-select__value,
+.roadmap__keys .k-kbd__char,
+.roadmap__keys .k-kbd__key {
+  font-size: var(--text-lg);
+}
+
+.roadmap__frame {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.roadmap__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmap__table.is-stale tbody {
+  opacity: 0.55;
+}
+
+.roadmap__table th,
+.roadmap__table td {
+  padding: var(--sp-2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.roadmap__table thead th {
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.roadmap__row {
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.roadmap__row:hover {
+  background: var(--bg-hover);
+}
+
+/* The row in hand says so by a bar at its head and a tint, not by colour alone. */
+.roadmap__row.is-in-hand {
+  background: var(--bg-active);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.roadmap__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.roadmap__phase {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.roadmap__number {
+  font-weight: 600;
+}
+
+.roadmap__was {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.roadmap__none {
+  color: var(--text-muted);
+}
+
+.roadmap__under td {
+  padding-top: 0;
+  color: var(--text-muted);
+}
+
+.roadmap__under span {
+  display: block;
+}
+
+.roadmap__lists {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-1) var(--sp-4);
+  margin-top: var(--sp-2);
+}
+
+.roadmap__lists-head {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.roadmap__lists-head span {
+  margin-left: var(--sp-2);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.roadmap__list h4 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+/* What a phase brings may run long: the first list stands beside the other two AND what is said under them, so that the lists stay on the first screen. */
+.roadmap__list:first-of-type {
+  grid-row: span 2;
+}
+
+.roadmap__list--wide {
+  grid-column: 2 / -1;
+}
+
+.roadmap__list ul,
+.roadmap__list p {
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  list-style: none;
+}
+
+.roadmap__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.roadmap__keys {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  color: var(--text-muted);
+}
+
+.roadmap__keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* The number with, under it, the scenario it is from: said in words, since a room has no pointer to rest on it. */
+.roadmap-fact {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.roadmap-fact__from {
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+/* The one number beside the phases' bar: a sentence, never cut, and as tall as the number's own select: the bar
+   keeps its height while a sentence stands in the number's place. */
+.roadmap-number {
+  display: inline-flex;
+  min-height: var(--control-h-sm);
+  align-items: center;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* The button "Roadmap" says its name whole on the bar and beside the chip: what stands beside it gives way, never the name. */
+[data-roadmap='open'] {
+  flex: none;
+}
+
+/*
+ * The table before a room. Every word is 24 px at 1280 x 720 and grows with the window: it is read from the
+ * back, in a picture a projector scales down.
+ */
+.roadmap-plate {
+  box-sizing: border-box;
+  width: min(92vw, 1500px);
+  padding: 1.2em 1.6em;
+  border: 2px solid var(--line-float);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: clamp(24px, 1.9vw, 44px);
+  line-height: 1.3;
+}
+
+.roadmap-plate__title {
+  margin: 0 0 0.5em;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+
+.roadmap-plate__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.roadmap-plate__table th,
+.roadmap-plate__table td {
+  padding: 0.35em 0.8em 0.35em 0;
+  border-top: 1px solid var(--line-strong);
+  text-align: left;
+  vertical-align: top;
+}
+
+.roadmap-plate__table th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.roadmap-plate__number {
+  font-weight: 600;
+}
+
+.roadmap-plate__from {
+  margin: 0.6em 0 0;
+  color: var(--text-muted);
+  font-size: max(22px, 0.8em);
+}
+
+/* The number is what changes when the phase moves: it is the heaviest word of its row on the bar. */
+.roadmap-number .k-select__value {
+  font-weight: 600;
+}

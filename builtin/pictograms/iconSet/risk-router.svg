@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 102 102" data-height="24">
+  <path d="M30 101A3 3 0 0 1 27 98L27 95A6 6 0 0 1 33 89L45 89 45 16.71A9 9 0 0 1 51 1 9 9 0 0 1 57 16.71L57 89 69 89A6 6 0 0 1 75 95L75 98A3 3 0 0 1 72 101L30 101Z" fill="#ffbf2e" stroke="#946f1b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="0"/>
+  <path d="M87.54 39L7 39A2 2 0 0 1 5 37L5 23A2 2 0 0 1 7 21L87.54 21 100.01 28.27A2 2 0 0 1 100.01 31.73L87.54 39Z" fill="#ff5a4f" stroke="#94342e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="accent" data-raise="1"/>
+  <path d="M14.46 62L1.99 54.73A2 2 0 0 1 1.99 51.27L14.46 44 95 44A2 2 0 0 1 97 46L97 60A2 2 0 0 1 95 62L14.46 62Z" fill="#ffbf2e" stroke="#946f1b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="body" data-raise="1"/>
+  <path d="M87.54 85L7 85A2 2 0 0 1 5 83L5 69A2 2 0 0 1 7 67L87.54 67 100.01 74.27A2 2 0 0 1 100.01 77.73L87.54 85Z" fill="#2fc55e" stroke="#1b7237" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" data-role="accent" data-raise="1"/>
+</svg>

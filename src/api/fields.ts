@@ -1,0 +1,365 @@
+import { isHexColor } from '../model/colors'
+import type { Swatch } from '../model/defaults'
+import { cleanText } from '../model/line'
+import type { AutoColor, Color } from '../model/types'
+
+/**
+ * Reading the fields of one operation, strictly.
+ *
+ * Operations are written by agents, so every mistake gets a message that says which op, which field and what
+ * would have been accepted. Nothing is repaired silently: a batch either applies as written or is refused.
+ */
+
+/** Thrown when an operation cannot be applied. `index` is its position in the batch. */
+export class OpError extends Error {
+  readonly index: number
+  readonly op: string
+
+  constructor(index: number, op: string, message: string) {
+    // The name is whatever stood where an operation's name belongs: said as a message says any text, without the quotation marks.
+    super(`ops[${index}] (${showBare(op)}): ${message}`)
+    this.name = 'OpError'
+    this.index = index
+    this.op = op
+  }
+}
+
+export type Fail = (message: string) => never
+
+/** How the drawing keeps a text that an operation hands it: as the reader of a file names the three. */
+type Kept = Parameters<typeof cleanText>[1]
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * What JSON leaves as it is and a message must not hand on as it came: what a terminal or a reader of lines
+ * obeys (DEL and the controls after it, the separators of lines and of paragraphs), what turns the order of a
+ * line (the marks of direction), and what hides a text from a person: the soft hyphen, the marks of no width,
+ * the fillers, the marks of a note between lines, the tags and the selectors of a letter's variant, in which a
+ * whole text can be written that no person sees.
+ *
+ * The two joiners (U+200C, U+200D) and the two selectors of an emoji (U+FE0E, U+FE0F) are not among them:
+ * Persian, Hindi, Sinhala and an emoji of several parts are written with them. The marks are listed here, not
+ * asked of the engine's tables, so that every engine writes out the same ones.
+ */
+// oxlint-disable-next-line no-misleading-character-class -- each mark is written by its number and stands alone in the class
+export const OBEYED = /[\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0d\ufeff\uffa0\ufff0-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/gu
+
+/** The controls that JSON writes out, but for the tab and the line break; and a half of a mark that stands alone. */
+// oxlint-disable-next-line no-control-regex -- control characters are exactly what is written out
+const CONTROLS = /[\u0000-\u0008\u000b-\u001f\ud800-\udfff]/gu
+
+/**
+ * One or more of those marks on end. A run is written out in one pass: a name of ten thousand marks asks the
+ * writer once, not once a mark.
+ */
+const OBEYED_RUN = new RegExp(`${OBEYED.source}+`, 'gu')
+
+/** What each unit of a mark is written as, kept from the first time that it is asked. */
+const WRITTEN = new Map<number, string>()
+
+function unitWrittenOut(unit: number): string {
+  let written = WRITTEN.get(unit)
+  if (written === undefined) {
+    written = `\\u${unit.toString(16).padStart(4, '0')}`
+    WRITTEN.set(unit, written)
+  }
+  return written
+}
+
+/** Marks as JSON writes a control: `\u` and four digits, for each half of a mark that has two. */
+function writtenOut(marks: string): string {
+  let out = ''
+  for (let at = 0; at < marks.length; at += 1) out += unitWrittenOut(marks.charCodeAt(at))
+  return out
+}
+
+/** The most of a text that a message says back, in UTF-16 units. */
+export const LONGEST_SHOWN = 60
+
+/** The longest id that the app makes for a diagram or lets a caller choose for a new one, in UTF-16 units. */
+export const LONGEST_ID = 80
+
+/** The longest id that finds a diagram, in UTF-16 units: a file laid into a workspace's folder is found by its own name. */
+export const LONGEST_FOUND_ID = 120
+
+/** A diagram's id as the app makes one: of a plain, inert alphabet, a small letter or a digit first. */
+const PLAIN_ID = new RegExp(`^[a-z0-9][a-z0-9_-]{0,${LONGEST_ID - 1}}$`)
+
+/** True for an id that the app would make for a diagram, or take from a caller for a new one. */
+export function isPlainId(id: string): boolean {
+  return PLAIN_ID.test(id)
+}
+
+/**
+ * A text named for a message whole, on one line and in letters alone. It is not cut: for a text that whoever
+ * takes it has held to a length before.
+ */
+export function showWhole(text: string): string {
+  return JSON.stringify(text).replace(OBEYED_RUN, writtenOut)
+}
+
+/**
+ * A value named for a message: short, on one line and in letters alone, whatever was sent. The bound is of the
+ * text: written out, sixty units of it may take six times as many.
+ */
+export function show(value: unknown): string {
+  if (typeof value === 'string') return showWhole(value.length > LONGEST_SHOWN ? `${value.slice(0, LONGEST_SHOWN)}…` : value)
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (value === null) return 'null'
+  if (value === undefined) return 'nothing'
+  return Array.isArray(value) ? 'a list' : `an ${typeof value}`
+}
+
+/**
+ * A text named for a message where the sentence sets no marks around it: as `show` names it, short, on one
+ * line and in letters alone, without the quotation marks. A quotation mark of its own stays written out.
+ */
+export function showBare(text: string): string {
+  return show(text).slice(1, -1)
+}
+
+export { insideCurlyMarks } from '../model/line'
+
+/** What stands where a diagram's id belongs, named for a message: whole where it is as long as an id may be, as any value otherwise. */
+export function showId(value: unknown): string {
+  return typeof value === 'string' && value.length <= LONGEST_ID ? showWhole(value) : show(value)
+}
+
+/**
+ * A diagram's id said where whoever reads it will copy it: bare where it is of the plain alphabet, and else
+ * whole as JSON writes it, in letters alone, so that what is read back is the id and finds its diagram. A text
+ * longer than any id that finds one is said as any value is.
+ */
+export function idToCopy(id: string): string {
+  if (isPlainId(id)) return id
+  return id.length <= LONGEST_FOUND_ID ? showWhole(id) : show(id)
+}
+
+/**
+ * A text of several lines named for a message: its line breaks and tabs stay, and every other mark that `show`
+ * writes out is written out. It is not cut: how long it may be is for whoever takes it to say.
+ */
+export function showLines(text: string): string {
+  return text.replace(CONTROLS, writtenOut).replace(OBEYED_RUN, writtenOut)
+}
+
+/** The most values that a message names one by one. */
+const MOST_SHOWN = 5
+
+/** Several values named for a message: each as `show` says it, or as `each` does, five at the most, then how many more there are. */
+export function showSome<Value>(values: readonly Value[], each: (value: Value) => string = show): string {
+  const said = values.slice(0, MOST_SHOWN).map(each).join(', ')
+  return values.length > MOST_SHOWN ? `${said} and ${values.length - MOST_SHOWN} more` : said
+}
+
+/** Edit distance, for "did you mean". Small inputs only (names, labels, ids). */
+export function distance(a: string, b: string): number {
+  const s = a.toLowerCase()
+  const t = b.toLowerCase()
+  let previous = Array.from({ length: t.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= s.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= t.length; j++) {
+      row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (s[i - 1] === t[j - 1] ? 0 : 1))
+    }
+    previous = row
+  }
+  return previous[t.length]
+}
+
+/**
+ * The candidates closest to what was written, nearest first; empty when nothing is close. Close is a third of
+ * the text's length in edits, two at the least. Two texts are at least as far apart as their lengths differ, so
+ * a candidate that much longer or shorter is not close and is not measured: a text of any length costs no
+ * measure where no candidate is that long.
+ */
+export function closest(written: string, candidates: readonly string[], limit = 3): string[] {
+  const allowed = Math.max(2, Math.floor(written.length / 3))
+  // The lengths as `distance` measures them: in lower case.
+  const size = written.toLowerCase().length
+  return candidates
+    .filter((candidate) => Math.abs(candidate.toLowerCase().length - size) <= allowed)
+    .map((candidate) => ({ candidate, d: distance(written, candidate) }))
+    .filter((entry) => entry.d <= allowed)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, limit)
+    .map((entry) => entry.candidate)
+}
+
+export function didYouMean(written: string, candidates: readonly string[]): string {
+  const near = closest(written, candidates)
+  return near.length > 0 ? ` Did you mean ${near.map((n) => show(n)).join(' or ')}?` : ''
+}
+
+/** Ids become object keys and file contents: a letter first, then a plain, inert alphabet. */
+const USABLE_ID = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/
+
+export function isUsableId(id: string): boolean {
+  return USABLE_ID.test(id) && !(id in Object.prototype)
+}
+
+export interface ColorChoice {
+  /** Accept `'auto'`. */
+  auto?: boolean
+  /** Named colours accepted next to hex values (`"blue"`). */
+  names: readonly Swatch[]
+}
+
+/**
+ * What to say of a field that an object does not take, although it is asked for by that name: the road that
+ * does what was meant. A refusal says it before its list of fields, which alone leaves whoever wrote the field
+ * to guess another from the list.
+ */
+export type Roads = Readonly<Record<string, string>>
+
+/**
+ * The fields of one object in an operation. Every field that is read is remembered, so `finish()` can refuse
+ * the ones nobody asked for: a misspelt field must not be dropped silently.
+ */
+export class Fields {
+  private readonly raw: Record<string, unknown>
+  private readonly fail: Fail
+  /** Path of this object inside the op, for messages: `style.` */
+  private readonly prefix: string
+  /** Said of a field that is refused here, for this object and every object inside it. */
+  private readonly roads: Roads
+  private readonly known: string[] = []
+
+  constructor(raw: Record<string, unknown>, fail: Fail, prefix = '', roads: Roads = {}) {
+    this.raw = raw
+    this.fail = fail
+    this.prefix = prefix
+    this.roads = roads
+  }
+
+  private name(key: string): string {
+    return show(`${this.prefix}${key}`)
+  }
+
+  /** A field of this object as messages name it, with its path inside the op: `factory.takes`. */
+  path(key: string): string {
+    return `${this.prefix}${key}`
+  }
+
+  /** The object as it was written, for reading it again (once per diagram, by an op that works on several). */
+  source(): Record<string, unknown> {
+    return this.raw
+  }
+
+  /** The raw value (undefined when absent or null), marking the field as known. */
+  peek(key: string): unknown {
+    if (!this.known.includes(key)) this.known.push(key)
+    const value = Object.hasOwn(this.raw, key) ? this.raw[key] : undefined
+    return value === null ? undefined : value
+  }
+
+  /** True when the field was written, even as null. */
+  wrote(key: string): boolean {
+    if (!this.known.includes(key)) this.known.push(key)
+    return Object.hasOwn(this.raw, key) && this.raw[key] !== undefined
+  }
+
+  /** True when the field was written as an explicit null. */
+  isNull(key: string): boolean {
+    return this.wrote(key) && this.raw[key] === null
+  }
+
+  /**
+   * Text. A number or a boolean is read as its digits or its word (a label 3), but for a field that takes text
+   * alone (`asWritten`). `kept`: the text goes into the drawing, as a label (its line breaks stay) or as a name
+   * or a line, and is cleaned here as the reader of a file cleans it: the drawing holds at once what its file will.
+   */
+  text(key: string, options: { max?: number; empty?: boolean; asWritten?: boolean; kept?: Kept } = {}): string | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (!options.asWritten && (typeof value === 'number' || typeof value === 'boolean')) return String(value)
+    if (typeof value !== 'string') return this.fail(`${this.name(key)} must be text, not ${show(value)}.`)
+    const max = options.max ?? 10_000
+    if (value.length > max) return this.fail(`${this.name(key)} is too long (${value.length} characters; the limit is ${max}).`)
+    const text = options.kept === undefined ? value : cleanText(value, options.kept)
+    if (options.empty === false && text.trim() === '') return this.fail(`${this.name(key)} must not be empty.`)
+    return text
+  }
+
+  requiredText(key: string, what: string, options: { max?: number; kept?: Kept } = {}): string {
+    const value = this.text(key, { ...options, empty: false })
+    if (value === undefined) return this.fail(`${this.name(key)} is required: ${what}.`)
+    return value
+  }
+
+  number(key: string, min: number, max: number): number | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return this.fail(`${this.name(key)} must be a number, not ${show(value)}.`)
+    }
+    if (value < min || value > max) return this.fail(`${this.name(key)} must be between ${min} and ${max}, not ${value}.`)
+    return value
+  }
+
+  integer(key: string, min: number, max: number): number | undefined {
+    const value = this.number(key, min, max)
+    if (value !== undefined && !Number.isInteger(value)) return this.fail(`${this.name(key)} must be a whole number, not ${value}.`)
+    return value
+  }
+
+  boolean(key: string): boolean | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (typeof value !== 'boolean') return this.fail(`${this.name(key)} must be true or false, not ${show(value)}.`)
+    return value
+  }
+
+  oneOf<T extends string>(key: string, allowed: readonly T[]): T | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (typeof value === 'string' && (allowed as readonly string[]).includes(value)) return value as T
+    const hint = typeof value === 'string' ? didYouMean(value, allowed) : ''
+    return this.fail(`${this.name(key)} must be one of ${allowed.map((a) => `"${a}"`).join(', ')}, not ${show(value)}.${hint}`)
+  }
+
+  /** A `#rgb` / `#rrggbb` colour or one of the named swatches, as hex. */
+  color(key: string, choice: ColorChoice & { auto: true }): AutoColor | undefined
+  color(key: string, choice: ColorChoice): Color | undefined
+  color(key: string, choice: ColorChoice): AutoColor | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (typeof value === 'string') {
+      const written = value.trim().toLowerCase()
+      if (choice.auto && written === 'auto') return 'auto'
+      const named = choice.names.find((s) => s.id === written)
+      if (named) return named.color
+      if (isHexColor(written)) return written
+    }
+    const names = choice.names.map((s) => `"${s.id}"`).join(', ')
+    return this.fail(
+      `${this.name(key)} must be a colour like "#3d6dff"${choice.auto ? ', "auto"' : ''} or one of ${names}; got ${show(value)}.`,
+    )
+  }
+
+  /** A nested object, or undefined when the field is absent. */
+  object(key: string): Fields | undefined {
+    const value = this.peek(key)
+    if (value === undefined) return undefined
+    if (!isRecord(value)) return this.fail(`${this.name(key)} must be an object, not ${show(value)}.`)
+    return new Fields(value, this.fail, `${this.prefix}${key}.`, this.roads)
+  }
+
+  /** Refuses fields that were written but never read. Call when everything has been read. */
+  finish(): void {
+    const unknown = Object.keys(this.raw).filter((key) => !this.known.includes(key))
+    if (unknown.length === 0) return
+    const allowed = this.known.filter((key) => this.prefix !== '' || (key !== 'op' && key !== 'diagram'))
+    const first = unknown[0]
+    // A word that has a road means a known thing: a guess by its spelling ("info": did you mean "in"?) would lead away from it.
+    // A key longer than a message says back is no misspelling of a field: it is measured against none.
+    const road = Object.hasOwn(this.roads, first) ? ` ${this.roads[first]}` : first.length > LONGEST_SHOWN ? '' : didYouMean(first, allowed)
+    this.fail(
+      `unknown field ${this.name(first)}.${road} ` +
+        `Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`,
+    )
+  }
+}

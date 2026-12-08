@@ -1,0 +1,10 @@
+{
+  "name": "Long-term memory",
+  "hint": "What the factory remembers across sessions",
+  "group": "Context",
+  "kind": "cylinder",
+  "style": { "fill": "#3d6dff" },
+  "size": { "width": 120, "depth": 120, "height": 96 },
+  "words": "persistent knowledge history",
+  "order": 1100
+}

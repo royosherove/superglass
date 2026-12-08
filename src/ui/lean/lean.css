@@ -1,0 +1,1493 @@
+/*
+ * The simple UI's (UI-v2's) two lines of words and its foot line. This sheet rides with their folder and stays
+ * in the page after the switch back to the classic UI: every selector begins with a class of the folder's own,
+ * and none names a class of the classic UI, a cell of the window or the root (./lean.css.test.ts). It lays the
+ * lines out inside the cells that the shell gives them, and writes no grid and no height of a cell.
+ */
+
+/* ------------------------------------------------------------ the top line */
+
+/*
+ * Four parts in one row: "Menu"; the name's zone, which takes the room the others leave; the row of places;
+ * "Present" and "Agent". Only the name gives way, so the places stand at one spot whatever the zone holds.
+ */
+.lean-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--sp-3);
+}
+
+.lean-top__menu {
+  display: flex;
+  flex: none;
+}
+
+/* The zone takes the room the others leave. Its least holds the name at its least: the places do not roll for it. */
+.lean-top__name {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 10em;
+}
+
+.lean-name {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The name is the heavier of the line's two quiet words; a long one is cut with an ellipsis, and the mark that says "this opens a list" always stays. */
+.lean-name .lean-name__button {
+  position: relative;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-right: 24px;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: var(--control-h);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lean-name .lean-name__button::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 5px;
+  height: 5px;
+  margin-top: -4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(45deg);
+}
+
+/*
+ * A drawing behind the name has changes that are not saved: the dot the strip of open drawings would draw on
+ * its tab, in that dot's tokens (the strip's own rule hangs on its cards and cannot be worn here). In the
+ * warning colour where the page alone keeps them.
+ */
+.lean-name[data-mark]::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-1);
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.lean-name[data-mark='pageOnly']::before {
+  background: var(--danger);
+}
+
+/* In the name's tip, after what its list holds: the drawing behind it that has changes, on a line of its own. */
+.lean-name__behind {
+  display: block;
+}
+
+.lean-top__name .lean-name__field {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/*
+ * The places: one group, with a rule before its first and a gap on each side wider than the gap between two
+ * controls. Where even the name's least leaves the row no room it rolls sideways inside this holder.
+ */
+.lean-top__places {
+  display: flex;
+  flex: 0 1 auto;
+  align-self: stretch;
+  align-items: stretch;
+  min-width: 0;
+  margin-inline: var(--sp-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lean-top__places::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: var(--control-h);
+  margin-right: var(--sp-3);
+  background: var(--line);
+}
+
+.lean-top__places .lean-places {
+  flex: none;
+  align-self: stretch;
+  height: auto;
+  border-bottom: 0;
+}
+
+/*
+ * In AI factory its places stand after "Basic": a hairline between the two rows, as before the first. The two
+ * rows give up the padding of their inner ends for it (each tab keeps its own), so that "Basic" costs the line
+ * its word and the hairline: at 1024 px at 130 per cent text the eight words still stand without a roll.
+ */
+.lean-top__places .lean-places:not(:last-child) {
+  padding-right: 0;
+}
+
+.lean-top__places .lean-places + .lean-places {
+  padding-left: 0;
+}
+
+.lean-top__places .lean-places + .lean-places::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: var(--control-h);
+  /* The row's own gap of 2 px follows it: 4 px on each side. */
+  margin-inline: var(--sp-1) 2px;
+  background: var(--line);
+}
+
+.lean-top__ends {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+/* ---------------------------------------------------------- the place line */
+
+/*
+ * The line is the room and its one inner row the thing of the house's measured fit (./lineFit.ts): the row is
+ * laid in the first of the line's forms in which everything left stands whole, and this sheet draws each form
+ * by the room's `data-form`. THE ORDER OF GIVING WAY: the line of what work waited for; the counts; the
+ * scenario's name, to its least; a chip's second sentence; what follows the first eighty letters of what was
+ * last said; THE PLACE'S SENTENCE, from its end, down to the place's name and "…"; and only then the saying,
+ * below its eighty: the news outranks the sentence that never changes. In every form
+ * but the last the row is as wide as its parts, each as that form counts it, and no part gives way further;
+ * in the last the row has the room's width and its parts give way by the weights of `flex-shrink`, each a
+ * million times the next, so that a part loses nothing while one before it can still give: the run's words
+ * (by the strip's own rules; the run's row is then cut at its own edge), the saying down to its least, the
+ * open diagram's name, the place's name, of which nothing is drawn once it does not stand whole, and last the
+ * chips' first sentences: what lives (a stop, shapes not shown) outranks the caption, and ends in "…" only
+ * where the chips and what never gives are wider than the room by themselves (three chips at a larger text),
+ * so that "Said earlier" and a press are not pushed out of the window. NO PART LIES ON ANOTHER: each part
+ * that gives way is cut inside its own box, and each that does not keeps a least of its own. "MORE", WHICH
+ * ENDS THE LINE, NEVER GIVES WAY.
+ */
+.lean-place {
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.lean-place__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: max-content;
+  height: 100%;
+  padding: 0 var(--sp-3);
+}
+
+.lean-place[data-form='least'] > .lean-place__row {
+  min-width: 0;
+}
+
+.lean-place__says {
+  flex: 0 1000000 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The counts that follow Build's sentence, and Basic's: quiet words, the first of the line's own to leave. */
+.lean-place__counts {
+  flex: none;
+  margin-left: calc(-1 * var(--sp-1));
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* The chip gives way after the row beside it, down to the first letters of the open diagram's name and "Out", which is never cut. */
+.lean-place__inside {
+  display: flex;
+  flex: 0 1e12 auto;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 6.5em;
+}
+
+.lean-place__where {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Out" is never cut. */
+.lean-place__inside > button {
+  flex: none;
+}
+
+/*
+ * A chip: a standing condition and the one press that ends it, two halves side by side in a holder of the
+ * line's own. Its press is never cut. Its first sentence gives way after everything else of the line, the
+ * place's sentence too, and then ends in "…" (whole at a rest); a second sentence leaves before what was last
+ * said loses a letter.
+ */
+.lean-chip {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  padding-left: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  font-size: var(--text-md);
+}
+
+.lean-chip__says {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 0.35em;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.lean-chip__words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lean-chip__more {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.lean-chip > button {
+  flex: none;
+}
+
+/*
+ * The classic strip's row of the picker and the run's chip, with its own rules: here it takes the room that is
+ * left, and gives it up first, down to the picker at its least. That least is said in the text's measure,
+ * 8.62 em (the picker's own is 112 px at every size: src/ui/factory/factory.css): so that the word "Scenario",
+ * three letters of the name, its "…" and the arrow stand at each of the four sizes of the text, and the name's
+ * box ends before the arrow (in px the name's "…" lay on the arrow at 150 per cent). The row keeps that least
+ * itself, and the strip's own gap after the picker with it: the strip's rule lets the row shrink to nothing, and
+ * its parts would then stand over what stands beside it.
+ */
+.lean-place .lean-place__run {
+  flex: 1 1000000 auto;
+  min-width: calc(8.62em + var(--sp-3));
+  height: auto;
+  padding: 0;
+}
+
+/*
+ * THE APP'S VOICE, at the line's right: after a rule of the line's own, which parts the classic parts from it,
+ * what was last said, and "Said earlier". It stands at the line's end, also where nothing stands between it
+ * and the sentence (Basic).
+ */
+.lean-place__voice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin-left: auto;
+}
+
+.lean-place__voice::before {
+  content: '';
+  flex: none;
+  width: 1px;
+  height: var(--control-h);
+  background: var(--line);
+}
+
+/*
+ * What was last said: one sentence, before it the picture of a deed done or of an error, at most one button.
+ * While it is new it wears a plate, the raised ground and the text's full ink, with an edge in the quiet ink:
+ * the raised ground alone is 1.16 to 1 against the line in the dark theme and 1.06 in the light, the edge 7.34
+ * and 5.81. Then the line's quiet ink. An error's plate is in the warning's tone. No movement.
+ */
+.lean-said {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--control-h-sm);
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.lean-said[data-new] {
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--text-muted);
+  color: var(--text);
+}
+
+.lean-said[data-new][data-tone='error'] {
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+
+.lean-said > svg {
+  flex: none;
+}
+
+.lean-said[data-tone='success'] > svg {
+  color: var(--ok);
+}
+
+.lean-said[data-tone='error'] > svg {
+  color: var(--danger);
+}
+
+.lean-said__words {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* "Undo" is never cut, and it stands off the sentence's end. */
+.lean-said > button {
+  flex: none;
+  margin-left: var(--sp-1);
+}
+
+/* "Said earlier" is never cut. It wears the number of what was not read, in the warning's tone where an error is among it. */
+.lean-said-earlier {
+  flex: none;
+}
+
+.lean-said-earlier[data-unread='error'] {
+  color: var(--danger);
+}
+
+.lean-said-earlier__number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* With nothing left to read and its list closed the button is not in the line: the list is a row of "More", and hangs under where the button stands. */
+.lean-said-earlier--away {
+  display: none;
+}
+
+/*
+ * THE LINE'S END (./More.tsx): "More", which never gives way. It stands at the line's right, after the app's
+ * voice where that stands.
+ */
+.lean-place__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
+.lean-place__voice ~ .lean-place__end {
+  margin-left: 0;
+}
+
+.lean-more {
+  display: flex;
+  flex: none;
+}
+
+/*
+ * "More" IS DRAWN AS THE BUTTON IT IS: bare, it read as the last word of the status beside it ("Ready to try
+ * More"), and it is the one road to everything that left the window. It wears the frame of the kit's buttons,
+ * which is what "Classic UI" of the foot line wears, by the kit's own tokens; its sides are one px less each, so
+ * that the frame costs the line no width.
+ */
+.lean-more > button,
+.lean-pressed .lean-pressed__more {
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-raised);
+  font-weight: 500;
+}
+
+/* "More" of what is pressed stands among the kit's framed buttons on the tool line, and has their sides. */
+.lean-pressed .lean-pressed__more {
+  padding: 0 10px;
+}
+
+/* And after its word the "v" of a button that opens a list, or a panel: two strokes in the text's own measure, which grow with it. */
+.lean-more > button::after,
+.lean-pressed__more::after,
+.lean-pressed__opens::after {
+  flex: none;
+  width: 0.36em;
+  height: 0.36em;
+  margin: -0.22em 0.12em 0 0.42em;
+  border: solid currentColor;
+  border-width: 0 0.12em 0.12em 0;
+  content: '';
+  opacity: 0.8;
+  transform: rotate(45deg);
+}
+
+/*
+ * THE LINE'S FORMS, the roomiest first (./lineFit.ts): each later one gives up what the ones before it gave
+ * up, and one thing more. A part of the classic UI is reached from this line by its attribute, never by a
+ * class of its own.
+ */
+
+/* `no-waits`: the run chip's line of what work waited for leaves, the classic UI's own first to give. */
+.lean-place[data-form='no-waits'] [data-testid='run-chip-waits'],
+.lean-place[data-form='no-counts'] [data-testid='run-chip-waits'],
+.lean-place[data-form='short-scenario'] [data-testid='run-chip-waits'],
+.lean-place[data-form='no-more'] [data-testid='run-chip-waits'],
+.lean-place[data-form='held'] [data-testid='run-chip-waits'],
+.lean-place[data-form='short-place'] [data-testid='run-chip-waits'],
+.lean-place[data-form='least'] [data-testid='run-chip-waits'] {
+  display: none;
+}
+
+/* `no-counts`: the counts leave Build's and Basic's sentence, which stays whole. */
+.lean-place[data-form='no-counts'] .lean-place__counts,
+.lean-place[data-form='short-scenario'] .lean-place__counts,
+.lean-place[data-form='no-more'] .lean-place__counts,
+.lean-place[data-form='held'] .lean-place__counts,
+.lean-place[data-form='short-place'] .lean-place__counts,
+.lean-place[data-form='least'] .lean-place__counts {
+  display: none;
+}
+
+/*
+ * `short-scenario`: the scenario's name counts for its least when the row is measured, and takes what the row
+ * then has spare, up to its whole name, before anything else of the classic row does: where a saying stands
+ * whole beside it the name is not cut further than the line's room asks. So in every
+ * later form: in the last, the run's row takes what the line has spare, and the name with it.
+ */
+.lean-place[data-form='short-scenario'] [data-testid='scenario-picker'],
+.lean-place[data-form='no-more'] [data-testid='scenario-picker'],
+.lean-place[data-form='held'] [data-testid='scenario-picker'],
+.lean-place[data-form='short-place'] [data-testid='scenario-picker'],
+.lean-place[data-form='least'] [data-testid='scenario-picker'] {
+  flex: 1000000 100000 8.62em;
+  width: 8.62em;
+  max-width: max-content;
+}
+
+/*
+ * `no-more`: a chip's second sentence leaves (how a stop's values are found): it does not change while its
+ * sign stands, and gives way before what was last said loses a letter. The scenario's name takes what that
+ * leaves spare.
+ */
+.lean-place[data-form='no-more'] .lean-chip__more,
+.lean-place[data-form='held'] .lean-chip__more,
+.lean-place[data-form='short-place'] .lean-chip__more,
+.lean-place[data-form='least'] .lean-chip__more {
+  display: none;
+}
+
+/*
+ * FROM `held` ON WHAT WAS LAST SAID NO LONGER STANDS WHOLE, AND ITS CLAIM IS ITS FIRST EIGHTY LETTERS (the lead,
+ * 4 December: the news before the sentence that never changes). The plate is a grid there: its picture, its
+ * words, "Undo"; and in the words' cell stands, unseen and of no height, the saying's claim: its first eighty
+ * letters with their "…", or the saying whole where it is shorter (`data-claim`, ./LastSaid.tsx). The words
+ * count for nothing when the row is measured, so the cell is as wide as the claim, to the letter, at every size
+ * of the text. A SAYING LONGER THAN ITS CELL GOES ONTO A SECOND LINE of that cell, so that it is read whole with
+ * no press and nothing else of the line moves; its lines are set close, so that both stand inside the line's
+ * own height, and the plate grows with them. Only where two lines do not hold it do the words end in "…".
+ */
+.lean-place[data-form='held'] .lean-said,
+.lean-place[data-form='short-place'] .lean-said,
+.lean-place[data-form='least'] .lean-said {
+  display: grid;
+  grid-template-columns: auto minmax(min-content, 1fr);
+  height: auto;
+  min-height: var(--control-h-sm);
+}
+
+.lean-place[data-form='held'] .lean-said::after,
+.lean-place[data-form='short-place'] .lean-said::after,
+.lean-place[data-form='least'] .lean-said::after {
+  content: attr(data-claim);
+  grid-area: 1 / 2;
+  height: 0;
+  line-height: 0;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.lean-place[data-form='held'] .lean-said > svg,
+.lean-place[data-form='short-place'] .lean-said > svg,
+.lean-place[data-form='least'] .lean-said > svg {
+  grid-area: 1 / 1;
+}
+
+/* A plain saying has no picture. Its empty cell still costs the grid's gap: the plate's edge gives it back, so that the words begin where a picture would. */
+.lean-place[data-form='held'] .lean-said:not(:has(> svg)),
+.lean-place[data-form='short-place'] .lean-said:not(:has(> svg)),
+.lean-place[data-form='least'] .lean-said:not(:has(> svg)) {
+  padding-left: calc(var(--sp-2) - var(--sp-1));
+}
+
+.lean-place[data-form='held'] .lean-said__words,
+.lean-place[data-form='short-place'] .lean-said__words,
+.lean-place[data-form='least'] .lean-said__words {
+  display: -webkit-box;
+  contain: inline-size;
+  grid-area: 1 / 2;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.lean-place[data-form='held'] .lean-said > button,
+.lean-place[data-form='short-place'] .lean-said > button,
+.lean-place[data-form='least'] .lean-said > button {
+  grid-area: 1 / 3;
+}
+
+/*
+ * `held`: the saying gives up what follows its claim. Everything else stands whole, the place's sentence too,
+ * and the saying has all the room the line then leaves.
+ */
+.lean-place[data-form='held'] .lean-place__run,
+.lean-place[data-form='short-place'] .lean-place__run {
+  flex-grow: 0;
+}
+
+.lean-place[data-form='held'] .lean-place__voice,
+.lean-place[data-form='held'] .lean-said {
+  flex: 1 1 auto;
+}
+
+/*
+ * `short-place`: THE PLACE'S SENTENCE GIVES WAY BEFORE THE NEWS. The saying stands at its claim, and the
+ * sentence, which never changes, gives way from its end: it counts for the place's name and "…" when the row
+ * is measured, and takes what the row then has spare. From here on the sentence is laid as its two parts, the
+ * name, which is not cut, and what the place is for, which ends in "…" (whole at a rest).
+ */
+.lean-place[data-form='short-place'] .lean-place__says,
+.lean-place[data-form='least'] .lean-place__says {
+  display: flex;
+}
+
+.lean-place[data-form='short-place'] .lean-place__says {
+  flex: 1 1 auto;
+}
+
+.lean-place[data-form='short-place'] .lean-place__name,
+.lean-place[data-form='least'] .lean-place__name {
+  flex: none;
+}
+
+.lean-place[data-form='short-place'] .lean-place__what,
+.lean-place[data-form='least'] .lean-place__what {
+  flex: 1 1 1.2em;
+  width: 1.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * `least`: the row has the room's width, and its parts give way by their weights, the first to give first:
+ * the run's row, which is cut at its own edge so that "N worth fixing" cannot lie on what stands after it;
+ * the voice, from the saying's claim down to its least (its picture, 12 em, "Undo", "Said earlier"); the open
+ * diagram's name; the place's name; and after it, where there is still no room, the chips' first sentences.
+ * Where the row has room to spare, the run's row takes it.
+ */
+.lean-place[data-form='least'] .lean-place__run {
+  flex-shrink: 1e24;
+  overflow-x: clip;
+}
+
+/*
+ * The classic chip in a row that is short of room: its last words ("N worth fixing") cannot shrink by the
+ * strip's own rules and would be cut in the middle of a letter, so they leave in this form; and the chip
+ * stands with six letters' room or more beside the picker, or not at all, so that no single letter of its
+ * headline is left standing (the width is all or nothing: a difference times a large number, held between
+ * nothing and all).
+ */
+.lean-place[data-form='least'] [data-testid='run-chip-after'] {
+  display: none;
+}
+
+.lean-place[data-form='least'] [data-testid='run-chip'] {
+  max-width: clamp(0px, calc((100% - 8.62em - var(--sp-3) - 6em) * 9999), 9999px);
+  overflow: hidden;
+}
+
+/*
+ * The voice begins at the saying's claim, so that the run's row has given all it can before the saying loses a
+ * letter of its eighty; its least is its own content with the saying at 12 em.
+ */
+.lean-place[data-form='least'] .lean-place__voice {
+  flex: 0 1e18 auto;
+  min-width: auto;
+}
+
+.lean-place[data-form='least'] .lean-said {
+  flex: 0 1 auto;
+  grid-template-columns: auto minmax(12em, 1fr);
+  min-width: auto;
+}
+
+/*
+ * The place's sentence there: the name and the "…" of what follows it; and where the line has no room for
+ * them, nothing of them is drawn: a part that does not fit whole leaves the one line the sentence has (the
+ * part before them, which is empty and as tall as the line, keeps it), first the "…", then the name.
+ */
+.lean-place[data-form='least'] .lean-place__says {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: 1lh;
+}
+
+.lean-place[data-form='least'] .lean-place__says::before {
+  content: '';
+  height: 1lh;
+}
+
+.lean-place[data-form='least'] .lean-place__what {
+  flex: none;
+}
+
+/* A chip whose first sentence has given way holds its press inside its own box. */
+.lean-place[data-form='least'] .lean-chip {
+  overflow-x: clip;
+}
+
+/* ------------------------------------------------------- "Said earlier" */
+
+/* The list under the button: no taller than half the window, and it rolls inside. Each row is whole, on as many lines as it needs. */
+.lean-said-list {
+  box-sizing: border-box;
+  width: min(40em, 92vw);
+  max-height: 50vh;
+  padding: var(--sp-2) var(--sp-3);
+  overflow-y: auto;
+}
+
+.lean-said-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What was not read stands apart from the rest, a rule between the two. */
+.lean-said-list__rows > ul + ul {
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+
+.lean-said-list__head {
+  margin: 0 0 var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.lean-said-list__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-1) 0;
+  font-size: var(--text-md);
+}
+
+/* The picture's cell, as wide as the picture is drawn (../Toasts.tsx): a plain row keeps it empty, so that the words of every row begin on one line. */
+.lean-said-list__tone {
+  display: flex;
+  flex: none;
+  width: 16px;
+}
+
+.lean-said-list__tone > svg {
+  margin-top: 2px;
+}
+
+.lean-said-list__row[data-tone='success'] .lean-said-list__tone > svg {
+  color: var(--ok);
+}
+
+.lean-said-list__row[data-tone='error'] .lean-said-list__tone > svg {
+  color: var(--danger);
+}
+
+.lean-said-list__when {
+  flex: none;
+  min-width: 5em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lean-said-list__words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lean-said-list__row > button {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ the foot line */
+
+/*
+ * In the status bar's cell, at the cell's own height. Its root, its sentence and its rows of facts wear the
+ * classic bar's own classes beside these (./FootLine.tsx), so the bar's look in both themes is the classic
+ * UI's; what is written here is the line's measured fit and what is the line's alone. The root is the room
+ * and its one inner row the thing: in every form but the last the row is as wide as its parts whole (from the
+ * form in which the sentence may be cut on, with the sentence's first clause alone: the sentence ends in "…"
+ * in the room the rest leaves); in the last the sentence counts for nothing and the facts of a state are cut
+ * at their own edge: what never gives way is not pushed out of the window while anything else can give.
+ */
+.lean-foot[data-testid] {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0;
+  overflow-x: clip;
+}
+
+.lean-foot__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: max-content;
+  height: 100%;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+}
+
+/* The two groups of the facts: what may give way, and after it what never does, which cannot shrink and holds the row's end. */
+.lean-foot__gives,
+.lean-foot__stays {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.lean-foot__gives:empty {
+  display: none;
+}
+
+/*
+ * The layer in hand, on the button that opens the list of layers (./LayerList.tsx): a dot of its colour, the
+ * word, its name in the room the classic bar gives a name (less in the distraction-free build), and the mark
+ * of a list that opens upward.
+ */
+.lean-foot__layer-parts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lean-foot__layer-mark {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--text-muted);
+}
+
+.lean-foot__layer-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lean-foot[data-mode] .lean-foot__layer-name {
+  max-width: 120px;
+}
+
+/* The dimmed layers change what the pointer can reach, and where the work is kept is the one fact a person looks for when afraid: the text's own ink. */
+.lean-foot__dimmed,
+.lean-foot__kept {
+  color: var(--text);
+}
+
+.lean-foot__kept {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+/*
+ * Every button of the line wears one look, the kit's small framed button, in the text's own colour. A button
+ * stands flush with the bottom of the window, which would cut an outer focus ring: the ring goes inside.
+ */
+.lean-foot__button {
+  flex: none;
+  color: var(--text);
+}
+
+.lean-foot__button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The zoom beside "Fit": quiet figures of one width, in a room that holds "100%", so that the row does not move while the wheel turns. */
+.lean-foot__zoom {
+  display: inline-block;
+  min-width: 4ch;
+  margin-left: 0.4em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lean-foot__mode {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+/*
+ * THE FOOT LINE'S FORMS, the roomiest first (./lineFit.ts): each later one gives up what the ones before it
+ * gave up, and one thing more. Never the layer's button, "Classic UI", the pair, "Fit", "3D" or the kept words.
+ */
+
+/* `no-dimmed`: the dimmed layers' words leave. */
+.lean-foot[data-form='no-dimmed'] .lean-foot__dimmed,
+.lean-foot[data-form='short-layer'] .lean-foot__dimmed,
+.lean-foot[data-form='short-find'] .lean-foot__dimmed,
+.lean-foot[data-form='no-mode-name'] .lean-foot__dimmed,
+.lean-foot[data-form='short-says'] .lean-foot__dimmed,
+.lean-foot[data-form='layer-alone'] .lean-foot__dimmed,
+.lean-foot[data-form='no-zoom'] .lean-foot__dimmed,
+.lean-foot[data-form='least'] .lean-foot__dimmed {
+  display: none;
+}
+
+/* `short-layer`: the name on the layer's button goes to its least: its first letters, and "…" for the rest (./layerRows.ts says which letters; what the house says after a name stays). */
+.lean-foot[data-form='short-layer'] .lean-foot__layer-rest,
+.lean-foot[data-form='short-find'] .lean-foot__layer-rest,
+.lean-foot[data-form='no-mode-name'] .lean-foot__layer-rest,
+.lean-foot[data-form='short-says'] .lean-foot__layer-rest,
+.lean-foot[data-form='layer-alone'] .lean-foot__layer-rest,
+.lean-foot[data-form='no-zoom'] .lean-foot__layer-rest,
+.lean-foot[data-form='least'] .lean-foot__layer-rest {
+  display: none;
+}
+
+.lean-foot[data-form='short-layer'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='short-find'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='no-mode-name'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='short-says'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='layer-alone'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='no-zoom'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='least'] .lean-foot__layer-head[data-cut]::after {
+  content: '…';
+}
+
+/* `short-find`: the key printed on "Find" leaves and its word stays: a rest of the pointer says the key. */
+.lean-foot[data-form='short-find'] .lean-foot__find kbd,
+.lean-foot[data-form='no-mode-name'] .lean-foot__find kbd,
+.lean-foot[data-form='short-says'] .lean-foot__find kbd,
+.lean-foot[data-form='layer-alone'] .lean-foot__find kbd,
+.lean-foot[data-form='no-zoom'] .lean-foot__find kbd,
+.lean-foot[data-form='least'] .lean-foot__find kbd {
+  display: none;
+}
+
+/* `no-mode-name`: in the distraction-free build the mode's name leaves; its button says the mode by what it does. The name is the classic UI's, reached from this line's holder by its element. */
+.lean-foot[data-form='no-mode-name'] .lean-foot__mode > span > span:first-child,
+.lean-foot[data-form='short-says'] .lean-foot__mode > span > span:first-child,
+.lean-foot[data-form='layer-alone'] .lean-foot__mode > span > span:first-child,
+.lean-foot[data-form='no-zoom'] .lean-foot__mode > span > span:first-child,
+.lean-foot[data-form='least'] .lean-foot__mode > span > span:first-child {
+  display: none;
+}
+
+/*
+ * `short-says`: the sentence may end in "…", but not before the end of its first clause. Its claim (that clause
+ * with the mark of the cut: `data-claim`, ./FootLine.tsx) stands under its words, unseen and of no height, and
+ * the words, a box of their own, count for nothing when the row is measured: the row is as wide as everything
+ * else whole and the claim, to the letter, at every size of the text, and the measured fit can tell when that
+ * is wider than the line. The words end in "…" in the room that the rest leaves. A sentence of one clause
+ * claims nothing. The mode's button stands without its printed key, which a rest of the pointer says.
+ */
+.lean-foot[data-form='short-says'] .lean-foot__says::after,
+.lean-foot[data-form='layer-alone'] .lean-foot__says::after,
+.lean-foot[data-form='no-zoom'] .lean-foot__says::after {
+  content: attr(data-claim);
+  display: block;
+  height: 0;
+  line-height: 0;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.lean-foot[data-form='short-says'] .lean-foot__words,
+.lean-foot[data-form='layer-alone'] .lean-foot__words,
+.lean-foot[data-form='no-zoom'] .lean-foot__words {
+  display: block;
+  contain: inline-size;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lean-foot[data-form='short-says'] .lean-foot__mode kbd,
+.lean-foot[data-form='layer-alone'] .lean-foot__mode kbd,
+.lean-foot[data-form='no-zoom'] .lean-foot__mode kbd,
+.lean-foot[data-form='least'] .lean-foot__mode kbd {
+  display: none;
+}
+
+/*
+ * `layer-alone`: so that the clause stands, the layer's button reads its word alone, with its dot and its mark
+ * (its name stands whole at a rest of the pointer and in its list), and a group of facts that holds none takes
+ * no room and no gap of the row.
+ */
+.lean-foot[data-form='layer-alone'] .lean-foot__layer-name,
+.lean-foot[data-form='no-zoom'] .lean-foot__layer-name,
+.lean-foot[data-form='least'] .lean-foot__layer-name,
+.lean-foot[data-form='layer-alone'] .lean-foot__layer-colon,
+.lean-foot[data-form='no-zoom'] .lean-foot__layer-colon,
+.lean-foot[data-form='least'] .lean-foot__layer-colon {
+  display: none;
+}
+
+.lean-foot[data-form='layer-alone'] .lean-foot__may-give:has(> .lean-foot__gives:empty),
+.lean-foot[data-form='no-zoom'] .lean-foot__may-give:has(> .lean-foot__gives:empty),
+.lean-foot[data-form='least'] .lean-foot__may-give:has(> .lean-foot__gives:empty) {
+  display: none;
+}
+
+/* `no-zoom`: where the clause still has no room the figure after "Fit" leaves: a rest of the pointer on "Fit" says the zoom. */
+.lean-foot[data-form='no-zoom'] .lean-foot__zoom,
+.lean-foot[data-form='least'] .lean-foot__zoom {
+  display: none;
+}
+
+/*
+ * `least`: last of all the sentence gives, down to nothing: it counts for nothing in the row's own width and
+ * stands in the room that the rest leaves; and only this form lets the row be narrower than its parts: the
+ * facts of a state are then cut at their own edge.
+ */
+.lean-foot[data-form='least'] .lean-foot__says {
+  width: 0;
+}
+
+.lean-foot[data-form='least'] > .lean-foot__row {
+  min-width: 0;
+}
+
+.lean-foot[data-form='least'] .lean-foot__may-give {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------ the list of layers */
+
+/*
+ * The list that the layer's button opens upward (./LayerList.tsx): as tall as its rows, and it rolls inside
+ * where the window is lower. A row is a layer: its name as a button (the tick of the layer in hand, the dot of
+ * its colour, the name, which is cut where the row is short of room), then in the quiet ink how many shapes it
+ * holds and what is so of it, then its two small buttons in words, which are never cut. Under a rule, the
+ * list's last rows: two commands, each with its key.
+ */
+.lean-layers {
+  box-sizing: border-box;
+  min-width: 17em;
+  max-width: min(34em, 92vw);
+  padding: var(--sp-2);
+}
+
+.lean-layers ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lean-layers__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--text-md);
+}
+
+.lean-layers__name {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  color: var(--text);
+}
+
+.lean-layers__name-parts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The tick's room stands in every row, so that the names begin on one line. */
+.lean-layers__tick {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.lean-layers__tick > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lean-layers__says {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.lean-layers__eye,
+.lean-layers__lock {
+  flex: none;
+}
+
+.lean-layers__row + .lean-layers__row {
+  margin-top: var(--sp-1);
+}
+
+.lean-layers__last {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+
+/* ------------------------------------------------------------ the chat's head */
+
+/*
+ * Whether an agent of the person's own can connect, on a button in the head of the chat's sheet: it stands in
+ * the room the page's name and "Close" leave, at that room's right end. Until the first answer is in nothing of
+ * it is drawn, and its place is kept: the button with every wording stands there, unseen, so that nothing moves
+ * when the answer comes.
+ */
+.lean-connects {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.lean-connects > * {
+  flex: none;
+}
+
+/* The long words in the form "long", the short ones in "short", the plug alone in "picture": by the room's form. */
+.lean-connects:not([data-form='long']) .lean-connects__label,
+.lean-connects:not([data-form='short']) .lean-connects__short {
+  display: none;
+}
+
+/*
+ * THE SHEET'S HEAD: the name of the one page that stands at the right of the drawing, and "Close", in the place
+ * of the classic row of tabs. The name gives way before the button does; the chat's status takes what the two leave.
+ */
+.lean-sheet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.lean-sheet__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lean-sheet__close {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+/* "Keep open" stands at the head's right end, before "Close": it takes the free room and "Close" follows it. */
+.lean-sheet__keep {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+.lean-sheet__keep + .lean-sheet__close {
+  margin-inline-start: 0;
+}
+
+.lean-connects[data-state='unknown'] > * {
+  visibility: hidden;
+}
+
+/* ------------------------------------------------------------ the tool line */
+
+/*
+ * Above the foot line in the status bar's cell (./ToolLine.tsx), at its own height: the cell is taller by that
+ * height while the line has its place, and lays its two rows itself (src/styles/shell.css).
+ */
+.lean-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  height: var(--toolline-h);
+  padding: 0 var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+
+/* A button of the line stands in the text's own colour, as the foot line's do; and so does a word of what is pressed. */
+.lean-tools__button,
+.lean-pressed__button {
+  flex: none;
+  color: var(--text);
+}
+
+/* Lit: its tool, or a kind, is in the hand. The kit's framed button has no lit state: these are its icon button's colours, kept under the pointer too. */
+.lean-tools__button[aria-pressed='true'],
+.lean-tools__button[aria-pressed='true']:enabled:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* “Play”, in Build alone, stands apart from the three tools: it is no tool of the hand. */
+.lean-tools__play {
+  margin-inline-start: var(--sp-3);
+}
+
+/*
+ * The scenario's picker, on the line once it was asked for in Build (./ToolLine.tsx): the classic strip's own
+ * part, apart from the three tools as “Play” is, and directly before it. Of the strip's rules it keeps the gap
+ * and the name's least: it has the line's height and no padding of its own, and “Play” follows it at the
+ * line's gap.
+ */
+.lean-tools .lean-tools__scenario {
+  flex: 0 1 auto;
+  height: auto;
+  margin-inline-start: var(--sp-3);
+  padding: 0;
+}
+
+.lean-tools__scenario + .lean-tools__play {
+  margin-inline-start: 0;
+}
+
+/*
+ * Grey until a piece of work can be played: greyed for a person and not disabled for the browser, so that the
+ * pointer and the keyboard still reach it and what it says. It looks as a disabled button of the kit does, and
+ * lights up under no pointer and no press.
+ */
+.lean-tools__play[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.lean-tools__play[aria-disabled='true']:enabled:hover,
+.lean-tools__play[aria-disabled='true']:enabled:active {
+  background: var(--bg-raised);
+}
+
+/*
+ * The words of what is pressed (./PressedTools.tsx): one holder, laid from the line's right end, so that no
+ * button of the line moves when it comes or goes. Its words stand at the line's gap.
+ */
+.lean-pressed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-inline-start: auto;
+}
+
+/* Resting, under a dialog or while a diagram is on its way: no press reaches a word (the holder is inert), and it looks as a disabled button of the kit does. */
+.lean-pressed[inert] {
+  opacity: 0.45;
+}
+
+/* ------------------------------------------------------------ a part above its word */
+
+/* What opens upward from the tool line is never taller than the drawing: the window less the lines over and under the drawing. */
+.lean-shapes,
+.lean-part {
+  --lean-drawing-h: calc(100vh - 13rem);
+}
+
+/*
+ * The panel that a word of what is pressed opens upward from the tool line (./PartWord.tsx): one part of what a
+ * shape has, as the page Properties shows it, in the kit's panel with the kit's padding. It is as wide as that
+ * page is at rest; where the part is taller than the drawing its fields roll inside the panel.
+ */
+.lean-part {
+  display: flex;
+  flex-direction: column;
+  width: var(--panel-w);
+  max-height: var(--lean-drawing-h);
+}
+
+/* The part's fields stand as that page lays them in a section: in a column, at the gap of the kit's section. */
+.lean-part__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Each keeps its own height: the body rolls, and no field is pressed flat. */
+.lean-part__body > [data-part] > * {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ the list of shapes */
+
+/*
+ * The list that “Shape…” opens upward from the tool line (./ShapeList.tsx): the field at its head, one line
+ * that says where a press lands, and under them two columns: the families' names at the left, AWS's door at
+ * that column's foot, and at the right the rows of one family, or of what was typed, over a strip that says
+ * what the lit kind is. It keeps one size while it is open, so that the field and the names stand still as
+ * rows come and go, and it is never taller than the drawing: the names roll in their column and the rows in
+ * theirs. A row is one line: the kind's small picture, its name, whose it is and the word that found it, what
+ * it is in the quiet ink, cut where the row is short of room, and under typed letters its family at the row's
+ * end. A larger text does not widen it past the 520 px it has at the usual text, or past half the window where
+ * that is more: the drawing stays in sight beside the list, whose names are cut where they then have no room.
+ */
+.lean-shapes {
+  box-sizing: border-box;
+  width: min(40em, 92vw, max(520px, 50vw));
+  height: min(41em, var(--lean-drawing-h));
+  padding: var(--sp-2);
+}
+
+.lean-shapes__parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  height: 100%;
+}
+
+.lean-shapes__field {
+  flex: none;
+}
+
+.lean-shapes__lands,
+.lean-shapes__none {
+  flex: none;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lean-shapes__body {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--sp-2);
+  min-height: 0;
+}
+
+/* The names keep their column's width whatever the rows hold; the door stands under them and never rolls away. */
+.lean-shapes__names {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 12.5em;
+  min-height: 0;
+  padding-right: var(--sp-2);
+  border-right: 1px solid var(--line);
+}
+
+.lean-shapes__groups {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* A name is a quiet button as wide as its column: the family at the left, its count at the right in the quiet ink. */
+.lean-shapes__group {
+  justify-content: flex-start;
+  width: 100%;
+  height: 1.6em;
+  color: var(--text);
+}
+
+/* The kit's button lays its words in one part: that part takes the button's whole width, so that the count stands at its right. */
+.lean-shapes__group > span {
+  flex: 1 1 auto;
+}
+
+.lean-shapes__group[aria-current='true'] {
+  background: var(--accent-soft);
+}
+
+.lean-shapes__group-parts {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.lean-shapes__group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lean-shapes__count {
+  flex: none;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.lean-shapes__door {
+  flex: none;
+  margin-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.lean-shapes__kinds {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lean-shapes__rows {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.lean-shapes__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  min-height: 2em;
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  cursor: pointer;
+  /* As on the rail's tiles: a finger rolls the rows up and down, and takes a row off the list sideways. */
+  touch-action: pan-y;
+}
+
+.lean-shapes__row[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.lean-shapes__row[aria-disabled='true'] {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* The room of a picture stands before every name, so that the names begin on one line. */
+.lean-shapes__lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.lean-shapes__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lean-shapes__whose,
+.lean-shapes__family {
+  flex: none;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+}
+
+/* What the kind is gives way first: it takes what the name and the row's end leave. */
+.lean-shapes__is {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The strip of the lit kind, under the rows and never over one: its name, what it is, what it goes with, each on
+ * a line of its own. It has the room of its three lines whatever it says, so that the rows above stand still.
+ */
+.lean-shapes__strip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 5.4em;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-2) 0;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.lean-shapes__strip > strong {
+  color: var(--text);
+}
+
+/*
+ * At a larger text the list is narrower than the strip's sentences need (the rule of the list's width above): each
+ * of its lines then stays one line and is cut where it has no room, as a row cuts what a kind is, so that no line
+ * is sliced at the strip's foot. The line's title says its sentence whole (./ShapeList.tsx).
+ */
+:root[data-text-size] .lean-shapes__strip > * {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

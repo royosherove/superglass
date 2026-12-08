@@ -1,0 +1,10 @@
+{
+  "name": "GitLab",
+  "hint": "Source control on GitLab",
+  "group": "Work and code",
+  "kind": "box",
+  "style": { "fill": "#fc6d26" },
+  "size": { "height": 44 },
+  "words": "git",
+  "order": 1380
+}

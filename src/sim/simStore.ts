@@ -1,0 +1,602 @@
+import { create } from 'zustand'
+import { shortcutLabel } from '../commands/registry'
+import { pauseFlowAtBreak } from '../factory/breakStop'
+import type { ID } from '../model/types'
+import { useDoc } from '../store/docStore'
+import { useUI } from '../store/uiStore'
+import type { FlowSnapshot, FlowStats } from './engine'
+import { shapesNamed } from './flowEvents'
+import {
+  connectLiveFeed,
+  DEFAULT_FEED_URL,
+  disconnectLiveFeed,
+  emitFlowEvent,
+  emitFlowEvents,
+  normalizeFeedUrl,
+  packetLimitReached,
+  publishFeedCounters,
+  useLiveFeed,
+} from './liveFeed'
+import type { FlowEvent } from './liveFeed'
+import {
+  flowEngine,
+  flowStandsDown,
+  forgetParkedRuns,
+  restoreFlowRun,
+  switchFlowDiagram,
+  syncFlowTopology,
+  wakeScene,
+} from './runtime'
+import type { FlowTopology } from './topology'
+
+/**
+ * Transport state of the data-flow simulation, and the glue between the engine, the document and the scene.
+ *
+ * - `useSim`: what the interface shows and drives (play / pause / stop / burst, the stats readout).
+ * - `advanceFlow(delta)`: the only place simulated time moves forward, called by the scene from `useFrame`.
+ * - `prerollFlow(seconds)`: fast-forward without rendering, for exporters.
+ * - `window.arch3d.flow`: the same controls for scripts, plus the live feed.
+ *
+ * The data flow belongs to the Basic interface. While the AI factory interface is up it stands down: the scene
+ * mounts nothing of it (so nothing calls `advanceFlow`), and the run is kept as it was paused when Basic was
+ * left (see "following the interface" below). The live feed is the one thing that goes on there: an event
+ * lights the drawing in place of sending packets (./liveFeed.ts), and the feed can be turned on and off.
+ */
+
+export { flowEngine, syncFlowTopology } from './runtime'
+export { connectLiveFeed, disconnectLiveFeed, emitFlowEvent, emitFlowEvents, useLiveFeed } from './liveFeed'
+export type { FeedState, FlowEvent, LiveFeedStatus } from './liveFeed'
+export type { FlowSnapshot } from './engine'
+
+export interface SimStats extends FlowStats {
+  /** Packets advancing right now: every packet while playing, only the free ones (live events) while paused. */
+  moving: number
+  /**
+   * Packets that are where the stage draws no flow: on a connector or in a shape on a layer that is out of focus
+   * or not revealed yet. The scene counts them as it draws (`reportUnseenPackets`).
+   */
+  unseen: number
+  /**
+   * The diagram's packet limit is holding traffic back: as many packets are alive as it allows, or it turned
+   * some away a moment ago (see `limitHolds`: the remark holds steady rather than blink with every delivery).
+   */
+  atLimit: boolean
+}
+
+export interface SimState {
+  playing: boolean
+  /** A snapshot of the engine's counters, refreshed about four times a second while anything moves. */
+  stats: SimStats
+  /** Whether the live feed popover of the flow bar is open (the `flow.liveFeed` command toggles it). */
+  liveFeedOpen: boolean
+  play: () => void
+  pause: () => void
+  toggle: () => void
+  /** Pauses, removes every packet and resets the counters. */
+  stop: () => void
+  /**
+   * Emits one packet right now from each of the given nodes, or from each source when none are given
+   * (or when none of the given ones has a connector to send along).
+   */
+  burst: (nodeIds?: readonly ID[]) => void
+  setLiveFeedOpen: (open: boolean) => void
+  /**
+   * What the `flow.liveFeed` command runs. In Basic it opens or closes the popover. While the data flow stands
+   * down there is no flow bar to hang one from, so it turns the connection itself on or off and says so.
+   */
+  toggleLiveFeed: () => void
+}
+
+/** Longest stretch of time one frame may add, so a stalled tab does not fast-forward the diagram. */
+const MAX_FRAME_DELTA = 0.1
+/** What a frame is assumed to last when its reported delta cannot be trusted (see `advanceFlow`). */
+const NOMINAL_FRAME = 1 / 60
+/** Seconds between refreshes of `useSim.stats`. */
+const STATS_INTERVAL = 0.25
+/** `prerollFlow` steps at this many steps a second. */
+const PREROLL_RATE = 30
+const MAX_PREROLL_SECONDS = 600
+
+/** How many packets were where the scene draws no flow, the last time it drew the flow. */
+let unseen = 0
+
+/**
+ * How long the readout goes on saying that the limit holds traffic back after it last did, in seconds of
+ * watching the flow move: the time the diagram's sources take to send this many packets between them at the
+ * speed in use, within the two bounds.
+ */
+const LIMIT_HOLD_PACKETS = 4
+const MIN_LIMIT_HOLD = 3
+const MAX_LIMIT_HOLD = 15
+
+/**
+ * Seconds the flow has been watched moving (playing, or live events on their way), whatever its speed: the
+ * clock that remark goes by.
+ */
+let watched = 0
+
+/** What the limit was seen to do so far: where the run stood at the last look, and when the limit last held. */
+const limit = { refused: 0, time: 0, maxPackets: -1, heldAt: Number.NEGATIVE_INFINITY }
+
+function limitHold(topology: FlowTopology): number {
+  let rate = 0
+  for (const id of topology.sources) rate += topology.nodes.get(id)?.rate ?? 0
+  const pace = rate * topology.speed
+  return pace > 0 ? Math.min(MAX_LIMIT_HOLD, Math.max(MIN_LIMIT_HOLD, LIMIT_HOLD_PACKETS / pace)) : MIN_LIMIT_HOLD
+}
+
+/** The limit's past says nothing about the run on the stage now: it is judged afresh from here on. */
+function forgetLimit(): void {
+  const { refused, time } = flowEngine.stats
+  limit.refused = refused
+  limit.time = time
+  limit.heldAt = Number.NEGATIVE_INFINITY
+}
+
+/**
+ * Whether the packet limit is holding traffic back. It is while the diagram is full, and for a few seconds after
+ * it last was or last turned a packet away: every delivery makes room for a moment, until the next source or
+ * live event fills it, and a remark that came and went with each of them would blink (and make the readout jump
+ * in width) four times a second. Paused with nothing on its way, only what is true right now counts: no time
+ * passes in which it could change.
+ */
+function limitHolds(playing: boolean, stats: FlowStats): boolean {
+  const topology = flowEngine.topology
+  // The run started over or another one was put back (its clock or its count went back), or the limit itself
+  // was changed: what happened under the old one does not carry over.
+  const startedOver =
+    stats.time < limit.time || stats.refused < limit.refused || topology.maxPackets !== limit.maxPackets
+  if (startedOver) limit.heldAt = Number.NEGATIVE_INFINITY
+  const full = stats.emitted > 0 && stats.inFlight >= topology.maxPackets
+  if (full || (!startedOver && stats.refused > limit.refused)) limit.heldAt = watched
+  limit.refused = stats.refused
+  limit.time = stats.time
+  limit.maxPackets = topology.maxPackets
+  // Live events travel while the flow is paused, and a feed can keep a paused diagram at its limit.
+  const moving = playing || stats.free > 0
+  return full || (moving && stats.emitted > 0 && watched - limit.heldAt < limitHold(topology))
+}
+
+function readStats(playing: boolean): SimStats {
+  const stats = flowEngine.stats
+  return {
+    ...stats,
+    moving: playing ? stats.inFlight : stats.free,
+    // Never more than are alive: the scene counted at its last frame, and packets may have gone since.
+    unseen: Math.min(unseen, stats.inFlight),
+    atLimit: limitHolds(playing, stats),
+  }
+}
+
+/** Says something to the user once: the same words are not stacked on a toast that is still up. */
+function say(message: string): void {
+  const ui = useUI.getState()
+  if (!ui.toasts.some((toast) => toast.message === message)) ui.toast(message)
+}
+
+/** Why Play would show nothing, as a sentence for the user; null when there is something to animate. */
+function nothingToPlay(): string | null {
+  const topology = syncFlowTopology()
+  if (topology.sources.length > 0 || flowEngine.inFlight > 0) return null
+  if (topology.edges.size > 0) {
+    return 'Nothing is sending data. Set the flow role of a shape to Source and give it a rate above zero.'
+  }
+  if (Object.keys(useDoc.getState().doc.edges).length > 0) {
+    if (useUI.getState().shownNodeIds !== null) {
+      return 'No connector on the stage can carry data. Show everything, or show the shapes at both ends of one.'
+    }
+    return 'No connector can carry data right now. Show its layer, or turn data flow on for it.'
+  }
+  return 'Connect some shapes first: data flows along connectors.'
+}
+
+export const useSim = create<SimState>()((set, get) => ({
+  playing: false,
+  stats: readStats(false),
+  liveFeedOpen: false,
+
+  play: () => {
+    if (get().playing) return
+    const problem = nothingToPlay()
+    if (problem) {
+      say(problem)
+      return
+    }
+    // Starting from scratch always starts from the same state, however the diagram was edited before:
+    // that is what makes two runs (and an exported video) of the same diagram identical.
+    if (flowEngine.pristine) flowEngine.reset()
+    set({ playing: true, stats: readStats(true) })
+    wakeScene()
+  },
+
+  pause: () => {
+    if (!get().playing) return
+    // The engine simply stops being stepped: the traffic holds still where it is. Live events are the one
+    // thing a pause does not hold: they report something real, so they finish their trip (see `advanceFlow`).
+    set({ playing: false, stats: readStats(false) })
+    wakeScene()
+  },
+
+  toggle: () => (get().playing ? get().pause() : get().play()),
+
+  stop: () => {
+    syncFlowTopology()
+    flowEngine.reset()
+    // Stop means stop: the runs set aside for this document's other diagrams are not kept either.
+    forgetParkedRuns()
+    forgetLimit()
+    set({ playing: false, stats: readStats(false) })
+    wakeScene()
+  },
+
+  burst: (nodeIds) => {
+    const topology = syncFlowTopology()
+    // While playing, a burst joins the traffic (and is held by a pause like the rest of it). While paused it
+    // has to travel on its own, or pressing the button would show nothing.
+    const how = { free: !get().playing }
+    const refused = flowEngine.stats.refused
+    let sent = 0
+    for (const id of nodeIds ?? []) sent += flowEngine.inject(id, 1, how)
+    if (sent === 0) {
+      // No shapes given, or none of them has anywhere to send to (a sink was selected, say): a burst should
+      // still show the diagram at work, so it comes from every source instead. A source whose rate is zero
+      // counts too: this is a manual send.
+      for (const node of topology.nodes.values()) {
+        if (node.role === 'source' && node.out.length > 0) sent += flowEngine.inject(node.id, 1, how)
+      }
+    }
+    if (sent === 0) {
+      if (flowEngine.stats.refused > refused) {
+        // There was something to send from, and the packet limit held it back like the rest of the traffic:
+        // that is the reason to give, not that nothing is sending.
+        say(packetLimitReached(topology.maxPackets))
+      } else {
+        const fallback = 'Nothing is sending data. Set the flow role of a shape to Source, or select one to send from.'
+        say(nothingToPlay() ?? fallback)
+      }
+    }
+    set({ stats: readStats(get().playing) })
+    wakeScene()
+  },
+
+  setLiveFeedOpen: (open) => {
+    if (get().liveFeedOpen !== open) set({ liveFeedOpen: open })
+  },
+
+  toggleLiveFeed: () => {
+    if (flowStandsDown()) turnLiveFeedOver()
+    else set({ liveFeedOpen: !get().liveFeedOpen })
+  },
+}))
+
+/* ------------------------------------------------- the live feed with no flow bar */
+
+/** An address as a sentence has it: without the slash a bare host is given when it is made usable. */
+function spokenAddress(url: string): string {
+  return /^wss?:\/\/[^/]+\/$/i.test(url) ? url.slice(0, -1) : url
+}
+
+/** What is said when the feed is turned on where it has no popover: where it listens, and where to change that. */
+export function liveFeedOnWords(url: string): string {
+  const chord = shortcutLabel('factory.interface.basic')
+  return `Live feed on, at ${spokenAddress(url)}. Choose another address in Basic${chord ? ` (${chord})` : ''}.`
+}
+
+export const LIVE_FEED_OFF = 'Live feed off.'
+
+/**
+ * What is wrong with the connection, as a toast says it: the feed's own sentence (the popover's, in Basic) with
+ * the address written the way "Live feed on, at …" wrote it a moment before, so that one address reads as one.
+ */
+function spokenProblem(problem: string, url: string): string {
+  const spoken = spokenAddress(url)
+  return spoken === url ? problem : problem.split(url).join(spoken)
+}
+
+/** The toasts in which the feed said something where it has no popover, for as long as they are up. */
+let feedToasts: number[] = []
+
+/** Says something of the feed in a toast, and notes the toast: it is taken down when it is no longer so. */
+function sayOfFeed(message: string): void {
+  say(message)
+  const up = useUI.getState().toasts
+  const id = up.find((toast) => toast.message === message)?.id
+  feedToasts = feedToasts.filter((known) => up.some((toast) => toast.id === known))
+  if (id !== undefined && !feedToasts.includes(id)) feedToasts.push(id)
+}
+
+/**
+ * Takes down what the feed said so far, where it is still up. Each run of the command then says its sentence
+ * afresh, as the newest on the page, however quickly it is run again: left up, "Live feed on" would stand under
+ * a feed that is off (and keep the same words from being said at the next run), and "Trying again" under a feed
+ * that has stopped trying.
+ */
+function takeBackFeedWords(): void {
+  const ui = useUI.getState()
+  for (const toast of ui.toasts) {
+    if (feedToasts.includes(toast.id)) ui.dismissToast(toast.id)
+  }
+  feedToasts = []
+}
+
+/**
+ * The live feed while the data flow stands down (docs/design/ai-factory-spec.md, 2.10): the flow bar is not
+ * there, so there is no popover to open, and the command turns the connection itself over. Off, it connects to
+ * the address this browser used last; on (connecting, open or trying again), it disconnects. Either way it says
+ * so and takes down what the feed said before: the last thing said is the state the feed is in. An address is
+ * typed in Basic, where the popover is.
+ */
+function turnLiveFeedOver(): void {
+  const on = useLiveFeed.getState().state !== 'off'
+  takeBackFeedWords()
+  if (on) {
+    disconnectLiveFeed()
+    sayOfFeed(LIVE_FEED_OFF)
+    return
+  }
+  // What was remembered may be anything a script once left there: fall back on the usual address.
+  connectLiveFeed(normalizeFeedUrl(useLiveFeed.getState().url) ?? DEFAULT_FEED_URL)
+  const feed = useLiveFeed.getState()
+  if (feed.state !== 'off') {
+    sayOfFeed(liveFeedOnWords(feed.url))
+  } else if (feed.problem !== null) {
+    // The browser would not even try: the feed is still off, and the run says why. The listener below has said
+    // it already when it is news; in a browser that cannot connect at all it is the same at every run, which
+    // is no news to the listener.
+    sayOfFeed(spokenProblem(feed.problem, feed.url))
+  }
+}
+
+// In Basic the popover says what is wrong with the connection. With no flow bar there is none: a toast says it,
+// once for each thing that goes wrong, however often the feed tries again.
+useLiveFeed.subscribe((state, prev) => {
+  if (state.problem === null || state.problem === prev.problem) return
+  if (flowStandsDown()) sayOfFeed(spokenProblem(state.problem, state.url))
+})
+
+/* ------------------------------------------------------------- frame driver */
+
+let sinceStats = 0
+let wasAnimating = false
+
+function publishStats(): void {
+  sinceStats = 0
+  useSim.setState({ stats: readStats(useSim.getState().playing) })
+}
+
+/**
+ * The scene reports how many packets are where it draws no flow (a layer out of focus, or not revealed yet):
+ * the ones it left undrawn on connectors and the ones dwelling in shapes there, so that a packet counts for as
+ * long as it is on such a layer. The readout can then say so instead of counting them as if they could be seen.
+ * While playing the number reaches the interface with the next refresh of the stats; while paused nothing
+ * else would refresh them, so it is published at once.
+ */
+export function reportUnseenPackets(count: number): void {
+  if (count === unseen) return
+  unseen = count
+  if (!useSim.getState().playing) publishStats()
+}
+
+/**
+ * Advances the simulation by one frame. Call it from a `useFrame` callback with that frame's delta, and
+ * nowhere else: the exporter steps the scene frame by frame and relies on this being the only clock.
+ *
+ * `exact` says the delta is exactly the time to advance (the exporter's fixed steps). Otherwise the first frame
+ * after the scene sat idle is treated as one ordinary frame: the canvas renders on demand, so that frame's
+ * delta is all the time nothing was drawn, and using it would make a fresh packet jump ahead.
+ */
+export function advanceFlow(delta: number, exact = false): void {
+  let dt = Number.isFinite(delta) ? Math.max(0, Math.min(delta, MAX_FRAME_DELTA)) : 0
+  if (!exact && !wasAnimating) dt = Math.min(dt, NOMINAL_FRAME)
+  syncFlowTopology()
+  const { playing } = useSim.getState()
+  if (dt > 0) {
+    if (playing) flowEngine.step(dt)
+    else flowEngine.stepLive(dt)
+    if (playing || flowEngine.active) watched += dt
+    // Where a packet reached a shape that has a breakpoint in this step, the flow stands there (src/factory/breakStop.ts).
+    if (playing) pauseFlowAtBreak(flowEngine, useSim.getState().pause)
+  }
+  const animating = playing || flowEngine.active
+  sinceStats += dt
+  if (sinceStats >= STATS_INTERVAL || (wasAnimating && !animating)) publishStats()
+  wasAnimating = animating
+}
+
+/** Runs the simulation forward without rendering, so a capture can start with packets already on the move. */
+export function prerollFlow(seconds: number): void {
+  if (!Number.isFinite(seconds) || seconds <= 0) return
+  syncFlowTopology()
+  const steps = Math.round(Math.min(seconds, MAX_PREROLL_SECONDS) * PREROLL_RATE)
+  for (let i = 0; i < steps; i++) flowEngine.step(1 / PREROLL_RATE)
+  publishStats()
+  wakeScene()
+}
+
+/* ------------------------------------------------------ setting a run aside */
+
+/**
+ * Everything the run is right now (packets, dwells, sources' rhythm, counts, pulses, the clock, the place in
+ * the random sequence), to hand back to `restoreFlow` later. Opaque to callers. For whoever has to play the
+ * flow on for a while and then leave it as it was found: an exporter recording a clip from a paused run.
+ */
+export function snapshotFlow(): FlowSnapshot {
+  syncFlowTopology()
+  return flowEngine.snapshot()
+}
+
+/**
+ * Puts a snapshot back exactly, refreshes the readout and wakes the scene. `playing` is left as it is. Two
+ * restores of the same snapshot are followed by the same run. Should the diagram have been edited since the
+ * snapshot, packets on connectors that are gone are dropped.
+ */
+export function restoreFlow(snapshot: FlowSnapshot): void {
+  restoreFlowRun(snapshot)
+  forgetLimit()
+  publishStats()
+  wakeScene()
+}
+
+/* --------------------------------------------------------------------- speed */
+
+/** The speeds the transport offers, slowest first. */
+export const FLOW_SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4]
+
+/** Sets the global speed multiplier. It is a way of watching, not an edit: it stays out of the undo history. */
+export function setFlowSpeed(speed: number): void {
+  if (!Number.isFinite(speed) || speed <= 0) return
+  useDoc.getState().apply(
+    (draft) => {
+      draft.settings.sim.speed = speed
+    },
+    { history: false },
+  )
+}
+
+/** Moves to the next faster (+1) or slower (-1) of `FLOW_SPEEDS` and returns the speed now in use. */
+export function stepFlowSpeed(direction: 1 | -1): number {
+  const current = useDoc.getState().doc.settings.sim.speed
+  const next =
+    direction > 0
+      ? FLOW_SPEEDS.find((s) => s > current + 1e-9)
+      : [...FLOW_SPEEDS].reverse().find((s) => s < current - 1e-9)
+  if (next === undefined) return current
+  setFlowSpeed(next)
+  return next
+}
+
+/* ------------------------------------------------------- following the document */
+
+useDoc.subscribe((state, prev) => {
+  if (state.doc === prev.doc) return
+  const { playing } = useSim.getState()
+  if (state.doc.id !== prev.doc.id) {
+    // Another document altogether: nothing of the old run means anything now.
+    forgetParkedRuns()
+    if (playing || !flowEngine.pristine) useSim.getState().stop()
+    return
+  }
+  const open = state.doc.openDiagramId ?? null
+  const wasOpen = prev.doc.openDiagramId ?? null
+  if (open !== wasOpen) {
+    // A different diagram of this document took the stage: a shape was exploded, or its diagram closed.
+    // The run so far belongs to the diagram that left and waits there for it: its packets, counts and clock
+    // are back when that diagram is, paused or playing as the transport is by then. The one that arrived
+    // carries on with its own run, or starts clean on a first visit.
+    switchFlowDiagram(wasOpen, open)
+    forgetLimit()
+    publishStats()
+    wakeScene()
+    return
+  }
+  if (!playing && flowEngine.inFlight === 0 && !flowEngine.active) return
+  // Something is on the connectors, so follow the edit now: packets on a connector that just went away
+  // must go with it, and the readout must say so even while paused.
+  const before = flowEngine.inFlight
+  syncFlowTopology()
+  if (flowEngine.inFlight !== before) publishStats()
+  wakeScene()
+})
+
+// "Show only" takes connectors off the stage and puts them back without touching the document.
+useUI.subscribe((state, prev) => {
+  if (state.shownNodeIds === prev.shownNodeIds) return
+  if (!useSim.getState().playing && flowEngine.inFlight === 0 && !flowEngine.active) return
+  syncFlowTopology()
+  publishStats()
+  wakeScene()
+})
+
+/* ------------------------------------------------------- following the interface */
+
+/**
+ * Whenever the interface changes, the data flow is paused where it is and kept whole: packets, dwells, counts,
+ * pulses, the clock, and the runs set aside for the document's other diagrams (docs/design/ai-factory-core.md,
+ * 1.5). The AI factory interface draws none of it and nothing steps the engine there: a live packet that was on
+ * its way, which otherwise finishes its trip through a pause, is held too, and a live event that arrives there
+ * puts nothing on the engine (it lights the drawing: ./liveFeed.ts). Back in Basic the flow shows paused,
+ * exactly as it was left.
+ *
+ * The run goes on following the document meanwhile (above): a connector deleted in AI factory takes its
+ * packets with it, another diagram on the stage gets its own run, another document drops the run.
+ */
+useUI.subscribe((state, prev) => {
+  if (state.appMode === prev.appMode) return
+  const sim = useSim.getState()
+  // Nothing refreshes the readout while the flow stands down: it is brought up to the instant the flow stopped at.
+  if (sim.playing) sim.pause()
+  else publishStats()
+  // The feed's popover hangs from the flow bar, which leaves with Basic: it does not open by itself on the way back.
+  sim.setLiveFeedOpen(false)
+  // Whatever moves next moves after a rest, however long the other interface was up (see `advanceFlow`).
+  // And from here on the shapes read their pulse from the other interface's source (`nodePulse`), which they do
+  // only as they are drawn: one frame redraws them, whatever else of the scene the change mounts or takes away.
+  wasAnimating = false
+  wakeScene()
+})
+
+/* ------------------------------------------------------------- script access */
+
+/** What a script is told when it asks the data flow to move while it stands down. */
+export const BASIC_ONLY = 'Data flow is part of the Basic interface. Switch to Basic to use it.'
+
+/**
+ * True when the data flow may be put in motion. While it stands down, says why not instead: a script that
+ * started it now would see nothing happen, and find the flow changed behind its back when Basic returns.
+ */
+function flowIsUp(): boolean {
+  if (!flowStandsDown()) return true
+  say(BASIC_ONLY)
+  return false
+}
+
+/** A burst from shapes a script names by label or id. Says so when none of the names is a shape. */
+function burstFrom(names: readonly string[]): void {
+  const { doc } = useDoc.getState()
+  const ids = names.flatMap((name) => shapesNamed(doc, String(name)).slice(0, 1))
+  if (ids.length > 0) useSim.getState().burst(ids)
+  else say('No shape has that name, so there was nothing to send from.')
+}
+
+/**
+ * `window.arch3d.flow`: drive the data flow from the console, a test or a page script.
+ *
+ * It drives the Basic interface's data flow. While the AI factory interface is up, `play` and `burst` do
+ * nothing and say so; `emit` lights what each event names (the shape pulses, the connector glows) and sends no
+ * packet; `pause`, `stop`, `connect`, `disconnect` and `status` work as always.
+ */
+export const flowApi = {
+  /**
+   * Shows one event, or an array of them. Returns how many could be shown: sent as packets in Basic, lit on the
+   * drawing in AI factory. The others are counted in `status().feed.ignored`, and `lastIgnored` says why.
+   */
+  emit: (events: FlowEvent | readonly FlowEvent[]): number =>
+    Array.isArray(events) ? emitFlowEvents(events) : emitFlowEvent(events as FlowEvent) ? 1 : 0,
+  play: (): void => {
+    if (flowIsUp()) useSim.getState().play()
+  },
+  pause: (): void => useSim.getState().pause(),
+  stop: (): void => useSim.getState().stop(),
+  /** One packet from every source, or from the shapes named (by label or id). */
+  burst: (names?: readonly string[]): void => {
+    if (!flowIsUp()) return
+    if (names && names.length > 0) burstFrom(names)
+    else useSim.getState().burst()
+  },
+  connect: (url: string): void => connectLiveFeed(url),
+  disconnect: (): void => disconnectLiveFeed(),
+  /** Where things stand: whether it is playing, the counters, and the live feed connection. */
+  status: () => {
+    const { playing } = useSim.getState()
+    // The feed's counters reach the interface a few times a second; a script asking now gets them as they are.
+    publishFeedCounters()
+    return { playing, stats: readStats(playing), feed: useLiveFeed.getState() }
+  },
+}
+
+export type FlowApi = typeof flowApi
+
+if (typeof window !== 'undefined') {
+  const host = window as unknown as { arch3d?: Record<string, unknown> }
+  host.arch3d = { ...host.arch3d, flow: flowApi }
+}

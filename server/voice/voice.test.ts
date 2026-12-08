@@ -1,0 +1,246 @@
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { variableNames } from '../../src/api/variables.mjs'
+import { TECH } from '../../src/name.mjs'
+import { wavOf } from '../../src/voice/wav'
+import { startServer } from '../app'
+import type { RunningServer } from '../app'
+import { HEAR_MODEL, HEAR_URL, programFrom, whereOf } from './hear/program'
+import { MAX_STRETCH_BYTES } from './hear/stretch'
+import { createVoiceService } from './index'
+import { HELLO, startStandInRecogniser } from './testing/stand-in-recogniser.mjs'
+
+type StandIn = Awaited<ReturnType<typeof startStandInRecogniser>>
+
+const closing: (() => Promise<unknown>)[] = []
+afterEach(async () => {
+  for (const close of closing.splice(0)) await close()
+})
+
+async function standIn(): Promise<StandIn> {
+  const running = await startStandInRecogniser()
+  closing.push(running.close)
+  return running
+}
+
+/** The voice service alone behind a plain server, set up by these variables. */
+async function service(env: NodeJS.ProcessEnv, loopbackOnly = true): Promise<string> {
+  const voice = createVoiceService(
+    {
+      loopbackOnly,
+      send(res, status, body, headers = {}) {
+        res.writeHead(status, { 'Content-Type': 'application/json', ...headers })
+        res.end(JSON.stringify(body))
+      },
+      fail(status, message) {
+        throw Object.assign(new Error(message), { status })
+      },
+    },
+    env,
+  )
+  const server = createServer((req, res) => {
+    const parts = (req.url ?? '').split('?')[0].split('/').filter(Boolean).slice(2)
+    voice.handle(req, res, parts, new URLSearchParams()).catch((error: { status?: number; message: string }) => {
+      res.writeHead(error.status ?? 500, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ error: error.message }))
+    })
+  })
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  closing.push(() => new Promise((done) => (server.close(done), server.closeAllConnections())))
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+
+/** The app's whole server on a workspace of its own, with no agent listed but the stand-in (never a real program). */
+async function wholeServer(): Promise<{ running: RunningServer; root: string }> {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'arch3d-voice-'))
+  const dir = path.join(root, 'diagrams')
+  const agentConfig = path.join(root, 'agent.json')
+  await writeFile(agentConfig, JSON.stringify({ default: 'fake', harnesses: [{ id: 'fake', program: process.execPath, args: [path.resolve('server/agent/fake-harness.mjs')] }] }))
+  const running = await startServer({ dir, port: 0, agentConfig, watch: false })
+  closing.push(running.close)
+  return { running, root }
+}
+
+/** A second of quiet as the page makes it. */
+const WAV = wavOf(new Float32Array(16_000))
+
+const hear = (url: string, body: Uint8Array = WAV, headers: Record<string, string> = {}) => fetch(`${url}/api/voice/hear`, { method: 'POST', headers: { 'Content-Type': 'audio/wav', ...headers }, body: new Blob([new Uint8Array(body)]) })
+
+describe('where the Whisper program stands', () => {
+  it('is worked out from how the server listens and from the program’s address, never a fixed word', () => {
+    expect(whereOf(new URL('http://127.0.0.1:8080/inference'), true)).toEqual({ where: 'this machine' })
+    expect(whereOf(new URL('http://localhost:8000/v1/audio/transcriptions'), false)).toEqual({ where: 'the server' })
+    // The host's name alone: no user, no path, no query.
+    expect(whereOf(new URL('https://user:secret@whisper.example.com:9000/v1/audio/transcriptions?key=1'), true)).toEqual({ where: 'another machine', host: 'whisper.example.com' })
+    expect(whereOf(new URL('http://10.0.0.7:8080/inference'), false)).toEqual({ where: 'another machine', host: '10.0.0.7' })
+  })
+
+  it('is whisper.cpp’s own address on a server that listens on loopback alone, and nothing behind a front, when the variable is unset', async () => {
+    expect(await programFrom({}, false).about()).toEqual({ way: 'whisper', where: 'the server', answers: false })
+    expect(await programFrom({}, false).hear(Buffer.from(WAV))).toBe('gone')
+    const local = await programFrom({}, true).about()
+    expect(local).toMatchObject({ way: 'whisper', where: 'this machine' })
+  })
+})
+
+describe('GET /api/voice', () => {
+  it('says what the server can do and nothing secret, through the app’s own server', async () => {
+    const whisper = await standIn()
+    const before = process.env[HEAR_URL]
+    process.env[HEAR_URL] = `${whisper.url}/inference?token=secret`
+    try {
+      const { running } = await wholeServer()
+      const answer = await fetch(`${running.url}/api/voice`)
+      expect(answer.status).toBe(200)
+      expect(await answer.json()).toEqual({ hear: { way: 'whisper', where: 'this machine', answers: true } })
+    } finally {
+      if (before === undefined) delete process.env[HEAR_URL]
+      else process.env[HEAR_URL] = before
+    }
+  })
+
+  it('says that nothing answers when the program is gone', async () => {
+    const whisper = await standIn()
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    await whisper.close()
+    expect(await (await fetch(`${url}/api/voice`)).json()).toEqual({ hear: { way: 'whisper', where: 'this machine', answers: false } })
+  })
+
+  it('answers the app’s own page alone', async () => {
+    const url = await service({})
+    const answer = await fetch(`${url}/api/voice`, { headers: { Origin: 'http://127.0.0.1:9', 'Sec-Fetch-Site': 'cross-site' } })
+    expect(answer.status).toBe(403)
+    expect((await hear(url, WAV, { Origin: 'http://localhost:1' })).status).toBe(403)
+  })
+})
+
+describe('POST /api/voice/hear', () => {
+  it('passes a stretch to whisper.cpp’s door and answers its words and the time it took', async () => {
+    const whisper = await standIn()
+    whisper.next({ text: ' add a gate after the builder ' })
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    const answer = await hear(url)
+    expect(answer.status).toBe(200)
+    const { text, ms } = (await answer.json()) as { text: string; ms: number }
+    expect(text).toBe('add a gate after the builder')
+    expect(ms).toBeGreaterThanOrEqual(0)
+    expect(whisper.asked).toEqual([{ door: '/inference', bytes: WAV.length, model: null, format: 'json' }])
+    expect(((await (await hear(url)).json()) as { text: string }).text).toBe(HELLO)
+  })
+
+  it('passes a stretch to the door of a server-side Whisper with the model the server is set up with', async () => {
+    const whisper = await standIn()
+    const url = await service({ [HEAR_URL]: `${whisper.url}/v1/audio/transcriptions`, [HEAR_MODEL]: 'Systran/faster-whisper-large-v3' }, false)
+    expect(((await (await hear(url)).json()) as { text: string }).text).toBe(HELLO)
+    expect(whisper.asked).toEqual([{ door: '/v1/audio/transcriptions', bytes: WAV.length, model: 'Systran/faster-whisper-large-v3', format: null }])
+  })
+
+  it('passes a stretch to the address and with the model that the two variables name under today’s word', async () => {
+    const whisper = await standIn()
+    const [[todaysAddress, earlierAddress], [todaysModel, earlierModel]] = [variableNames('HEAR_URL'), variableNames('HEAR_MODEL')]
+    // Under the earlier names: an address where nothing listens, and another model.
+    const env = { [todaysAddress]: `${whisper.url}/v1/audio/transcriptions`, [earlierAddress]: 'http://127.0.0.1:1/v1/audio/transcriptions', [todaysModel]: 'the model of today', [earlierModel]: 'the model of before' }
+    const url = await service(env, false)
+    expect(((await (await hear(url)).json()) as { text: string }).text).toBe(HELLO)
+    expect(whisper.asked).toEqual([{ door: '/v1/audio/transcriptions', bytes: WAV.length, model: 'the model of today', format: null }])
+  })
+
+  it('refuses what is over the bound with 413 and what is no WAV with 415, and hands neither to the program', async () => {
+    const whisper = await standIn()
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    expect((await hear(url, new Uint8Array(MAX_STRETCH_BYTES + 1))).status).toBe(413)
+    // 31 seconds in a file that says 8 kHz and 8 bits is under a megabyte and over Whisper's window.
+    const long = wavOf(new Float32Array(31 * 4000))
+    new DataView(long.buffer).setUint32(28, 8000, true)
+    expect((await hear(url, long)).status).toBe(413)
+    expect((await hear(url, new TextEncoder().encode('not a wav at all, however long it may be made to be'))).status).toBe(415)
+    expect((await fetch(`${url}/api/voice/hear`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(415)
+    expect((await hear(url, new Uint8Array(0))).status).toBe(400)
+    expect(whisper.asked).toEqual([])
+  })
+
+  it('answers a second stretch of the same page at once with 429 and the wait, and another page’s in its turn', async () => {
+    const whisper = await standIn()
+    whisper.next({ text: 'first', slowMs: 300 })
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    const page = { 'X-Arch3D-Client': 'voice-one' }
+    const first = hear(url, WAV, page)
+    await new Promise((done) => setTimeout(done, 100))
+    const second = await hear(url, WAV, page)
+    expect(second.status).toBe(429)
+    expect(second.headers.get('retry-after')).toBe('1')
+    expect(((await second.json()) as { wait: number }).wait).toBe(1000)
+    expect((await hear(url, WAV, { 'X-Arch3D-Client': 'voice-two' })).status).toBe(200)
+    expect(((await (await first).json()) as { text: string }).text).toBe('first')
+    expect((await hear(url, WAV, page)).status).toBe(200)
+  })
+
+  it('takes another page’s stretch in its turn where the two pages name themselves under the header of today’s word', async () => {
+    const whisper = await standIn()
+    whisper.next({ text: 'first', slowMs: 300 })
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    const [todays] = TECH.header.read
+    const first = hear(url, WAV, { [`${todays}client`]: 'voice-one' })
+    await new Promise((done) => setTimeout(done, 100))
+    expect((await hear(url, WAV, { [`${todays}client`]: 'voice-two' })).status).toBe(200)
+    expect(((await (await first).json()) as { text: string }).text).toBe('first')
+  })
+
+  it('says 503 when no program answers and 502 when the program refuses, in sentences of its own', async () => {
+    const whisper = await standIn()
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    whisper.next({ refuse: true })
+    const refused = await hear(url)
+    expect([refused.status, await refused.json()]).toEqual([502, { error: 'The Whisper program did not write this stretch down.' }])
+    await whisper.close()
+    const gone = await hear(url)
+    expect([gone.status, await gone.json()]).toEqual([503, { error: 'No Whisper program answers this server.' }])
+    expect((await hear(await service({}, false))).status).toBe(503)
+  })
+})
+
+describe('the stand-in recogniser', () => {
+  it('is told what to answer next, says what it was sent and goes away, through doors of its own', async () => {
+    const whisper = await standIn()
+    const post = (door: string, body: unknown) => fetch(`${whisper.url}${door}`, { method: 'POST', body: JSON.stringify(body) })
+    await post('/stand-in/next', { text: 'fake:add' })
+    const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
+    expect(((await (await hear(url)).json()) as { text: string }).text).toBe('fake:add')
+    expect(await (await fetch(`${whisper.url}/stand-in/asked`)).json()).toEqual([{ door: '/inference', bytes: WAV.length, model: null, format: 'json' }])
+    // What is no WAV is refused as whisper.cpp's server refuses it.
+    const form = new FormData()
+    form.set('file', new Blob(['not a wav']), 'x.wav')
+    const refused = await fetch(`${whisper.url}/inference`, { method: 'POST', body: form })
+    expect([refused.status, await refused.json()]).toEqual([400, { error: 'failed to read WAV file' }])
+    await post('/stand-in/gone', {})
+    expect((await hear(url)).status).toBe(503)
+  })
+})
+
+describe('nothing heard is kept', () => {
+  it('has no way to write a file: no module of the service reads or writes the disk', async () => {
+    const here = path.dirname(new URL(import.meta.url).pathname)
+    const files = (await readdir(here, { recursive: true })).filter((file) => /\.ts$/.test(file) && !/\.test\.ts$/.test(file) && !file.startsWith('testing'))
+    expect(files.sort()).toEqual(['hear/program.ts', 'hear/rate.ts', 'hear/stretch.ts', 'index.ts'])
+    for (const file of files) expect(await readFile(path.join(here, file), 'utf8'), file).not.toMatch(/node:fs|from 'fs|console\./)
+  })
+
+  it('leaves the workspace and its folder as they were after a stretch was heard', async () => {
+    const whisper = await standIn()
+    const before = process.env[HEAR_URL]
+    process.env[HEAR_URL] = `${whisper.url}/inference`
+    try {
+      const { running, root } = await wholeServer()
+      const was = await readdir(root, { recursive: true })
+      expect((await hear(running.url)).status).toBe(200)
+      expect(await readdir(root, { recursive: true })).toEqual(was)
+    } finally {
+      if (before === undefined) delete process.env[HEAR_URL]
+      else process.env[HEAR_URL] = before
+    }
+  })
+})

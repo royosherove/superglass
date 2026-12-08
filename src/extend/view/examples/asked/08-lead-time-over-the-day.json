@@ -1,0 +1,50 @@
+{
+  "asks": "How does the lead time change over the day?",
+  "can": false,
+  "says": "I cannot draw lead time over the day yet: a chart is not built in this app. The nearest view I can make says the lead time of the whole run, typical and slow, and lists where the waiting is.",
+  "extension": {
+    "format": "arch3d-extension",
+    "version": 1,
+    "id": "x-lead-time",
+    "kind": "view",
+    "contract": 1,
+    "name": "Lead time",
+    "about": "The lead time of the run, and where the waiting is.",
+    "content": {
+      "icon": "timer",
+      "lens": "time",
+      "card": {
+        "say": "Half the work took under {measure.leadTime}; the slow ones {measure.leadTimeSlow}.",
+        "facts": [
+          {
+            "name": "Rework",
+            "value": "{measure.laps}"
+          },
+          {
+            "name": "Waits most",
+            "value": "{top.name}"
+          }
+        ]
+      },
+      "dock": {
+        "title": "Lead time",
+        "blocks": [
+          {
+            "block": "table",
+            "of": "shapes",
+            "columns": [
+              "name",
+              "waited",
+              "longestWait",
+              "worked"
+            ],
+            "sort": "waited"
+          }
+        ]
+      }
+    }
+  },
+  "expects": {
+    "measure": "leadTime"
+  }
+}

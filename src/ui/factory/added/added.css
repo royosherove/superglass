@@ -1,0 +1,129 @@
+/*
+ * The places of a view that was added from a description (src/ui/factory/added): its card, its dock and its
+ * side tab. The table is Simulate's (../simulate/dock/shapes.css, dock.css) and the facts are Observe's
+ * (../observe/panel/panel.css): only what holds them together is here. Classes prefixed `added-`; tokens only.
+ * The frames round the card, the dock and the side tab are the shell's (../factory.css).
+ */
+
+/* ------------------------------------------------------------------ the card */
+
+.added-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 320px;
+  max-width: 100%;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.added-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.added-card__name {
+  font-size: var(--text-md);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.added-card__scenario {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.added-card__say {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "Not added yet", over the card of a view that is only looked at, with its two answers. */
+.added-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised, var(--bg-panel));
+}
+
+.added-band__words {
+  font-weight: 600;
+}
+
+.added-band__answers {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+
+/* ------------------------------------------------------- the dock and the side tab */
+
+.added-dock {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.added-dock__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.added-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.added-block {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.added-block[data-block-kind='facts'] {
+  flex: 0 0 auto;
+  padding: var(--sp-2) var(--sp-3);
+}
+
+/* One left edge for every block's title: a block of facts has its own padding, so its title adds none. */
+.added-block[data-block-kind='facts'] > .added-block__title {
+  padding-inline: 0;
+}
+
+.added-block__title {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.added-failed {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  color: var(--text-muted);
+}

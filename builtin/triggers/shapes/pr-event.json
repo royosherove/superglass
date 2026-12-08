@@ -1,0 +1,13 @@
+{
+  "name": "Pull request event",
+  "label": "PR event",
+  "hint": "A pull request is opened, updated or commented on",
+  "group": "Triggers",
+  "kind": "ellipse",
+  "style": { "fill": "#c6ccd8" },
+  "size": { "width": 130, "depth": 80 },
+  "sim": { "role": "source" },
+  "words": "review",
+  "run": { "makes": "pull-request" },
+  "order": 540
+}

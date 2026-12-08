@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { splitDefs } from '../meta'
+import { registerCommands, runCommand } from '../registry'
+import { SHOWN } from '../../scene/overlay/keepKeyboard'
+import { KEYBOARD_ENTRY } from '../../ui/kit/keyboardEntry'
+import { focusCommands } from './focus'
+import { resetApp, toasts, ui } from './testkit'
+
+/*
+ * F6 and Shift+F6 go round the parts of the window. What is under test here is the stop at the dock of the AI
+ * factory interface (build-core-requests.md, 23; story-core-requests.md, R11): where it stands in the round,
+ * where the keyboard lands in it, and that a dock that is not on the screen is passed over.
+ */
+
+/** jsdom lays nothing out, so nothing has a box: every element that is in the page counts as on the screen. */
+const realRects = HTMLElement.prototype.getClientRects
+beforeAll(() => {
+  registerCommands(splitDefs(focusCommands()))
+  HTMLElement.prototype.getClientRects = function rects(this: HTMLElement) {
+    return (this.isConnected ? [{}] : []) as unknown as DOMRectList
+  }
+})
+afterAll(() => {
+  HTMLElement.prototype.getClientRects = realRects
+})
+
+const DOCK = `
+  <div class="factory-dock">
+    <div class="factory-dock__edge" role="separator" tabindex="0" id="edge"></div>
+    <div class="factory-dock__body" role="region"><button id="row">The first thing to fix</button><button id="row2">The second</button></div>
+  </div>`
+
+/** The app shell as the keyboard meets it: one control in each part. `dock` is what the dock's place holds. */
+function shell(dock: string): void {
+  document.body.innerHTML = `
+    <div class="app">
+      <div class="app__top"><button id="menu">File</button></div>
+      <div class="app__rail"><button id="tool">Select</button></div>
+      <div class="app__overlay"><button id="bar">Play</button></div>
+      <div class="app__dock">${dock}</div>
+      <div class="app__side"><div class="layers"><button id="layer">Base</button></div></div>
+      <div class="app__status"><button id="status">Zoom</button></div>
+    </div>`
+}
+
+const at = () => (document.activeElement === document.body ? 'stage' : (document.activeElement?.id ?? ''))
+
+/** One press of F6 (1) or Shift+F6 (-1), and where the keyboard is after it. */
+function f6(step: 1 | -1 = 1): string {
+  expect(runCommand(step > 0 ? 'focus.next' : 'focus.previous')).toBe(true)
+  // The command moves the keyboard after the current event.
+  vi.advanceTimersByTime(1)
+  return at()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  resetApp()
+})
+afterEach(() => {
+  vi.useRealTimers()
+  document.body.innerHTML = ''
+})
+
+describe('F6 and the dock', () => {
+  it('stops at the dock after the bars on the stage and before the side panel, on what the view put there', () => {
+    shell(DOCK)
+    expect([f6(), f6(), f6(), f6(), f6(), f6()]).toEqual(['menu', 'tool', 'bar', 'row', 'layer', 'status'])
+    // After the last part the keyboard is the stage's again, and the round starts over.
+    expect(f6()).toBe('stage')
+    expect(toasts()).toEqual(['The keyboard is back on the stage.'])
+    expect(f6()).toBe('menu')
+  })
+
+  it('goes the other way with Shift+F6: from the side panel back into the dock, and from the dock to the bars', () => {
+    shell(DOCK)
+    document.getElementById('layer')!.focus()
+    expect(f6(-1)).toBe('row')
+    expect(f6(-1)).toBe('bar')
+  })
+
+  it('counts the whole dock as one part: from its second row, or from the edge that sizes it, the next stop is the side panel', () => {
+    shell(DOCK)
+    document.getElementById('row2')!.focus()
+    expect(f6()).toBe('layer')
+    document.getElementById('edge')!.focus()
+    expect(f6()).toBe('layer')
+    document.getElementById('edge')!.focus()
+    expect(f6(-1)).toBe('bar')
+  })
+
+  it('passes over a dock that is closed, or that the open view does not have', () => {
+    shell('')
+    expect([f6(), f6(), f6(), f6(), f6()]).toEqual(['menu', 'tool', 'bar', 'layer', 'status'])
+    document.getElementById('layer')!.focus()
+    expect(f6(-1)).toBe('bar')
+  })
+
+  it('lands on the edge of a dock that has nothing else to focus', () => {
+    shell(`<div class="factory-dock"><div class="factory-dock__edge" tabindex="0" id="edge"></div><div class="factory-dock__body"><p>Nothing to fix</p></div></div>`)
+    document.getElementById('bar')!.focus()
+    expect(f6()).toBe('edge')
+  })
+
+  it('among the bars on the stage lands where a floating window says a person begins: in its body, not on its x; and on what stays of a window that is put away', () => {
+    const mark = KEYBOARD_ENTRY.slice(1, -1)
+    shell(DOCK)
+    const overlay = document.querySelector('.app__overlay')!
+    overlay.innerHTML = `<div class="k-window"><button id="x">Hide the window</button><div ${mark}><button id="first">Today</button></div></div><button id="bar">Play</button>`
+    expect([f6(), f6(), f6(), f6()]).toEqual(['menu', 'tool', 'first', 'row'])
+    // The whole of the bars is still one part: from the x the next stop is the dock.
+    document.getElementById('x')!.focus()
+    expect(f6()).toBe('row')
+    overlay.innerHTML = `<button id="bar">Play</button><div ${mark}><button id="chip">Show phases</button></div>`
+    document.getElementById('tool')!.focus()
+    expect(f6()).toBe('chip')
+  })
+
+  it('asks that the keyboard be seen where it lands: after a pointer’s press the browser draws no ring by itself for a chord with Ctrl or Cmd', () => {
+    shell(DOCK)
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    expect(f6()).toBe('menu')
+    expect(focus).toHaveBeenLastCalledWith(SHOWN)
+    expect(runCommand('focus.layers')).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(at()).toBe('layer')
+    expect(focus).toHaveBeenLastCalledWith(SHOWN)
+    focus.mockRestore()
+  })
+
+  it('does not open a dock that is closed: F6 goes round what is on the screen', () => {
+    shell('')
+    ui().setDock({ open: false })
+    f6()
+    f6()
+    f6()
+    f6()
+    expect(ui().dock.build.open).toBe(false)
+  })
+})
+
+/*
+ * The simple UI (UI-v2): its place line stands in the strip's cell, which the round did not visit; one row
+ * stops there, after the top of the window and before the tools. In the classic UI no such line is in the page.
+ */
+describe('the round and the place line of the simple UI', () => {
+  /** The window with a place line in the strip's cell: what the line holds is handed in. */
+  function leanShell(line: string): void {
+    document.body.innerHTML = `
+      <div class="app">
+        <div class="app__top"><button id="menu">Menu</button></div>
+        <div class="app__strip"><div class="lean-place">${line}</div></div>
+        <div class="app__rail"><button id="tool">Select</button></div>
+        <div class="app__overlay"><button id="bar">Play</button></div>
+        <div class="app__status"><button id="status">Fit</button></div>
+      </div>`
+  }
+
+  it('stops at the place line after the top and before the tools, both ways: on the button of what was last said where one stands, else on the line’s first control; and the whole line is one part', () => {
+    leanShell('<button id="out">Out</button><span class="lean-said"><button id="undo">Undo</button></span><button id="earlier">Said earlier</button>')
+    expect([f6(), f6(), f6(), f6(), f6(), f6()]).toEqual(['menu', 'undo', 'tool', 'bar', 'status', 'stage'])
+    expect([f6(-1), f6(-1), f6(-1), f6(-1)]).toEqual(['status', 'bar', 'tool', 'undo'])
+    // From any control of the line the next stop is the tools.
+    document.getElementById('earlier')?.focus()
+    expect(f6()).toBe('tool')
+    // No button stands beside what was last said: the line's first control.
+    leanShell('<button id="out">Out</button><span class="lean-said"></span><button id="earlier">Said earlier</button>')
+    expect([f6(), f6(), f6()]).toEqual(['menu', 'out', 'tool'])
+    // A line with nothing to use is passed over.
+    leanShell('')
+    expect([f6(), f6()]).toEqual(['menu', 'tool'])
+  })
+
+  it('goes round as before where no such line is in the page, stop for stop (a guard)', () => {
+    shell(DOCK)
+    expect([f6(), f6(), f6(), f6(), f6(), f6(), f6()]).toEqual(['menu', 'tool', 'bar', 'row', 'layer', 'status', 'stage'])
+    expect([f6(-1), f6(-1), f6(-1), f6(-1), f6(-1), f6(-1), f6(-1)]).toEqual(['status', 'layer', 'row', 'bar', 'tool', 'menu', 'stage'])
+  })
+})

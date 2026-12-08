@@ -1,0 +1,11 @@
+{
+  "name": "Security scan",
+  "hint": "Dependency, secret and code scanning",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "style": { "fill": "#f7b7b2" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.4 },
+  "words": "sast dast",
+  "order": 1540
+}

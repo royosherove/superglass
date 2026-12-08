@@ -1,0 +1,203 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Backend } from './backend'
+import { createMcpServer } from './server'
+
+/**
+ * The tools an agent steers and reads the VIEW with, and the tool that changes things by rule: driven by the
+ * SDK's client against a real Superglass server, with a stand-in for a tab of the app following the diagram.
+ */
+
+let dir: string
+let backend: Backend
+let server: McpServer
+let client: Client
+let base: string
+
+async function call(name: string, args: Record<string, unknown> = {}): Promise<{ isError?: boolean; text: string }> {
+  const result = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: Array<{ type: string; text?: string }> }
+  return { isError: result.isError, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
+}
+
+/** What a tab of the app does: follows the diagram's event stream as `browser-…`. */
+async function tab(id: string) {
+  const stop = new AbortController()
+  const response = await fetch(`${base}/api/diagrams/${id}/events?client=browser-test01`, { signal: stop.signal })
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  const next = async (wanted: string): Promise<any> => {
+    for (;;) {
+      const end = buffer.indexOf('\n\n')
+      if (end >= 0) {
+        const block = buffer.slice(0, end)
+        buffer = buffer.slice(end + 2)
+        const event = /^event: (.*)$/m.exec(block)?.[1]
+        const data = /^data: (.*)$/m.exec(block)?.[1]
+        if (event === wanted && data) return JSON.parse(data)
+        continue
+      }
+      const { done, value } = await reader.read()
+      if (done) throw new Error('the event stream ended')
+      buffer += decoder.decode(value, { stream: true })
+    }
+  }
+  await next('hello')
+  return { next, close: () => stop.abort() }
+}
+
+beforeAll(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-view-'))
+  backend = new Backend({ dir, port: 0, env: {} })
+  server = createMcpServer(backend, { launch: () => true })
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+  client = new Client({ name: 'arch3d-test', version: '1.0.0' })
+  await Promise.all([server.connect(serverSide), client.connect(clientSide)])
+  base = (await backend.connect()).client.url
+  await call('create_diagram', {
+    name: 'Factory',
+    layers: ['Agents', 'Data'],
+    ops: [
+      { op: 'addShape', concept: 'orchestrator', label: 'Planner', layer: 'Agents' },
+      { op: 'addShape', concept: 'ephemeral-agent', label: 'Coder', layer: 'Agents' },
+      { op: 'addShape', concept: 'ephemeral-agent', label: 'Tester', layer: 'Agents' },
+      { op: 'addShape', concept: 'database', label: 'Orders DB' },
+      { op: 'addShape', concept: 'queue', label: 'Jobs' },
+      { op: 'connect', from: 'Planner', to: 'Coder' },
+      { op: 'connect', from: 'Coder', to: 'Jobs' },
+      { op: 'createSubDiagram', shape: 'Planner', name: 'Inside planner' },
+    ],
+  })
+})
+
+afterAll(async () => {
+  await client.close()
+  await server.close()
+  await backend.close()
+  await rm(dir, { recursive: true, force: true })
+})
+
+describe('the view tools', () => {
+  it('say so when nobody has the diagram open', async () => {
+    expect((await call('get_view', { id: 'factory' })).text).toMatch(/^Nobody has "factory" open in the app right now.*\/\?doc=factory$/)
+    const shown = await call('show_only', { id: 'factory', shapes: ['Planner', 'Coder'] })
+    expect(shown.isError).toBeFalsy()
+    expect(shown.text).toMatch(/^Showing only 2 shapes; show_all brings the rest back\.\nNobody has this diagram open in the app, so nobody saw that\./)
+  })
+
+  it('each sends the tab the actions it stands for, with shapes and layers by id', async () => {
+    const page = await tab('factory')
+    const sent = async (name: string, args: Record<string, unknown>): Promise<unknown[]> => {
+      const answer = await call(name, { id: 'factory', ...args })
+      expect(answer.isError, `${name}: ${answer.text}`).toBeFalsy()
+      expect(answer.text, name).toContain('Done in the tab that has the diagram open.')
+      return (await page.next('ui')).actions
+    }
+    expect(await sent('show_only', { shapes: ['Planner', 'Coder'] })).toEqual([{ type: 'showOnly', shapes: ['n1', 'n2'] }, { type: 'view', fit: ['n1', 'n2'] }])
+    expect(await sent('show_only', { shapes: ['Jobs'], frame: false })).toEqual([{ type: 'showOnly', shapes: ['n5'] }])
+    expect(await sent('show_all', { layers: true, frame: true })).toEqual([{ type: 'showAll' }, { type: 'focusLayers', layers: [] }, { type: 'view', fit: 'all' }])
+    expect(await sent('select', { shapes: ['Orders DB'], connectors: ['e1'], frame: true })).toEqual([{ type: 'select', shapes: ['n4'], connectors: ['e1'] }, { type: 'view', fit: 'selection' }])
+    expect(await sent('select', {})).toEqual([{ type: 'select', shapes: [], connectors: [] }])
+    expect(await sent('focus_layers', { layers: ['Data'] })).toEqual([{ type: 'focusLayers', layers: ['l1'] }])
+    expect(await sent('set_view', { mode: '3d', viewpoint: 'top', frame: ['Coder', 'Tester'] })).toEqual([{ type: 'view', mode: '3d', preset: 'top', fit: ['n2', 'n3'] }])
+    expect(await sent('set_view', { frame: 'all' })).toEqual([{ type: 'view', fit: 'all' }])
+    expect(await sent('open_inner_diagram', { shape: 'Planner' })).toEqual([{ type: 'openDiagram', shape: 'n1' }])
+    expect(await sent('say', { message: 'Showing the agents', tone: 'success' })).toEqual([{ type: 'toast', message: 'Showing the agents', tone: 'success' }])
+    page.close()
+  })
+
+  it('get_view says what the tab reported, in words with labels', async () => {
+    const page = await tab('factory')
+    await fetch(`${base}/api/diagrams/factory/ui`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ view: { selection: { shapes: ['n2', 'n3'], connectors: [] }, shown: null, focusLayers: [], activeLayer: 'l2', openDiagram: null, viewMode: '2d' } }),
+    })
+    const view = await call('get_view', { id: 'factory' })
+    expect(view.text).toMatch(/^View: 2D \(flat, from above\)\nOn the stage: the main diagram\nSelected: 2 shapes: n2 "Coder", n3 "Tester"\nShown: everything\n/)
+    expect(view.text).toMatch(/\(one tab has "factory" open; revision \d+\)$/)
+    // The playhead of a run is said with its seconds: this text is all the tool answers, and they are what
+    // run_scenario takes as "at" to say what waits where the person is (ai-factory-toc.md, T8.4, third row).
+    const watching = { selection: { shapes: [], connectors: [] }, shown: null, focusLayers: [], activeLayer: null, openDiagram: null, viewMode: '2d', appMode: 'factory', factoryView: 'bottleneck', scenario: null, playing: false, time: 431_100, beat: 0, run: { status: 'ready', headline: '108 of 704 done' } }
+    await fetch(`${base}/api/diagrams/factory/ui`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view: watching }) })
+    expect((await call('get_view', { id: 'factory' })).text).toMatch(/^Playback: paused at .*5 days in \(431,100 s\)$/m)
+    page.close()
+  })
+
+  it('say that the tab was taken to another diagram when "diagram" is not the one it shows', async () => {
+    await call('apply_ops', { id: 'factory', ops: [{ op: 'addShape', concept: 'service', label: 'Router', diagram: 'Inside planner' }] })
+    const page = await tab('factory')
+    const report = (openDiagram: string | null): Promise<Response> =>
+      fetch(`${base}/api/diagrams/factory/ui`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ view: { selection: { shapes: [], connectors: [] }, shown: null, focusLayers: [], activeLayer: null, openDiagram, viewMode: '2d' } }),
+      })
+    await report(null)
+    const inside = await call('select', { id: 'factory', shapes: ['Router'], diagram: 'g1' })
+    expect(inside.text).toBe('Selected 1 thing.\nDone in the tab that has the diagram open. The tab was showing another diagram, so it was taken to sub-diagram g1 first, and it is still there.')
+    expect(await page.next('ui')).toMatchObject({ diagram: 'g1', actions: [{ type: 'select' }] })
+    // The tab is inside now: the same call moves nothing and says nothing of it; "root" takes it back out.
+    await report('g1')
+    expect((await call('show_only', { id: 'factory', shapes: ['Router'], diagram: 'g1' })).text).not.toMatch(/taken to/)
+    expect((await page.next('ui')).diagram).toBe('g1')
+    expect((await call('select', { id: 'factory', shapes: ['Coder'], diagram: 'root' })).text).toMatch(/so it was taken to the main diagram first/)
+    expect((await page.next('ui')).diagram).toBeNull()
+    // The tab says where it is before it goes, as a page does once it is taken back out: an action that names
+    // no diagram is read in the diagram that a tab last said, until the server hears that the tab has closed.
+    await report(null)
+    page.close()
+  })
+
+  it('refuse a shape that is not there, in words a model can act on', async () => {
+    const refused = await call('show_only', { id: 'factory', shapes: ['Plannr'], diagram: 'root' })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toMatch(/"shapes\[0\]" "Plannr" is not the id or the label of a shape in the diagram\. Did you mean "Planner"/)
+    expect((await call('open_inner_diagram', { id: 'factory', shape: 'Coder' })).text).toMatch(/has no sub-diagram to open/)
+    expect((await call('focus_layers', { id: 'factory', layers: ['Nowhere'] })).text).toMatch(/is not the id or the name of a layer/)
+  })
+})
+
+describe('update_where', () => {
+  it('changes everything that matches a rule and says how many did', async () => {
+    const agents = await call('update_where', { id: 'factory', shapes: { concept: 'ephemeral-agent' }, set: { style: { fill: 'teal' } } })
+    expect(agents.text).toMatch(/^1\. changed 2 that matched the rule: n2, n3\n"factory" is now at revision \d+/)
+    const lines = await call('update_where', { id: 'factory', connectors: { to: { concept: 'queue' } }, set: { style: { dash: 'dashed' } } })
+    expect(lines.text).toMatch(/^1\. changed 1 that matched the rule: e2/)
+    expect((await call('get_diagram', { id: 'factory' })).text).toMatch(/-> n5 "Jobs" on "Data" \(e2, dashed\)/)
+  })
+
+  it('tries a rule without changing anything, and says when nothing matches', async () => {
+    const before = (await call('get_diagram', { id: 'factory' })).text
+    const tried = await call('update_where', { id: 'factory', shapes: { family: 'Agents' }, set: { concept: 'always-on-agent' }, dryRun: true })
+    // A dry run says that it is one, before and after what would have happened.
+    expect(tried.text).toMatch(/^Dry run: nothing was changed\. This is what would happen:\n1\. changed 3 that matched the rule/)
+    expect(tried.text).toMatch(/"factory" is still at revision \d+\. Afterwards it would have: /)
+    expect(tried.text).not.toMatch(/is now at revision/)
+    expect((await call('get_diagram', { id: 'factory' })).text).toBe(before)
+    const none = await call('update_where', { id: 'factory', shapes: { concept: 'cache' }, set: { locked: true } })
+    expect(none.text).toMatch(/^1\. the rule matched nothing/)
+    expect(none.text).toMatch(/Warnings:\n- ops\[0\] \(updateWhere\): the rule matched nothing in the diagram/)
+    const refused = await call('update_where', { id: 'factory', shapes: { concept: 'databse' }, set: { locked: true } })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toMatch(/Did you mean "database"/)
+  })
+})
+
+describe('shape themes for a model', () => {
+  it('get_catalogue names the theme and sizes concepts for a diagram\'s own; get_diagram names it too', async () => {
+    const usual = await call('get_catalogue')
+    expect(usual.text).toMatch(/Shape theme: tiles \(the one new diagrams start with\)/)
+    expect(usual.text).toMatch(/Themes \(change with the operation \{ "op": "setSettings", "shapeTheme": … \}.*classic \(Classic shapes\)/)
+    const tiles = (await call('get_catalogue', { search: 'orchestrator', id: 'factory' })).text
+    expect(tiles).toMatch(/- orchestrator \(picture, /)
+    await call('apply_ops', { id: 'factory', ops: [{ op: 'setSettings', shapeTheme: 'classic' }] })
+    expect((await call('get_catalogue', { search: 'orchestrator', id: 'Factory' })).text).not.toMatch(/- orchestrator \(picture, /)
+    expect((await call('get_diagram', { id: 'factory' })).text).toMatch(/^Settings: shape theme classic, /m)
+  })
+})

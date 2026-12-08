@@ -1,0 +1,448 @@
+import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
+import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
+import { droppedSaid, isAddedViewId, PAN_WAYS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { jsonOf } from '../../src/model/line'
+import { NAME } from '../../src/name.mjs'
+import { ServerError } from '../client'
+import { flag, list, number, parserSaid, text } from '../args'
+import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
+import type { Command } from '../command'
+import { CliError, EXIT, UsageError } from '../errors'
+import { readSource } from '../files'
+import { noSuchStep, wrapped } from '../format'
+import { commandName } from '../host/installed'
+import { toCopy } from '../toCopy'
+import { forgivingId, resolveWhere } from '../where'
+
+/**
+ * The view: what a person has in front of them in the app, and changing it from the command line. None of
+ * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
+ */
+
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario'] as const
+type Verb = (typeof VERBS)[number]
+
+const VIEWPOINTS = ['iso', 'top', 'front', 'side']
+const TONES = ['info', 'success', 'error']
+const PARTS = ['lead', 'load']
+/** The pieces of work a run can be asked for by a word; a number names one too. "first" is the older word for the lead. */
+export const WORK_WORDS = ['lead', 'slowest', 'costliest', 'failed'] as const
+
+/** The line that says how a diagram is opened in the app, for a person to copy: it names the diagram only where a shell hands its id on as it is. */
+export const openItWith = (id: string): string => `Open it with: ${commandName()} open ${toCopy(id, '<the diagram>', LONGEST_FOUND_ID)}`
+
+/** "none", however it is written: no what-if. */
+export function isNone(written: string): boolean {
+  return written.trim().toLowerCase() === 'none'
+}
+
+/**
+ * A piece of work as it is written on a command line: "lead", "slowest", "costliest", "failed" or its number
+ * ("first" is still read, as the lead). Undefined for anything else.
+ */
+export function workNamed(written: string): (typeof WORK_WORDS)[number] | number | undefined {
+  const word = written.trim().toLowerCase()
+  if (word === 'first') return 'lead'
+  const known = WORK_WORDS.find((candidate) => candidate === word)
+  if (known) return known
+  return /^\d+$/.test(word) ? Number(word) : undefined
+}
+
+/** Where a tab is taken in the AI factory: every field is optional. */
+export interface ScenarioView {
+  /** The scenario to take in hand: its name or id. */
+  scenario?: string
+  view?: string
+  part?: string
+  /** A what-if's name or id; "none" takes the what-if off the stage. */
+  whatIf?: string
+  lens?: string
+  play?: boolean
+  /** A step to go to, 0 the first. */
+  beat?: number
+  /** A moment to go to instead, in seconds from the start of the run. */
+  time?: number
+  /** The piece of work to follow. */
+  work?: string | number
+  /** What is written on a shape: it is selected and brought into view. */
+  pick?: string
+  present?: boolean
+}
+
+/**
+ * The two view actions that take a tab somewhere in the AI factory (docs/api.md, "The view"): `factory`, and
+ * `playback` when there is a step, a moment, a piece of work or a shape to go to. Pure; the server checks them.
+ */
+export function scenarioActions(wanted: ScenarioView): Array<Record<string, unknown>> {
+  const factory: Record<string, unknown> = { type: 'factory', mode: 'factory' }
+  if (wanted.view !== undefined) factory.view = wanted.view
+  if (wanted.scenario !== undefined) factory.scenario = wanted.scenario
+  if (wanted.part !== undefined) factory.part = wanted.part
+  if (wanted.whatIf !== undefined) factory.whatIf = isNone(wanted.whatIf) ? null : wanted.whatIf
+  if (wanted.lens !== undefined) factory.lens = wanted.lens
+  if (wanted.present !== undefined) factory.present = wanted.present
+  const actions = [factory]
+  if (wanted.play || wanted.beat !== undefined || wanted.time !== undefined || wanted.work !== undefined || wanted.pick !== undefined) {
+    // A step, a piece of work or a shape to look at is something to stop at: without "play" the tab pauses there
+    // (a bare seek would leave a scenario that is playing to run on).
+    const playback: Record<string, unknown> = { type: 'playback', do: wanted.play ? 'play' : 'pause' }
+    if (wanted.beat !== undefined) playback.beat = wanted.beat
+    else if (wanted.time !== undefined) playback.time = wanted.time
+    if (wanted.work !== undefined) playback.follow = wanted.work === 'first' ? 'lead' : wanted.work
+    if (wanted.pick !== undefined) playback.pick = wanted.pick
+    actions.push(playback)
+  }
+  return actions
+}
+
+/** The options of "view … scenario" by the field of the action each one becomes. */
+const SCENARIO_FLAGS: Record<string, string> = { view: '--view', part: '--part', whatIf: '--what-if', lens: '--lens', present: '--present', beat: '--beat', time: '--time', follow: '--work', pick: '--pick' }
+
+/**
+ * A refusal of "view … scenario" in the words of the command line: the server says which action of the list it
+ * refused and names its field ('actions[0] (factory): "whatIf" …'); whoever typed flags is told the flag.
+ */
+export function scenarioRefusalInFlags(message: string): string {
+  return message
+    .replace(/^actions\[\d+\] \((?:factory|playback)\): /, '')
+    .replace(/^"(view|part|whatIf|lens|present|beat|time|follow|pick)"(:?) /, (_all, field: string, colon: string) => `${SCENARIO_FLAGS[field]}${colon} `)
+    .replace(/; null for none\.$/, '; none takes the what-if off.')
+}
+
+/** True for what --actions holds as the actions themselves: a list, or one action, begins with a bracket. Anything else names a file. */
+const typedHere = (written: string): boolean => ['[', '{', ''].includes(written.trimStart().charAt(0))
+
+/** The view actions a command line asks for (docs/api.md, "The view"). Pure. */
+export function viewActions(
+  verb: string,
+  rest: readonly string[],
+  options: {
+    connectors?: readonly string[]
+    viewpoint?: string
+    frame?: string
+    tone?: string
+    keepView?: boolean
+    layers?: readonly string[]
+    keepZoom?: boolean
+    saved?: string
+    zoom?: string
+    view?: string
+    play?: boolean
+    beat?: number
+    time?: number
+    part?: string
+    whatIf?: string
+    lens?: string
+    work?: string
+    pick?: string
+    present?: boolean
+  } = {},
+): Array<Record<string, unknown>> {
+  const usage = (message: string): never => {
+    throw new UsageError(message, 'view')
+  }
+  if (!(VERBS as readonly string[]).includes(verb)) usage(`"view" does not know ${show(verb)}. It takes: ${VERBS.join(', ')} (or nothing, to see what is on screen).`)
+  if (options.viewpoint !== undefined && !VIEWPOINTS.includes(options.viewpoint)) usage(`--viewpoint must be one of ${VIEWPOINTS.join(', ')}, not ${show(options.viewpoint)}.`)
+  if (options.tone !== undefined && !TONES.includes(options.tone)) usage(`--tone must be one of ${TONES.join(', ')}, not ${show(options.tone)}.`)
+  const framed = (value: string | undefined): unknown => (value === undefined ? undefined : value === 'all' || value === 'selection' ? value : value.split(',').map((part) => part.trim()).filter(Boolean))
+  const needs = (what: string): void => {
+    if (rest.length === 0) usage(`"view ${verb}" needs ${what}.`)
+  }
+  const none = (): void => {
+    if (rest.length > 0) usage(`"view ${verb}" takes nothing after it; got ${showSome(rest)}.`)
+  }
+  // A zoom as it is written, after the verb "zoom" or after --zoom: in, out, or a percent ("100", "100%"). The server holds the range.
+  const zoomTo = (value: string, asked: string): 'in' | 'out' | number => {
+    const written = value.trim().toLowerCase()
+    if (written === 'in' || written === 'out') return written
+    if (!/^\d+(\.\d+)?%?$/.test(written)) usage(`${asked} needs in, out or a percent from ${ZOOM_PERCENT.least} to ${ZOOM_PERCENT.most}, as the status bar shows it.`)
+    return Number(written.replace('%', ''))
+  }
+  switch (verb as Verb) {
+    case 'select':
+      return [{ type: 'select', shapes: [...rest], connectors: [...(options.connectors ?? [])] }]
+    case 'show-only': {
+      needs('the shapes to show (ids or labels)')
+      const actions: Array<Record<string, unknown>> = [{ type: 'showOnly', shapes: [...rest] }]
+      if (!options.keepView) actions.push({ type: 'view', fit: [...rest] })
+      return actions
+    }
+    case 'show-all':
+      none()
+      return [{ type: 'showAll' }]
+    case 'focus':
+      return [{ type: 'focusLayers', layers: [...rest] }]
+    case 'hide':
+      return [{ type: 'focusLayers', hide: [...rest] }]
+    case 'zoom':
+      return [{ type: 'view', zoom: zoomTo(rest.length === 1 ? rest[0] : '', '"view zoom"') }]
+    case 'pan': {
+      const way = PAN_WAYS.find((one) => rest.length === 1 && one === rest[0].trim().toLowerCase())
+      if (!way) usage(`"view pan" needs one of ${PAN_WAYS.join(', ')}: one step sideways, as the arrow key.`)
+      return [{ type: 'view', pan: way }]
+    }
+    case '2d':
+    case '3d': {
+      none()
+      const action: Record<string, unknown> = { type: 'view', mode: verb }
+      if (options.viewpoint !== undefined) action.preset = options.viewpoint
+      if (options.frame !== undefined) action.fit = framed(options.frame)
+      if (options.zoom !== undefined) action.zoom = zoomTo(options.zoom, '--zoom')
+      return [action]
+    }
+    case 'frame': {
+      if (options.saved !== undefined) {
+        if (rest.length > 0 || (options.layers ?? []).length > 0 || options.keepZoom || options.viewpoint !== undefined) usage('--saved goes to a saved view as it was saved: give it with "frame" alone, or with --zoom.')
+        return [{ type: 'view', saved: options.saved, ...(options.zoom === undefined ? {} : { zoom: zoomTo(options.zoom, '--zoom') }) }]
+      }
+      const layers = options.layers ?? []
+      // With --layer and no shape, the layers' shapes alone are framed.
+      const action: Record<string, unknown> = layers.length > 0 && rest.length === 0 ? { type: 'view' } : { type: 'view', fit: rest.length === 0 ? 'all' : rest.length === 1 && (rest[0] === 'all' || rest[0] === 'selection') ? rest[0] : [...rest] }
+      if (layers.length > 0) action.layers = [...layers]
+      if (options.keepZoom) action.keepZoom = true
+      if (options.viewpoint !== undefined) action.preset = options.viewpoint
+      if (options.zoom !== undefined) action.zoom = zoomTo(options.zoom, '--zoom')
+      return [action]
+    }
+    case 'open':
+      if (rest.length !== 1) usage('"view open" needs one shape: the one whose inner diagram to open.')
+      return [{ type: 'openDiagram', shape: rest[0] }]
+    case 'close':
+      none()
+      return [{ type: 'closeDiagram' }]
+    case 'scenario': {
+      if (rest.length !== 1) usage('"view scenario" needs one scenario: its name (in quotes when it has spaces) or its id.')
+      const oneOf = (option: string, value: string | undefined, allowed: readonly string[]): void => {
+        if (value !== undefined && !allowed.includes(value)) usage(`${option} must be one of ${allowed.join(', ')}, not ${show(value)}.`)
+      }
+      // The id of a view that was added (x-...) is passed on: only the server knows which are added.
+      if (!isAddedViewId(options.view)) oneOf('--view', options.view, FACTORY_VIEW_IDS)
+      oneOf('--part', options.part, PARTS)
+      oneOf('--lens', options.lens, FACTORY_LENS_IDS)
+      if (options.play && options.beat !== undefined) usage('Give either --play or --beat, not both.')
+      if (options.beat !== undefined && options.time !== undefined) usage('Give either --beat (a step) or --time (a moment), not both.')
+      const work = options.work === undefined ? undefined : workNamed(options.work)
+      if (options.work !== undefined && work === undefined) usage(`--work must be one of ${WORK_WORDS.join(', ')}, or the number of a piece of work, not ${show(options.work)}.`)
+      if (options.whatIf !== undefined && options.whatIf.trim() === '') usage('--what-if needs the name of a what-if, or none.')
+      if (options.pick !== undefined && options.pick.trim() === '') usage('--pick needs what is written on a shape, or its id.')
+      // Steps are numbered from 1 on the command line, as the outline numbers them; a beat counts from 0.
+      return scenarioActions({
+        scenario: rest[0],
+        view: options.view,
+        part: options.part,
+        whatIf: options.whatIf,
+        lens: options.lens,
+        play: options.play,
+        beat: options.beat === undefined ? undefined : options.beat - 1,
+        time: options.time,
+        work,
+        pick: options.pick,
+        present: options.present,
+      })
+    }
+    default: {
+      needs('the message')
+      const message = rest.join(' ')
+      return [options.tone === undefined ? { type: 'toast', message } : { type: 'toast', message, tone: options.tone }]
+    }
+  }
+}
+
+export const viewCommand: Command = {
+  name: 'view',
+  group: 'Drawing',
+  summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario] [arguments] [options]`,
+  help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
+the inner diagram that is open, what is selected, what is shown, the layers in focus).
+
+With a verb: changes that view in every tab that has the diagram open. The diagram itself is never
+changed, nothing is saved and there is nothing to undo. Needs the server ("${NAME.command} serve"), because the
+view lives in the app. The answer ends with what the person now sees. While they drag a shape, type,
+turn the view or have a dialog open, the command waits for their hand; after three seconds it is
+dropped whole and says so.
+
+  select [<shape>...]        select these shapes (ids or labels); none clears the selection
+  show-only <shape>...       show only these shapes and the connectors between them, and frame them
+  show-all                   show everything again, a layer taken off the screen with "hide" too
+  focus [<layer>...]         put these layers in focus (the others are dimmed); none turns focus off
+  hide [<layer>...]          take these layers off the screen in every tab, with nothing saved; none (or
+                             show-all, or a reload) brings them back. For good: ${NAME.command} apply with
+                             { "op": "updateLayer", "layer": "…", "visible": false }
+  2d | 3d                    switch to the flat view or the 3D view
+  frame [all|selection|<shape>...]   fit that into the view (default: everything); a zone is a shape
+  zoom in|out|<percent>      one step closer or further out, as the person's key, or to a percent
+                             (${ZOOM_PERCENT.least} to ${ZOOM_PERCENT.most}, as the status bar shows it)
+  pan left|right|up|down     one step sideways, as the person's arrow key
+  open <shape>               open the diagram inside a shape
+  close                      go back out of the inner diagram
+  say <message>              show a short message on screen
+  scenario <name>            go to the AI factory interface and take this scenario in hand; with its
+                             options also open a view, choose the part that plays, put a what-if or a lens
+                             on the stage, play it, go to a step, follow a piece of work, point at a shape,
+                             or present
+
+Arguments
+${DIAGRAM_ARGUMENT}
+
+Options
+  --connector <id>       with select: also select this connector (repeat for more)
+  --viewpoint <name>     with 3d or frame: look from iso, top, front or side
+  --frame <what>         with 2d or 3d: also frame all, selection, or shapes separated by commas
+  --keep-view            with show-only: do not frame what is shown
+  --layer <layer>        with frame: go to this layer, by name or id: its shapes are framed (repeat for more)
+  --keep-zoom            with frame and shapes or --layer: the least move that brings them into the
+                         window, at the zoom the person has
+  --saved <view>         with frame and nothing else: go to this saved view of the diagram, by name or id,
+                         as the person's own press on it does
+  --zoom <percent>       with frame, 2d or 3d: after the framing, zoom to this percent (or in, out): a
+                         framed shape stands in the middle at that percent, its neighbours in sight
+  --tone <tone>          with say: info (default), success or error
+  --view <view>          with scenario: build, story, simulate, observe, bottleneck, movie or phases, or the
+                         id of a view that was added (x-...)
+  --part <part>          with scenario: lead (its first piece of work alone) or load (everything it sends)
+  --what-if <name>       with scenario: put this what-if of the scenario on the stage; none takes it off
+  --lens <lens>          with scenario: what the shapes show and what is lit, one of
+${wrapped(FACTORY_LENS_IDS, 25, 100)}
+                         (waiting, load, cost, time and outcomes need a run)
+  --play                 with scenario: play it
+  --beat <n>             with scenario: go to step n and stop there (1 is the first)
+  --time <seconds>       with scenario: go to this moment of the run instead of a step
+  --work <which>         with scenario: follow a piece of work: ${WORK_WORDS.join(', ')}, or its number.
+                         The answer names it; while one is followed, --beat counts its own hops
+  --pick <shape>         with scenario: select the shape with this written on it and bring it into view
+                         (in Observe its first row is picked; elsewhere what waits for it is lit and
+                         framed with it, where work waits for it; while presenting it is not left
+                         selected)
+  --present              with scenario: present (the interface hidden); --no-present leaves presenting
+  --in <sub-diagram>     the inner diagram the shapes belong to, when it is not the one that is open
+  --actions <json|file|->
+                         send these actions as they are: a JSON list (docs/api.md, "The view").
+                         A value that begins with [ or { is the list itself; anything else is the
+                         name of a file that holds it (./ before a name that begins with [ or {),
+                         and - is standard input
+${GLOBAL_HELP}
+                         (with --json: { view, tabs } or { actions, tabs })
+
+Examples
+  ${NAME.command} view checkout
+  ${NAME.command} view checkout show-only "API gateway" Orders "Orders DB"
+  ${NAME.command} view checkout 3d --viewpoint iso --frame all
+  ${NAME.command} view checkout focus Data
+  ${NAME.command} view checkout frame --layer Data
+  ${NAME.command} view checkout zoom in
+  ${NAME.command} view checkout frame "Orders DB" --zoom 100
+  ${NAME.command} view checkout hide "People and surfaces"
+  ${NAME.command} view checkout say "Showing the order path" --tone success
+  ${NAME.command} view ticket-line scenario "Ticket to pull request" --view story --play
+  ${NAME.command} view ticket-line scenario "A busy day" --view observe --work slowest --pick Reviewer --lens people`,
+  options: {
+    connector: { type: 'string', multiple: true },
+    viewpoint: { type: 'string' },
+    frame: { type: 'string' },
+    'keep-view': { type: 'boolean' },
+    layer: { type: 'string', multiple: true },
+    'keep-zoom': { type: 'boolean' },
+    saved: { type: 'string' },
+    zoom: { type: 'string' },
+    tone: { type: 'string' },
+    view: { type: 'string' },
+    part: { type: 'string' },
+    'what-if': { type: 'string' },
+    lens: { type: 'string' },
+    play: { type: 'boolean' },
+    beat: { type: 'string' },
+    time: { type: 'string' },
+    work: { type: 'string' },
+    pick: { type: 'string' },
+    present: { type: 'boolean' },
+    in: { type: 'string' },
+    actions: { type: 'string' },
+  },
+  positionals: [1, 200],
+  verbs: { at: 1, names: VERBS },
+  run: async (ctx, args) => {
+    const [diagram, verb, ...rest] = args.positionals
+    const where = await resolveWhere(ctx.globals, ctx.io)
+    if (where.kind !== 'server') {
+      throw new CliError(
+        `The view lives in the app, which is served by the ${NAME.display} server, and none is running. Start one with "${commandName()} serve --background", open the diagram ("${commandName()} open <diagram>"), then try again.`,
+        EXIT.unavailable,
+      )
+    }
+    const { client } = where
+    const id = forgivingId(diagram)
+    const written = text(args, 'actions')
+    const raw = written === undefined || typedHere(written) ? written : (await readSource(ctx.io, written)).text
+    const beat = number(text(args, 'beat'), '--beat', { integer: true, min: 1 })
+
+    if (verb === undefined && raw === undefined) {
+      const view = await id.run((name) => client.view(name))
+      return {
+        json: { id: view.id, server: client.url, tabs: view.tabs, view: view.view, at: view.at },
+        text: view.view === null ? `Nobody has ${showId(view.id)} open in the app. ${openItWith(view.id)}` : `${view.text}\n${view.tabs === 1 ? 'One tab has' : `${view.tabs} tabs have`} ${showId(view.id)} open.`,
+      }
+    }
+
+    let actions: unknown[]
+    if (raw !== undefined) {
+      if (verb !== undefined) throw new UsageError('Give either a verb or --actions, not both.', 'view')
+      try {
+        const parsed: unknown = jsonOf(raw)
+        actions = Array.isArray(parsed) ? parsed : [parsed]
+      } catch (error) {
+        throw new UsageError(`--actions is not valid JSON (${parserSaid(error)}). It takes a list like [{"type":"showOnly","shapes":["n1","n2"]}].`, 'view')
+      }
+    } else {
+      actions = viewActions(verb, rest, {
+        connectors: list(args, 'connector'),
+        viewpoint: text(args, 'viewpoint'),
+        frame: text(args, 'frame'),
+        tone: text(args, 'tone'),
+        keepView: flag(args, 'keep-view') === true,
+        layers: list(args, 'layer'),
+        keepZoom: flag(args, 'keep-zoom') === true,
+        saved: text(args, 'saved'),
+        zoom: text(args, 'zoom'),
+        view: text(args, 'view'),
+        play: flag(args, 'play') === true,
+        beat,
+        time: number(text(args, 'time'), '--time', { min: 0 }),
+        part: text(args, 'part')?.trim().toLowerCase(),
+        whatIf: text(args, 'what-if'),
+        lens: text(args, 'lens')?.trim().toLowerCase(),
+        work: text(args, 'work'),
+        pick: text(args, 'pick'),
+        present: flag(args, 'present'),
+      })
+    }
+    let sent
+    try {
+      sent = await id.run((name) => client.sendUi(name, actions, text(args, 'in'), true))
+    } catch (error) {
+      if (raw !== undefined || !(error instanceof ServerError)) throw error
+      // A step that is not there. The server counts steps from 0; the command line numbers them from 1.
+      if (beat === undefined || error.steps === undefined) {
+        // Anything else the server refuses of a scenario's options (a what-if, a shape, a piece of work that is
+        // not there): it names the action's field, the command line its option.
+        if (verb === 'scenario' && error.status === 400) throw new CliError(scenarioRefusalInFlags(error.message), EXIT.refused)
+        throw error
+      }
+      throw new CliError(noSuchStep('--beat', beat, error.steps, show(rest[0]), '', error.following), EXIT.refused, { steps: error.steps, ...(error.following === undefined ? {} : { following: error.following }) })
+    }
+    // After --work: the piece of work the tab follows, as the run says it, and why when it is not the one asked for.
+    const follows = sent.following === undefined ? '' : sent.note !== undefined ? ` ${sent.note}` : sent.following === null ? '' : ` Following ${JSON.stringify(sent.following)}.`
+    const went = sent.moved ? ` The tab was showing another diagram, so it was taken to ${sent.diagram === undefined || sent.diagram === 'root' ? 'the main diagram' : `sub-diagram ${sent.diagram}`} first.` : ''
+    const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so nobody saw it. ${openItWith(sent.id)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
+    const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
+    // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
+    const dropped = droppedSaid(sent)
+    const told = toldBack(sent)
+    const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
+    return {
+      json: { id: sent.id, server: client.url, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
+      text: dropped ?? (told && sent.tabs > 0 ? `${seen}\n${told}` : seen),
+      exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : EXIT.ok,
+    }
+  },
+}
