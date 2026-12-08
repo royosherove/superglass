@@ -366,6 +366,8 @@ test('a frame of box characters in the monospace font reads as one line at 50, 1
     return !words.painted && words.laidOut.length === 1 && words.waiting.length === 0
   }
   await expect.poll(laidOut).toBe(true)
+  // The fit glides to its place, and a zoom is reckoned from the per cent shown: set on the way, it would rest beside the per cent asked.
+  await viewAtRest(page)
 
   for (const percent of [50, 100, 200]) {
     await page.evaluate((to) => {
