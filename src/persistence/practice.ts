@@ -35,7 +35,7 @@ import {
  *   diagram, their recent diagrams and what their other tabs write there are neither read nor changed;
  * - the switches this browser remembers (the interface, the view, the docks, the signs, the scenario in hand…)
  *   are neither read nor changed either: `localStorage` is answered from a map of this module's own for every
- *   key that begins `arch3d.` and is not on the short list below. The map starts empty, so every store starts as
+ *   key of the app that is not on the short list below. The map starts empty, so every store starts as
  *   in a browser that remembers nothing and reads back what the session itself wrote; nothing is written, so
  *   nothing has to be put back, and a crash leaves nothing behind. **The map answers for the page's life, not
  *   only while the session lasts**: a store that read its switches during the session
@@ -91,7 +91,7 @@ export function practiceAsked(): string | null {
 
 /**
  * The keys of `localStorage` that a practice session reads and writes for real, as every session does. Every
- * other key that begins `arch3d.` is the session's own, and stays the page's own after it for the page's life.
+ * other key of the app is the session's own, and stays the page's own after it for the page's life.
  */
 const THROUGH: ReadonlySet<string> = new Set([
   // Every key `storage.ts` names. A practice session leaves them as they are by writing none of them.

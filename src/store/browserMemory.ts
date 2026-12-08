@@ -5,13 +5,14 @@
  * (src/persistence/storage.ts).
  *
  * A key is declared in the file that keeps something under it, and made here (`browserKey`): no file types what
- * a key begins with. The door says whose key a stored key is: a listener of the storage's event and a row that
- * names a key ask it, and compare no key by its letters.
+ * a key begins with. It is declared with the word that the name's declaration writes and stored under the word
+ * that the browser is on (`storedKey`). The door says whose key a stored key is: a listener of the storage's
+ * event and a row that names a key ask it, and compare no key by its letters.
  *
  * Storage can be blocked for the site, full, or missing altogether, and every one of those shows up as an
  * exception from a different call. Nothing in this file throws: reads come back empty and writes say how they went.
- * The browser's storage is asked for anew at every call and never kept: a test puts its own in its place, and a
- * practice session answers for it.
+ * The browser's storage is asked for anew at every call and never kept, and so is the word that the browser is
+ * on: a test puts its own storage in its place, and a practice session answers for it.
  *
  * It imports the name's declaration and nothing else, so that anything may read it: the stores, which lie under
  * persistence, as well.
@@ -20,8 +21,10 @@ import { TECH } from '../name.mjs'
 
 /* ------------------------------------- a key of the app, and whose key a stored key is */
 
-/** What every key of the app begins with: the name's declaration writes it. */
+/** What every key of the app begins with as it is declared: the name's declaration writes it. */
 const APP_PREFIX = TECH.browserPrefix.written
+/** Every prefix that a key of the app is read under: today's word first, then each earlier one. */
+const PREFIXES = TECH.browserPrefix.read
 
 /**
  * A key of what the browser keeps for the app: the prefix that the name's declaration writes, and the key's own
@@ -30,12 +33,47 @@ const APP_PREFIX = TECH.browserPrefix.written
 export const browserKey = (rest: string): string => `${APP_PREFIX}${rest}`
 
 /**
- * The key, as the app declares it, of a key as the browser stores it; null for a key that is not the app's, and
- * for no key. A key is stored under the letters that it is declared with. It asks nothing of the storage: a
- * practice session asks it from inside the storage's own functions.
+ * What a key of the app begins with in this browser: the prefix of the newest word that a key of its local
+ * storage begins with, and the prefix that the declaration writes where none begins with any. It reads how many
+ * keys the storage holds and their names, and nothing else of it: no value, and none of the calls that read,
+ * write or remove one. A storage that is not there, or that cannot be listed, holds no key. Asked anew at every
+ * call, so every tab of a browser answers alike at every moment.
+ */
+function prefixInUse(): string {
+  try {
+    const store = storage()
+    const count = store?.length ?? 0
+    let newest = PREFIXES.length
+    // A key of today's word settles it.
+    for (let nth = 0; nth < count && newest > 0; nth++) {
+      const name = store?.key(nth) ?? ''
+      const word = PREFIXES.findIndex((prefix) => name.startsWith(prefix))
+      if (word !== -1 && word < newest) newest = word
+    }
+    return newest < PREFIXES.length ? PREFIXES[newest] : APP_PREFIX
+  } catch {
+    // The storage is blocked, or does not list its keys.
+    return APP_PREFIX
+  }
+}
+
+/**
+ * The key under which this browser holds a key of the app: the key's own part behind the prefix in use. A key
+ * that is not the app's is handed back as it is.
+ */
+export function storedKey(key: string): string {
+  return key.startsWith(APP_PREFIX) ? `${prefixInUse()}${key.slice(APP_PREFIX.length)}` : key
+}
+
+/**
+ * The key, as the app declares it, of a key as the browser stores it under the word in use; null for a key of
+ * another word, for a key that is not the app's, and for no key. It reads the names of the storage's keys
+ * alone: a practice session asks it from inside the storage's own functions.
  */
 export function declaredKey(stored: string | null): string | null {
-  return stored !== null && stored.startsWith(APP_PREFIX) ? stored : null
+  if (stored === null) return null
+  const prefix = prefixInUse()
+  return stored.startsWith(prefix) ? `${APP_PREFIX}${stored.slice(prefix.length)}` : null
 }
 
 /* -------------------------------------------------------------- local storage */
@@ -100,18 +138,18 @@ export function removeStoredItem(stored: string): void {
   }
 }
 
-/* By a key as it is declared: a key is stored under the letters that it is declared with. */
+/* By a key as it is declared: it is read, written and removed where the word in use stores it. */
 
 export function readItem(key: string): string | null {
-  return readStoredItem(key)
+  return readStoredItem(storedKey(key))
 }
 
 export function writeItem(key: string, value: string): WriteResult {
-  return writeStoredItem(key, value)
+  return writeStoredItem(storedKey(key), value)
 }
 
 export function removeItem(key: string): void {
-  removeStoredItem(key)
+  removeStoredItem(storedKey(key))
 }
 
 const PROBE_KEY = browserKey('probe')
@@ -136,10 +174,15 @@ function session(): Storage | null {
   }
 }
 
+/*
+ * By a key as it is declared: a tab's key is stored under the word that the browser is on, which the keys kept
+ * between visits tell.
+ */
+
 /** A value kept for this tab only (it survives a reload, not the tab). Null when there is none or it cannot be read. */
 export function readTabItem(key: string): string | null {
   try {
-    return session()?.getItem(key) ?? null
+    return session()?.getItem(storedKey(key)) ?? null
   } catch {
     return null
   }
@@ -147,9 +190,10 @@ export function readTabItem(key: string): string | null {
 
 /** Keeps a value for this tab; null removes it. Says nothing when it cannot: the tab then simply has no memory. */
 export function writeTabItem(key: string, value: string | null): void {
+  const stored = storedKey(key)
   try {
-    if (value === null) session()?.removeItem(key)
-    else session()?.setItem(key, value)
+    if (value === null) session()?.removeItem(stored)
+    else session()?.setItem(stored, value)
   } catch {
     // Session storage blocked or full: a reload falls back to what every tab shares.
   }

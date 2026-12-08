@@ -257,7 +257,11 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   `writeStoredItem`, `removeStoredItem`), says whether the storage is there at all (`storageIsThere`), and
   hands a store the two storages in a storage's shape (`localMemory`, `tabMemory`). A key is made by
   `browserKey`, of the prefix that `src/name.mjs` declares and the key's own part: no file types a key's first
-  word.
+  word. A key is stored under the word in use (`storedKey`): the newest word of the declaration that a key of
+  the browser's local storage begins with, or the word that is written where no key begins with any. The door
+  asks at every call and keeps nothing, so every tab of a browser is on one word, and a browser whose keys are
+  of an earlier word alone reads and writes those: nothing is copied or moved from one word's keys to
+  another's.
 - In React components select narrow slices (`useDoc((s) => s.doc.layers)`) to avoid needless re-renders.
 
 ---
@@ -2618,7 +2622,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   whose address has `?tutorial=<id>` (and no `?doc=`) starts on a blank diagram as a session of its own:
   nothing of it is kept in the browser, and what this browser remembers is neither read nor changed (the
   session lays its own functions over `getItem`, `setItem` and `removeItem` of `Storage.prototype` and answers
-  the keys that begin `arch3d.` from a map of its own, for the page's life, but for a short list that goes
+  the app's keys from a map of its own, for the page's life, but for a short list that goes
   through to the browser (`THROUGH`: the keys persistence names, the person's own choices such as the theme
   and the readable names, the tutorials' own key and the welcome card's); every reader of the browser's
   storage is answered alike).

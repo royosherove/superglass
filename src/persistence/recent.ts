@@ -15,6 +15,7 @@ import {
   recentKey,
   removeItem,
   removeStoredItem,
+  storedKey,
   writeItem,
   writeStoredItem,
 } from './storage'
@@ -167,7 +168,7 @@ function legacyEntry(): Entry | null {
   // Listed even when it cannot be told what it is: reopening it then says what is wrong with it.
   const found = identify(text) ?? { id: 'd_previous', name: 'The previous diagram' }
   // No word on whether it was saved means it is treated as if it was not: the cautious reading.
-  return { ...found, unsaved: readItem(PREVIOUS_META_KEY) !== '{"unsaved":false}', keptAt: 0, key: PREVIOUS_KEY }
+  return { ...found, unsaved: readItem(PREVIOUS_META_KEY) !== '{"unsaved":false}', keptAt: 0, key: storedKey(PREVIOUS_KEY) }
 }
 
 /** The stored entries, most recent first. Read afresh each time: other tabs change the list too. */
@@ -506,9 +507,9 @@ export function keepRecentText(text: string, about: About, options: KeepOptions 
     removeText(listed)
     const key = recentKey(moved.id)
     if (usesStorage && listed.key && writeItem(key, other.text) === 'ok') {
-      moved.key = key
+      moved.key = storedKey(key)
     } else if (usesStorage && slim !== null && writeItem(key, withIdentity(slim, moved.id, moved.name)) === 'ok') {
-      moved.key = key
+      moved.key = storedKey(key)
       lacksPictures()
       texts.set(moved.id, other.text)
     } else {
@@ -588,7 +589,7 @@ export function keepRecentText(text: string, about: About, options: KeepOptions 
       }
     }
     if (result === 'ok') {
-      entry.key = key
+      entry.key = storedKey(key)
       where = 'stored'
     } else {
       // Nothing of a failed write may stay behind to be mistaken for the diagram later.

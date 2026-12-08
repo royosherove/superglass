@@ -20,6 +20,7 @@ import {
   savedSwitch,
   savedTabJson,
   storageIsThere,
+  storedKey,
   tabMemory,
   writeItem,
   writeStoredItem,
@@ -145,7 +146,6 @@ describe('a key as it is declared', () => {
     tab(watched)
     expect(browserKey('theme')).toBe(`${TECH.browserPrefix.written}theme`)
     expect(browserKey('dock.2')).toBe(`${TECH.browserPrefix.written}dock.2`)
-    expect(declaredKey(browserKey('theme'))).toBe(browserKey('theme'))
     expect(asked).not.toHaveBeenCalled()
   })
 })
@@ -153,8 +153,29 @@ describe('a key as it is declared', () => {
 describe('a key as it is stored', () => {
   it('says whose key a stored key is: the app\'s own, and null for another site\'s key and for no key', () => {
     expect(declaredKey(KEY)).toBe(KEY)
+    expect(declaredKey(browserKey('theme'))).toBe(browserKey('theme'))
     for (const stranger of [THEIRS, `other.${KEY}`, '']) expect(declaredKey(stranger), stranger).toBeNull()
     expect(declaredKey(null)).toBeNull()
+  })
+
+  it('tells the word in use by the names of the keys alone: no value is read, written or removed for it', () => {
+    const storage = memoryStorage({ [THEIRS]: 'theirs', [browserKey('theme')]: 'light' })
+    const calls = [vi.spyOn(storage, 'getItem'), vi.spyOn(storage, 'setItem'), vi.spyOn(storage, 'removeItem')]
+    local(storage)
+    tab(storage)
+    expect(storedKey(browserKey('names'))).toBe(browserKey('names'))
+    expect(declaredKey(browserKey('theme'))).toBe(browserKey('theme'))
+    for (const call of calls) expect(call).not.toHaveBeenCalled()
+  })
+
+  it.each<[string, () => void]>([
+    ...CANNOT_BE_USED,
+    ['the storage does not say how many keys it holds', () => local({ ...refusing(), key: () => null })],
+    ['the storage refuses to name a key', () => local({ ...refusing(), length: 1 })],
+  ])('where %s the word that the declaration writes is in use', (_, arrange) => {
+    arrange()
+    expect(storedKey(browserKey('theme'))).toBe(browserKey('theme'))
+    expect(declaredKey(browserKey('theme'))).toBe(browserKey('theme'))
   })
 
   it('reads, writes and removes by a key as it is stored', () => {

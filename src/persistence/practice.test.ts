@@ -7,6 +7,7 @@ import { pickScenario } from '../factory/runStore'
 import { createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
+import { TECH } from '../name.mjs'
 import { useRemote } from '../remote/status'
 import { connectToWorkspace, disconnectFromWorkspace } from '../remote/sync'
 import { useDoc } from '../store/docStore'
@@ -22,7 +23,7 @@ import { saveDocumentToFile } from './files'
 import { initPersistence, openFromText, recentDiagrams, reopenPrevious, shutdownPersistence, startNewDocument, useKeeping } from './index'
 import { wouldLoseWork } from './leaving'
 import { inPractice, leavePracticePage, PRACTICE_NAME, practiceAsked, putPractice } from './practice'
-import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, FILE_KEY, RECENT_KEY, recentKey, TAB_KEY, VIEW_KEY } from './storage'
+import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, browserKey, FILE_KEY, RECENT_KEY, recentKey, TAB_KEY, VIEW_KEY } from './storage'
 import {
   autosaved,
   catchDownloads,
@@ -55,6 +56,13 @@ const door = vi.hoisted(() => ({ elsewhere: false }))
 vi.mock('../store/browserMemory', async (original) =>
   (await import('../store/doorTestkit')).doorHearingElsewhere(await original<typeof import('../store/browserMemory')>(), () => door.elsewhere),
 )
+
+/** What a key of the app begins with as it is declared, and under the first other word that is read. */
+const WRITTEN = TECH.browserPrefix.written
+const OTHER = TECH.browserPrefix.read.find((prefix) => prefix !== WRITTEN) ?? WRITTEN
+
+/** The key under which a browser of the other word holds a key of the app. */
+const underOther = (key: string): string => `${OTHER}${key.slice(WRITTEN.length)}`
 
 /** The browser's own three functions, taken before any session could lay its own over them. */
 const browsers = {
@@ -854,6 +862,24 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     sessionStorage.setItem(file, 'the session\'s')
     expect(sessionStorage.getItem(file)).toBe('the session\'s')
     expect(browsers.getItem.call(sessionStorage, file)).toBeNull()
+  })
+
+  it('a practice session answers for a key of the word in use: in a browser of the word that is not written its own key stays in its map, and a key that goes through is written under that word', () => {
+    // The browser holds a key of the session's own kind under the other word, and no key of the word that is written.
+    const own = underOther(PATTERNS_KEY)
+    localStorage.setItem(own, 'a person\'s')
+    open('?tutorial=first-steps')
+    putPractice(practiceDrawing())
+
+    expect(localStorage.getItem(own)).toBeNull()
+    localStorage.setItem(own, 'the session\'s')
+    expect(localStorage.getItem(own)).toBe('the session\'s')
+    expect(inBrowser(own)).toBe('a person\'s')
+
+    // The theme goes through to the browser, by its setter: under the word that the browser is on.
+    useUI.getState().setTheme('light')
+    expect(inBrowser(underOther(browserKey('theme')))).toBe('light')
+    expect(inBrowser(browserKey('theme'))).toBeNull()
   })
 
   it('what goes through is written and read for real: the person\'s own choices, the tutorials\' key, persistence\'s keys, another site\'s keys', () => {

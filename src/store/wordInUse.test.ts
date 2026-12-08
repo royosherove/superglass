@@ -1,0 +1,152 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as declared from '../name.mjs'
+import { memoryStorage } from './testkit'
+
+/*
+ * The word that a browser is on (browserMemory.ts). A key is declared with the word that the name's declaration
+ * writes and stored under the word in use: the newest word of the declaration that a key of the browser's local
+ * storage begins with, or the word that is written where no key begins with any. Held over a made-up declaration
+ * of three words in the declaration's place, its form of a key's prefix waiting or turned, so that the rows hold
+ * whatever today's word is and whichever word is written. The door is loaded anew for each browser.
+ */
+
+type Door = typeof import('./browserMemory')
+
+/** Whether the form of a key's prefix still waits (it is written with the word before today's) or has turned (with today's). */
+type Form = 'waits' | 'has turned'
+
+const declarationOf = (form: Form) => declared.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet: form === 'waits' ? ['browserPrefix'] : [] })
+
+/** What a key begins with under today's word, under the word before it and under an older one. */
+const [TODAY, BEFORE, OLDER] = declarationOf('waits').browserPrefix.read
+
+/** The door over the made-up declaration. */
+async function doorOf(form: Form): Promise<Door> {
+  vi.resetModules()
+  vi.doMock('../name.mjs', () => ({ ...declared, TECH: declarationOf(form) }))
+  return import('./browserMemory')
+}
+
+/** A browser that holds these keys between visits and those for one tab. A row reads in each what was kept, to the letter. */
+function browser(local: Record<string, string> = {}, tab: Record<string, string> = {}) {
+  const storages = { local: memoryStorage(local), tab: memoryStorage(tab) }
+  vi.stubGlobal('localStorage', storages.local)
+  vi.stubGlobal('sessionStorage', storages.tab)
+  return storages
+}
+
+/** A theme and a dock kept under each of these words, the first word's keys laid first. */
+const keptUnder = (words: string[]): Record<string, string> =>
+  Object.fromEntries(words.flatMap((word) => [[`${word}theme`, `the theme under ${word}`], [`${word}dock`, `the dock under ${word}`]]))
+
+/** A key that is not the app's: another page of the same site keeps it. */
+const THEIRS = 'another-site.key'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.doUnmock('../name.mjs')
+  vi.resetModules()
+})
+
+describe('the word that a browser is on', () => {
+  it.each<[form: Form, held: string]>([
+    ['waits', BEFORE],
+    ['waits', OLDER],
+    ['has turned', BEFORE],
+    ['has turned', OLDER],
+  ])('a browser that holds a key of an earlier word and none of a newer one goes on with that word, for a key that it has and for one that it has not: the form %s, its keys begin %s', async (form, held) => {
+    const door = await doorOf(form)
+    const { local } = browser({ [THEIRS]: 'theirs', [`${held}theme`]: 'light' })
+    expect(door.readItem(door.browserKey('theme'))).toBe('light')
+    expect(door.writeItem(door.browserKey('names'), 'on')).toBe('ok')
+    expect(door.readItem(door.browserKey('names'))).toBe('on')
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${held}theme`]: 'light', [`${held}names`]: 'on' })
+  })
+
+  it.each<[form: Form, written: string]>([
+    ['waits', BEFORE],
+    ['has turned', TODAY],
+  ])('a browser that holds no key of the app writes the word that the declaration writes: the form %s, its keys begin %s', async (form, written) => {
+    const door = await doorOf(form)
+    const { local } = browser({ [THEIRS]: 'theirs' })
+    expect(door.writeItem(door.browserKey('theme'), 'light')).toBe('ok')
+    expect(door.readItem(door.browserKey('theme'))).toBe('light')
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${written}theme`]: 'light' })
+  })
+
+  it.each<[form: Form, held: string[], inUse: string]>([
+    ['waits', [BEFORE, TODAY], TODAY],
+    ['waits', [OLDER, BEFORE], BEFORE],
+    ['has turned', [BEFORE, TODAY], TODAY],
+    ['has turned', [OLDER, BEFORE], BEFORE],
+    ['has turned', [TODAY, OLDER], TODAY],
+  ])('where keys of two words lie the newer word is in use, also while the form waits: the form %s, keys begin %j', async (form, held, inUse) => {
+    const door = await doorOf(form)
+    const { local } = browser(keptUnder(held))
+    expect(door.readItem(door.browserKey('theme'))).toBe(`the theme under ${inUse}`)
+    door.writeItem(door.browserKey('names'), 'on')
+    expect(local.items.get(`${inUse}names`)).toBe('on')
+  })
+
+  it.each<[form: Form, held: string[], inUse: string]>([
+    ['waits', [OLDER], OLDER],
+    ['has turned', [BEFORE], BEFORE],
+    ['has turned', [OLDER, BEFORE], BEFORE],
+    ['waits', [OLDER, BEFORE, TODAY], TODAY],
+  ])(
+    'nothing is carried and nothing is removed: after a read, a write and a removal through the door the keys of the other words hold what they held, and no key lies under a word that had none: the form %s, keys begin %j',
+    async (form, held, inUse) => {
+      const door = await doorOf(form)
+      const before = keptUnder(held)
+      const { local } = browser(before)
+      door.readItem(door.browserKey('theme'))
+      door.writeItem(door.browserKey('theme'), 'light')
+      door.writeItem(door.browserKey('names'), 'on')
+      door.removeItem(door.browserKey('dock'))
+      const after: Record<string, string> = { ...before, [`${inUse}theme`]: 'light', [`${inUse}names`]: 'on' }
+      delete after[`${inUse}dock`]
+      expect(Object.fromEntries(local.items)).toEqual(after)
+    },
+  )
+
+  it.each<[form: Form, held: string[], inUse: string]>([
+    ['waits', [], BEFORE],
+    ['has turned', [], TODAY],
+    ['waits', [OLDER], OLDER],
+    ['has turned', [BEFORE], BEFORE],
+    ['waits', [BEFORE, TODAY], TODAY],
+  ])(
+    'says whose key a stored key is by the word in use: the declared key of a key of that word, and null for a key of another word, for another site’s key and for none: the form %s, keys begin %j',
+    async (form, held, inUse) => {
+      const door = await doorOf(form)
+      browser({ [THEIRS]: 'theirs', ...keptUnder(held) })
+      expect(door.declaredKey(`${inUse}theme`)).toBe(door.browserKey('theme'))
+      for (const other of [TODAY, BEFORE, OLDER].filter((word) => word !== inUse)) expect(door.declaredKey(`${other}theme`), other).toBeNull()
+      for (const stranger of [THEIRS, `other.${inUse}theme`, '', null]) expect(door.declaredKey(stranger), String(stranger)).toBeNull()
+    },
+  )
+
+  it('a tab’s keys are stored under the word that the local storage is on', async () => {
+    const door = await doorOf('has turned')
+    // The tab holds a key of today's word; the keys between visits are of the word before it alone.
+    const { tab } = browser(keptUnder([BEFORE]), { [`${TODAY}file`]: 'under today’s word', [`${BEFORE}tab`]: 'd_1' })
+    expect(door.readTabItem(door.browserKey('tab'))).toBe('d_1')
+    door.writeTabItem(door.browserKey('file'), 'kept')
+    door.writeTabItem(door.browserKey('tab'), null)
+    expect(Object.fromEntries(tab.items)).toEqual({ [`${TODAY}file`]: 'under today’s word', [`${BEFORE}file`]: 'kept' })
+  })
+
+  it('asks which word is in use anew at every call: a key that comes or goes changes the next answer', async () => {
+    const door = await doorOf('waits')
+    const { local } = browser()
+    const theme = door.browserKey('theme')
+    door.writeItem(theme, 'light')
+    expect(door.storedKey(theme)).toBe(`${BEFORE}theme`)
+    // Another copy of the app, which writes today's word, keeps something in this browser.
+    local.items.set(`${TODAY}names`, 'on')
+    expect(door.storedKey(theme)).toBe(`${TODAY}theme`)
+    expect(door.readItem(theme)).toBeNull()
+    local.items.delete(`${TODAY}names`)
+    expect(door.readItem(theme)).toBe('light')
+  })
+})

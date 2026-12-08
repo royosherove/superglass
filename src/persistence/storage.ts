@@ -17,6 +17,7 @@ export {
   readTabItem,
   removeItem,
   removeStoredItem,
+  storedKey,
   writeItem,
   writeStoredItem,
   writeTabItem,
@@ -55,7 +56,7 @@ export const FILE_KEY = browserKey('file.v1')
 export const OPENED_KEY = browserKey('opened.v1')
 export const OPENED_WORKSPACE_KEY = browserKey('opened.workspace.v1')
 
-/** The key a recent diagram's text is stored under. */
+/** The key that a recent diagram's text is declared with. */
 export function recentKey(documentId: string): string {
   return `${RECENT_KEY}.${documentId}`
 }

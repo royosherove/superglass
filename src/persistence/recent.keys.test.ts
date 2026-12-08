@@ -20,6 +20,7 @@ vi.mock('../store/browserMemory', async (original) => {
     readItem: (key: string) => door.readItem(stored(key)),
     writeItem: (key: string, value: string) => door.writeItem(stored(key), value),
     removeItem: (key: string) => door.removeItem(stored(key)),
+    storedKey: (key: string) => stored(key),
   }
 })
 
@@ -42,6 +43,9 @@ function putAway(name: string) {
 
 const listedIds = (): string[] => listRecent().map((kept) => kept.id)
 
+/** The key that each row of the index names, as the browser holds the index. */
+const keysNamed = (): string[] => (JSON.parse(localStorage.getItem(INDEX) ?? '[]') as { key: string }[]).map((row) => row.key)
+
 beforeEach(() => {
   localStorage.clear()
   setRecentStorage(true)
@@ -60,6 +64,34 @@ describe('the key that a row of the recent list names', () => {
     removeRecent(id)
     expect(localStorage.getItem(key)).toBeNull()
     expect(listedIds()).toEqual([])
+  })
+
+  it('a row is given the key under which its text is stored: a drawing that is put away under a door that stores elsewhere is listed and read again', () => {
+    const doc = diagram('Payments')
+    keepRecent(doc, true)
+    expect(keysNamed()).toEqual([storedElsewhere(recentKey(doc.id))])
+    expect(listedIds()).toEqual([doc.id])
+    expect(readRecent(doc.id)).toBe(serializeDocument(doc, { compact: true }))
+  })
+
+  it('a version that is set apart is given the key under which its text is stored: both versions are listed and read again', () => {
+    const first = diagram('Payments')
+    keepRecent(first, true)
+    // The same diagram with other changes that were never saved: the listed version stays, as a diagram of its own.
+    const second = { ...diagram('Payments, changed'), id: first.id }
+    keepRecent(second, true)
+    const apart = listedIds().filter((id) => id !== first.id)
+    expect(apart).toHaveLength(1)
+    expect(keysNamed().toSorted()).toEqual([first.id, apart[0]].map((id) => storedElsewhere(recentKey(id))).toSorted())
+    expect(readRecent(first.id)).toBe(serializeDocument(second, { compact: true }))
+    expect(readRecent(apart[0])).toContain('"Payments')
+  })
+
+  it('the slot that an older build kept is read by the key under which it is stored', () => {
+    const text = serializeDocument(diagram('Old drawing'), { compact: true })
+    localStorage.setItem(storedElsewhere(PREVIOUS_KEY), text)
+    const [id] = listedIds()
+    expect(readRecent(id)).toBe(text)
   })
 
   it('a row\'s text that made way for nothing is written back under the key that the row names', () => {
