@@ -66,7 +66,7 @@ for (const [ui, shell] of [
   ['the classic UI', 'full'],
   ['the simple UI', 'lean'],
 ] as const) {
-  test(`in ${ui} a save that the workspace refuses is said with the workspace’s own sentence, as a message and at a rest of the pointer on the words of where the diagram is kept; once the workspace takes the save those words say that it is saved`, async ({ page }) => {
+  test(`in ${ui} a save that the workspace refuses is said with the workspace’s own sentence, as a message and at a rest of the pointer on the words of where the diagram is kept; once the workspace takes the save those words say that it is saved, and the message has gone by itself, though the store had let go of it before`, async ({ page }) => {
     // The drawing that the workspace holds: an example as the app itself holds it.
     await openApp(page)
     const holds = (await page.evaluate(() => JSON.parse(JSON.stringify(window.__arch3d.useDoc.getState().doc)) as never)) as Drawing
@@ -88,11 +88,16 @@ for (const [ui, shell] of [
     // The classic UI's tip holds its title and the keys of Save around the sentence.
     await expect(page.getByRole('tooltip').first()).toContainText(KEPT.detail, { timeout: 20_000 })
 
+    // A person takes longer to rename a file than the store keeps a message: it stands where they read it, and its words alone reach it.
+    await page.waitForFunction((words) => !(window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), MESSAGE, { timeout: 20_000 })
+    await expect(page.locator(SAID[shell])).toHaveText(MESSAGE)
+
     // The workspace takes the save: the tab sends it again by itself, and nothing is pressed.
     workspace.takes = true
     // The tab's next try is up to three seconds away: the wait for it has a bound of its own.
     await expect.poll(() => workspace.file().nodes[shape].position, { timeout: 20_000 }).toEqual(moved)
     await savedToTheWorkspace(page)
+    await expect(page.locator(SAID[shell]).filter({ hasText: MESSAGE })).toHaveCount(0)
     expect(errors).toEqual([])
   })
 }

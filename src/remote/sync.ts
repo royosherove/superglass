@@ -1,6 +1,7 @@
 import { DID, HELD_PRESENTING } from '../api/view'
 import type { ViewAnswer } from '../api/view'
 import { isHealthName, pageIsMarked } from '../api/wire.mjs'
+import { untoast } from '../commands/context'
 import { workspaceNews } from '../extend/workspace'
 import { tagOf, takesNoneSays } from '../model/decisions'
 import { flattenToRoot } from '../model/diagrams'
@@ -361,8 +362,8 @@ class Session {
   private reloading: Promise<void> | null = null
   private stale = false
   private stopped = false
-  /** The sentence of a failed save that was said last; null once a save has gone through. */
-  private toldOfFailure: string | null = null
+  /** The sentences of failed saves that this link has said and not taken back, in the order said; the last one is not said again while it is the newest, and none is left once the workspace holds what the stage shows. */
+  private toldOfFailure: string[] = []
   /**
    * The revision of the file at which the stage is known not to show what the file holds: the answer of this
    * tab's own save said that the reader left something out of what was sent. Null once the file was loaded.
@@ -426,6 +427,8 @@ class Session {
     this.refused = refused
     const matches = state === 'saved'
     useRemote.setState((s) => ({ documentId: this.id, state, refused, revision: this.revision, syncedAt: matches ? Date.now() : s.syncedAt }))
+    // The workspace holds what the stage shows.
+    if (state === 'saved') this.failureIsOver()
   }
 
   /**
@@ -463,6 +466,11 @@ class Session {
   /** Says again where this link stands: another diagram was asked for meanwhile, and could not be opened. */
   sayAgain(): void {
     this.status(this.said, this.refused)
+  }
+
+  /** What this link said of a save that did not go through is so no longer: each sentence is taken back wherever it still stands, the earliest first, and the next failure is said anew. */
+  private failureIsOver(): void {
+    for (const said of new Set(this.toldOfFailure.splice(0))) untoast(said)
   }
 
   /** Changes the store as this session, so that the change is not taken for an edit to send back. */
@@ -991,7 +999,7 @@ class Session {
       const { revision, warnings = [] } = (await response.json()) as { revision: number; warnings?: string[] }
       this.revision = Math.max(this.revision, revision)
       this.synced = doc
-      this.toldOfFailure = null
+      this.failureIsOver()
       if (warnings.length > 0) {
         // The file's reader left something out of what was sent. The person is told what, as at a file's
         // opening, and the stage takes what the file holds as it takes a newer version: their own version is
@@ -1015,8 +1023,8 @@ class Session {
       const refused = error instanceof SaveRefused ? error.message : null
       this.status('error', refused)
       const says = refused === null ? `${NOT_SAVED} ${NAME.display} keeps trying; check that the server is still running.` : refusedSays(refused)
-      if (this.toldOfFailure !== says) {
-        this.toldOfFailure = says
+      if (this.toldOfFailure.at(-1) !== says) {
+        this.toldOfFailure.push(says)
         notify(says, 'error')
       }
       this.schedule(RETRY_DELAY_MS)

@@ -3300,7 +3300,7 @@ apply: `&mode=2d|3d`, `&theme=dark|light`, `&ui=0`.
   a diagram with two files in the workspace, a file there that cannot be opened, a body over the size limit), a
   toast says that the diagram could not be saved and then that sentence, and the words of where the diagram is kept
   say it at a rest of the pointer. The tab sends the save again every three seconds: it goes through once the cause
-  is put right.
+  is put right, and the toast is then taken down.
 - If the tab is used to start a new diagram, open a file or an example, it lets go of the workspace diagram
   rather than overwrite its file, and says so. An edit made a moment before, which was still waiting to be
   sent, goes to the file first. Should that fail (the diagram changed elsewhere in that moment, or the server

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // The stage says whether it still moves and what waits at the playhead (src/factory/stage.ts, tested there). A
 // test may say both itself, to hold what the tab's report does with them; left alone they are the stage's own.
@@ -14,6 +14,7 @@ vi.mock('../factory/stage', async (original) => {
 })
 
 import { applyOps } from '../api/ops'
+import { takenBackHearers } from '../commands/context'
 import { dataUrl } from '../files/base64'
 import { FILE_LIMITS } from '../files/limits'
 import { entry, factsOf } from '../files/table'
@@ -162,6 +163,15 @@ useUI.subscribe((state) => {
 function nothingSaid(): void {
   useUI.setState({ toasts: [] })
   said.length = 0
+}
+
+/** The words of every message that the app takes back from here to the row's end, in order, as the parts of the page that show messages hear them. */
+function takenBack(): string[] {
+  const told: string[] = []
+  const hear = (message: string): void => void told.push(message)
+  takenBackHearers.add(hear)
+  onTestFinished(() => void takenBackHearers.delete(hear))
+  return told
 }
 
 /** What the workspace answers a save of a diagram that has two files there, as the workspace words it. */
@@ -472,6 +482,85 @@ describe('a tab linked to a workspace diagram', () => {
     await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
     expect(given.splice(0)).toEqual(['saved'])
     stop()
+    failures.mockRestore()
+  })
+
+  it('takes back what it said of a save that failed, and of one that the workspace refused, once a save of the diagram has gone through, a moment later and a minute later: the store holds the sentence no more, whoever shows a message is told its words once, and another error that was said meanwhile is left', async () => {
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const told = takenBack()
+    const another = 'Something else went wrong meanwhile.'
+    const noAnswer = { says: KEEPS_TRYING, begins: (server: FakeServer) => server.reached(false), ends: (server: FakeServer) => server.reached(true) }
+    const refusal = { says: refusedSays(TWO_FILES), begins: (server: FakeServer) => server.refuse(422, TWO_FILES), ends: (server: FakeServer) => server.refuse(0) }
+    for (const failure of [noAnswer, refusal]) {
+      // At the tab's next try the store still holds both messages. A minute later it has let go of both, and only a screen may still show them.
+      for (const storeHolds of [true, false]) {
+        const server = fakeServer(workspaceDiagram())
+        nothingSaid()
+        expect(await openWorkspaceDiagram('checkout')).toBe(true)
+        failure.begins(server)
+        useDoc.getState().renameDocument('Not saved yet')
+        await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+        useUI.getState().toast(another, 'error')
+        if (!storeHolds) await vi.advanceTimersByTimeAsync(60_000)
+        expect(toasts()).toEqual(storeHolds ? [failure.says, another] : [])
+
+        failure.ends(server)
+        await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+        expect(useRemote.getState().state).toBe('saved')
+        expect(toasts()).toEqual(storeHolds ? [another] : [])
+        expect(told.splice(0)).toEqual([failure.says])
+        disconnectFromWorkspace()
+      }
+    }
+    failures.mockRestore()
+  })
+
+  it('takes back both sentences where a refusal followed a save that no server answered: each once, the earlier one first', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const told = takenBack()
+
+    server.reached(false)
+    useDoc.getState().renameDocument('Not sent yet')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    server.reached(true)
+    server.refuse(422, TWO_FILES)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(said).toEqual([KEEPS_TRYING, refusedSays(TWO_FILES)])
+    expect(told).toEqual([])
+
+    server.refuse(0)
+    await vi.advanceTimersByTimeAsync(NEXT_TRY_MS)
+    expect(useRemote.getState().state).toBe('saved')
+    expect(told).toEqual([KEEPS_TRYING, refusedSays(TWO_FILES)])
+    expect(toasts()).toEqual([])
+    failures.mockRestore()
+  })
+
+  it('takes it back where nothing is left to send: the person took the change back, the tab says that the diagram is saved though no save went through, and the same failure after that is said anew', async () => {
+    const server = fakeServer(workspaceDiagram())
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    const failures = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const told = takenBack()
+    const refused = refusedSays(TWO_FILES)
+
+    server.refuse(422, TWO_FILES)
+    useDoc.getState().renameDocument('Refused')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(toasts()).toEqual([refused])
+
+    useDoc.getState().undo()
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(useRemote.getState().state).toBe('saved')
+    expect(toasts()).toEqual([])
+    expect(told).toEqual([refused])
+
+    useDoc.getState().renameDocument('Refused')
+    await vi.advanceTimersByTimeAsync(FIRST_SAVE_MS)
+    expect(useRemote.getState().state).toBe('error')
+    expect(server.saved).toEqual([])
+    expect(said).toEqual([refused, refused])
     failures.mockRestore()
   })
 
