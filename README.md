@@ -9,7 +9,7 @@ Superglass was built for designing software factories: systems where people and 
 turn ideas into shipped software. Many of its built-in shapes are parts of such a factory, like AI agents,
 decision models and LLM gateways, next to basics like services, databases and queues.
 
-![Three shapes are drawn and connected, the view turns to 3D, two shapes move to another layer, and data flows along the connectors](docs/drawn-flat-then-3d-layers-and-flow.gif)
+![A pull request, a webhook and a decision model are drawn and connected, the view turns to 3D, an AI agent and a person are connected to the decision model, a small diagram is drawn inside it, the person moves to a layer below, and data flows to the agent and the person](docs/drawn-flat-then-3d-layers-and-flow.gif)
 
 > Early software: tested on Linux with Node 26 only, and the commands, API and file format may still change.
 
