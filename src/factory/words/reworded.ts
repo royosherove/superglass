@@ -37,7 +37,7 @@ export interface HandedWords {
   hand: string
   /** `$enter`: the key Enter as the simple UI's own sentences write it, where it opens the name of the one pressed thing in place; empty where it opens the options, as in the classic UI. */
   enter: string
-  /** The word of the tool line that opens what is pressed does in a run: what the one pressed shape does, or what pressed connectors are; empty where the line holds no such word. No row says it: the foot line's row of that deed's key waits for it. */
+  /** The word of the tool line that opens what is pressed does in a run: what pressed shapes do, or what pressed connectors are; empty where the line holds no such word. No row says it: the foot line's row of that deed's key waits for it. */
   does: string
   /** `$look`: the name of the part that holds the look of what is pressed, which the tool line's word wears and the page Properties shows; empty where the bar over the selection stands, and the classic sentence is the true one. */
   look: string
@@ -150,16 +150,17 @@ export function reworded(sentence: string, words: HandedWords): string {
 
 /**
  * Of the foot line's sentence alone: what a chip of the place line says is not said a second time at the
- * sentence's head, nor at its end the key of what a word of the tool line opens; what the sentence teaches stays
- * ("Press Esc or Shift+Option+Q to show everything.", "Press Esc to go back.").
+ * sentence's head, nor at its end the key of what a word of the tool line opens, even where that key is the
+ * whole sentence and the foot then says nothing; what the sentence teaches stays ("Press Esc or
+ * Shift+Option+Q to show everything.", "Press Esc to go back.").
  */
 export const FOOT_REWORDINGS: readonly Rewording[] = [
   // F1: "Showing only 30 of 42 shapes. " before how to show everything: the chip of shapes that are not shown says it.
   { id: 'F1', holds: /^Showing only \d+ of \d+ shapes?\. /, says: '' },
   // F2: "Inside Review agent. " before how to go back: the chip of the diagram inside says it.
   { id: 'F2', holds: /^Inside\b.*?[.!?…] (?=(?:Press Esc|Double-click anywhere to add a box, or press Esc) to go back\.$)/i, says: '' },
-  // F3: " Shift+Q edits what it does in a run." after another sentence, at the foot's end or before the key that labels a connector: where the tool line holds the word that opens what the pressed thing does in a run, the word says it. Alone it is the foot's whole sentence, and stays.
-  { id: 'F3', holds: /(?<=[.!?…]) \S+ edits what it does in a run\.(?=$| \S+ labels it\.$)/, says: '', needs: 'does' },
+  // F3: "Shift+Q edits what it does in a run." as the foot's whole sentence, of several pressed things, or after another sentence, at the foot's end or before the key that labels a connector: where the tool line holds the word that opens what is pressed does in a run, the word says it, and a hint is not said twice in one sight.
+  { id: 'F3', holds: /(?:^|(?<=[.!?…]) )\S+ edits what it does in a run\.(?=$| \S+ labels it\.$)/, says: '', needs: 'does' },
 ]
 
 /** The foot line's sentence, and what its facts say at a rest of the pointer, as the simple UI says them. */

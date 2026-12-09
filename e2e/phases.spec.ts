@@ -462,8 +462,12 @@ for (const [where, simple, byPointer] of [
   })
 }
 
-for (const [where, simple] of [['the classic UI', false], ['the simple UI', true]] as const) {
-  test(`in ${where} a copy of two shapes that have no line between them in Pilot has none between the copies: Build and Review, by Duplicate's keys and the bar's button, a drag with Option held, and Copy then Paste; with all phases at once their line comes along`, async ({ page }) => {
+// The pointer's road to "Duplicate" for two pressed shapes: the bar over them in the classic UI; in the simple UI, which lays no bar over what is pressed, the menu that a right click on one of them opens.
+for (const [where, simple, byPointer] of [
+  ['the classic UI', false, "the bar's button"],
+  ['the simple UI', true, 'the menu at a right click'],
+] as const) {
+  test(`in ${where} a copy of two shapes that have no line between them in Pilot has none between the copies: Build and Review, by Duplicate's keys and ${byPointer}, a drag with Option held, and Copy then Paste; with all phases at once their line comes along`, async ({ page }) => {
     await openApp(page, EXAMPLE)
     if (simple) await toSimpleUI(page)
     await phase(page, 'Pilot').click()
@@ -490,8 +494,13 @@ for (const [where, simple] of [['the classic UI', false], ['the simple UI', true
     await page.keyboard.press('ControlOrMeta+d')
     await twoMoreAndNoLine(2)
 
-    await selectBoth()
-    await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+    // The button "Duplicate" of the bar over the two; in the simple UI the row of that command in the menu that a right click on one of the two opens.
+    const onBuild = await selectBoth()
+    if (simple) {
+      await page.mouse.click(onBuild.x, onBuild.y, { button: 'right' })
+      const duplicate = await page.evaluate(() => window.__arch3d.allCommands().find((one: { id: string }) => one.id === 'edit.duplicate').title as string)
+      await page.getByRole('menu').getByRole('menuitem', { name: duplicate }).click()
+    } else await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
     await twoMoreAndNoLine(4)
 
     const build = await selectBoth()

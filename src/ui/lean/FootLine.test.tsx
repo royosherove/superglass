@@ -4,8 +4,10 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { allCommands, getCommand, IS_MAC, registerCommands } from '../../commands/registry'
+import { allCommands, getCommand, IS_MAC, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import type { Command } from '../../commands/registry'
 import { useRun } from '../../factory'
+import { lineToFinishDoc } from '../../factory/advice/testkit'
 import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, SAID_EARLIER_KEYS } from '../../factory/words/leanLines'
 import { TO_CLASSIC } from '../../factory/words/shellSwitch'
 import { createDocument } from '../../model/defaults'
@@ -18,6 +20,7 @@ import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { keeping } from '../chrome/keeping'
 import type { BrowserCopy, Keeping, KeepingFacts, WorkspaceState } from '../chrome/keeping'
 import { keyNames } from '../chrome/hints'
+import { forgetClassicBars, setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome, footLineFailed, footLineStands } from '../chrome/leanStands'
 import { DIMMED_SAYS, PLAYHEAD_SAYS } from '../chrome/statusText'
 import { leanGivesDocksBack } from '../factory/leanDocks'
@@ -59,6 +62,8 @@ const CALM: Keeping = keeping({ dirty: false, browserCopy: 'kept', hasFile: fals
 const AT_REST = 'Press / to add a shape by its name, or double-click the stage and type.'
 /** The same as the foot says it where the tool line stands: its first button is named before the key. */
 const AT_REST_BY_TOOL_LINE = 'Press “Shape…” or / to add a shape by its name, or double-click the stage and type.'
+/** “Edit what it does in a run” as the Build view has it (../factory/build/commands.ts): Build's sentence names its key. */
+const EDIT_IN_A_RUN: Command = { id: 'build.edit', title: 'Edit what it does in a run', group: 'Factory', keys: ['Shift+Q'], run: () => {} }
 let page: { host: HTMLDivElement; root: Root }
 let ran: string[]
 const foot = () => page.host.querySelector<HTMLElement>('[data-testid="lean-foot"]')!
@@ -177,6 +182,31 @@ describe('the foot line of the simple UI', () => {
     status.hint = DRAG_A_DOT
     draw()
     expect(says()).toBe(DRAG_A_DOT)
+  })
+
+  it('says nothing where Build’s whole sentence is the key that edits what the pressed shapes do in a run and the tool line holds “What it does” for them: two shapes that take part in a run, with the key as the registry prints it; with a connector pressed beside the shapes, and with classic bars here, the tool line holds no such word, and the foot says the key as it did', () => {
+    act(() => void resetApp(lineToFinishDoc()))
+    registerCommands([EDIT_IN_A_RUN])
+    // Build's sentence while several things are pressed (the view's own cases hold it).
+    const KEY_ALONE = `${shortcutLabel(EDIT_IN_A_RUN.id)} edits what it does in a run.`
+    status.hint = KEY_ALONE
+    const TWO_THAT_WORK = ['n_agent', 'n_reviewer']
+    const [aConnector] = Object.keys(useDoc.getState().doc.edges)
+    /** What the foot says with these pressed. */
+    const saysWith = (nodeIds: string[], edgeIds: string[] = []): string | null => {
+      act(() => useUI.setState({ selection: { nodeIds, edgeIds } }))
+      draw()
+      return says()
+    }
+    try {
+      expect(saysWith(TWO_THAT_WORK), 'two shapes').toBe('')
+      expect(saysWith(TWO_THAT_WORK, [aConnector]), 'with a connector beside them').toBe(KEY_ALONE)
+      act(() => setClassicBars('build', true))
+      expect(saysWith(TWO_THAT_WORK), 'classic bars here').toBe(KEY_ALONE)
+    } finally {
+      forgetClassicBars()
+      unregisterCommands([EDIT_IN_A_RUN.id])
+    }
   })
 
   it('says where the work is kept in words, each of the twelve labels in full and in the text’s own ink, with its sentence at a rest and no press; while work would be lost the classic UI’s own badge stands there, whose press saves a file; and a save made while the words are calm is seen at the next draw', () => {

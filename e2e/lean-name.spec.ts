@@ -268,8 +268,8 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
   expect(inBuild.foot).toMatch(/ adds the next shape, joined to this one\./)
   expect(inBuild.stage).toMatch(STAGE_SAYS_RETURN)
 
-  // The key of what a thing does in a run: with one shape pressed the tool line holds the word “What it does”, with one connector “What it is”, and the foot's sentence
-  // does not say the key; with two shapes the line holds no such word, and the foot says the key.
+  // The key of what a thing does in a run: with one shape pressed the tool line holds the word “What it does”, with one connector “What it is”, with two shapes
+  // “What it does” again, and the foot's sentence does not say the key.
   const ofTheRun = async (word = WHAT_IT_DOES) => ({ word: (await page.locator(PRESSED_WORDS).getByRole('button', { name: word, exact: true }).count()) > 0, key: / edits what it does in a run\./.test(oneLine(await page.locator(FOOT_SAYS).first().innerText())) })
   await pressShape(page, await shapeCalled(page, SECOND))
   expect([await ofTheRun(), oneLine(await page.locator(FOOT_SAYS).first().innerText()).endsWith(' adds the next shape, joined to this one.')], 'one shape').toEqual([{ word: true, key: false }, true])
@@ -284,7 +284,7 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
   await pressShape(page, await shapeCalled(page, FIRST))
   await pressAt(page, await shapeOnPage(page, await shapeCalled(page, SECOND)), ['Shift'])
   await expect.poll(async () => (await pressed(page)).nodeIds.length).toBe(2)
-  expect(await ofTheRun(), 'two shapes').toEqual({ word: false, key: true })
+  expect(await ofTheRun(), 'two shapes').toEqual({ word: true, key: false })
 
   // The classic UI, by the foot line's button, in the same place: every word and every key as it was. And back: the name leads again, on the sheet too.
   await page.locator('[data-testid="lean-foot"] button', { hasText: TO_CLASSIC }).click()

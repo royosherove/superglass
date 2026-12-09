@@ -298,18 +298,20 @@ describe('the table of rewordings of the simple UI', () => {
     expect(says('Showing only 30 of 42 shapes. Press Esc or Shift+Option+Q to show everything.')).toBe('Showing only 30 of 42 shapes. Press Esc or Shift+Option+Q to show everything.')
   })
 
-  it('does not say, at the end of the foot line’s sentence, the key that edits what a shape does in a run where the tool line holds the word that opens it, to the letter; it says it where the line holds no such word, where it is the foot’s whole sentence, and in a message', () => {
+  it('does not say, in the foot line’s sentence, the key that edits what a shape does in a run where the tool line holds the word that opens it, to the letter: the sentence ends before the key, and where the key is the foot’s whole sentence the foot says nothing; it says it where the line holds no such word, and in a message', () => {
     const BY_THE_WORD = { ...BY_TOOL_LINE, enter: 'Return', does: 'What it does' }
+    const ALONE = 'Shift+Q edits what it does in a run.'
     const table: [string, string][] = [
       // One shape that takes part in a run and that the next joins: Build's sentence ends before the key.
       ['/ adds the next shape, joined to this one. Enter opens its options. Shift+Q edits what it does in a run.', 'Return opens its name. “Shape…” or / adds the next shape, joined to this one.'],
-      // The key alone is the foot's whole sentence, of a shape that the next does not join: it stays, or the foot would say nothing.
-      ['Shift+Q edits what it does in a run.', 'Shift+Q edits what it does in a run.'],
+      // The key alone is the foot's whole sentence, of several shapes or of one that the next does not join: the word on the tool line says it, and the foot says nothing.
+      [ALONE, ''],
     ]
     for (const [classic, simple] of table) expect(rewordedFoot(classic, BY_THE_WORD), classic).toBe(simple)
     const WHOLE = 'Return opens its name. “Shape…” or / adds the next shape, joined to this one. Shift+Q edits what it does in a run.'
     // The line holds no such word: the sentence is whole. And a message is not the foot's sentence: it keeps the key.
     expect([rewordedFoot(table[0][0], { ...BY_THE_WORD, does: '' }), reworded(table[0][0], BY_THE_WORD)]).toEqual([WHOLE, WHOLE])
+    expect([rewordedFoot(ALONE, { ...BY_THE_WORD, does: '' }), reworded(ALONE, BY_THE_WORD)]).toEqual([ALONE, ALONE])
   })
 
   it('does not say that key in the foot line’s sentence of one connector either, where the tool line holds the word that opens what the connector is in a run: the sentence is the label’s alone, with the key that labels it and without; where the line holds no such word, and in a message, it is whole', () => {

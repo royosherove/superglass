@@ -155,6 +155,25 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     }
   })
 
+  it('with several shapes pressed in Build, where the tool line holds “What it does”, the foot line does not say that panel’s key: the key is Build’s whole sentence there, and the foot says nothing; a message keeps the key; the same of several connectors and “What it is”; and where the line holds no such word, as with a connector pressed beside the shapes, the foot says the key as it did', () => {
+    const KEY_ALONE = 'Shift+Q edits what it does in a run.'
+    const place = useUI.getState()
+    try {
+      startShell('lean')
+      const selection = { nodeIds: ['a', 'b'], edgeIds: [] }
+      useUI.setState({ appMode: 'factory', factoryView: 'build', selection })
+      onLine.words = ['putIn', 'does', 'look', 'delete', 'more']
+      expect([footInSimpleWords(KEY_ALONE), inSimpleWords(KEY_ALONE)], 'the word on the line').toEqual(['', KEY_ALONE])
+      expect(onLine.asked.at(-1)).toEqual(['build', selection])
+      onLine.words = ['is', 'look', 'delete', 'more']
+      expect(footInSimpleWords(KEY_ALONE), 'several connectors').toBe('')
+      onLine.words = ['putIn', 'delete', 'more']
+      expect(footInSimpleWords(KEY_ALONE), 'no such word on the line').toBe(KEY_ALONE)
+    } finally {
+      useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
+    }
+  })
+
   it('is handed “Look”, the name of the part that holds the look of what is pressed, where the line holds the tools of what is pressed: the hint of several connectors and the sentence of a shape with nothing written on it then name it, to the letter; with classic bars here, after a fault of the words and in the classic UI the bar stands, and each is as it is written', () => {
     const AS_WRITTEN = ['Restyle them together from the toolbar. Press Delete to remove them.', 'Nothing is written on this shape. Its name stands under it: the chip on the bar colours it.']
     const says = () => AS_WRITTEN.map(inSimpleWords)
