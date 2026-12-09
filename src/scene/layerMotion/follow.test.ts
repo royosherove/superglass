@@ -12,7 +12,7 @@ import { layerMotionActive, layerMotionFrame, layersToGo, nodeRise, resetLayerMo
 import { letGoOfACarry } from './testing'
 
 type Handle = { layerMotion?: { active: () => boolean } }
-const scripts = globalThis as { __arch3d?: Handle }
+const scripts = globalThis as { __app?: Handle }
 
 describe('the acts that send a shape to another layer, followed', () => {
   let stopActs: () => void
@@ -30,7 +30,7 @@ describe('the acts that send a shape to another layer, followed', () => {
     for (const layerId of [base, upper]) useDoc.getState().addNode({ id: `stays-${layerId}`, layerId })
     useUI.setState({ exporting: false, presenting: false, diagramTransition: null })
     frames = 0
-    scripts.__arch3d = {}
+    scripts.__app = {}
     stopActs = followActiveLayer(() => {})
     stop = followLayerMotion(() => frames++)
   })
@@ -39,7 +39,7 @@ describe('the acts that send a shape to another layer, followed', () => {
     stop()
     stopActs()
     vi.unstubAllGlobals()
-    delete scripts.__arch3d
+    delete scripts.__app
     useUI.setState({ exporting: false, presenting: false, diagramTransition: null })
   })
 
@@ -137,9 +137,9 @@ describe('the acts that send a shape to another layer, followed', () => {
   })
 
   it('answers scripts on the handle of the app: whether a travel is still to be drawn to its end', async () => {
-    expect(scripts.__arch3d?.layerMotion?.active()).toBe(false)
+    expect(scripts.__app?.layerMotion?.active()).toBe(false)
     await send(upper)
-    expect(scripts.__arch3d?.layerMotion?.active()).toBe(true)
+    expect(scripts.__app?.layerMotion?.active()).toBe(true)
   })
 
   describe('and what the act did to the stack, where its sheets are drawn', () => {

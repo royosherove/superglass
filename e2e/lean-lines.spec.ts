@@ -61,7 +61,7 @@ const box = async (locator: Locator): Promise<[number, number, number, number]> 
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n * 10) / 10) as [number, number, number, number]
 }
-const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
 
 /**
  * Every view has said what it puts in its places: the views' files arrive after the page has started, later on
@@ -69,7 +69,7 @@ const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((comm
  */
 const viewsHaveSaid = (page: Page) =>
   page.waitForFunction(() => {
-    const app = window.__arch3d
+    const app = window.__app
     const ids = (app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view))) && app.movie !== undefined
   })
@@ -84,7 +84,7 @@ async function opened(page: Page, query: string): Promise<string[]> {
 /** The page at another address, as `openApp` waits for it: what the browser kept is what it kept. */
 async function gone(page: Page, query: string): Promise<void> {
   await page.goto(`/?${query}`)
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await viewsHaveSaid(page)
   await viewAtRest(page)
@@ -135,9 +135,9 @@ const controls = (page: Page) =>
   )
 /** The left edge of "Build" in the top line. */
 const buildAt = async (page: Page): Promise<number> => (await box(place(page, SEVEN[0].name)))[0]
-const drawingName = (page: Page): Promise<string> => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)
+const drawingName = (page: Page): Promise<string> => page.evaluate(() => window.__app.useDoc.getState().doc.name)
 /** A shape of the drawing by its name: its id. */
-const shapeCalled = (page: Page, label: string): Promise<string> => page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
+const shapeCalled = (page: Page, label: string): Promise<string> => page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
 /** One change, as a person makes it: a shape pressed, then moved by one arrow key. */
 async function oneChange(page: Page, label = 'Review agent'): Promise<void> {
   const at = await shapeOnPage(page, await shapeCalled(page, label))
@@ -146,7 +146,7 @@ async function oneChange(page: Page, label = 'Review agent'): Promise<void> {
   await page.mouse.down()
   await page.mouse.up()
   await page.keyboard.press('ArrowRight')
-  await page.waitForFunction(() => window.__arch3d.useDoc.getState().dirty === true)
+  await page.waitForFunction(() => window.__app.useDoc.getState().dirty === true)
   await viewAtRest(page)
 }
 /** What a control says at a rest of the pointer. */
@@ -208,7 +208,7 @@ function watchTheFirstFrames(): void {
   requestAnimationFrame(look)
 }
 const firstFrames = (page: Page) => page.evaluate(() => (window as unknown as { __firstFrames: { classicTop: number; firstRoot: unknown; stage: string[] } }).__firstFrames)
-const commandIds = (page: Page): Promise<string[]> => page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id).sort())
+const commandIds = (page: Page): Promise<string[]> => page.evaluate(() => (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id).sort())
 /** The controls a person has in sight: every button, tab, switch and field that is drawn in the window. */
 const inSight = (page: Page, within = 'body') =>
   page.locator(within).evaluate((scope) => [...scope.querySelectorAll<HTMLElement>('button, [role="tab"], [role="radio"], input, select, textarea, a[href]')].filter((one) => one.getClientRects().length > 0 && getComputedStyle(one).visibility !== 'hidden' && one.getBoundingClientRect().width > 4).length)
@@ -272,7 +272,7 @@ test('each of the seven places opens by one press on its name and is then lit, a
   await twoLinesStand(page)
   for (const { view, name, says } of [...SEVEN.slice(1), SEVEN[0]]) {
     await press(page, place(page, name))
-    await page.waitForFunction((open) => window.__arch3d.useUI.getState().factoryView === open, view)
+    await page.waitForFunction((open) => window.__app.useUI.getState().factoryView === open, view)
     await expect(place(page, name)).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator(SAYS)).toHaveText(says)
   }
@@ -290,7 +290,7 @@ test('a switch of interface in each of the seven views and back lands on the sam
   const errors = await opened(page, BUILD)
   for (const { view, name } of SEVEN) {
     await page.locator(CLASSIC_ROW).getByRole('tab', { name, exact: true }).click()
-    await page.waitForFunction((open) => window.__arch3d.useUI.getState().factoryView === open, view)
+    await page.waitForFunction((open) => window.__app.useUI.getState().factoryView === open, view)
     await viewAtRest(page)
     await switchTo(page, 'simple')
     await expect(place(page, name), `${name} in the simple UI`).toHaveAttribute('aria-selected', 'true')
@@ -425,13 +425,13 @@ test('two drawings open: after one change the warning stands beside the name; �
   const errors = await opened(page, `${BUILD}&shell=lean`)
   await twoLinesStand(page)
   const first = await drawingName(page)
-  const shapes = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+  const shapes = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
   await oneChange(page)
   await expect(page.locator(WARNING)).toBeVisible()
   const stage = await box(page.locator(STAGE))
   await page.locator(NAME).click()
   await rowsOf(page).filter({ hasText: NAME_LIST.newDrawing }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name !== name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name !== name, first)
   await viewAtRest(page)
   expect(await box(page.locator(STAGE)), 'the stage with two drawings open').toEqual(stage)
   await expect(page.locator(WARNING)).toHaveCount(0)
@@ -450,13 +450,13 @@ test('two drawings open: after one change the warning stands beside the name; �
   await expect(tip).toContainText(kept)
   await page.locator(NAME).click()
   await behind.click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name === name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name === name, first)
   await expect(page.locator(NAME)).toHaveText(first)
   // Once it has been behind the name this browser keeps it, as in the classic UI: the address no longer names the example.
   await expect(page.locator(WARNING)).toHaveCount(0)
-  expect(await page.evaluate(() => [Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length, window.__arch3d.useDoc.getState().past.length > 0])).toEqual([shapes, true])
+  expect(await page.evaluate(() => [Object.keys(window.__app.useDoc.getState().doc.nodes).length, window.__app.useDoc.getState().past.length > 0])).toEqual([shapes, true])
   await page.keyboard.press('Alt+ControlOrMeta+2')
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name !== name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name !== name, first)
   await expect(page.locator(WARNING)).toHaveCount(0)
   await switchTo(page, 'classic')
   // The classic strip says the same of that drawing by its own road, File, Recent diagrams.
@@ -477,7 +477,7 @@ test('the words on whether changes are kept say one thing: of an example opened 
   // Behind a new drawing this browser keeps it, and its row says so.
   await page.locator(NAME).click()
   await rowsOf(page).filter({ hasText: NAME_LIST.newDrawing }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name !== name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name !== name, first)
   await viewAtRest(page)
   await page.locator(NAME).click()
   // The strip's own sentence (the unit cases hold its letters), by the simple UI's road and not through "File".
@@ -486,16 +486,16 @@ test('the words on whether changes are kept say one thing: of an example opened 
   await expect(under).not.toContainText('File,')
   // In front again and closed by its row: the line names the road, and the key of "Reopen previous diagram".
   await rowsOf(page).filter({ hasText: first }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name === name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name === name, first)
   await page.locator(NAME).click()
   await rowsOf(page).filter({ hasText: CLOSE_DRAWING }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name !== name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name !== name, first)
   const said = page.locator(`${PLACE} .lean-place__voice`)
   await expect(said).toContainText(`“${first}” is closed. Its changes are kept: ${ROAD}.`)
   await expect(said).toContainText(bringsItBack('Z'))
   await page.keyboard.press('Alt+ControlOrMeta+z')
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name === name, first)
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().dirty), 'it came back with its change').toBe(true)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name === name, first)
+  expect(await page.evaluate(() => window.__app.useDoc.getState().dirty), 'it came back with its change').toBe(true)
   await expect(kept).toHaveText(keeping({ dirty: true, browserCopy: 'kept', hasFile: false }).label)
   expect(errors).toEqual([])
 })
@@ -509,12 +509,12 @@ test('two drawings open: the name’s list holds “Close this drawing” as its
   await oneChange(page)
   await page.locator(NAME).click()
   await rowsOf(page).filter({ hasText: NAME_LIST.newDrawing }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name !== name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name !== name, first)
   await viewAtRest(page)
   await page.locator(NAME).click()
   await expect(labels).toHaveText([...Object.values(ALWAYS_IN_LIST), CLOSE_DRAWING, first])
   await rowsOf(page).filter({ hasText: CLOSE_DRAWING }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name === name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name === name, first)
   await expect(page.locator(NAME)).toHaveText(first)
   await page.locator(NAME).click()
   await expect(labels).toHaveText(Object.values(ALWAYS_IN_LIST))
@@ -530,7 +530,7 @@ test('with two drawings open a rule stands above “Close this drawing”, betwe
   await oneChange(page)
   await page.locator(NAME).click()
   await rowsOf(page).filter({ hasText: NAME_LIST.newDrawing }).click()
-  await page.waitForFunction((name) => window.__arch3d.useDoc.getState().doc.name !== name, first)
+  await page.waitForFunction((name) => window.__app.useDoc.getState().doc.name !== name, first)
   await viewAtRest(page)
   const second = await drawingName(page)
   await page.locator(NAME).click()
@@ -567,7 +567,7 @@ test('the first frame of a load in the simple UI holds both lines with their she
   for (const load of ['the kept choice', '`shell=lean`'] as const) {
     if (load === 'the kept choice') {
       await page.reload()
-      await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+      await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
       await viewsHaveSaid(page)
     } else {
       await page.evaluate(() => window.localStorage.clear())
@@ -600,7 +600,7 @@ test('“Agent” pressed twice shows the chat and leaves it, with the plug draw
   await expect(agent).toHaveAttribute('aria-pressed', 'false')
   expect(await inSight(page), 'the controls in sight after “Agent” twice').toBe(before)
   await press(page, page.locator(TOP).getByRole('button', { name: 'Present', exact: true }))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().presenting === true)
+  await page.waitForFunction(() => window.__app.useUI.getState().presenting === true)
   await expect(page.locator(TOP)).toBeHidden()
   await expect.poll(() => box(page.locator(STAGE)), { message: 'presenting: the stage is the window' }).toEqual([0, 0, 1280, 720])
   await page.keyboard.press('Escape')
@@ -668,7 +668,7 @@ test('the top line fits at 1280 x 720 at 115, 130 and 150 per cent and at 1024 x
     expect(await buildAt(page), `${where}: “Build” with the warning`).toBe(build)
     // Without the warning beside it the name has its zone to itself, and sixty letters are whole in it at 1280 px: a name of twice that is cut at every size.
     const long = 'A drawing with a name of a hundred and twenty letters, to see it cut here at every size of the window and of the text …'
-    await page.evaluate((name) => window.__arch3d.useDoc.getState().renameDocument(name), long)
+    await page.evaluate((name) => window.__app.useDoc.getState().renameDocument(name), long)
     await fits('with a name of sixty letters')
     expect((await controls(page))[1].cut, `${where}: the long name is cut`).toBe(true)
     await expect(await atRest(page, page.locator(`${TOP} .lean-name`)), `${where}: whole at a rest`).toContainText(long)
@@ -683,7 +683,7 @@ test('the classic UI downloads nothing of the two lines’ folder, and neither d
   expect(seen, 'a page in the classic UI').toEqual([])
   await page.evaluate((key) => window.localStorage.setItem(key, 'lean'), KEY)
   await page.goto('/?tutorial=firstSteps')
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await viewsHaveSaid(page)
   await viewAtRest(page)
   await inClassicUI(page)
@@ -726,7 +726,7 @@ test('where the two lines’ folder cannot be fetched the classic UI stays and s
     } else expect(seen, 'no second request in the same page').toEqual([])
   }
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await inSimpleUI(page)
   await twoLinesStand(page)
   expect(errors).toEqual([])
@@ -759,7 +759,7 @@ test('2D and 3D are in sight in the foot line: “3D” turns the drawing and st
   await twoLinesStand(page)
   // One lit button of the foot line, "3D", in the place of the classic pair: a press turns the view, and a press on the lit one lays it flat.
   const threeD = page.locator(THREE_D)
-  const mode = () => page.evaluate(() => window.__arch3d.useUI.getState().viewMode)
+  const mode = () => page.evaluate(() => window.__app.useUI.getState().viewMode)
   await press(page, threeD)
   await expect(threeD).toHaveAttribute('aria-pressed', 'true')
   expect(await mode()).toBe('3d')
@@ -788,7 +788,7 @@ test('the backslash opens the scenario’s picker in the simple UI, and “Renam
   const makes = await titleOf(page, 'scenario.new')
   expect(await firstRowFor(page, makes)).toBe(makes)
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => (window.__arch3d.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === 'scenario.rename')?.enabled?.() !== false)
+  await page.waitForFunction(() => (window.__app.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === 'scenario.rename')?.enabled?.() !== false)
   await page.keyboard.press('Escape')
   const title = await titleOf(page, 'scenario.rename')
   expect(await firstRowFor(page, title)).toBe(title)
@@ -838,7 +838,7 @@ test('the place line fits at the same sizes, in Build and in Observe and inside 
   // The 2D and 3D switch has left the line: no side stands in it.
   const FITS = { whole: true, apart: true, inside: true, sides: '', sidesWhole: true }
   const goInside = async (): Promise<void> => {
-    await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), await shapeCalled(page, 'Review agent'))
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), await shapeCalled(page, 'Review agent'))
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(page.locator(`${PLACE} .lean-place__where`)).toBeVisible()
     await viewAtRest(page)
@@ -863,7 +863,7 @@ test('in each of the seven places the top line holds its twelve controls, each a
   await twoLinesStand(page)
   for (const { view, name } of SEVEN) {
     await press(page, place(page, name))
-    await page.waitForFunction((open) => window.__arch3d.useUI.getState().factoryView === open, view)
+    await page.waitForFunction((open) => window.__app.useUI.getState().factoryView === open, view)
     await viewAtRest(page)
     const twelve = await controls(page)
     expect([twelve.length, twelve.filter((one) => one.words === '').length], `${name}: the top line’s controls, and those with no word`).toEqual([12, 0])
@@ -890,7 +890,7 @@ test('the sentence at the switch is said whole at the first switch into the simp
     await expect(said, `${again} switch`).toHaveText(NOW_SIMPLE_AGAIN)
   }
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await viewsHaveSaid(page)
   await twoLinesStand(page)
   await expect(page.locator('.chrome-toast'), 'a load says nothing').toHaveCount(0)
@@ -904,7 +904,7 @@ test('Shift+0: both lines stand in Basic: six controls in the top line with “B
   const errors = await opened(page, `${BUILD}&shell=lean&view=observe`)
   await twoLinesStand(page)
   await page.keyboard.press('Shift+0')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'basic')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await twoLinesStand(page)
   await viewAtRest(page)
   expect((await controls(page)).map((one) => one.words)).toEqual([MENU, await drawingName(page), BASIC, AI_FACTORY, 'Present', AGENT])
@@ -915,7 +915,7 @@ test('Shift+0: both lines stand in Basic: six controls in the top line with “B
   await expect(page.locator(THREE_D)).toBeVisible()
   expect(await box(page.locator(STAGE)), 'the stage in Basic, under the two lines').toEqual([0, 110, 1280, 544])
   await press(page, place(page, AI_FACTORY))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'factory')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'factory')
   const observe = SEVEN.find((one) => one.view === 'observe')!
   await expect(place(page, observe.name)).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator(SAYS)).toHaveText(observe.says)

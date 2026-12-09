@@ -50,7 +50,7 @@ const watchStage = (page: Page): Promise<void> =>
     const seen: Seen[] = []
     ;(window as unknown as { shapesShowSeen: Seen[] }).shapesShowSeen = seen
     const look = () => {
-      const { bridge, useDoc, useUI } = window.__arch3d
+      const { bridge, useDoc, useUI } = window.__app
       const group = bridge.root!.scene.getObjectByName('shape-names')
       const nodes = useDoc.getState().doc.nodes as Record<string, { label?: string }>
       const ui = useUI.getState()
@@ -107,7 +107,7 @@ async function changesIn(page: Page, ms: number): Promise<string[]> {
 /** The lines as drawn that lie on a readable name, each said as "the line at x,y on <name>": none, where the line gives way. */
 const linesOnNames = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const group = bridge.root!.scene.getObjectByName('shape-names')
     const nodes = useDoc.getState().doc.nodes as Record<string, { label?: string }>
     type Box = { x: number; y: number; width: number; height: number }
@@ -124,7 +124,7 @@ const linesOnNames = (page: Page): Promise<string[]> =>
 
 /** The lines as drawn, each said as "x,y". */
 const linesDrawn = (page: Page): Promise<string[]> =>
-  page.evaluate(() => ((window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')?.userData.lines ?? []) as Array<{ x: number; y: number }>).map((line) => `${line.x},${line.y}`))
+  page.evaluate(() => ((window.__app.bridge.root!.scene.getObjectByName('shape-names')?.userData.lines ?? []) as Array<{ x: number; y: number }>).map((line) => `${line.x},${line.y}`))
 
 /**
  * The lines as drawn that lie on a shape's picture, each said as "the line at x,y on the shape at x,y": none,
@@ -135,7 +135,7 @@ const linesDrawn = (page: Page): Promise<string[]> =>
  */
 const linesOnShapes = (page: Page, but: readonly string[] = []): Promise<string[]> =>
   page.evaluate((own) => {
-    const group = window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')
+    const group = window.__app.bridge.root!.scene.getObjectByName('shape-names')
     type Box = { x: number; y: number; width: number; height: number }
     const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
     const hung = (group?.userData.hung ?? []) as Array<{ id: string; box: Box }>
@@ -151,8 +151,8 @@ const linesOnShapes = (page: Page, but: readonly string[] = []): Promise<string[
 /** The shapes whose line hangs over them for want of room under their name, by the names they carry. */
 const linesOver = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
-    const nodes = window.__arch3d.useDoc.getState().doc.nodes as Record<string, { label?: string }>
-    return ((window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')?.userData.over ?? []) as string[]).map((id) => nodes[id]?.label ?? id).sort()
+    const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { label?: string }>
+    return ((window.__app.bridge.root!.scene.getObjectByName('shape-names')?.userData.over ?? []) as string[]).map((id) => nodes[id]?.label ?? id).sort()
   })
 
 /** The stretch of frames in hand: what the names do from here on is read from it (`movedSince`). */
@@ -176,7 +176,7 @@ async function movedSince(page: Page, from: number, stood: Record<string, string
 
 /** A shape of the drawing by the name it carries. */
 const shapeNamed = (page: Page, label: string): Promise<string> =>
-  page.evaluate((name) => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { id: string; label?: string }>).find((node) => node.label === name)!.id, label)
+  page.evaluate((name) => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; label?: string }>).find((node) => node.label === name)!.id, label)
 
 /** The pointer brought onto a shape: the page says it is pointed at. */
 async function pointAt(page: Page, label: string): Promise<void> {
@@ -184,7 +184,7 @@ async function pointAt(page: Page, label: string): Promise<void> {
   const at = await shapeOnPage(page, id)
   await page.mouse.move(at.x - 30, at.y - 20, { steps: 3 })
   await page.mouse.move(at.x, at.y, { steps: 4 })
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId)).toBe(id)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().hoveredNodeId)).toBe(id)
 }
 
 /** Two frames of the page: what the stage makes of a move of the pointer is drawn. */
@@ -201,7 +201,7 @@ async function pressShape(page: Page, label: string): Promise<void> {
   await page.mouse.down()
   await page.mouse.up()
   const id = await shapeNamed(page, label)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([id])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([id])
   await park(page)
 }
 
@@ -239,7 +239,7 @@ async function listAfterSlash(page: Page, words: string): Promise<void> {
 async function handsOff(page: Page): Promise<void> {
   const free = () =>
     page.evaluate(() => {
-      const ui = window.__arch3d.useUI.getState()
+      const ui = window.__app.useUI.getState()
       return ui.editing === null && ui.selection.nodeIds.length === 0
     })
   for (let press = 0; press < 4 && !(await free()); press++) await page.keyboard.press('Escape')
@@ -255,7 +255,7 @@ async function handsOff(page: Page): Promise<void> {
 async function runAtItsStartWithItsCard(page: Page): Promise<void> {
   const card = page.getByTestId('run-debug-card')
   await page.keyboard.press('p')
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === true)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   // Back at its start the run has no card: the card's own key brings it to the run that stands there.
   await page.keyboard.press('Shift+P')
   await expect(card).toHaveCount(0)
@@ -266,7 +266,7 @@ async function runAtItsStartWithItsCard(page: Page): Promise<void> {
 /** The pointer where it rests on nothing: on the bare stage, far from every shape. */
 async function park(page: Page): Promise<void> {
   const at = await page.evaluate(() => {
-    const { bridge } = window.__arch3d
+    const { bridge } = window.__app
     const canvas = bridge.root!.gl.domElement
     const rect = canvas.getBoundingClientRect()
     const shapes = (bridge.root!.scene.getObjectByName('shape-names')?.userData.shapes ?? []) as Array<{ box: { x: number; y: number; width: number; height: number } }>
@@ -305,7 +305,7 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
   await expect.poll(() => nodeCount(page)).toBe(0)
   const stage = await stageBox(page)
   await page.mouse.move(stage.x + stage.width * 0.45, stage.y + stage.height * 0.45, { steps: 4 })
-  const typing = () => page.evaluate(() => window.__arch3d.useUI.getState().editing !== null)
+  const typing = () => page.evaluate(() => window.__app.useUI.getState().editing !== null)
   for (const [index, [words, name]] of picks.entries()) {
     await listAfterSlash(page, words)
     await page.keyboard.press('Enter')
@@ -325,11 +325,11 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
   }
   if (in3d) {
     await page.keyboard.press('3')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().viewMode)).toBe('3d')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('3d')
     await viewAtRest(page)
   }
   await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height * 0.75, { steps: 4 })
-  const zoom = () => page.evaluate(() => window.__arch3d.useUI.getState().zoomPercent)
+  const zoom = () => page.evaluate(() => window.__app.useUI.getState().zoomPercent)
   for (let turn = 0; turn < 60 && (await zoom()) > 55; turn++) {
     await page.mouse.wheel(0, 60)
     await viewAtRest(page)
@@ -347,7 +347,7 @@ async function closeRow(page: Page, shell: 'classic' | 'simple', in3d = false): 
   expect(Object.keys(nothing.names).sort()).toEqual(['Agent', 'Person', 'Step in code'])
   for (const at of Object.values(nothing.names)) expect(at).toMatch(/^under@/)
   const gaps = await page.evaluate(() => {
-    const shapes = (window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')!.userData.shapes as Array<{ box: { x: number; width: number } }>).map(({ box }) => box).sort((a, b) => a.x - b.x)
+    const shapes = (window.__app.bridge.root!.scene.getObjectByName('shape-names')!.userData.shapes as Array<{ box: { x: number; width: number } }>).map(({ box }) => box).sort((a, b) => a.x - b.x)
     return shapes.slice(1).map((box, index) => Math.round(box.x - (shapes[index].x + shapes[index].width)))
   })
   for (const gap of gaps) expect(gap, 'the shapes stand close together').toBeLessThan(24)
@@ -357,12 +357,12 @@ async function closeRow(page: Page, shell: 'classic' | 'simple', in3d = false): 
 /** The key 9: the next choice of "Shapes show". Answers the stage at rest under it. */
 async function nextChoice(page: Page): Promise<Seen> {
   const was = await page.evaluate(() => {
-    const ui = window.__arch3d.useUI.getState()
+    const ui = window.__app.useUI.getState()
     return String(ui.lens[ui.factoryView])
   })
   await page.keyboard.press('9')
   const now = await page.waitForFunction((before) => {
-    const ui = window.__arch3d.useUI.getState()
+    const ui = window.__app.useUI.getState()
     return String(ui.lens[ui.factoryView]) !== before ? String(ui.lens[ui.factoryView]) : null
   }, was)
   return atRest(page, (await now.jsonValue()) as string)
@@ -396,11 +396,11 @@ test('the five choices that need a run move no name either: the classic UI, flat
   await closeRow(page, 'classic')
   await page.keyboard.press('p')
   await page.waitForFunction(() => {
-    const run = window.__arch3d.factory.useRun.getState()
+    const run = window.__app.factory.useRun.getState()
     return run.status === 'ready' && run.run !== null
   })
-  if (await page.evaluate(() => window.__arch3d.factory.useRun.getState().playing)) await page.keyboard.press('p')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.factory.useRun.getState().playing)).toBe(false)
+  if (await page.evaluate(() => window.__app.factory.useRun.getState().playing)) await page.keyboard.press('p')
+  await expect.poll(() => page.evaluate(() => window.__app.factory.useRun.getState().playing)).toBe(false)
   const nothing = await atRest(page, 'none')
   const met: string[] = []
   for (let now = await nextChoice(page); now.lens !== 'none'; now = await nextChoice(page)) {
@@ -545,10 +545,10 @@ test('with Numbers chosen a run moves no name that it does not move with nothing
     expect(before.names).toEqual(nothing.names)
     const from = await stretchInHand(page)
     await page.keyboard.press('p')
-    await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === true)
+    await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
     await page.waitForFunction(
       () => {
-        const run = window.__arch3d.factory.useRun.getState()
+        const run = window.__app.factory.useRun.getState()
         return run.status === 'ready' && run.run !== null && !run.playing
       },
       null,
@@ -569,7 +569,7 @@ test('with Numbers chosen a run moves no name that it does not move with nothing
 test('Observe opens with a choice that reads a run and is about its lines: there the names and the lines are laid out as they always were: "AI software factory", flat', async ({ page }) => {
   await openApp(page, 'sample=ai-software-factory&mode=2d&view=observe')
   await page.waitForFunction(() => {
-    const run = window.__arch3d.factory.useRun.getState()
+    const run = window.__app.factory.useRun.getState()
     return run.status === 'ready' && run.run !== null
   })
   await viewAtRest(page)
@@ -586,7 +586,7 @@ test('Observe opens with a choice that reads a run and is about its lines: there
   expect(time.drawn).toBe(14)
   const named = await page.evaluate(() => {
     let whole = 0
-    for (const plate of window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')?.children ?? []) if (plate.name.startsWith('name:') && plate.visible && plate.userData.shown >= 1) whole++
+    for (const plate of window.__app.bridge.root!.scene.getObjectByName('shape-names')?.children ?? []) if (plate.name.startsWith('name:') && plate.visible && plate.userData.shown >= 1) whole++
     return whole
   })
   expect(named).toBe(22)
@@ -602,7 +602,7 @@ for (const mode of ['2d', '3d'] as const) {
     // A stage at rest draws nothing, and the layers' tabs are looked for every half second of drawings: forty
     // drawings more, so that what the opening still owes the names (a tab that a name gives way to) has come.
     for (let drawing = 0; drawing < 40; drawing++) {
-      await page.evaluate(() => window.__arch3d.bridge.root!.invalidate())
+      await page.evaluate(() => window.__app.bridge.root!.invalidate())
       await twoFrames(page)
     }
     const nothing = await atRest(page, 'none')
@@ -633,15 +633,15 @@ for (const mode of ['2d', '3d'] as const) {
 
 /** The names' group says that its next drawing keeps what this one laid out: a stage that opened anew has arrived. */
 const openingOver = (page: Page) =>
-  page.waitForFunction(() => window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')?.userData.fresh === false, null, { timeout: 15_000 })
+  page.waitForFunction(() => window.__app.bridge.root!.scene.getObjectByName('shape-names')?.userData.fresh === false, null, { timeout: 15_000 })
 
 /** Another view by its key, the view at rest there. */
 async function toView(page: Page, view: 'build' | 'observe', chord: string): Promise<void> {
   await page.keyboard.press(chord)
-  await page.waitForFunction((wanted) => window.__arch3d.useUI.getState().factoryView === wanted, view)
+  await page.waitForFunction((wanted) => window.__app.useUI.getState().factoryView === wanted, view)
   if (view !== 'build') {
     await page.waitForFunction(() => {
-      const run = window.__arch3d.factory.useRun.getState()
+      const run = window.__app.factory.useRun.getState()
       return run.status === 'ready' && run.run !== null
     })
   }
@@ -657,7 +657,7 @@ async function toView(page: Page, view: 'build' | 'observe', chord: string): Pro
 const whereWorkRests = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     type Box = { x: number; y: number; width: number; height: number }
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const said = bridge.root!.scene.getObjectByName('shape-names')?.userData ?? {}
     const nodes = useDoc.getState().doc.nodes as Record<string, { label?: string }>
     const shapes = (said.shapes ?? []) as Array<{ id: string; box: Box }>

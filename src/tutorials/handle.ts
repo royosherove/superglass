@@ -12,7 +12,7 @@ import type { Act, Place, Region, Tutorial } from './types'
 import { wordsAsText } from './words'
 
 /**
- * The rest of the handle on `window.__arch3d.tutorials`, for the browser tests and the walk of the tutorials: a
+ * The rest of the handle on `window.__app.tutorials`, for the browser tests and the walk of the tutorials: a
  * script cannot import the table of tasks, so it reads the same table the person is led by, from the page.
  */
 

@@ -12,7 +12,7 @@ export const win = (page: Page) => page.getByTestId('phase-bar')
 export const stageBox = async (page: Page) => (await page.getByTestId('stage').boundingBox())!
 
 /** The ids of the selected shapes. */
-export const selected = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)
+export const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
 
 /** The zoom as the page says it ("39%"), as a number. */
 export const zoomSaid = async (page: Page) => parseInt(await page.locator('button, span, output').filter({ hasText: /^\d+\s?%$/ }).first().innerText(), 10)

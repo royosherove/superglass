@@ -30,7 +30,7 @@ const FROM_FILES = [
   { typed: 'headless', concept: 'kiro-headless', label: 'Kiro headless', dx: -30, dy: 250 },
 ]
 
-const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept ?? null)
+const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
 const groupButton = (page: Page, group: string) => page.locator(`[data-rail="family"][data-family="${group}"]`)
 const lit = (page: Page) => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
 
@@ -42,7 +42,7 @@ async function layAt(page: Page, dx: number, dy: number): Promise<{ concept?: st
   await expect.poll(() => nodeCount(page)).toBe(before + 1)
   const [id] = await lastNodeIds(page, 1)
   const landed = await page.evaluate((nodeId) => {
-    const node = window.__arch3d.useDoc.getState().doc.nodes[nodeId]
+    const node = window.__app.useDoc.getState().doc.nodes[nodeId]
     return { concept: node.concept, label: node.label, kind: node.kind, art: node.art }
   }, id)
   // The new shape's name is being edited: leave it as it is.
@@ -53,7 +53,7 @@ async function layAt(page: Page, dx: number, dy: number): Promise<{ concept?: st
 for (const { name, query } of INTERFACES) {
   test(`${name}: a Kiro interface and a Strands product are found by name after "/" and land as shapes`, async ({ page }) => {
     const errors = await openApp(page, query)
-    await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
     await page.keyboard.press('/')
     await page.keyboard.type('kiro crew')
@@ -83,11 +83,11 @@ for (const { name, query } of INTERFACES) {
 
   test(`${name}: Strands Labs, Strands Factory and Kiro headless are found by a word of their own after "/" and land with a picture`, async ({ page }) => {
     const errors = await openApp(page, query)
-    await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
     for (const { typed, concept, label, dx, dy } of FROM_FILES) {
       // With a shape selected AI factory lays the picked shape at once, joined to it: with none selected it comes in hand.
-      await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+      await page.evaluate(() => window.__app.useUI.getState().clearSelection())
       await page.keyboard.press('/')
       await page.keyboard.type(typed)
       await expect(lit(page), typed).toContainText(label)
@@ -100,7 +100,7 @@ for (const { name, query } of INTERFACES) {
 
   test(`${name}: the Library offers each of them under its group, and one picked there lands`, async ({ page }) => {
     const errors = await openApp(page, query)
-    await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
     for (const [group, ids] of Object.entries(BY_GROUP)) {
       const button = groupButton(page, group)
@@ -123,7 +123,7 @@ for (const { name, query } of INTERFACES) {
 
 test('every icon set draws each of them, and a shape that is laid follows a change of set', async ({ page }) => {
   const errors = await openApp(page)
-  await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+  await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
   await page.keyboard.press('/')
   await page.keyboard.type('kiro mobile')
   await expect(lit(page)).toContainText('Kiro Mobile')
@@ -133,20 +133,20 @@ test('every icon set draws each of them, and a shape that is laid follows a chan
   const [id] = await lastNodeIds(page, 1)
 
   for (const set of SETS) {
-    await page.evaluate((theme) => window.__arch3d.useDoc.getState().setShapeTheme(theme), set)
-    await expect.poll(() => page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId].art, id), set).toBe(`${set}/kiro-mobile`)
+    await page.evaluate((theme) => window.__app.useDoc.getState().setShapeTheme(theme), set)
+    await expect.poll(() => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].art, id), set).toBe(`${set}/kiro-mobile`)
     const missing = await page.evaluate(
-      ({ theme, ids }) => ids.filter((concept) => window.__arch3d.art.packArtwork(`${theme}/${concept}`) === null),
+      ({ theme, ids }) => ids.filter((concept) => window.__app.art.packArtwork(`${theme}/${concept}`) === null),
       { theme: set, ids: WITH_A_PICTURE },
     )
     expect(missing, set).toEqual([])
     // Icon tiles has drawn each of them: no two are one picture. In the other sets two that are most like one concept wear one.
     const pictures = await page.evaluate(
-      ({ theme, ids }) => ids.map((concept) => JSON.stringify(window.__arch3d.art.packArtwork(`${theme}/${concept}`))),
+      ({ theme, ids }) => ids.map((concept) => JSON.stringify(window.__app.art.packArtwork(`${theme}/${concept}`))),
       { theme: set, ids: WITH_A_PICTURE },
     )
     if (set === 'tiles') expect(new Set(pictures).size, set).toBe(WITH_A_PICTURE.length)
-    expect(await page.evaluate((theme) => window.__arch3d.art.themeArtId(theme, 'strands-box'), set), set).toBeNull()
+    expect(await page.evaluate((theme) => window.__app.art.themeArtId(theme, 'strands-box'), set), set).toBeNull()
   }
   expect(errors).toEqual([])
 })

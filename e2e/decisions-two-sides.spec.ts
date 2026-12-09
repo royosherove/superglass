@@ -36,7 +36,7 @@ const decision = (number: number, title: string): Written => ({ id: `dec${number
 const table = (drawing: Drawing | null): string => `given ${drawing?.decisions?.given}: ${(drawing?.decisions?.records ?? []).map((record) => `D${record.number} ${record.title}`).join(', ')}`
 
 const onStage = (page: Page): Promise<string> =>
-  page.evaluate(() => JSON.parse(JSON.stringify(window.__arch3d.useDoc.getState().doc)) as never).then((drawing) => table(drawing as Drawing))
+  page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as never).then((drawing) => table(drawing as Drawing))
 
 async function runFromList(page: Page, typed: string, row: string): Promise<void> {
   await page.keyboard.press('Control+k')
@@ -53,10 +53,10 @@ test('a person saves a decision while an agent records one: the tab says its new
   await openApp(page)
   const agreed = (await page.evaluate(
     (records) => {
-      window.__arch3d.useDoc.getState().apply((draft: { decisions?: unknown }) => {
+      window.__app.useDoc.getState().apply((draft: { decisions?: unknown }) => {
         draft.decisions = { given: records.length, records }
       })
-      return JSON.parse(JSON.stringify(window.__arch3d.useDoc.getState().doc)) as never
+      return JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as never
     },
     [decision(1, 'first'), decision(2, 'second')],
   )) as Drawing
@@ -113,10 +113,10 @@ test('a person saves a decision while an agent records one: the tab says its new
   await expect(page.locator(ROW).last()).toContainText('the person\'s')
   // What the tab sent to the file holds both, each under a number of its own.
   await expect.poll(() => sent.map(table)).toEqual([both])
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useDoc.getState().dirty)).toBe(false)
+  await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().dirty)).toBe(false)
 
   // The next loading.
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await expect.poll(() => onStage(page)).toBe(both)
 })

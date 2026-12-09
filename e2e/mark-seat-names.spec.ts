@@ -32,7 +32,7 @@ type OnStage = { name: string; visible: boolean; userData: { box?: Box | null; p
 const seen = (page: Page, head: string) =>
   page.evaluate((wanted) => {
     const found: Seen[] = []
-    window.__arch3d.bridge.root.scene.traverse((object: OnStage) => {
+    window.__app.bridge.root.scene.traverse((object: OnStage) => {
       const { box, place } = object.userData
       if (object.name.startsWith(wanted) && object.visible && box) found.push({ name: object.name, box, place: typeof place === 'string' ? place : undefined })
     })
@@ -43,13 +43,13 @@ const signs = (page: Page) => seen(page, 'break:')
 const nameOf = async (page: Page, id: string): Promise<Seen | null> => (await seen(page, `name:${id}`)).find((each) => each.name === `name:${id}`) ?? null
 
 const shapeId = async (page: Page, label: string): Promise<string> => {
-  const id = await page.evaluate((wanted) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === wanted)?.id ?? null, label)
+  const id = await page.evaluate((wanted) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === wanted)?.id ?? null, label)
   if (id === null) throw new Error(`The drawing has no shape named ${label}`)
   return id
 }
 
 const runIsReady = (page: Page) =>
-  page.waitForFunction(() => window.__arch3d.factory.useRun.getState().status === 'ready' && window.__arch3d.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
+  page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
 
 /** The bound of a wait for what the stage draws: by what draws. */
 const patience = async (page: Page): Promise<number> => ((await drawnInSoftware(page)) ? 30_000 : 5_000)
@@ -59,9 +59,9 @@ const patience = async (page: Page): Promise<number> => ((await drawnInSoftware(
  * again, so that the pointer has been nowhere on the stage and nothing is in a person's hand.
  */
 async function breakpointKey(page: Page, id: string): Promise<void> {
-  await page.evaluate((shape) => window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
+  await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
-  await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
 }
 
 /** So many signs are drawn. */

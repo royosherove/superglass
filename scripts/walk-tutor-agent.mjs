@@ -177,24 +177,24 @@ async function openTutorial(browser, base, tutorial, { theme = 'dark', viewport 
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('request', (request) => requests.push(`${request.method()} ${new URL(request.url()).pathname}`))
   await page.goto(`${base}/?tutorial=${tutorial}&theme=${theme}`, { timeout: BOOT_TIMEOUT })
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root && !!window.__arch3d?.tutorials, null, { timeout: BOOT_TIMEOUT })
-  await page.evaluate(() => window.__arch3d.tutorials.ready())
-  await page.waitForFunction(() => window.__arch3d.tutorials.state().phase === 'task', null, { timeout: BOOT_TIMEOUT })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root && !!window.__app?.tutorials, null, { timeout: BOOT_TIMEOUT })
+  await page.evaluate(() => window.__app.tutorials.ready())
+  await page.waitForFunction(() => window.__app.tutorials.state().phase === 'task', null, { timeout: BOOT_TIMEOUT })
   return { page, errors, requests, context }
 }
 
 const within = (promise) => promise.then(() => true, () => false)
-const state = (page) => page.evaluate(() => window.__arch3d.tutorials.state())
-const atTask = (page, number) => within(page.waitForFunction((n) => window.__arch3d.tutorials.state().phase === 'task' && window.__arch3d.tutorials.state().number === n, number, { timeout: WAIT }))
-const told = (page) => page.evaluate(() => window.__arch3d.tutorials.told())
+const state = (page) => page.evaluate(() => window.__app.tutorials.state())
+const atTask = (page, number) => within(page.waitForFunction((n) => window.__app.tutorials.state().phase === 'task' && window.__app.tutorials.state().number === n, number, { timeout: WAIT }))
+const told = (page) => page.evaluate(() => window.__app.tutorials.told())
 const askButton = (page) => page.locator('[data-tutorial-card] [data-tutorial-button="ask"]')
 const askReads = (page, words) => within(page.waitForFunction((want) => document.querySelector('[data-tutorial-card] [data-tutorial-button="ask"]')?.textContent?.trim() === want, words, { timeout: WAIT }))
 const box = (page) => page.locator('[data-agent-panel] [data-agent-message]')
 const boxHolds = (page, text) => within(page.waitForFunction((want) => document.querySelector('[data-agent-panel] [data-agent-message]')?.value === want, text, { timeout: WAIT }))
 const keyboardInBox = (page) => page.evaluate(() => document.activeElement?.matches('[data-agent-panel] [data-agent-message]') === true)
-const sideTab = (page) => page.evaluate(() => window.__arch3d.useUI.getState().sidePanel)
+const sideTab = (page) => page.evaluate(() => window.__app.useUI.getState().sidePanel)
 const turnsSent = (requests) => requests.filter((line) => /^POST .*\/turns$/.test(line)).length
-const toasts = (page) => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((toast) => toast.message))
+const toasts = (page) => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast) => toast.message))
 const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText())
 const appLines = (page) => page.locator('[data-agent-app-line]').allInnerTexts()
 const asks = (page) => page.locator('[data-agent-panel] [data-agent-ask]').allInnerTexts()
@@ -215,7 +215,7 @@ const pointsIntoSide = (point) => point.region === 'side' || String(point.place 
 const appSaysLast = (page, pattern) =>
   within(page.waitForFunction((source) => new RegExp(source).test([...document.querySelectorAll('[data-agent-app-line]')].at(-1)?.textContent.replace(/^The app:\s*/, '') ?? ''), pattern.source, { timeout: WAIT }))
 /** The key that does a task of a tutorial, as it works now. */
-const keyOf = (page, tutorial, task) => page.evaluate(([id, at]) => window.__arch3d.tutorials.keysFor(window.__arch3d.tutorials.list().find((one) => one.id === id).tasks[at].keys[0].run)[0], [tutorial, task])
+const keyOf = (page, tutorial, task) => page.evaluate(([id, at]) => window.__app.tutorials.keysFor(window.__app.tutorials.list().find((one) => one.id === id).tasks[at].keys[0].run)[0], [tutorial, task])
 
 /** Waits until a tooltip on the page reads so; answers whether one came. */
 const tipReads = (page, words) => within(page.waitForFunction((want) => [...document.querySelectorAll('[role="tooltip"]')].some((tip) => tip.textContent === want), words, { timeout: WAIT }))
@@ -236,7 +236,7 @@ async function restOn(page, control) {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
 }
 /** The command a task of a tutorial is done by (0 is the first task). */
-const commandOf = (page, tutorial, task) => page.evaluate(([id, at]) => window.__arch3d.tutorials.list().find((one) => one.id === id).tasks[at].keys[0].run, [tutorial, task])
+const commandOf = (page, tutorial, task) => page.evaluate(([id, at]) => window.__app.tutorials.list().find((one) => one.id === id).tasks[at].keys[0].run, [tutorial, task])
 /** One press of Enter held for a second, as a keyboard sends it: the key goes down, waits half a second, then repeats. */
 async function holdEnter(page) {
   await page.keyboard.down('Enter')
@@ -323,7 +323,7 @@ const STEPS = {
     expect('a pointer that rests on the button is told what a press will do', await tipReads(page, COPY_DOES), (await tips(page)).join(' | ') || 'no tooltip')
     await page.screenshot({ path: path.join(OUT, 'a1-copy-tooltip-dark-1280.png') })
     await askButton(page).click()
-    await page.waitForFunction((want) => window.__arch3d.useUI.getState().toasts.some((toast) => toast.message === want), COPIED, { timeout: WAIT }).catch(() => {})
+    await page.waitForFunction((want) => window.__app.useUI.getState().toasts.some((toast) => toast.message === want), COPIED, { timeout: WAIT }).catch(() => {})
     expect(`a press says "${COPIED}"`, (await toasts(page)).includes(COPIED), (await toasts(page)).join(' | '))
     const copied = await clipboard(page)
     expect('the clipboard holds the first line, what an agent would be told, and the question', copied === ['I am doing a tutorial of the app Superglass.', ...linesNow, `My question: ${WHAT_NOW}`].join('\n'), copied.slice(0, 200))
@@ -342,10 +342,10 @@ const STEPS = {
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('refused')) }, configurable: true }))
     await askButton(page).click()
     const notCopied = 'The browser did not let this page copy the question.'
-    expect('where the browser refuses, a press says that the question was not copied, and tells nobody to select a text by hand', (await within(page.waitForFunction((want) => window.__arch3d.useUI.getState().toasts.some((toast) => toast.message === want), notCopied, { timeout: WAIT }))) && !(await toasts(page)).some((message) => message.includes('by hand')), (await toasts(page)).join(' | '))
+    expect('where the browser refuses, a press says that the question was not copied, and tells nobody to select a text by hand', (await within(page.waitForFunction((want) => window.__app.useUI.getState().toasts.some((toast) => toast.message === want), notCopied, { timeout: WAIT }))) && !(await toasts(page)).some((message) => message.includes('by hand')), (await toasts(page)).join(' | '))
     // Outside a tutorial: "Leave", then the command is greyed with its sentence.
     await page.locator('[data-tutorial-card] [data-tutorial-button="leave"]').click()
-    await page.waitForFunction(() => window.__arch3d.tutorials.state().phase !== 'task', null, { timeout: WAIT }).catch(() => {})
+    await page.waitForFunction(() => window.__app.tutorials.state().phase !== 'task', null, { timeout: WAIT }).catch(() => {})
     const after = await firstRowFor(page, 'ask the agent about')
     expect('with no task in hand the command is greyed and says "Start a tutorial first"', after.id === 'help.askAboutTutorial' && after.greyed && after.says.includes('Start a tutorial first'), JSON.stringify(after))
     await page.keyboard.press('Escape')
@@ -360,7 +360,7 @@ const STEPS = {
     expect('a pointer that rests on the button is told what a press will do, and that nothing is sent', await tipReads(page, ASK_DOES), (await tips(page)).join(' | ') || 'no tooltip')
     await page.screenshot({ path: path.join(OUT, 'a2-ask-tooltip-dark-1280.png') })
     await askButton(page).click()
-    expect('the Agent tab is in front', (await within(page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT }))) && (await box(page).count()) === 1, await sideTab(page))
+    expect('the Agent tab is in front', (await within(page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT }))) && (await box(page).count()) === 1, await sideTab(page))
     expect('the message box holds "What do I do now?"', await boxHolds(page, WHAT_NOW), await box(page).inputValue().catch(() => 'no box'))
     expect('the keyboard is in the box', await within(page.waitForFunction(() => document.activeElement?.matches('[data-agent-panel] [data-agent-message]') === true, null, { timeout: WAIT })))
     const head = await page.locator('[data-agent-panel] [data-agent-tutorial]').innerText().catch(() => '')
@@ -420,7 +420,7 @@ const STEPS = {
       await page.locator('[data-tutorial-card] [data-tutorial-button="doIt"]').click()
       expect(`with the keyboard in the message box, "Do it for me" does the task: the card is at task ${next}`, await atTask(page, next), JSON.stringify(await state(page)))
     }
-    const named = await page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes).map((node) => node.label))
+    const named = await page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes).map((node) => node.label))
     expect('the new shape is named "Ship", the message box holds what the person typed, and nothing was sent', named.includes('Ship') && (await box(page).inputValue()) === 'my own words' && turnsSent(requests) === sent, `${named.join(', ')} / ${await box(page).inputValue()} / ${turnsSent(requests)} turns`)
   },
 
@@ -436,7 +436,7 @@ const STEPS = {
     expect('none of them sent anything', turnsSent(requests) === sent, `${turnsSent(requests)} turns, ${sent} before`)
     await emptyBox(page)
     await page.keyboard.press('ControlOrMeta+J')
-    expect('the chat\'s key, with the keyboard in the box, puts the chat away', await within(page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'design', null, { timeout: WAIT })), await sideTab(page))
+    expect('the chat\'s key, with the keyboard in the box, puts the chat away', await within(page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'design', null, { timeout: WAIT })), await sideTab(page))
   },
 
   /** The card with five buttons in its foot, at three widths. */
@@ -446,7 +446,7 @@ const STEPS = {
       const at = await cardAt(page, width)
       expect(`at ${width} px the card has its four buttons and none is cut`, at.buttons.length === 4 && at.buttons.every((button) => button.whole), seen(at))
     }
-    await page.evaluate(() => window.__arch3d.useUI.getState().setAppMode('basic'))
+    await page.evaluate(() => window.__app.useUI.getState().setAppMode('basic'))
     await page.waitForSelector('[data-tutorial-card] [data-tutorial-button="putBack"]', { timeout: WAIT })
     for (const width of [520, 360, 240]) {
       const at = await cardAt(page, width)
@@ -468,20 +468,20 @@ const STEPS = {
     await boxHolds(page, WHAT_NOW)
     const sent = turnsSent(requests)
     await page.locator('[data-tutorial-card] [data-tutorial-button="putBack"]').click()
-    const putBack = await within(page.waitForFunction(() => window.__arch3d.tutorials.state().phase === 'task' && window.__arch3d.useUI.getState().appMode === 'factory' && document.querySelector('[data-tutorial-card] [data-tutorial-button="putBack"]') === null, null, { timeout: WAIT }))
+    const putBack = await within(page.waitForFunction(() => window.__app.tutorials.state().phase === 'task' && window.__app.useUI.getState().appMode === 'factory' && document.querySelector('[data-tutorial-card] [data-tutorial-button="putBack"]') === null, null, { timeout: WAIT }))
     expect('"Put it back" with the chat in front: the task is in hand again in AI factory, the chat is still in front with the question in its box, and nothing was sent', putBack && (await sideTab(page)) === 'agent' && (await box(page).inputValue()) === WHAT_NOW && turnsSent(requests) === sent, `${JSON.stringify(await state(page))} ${await sideTab(page)} / ${await box(page).inputValue().catch(() => 'no box')}`)
   },
 
   /** A task whose place is the side panel: the chat is put away for it, and the card says how it comes back. */
   'A8 a task in the side panel': async ({ browser, base, expect }) => {
     const { page, errors } = await openTutorial(browser, base, 'layers')
-    const tasks = await page.evaluate(() => window.__arch3d.tutorials.list().find((one) => one.id === 'layers').tasks.map((task) => task.point))
+    const tasks = await page.evaluate(() => window.__app.tutorials.list().find((one) => one.id === 'layers').tasks.map((task) => task.point))
     const at = tasks.findIndex(pointsIntoSide)
     expect('the tutorial "Layers and 3D" has a task whose place is in the side panel', at > 0, JSON.stringify(tasks))
     // The tasks before it, each by "Do it for me", with the chat in front.
     expect('the card\'s button reads "Ask the agent"', await askReads(page, 'Ask the agent'))
     await askButton(page).click()
-    await page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT }).catch(() => {})
+    await page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT }).catch(() => {})
     for (let done = 0; done < at; done++) {
       await page.locator('[data-tutorial-card] [data-tutorial-button="doIt"]').click()
       if (!(await atTask(page, done + 2))) break
@@ -494,7 +494,7 @@ const STEPS = {
     await page.screenshot({ path: path.join(OUT, 'a8-side-panel-dark-1280.png') })
     // The person brings the chat back by its key, as the card says: the chat is no place of the task.
     await page.keyboard.press('j')
-    expect('the chat\'s key brings the chat back', await within(page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT })), await sideTab(page))
+    expect('the chat\'s key brings the chat back', await within(page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT })), await sideTab(page))
     expect('no ring stands round the side panel while it shows the chat', await within(page.waitForFunction(() => document.querySelector('.tutorial-ring[data-shown]') === null, null, { timeout: WAIT })), JSON.stringify(await ringAndSide(page)))
     const designTab = page.getByRole('tab', { name: 'Design', exact: true })
     const tabName = (await designTab.innerText().catch(() => '')).trim()
@@ -502,7 +502,7 @@ const STEPS = {
     expect('the card names the tab that shows the task\'s place, by the name on its button', tabName !== '' && (await cardNote(page)) === `This task is in the ${tabName} tab: press “${tabName}”, above the chat.`, `${await cardNote(page)} / the tab reads “${tabName}”`)
     await page.screenshot({ path: path.join(OUT, 'a8-chat-back-dark-1280.png') })
     await designTab.click()
-    expect('a press on that tab shows the task\'s place again, with the ring round it', (await within(page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'design' && document.querySelector('.tutorial-ring[data-shown]') !== null, null, { timeout: WAIT }))) && ringInSide(await ringAndSide(page)), `${await sideTab(page)} ${JSON.stringify(await ringAndSide(page))}`)
+    expect('a press on that tab shows the task\'s place again, with the ring round it', (await within(page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'design' && document.querySelector('.tutorial-ring[data-shown]') !== null, null, { timeout: WAIT }))) && ringInSide(await ringAndSide(page)), `${await sideTab(page)} ${JSON.stringify(await ringAndSide(page))}`)
     expect('and the card says again how the chat comes back', await within(page.waitForFunction((source) => new RegExp(source).test((document.querySelector('[data-tutorial-card] [data-tutorial-note]')?.textContent ?? '').replace(/\s+/g, ' ')), putAway.source, { timeout: WAIT })), await cardNote(page))
     expect('the tutorial is still at that task', (await state(page)).number === at + 1, JSON.stringify(await state(page)))
     expect('the page raised no error', errors.length === 0, errors.join(' | '))
@@ -531,7 +531,7 @@ const STEPS = {
     expect('"Do it for me": the task in the side panel again, the chat put away again', (await press('doIt', 2)) && (await sideTab(page)) === 'design' && putAway.test(await cardNote(page)), await where())
     // The person brings the chat back by its key to read on, and presses "Do it for me" there.
     await page.keyboard.press('j')
-    expect('the chat\'s key brings the chat back', await within(page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT })), await where())
+    expect('the chat\'s key brings the chat back', await within(page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'agent', null, { timeout: WAIT })), await where())
     expect('"Do it for me" at that task with the chat brought back: the next task is on the stage, and the chat is in front with its answer', (await press('doIt', 3)) && (await sideTab(page)) === 'agent' && (await page.locator('[data-agent-turn]').count()) === 1 && (await cardNote(page)) === '', await where())
     // The next task in the side panel, two tasks on: the chat is put away for it and comes back when it is over.
     // No two tasks in a row are in the side panel any more (task 6 is a row of the Layers menu): that the chat stays
@@ -577,7 +577,7 @@ const STEPS = {
       await page.waitForResponse((response) => response.url().includes('/api/agent/harnesses'), { timeout: WAIT }).catch(() => {})
       expect('the card\'s button reads "Copy the question"', await askReads(page, 'Copy the question'), await askButton(page).innerText().catch(() => 'no button'))
       await askButton(page).click()
-      expect('a press copies the question and says so', (await within(page.waitForFunction((want) => window.__arch3d.useUI.getState().toasts.some((toast) => toast.message === want), COPIED, { timeout: WAIT }))) && (await clipboard(page)).endsWith(`My question: ${WHAT_NOW}`), (await clipboard(page)).slice(-60))
+      expect('a press copies the question and says so', (await within(page.waitForFunction((want) => window.__app.useUI.getState().toasts.some((toast) => toast.message === want), COPIED, { timeout: WAIT }))) && (await clipboard(page)).endsWith(`My question: ${WHAT_NOW}`), (await clipboard(page)).slice(-60))
       expect('nothing was sent and the tab in front is not the chat', turnsSent(requests) === 0 && (await sideTab(page)) !== 'agent', `${turnsSent(requests)} turns, ${await sideTab(page)}`)
       expect('the page raised no error', errors.length === 0, errors.join(' | '))
       await page.context().close()
@@ -600,7 +600,7 @@ const STEPS = {
     const at = (await state(page)).number
     expect('the Bottleneck view\'s card has its own button for a question', (await viewsButton.count()) === 1, `at task ${at}`)
     await viewsButton.click()
-    expect('a press brings the Agent tab forward as the tutorial\'s chat', (await within(page.waitForFunction(() => window.__arch3d.useUI.getState().sidePanel === 'agent' && document.querySelector('[data-agent-panel] [data-agent-tutorial]') !== null, null, { timeout: WAIT }))), await sideTab(page))
+    expect('a press brings the Agent tab forward as the tutorial\'s chat', (await within(page.waitForFunction(() => window.__app.useUI.getState().sidePanel === 'agent' && document.querySelector('[data-agent-panel] [data-agent-tutorial]') !== null, null, { timeout: WAIT }))), await sideTab(page))
     const question = await box(page).inputValue().catch(() => '')
     expect('the view\'s question stands in the message box and nothing was sent', question.trim().length > 10 && turnsSent(requests) === 0, question)
     expect('the tutorial is at its task and the workspace folder is empty', (await state(page)).number === at && folder() === '(empty)', `${JSON.stringify(await state(page))} ${folder()}`)
@@ -636,7 +636,7 @@ const STEPS = {
     expect('the tutorial "Story" is at task 4', (await state(page)).number === 4, JSON.stringify(await state(page)))
     const row = await firstRowFor(page, 'Use single-key shortcuts')
     await page.keyboard.press('Enter')
-    expect('single-key shortcuts are switched off from the list of commands', row.id === 'help.singleKeys' && (await within(page.waitForFunction(() => window.__arch3d.tutorials.told().some((line) => /^(4\. |Keys of task 4: ).*from the list of commands/.test(line)), null, { timeout: WAIT }))), JSON.stringify(row))
+    expect('single-key shortcuts are switched off from the list of commands', row.id === 'help.singleKeys' && (await within(page.waitForFunction(() => window.__app.tutorials.told().some((line) => /^(4\. |Keys of task 4: ).*from the list of commands/.test(line)), null, { timeout: WAIT }))), JSON.stringify(row))
     const linesNow = await told(page)
     const marked = linesNow.filter((line) => line.includes(TASK_IN_HAND))
     expect('one line holds the mark of the task in hand whole, and none is over 240 characters', marked.length === 1 && linesNow.every((line) => line.length <= 240), `${marked.length} line(s) hold it; the longest is ${Math.max(...linesNow.map((line) => line.length))} characters; about task 4: ${linesNow.filter((line, i) => /^4\. /.test(line) || /^4\. /.test(linesNow[i - 1] ?? '')).map((line) => JSON.stringify(line)).join(' , ')}`)
@@ -661,7 +661,7 @@ const STEPS = {
       if (!(await atTask(page, done + 1))) break
     }
     await page.locator('[data-tutorial-card] [data-tutorial-button="doIt"]').click()
-    expect('"First steps" has ended, with the chat in front', (await within(page.waitForFunction(() => window.__arch3d.tutorials.state().phase === 'ended', null, { timeout: WAIT }))) && (await sideTab(page)) === 'agent', `${JSON.stringify(await state(page))} ${await sideTab(page)}`)
+    expect('"First steps" has ended, with the chat in front', (await within(page.waitForFunction(() => window.__app.tutorials.state().phase === 'ended', null, { timeout: WAIT }))) && (await sideTab(page)) === 'agent', `${JSON.stringify(await state(page))} ${await sideTab(page)}`)
     expect('the chat says that the tutorial is finished: that is its last line of the app\'s own', await appSaysLast(page, /^The tutorial “First steps” is finished\.$/), (await appLines(page)).at(-1) ?? 'no line')
     const saidAtEnd = (await appLines(page)).map((line) => line.replace(/^The app:\s*/, ''))
     expect(`the chat said each task that came: the line before it reads "Task ${of} of ${of}: …"`, new RegExp(`^Task ${of} of ${of}: \\S`).test(saidAtEnd.at(-2) ?? ''), saidAtEnd.slice(-2).join(' | '))
@@ -672,7 +672,7 @@ const STEPS = {
     const echoed = await send(page, 'fake:echo')
     expect('and the agent is told so: the stand-in echoes that last line', echoed.includes('The tutorial is finished: no task is in hand.') && !echoed.includes('“Leave” ends the tutorial'), echoed.replace(/\s+/g, ' ').slice(-300))
     await page.locator('[data-tutorial-card] [data-tutorial-button="next"]').click()
-    expect('the next tutorial\'s first task is in hand', await within(page.waitForFunction(() => window.__arch3d.tutorials.state().tutorial !== 'firstSteps' && window.__arch3d.tutorials.state().phase === 'task' && window.__arch3d.tutorials.state().number === 1, null, { timeout: BOOT_TIMEOUT })), JSON.stringify(await state(page)))
+    expect('the next tutorial\'s first task is in hand', await within(page.waitForFunction(() => window.__app.tutorials.state().tutorial !== 'firstSteps' && window.__app.tutorials.state().phase === 'task' && window.__app.tutorials.state().number === 1, null, { timeout: BOOT_TIMEOUT })), JSON.stringify(await state(page)))
     const next = await state(page)
     const head = await page.locator('[data-agent-panel] [data-agent-tutorial]').innerText().catch(() => '')
     expect('the chat is in front and its head names the next tutorial', (await sideTab(page)) === 'agent' && /^About the tutorial “.+”\./.test(head) && !head.includes('First steps'), `${await sideTab(page)} / ${head}`)

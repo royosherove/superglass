@@ -26,11 +26,11 @@ interface Shape {
   sim?: { role?: string }
 }
 
-const shapes = (page: Page) => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[])
-const shape = (page: Page, id: string) => page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id] as Shape, id)
+const shapes = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[])
+const shape = (page: Page, id: string) => page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id] as Shape, id)
 const named = async (page: Page, label: string) => (await shapes(page)).find((each) => each.label === label)!.id
-const select = (page: Page, ids: string[]) => page.evaluate((ids) => window.__arch3d.useUI.getState().select({ nodeIds: ids, edgeIds: [] }), ids)
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+const select = (page: Page, ids: string[]) => page.evaluate((ids) => window.__app.useUI.getState().select({ nodeIds: ids, edgeIds: [] }), ids)
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length)
 const dialog = (page: Page): Locator => page.getByRole('dialog')
 const tab = (page: Page, words: string | RegExp): Locator => dialog(page).getByRole('tab', { name: words })
 const nameField = (page: Page): Locator => dialog(page).locator('[data-part~="name"] textarea')
@@ -287,7 +287,7 @@ test('it is about the selection: another selection closes it, and so does a shap
   await expect.poll(() => ui(page, 'dialog')).toBeNull()
   await select(page, [id])
   await openByEnter(page)
-  await page.evaluate((id) => window.__arch3d.useDoc.getState().removeNodes([id]), id)
+  await page.evaluate((id) => window.__app.useDoc.getState().removeNodes([id]), id)
   await expect.poll(() => ui(page, 'dialog')).toBeNull()
 })
 
@@ -360,9 +360,9 @@ interface Line {
   id: string
   label: string
 }
-const lineNamed = (page: Page, label: string) => page.evaluate((label) => (Object.values(window.__arch3d.useDoc.getState().doc.edges) as Line[]).find((each) => each.label === label)!.id, label)
-const line = (page: Page, id: string) => page.evaluate((id) => window.__arch3d.useDoc.getState().doc.edges[id] as Line, id)
-const selectLine = (page: Page, id: string) => page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), id)
+const lineNamed = (page: Page, label: string) => page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.edges) as Line[]).find((each) => each.label === label)!.id, label)
+const line = (page: Page, id: string) => page.evaluate((id) => window.__app.useDoc.getState().doc.edges[id] as Line, id)
+const selectLine = (page: Page, id: string) => page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), id)
 /** The connector of the example that wears the text "loads", from "Always-on agent" to the zone "Loaded on demand". */
 const LOADS = 'loads'
 /** A connector of the example that hands work on, from "Chat message" to "Slack": its tab "In a run" has "When". */
@@ -457,7 +457,7 @@ for (const shell of ['classic', 'simple'] as const) {
   test(`${shell} UI: Enter with two connectors selected opens nothing and says why, in the sentence the greyed row wears in the list of commands`, async ({ page }) => {
     await openApp(page, shell === 'simple' ? `${SAMPLE}&shell=lean` : SAMPLE)
     const two = [await lineNamed(page, LOADS), HANDS_ON]
-    await page.evaluate((ids) => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ids }), two)
+    await page.evaluate((ids) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ids }), two)
     await page.keyboard.press('Enter')
     const [{ message }] = await ui<Array<{ message: string }>>(page, 'toasts')
     await expect(page.locator(VOICE).filter({ hasText: message })).toHaveCount(1)

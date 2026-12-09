@@ -14,7 +14,7 @@ const SAID = `â€œPlan.superglass.json. A sentence of its own ${'a'.repeat(35)}â€
 /** Lets a file of that name go on the stage, holding the drawing that is open under another id: it is opened. */
 async function openSuchAFile(page: import('@playwright/test').Page): Promise<void> {
   await page.evaluate((name) => {
-    const doc = JSON.parse(JSON.stringify((window.__arch3d.useDoc.getState() as { doc: Record<string, unknown> }).doc)) as Record<string, unknown>
+    const doc = JSON.parse(JSON.stringify((window.__app.useDoc.getState() as { doc: Record<string, unknown> }).doc)) as Record<string, unknown>
     doc.id = 'd_stranger'
     doc.name = 'From a stranger'
     const carried = new DataTransfer()
@@ -25,7 +25,7 @@ async function openSuchAFile(page: import('@playwright/test').Page): Promise<voi
     under.dispatchEvent(event('dragover'))
     under.dispatchEvent(event('drop'))
   }, NAME)
-  const said = () => page.evaluate(() => (window.__arch3d.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
+  const said = () => page.evaluate(() => (window.__app.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
   await expect.poll(said, { timeout: 60_000 }).toContain(`Opened ${SAID}.`)
 }
 

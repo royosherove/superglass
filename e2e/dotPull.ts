@@ -16,7 +16,7 @@ const DOT_OUT = 14
 /** Where the middle of the top face of "Client" is seen on the page, and where the dot of its north side is drawn. */
 export async function clientAndItsNorthDot(page: Page): Promise<{ middle: Spot; dot: Spot }> {
   const seen = await page.evaluate(() => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const doc = useDoc.getState().doc
     const node = (Object.values(doc.nodes) as { label: string; layerId: string; position: { x: number; z: number }; size: { height: number; depth: number } }[]).find(
       (one) => one.label === 'Client',

@@ -24,17 +24,17 @@ interface Pose {
   [key: string]: number | string | Pose
 }
 
-const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera.getPose()))
+const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose()))
 /** What the zoom's read-out says, as text. */
-const readout = (page: Page) => page.evaluate(() => String(window.__arch3d.bridge.camera.getZoomPercent()))
+const readout = (page: Page) => page.evaluate(() => String(window.__app.bridge.camera.getZoomPercent()))
 const idOf = (page: Page, name: string) =>
-  page.evaluate((label) => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { id: string; label: string }>).find((shape) => shape.label === label)!.id, name)
+  page.evaluate((label) => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; label: string }>).find((shape) => shape.label === label)!.id, name)
 
 /** What the stage wears for the small map: the shape that holds the band, and the widths of the lit connectors. */
 const marks = (page: Page) =>
   page.evaluate(() => {
     const worn = { band: [] as string[], lines: [] as number[] }
-    window.__arch3d.bridge.root!.scene.traverse((part: { name: string; parent: { name: string } | null; material?: { linewidth: number } }) => {
+    window.__app.bridge.root!.scene.traverse((part: { name: string; parent: { name: string } | null; material?: { linewidth: number } }) => {
       if (part.name === 'peek-band') worn.band.push(part.parent?.name ?? '')
       if (part.name === 'peek-line') worn.lines.push(part.material!.linewidth)
     })
@@ -44,7 +44,7 @@ const marks = (page: Page) =>
 /** Where the middle of the shape with this name is on the page now, on the plane it stands on: in the flat view and through a lens. */
 const shapeOnPage = (page: Page, name: string) =>
   page.evaluate((label) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const shape = Object.values(useDoc.getState().doc.nodes as Record<string, { id: string; label: string }>).find((one) => one.label === label)!
     const { scene, camera, gl } = bridge.root!
     camera.updateMatrixWorld()
@@ -57,7 +57,7 @@ const shapeOnPage = (page: Page, name: string) =>
 /** What a person could undo, and the drawing as text. */
 const drawing = (page: Page) =>
   page.evaluate(() => {
-    const { doc, past } = window.__arch3d.useDoc.getState()
+    const { doc, past } = window.__app.useDoc.getState()
     return `${past.length} ${JSON.stringify(doc)}`
   })
 
@@ -202,7 +202,7 @@ test.describe('the small map shows where a neighbour is', () => {
     await page.evaluate(() => {
       const seen = new Set<string>()
       const reads = (): void => {
-        seen.add(JSON.stringify(window.__arch3d.bridge.camera.getPose()))
+        seen.add(JSON.stringify(window.__app.bridge.camera.getPose()))
         ;(window as unknown as { posesSeen: Set<string>; reading: number }).reading = requestAnimationFrame(reads)
       }
       ;(window as unknown as { posesSeen: Set<string> }).posesSeen = seen
@@ -234,7 +234,7 @@ test.describe('the small map shows where a neighbour is', () => {
     await cameraRests(page)
     expect(await pose(page), 'the person stays at what they were looking at').toBe(out)
     expect(await cornerOf(page.locator('.whatis-open__card'))).toBe(corner)
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([await idOf(page, 'LLM gateway')])
+    expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([await idOf(page, 'LLM gateway')])
     expect(await marks(page)).toEqual({ band: [], lines: [] })
 
     // Before the view has gone: the pointer walks onto a tile of the open card and presses at once.
@@ -269,7 +269,7 @@ test.describe('the small map shows where a neighbour is', () => {
     await cameraRests(page)
     expect(await pose(page)).not.toBe(home)
     await page.keyboard.press('Alt+Shift+S')
-    const saved = await page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc.views.at(-1)?.pose))
+    const saved = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.views.at(-1)?.pose))
 
     expect(saved).toBe(home)
     expect(await pose(page)).toBe(home)

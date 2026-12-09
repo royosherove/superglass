@@ -42,14 +42,14 @@ const debug: { factory?: Record<string, unknown> } = { factory: { bottleneck: { 
 
 beforeAll(async () => {
   registerAllCommands()
-  ;(globalThis as { __arch3d?: unknown }).__arch3d = debug
+  ;(globalThis as { __app?: unknown }).__app = debug
   await import('./index')
   handed = vi.mocked(registerConstraint).mock.calls.map((call) => call[0])
 })
 afterAll(() => {
   // Leave the slots as other files of this folder find them.
   registerFactoryView('bottleneck', {})()
-  delete (globalThis as { __arch3d?: unknown }).__arch3d
+  delete (globalThis as { __app?: unknown }).__app
 })
 
 describe('the Bottleneck view, as its folder registers it', () => {
@@ -85,7 +85,7 @@ describe('the Bottleneck view, as its folder registers it', () => {
     expect(read(run, graph, reader)).toEqual(constraintOf(run, graph, reader, { kind: 'fallsBehind', at: 'reviewer' }))
   })
 
-  it('puts a handle for scripts beside the runtime’s, `window.__arch3d.factory.bottleneck`: the store, the session, and what follows the playhead and lights the chain (T3.7)', () => {
+  it('puts a handle for scripts beside the runtime’s, `window.__app.factory.bottleneck`: the store, the session, and what follows the playhead and lights the chain (T3.7)', () => {
     const own = debug.factory?.bottleneck as Record<string, unknown>
     expect(own.useBottleneck).toBe(useBottleneck)
     expect(Object.keys(own).sort()).toEqual(['lightChain', 'playheadMoved', 'session', 'useBottleneck'])

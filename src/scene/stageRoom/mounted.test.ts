@@ -14,7 +14,7 @@ describe('the room’s two lines in files that are not its own', () => {
     expect(canvas.indexOf('<RoomPass />')).toBeLessThan(canvas.indexOf('<StageContent>'))
   })
 
-  it('answers its last pass at `window.__arch3d.stageRoom`, asked anew at every reading', () => {
+  it('answers its last pass at `window.__app.stageRoom`, asked anew at every reading', () => {
     expect(source('src/app/boot.ts')).toContain('get stageRoom() { return room.last() }')
   })
 

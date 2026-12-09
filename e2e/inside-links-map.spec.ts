@@ -16,23 +16,23 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const poseNow = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera!.getPose()))
+const poseNow = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.bridge.camera!.getPose()))
 
 /** The id of a shape of the open diagram, by its name on one line. */
 const idOf = (page: Page, name: string): Promise<string> =>
-  page.evaluate((label) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n').join(' ') === label)!.id, name)
+  page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n').join(' ') === label)!.id, name)
 
 /** Which diagram inside is open (null at the top one), and the names of the shapes that are selected. */
 const stands = (page: Page): Promise<{ open: string | null; selected: string[] }> =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
-    return { open: doc.openDiagramId ?? null, selected: window.__arch3d.useUI.getState().selection.nodeIds.map((id: string) => doc.nodes[id]?.label.split('\n').join(' ') ?? id) }
+    const { doc } = window.__app.useDoc.getState()
+    return { open: doc.openDiagramId ?? null, selected: window.__app.useUI.getState().selection.nodeIds.map((id: string) => doc.nodes[id]?.label.split('\n').join(' ') ?? id) }
   })
 
 /** The drawing as text, whichever diagram is open, and how many steps Undo has. */
 const written = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const { doc, past } = window.__arch3d.useDoc.getState()
+    const { doc, past } = window.__app.useDoc.getState()
     interface Content {
       nodes: unknown
       edges: unknown
@@ -49,11 +49,11 @@ const written = (page: Page): Promise<string> =>
 async function insideCi(page: Page, query = ''): Promise<void> {
   expect(await openApp(page, `sample=ai-software-factory&mode=2d${query}`)).toEqual([])
   const ci = await idOf(page, 'CI pipeline')
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), ci)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), ci)
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
   await viewAtRest(page)
-  await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
   await viewAtRest(page)
 }
 
@@ -140,7 +140,7 @@ const leadToPrEvent = (page: Page, inside: number, outside: number): Promise<voi
         kind: string
         label: string
       }
-      const { useDoc } = window.__arch3d
+      const { useDoc } = window.__app
       const doc = useDoc.getState().doc
       const drawn = (shape: Shape): boolean => !['zone', 'text', 'note', 'image'].includes(shape.kind)
       const shapes = Object.values(doc.nodes) as Shape[]
@@ -194,7 +194,7 @@ test('pointing at the tile moves nothing on the stage, keeps the card, and the m
   await expect(card(page).locator('.peek-says')).toHaveText('Outside this diagram. Click to go there.')
   expect(await underTheLine(outsideTile(card(page), 'Source control'))).toBe(0)
   expect(await poseNow(page)).toBe(pose)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([])
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([])
   // Off the tile the map says it no longer.
   await pointAt(page, card(page).locator('.neighbours__self'))
   await expect(card(page).locator('.peek-says')).toHaveText('')
@@ -242,7 +242,7 @@ test('a full side keeps every tile: the shape outside stands under them as a sli
   await insideCi(page)
   // What a drag of the plate "to Unit tests" onto "PR event" writes: that end says the shape.
   await page.evaluate(() => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     const doc = useDoc.getState().doc
     const frame = doc.trail![doc.trail!.length - 1]
     const pr = (Object.values(doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'PR event')!
@@ -311,8 +311,8 @@ test('beside two neighbours inside one shape outside has a tile; beside three it
 /** The map of the card of a shape of the open diagram, opened whole by its command, as keys open it. */
 async function openCardOf(page: Page, name: string): Promise<Locator> {
   const id = await idOf(page, name)
-  await page.evaluate((shape) => window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
-  await page.evaluate(() => window.__arch3d.runCommand('whatIs.open'))
+  await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
+  await page.evaluate(() => window.__app.runCommand('whatIs.open'))
   const open = page.locator('.whatis-open__card .neighbours')
   await expect(open).toBeVisible()
   return open
@@ -382,8 +382,8 @@ test('after a hop by Enter the keyboard is on a neighbour of this diagram, never
 
 test('in front of a room the tile is to read: no arrow, no press, and the map says only that the shape is outside', async ({ page }) => {
   await insideCi(page)
-  await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().presenting)
+  await page.evaluate(() => window.__app.runCommand('factory.present'))
+  await page.waitForFunction(() => window.__app.useUI.getState().presenting)
   await viewAtRest(page)
   await restOn(page, 'PR event')
   const tile = outsideTile(card(page), 'Source control')

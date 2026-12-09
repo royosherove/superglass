@@ -43,7 +43,7 @@ const runIsReady = (page: Page) =>
   page.waitForFunction(
     () => {
       // Where frames are slow the page is asked before the factory's stores are on it: not ready yet, never a fault.
-      const run = window.__arch3d?.factory?.useRun?.getState()
+      const run = window.__app?.factory?.useRun?.getState()
       return run?.status === 'ready' && run.run !== null
     },
     null,
@@ -51,15 +51,15 @@ const runIsReady = (page: Page) =>
   )
 
 const reviewAgent = (page: Page) =>
-  page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'Review agent')!.id)
+  page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'Review agent')!.id)
 
 /** A key that moves the playhead, and then the moment the run stands again somewhere else: looked for in every frame. */
 async function toNextStop(page: Page, key: string): Promise<void> {
-  const from = await page.evaluate(() => window.__arch3d.factory.useRun.getState().time as number)
+  const from = await page.evaluate(() => window.__app.factory.useRun.getState().time as number)
   await page.keyboard.press(key)
   await page.waitForFunction(
     (before) => {
-      const state = window.__arch3d.factory.useRun.getState()
+      const state = window.__app.factory.useRun.getState()
       return !state.playing && state.time !== before
     },
     from,
@@ -71,8 +71,8 @@ async function toNextStop(page: Page, key: string): Promise<void> {
 const stopMark = (page: Page) =>
   page.evaluate(() => {
     let found: { left: number; top: number; width: number; height: number; seat: number } | null = null
-    const stage = window.__arch3d.bridge.root.gl.domElement.getBoundingClientRect()
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null; standing?: { seat: number } } }) => {
+    const stage = window.__app.bridge.root.gl.domElement.getBoundingClientRect()
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null; standing?: { seat: number } } }) => {
       const box = object.userData.box
       if (object.name === 'break:stopped' && object.visible && box) found = { left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height, seat: object.userData.standing?.seat ?? -1 }
     })
@@ -84,7 +84,7 @@ async function toTheStop(page: Page, mode: '2d' | '3d', pauses: 1 | 2 = 2): Prom
   const errors = await openApp(page, `${FACTORY}&mode=${mode}`)
   await runIsReady(page)
   const id = await reviewAgent(page)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   for (let pause = 0; pause < pauses; pause++) await toNextStop(page, 'p')
   await expect(page.getByText(pauses === 2 ? 'Paused at Review agent: pull request 10.' : 'Paused at Review agent').first()).toBeVisible()
@@ -167,7 +167,7 @@ async function readWhole(page: Page): Promise<void> {
 /** Presents, with the run at a stop (the stops hold): the stage is bare and the view fits anew, so the sign is rested on where it stands once the view has come to rest. */
 async function beforeARoom(page: Page): Promise<void> {
   await page.keyboard.press('Shift+5')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting as boolean)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting as boolean)).toBe(true)
   await expect.poll(() => stopMark(page)).not.toBeNull()
   await viewAtRest(page)
   await page.waitForTimeout(1500)
@@ -240,7 +240,7 @@ test('THE MARK IN ONE PLACE: the stop’s sign keeps its box and its seat throug
     page.evaluate(
       (count) =>
         new Promise<{ places: string[]; drawn: number }>((done) => {
-          const root = window.__arch3d.bridge.root
+          const root = window.__app.bridge.root
           const before = root.gl.info.render.frame as number
           const stood = new Set<string>()
           let seen = 0
@@ -399,7 +399,7 @@ test('Basic has no hover: its data flow stops at a breakpoint, the pointer rests
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&app=basic')
   const id = await reviewAgent(page)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   await page.mouse.move(30, 300, { steps: 2 })
   await page.keyboard.press('p')
@@ -497,10 +497,10 @@ async function playedToAStopBeforeARoom(page: Page): Promise<void> {
   await openApp(page, `${FACTORY}&mode=3d`)
   await runIsReady(page)
   const id = await reviewAgent(page)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   await page.keyboard.press('Shift+5')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting as boolean)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting as boolean)).toBe(true)
   await viewAtRest(page)
   await toNextStop(page, 'p')
   await expect.poll(() => stopMark(page)).not.toBeNull()

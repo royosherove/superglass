@@ -39,21 +39,21 @@ interface Stood {
 
 const shapes = (page: Page): Promise<Stood[]> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string }> } }).doc
     return Object.values(nodes).map((node) => ({ id: node.id, kind: node.kind, label: node.label, file: node.file }))
   })
 
 /** What the drawing keeps of a model: its triangles, and whether it has no colours of its own. */
 const keptOf = (page: Page, file: string): Promise<{ name: string; triangles: number; plain: boolean }> =>
   page.evaluate((hash) => {
-    const entry = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { name: string; solid: { triangles: number; plain?: boolean } }> } }).doc.files[hash]
+    const entry = (window.__app.useDoc.getState() as { doc: { files: Record<string, { name: string; solid: { triangles: number; plain?: boolean } }> } }).doc.files[hash]
     return { name: entry.name, triangles: entry.solid.triangles, plain: entry.solid.plain === true }
   }, file)
 
 /** How the sentence says where a model's small form went: into the drawing where no server stands, else to the app's server. */
 const wentTo = (page: Page, file: string): Promise<string> =>
   page.evaluate(
-    (hash) => ((window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { data?: string }> } }).doc.files[hash].data !== undefined ? 'is kept inside this drawing' : 'was uploaded to the Superglass server'),
+    (hash) => ((window.__app.useDoc.getState() as { doc: { files: Record<string, { data?: string }> } }).doc.files[hash].data !== undefined ? 'is kept inside this drawing' : 'was uploaded to the Superglass server'),
     file,
   )
 
@@ -62,8 +62,8 @@ async function listen(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {
     type Said = { toasts: Array<{ message: string }> }
     const heard: string[] = ((window as unknown as { saidSoFar: string[] }).saidSoFar = [])
-    const before = new Set((window.__arch3d.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
-    window.__arch3d.useUI.subscribe((state: Said) => {
+    const before = new Set((window.__app.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
+    window.__app.useUI.subscribe((state: Said) => {
       for (const { message } of state.toasts) if (!before.has(message) && !heard.includes(message)) heard.push(message)
     })
   })
@@ -72,7 +72,7 @@ async function listen(page: Page): Promise<() => Promise<string[]>> {
 
 /** Chooses files together with Insert, From a file, Any file…, as a person does. */
 async function choose(page: Page, files: Array<{ name: string; buffer: Buffer }>): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles(files.map((file) => ({ ...file, mimeType: '' })))
 }
 
@@ -81,7 +81,7 @@ const bodyOf = (page: Page, id: string): Promise<{ width: number; height: number
   page.evaluate((nodeId) => {
     type Drawn = { geometry?: { getAttribute(name: string): { count: number } | undefined; boundingBox: { min: { x: number; y: number }; max: { x: number; y: number } } | null; computeBoundingBox(): void }; scale: { x: number } }
     let body = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as Drawn
       const colours = mesh.geometry?.getAttribute('color')
       // The body is the one mesh of the shape with a colour and a normal at each of its many corners.
@@ -97,7 +97,7 @@ const bodyOf = (page: Page, id: string): Promise<{ width: number; height: number
 async function colourAt(page: Page, id: string, across: number, up: number): Promise<number[]> {
   const at = await page.evaluate(
     ({ nodeId, across, up }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -124,14 +124,14 @@ async function colourAt(page: Page, id: string, across: number, up: number): Pro
 /** A new drawing in the flat view, and what the app says from here on. */
 async function begin(page: Page): Promise<{ errors: string[]; said: () => Promise<string[]> }> {
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   return { errors, said: await listen(page) }
 }
 
 /** The colours of the top of the slab's left half and of its right half, as it stands in 3D with nothing selected. */
 async function halves(page: Page, id: string): Promise<{ left: number[]; right: number[] }> {
-  await page.evaluate(() => window.__arch3d.runCommand('view.3d'))
+  await page.evaluate(() => window.__app.runCommand('view.3d'))
   await expect.poll(() => bodyOf(page, id), { timeout: 15_000 }).not.toBeNull()
   const body = (await bodyOf(page, id))!
   await page.keyboard.press('Escape')

@@ -24,15 +24,15 @@ const legend = (page: Page): Promise<string[]> =>
 
 const toasts = (page: Page): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll('.chrome-toast__text')].map((toast) => toast.textContent ?? ''))
 
-const whole = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const whole = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 
 const idOf = (page: Page, label: string): Promise<string> =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
 
 /** The ring each named shape wears (null: none), as the stage draws it. */
 const rings = (page: Page, labels: string[]): Promise<Array<string | null>> =>
   page.evaluate((names) => {
-    const { useDoc, factory } = window.__arch3d
+    const { useDoc, factory } = window.__app
     const nodes = Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
     return names.map((name) => factory.stage.stationLook(nodes.find((node) => node.label === name)!.id).tint ?? null)
   }, labels)
@@ -40,7 +40,7 @@ const rings = (page: Page, labels: string[]): Promise<Array<string | null>> =>
 /** The connectors drawn in the colour of a hand-off between teams, as "From > To". */
 const crossings = (page: Page): Promise<string[]> =>
   page.evaluate((colour) => {
-    const { useDoc, factory } = window.__arch3d
+    const { useDoc, factory } = window.__app
     const { nodes, edges } = useDoc.getState().doc
     return (Object.values(edges) as Array<{ id: string; source: { nodeId: string }; target: { nodeId: string } }>)
       .filter((edge) => factory.stage.connectorLook(edge.id).tint === colour)
@@ -123,7 +123,7 @@ test('two spellings are one team, and the hand-offs between teams are counted an
   // The row is the door a person finds without knowing a word: its button is on the screen before anything is scrolled.
   await expect(page.locator('.team-row button')).toBeInViewport({ ratio: 1 })
   await page.locator('[data-testid="legend"] .factory-legend__line', { hasText: 'Security' }).click()
-  await expect.poll(() => page.evaluate(() => window.__arch3d.factory.useRun.getState().lensGroups)).toEqual(['team:security'])
+  await expect.poll(() => page.evaluate(() => window.__app.factory.useRun.getState().lensGroups)).toEqual(['team:security'])
 })
 
 test('keys alone on a fresh page: a shape, the command, a name; Escape changes nothing', async ({ page }) => {
@@ -150,7 +150,7 @@ test('a slip is cured by keys as the menu says them: the arrow Right, the name, 
   // What the letters of "Platform team" change when they reach the drawing: a layer is added, a tool armed, the zoom moved.
   const drawing = (): Promise<unknown> =>
     page.evaluate(() => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       return { layers: useDoc.getState().doc.layers, tool: useUI.getState().tool, zoom: useUI.getState().zoomPercent }
     })
   const before = await drawing()
@@ -172,7 +172,7 @@ test('while presenting, the words "by team" in the list of commands turn the len
   await openApp(page, 'sample=review-bottleneck&mode=2d&present=1')
   const shown = (): Promise<{ presenting: boolean; lens: string }> =>
     page.evaluate(() => {
-      const state = window.__arch3d.useUI.getState()
+      const state = window.__app.useUI.getState()
       return { presenting: state.presenting, lens: state.lens[state.factoryView] }
     })
   // `?present=1` begins to present after the page's first frames: later than `openApp` answers where software draws.

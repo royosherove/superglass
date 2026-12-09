@@ -25,12 +25,12 @@ const rows = (page: Page) => page.getByRole('listbox', { name: 'Commands' }).get
 const drawn = (page: Page) => rows(page).evaluateAll((options) => options.map((option) => option.getAttribute('data-command') ?? ''))
 const isType = (command: string) => command.includes('::')
 /** True when the type's command is registered. */
-const made = (page: Page) => page.evaluate((id) => window.__arch3d.allCommands().some((command: { id: string }) => command.id === id), COMMAND)
+const made = (page: Page) => page.evaluate((id) => window.__app.allCommands().some((command: { id: string }) => command.id === id), COMMAND)
 
 for (const [place, query] of PLACES) {
   test(`a resource type is found after "/" by AWS's name of it and by its words in ${place}, and lands with its picture`, async ({ page }) => {
     const errors = await openApp(page, query)
-    await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
     const before = await nodeCount(page)
     expect(await made(page), 'no command of a type before the list is opened').toBe(false)
 
@@ -64,18 +64,18 @@ for (const [place, query] of PLACES) {
     await page.keyboard.insertText(TYPE)
     await expect(lit).toHaveAttribute('data-command', COMMAND)
     await page.keyboard.press('Enter')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept)).toBe(TYPE)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe(TYPE)
     const centre = await stageCentre(page)
     await page.mouse.click(centre.x + 260, centre.y + 220)
     await expect.poll(() => nodeCount(page)).toBe(before + 1)
     const [id] = await lastNodeIds(page, 1)
     const shape = await page.evaluate((nodeId) => {
-      const node = window.__arch3d.useDoc.getState().doc.nodes[nodeId]
+      const node = window.__app.useDoc.getState().doc.nodes[nodeId]
       return { concept: node.concept, label: node.label, kind: node.kind, art: node.art }
     }, id)
     expect(shape).toEqual({ concept: TYPE, label: 'Lambda Function', kind: 'art', art: PICTURE })
     // Its picture has come: AWS's sign of a Lambda function.
-    await expect.poll(() => page.evaluate((art) => (window.__arch3d.art.packArtwork(art) as { elements: unknown[] } | null)?.elements.length ?? 0, PICTURE)).toBeGreaterThan(0)
+    await expect.poll(() => page.evaluate((art) => (window.__app.art.packArtwork(art) as { elements: unknown[] } | null)?.elements.length ?? 0, PICTURE)).toBeGreaterThan(0)
     expect(errors).toEqual([])
   })
 }

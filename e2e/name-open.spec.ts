@@ -29,7 +29,7 @@ interface Named {
 }
 
 const shapes = (page: Page) =>
-  page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Named[]).map((node) => ({ id: node.id, label: node.label })))
+  page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Named[]).map((node) => ({ id: node.id, label: node.label })))
 const labelOf = async (page: Page, id: string) => (await shapes(page)).find((shape) => shape.id === id)?.label
 const named = async (page: Page, label: string) => (await shapes(page)).find((shape) => shape.label === label)!.id
 const nameOpenOn = async (page: Page) => (await ui<{ type: string; id: string } | null>(page, 'editing'))?.id ?? null
@@ -39,7 +39,7 @@ const selected = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 's
 const joins = (page: Page, from: string, to: string) =>
   page.evaluate(
     ([from, to]) => {
-      const edges = Object.values(window.__arch3d.useDoc.getState().doc.edges) as { source: { nodeId: string }; target: { nodeId: string } }[]
+      const edges = Object.values(window.__app.useDoc.getState().doc.edges) as { source: { nodeId: string }; target: { nodeId: string } }[]
       return edges.filter((edge) => edge.source.nodeId === from && edge.target.nodeId === to).length
     },
     [from, to],
@@ -48,7 +48,7 @@ const joins = (page: Page, from: string, to: string) =>
 /** Where the middle of a shape's top face is seen on the page, in the flat view and in 3D alike. */
 const faceOf = (page: Page, id: string): Promise<Spot> =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const doc = useDoc.getState().doc
     const node = doc.nodes[nodeId]
     const top = (doc.layers.find((layer: { id: string }) => layer.id === node.layerId)?.elevation ?? 0) + node.size.height
@@ -62,7 +62,7 @@ const faceOf = (page: Page, id: string): Promise<Spot> =>
 /** Where the connection dots that are drawn at this moment are seen on the page. */
 const dotsDrawn = (page: Page): Promise<Spot[]> =>
   page.evaluate((order) => {
-    const root = window.__arch3d.bridge.root!
+    const root = window.__app.bridge.root!
     const box = root.gl.domElement.getBoundingClientRect()
     const drawn: { x: number; y: number }[] = []
     root.scene.traverseVisible((thing: Object3D) => {
@@ -76,7 +76,7 @@ const dotsDrawn = (page: Page): Promise<Spot[]> =>
 /** The place of the drawing that is farthest from every shape, where a press reaches the stage and nothing of the page lies over it. */
 const emptyPlace = (page: Page): Promise<Spot> =>
   page.evaluate(() => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const canvas = bridge.root!.gl.domElement
     const box = canvas.getBoundingClientRect()
     const camera = bridge.root!.camera

@@ -33,14 +33,14 @@ const tab = (page: Page, name: string) => page.locator('.lean-top__places').getB
 /** The interface and the view the page is in, and what the browser keeps of the simple UI's interface. */
 const where = (page: Page) =>
   page.evaluate((key) => {
-    const { appMode, factoryView } = window.__arch3d.useUI.getState()
+    const { appMode, factoryView } = window.__app.useUI.getState()
     return [appMode, factoryView, window.localStorage.getItem(key)] as [string, string, string | null]
   }, KEY)
 
 /** The page at an address, in a browser that keeps what it keeps, once the app is up and at rest. */
 async function at(page: Page, query: string): Promise<void> {
   await page.goto(`/?${query}`)
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await viewAtRest(page)
 }
@@ -85,7 +85,7 @@ test('the first switch from the classic UI’s factory comes to the plain diagra
 
   await switchTo(page, 'classic')
   expect((await where(page))[0], 'back in the classic UI').toBe('basic')
-  await page.evaluate(() => window.__arch3d.runCommand('factory.view.observe'))
+  await page.evaluate(() => window.__app.runCommand('factory.view.observe'))
   expect((await where(page)).slice(0, 2)).toEqual(['factory', 'observe'])
   await switchTo(page, 'simple')
   await expect(row(page)).toHaveText([BASIC, ...SEVEN])

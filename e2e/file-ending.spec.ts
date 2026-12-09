@@ -24,9 +24,9 @@ const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-te
 const KEPT_FACTS_UNDER = `${TECH.browserPrefix.written}autosave.meta.v1`
 
 /** The drawing on the stage as the text of a file of its own, under another id and name. */
-const asFile = (page: Page, id: string, name: string) => page.evaluate(([as, named]) => JSON.stringify({ ...window.__arch3d.useDoc.getState().doc, id: as, name: named }), [id, name])
+const asFile = (page: Page, id: string, name: string) => page.evaluate(([as, named]) => JSON.stringify({ ...window.__app.useDoc.getState().doc, id: as, name: named }), [id, name])
 
-const onStage = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)
+const onStage = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.name)
 
 /** File, Open diagram by its keys, answered with a file of that name. */
 async function openByKeys(page: Page, file: string, text: string): Promise<void> {
@@ -89,14 +89,14 @@ for (const [ui, shell] of [
   test(`in ${ui} a run that is saved as a file is downloaded under the ending that the declaration writes, and the message says its name`, async ({ page }) => {
     const errors = await openApp(page, `sample=ticket-to-pull-request&mode=2d&shell=${shell}`)
     // The handle names the factory's side as soon as one part of it has loaded: the run's store comes with the runtime.
-    await page.waitForFunction(() => !!window.__arch3d.factory?.useRun)
+    await page.waitForFunction(() => !!window.__app.factory?.useRun)
     await page.keyboard.press('p')
     // The command saves a whole run: one that is there and worked out.
-    await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().run !== null && window.__arch3d.factory.useRun.getState().status === 'ready', null, { timeout: 60_000 })
-    const scenario = await page.evaluate(() => window.__arch3d.factory.useRun.getState().run.scenario.name as string)
+    await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null && window.__app.factory.useRun.getState().status === 'ready', null, { timeout: 60_000 })
+    const scenario = await page.evaluate(() => window.__app.factory.useRun.getState().run.scenario.name as string)
     const name = `${scenario}${TECH.run.written}`
 
-    const title = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'run.save')!.title)
+    const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'run.save')!.title)
     await page.keyboard.press('ControlOrMeta+k')
     await page.keyboard.type(title)
     await expect(page.locator('[role="option"][data-command="run.save"]')).toBeVisible()

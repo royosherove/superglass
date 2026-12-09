@@ -20,7 +20,7 @@ interface End {
 const onPage = (page: Page, x: number, z: number, y = 0) =>
   page.evaluate(
     ([x, z, y]) => {
-      const root = window.__arch3d.bridge.root
+      const root = window.__app.bridge.root
       const p = root.camera.position.clone().set(x, y, z).project(root.camera)
       const box = root.gl.domElement.getBoundingClientRect()
       return { x: box.left + ((p.x + 1) / 2) * box.width, y: box.top + ((1 - p.y) / 2) * box.height }
@@ -30,7 +30,7 @@ const onPage = (page: Page, x: number, z: number, y = 0) =>
 
 const sourceOf = (page: Page, edgeId: string) =>
   page.evaluate((id) => {
-    const end = window.__arch3d.useDoc.getState().doc.edges[id].source
+    const end = window.__app.useDoc.getState().doc.edges[id].source
     return { nodeId: end.nodeId, side: end.side, offset: end.offset }
   }, edgeId) as Promise<End>
 
@@ -41,12 +41,12 @@ test.describe('a connector joins a shape anywhere', () => {
   test('an end let go inside a shape, off the middle of a side, stands on the edge beside the pointer, through undo, redo and a reload', async ({ page }) => {
     // The tiny example, in a session the browser keeps: an example opened from a link is not kept, by the app's own rule.
     await openApp(page, 'app=basic&sample=tiny&mode=2d')
-    const tiny = await page.evaluate(() => window.__arch3d.useDoc.getState().doc)
+    const tiny = await page.evaluate(() => window.__app.useDoc.getState().doc)
     const errors = await openApp(page, 'app=basic&mode=2d')
     await page.evaluate((doc) => {
-      window.__arch3d.useDoc.getState().setDocument(doc)
-      window.__arch3d.runCommand('view.fit')
-      window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] })
+      window.__app.useDoc.getState().setDocument(doc)
+      window.__app.runCommand('view.fit')
+      window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] })
     }, tiny)
     await page.waitForTimeout(1200)
 
@@ -69,14 +69,14 @@ test.describe('a connector joins a shape anywhere', () => {
     // What the browser kept comes back, through the reader of files.
     await page.waitForTimeout(1500)
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
     expect(await sourceOf(page, 'e_ab')).toEqual(placed)
     expect(errors).toEqual([])
   })
 
   test('5 mm from a dot the end stays where it is let go; nearer than 12 px the dot takes it', async ({ page }) => {
     const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
-    await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] }))
+    await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] }))
     await page.waitForTimeout(400)
     const middle = await onPage(page, -200, -40)
 
@@ -99,8 +99,8 @@ test.describe('a connector joins a shape anywhere', () => {
       const errors = await openApp(page, `app=basic&sample=tiny&mode=${mode}`)
       await page.evaluate(() => {
         // "Client" with sharp corners, so that a side ends at the corner itself and not on a rounded one.
-        window.__arch3d.useDoc.getState().updateNode('n_a', { kind: 'box' })
-        window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] })
+        window.__app.useDoc.getState().updateNode('n_a', { kind: 'box' })
+        window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] })
       })
       await viewAtRest(page)
       // The box is 28 tall: an end is let go on its top face, and its handle stands where the line leaves, 12 over the sheet.
@@ -128,7 +128,7 @@ test.describe('a connector joins a shape anywhere', () => {
 
   test('a new connector let go on a dot of another shape joins the middle of that side, and adds no shape', async ({ page }) => {
     const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
-    const depth = await page.evaluate(() => window.__arch3d.useDoc.getState().doc.nodes.n_c.size.depth as number)
+    const depth = await page.evaluate(() => window.__app.useDoc.getState().doc.nodes.n_c.size.depth as number)
     // The pointer on the box brings its dots up; its north dot stands 14 px above the middle of its north side.
     const box = await onPage(page, -200, 0)
     await page.mouse.move(box.x, box.y, { steps: 4 })
@@ -144,8 +144,8 @@ test.describe('a connector joins a shape anywhere', () => {
     expect(await nodeCount(page)).toBe(3)
     expect(await edgeCount(page)).toBe(3)
     const made = await page.evaluate(() => {
-      const id = window.__arch3d.useUI.getState().selection.edgeIds[0]
-      const edge = window.__arch3d.useDoc.getState().doc.edges[id]
+      const id = window.__app.useUI.getState().selection.edgeIds[0]
+      const edge = window.__app.useDoc.getState().doc.edges[id]
       return edge ? { from: edge.source.nodeId, fromSide: edge.source.side, to: edge.target.nodeId, toSide: edge.target.side, toOffset: edge.target.offset } : null
     })
     expect(made).toEqual({ from: 'n_a', fromSide: 'n', to: 'n_c', toSide: 'n', toOffset: 0 })
@@ -160,7 +160,7 @@ test.describe('a connector joins a shape anywhere', () => {
  */
 const drawnLine = (page: Page, edgeId: string) =>
   page.evaluate((id) => {
-    const root = window.__arch3d.bridge.root
+    const root = window.__app.bridge.root
     const box = root.gl.domElement.getBoundingClientRect()
     let from: { x: number; y: number } | null = null
     let handleLines = 0
@@ -189,7 +189,7 @@ const drawnLine = (page: Page, edgeId: string) =>
 /** Where the line of a connector ends on the page, as the stage draws it now: the last point of its last piece, which stops an arrowhead short of the end itself. */
 const drawnEnd = (page: Page, edgeId: string) =>
   page.evaluate((id) => {
-    const root = window.__arch3d.bridge.root
+    const root = window.__app.bridge.root
     const box = root.gl.domElement.getBoundingClientRect()
     let end: { x: number; y: number } | null = null
     root.scene.getObjectByName(`edge:${id}`)?.traverse((o: any) => {
@@ -210,9 +210,9 @@ const HEAD = 24
 test.describe('one line while an end is carried', () => {
   test('over empty stage the connector itself is drawn to the pointer and nothing is left where it was; Escape and a drop on nothing put it back', async ({ page }) => {
     const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
-    await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] }))
+    await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] }))
     await page.waitForTimeout(400)
-    const steps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length as number)
+    const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
     const before = await steps()
     // "Client > Route" leaves the box at (-120, 0); 110 units under the box there is nothing.
     const handle = await onPage(page, -120, 0)
@@ -246,10 +246,10 @@ test.describe('one line while an end is carried', () => {
 
   test('over the shape at its other end the connector is one line to the pointer, never the line as it was; let go there, it goes back and says why', async ({ page }) => {
     const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
-    await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] }))
+    await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ['e_ab'] }))
     await page.waitForTimeout(400)
-    const connector = () => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc.edges.e_ab))
-    const steps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length as number)
+    const connector = () => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.edges.e_ab))
+    const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
     const before = await connector()
     const undone = await steps()
     // "Client > Route" runs level from the box at (-120, 0) to the west tip of the diamond at (-35, 0).
@@ -306,7 +306,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
 
   const shapeNamed = (page: Page, label: string) =>
     page.evaluate((text) => {
-      const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as { id: string; label: string }[]
+      const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; label: string }[]
       const found = nodes.filter((node) => node.label === text)
       if (found.length !== 1) throw new Error(`${found.length} shapes are named "${text}".`)
       return found[0].id
@@ -323,7 +323,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
     const [outX, outZ] = OUT[side]
     const seen = await page.evaluate(
       ([nodeId, outX, outZ]) => {
-        const { useDoc, bridge } = window.__arch3d
+        const { useDoc, bridge } = window.__app
         const doc = useDoc.getState().doc
         const node = doc.nodes[nodeId]
         const top = (doc.layers.find((layer: { id: string }) => layer.id === node.layerId)?.elevation ?? 0) + node.size.height
@@ -373,7 +373,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
   const joins = (page: Page, from: string, to: string) =>
     page.evaluate(
       ([from, to]) => {
-        const edges = Object.values(window.__arch3d.useDoc.getState().doc.edges) as { source: End; target: End }[]
+        const edges = Object.values(window.__app.useDoc.getState().doc.edges) as { source: End; target: End }[]
         return edges.filter((edge) => edge.source.nodeId === from && edge.target.nodeId === to).length
       },
       [from, to],
@@ -456,7 +456,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
   /** Where the connection dots that are drawn at this moment are seen on the page: the discs of ConnectionDots.tsx. */
   const dotsDrawn = (page: Page): Promise<Spot[]> =>
     page.evaluate((order) => {
-      const root = window.__arch3d.bridge.root!
+      const root = window.__app.bridge.root!
       const box = root.gl.domElement.getBoundingClientRect()
       const drawn: { x: number; y: number }[] = []
       root.scene.traverseVisible((thing: Object3D) => {
@@ -583,7 +583,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
     const facesOf = (page: Page, label: string, row = false): Promise<Face[]> =>
       page.evaluate(
         ([label, row, dotOut]) => {
-          const { useDoc, bridge } = window.__arch3d
+          const { useDoc, bridge } = window.__app
           interface Shape {
             id: string
             label: string
@@ -901,13 +901,13 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&theme=dark&view=simulate')
       await viewAtRest(page)
       await page.keyboard.press('p')
-      await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === true)
+      await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
       await page.waitForTimeout(600)
       await viewAtRest(page)
       const pipeline = await shapeNamed(page, 'Deploy pipeline')
       await restOn(page, pipeline)
       await page.waitForTimeout(700)
-      expect(await page.evaluate(() => window.__arch3d.factory.useRun.getState().playing)).toBe(true)
+      expect(await page.evaluate(() => window.__app.factory.useRun.getState().playing)).toBe(true)
       expect((await dotsDrawn(page)).length).toBeLessThan(4)
       await expect(hint(page)).toHaveText('Select a shape and press Shift+Q to try a change on it. Shift+6 lists what-ifs.')
       expect(errors).toEqual([])
@@ -957,7 +957,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
           if (on.length > 0) longestOnOne = Math.max(longestOnOne, performance.now() - since)
           since = performance.now()
         }
-        const unsubscribe = window.__arch3d.useUI.subscribe((ui: { hoveredNodeId: string | null }) => {
+        const unsubscribe = window.__app.useUI.subscribe((ui: { hoveredNodeId: string | null }) => {
           if (ui.hoveredNodeId === null || ui.hoveredNodeId === on.at(-1)) return
           count()
           on.push(ui.hoveredNodeId)
@@ -1105,7 +1105,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
           await expect(hint(page)).toHaveText(BUILD_RESTS)
 
           await page.reload()
-          await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+          await page.waitForFunction(() => !!window.__app?.bridge?.root)
           await viewAtRest(page)
           await restOn(page, await shapeNamed(page, 'Client'))
           await expect(page.locator('.whatis')).toBeVisible()
@@ -1161,7 +1161,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
     type Named = { id: string; label: string }
 
     const shapes = (page: Page) =>
-      page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Named[]).map((node) => ({ id: node.id, label: node.label })))
+      page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Named[]).map((node) => ({ id: node.id, label: node.label })))
     const pointerLook = (page: Page, at: Spot) => page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y) ?? document.body).cursor, at)
 
     /** A place of the stage under the row of the tiny example where the pointer is on the drawing's bare ground: no shape, and nothing of the window over it. */
@@ -1248,7 +1248,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       const [outX, outZ] = OUT[side]
       const seen = await page.evaluate(
         ([nodeId, outX, outZ, leavesAt]) => {
-          const { useDoc, bridge } = window.__arch3d
+          const { useDoc, bridge } = window.__app
           const doc = useDoc.getState().doc
           const node = doc.nodes[nodeId]
           const sheet = doc.layers.find((layer: { id: string }) => layer.id === node.layerId)?.elevation ?? 0
@@ -1280,7 +1280,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       const database = await shapeNamed(page, 'Database')
       // A flat box before the south wall of the database: in the view as it opens that wall and the east one face the eye.
       const shelf = await page.evaluate(() => {
-        const { doc, addNode } = window.__arch3d.useDoc.getState()
+        const { doc, addNode } = window.__app.useDoc.getState()
         return addNode({ kind: 'box', layerId: doc.layers[0].id, label: 'Shelf', x: 280, z: 200 })
       })
       await viewAtRest(page)

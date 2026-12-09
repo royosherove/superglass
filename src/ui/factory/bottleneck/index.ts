@@ -37,13 +37,13 @@ const dockAtFirst = { open: false, height: 200 }
 
 /**
  * Puts the view's handle beside the runtime's, for tests and harness scripts (T3.7):
- * `window.__arch3d.factory.bottleneck`. The app lays it over the view's pure half (src/app/boot.ts), which is
+ * `window.__app.factory.bottleneck`. The app lays it over the view's pure half (src/app/boot.ts), which is
  * under the same name: `playsFor`, `proofAsks`, `bottleneckText` and the rest of src/factory/bottleneck are there
  * beside these. `useBottleneck` is the view's store; `session` is what the card, the tab and the commands call
  * (`context()`, `handNow()`, `tryInHand()`, `prove()`, `keep()`, …).
  */
 function publish(): void {
-  const debug = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const debug = (globalThis as { __app?: Record<string, unknown> }).__app
   if (!debug) return
   debug.factory = { ...(debug.factory as object | undefined), bottleneck: { useBottleneck, session, playheadMoved, lightChain } }
 }

@@ -33,7 +33,7 @@ const card = (page: Page) => page.locator('.whatis')
 /** The id of the shape with this name. */
 const shapeNamed = (page: Page, name: string) =>
   page.evaluate((label) => {
-    const shapes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+    const shapes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
     const node = shapes.find((shape) => shape.label === label)
     if (!node) throw new Error(`No shape named ${label}`)
     return node.id
@@ -42,7 +42,7 @@ const shapeNamed = (page: Page, name: string) =>
 /** Lays the explanation on these shapes as `updateShape` with "shapes" does: one explanation, shown by all of them. */
 async function explainedAsByAnOperation(page: Page, names: readonly string[]): Promise<string[]> {
   const ids = await Promise.all(names.map((name) => shapeNamed(page, name)))
-  await page.evaluate(({ ids, blocks }) => window.__arch3d.useDoc.getState().explain(ids, [], { id: 'x1', blocks }), { ids, blocks: EXPLAINED_BY_OPERATION.blocks })
+  await page.evaluate(({ ids, blocks }) => window.__app.useDoc.getState().explain(ids, [], { id: 'x1', blocks }), { ids, blocks: EXPLAINED_BY_OPERATION.blocks })
   return ids
 }
 
@@ -64,11 +64,11 @@ async function theCardShowsTheWords(page: Page, id: string): Promise<void> {
 /** Every run of the drawing's explanations that carries a link. */
 const links = (page: Page) =>
   page.evaluate(() => {
-    const all = Object.values((window.__arch3d.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: unknown[] }>)
+    const all = Object.values((window.__app.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: unknown[] }>)
     return JSON.stringify(all).match(/"link":/g)?.length ?? 0
   })
 const wordsKept = (page: Page) =>
-  page.evaluate(() => JSON.stringify(Object.values((window.__arch3d.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: unknown[] }>).map((one) => one.blocks)))
+  page.evaluate(() => JSON.stringify(Object.values((window.__app.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: unknown[] }>).map((one) => one.blocks)))
 
 /** The list of commands by its key, the words a person would type, Enter: the dialog comes with the keyboard in its field. */
 async function openTheDialogByKeys(page: Page): Promise<void> {
@@ -133,7 +133,7 @@ async function pressTheOneKey(page: Page, key: OneKey): Promise<void> {
 /** The pictures of the drawing's explanations that stand under these words. */
 const picturesSaid = (page: Page, alt: string) =>
   page.evaluate((said) => {
-    const all = Object.values((window.__arch3d.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: Array<{ block: string; alt?: string }> }>)
+    const all = Object.values((window.__app.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: Array<{ block: string; alt?: string }> }>)
     return all.flatMap((one) => one.blocks).filter((block) => block.block === 'picture' && block.alt === said).length
   }, alt)
 
@@ -165,7 +165,7 @@ test('in the simple UI, switched on by a press on the switch, the same card show
 test('the dialog opened on it lays the words back as they were written and makes no link: at Done with nothing changed, and with a word typed after them', async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   const [agent] = await explainedAsByAnOperation(page, ['Coding agent'])
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), agent)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), agent)
   const before = await wordsKept(page)
 
   await openTheDialogByKeys(page)
@@ -195,7 +195,7 @@ test('read back from the browser\'s own copy of the drawing after a reload, the 
   const errors = await openApp(page, 'sample=tiny&mode=2d')
   // A drawing of the tab's own, which the browser keeps: a reload reads it back as a file is read.
   const gate = await page.evaluate(async (blocks) => {
-    const { runCommand, useDoc } = window.__arch3d
+    const { runCommand, useDoc } = window.__app
     await runCommand('file.new')
     const { doc, addNode } = useDoc.getState()
     const id = addNode({ kind: 'roundedBox', layerId: doc.layers[0].id, label: 'Gate', x: 0, z: 0 })
@@ -205,9 +205,9 @@ test('read back from the browser\'s own copy of the drawing after a reload, the 
   const before = await wordsKept(page)
 
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await expect.poll(() => wordsKept(page)).toBe(before)
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), gate)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), gate)
   await openTheDialogByKeys(page)
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('!')
@@ -230,7 +230,7 @@ const KEPT_AND_PRESSED: ReadonlyArray<{ name: string; written: string; key: OneK
 test('whatever the operations\' door keeps of the words the safety reads sent makes no link and no picture of the operation\'s in the dialog, by the one key that made one', async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   const agent = await shapeNamed(page, 'Coding agent')
-  const drawing = (await page.evaluate(() => window.__arch3d.useDoc.getState().doc)) as Drawing
+  const drawing = (await page.evaluate(() => window.__app.useDoc.getState().doc)) as Drawing
   const sent = [
     { name: 'the first read\'s first arrangement', written: EIGHTY_ONE_RUNS, key: A_LETTER },
     { name: 'the first read\'s second arrangement', written: TWO_SPACES, key: A_LETTER },
@@ -253,9 +253,9 @@ test('whatever the operations\' door keeps of the words the safety reads sent ma
   const kept = answered.flatMap(({ name, key, kept }) => (kept === undefined ? [] : [{ name, key, kept }]))
   // The forms the door keeps are pressed in any case: this case is of the app, not of the door alone.
   expect(kept.map(({ name }) => name)).toEqual(expect.arrayContaining(KEPT_AND_PRESSED.map(({ name }) => name)))
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), agent)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), agent)
   for (const { name, key, kept: blocks } of kept) {
-    await page.evaluate(({ id, blocks }) => window.__arch3d.useDoc.getState().explain([id], [], { id: 'x1', blocks }), { id: agent, blocks })
+    await page.evaluate(({ id, blocks }) => window.__app.useDoc.getState().explain([id], [], { id: 'x1', blocks }), { id: agent, blocks })
     await openTheDialogByKeys(page)
     await pressTheOneKey(page, key)
     await page.keyboard.press('ControlOrMeta+Enter')

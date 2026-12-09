@@ -35,7 +35,7 @@ for (const mode of ['2d', '3d'] as const) {
       // The view cube's corner is the stage's upper right 120 x 120 px: no pixel of the window is on it, and a press on the cube turns the view.
       const corner = { x: stage.x + stage.width - 120, y: stage.y, width: 120, height: 120 }
       expect(lieOn(box, corner), 'the window on the view cube’s corner').toBe(false)
-      const pose = () => page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera.getPose()))
+      const pose = () => page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose()))
       const before = await pose()
       // On the cube's front face, under the selection's tools, which stand over the cube's top at this stop on main too.
       const face = { x: stage.x + stage.width - 87, y: stage.y + 80 }
@@ -90,7 +90,7 @@ test('WHILE THE RUN PLAYS THERE IS NO WINDOW, AND AT THE NEXT STOP IT IS BACK: f
     const frames: Array<[boolean, boolean]> = []
     ;(window as unknown as { watchFrames: typeof frames }).watchFrames = frames
     const look = () => {
-      frames.push([window.__arch3d.factory.useRun.getState().playing as boolean, document.querySelector('.watch-window') !== null])
+      frames.push([window.__app.factory.useRun.getState().playing as boolean, document.querySelector('.watch-window') !== null])
       requestAnimationFrame(look)
     }
     requestAnimationFrame(look)
@@ -145,7 +145,7 @@ test('MOVED AND KEPT: dragged by its head it follows; a press where it first sto
   expect(lieOn(moved, { ...middle, width: 1, height: 1 }), 'the middle of its first place is clear of the moved window').toBe(false)
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, middle), 'what is on top where the window’s middle first stood').toBe('CANVAS')
   await page.mouse.click(middle.x, middle.y)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.length), 'the press reached the drawing: the selected shape is let go').toBe(0)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length), 'the press reached the drawing: the selected shape is let go').toBe(0)
   // At the next stop, and after its x and the command, it stands where it was put.
   const place = cornerAndWidth(moved)
   await toNextStop(page, 'Alt+j')
@@ -161,7 +161,7 @@ test('MOVED AND KEPT: dragged by its head it follows; a press where it first sto
   expect(kept.away, `the key says ${JSON.stringify(kept)}`).toBe(false)
   expect([Math.round(kept.at.x), Math.round(kept.at.y)], 'the place kept, from the stage’s corner').toEqual([Math.round(moved.x - stage.x), Math.round(moved.y - stage.y)])
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await playToTheStop(page, 1)
   await expect(win(page)).toBeVisible()
   await expect(win(page).locator('.k-window__held')).toHaveText(PAUSES[0].piece)
@@ -183,7 +183,7 @@ test('NOTHING STEPS FOR IT: as it comes and as its x takes it away the stop’s 
     ;(window as unknown as { nothingSteps: typeof seen }).nothingSteps = seen
     const box = (found: Element | null) => (found ? JSON.stringify(Object.values(found.getBoundingClientRect().toJSON()).slice(0, 4)) : 'none')
     const look = () => {
-      const { bridge } = window.__arch3d
+      const { bridge } = window.__app
       let sign = 'none'
       bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: unknown } }) => {
         if (object.name === 'break:stopped' && object.visible && object.userData.box) sign = JSON.stringify(object.userData.box)
@@ -236,10 +236,10 @@ test('NEVER BEFORE A ROOM: Shift+5 at the stop takes the window away; Escape end
   await watchThisStop(page)
   const first = cornerAndWidth(await winBox(page))
   await page.keyboard.press('Shift+5')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting as boolean)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting as boolean)).toBe(true)
   await expect(win(page)).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting as boolean)).toBe(false)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting as boolean)).toBe(false)
   await expect(win(page)).toBeVisible()
   // At its first place the window stands in its frame's corner and goes with it: the card of the piece of work comes back a moment after presenting ends, and the frame with it.
   await expect.poll(async () => cornerAndWidth(await winBox(page)), 'back at the desk, where it stood').toEqual(first)
@@ -251,7 +251,7 @@ test('NEVER IN BASIC: its data flow stops at a breakpoint in a browser that want
   await page.addInitScript((key) => window.localStorage.setItem(key, '{"away":false,"at":null}'), KEY)
   const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&app=basic')
   const id = await reviewAgent(page)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   await page.mouse.move(30, 300, { steps: 2 })
   await page.keyboard.press('p')
@@ -270,7 +270,7 @@ test('A TELLING IN STEPS: a breakpoint set by the right click’s row on "Coding
   const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d&view=story')
   await runIsReady(page)
   await viewAtRest(page)
-  const shape = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((one) => one.label === 'Coding agent')!.id)
+  const shape = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((one) => one.label === 'Coding agent')!.id)
   const at = await shapeOnPage(page, shape)
   await page.mouse.move(at.x, at.y)
   await page.mouse.click(at.x, at.y, { button: 'right' })
@@ -307,7 +307,7 @@ test('IT FOLDS BY ITS CONTROL, AND NOTHING STEPS FOR THAT: a press on “Fold th
     ;(window as unknown as { foldSteps: typeof frames }).foldSteps = frames
     const box = (found: Element | null) => (found ? JSON.stringify(Object.values(found.getBoundingClientRect().toJSON()).slice(0, 4)) : 'none')
     const look = () => {
-      const { bridge } = window.__arch3d
+      const { bridge } = window.__app
       let sign = 'none'
       bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: unknown } }) => {
         if (object.name === 'break:stopped' && object.visible && object.userData.box) sign = JSON.stringify(object.userData.box)

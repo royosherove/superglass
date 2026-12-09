@@ -157,14 +157,14 @@ function viewFollows(doc: ArchDocument, sent: readonly ID[]): boolean {
 }
 
 /**
- * For scripts and the browser tests, `window.__arch3d.layerMotion.active()`: true from the act that sent a shape
+ * For scripts and the browser tests, `window.__app.layerMotion.active()`: true from the act that sent a shape
  * or changed the stack until the stage has drawn its frame at rest. Whatever reads or pictures the stage after
  * such an act waits for it to be false and then finds every shape and every sheet where the document has it.
  * (The app's handle is made while the app starts, src/app/boot.ts; a stage that is mounted without the app has
  * none.)
  */
 function answerScripts(): void {
-  const handle = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const handle = (globalThis as { __app?: Record<string, unknown> }).__app
   if (handle) handle.layerMotion = { active: layerMotionActive }
 }
 

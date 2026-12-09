@@ -64,15 +64,15 @@ const boxAtRest = async (panel: Locator): Promise<number[]> => {
   return box(panel)
 }
 const boxes = (locator: Locator): Promise<number[][]> => locator.evaluateAll((all) => all.map((one) => Object.values(one.getBoundingClientRect().toJSON()).slice(0, 4).map((px) => Math.round(px as number))))
-const titleOf = (page: Page, command: string) => page.evaluate((id) => window.__arch3d.allCommands().find((one: { id: string }) => one.id === id).title as string, command)
-const shapeCalled = (page: Page, label: string): Promise<string> => page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
+const titleOf = (page: Page, command: string) => page.evaluate((id) => window.__app.allCommands().find((one: { id: string }) => one.id === id).title as string, command)
+const shapeCalled = (page: Page, label: string): Promise<string> => page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
 const selected = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
 const place = (page: Page, name: string) => page.locator(TOP).getByRole('tab', { name, exact: true })
-const inView = (page: Page, view: string) => page.waitForFunction((name) => window.__arch3d.useUI.getState().factoryView === name, view)
-const runReady = (page: Page) => page.waitForFunction(() => window.__arch3d.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
+const inView = (page: Page, view: string) => page.waitForFunction((name) => window.__app.useUI.getState().factoryView === name, view)
+const runReady = (page: Page) => page.waitForFunction(() => window.__app.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
 /** How many connectors begin or end at a shape. */
 const connectorsAt = (page: Page, id: string): Promise<number> =>
-  page.evaluate((shape) => (Object.values(window.__arch3d.useDoc.getState().doc.edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === shape || edge.target.nodeId === shape).length, id)
+  page.evaluate((shape) => (Object.values(window.__app.useDoc.getState().doc.edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === shape || edge.target.nodeId === shape).length, id)
 /** A word of what is pressed, by what it says. */
 const word = (page: Page, says: string) => page.locator(PRESSED).getByRole('button', { name: says, exact: true })
 /** A row of the open list, by the command it runs. */
@@ -82,7 +82,7 @@ const rowOf = (page: Page, command: string) => page.locator(`${LIST} [data-menu-
 async function opened(page: Page, query: string): Promise<string[]> {
   const errors = await openApp(page, query)
   await page.waitForFunction(() => {
-    const ids = (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
   })
   await viewAtRest(page)
@@ -239,7 +239,7 @@ test('at 150 per cent in a window 1,024 px wide, with a shape pressed, the nine 
   const errors = await opened(page, LEAN)
   await page.evaluate(([key, kept]) => window.localStorage.setItem(key, kept), [TEXT_KEY, JSON.stringify({ step: '150' })])
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(`${BUTTONS} .k-btn__label`)).toHaveText([SHAPE, CONNECT, TEXT])
   await pressShape(page, await shapeCalled(page, PRESSED_SHAPE))
@@ -289,15 +289,15 @@ const TEXT_IN_HAND = 'insert.text'
 const PROPERTIES = 'view.panel.inspector'
 
 /** What the drawing says under a shape: the line of its numbers. */
-const saidUnder = (page: Page, id: string) => page.evaluate((shape) => window.__arch3d.factory.stage.stationLook(shape)?.badge?.text as string | undefined, id)
+const saidUnder = (page: Page, id: string) => page.evaluate((shape) => window.__app.factory.stage.stationLook(shape)?.badge?.text as string | undefined, id)
 /** How many the shape works on at once, as the drawing holds it. */
-const atOnce = (page: Page, id: string) => page.evaluate((shape) => window.__arch3d.useDoc.getState().doc.nodes[shape].factory?.workers as number | undefined, id)
+const atOnce = (page: Page, id: string) => page.evaluate((shape) => window.__app.useDoc.getState().doc.nodes[shape].factory?.workers as number | undefined, id)
 /** The rows of a run under an element, by their names. */
 const runRows = (page: Page, within: string) => page.locator(`${within} [data-build-row]`).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.buildRow))
 /** A point of a zone that no shape inside it covers: just inside its corner, where its name begins. */
 const cornerOf = (page: Page, id: string) =>
   page.evaluate((zone) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const { position, size } = useDoc.getState().doc.nodes[zone] as { position: { x: number; z: number }; size: { width: number; depth: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -390,7 +390,7 @@ test('a text and a zone that takes no part bring no What it does; in Observe a p
   await page.keyboard.press('Enter')
   await expect(page.locator(NAME)).toHaveCount(0)
   const [text] = await selected(page)
-  expect(await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].kind as string, text)).toBe('text')
+  expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, text)).toBe('text')
   await wordsAre(page, [rename, LOOK, remove, MORE])
 
   // Where a run is read the agent brings “More” alone.
@@ -418,7 +418,7 @@ const fieldNames = (page: Page, within: string) => page.locator(`${within} ${COL
 /** A shape's fill and whether its name is bold, as the drawing holds them. */
 const fillAndBold = (page: Page, id: string) =>
   page.evaluate((shape) => {
-    const { fill, bold } = window.__arch3d.useDoc.getState().doc.nodes[shape].style as { fill: string; bold: boolean }
+    const { fill, bold } = window.__app.useDoc.getState().doc.nodes[shape].style as { fill: string; bold: boolean }
     return [fill.toLowerCase(), bold]
   }, id)
 /** One line of what a case prints: how wide and how high a panel is, and where it stands. */
@@ -566,7 +566,7 @@ interface Connector {
   factory?: { role?: string }
 }
 
-const connector = (page: Page, id: string) => page.evaluate((line) => window.__arch3d.useDoc.getState().doc.edges[line] as Connector, id)
+const connector = (page: Page, id: string) => page.evaluate((line) => window.__app.useDoc.getState().doc.edges[line] as Connector, id)
 const pressedNow = (page: Page) => ui<{ nodeIds: string[]; edgeIds: string[] }>(page, 'selection')
 /** The names of the fields of an open panel, in their order. */
 const fieldsOf = (panel: Locator) => panel.locator('.k-field__label').allTextContents()

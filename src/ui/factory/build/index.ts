@@ -97,9 +97,9 @@ const SUGGESTIONS: readonly string[] = [
   'Draw a factory for: ',
 ]
 
-/** Puts the view's handle beside the runtime's: `window.__arch3d.factory.build`, for scripts and checkers. */
+/** Puts the view's handle beside the runtime's: `window.__app.factory.build`, for scripts and checkers. */
 function publish(): void {
-  const debug = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const debug = (globalThis as { __app?: Record<string, unknown> }).__app
   if (!debug) return
   debug.factory = { ...(debug.factory as object | undefined), build: { useBuild, findings, goToFinding, stepFinding, applyFix } }
 }

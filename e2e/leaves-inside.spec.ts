@@ -75,7 +75,7 @@ interface Ways {
 const ways = (page: Page): Promise<Ways> =>
   page.evaluate(
     ([prefix, shapeOf]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const { doc } = useDoc.getState()
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -196,19 +196,19 @@ function along({ fromShape }: Fading, far: number): Point {
 
 /** The id of a shape of the open diagram, by the first line of its name. */
 const idOf = (page: Page, name: string): Promise<string> =>
-  page.evaluate((label) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === label)!.id, name)
+  page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === label)!.id, name)
 
 /** Which diagram inside is open (null at the top one), and the names of the shapes that are selected. */
 const stands = (page: Page): Promise<{ open: string | null; selected: string[] }> =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
-    return { open: doc.openDiagramId ?? null, selected: window.__arch3d.useUI.getState().selection.nodeIds.map((id: string) => doc.nodes[id]?.label.split('\n')[0] ?? id) }
+    const { doc } = window.__app.useDoc.getState()
+    return { open: doc.openDiagramId ?? null, selected: window.__app.useUI.getState().selection.nodeIds.map((id: string) => doc.nodes[id]?.label.split('\n')[0] ?? id) }
   })
 
 /** The drawing as text, whichever diagram is open, and how many steps Undo has. */
 const written = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const { doc, past } = window.__arch3d.useDoc.getState()
+    const { doc, past } = window.__app.useDoc.getState()
     interface Content {
       nodes: unknown
       edges: unknown
@@ -224,7 +224,7 @@ const written = (page: Page): Promise<string> =>
 /** Where the camera stands and what it looks at, as numbers. */
 const poseOf = (page: Page): Promise<number[]> =>
   page.evaluate(() => {
-    const pose = window.__arch3d.bridge.camera!.getPose()
+    const pose = window.__app.bridge.camera!.getPose()
     return [...pose.position, ...pose.target, pose.zoom]
   })
 
@@ -238,7 +238,7 @@ async function layPlaces(page: Page): Promise<void> {
   await page.addInitScript((prefix) => {
     ;(window as WithPlaces).__leavesPlaces = () => {
       const found: string[] = []
-      const root = window.__arch3d.bridge.root!
+      const root = window.__app.bridge.root!
       // oxlint-disable-next-line typescript/no-explicit-any
       const seen = (o: any): boolean => o.visible && (o.parent === null || seen(o.parent))
       // oxlint-disable-next-line typescript/no-explicit-any
@@ -296,11 +296,11 @@ async function insideOf(page: Page, shape: string, mode: '2d' | '3d'): Promise<v
   await layPlaces(page)
   expect(await openApp(page, `sample=ai-software-factory&mode=${mode}`)).toEqual([])
   const outside = await idOf(page, shape)
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), outside)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), outside)
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
   await viewAtRest(page)
-  await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
   await allAtRest(page)
 }
 
@@ -488,7 +488,7 @@ for (const [mode, width, height, far] of [
     await expect(canvas).toHaveCSS('cursor', 'grab')
     // The pointer comes again, across the shape as a hand does: its dots stand round it now.
     await page.mouse.move(line.onShape.x, line.onShape.y, { steps: 6 })
-    await expect.poll(async () => page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId)).toBe(await idOf(page, 'Trigger'))
+    await expect.poll(async () => page.evaluate(() => window.__app.useUI.getState().hoveredNodeId)).toBe(await idOf(page, 'Trigger'))
     await page.mouse.move(point.x, point.y, { steps: 6 })
     await theLineHasIt(page, point)
   })
@@ -532,7 +532,7 @@ for (const [selected, width, height, notches, deltaY] of [
     const going = 'Go to Evals, outside this diagram. The app chooses. Drag the arrow onto a shape, or along its edge, to put it there.'
     await page.setViewportSize({ width, height })
     await insideOf(page, 'Coding agent', '3d')
-    if (selected !== 'nothing selected') await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), await idOf(page, 'Trigger'))
+    if (selected !== 'nothing selected') await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), await idOf(page, 'Trigger'))
     await allAtRest(page)
     const { fromShape } = await fadingOf(page, 'from CI pipeline · failed')
     const end = fromShape[fromShape.length - 1]
@@ -666,12 +666,12 @@ test('a way out carries its arrowhead in flight at its faded end; a way in has i
 
 test('with the layer of its shape hidden there is no fading line and no plate; shown again, both are back', async ({ page }) => {
   await insideCi(page)
-  const layerId = await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].layerId as string, await idOf(page, 'PR event'))
-  await page.evaluate((id) => window.__arch3d.useDoc.getState().updateLayer(id, { visible: false }), layerId)
+  const layerId = await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].layerId as string, await idOf(page, 'PR event'))
+  await page.evaluate((id) => window.__app.useDoc.getState().updateLayer(id, { visible: false }), layerId)
   await viewAtRest(page)
   await expect.poll(async () => (await ways(page)).fading.map((line) => line.words)).not.toContain('from Source control')
   expect((await ways(page)).plates).not.toContain('from Source control')
-  await page.evaluate((id) => window.__arch3d.useDoc.getState().updateLayer(id, { visible: true }), layerId)
+  await page.evaluate((id) => window.__app.useDoc.getState().updateLayer(id, { visible: true }), layerId)
   await allAtRest(page)
   const seen = await ways(page)
   expect(seen.fading.map((line) => line.words)).toContain('from Source control')
@@ -680,8 +680,8 @@ test('with the layer of its shape hidden there is no fading line and no plate; s
 
 test('while presenting the lines are drawn, no plate is, and a press on a line leaves nobody', async ({ page }) => {
   await insideCi(page)
-  await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().presenting)
+  await page.evaluate(() => window.__app.runCommand('factory.present'))
+  await page.waitForFunction(() => window.__app.useUI.getState().presenting)
   // The presenting bar is fetched when presenting first begins: waited for before the stage is read.
   await expect(page.locator('.modes-note')).toHaveCount(1)
   await allAtRest(page)
@@ -702,7 +702,7 @@ test('in Basic, with a shape said for the way in: every way has its plate and le
   await layPlaces(page)
   expect(await openApp(page, 'sample=ai-software-factory&mode=2d&app=basic')).toEqual([])
   await page.evaluate(() => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     const { doc, apply } = useDoc.getState()
     const named = (nodes: Record<string, { id: string; label: string }>, label: string) => Object.values(nodes).find((node) => node.label.split('\n')[0] === label)!.id
     const from = named(doc.nodes, 'Source control')
@@ -713,11 +713,11 @@ test('in Basic, with a shape said for the way in: every way has its plate and le
       draft.edges[edge.id].target.inside = inside
     })
   })
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), await idOf(page, 'CI pipeline'))
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), await idOf(page, 'CI pipeline'))
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
   await viewAtRest(page)
-  await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
   await allAtRest(page)
   const seen = await ways(page)
   expect(seen.plates.toSorted()).toEqual(['from Source control', 'to Coding agent · failed', 'to Unit tests'])

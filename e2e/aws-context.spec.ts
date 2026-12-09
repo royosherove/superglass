@@ -46,7 +46,7 @@ interface Placed {
 /** The AWS context shape of the open diagram, with what its picture is. */
 const awsContext = (page: Page): Promise<Placed | null> =>
   page.evaluate(() => {
-    const { useDoc, art } = window.__arch3d
+    const { useDoc, art } = window.__app
     const doc = useDoc.getState().doc
     const node = (Object.values(doc.nodes) as Array<{ concept?: string; kind: string; art?: string; label: string }>).find((one) => one.concept === 'aws-context')
     if (!node) return null
@@ -79,7 +79,7 @@ for (const [name, shell] of SHELLS) {
 
     // Return arms the shape, a click on the drawing places it.
     await page.keyboard.press('Enter')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept)).toBe('aws-context')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe('aws-context')
     const centre = await stageCentre(page)
     await page.mouse.click(centre.x + 150, centre.y + 110)
     await expect.poll(() => awsContext(page)).not.toBeNull()
@@ -119,7 +119,7 @@ for (const [name, shell] of SHELLS) {
     // Enter on the name arms the shape, and a click places it.
     await field.fill('aws context')
     await page.keyboard.press('Enter')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept)).toBe('aws-context')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe('aws-context')
     const centre = await stageCentre(page)
     await page.mouse.click(centre.x + 150, centre.y + 110)
     await expect.poll(() => awsContext(page)).toMatchObject({ kind: 'art', official: true, squareFill: ICON.square })

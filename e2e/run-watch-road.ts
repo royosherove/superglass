@@ -35,7 +35,7 @@ export const runIsReady = (page: Page) =>
   page.waitForFunction(
     () => {
       // Where frames are slow the page is asked before the factory's stores are on it: not ready yet, never a fault.
-      const run = window.__arch3d?.factory?.useRun?.getState()
+      const run = window.__app?.factory?.useRun?.getState()
       return run?.status === 'ready' && run.run !== null
     },
     null,
@@ -43,15 +43,15 @@ export const runIsReady = (page: Page) =>
   )
 
 export const reviewAgent = (page: Page) =>
-  page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'Review agent')!.id)
+  page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'Review agent')!.id)
 
 /** A key that moves the playhead, and then the moment the run stands again somewhere else: looked for in every frame. */
 export async function toNextStop(page: Page, key: string): Promise<void> {
-  const from = await page.evaluate(() => window.__arch3d.factory.useRun.getState().time as number)
+  const from = await page.evaluate(() => window.__app.factory.useRun.getState().time as number)
   await page.keyboard.press(key)
   await page.waitForFunction(
     (before) => {
-      const state = window.__arch3d.factory.useRun.getState()
+      const state = window.__app.factory.useRun.getState()
       return !state.playing && state.time !== before
     },
     from,
@@ -63,8 +63,8 @@ export async function toNextStop(page: Page, key: string): Promise<void> {
 export const stopMark = (page: Page) =>
   page.evaluate(() => {
     let found: { x: number; y: number; width: number; height: number } | null = null
-    const stage = window.__arch3d.bridge.root.gl.domElement.getBoundingClientRect()
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null } }) => {
+    const stage = window.__app.bridge.root.gl.domElement.getBoundingClientRect()
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null } }) => {
       const box = object.userData.box
       if (object.name === 'break:stopped' && object.visible && box) found = { x: stage.left + box.x, y: stage.top + box.y, width: box.width, height: box.height }
     })
@@ -85,7 +85,7 @@ export async function ontoMark(page: Page): Promise<Box> {
 export async function playToTheStop(page: Page, pauses: 1 | 2): Promise<void> {
   await runIsReady(page)
   const id = await reviewAgent(page)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   for (let pause = 0; pause < pauses; pause++) await toNextStop(page, 'p')
   await expect(page.getByText(pauses === 2 ? /^Paused at Review agent: pull request 10\./ : /^Paused at Review agent/).first()).toBeVisible()
@@ -145,7 +145,7 @@ export async function dragBy(page: Page, dx: number, dy: number): Promise<void> 
 export const aRest = async (page: Page): Promise<number> => ((await drawnInSoftware(page)) ? 4000 : 1500)
 
 /** The drawing as text, with Undo's steps: what no key pressed in the window may change. */
-export const drawingAsText = (page: Page) => page.evaluate(() => JSON.stringify([window.__arch3d.useDoc.getState().doc, window.__arch3d.useDoc.getState().past.length]))
+export const drawingAsText = (page: Page) => page.evaluate(() => JSON.stringify([window.__app.useDoc.getState().doc, window.__app.useDoc.getState().past.length]))
 
 /**
  * Where the scene draws a shape of the open diagram, on the page. In 3D a shape of a raised layer stands above its place on the
@@ -153,7 +153,7 @@ export const drawingAsText = (page: Page) => page.evaluate(() => JSON.stringify(
  */
 const shapeAsDrawn = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
-    const { camera, gl, scene } = window.__arch3d.bridge.root
+    const { camera, gl, scene } = window.__app.bridge.root
     const drawn = scene.getObjectByName(`node:${nodeId}`)
     camera.updateMatrixWorld()
     drawn.updateWorldMatrix(true, false)
@@ -173,11 +173,11 @@ export async function toTheStopInside(page: Page, mode: '2d' | '3d'): Promise<st
   await runIsReady(page)
   // Inside as a person goes: “Review agent” selected, the “Open” of its tools; then a press on the shape there, its breakpoint by the key, P.
   const outside = await reviewAgent(page)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), outside)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), outside)
   await page.getByTestId('selection-toolbar').locator('button', { hasText: 'Open' }).first().click()
-  await expect.poll(() => page.evaluate(() => (window.__arch3d.useDoc.getState().doc.openDiagramId as string | undefined) ?? null)).not.toBeNull()
+  await expect.poll(() => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId as string | undefined) ?? null)).not.toBeNull()
   await viewAtRest(page)
-  const inside = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'Agent loop')!.id)
+  const inside = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === 'Agent loop')!.id)
   const at = await shapeAsDrawn(page, inside)
   await page.mouse.move(at.x - 40, at.y + 40, { steps: 4 })
   await page.mouse.move(at.x, at.y, { steps: 6 })

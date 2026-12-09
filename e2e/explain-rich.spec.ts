@@ -28,7 +28,7 @@ interface PictureBlock {
 /** The pictures of every explanation of the drawing. */
 const pictures = (page: Page) =>
   page.evaluate(() => {
-    const all = (window.__arch3d.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: Array<{ block: string }> }>
+    const all = (window.__app.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: Array<{ block: string }> }>
     return Object.values(all).flatMap((one) => one.blocks.filter((block) => block.block === 'picture'))
   }) as Promise<PictureBlock[]>
 
@@ -95,7 +95,7 @@ async function explainWithAPicture(page: Page): Promise<PictureBlock> {
 test('a picture in an explanation: added by the button, shown in the card, opened large from the side panel', async ({ page }) => {
   await openApp(page, SAMPLE)
   const asked = await requestsOf(page)
-  const id = await page.evaluate((label) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === label)!.id, SHAPE)
+  const id = await page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === label)!.id, SHAPE)
   const at = await shapeOnPage(page, id)
   await page.mouse.click(at.x, at.y)
 
@@ -146,7 +146,7 @@ test('a picture in an explanation is there after a reload: the browser keeps the
   const asked = await requestsOf(page)
   // A drawing of the tab's own, with one shape in hand.
   await page.evaluate(async () => {
-    const { runCommand, useDoc, useUI } = window.__arch3d
+    const { runCommand, useDoc, useUI } = window.__app
     await runCommand('file.new')
     const { doc, addNode } = useDoc.getState()
     useUI.getState().select({ nodeIds: [addNode({ kind: 'roundedBox', layerId: doc.layers[0].id, label: 'Gate', x: 0, z: 0 })] })
@@ -155,7 +155,7 @@ test('a picture in an explanation is there after a reload: the browser keeps the
   expect(kept.src).toMatch(/^data:image\/(png|jpeg);base64,/)
 
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await expect.poll(async () => (await pictures(page)).map((one) => `${one.alt}: ${one.src === kept.src}`)).toEqual([`${SHOWS}: true`])
   expect(asked.elsewhere).toEqual([])
 })

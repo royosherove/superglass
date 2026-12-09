@@ -204,7 +204,7 @@ test('a chat is back after the page is loaded again, and History has it as the c
   const chatId = server.asked[0].chatId
 
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await sideTab(page, 'Agent').click()
   // The chat of this diagram is on the page again, question and answer, from what the server keeps.
   await expect.poll(() => conversation(page)).toEqual([{ asked: 'What comes after review?', status: 'done', answered: true }])

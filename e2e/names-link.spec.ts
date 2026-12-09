@@ -27,7 +27,7 @@ const VIEWS = [
 /** The readable name of a shape once it is drawn whole: its lines and the height of its block; null until then. */
 const readableName = (page: Page, id: string): Promise<{ lines: string[]; height: number } | null> =>
   page.evaluate((shape) => {
-    const plate = window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')?.getObjectByName(`name:${shape}`)
+    const plate = window.__app.bridge.root!.scene.getObjectByName('shape-names')?.getObjectByName(`name:${shape}`)
     if (!plate?.visible || !plate.userData.box || plate.userData.shown < 1) return null
     return { lines: [...(plate.userData.lines as string[])], height: plate.userData.box.height as number }
   }, id)
@@ -62,7 +62,7 @@ for (const { where, shell } of INTERFACES) {
         return route.abort()
       })
       const errors = await openApp(page, `sample=tiny&mode=${mode}&theme=dark${shell}`)
-      await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+      await page.evaluate(() => window.__app.runCommand('file.new'))
       await expect.poll(() => nodeCount(page)).toBe(0)
       await viewAtRest(page)
 
@@ -95,7 +95,7 @@ for (const { where, shell } of INTERFACES) {
       // Selected, and with nothing selected: the name's own line, and under it the host.
       await expect.poll(() => readableName(page, id).then((name) => name?.lines)).toEqual(['Diagram', 'example.com'])
       await page.keyboard.press('Escape')
-      await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.length)).toBe(0)
+      await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length)).toBe(0)
       await viewAtRest(page)
       await expect.poll(() => readableName(page, id).then((name) => name?.lines)).toEqual(['Diagram', 'example.com'])
       expect((await readableName(page, id))!.height).toBeGreaterThan(alone.height)

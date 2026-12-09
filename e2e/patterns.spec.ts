@@ -18,7 +18,7 @@ const READABLE_PX = 11
 /** The shapes of the drawing on the stage, from the west, each with its place among the row's columns. */
 const shapesFromWest = (page: Page) =>
   page.evaluate(() =>
-    (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; position: { x: number } }>)
+    (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; position: { x: number } }>)
       .map((node) => ({ id: node.id, x: node.position.x }))
       .sort((a, b) => a.x - b.x),
   )
@@ -26,14 +26,14 @@ const shapesFromWest = (page: Page) =>
 /** The stage's box on the page. */
 const stageBox = (page: Page) =>
   page.evaluate(() => {
-    const { left, top, right, bottom } = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const { left, top, right, bottom } = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { left, top, right, bottom }
   })
 
 /** How tall the words on the drawing's connectors stand in the drawing's units, as the stage draws them: the smallest. */
 const connectorWordsUnits = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const words = new Set((Object.values(useDoc.getState().doc.edges) as Array<{ label?: string }>).map((edge) => (edge.label ?? '').trim()))
     words.delete('')
     const sizes: number[] = []

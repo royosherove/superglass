@@ -15,7 +15,7 @@ const fetchedResourceIcons = (page: Page) =>
 
 test('an AWS resource icon is found by its name after "/" and lands as a shape with AWS\'s sign', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d')
-  await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+  await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
   const before = await nodeCount(page)
   expect(await fetchedResourceIcons(page)).toBe(false)
 
@@ -24,14 +24,14 @@ test('an AWS resource icon is found by its name after "/" and lands as a shape w
   const lit = page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
   await expect(lit).toContainText('AWS Glue: Crawler')
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept)).toBe('aws-res-glue-crawler')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().placing?.concept)).toBe('aws-res-glue-crawler')
 
   const centre = await stageCentre(page)
   await page.mouse.click(centre.x + 260, centre.y + 220)
   await expect.poll(() => nodeCount(page)).toBe(before + 1)
   const [id] = await lastNodeIds(page, 1)
   const shape = await page.evaluate((nodeId) => {
-    const node = window.__arch3d.useDoc.getState().doc.nodes[nodeId]
+    const node = window.__app.useDoc.getState().doc.nodes[nodeId]
     return { concept: node.concept, label: node.label, kind: node.kind, art: node.art, width: node.size.width, depth: node.size.depth }
   }, id)
   // AWS's own sizes: a resource icon stands beside a service icon as 48 to 64 (60 units to 100).
@@ -42,7 +42,7 @@ test('an AWS resource icon is found by its name after "/" and lands as a shape w
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const art = window.__arch3d.art.packArtwork('tiles/aws-res-glue-crawler') as { elements: Array<{ tag: string; fill: string }> } | null
+        const art = window.__app.art.packArtwork('tiles/aws-res-glue-crawler') as { elements: Array<{ tag: string; fill: string }> } | null
         return art?.elements.map((element) => `${element.tag} ${element.fill}`)
       }),
     )

@@ -38,17 +38,17 @@ interface Selection {
   edgeIds: string[]
 }
 
-const shapes = (page: Page) => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[])
+const shapes = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[])
 const named = async (page: Page, label: string) => (await shapes(page)).find((each) => each.label === label)!
-const labelOf = (page: Page, id: string) => page.evaluate((id) => (window.__arch3d.useDoc.getState().doc.nodes[id] as Shape).label, id)
-const lineLabel = (page: Page, id: string) => page.evaluate((id) => (window.__arch3d.useDoc.getState().doc.edges[id] as { label?: string }).label ?? '', id)
-const select = (page: Page, nodeIds: string[], edgeIds: string[] = []) => page.evaluate(([nodeIds, edgeIds]) => window.__arch3d.useUI.getState().select({ nodeIds, edgeIds }), [nodeIds, edgeIds])
+const labelOf = (page: Page, id: string) => page.evaluate((id) => (window.__app.useDoc.getState().doc.nodes[id] as Shape).label, id)
+const lineLabel = (page: Page, id: string) => page.evaluate((id) => (window.__app.useDoc.getState().doc.edges[id] as { label?: string }).label ?? '', id)
+const select = (page: Page, nodeIds: string[], edgeIds: string[] = []) => page.evaluate(([nodeIds, edgeIds]) => window.__app.useUI.getState().select({ nodeIds, edgeIds }), [nodeIds, edgeIds])
 const editing = (page: Page) => ui<Editing | null>(page, 'editing')
 const dialog = (page: Page) => ui<string | null>(page, 'dialog')
 const layerNamed = (page: Page) => ui<string | null>(page, 'renamingLayerId')
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
-const said = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
-const keysOf = (page: Page, id: string) => page.evaluate((id) => (window.__arch3d.allCommands() as Array<{ id: string; keys?: string[] }>).find((command) => command.id === id)?.keys ?? [], id)
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length)
+const said = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+const keysOf = (page: Page, id: string) => page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((command) => command.id === id)?.keys ?? [], id)
 /** The first rows of the menu that is open, each as its words and the chord beside them. */
 const menuRows = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].slice(0, 3).map((row) => ({ words: row.querySelector('.k-menu__label')?.textContent ?? '', chord: row.getAttribute('aria-keyshortcuts') })))
@@ -96,7 +96,7 @@ async function pointOnTheLine(page: Page, from: Shape, to: Shape): Promise<{ id:
     const at = { x: a.x + ((b.x - a.x) * step) / 20, y: a.y + ((b.y - a.y) * step) / 20 }
     await page.mouse.move(at.x, at.y, { steps: 3 })
     const id = await page
-      .waitForFunction(() => window.__arch3d.useUI.getState().hoveredEdgeId as string | null, null, { timeout: 300 })
+      .waitForFunction(() => window.__app.useUI.getState().hoveredEdgeId as string | null, null, { timeout: 300 })
       .then((found) => found.jsonValue())
       .catch(() => null)
     if (id) return { id, ...at }
@@ -312,7 +312,7 @@ for (const app of ['factory', 'basic'] as const) {
       await openApp(page, QUERY)
       const layer = await ui<string>(page, 'activeLayerId')
       for (const kind of ['text', 'note'] as const) {
-        const id = await page.evaluate(([layerId, kind]) => window.__arch3d.useDoc.getState().addNode({ layerId, kind, x: 40, z: kind === 'text' ? 170 : -170, label: kind }) as string, [layer, kind])
+        const id = await page.evaluate(([layerId, kind]) => window.__app.useDoc.getState().addNode({ layerId, kind, x: 40, z: kind === 'text' ? 170 : -170, label: kind }) as string, [layer, kind])
         // A shape that is added may move the view (it is framed a moment later): its place is read once the view rests,
         // else the double click lands on empty ground, which in Basic makes a new shape (seen once against a build).
         await viewAtRest(page)
@@ -440,7 +440,7 @@ for (const app of ['factory', 'basic'] as const) {
       if (app === 'basic') await expect(hint).toContainText(/Double-click or press Enter for its options, \S+ to rename it\./)
       else await expect(hint).toContainText('Enter opens its options.')
       // A connector: the line says a shape's two ways, in each interface's own words, and the whole sentence is in sight.
-      const [line] = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges))
+      const [line] = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges))
       await select(page, [], [line])
       if (app === 'basic') await expect(hint).toContainText(/Double-click or press Enter for its options\. \S+ labels it\./)
       else await expect(hint).toContainText(/^Enter opens its options\. .* \S+ labels it\.$/)

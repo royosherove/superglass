@@ -32,7 +32,7 @@ async function saved(page: Page, press: () => Promise<void>): Promise<{ name: st
   return { name: download.suggestedFilename(), text: readFileSync(path, 'utf8') }
 }
 
-const cover = (page: Page) => page.evaluate(() => (window as unknown as { __arch3d: { useDoc: { getState: () => { doc: { cover?: unknown } } } } }).__arch3d.useDoc.getState().doc.cover ?? null)
+const cover = (page: Page) => page.evaluate(() => (window as unknown as { __app: { useDoc: { getState: () => { doc: { cover?: unknown } } } } }).__app.useDoc.getState().doc.cover ?? null)
 
 test('Ctrl+K, "design document", Enter saves one file a client opens: every picture inside, no script, no address, no id', async ({ page }) => {
   await openApp(page, SAMPLE)

@@ -47,7 +47,7 @@ async function dragBy(page: Page, dx: number, dy: number, during?: () => Promise
 const watchCamera = (page: Page) =>
   page.evaluate(() => {
     const seen = ((window as unknown as { __cameraLeft: { times: number } }).__cameraLeft = { times: 0 })
-    const pose = () => JSON.stringify(window.__arch3d.bridge.camera!.getPose())
+    const pose = () => JSON.stringify(window.__app.bridge.camera!.getPose())
     let was = pose()
     let moving = false
     let still = 0
@@ -130,7 +130,7 @@ test('in 3D the camera’s row stands on the zoom’s buttons: a window let go a
   await open(page)
   await dragBy(page, 2000, 2000)
   await expect.poll(() => kept(page)).toEqual({ away: false, at: CORNERS[0].at })
-  await page.evaluate(() => window.__arch3d.useUI.getState().setViewMode('3d'))
+  await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
   const row = page.locator('.chrome-viewbar__bar').filter({ hasText: 'Iso' })
   await expect(row).toBeVisible()
   await expect.poll(() => standsAt(page), 'in 3D, a second later').toEqual({ x: 284, y: 184 })
@@ -139,7 +139,7 @@ test('in 3D the camera’s row stands on the zoom’s buttons: a window let go a
   await win(page).getByRole('button', { name: /^Present/ }).click({ trial: true })
   for (const button of await page.locator('.chrome-viewbar__bar button').all()) await button.click({ trial: true })
   expect(await kept(page), 'the key in 3D').toEqual({ away: false, at: CORNERS[0].at })
-  await page.evaluate(() => window.__arch3d.useUI.getState().setViewMode('2d'))
+  await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
   await expect.poll(() => standsAt(page), 'back in the flat view').toEqual(CORNERS[0].at)
 })
 
@@ -149,7 +149,7 @@ test('a moved window stands where it was let go: after a reload, after its x and
   await dragBy(page, 2000, 2000)
   await expect.poll(() => kept(page)).toEqual({ away: false, at: place })
   await page.reload()
-  await page.waitForFunction(() => window.__arch3d?.bridge?.camera != null)
+  await page.waitForFunction(() => window.__app?.bridge?.camera != null)
   await expect.poll(() => standsAt(page), 'after a reload').toEqual(place)
   await win(page).getByRole('button', { name: 'Hide the phases’ window' }).click()
   await page.getByTestId('phases-chip').getByRole('button', { name: 'Show the phases’ window' }).click()

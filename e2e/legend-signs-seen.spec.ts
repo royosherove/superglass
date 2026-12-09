@@ -33,12 +33,12 @@ const listed = (page: Page) => page.locator('[data-testid="legend-signs"] [data-
 /** The eye that turns the signs off and on, where it is in sight (the block lays its other drawing out unseen, with an eye of its own). */
 const eye = (page: Page) => page.locator('[data-testid="legend"] button[data-eye]:visible')
 /** Whether the stage shows a sign for waiting work at this moment. */
-const signOnStage = (page: Page) => page.evaluate(() => window.__arch3d.factory.stage.stageWaits().any as boolean)
+const signOnStage = (page: Page) => page.evaluate(() => window.__app.factory.stage.stageWaits().any as boolean)
 
 const runIsReady = (page: Page) =>
   page.waitForFunction(
     () => {
-      const run = window.__arch3d?.factory?.useRun?.getState()
+      const run = window.__app?.factory?.useRun?.getState()
       return run?.status === 'ready' && run.run !== null
     },
     null,
@@ -111,9 +111,9 @@ for (const shell of ['classic', 'simple'] as const) {
     await page.keyboard.press('P')
     await expect(listed(page).first()).toBeVisible({ timeout: 60_000 })
     await page.keyboard.press('P')
-    await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === false)
+    await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === false)
     // The run rests: the legend lists as many signs as the stage has shown in it (it asks the stage four times a second).
-    const shown = await page.evaluate(() => (window.__arch3d.factory.stage.stageWaits().seen as string[]).filter((one) => one !== 'work').length)
+    const shown = await page.evaluate(() => (window.__app.factory.stage.stageWaits().seen as string[]).filter((one) => one !== 'work').length)
     expect(shown).toBeGreaterThan(0)
     await expect(listed(page)).toHaveCount(shown)
     const seen = await listed(page).allTextContents()
@@ -123,7 +123,7 @@ for (const shell of ['classic', 'simple'] as const) {
 
     // Back to the start, where nothing waits: no sign is on the stage, and the legend keeps what it listed.
     await page.keyboard.press('Shift+P')
-    await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().time === 0 && !window.__arch3d.factory.stage.stageWaits().any)
+    await page.waitForFunction(() => window.__app.factory.useRun.getState().time === 0 && !window.__app.factory.stage.stageWaits().any)
     await expect(listed(page)).toHaveText(seen)
     await expect(eye(page)).toHaveCount(1)
 
@@ -132,7 +132,7 @@ for (const shell of ['classic', 'simple'] as const) {
     await expect(eye(page)).toHaveAttribute('aria-label', 'Show the signs for waiting work')
     await expect(listed(page)).toHaveCount(3)
     expect([THREE, SHORT]).toContainEqual(await listed(page).allTextContents())
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().waits)).toBe(false)
+    expect(await page.evaluate(() => window.__app.useUI.getState().waits)).toBe(false)
     // And on again: the signs that have been on the stage in this run, as before.
     await eye(page).click()
     await expect(eye(page)).toHaveAttribute('aria-label', 'Hide the signs for waiting work')
@@ -145,7 +145,7 @@ for (const shell of ['classic', 'simple'] as const) {
 /** A view's own key opens it: waits until the view is the open one. */
 async function goTo(page: Page, key: 'Shift+1' | 'Shift+4', view: 'build' | 'observe'): Promise<void> {
   await page.keyboard.press(key)
-  await page.waitForFunction((open) => window.__arch3d.useUI.getState().factoryView === open, view)
+  await page.waitForFunction((open) => window.__app.useUI.getState().factoryView === open, view)
 }
 
 test('in the classic UI, after a visit to Observe where a sign stood, the legend in Build names no sign that is not on Build’s board; back in Observe it names what it named', async ({ page }) => {
@@ -160,7 +160,7 @@ test('in the classic UI, after a visit to Observe where a sign stood, the legend
 
   // Back to the start, where nothing waits, and Shift+1 for Build: no sign stands on its board, so its legend names none and has no eye.
   await page.keyboard.press('Shift+P')
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().time === 0 && !window.__arch3d.factory.stage.stageWaits().any)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().time === 0 && !window.__app.factory.stage.stageWaits().any)
   await goTo(page, 'Shift+1', 'build')
   expect(await signOnStage(page)).toBe(false)
   await expect(listed(page)).toHaveCount(0)
@@ -236,7 +236,7 @@ test('in the classic UI with the table open the legend is in its short form from
   await readEveryFrame(page)
   await page.keyboard.press('P')
   // Until all three signs have been on the stage, and the legend has asked the stage once more.
-  await page.waitForFunction(() => (window.__arch3d.factory.stage.stageWaits().seen as string[]).length === 4, null, { timeout: 100_000 })
+  await page.waitForFunction(() => (window.__app.factory.stage.stageWaits().seen as string[]).length === 4, null, { timeout: 100_000 })
   await expect(listed(page)).toHaveText(SHORT)
   await expect(page.getByTestId('legend-work')).toHaveText('at work')
   await page.keyboard.press('P')
@@ -311,7 +311,7 @@ test('in Simulate on the reference in a window 775 px high, where the room leave
   const first = await names.allTextContents()
   expect(first.length).toBeGreaterThan(0)
   // Until all three signs have been on the stage, and the legend has said another sentence since: it has asked the stage again.
-  await page.waitForFunction(() => (window.__arch3d.factory.stage.stageWaits().seen as string[]).length === 4, null, { timeout: 100_000 })
+  await page.waitForFunction(() => (window.__app.factory.stage.stageWaits().seen as string[]).length === 4, null, { timeout: 100_000 })
   const then = (await says.textContent())!
   await expect(says).not.toHaveText(then, { timeout: 60_000 })
   await page.keyboard.press('P')

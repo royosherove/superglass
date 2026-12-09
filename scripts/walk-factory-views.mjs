@@ -147,7 +147,7 @@ const BOOT = bootAsked > 0 ? bootAsked : 120_000
 /** Everything the steps compare, read in one go: the page as a person reads it, then the stores. */
 function snapshot(page) {
   return page.evaluate(() => {
-    const a = window.__arch3d
+    const a = window.__app
     const ui = a.useUI.getState()
     const doc = a.useDoc.getState().doc
     const run = a.factory?.useRun.getState() ?? null
@@ -369,7 +369,7 @@ const stripAtRest = (page, limit = 12_000) => until(page, () => snapshot(page), 
  */
 function engineAfresh(page) {
   return page.evaluate(() => {
-    const f = window.__arch3d.factory
+    const f = window.__app.factory
     const state = f.useRun.getState()
     try {
       const graph = f.factoryGraph()
@@ -433,7 +433,7 @@ async function figure(page, ctx, where, seen, part, pinned, asPinned = true, mis
  */
 function changeSaid(page) {
   return page.evaluate(() => {
-    const f = window.__arch3d.factory
+    const f = window.__app.factory
     const { run, lastChange } = f.useRun.getState()
     const none = { store: lastChange?.say ?? null, engine: null, was: null, now: null, beforeTotals: null }
     if (!run || !lastChange) return { ...none, why: 'the store holds no run from before the change' }
@@ -490,7 +490,7 @@ function asBefore(ctx, clause, first, then, missing = null) {
 /** Where a shape is on the page, through the live camera: a point a little above the foot of it. */
 function screenOf(page, id) {
   return page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const doc = useDoc.getState().doc
     const node = doc.nodes[nodeId]
     const root = bridge.root
@@ -528,7 +528,7 @@ async function reaches(page, id) {
   await page.mouse.move(at.x, at.y, { steps: 3 })
   await page.waitForTimeout(140)
   await frames(page)
-  const hovered = await page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId)
+  const hovered = await page.evaluate(() => window.__app.useUI.getState().hoveredNodeId)
   return hovered === id ? at : null
 }
 
@@ -546,7 +546,7 @@ async function bring(page, id) {
     const where = await screenOf(page, id)
     if (!where) return null
     const box = await page.evaluate(() => {
-      const r = window.__arch3d.bridge.root.gl.domElement.getBoundingClientRect()
+      const r = window.__app.bridge.root.gl.domElement.getBoundingClientRect()
       return { x: r.left, y: r.top, w: r.width, h: r.height }
     })
     const from = await emptyPoint(page)
@@ -568,7 +568,7 @@ async function bring(page, id) {
 /** The shapes of the open diagram, by what is written on them; those that are not zones, top layer first. */
 function shapes(page) {
   return page.evaluate(() => {
-    const doc = window.__arch3d.useDoc.getState().doc
+    const doc = window.__app.useDoc.getState().doc
     const layer = (n) => doc.layers.findIndex((l) => l.id === n.layerId)
     return Object.values(doc.nodes)
       .filter((n) => n.kind !== 'zone' && !n.parentId)
@@ -594,7 +594,7 @@ async function reachable(page, count, names = []) {
 /** A point of the stage with no shape, no connector and nothing of the interface under it. */
 async function emptyPoint(page) {
   const box = await page.evaluate(() => {
-    const r = window.__arch3d.bridge.root.gl.domElement.getBoundingClientRect()
+    const r = window.__app.bridge.root.gl.domElement.getBoundingClientRect()
     return { x: r.left, y: r.top, w: r.width, h: r.height }
   })
   const tries = [[0.5, 0.86], [0.5, 0.12], [0.86, 0.5], [0.14, 0.5], [0.78, 0.8], [0.22, 0.8], [0.7, 0.2], [0.5, 0.5]]
@@ -606,7 +606,7 @@ async function emptyPoint(page) {
     await page.waitForTimeout(140)
     await frames(page)
     const over = await page.evaluate(() => {
-      const ui = window.__arch3d.useUI.getState()
+      const ui = window.__app.useUI.getState()
       return ui.hoveredNodeId ?? ui.hoveredEdgeId ?? null
     })
     if (over === null) return p
@@ -632,7 +632,7 @@ async function drag(page, from, to, button = 'left', held = null) {
 /** What the stage says the pointer is over, in words: a shape by its name, a connector, or no shape. */
 function pointerOver(page) {
   return page.evaluate(() => {
-    const a = window.__arch3d
+    const a = window.__app
     const ui = a.useUI.getState()
     const doc = a.useDoc.getState().doc
     if (ui.hoveredNodeId) return (doc.nodes[ui.hoveredNodeId]?.label ?? '').replace(/\s+/g, ' ').trim() || ui.hoveredNodeId
@@ -712,7 +712,7 @@ async function arrive(page, ctx) {
     said.length = 0
     await page.goto(url.href, { timeout: BOOT }).catch((error) => said.push(String(error?.message ?? error).split('\n')[0]))
     while (!up && Date.now() < end) {
-      up = await page.waitForFunction(() => !!window.__arch3d?.bridge?.root && !!window.__arch3d?.factory?.useRun, null, { timeout: 5000 }).then(() => true, () => false)
+      up = await page.waitForFunction(() => !!window.__app?.bridge?.root && !!window.__app?.factory?.useRun, null, { timeout: 5000 }).then(() => true, () => false)
       if (!up && said.length > 0) break
     }
     if (up) break
@@ -968,7 +968,7 @@ async function check27(page, ctx) {
 /** The connectors of the reference: what each reads as in a run, and whether Basic's data flow is on along it. */
 function connectors(page) {
   return page.evaluate(() => {
-    const a = window.__arch3d
+    const a = window.__app
     const doc = a.useDoc.getState().doc
     const graph = a.factory.engine.readFactory(doc)
     const words = { flow: 'hand-off', call: 'call', uses: 'use', link: 'relation' }
@@ -993,7 +993,7 @@ function connectors(page) {
 function flow(page) {
   return page.evaluate(() => {
     const status = window.superglass.flow.status()
-    const engine = window.__arch3d.sim.flowEngine
+    const engine = window.__app.sim.flowEngine
     let runsOn = null
     try {
       const edges = engine.topology?.edges
@@ -1279,7 +1279,7 @@ async function check26(page, ctx) {
 /** Arms a watch in the page: every status the run goes through, the moment of Enter, the moment of a new run. */
 function watchRun(page) {
   return page.evaluate(() => {
-    const { useRun } = window.__arch3d.factory
+    const { useRun } = window.__app.factory
     window.__walkWatch?.stop()
     const watch = { run: useRun.getState().run, statuses: [useRun.getState().status], enter: null, fresh: null, frames: 0, said: null, gone: null, stop: () => {} }
     const onKey = (e) => {
@@ -1321,7 +1321,7 @@ function watchRun(page) {
 function watched(page) {
   return page.evaluate(() => {
     const watch = window.__walkWatch
-    const now = window.__arch3d.factory.useRun.getState()
+    const now = window.__app.factory.useRun.getState()
     return {
       sameRun: !!watch.run && now.run === watch.run,
       statuses: watch.statuses,
@@ -1338,7 +1338,7 @@ function watched(page) {
 /** The shapes of the open diagram the run on the stage worked at, the one the check names first. */
 function visited(page, named) {
   return page.evaluate((label) => {
-    const a = window.__arch3d
+    const a = window.__app
     const doc = a.useDoc.getState().doc
     const run = a.factory.useRun.getState().run
     const flat = (n) => (n.label ?? '').replace(/\s+/g, ' ').trim()
@@ -1351,7 +1351,7 @@ function visited(page, named) {
 /** What of a shape's place a run depends on (4.8): whether work starts there, and the zone it stands in. */
 function standing(page, id) {
   return page.evaluate((nodeId) => {
-    const a = window.__arch3d
+    const a = window.__app
     const doc = a.useDoc.getState().doc
     const graph = a.factory.engine.readFactory(doc)
     const zones = [...graph.zones].filter(([, inside]) => inside.includes(nodeId)).map(([zone]) => zone).sort()
@@ -1371,7 +1371,7 @@ function standing(page, id) {
 function dragWays(page, id, from, ways) {
   return page.evaluate(
     ([nodeId, start, list]) => {
-      const a = window.__arch3d
+      const a = window.__app
       const doc = a.useDoc.getState().doc
       const node = doc.nodes[nodeId]
       const root = a.bridge.root
@@ -1409,8 +1409,8 @@ function dragWays(page, id, from, ways) {
   )
 }
 
-const takesOf = (page, id) => page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId]?.factory?.takes ?? null, id)
-const placeOf = (page, id) => page.evaluate((nodeId) => ({ ...window.__arch3d.useDoc.getState().doc.nodes[nodeId].position }), id)
+const takesOf = (page, id) => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId]?.factory?.takes ?? null, id)
+const placeOf = (page, id) => page.evaluate((nodeId) => ({ ...window.__app.useDoc.getState().doc.nodes[nodeId].position }), id)
 
 /** An edit that changes nothing of a run makes no run; one that does, says what it did. In each view in turn. */
 async function check28(page, ctx) {
@@ -1543,10 +1543,10 @@ async function check28(page, ctx) {
           attempt.why = `the pointer does not reach ${shape.label} (${(await screenOf(page, shape.id))?.where ?? 'not in this diagram'})`
           continue
         }
-        const drawn = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges).length)
+        const drawn = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
         pressedAt = await stripAtRest(page)
         await watchRun(page)
-        attempt.gesture = await drag(page, at, { x: at.x + way.dx, y: at.y + way.dy }, 'left', () => page.evaluate(() => window.__arch3d.useUI.getState().gesture ?? 'none'))
+        attempt.gesture = await drag(page, at, { x: at.x + way.dx, y: at.y + way.dy }, 'left', () => page.evaluate(() => window.__app.useUI.getState().gesture ?? 'none'))
         await page.waitForTimeout(1100)
         moved = far(await placeOf(page, shape.id))
         stands = await standing(page, shape.id)
@@ -1554,7 +1554,7 @@ async function check28(page, ctx) {
         attempt.movedBy = Math.round(moved)
         attempt.zonesAfter = stands.named
         attempt.run = after.sameRun && after.statuses.every((s) => s === 'ready') ? 'the same, ready throughout' : `${after.sameRun ? 'the same' : 'another'}, through ${after.statuses.join(', ')}`
-        const pulled = (await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges).length)) - drawn
+        const pulled = (await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)) - drawn
         if (pulled > 0) attempt.connectorsDrawn = pulled
         if (moved > 1 && stands.zones === stood.zones) break
         // It left its zone, or did not move: what the try did is taken back, and the next way is tried.
@@ -1616,7 +1616,7 @@ async function check28(page, ctx) {
       if (at) {
         target = { ...candidate, at }
         const stands = await screenOf(page, candidates[0].id)
-        const hovered = await page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId ?? null)
+        const hovered = await page.evaluate(() => window.__app.useUI.getState().hoveredNodeId ?? null)
         ctx.log(
           `In ${name} the pointer does not reach ${candidates[0].label} (${stands?.where ?? 'not in this diagram'}; the pointer, moved there, is over ${hovered ?? 'no shape'}): ` +
             `"Takes" is changed on ${candidate.label}, which the work visits too.`,
@@ -1803,7 +1803,7 @@ function menu(page) {
  */
 function partsOfTheStory(page) {
   return page.evaluate(() => {
-    const a = window.__arch3d
+    const a = window.__app
     const ui = a.useUI.getState()
     const doc = a.useDoc.getState().doc
     const run = a.factory.useRun.getState()

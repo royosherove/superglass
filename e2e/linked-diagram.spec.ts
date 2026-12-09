@@ -53,17 +53,17 @@ async function make(request: APIRequestContext, name: string, ops: unknown[] = [
 const dialog = (page: Page): Locator => page.getByRole('dialog')
 const says = (page: Page): Locator => dialog(page).locator('[data-link-says]')
 const lit = (page: Page): Locator => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
-const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept ?? null)
-const onStage = (page: Page): Promise<string> => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name as string)
+const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
+const onStage = (page: Page): Promise<string> => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
 const linkOf = (page: Page, id: string): Promise<string | undefined> =>
-  page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId]?.linkedDiagram as string | undefined, id)
-const select = (page: Page, id: string) => page.evaluate((nodeId) => window.__arch3d.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
+  page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId]?.linkedDiagram as string | undefined, id)
+const select = (page: Page, id: string) => page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
 
 /** Every text the stage draws, as the scene holds it. */
 const drawn = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const texts: string[] = []
-    window.__arch3d.bridge.root.scene.traverse((thing: { text?: unknown }) => {
+    window.__app.bridge.root.scene.traverse((thing: { text?: unknown }) => {
       if (typeof thing.text === 'string') texts.push(thing.text)
     })
     return texts
@@ -104,11 +104,11 @@ const COPY_COMMANDS = ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.p
 
 /** The title of a command, as the list of commands shows it. */
 const titleOf = (page: Page, id: string): Promise<string> =>
-  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+  page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
 
 /** Whether a command can run now. One that cannot is greyed in the list. */
 const canRun = (page: Page, id: string): Promise<boolean> =>
-  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === command)!.enabled?.() ?? true, id)
+  page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; enabled?: () => boolean }>).find((one) => one.id === command)!.enabled?.() ?? true, id)
 
 /** Runs a command from the list of commands, by its title typed after "/". */
 async function runFromList(page: Page, title: string): Promise<void> {
@@ -201,7 +201,7 @@ for (const { where, shell } of INTERFACES) {
         .poll(async () => ((await (await request.get(`/api/diagrams/${home.id}`)).json()) as { document: { nodes: Record<string, { linkedDiagram?: string }> } }).document.nodes[id]?.linkedDiagram)
         .toBe(file)
       await page.reload()
-      await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+      await page.waitForFunction(() => !!window.__app?.bridge?.root)
       await expect.poll(() => onStage(page)).toBe(home.name)
       await expect.poll(() => linkOf(page, id)).toBe(file)
       await expect.poll(async () => (await drawn(page)).some((text) => text.includes(payments.name))).toBe(true)
@@ -234,7 +234,7 @@ for (const { where, shell } of INTERFACES) {
       const errors = await openApp(page, `doc=${home.id}&mode=2d${shell}`)
       await expect.poll(() => onStage(page)).toBe(home.name)
       const id = await page.evaluate(
-        (concept) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id,
+        (concept) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id,
         CONCEPT,
       )
 
@@ -336,7 +336,7 @@ for (const { where, shell } of INTERFACES) {
         { address: ADDRESS, do: 'open' },
         { address: ADDRESS, do: 'fetch' },
       ])
-      const copyId = await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)
+      const copyId = await page.evaluate(() => window.__app.useDoc.getState().doc.id as string)
       expect(copyId).toMatch(/^linked\.d_[a-z0-9]{8}$/)
       const keptLine = new RegExp(`^Kept in this workspace, your download of (just now|\\d\\d:\\d\\d), from ${HOST.replaceAll('.', '\\.')}: “${payments.name}”\\.$`)
       await expect(page.getByText(keptLine).first()).toBeVisible()
@@ -355,7 +355,7 @@ for (const { where, shell } of INTERFACES) {
       await expect(question(page)).toHaveCount(0)
       await expect(page.locator(TAB)).toHaveCount(2)
       expect(sent).toEqual([{ address: ADDRESS, do: 'open' }])
-      expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)).toBe(copyId)
+      expect(await page.evaluate(() => window.__app.useDoc.getState().doc.id as string)).toBe(copyId)
       await expect(page.getByText(keptLine).first()).toBeVisible()
       const keptPicture = testInfo.outputPath('the-kept-copy.png')
       await page.screenshot({ path: keptPicture })
@@ -433,7 +433,7 @@ for (const { where, shell } of INTERFACES) {
       await expect.poll(() => onStage(page)).toBe(home.name)
       const id = await page.evaluate(
         ([concept, address]) => {
-          const { useDoc } = window.__arch3d
+          const { useDoc } = window.__app
           const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id
           useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
             draft.nodes[shape].linkedDiagram = address
@@ -472,7 +472,7 @@ for (const { where, shell } of INTERFACES) {
       await expect.poll(() => onStage(page)).toBe(changed.name)
       await expect(page.locator(TAB)).toHaveCount(2)
       await expect(page.getByText(`Updated from diagrams.example. “${previous}” brings the copy before it back.`).first()).toBeVisible()
-      expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)).toMatch(/^linked\.d_[a-z0-9]{8}$/)
+      expect(await page.evaluate(() => window.__app.useDoc.getState().doc.id as string)).toMatch(/^linked\.d_[a-z0-9]{8}$/)
 
       // From inside the new copy, with nothing selected, the way back: the copy before it, in a tab of its own.
       await runFromList(page, previous)
@@ -502,7 +502,7 @@ for (const { where, shell } of INTERFACES) {
 async function linkTheShape(page: Page, link: string): Promise<string> {
   return page.evaluate(
     ([concept, to]) => {
-      const { useDoc } = window.__arch3d
+      const { useDoc } = window.__app
       const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).find((node) => node.concept === concept)!.id
       useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
         draft.nodes[shape].linkedDiagram = to
@@ -601,7 +601,7 @@ test('a copy that lies in the workspace’s folder opens at once through the ser
     await expect(question(page)).toHaveCount(0)
     await expect(page.locator(TAB)).toHaveCount(2)
     expect(sent).toEqual(['open'])
-    expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)).toMatch(/^linked\.d_[a-z0-9]{8}$/)
+    expect(await page.evaluate(() => window.__app.useDoc.getState().doc.id as string)).toMatch(/^linked\.d_[a-z0-9]{8}$/)
     await expect(page.getByText(`Kept in this workspace, not checked against the address, from diagrams.example: “${payments.name}”.`).first()).toBeVisible()
     expect(errors).toEqual([])
   } finally {
@@ -627,7 +627,7 @@ test('a diagram of ten Diagram shapes with web addresses is opened, selected sha
     await expect.poll(() => onStage(page)).toBe(home.name)
     // Each shape is given an address of its own, as a program or a file gives it one.
     const ids = await page.evaluate((concept) => {
-      const { useDoc } = window.__arch3d
+      const { useDoc } = window.__app
       const found = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; concept?: string }>).filter((node) => node.concept === concept).map((node) => node.id)
       useDoc.getState().apply((draft: { nodes: Record<string, { linkedDiagram?: string }> }) => {
         found.forEach((id, n) => {
@@ -648,7 +648,7 @@ test('a diagram of ten Diagram shapes with web addresses is opened, selected sha
     }
     await expect.poll(linkedInFile).toBe(10)
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+    await page.waitForFunction(() => !!window.__app?.bridge?.root)
     await expect.poll(hostsDrawn).toBeGreaterThanOrEqual(10)
     await page.waitForTimeout(1000)
     expect(asked).toEqual([])
@@ -746,7 +746,7 @@ test('Escape says no to the question and keeps the shape selected: the key that 
     const errors = await openApp(page, `doc=${home.id}&mode=2d`)
     await expect.poll(() => onStage(page)).toBe(home.name)
     const id = await linkTheShape(page, 'https://first.example/team/payments.superglass.json')
-    const selected = (): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
+    const selected = (): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
 
     await askByKey(page, id)
     await page.keyboard.press('Escape')

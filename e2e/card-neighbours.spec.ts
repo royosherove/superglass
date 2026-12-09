@@ -36,7 +36,7 @@ const boxOf = (page: Page, selector: string) =>
 /** What the app says of the drawing, the selection and the view. */
 const now = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI, bridge } = window.__arch3d
+    const { useDoc, useUI, bridge } = window.__app
     const { doc } = useDoc.getState()
     const ui = useUI.getState()
     const named = (id: string): string => String(doc.nodes[id]?.label ?? id)
@@ -53,7 +53,7 @@ const now = (page: Page) =>
 /** The box of the shape with this name on the page, with the room of its name under it, in the flat view. */
 const shapeBox = (page: Page, name: string) =>
   page.evaluate((label) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = Object.values(useDoc.getState().doc.nodes as Record<string, { label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>).find((shape) => shape.label === label)
     if (!node) throw new Error(`No shape named ${label}`)
     const camera = bridge.root!.camera
@@ -70,7 +70,7 @@ const shapeBox = (page: Page, name: string) =>
 
 const stageBox = (page: Page) =>
   page.evaluate(() => {
-    const { left, top, right, bottom } = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const { left, top, right, bottom } = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { left, top, right, bottom }
   })
 const openCard = (page: Page) => page.locator('.whatis-open__card')
@@ -216,13 +216,13 @@ test.describe('travelling from the card', () => {
   test('a press on a neighbour whose layer is hidden shows the layer, says so and goes there; one undo hides it again', async ({ page }) => {
     const errors = await openApp(page, SAMPLE)
     const hidden = await page.evaluate(() => {
-      const { useDoc } = window.__arch3d
+      const { useDoc } = window.__app
       const { doc, updateLayer } = useDoc.getState()
       const layer = doc.layers.find((one: { name: string }) => one.name === 'People and conversation')
       updateLayer(layer.id, { visible: false })
       return layer.id as string
     })
-    const eye = () => page.evaluate((id) => window.__arch3d.useDoc.getState().doc.layers.find((layer: { id: string }) => layer.id === id).visible as boolean, hidden)
+    const eye = () => page.evaluate((id) => window.__app.useDoc.getState().doc.layers.find((layer: { id: string }) => layer.id === id).visible as boolean, hidden)
 
     await restOn(page, 'Reviewer agent')
     const reviewer = tile(page, '.whatis', 'Reviewer').first()
@@ -246,7 +246,7 @@ test.describe('travelling from the card', () => {
   test('in a view a person zoomed, a press on a neighbour that is off the stage brings it onto the stage at that zoom, and it rests clear of the card', async ({ page }) => {
     const errors = await openApp(page, SAMPLE)
     // The zoom keys' own move: from here the view is the person's, and "New ticket" is off the stage.
-    await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(63 / window.__arch3d.bridge.camera.getZoomPercent(), { animate: false }))
+    await page.evaluate(() => window.__app.bridge.camera.zoomBy(63 / window.__app.bridge.camera.getZoomPercent(), { animate: false }))
     await page.waitForTimeout(400)
     const zoom = (await now(page)).zoom
     const stage = await stageBox(page)
@@ -273,7 +273,7 @@ test.describe('travelling from the card', () => {
   test('a press on a neighbour on a locked layer brings it into view and shows its card: nothing is selected', async ({ page }) => {
     const errors = await openApp(page, SAMPLE)
     await page.evaluate(() => {
-      const { useDoc } = window.__arch3d
+      const { useDoc } = window.__app
       const { doc, updateLayer } = useDoc.getState()
       updateLayer(doc.layers.find((one: { name: string }) => one.name === 'People and conversation').id, { locked: true })
     })

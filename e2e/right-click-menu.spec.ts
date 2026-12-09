@@ -60,12 +60,12 @@ const TOOLBAR_TOLD = '[data-testid="selection-toolbar"][data-waits="false"]'
 const meet = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 const selected = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
 const lockedShapes = (page: Page) =>
-  page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as { id: string; locked?: boolean }[]).filter((node) => node.locked).map((node) => node.id))
+  page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; locked?: boolean }[]).filter((node) => node.locked).map((node) => node.id))
 
 /** The shapes of the drawing whose middle is on the stage, each where it is on the page. */
 const shapesOnStage = (page: Page): Promise<Shape[]> =>
   page.evaluate(() => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
     const stage = bridge.root!.gl.domElement.getBoundingClientRect()
@@ -113,7 +113,7 @@ async function menuBesideToolbar(page: Page, name: string): Promise<Side | null>
 /** Where the camera draws the footprint of each named shape, on the page (a flat view). */
 const boxesOf = (page: Page, ids: string[]): Promise<Box[]> =>
   page.evaluate((wanted) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
     const stage = bridge.root!.gl.domElement.getBoundingClientRect()

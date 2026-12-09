@@ -39,7 +39,7 @@ const patience = async (page: Page): Promise<{ timeout: number }> => {
   return { timeout: software ? 30_000 : 5_000 }
 }
 
-const say = (page: Page, words: string): Promise<void> => page.evaluate((message) => window.__arch3d.useUI.getState().toast(message), words)
+const say = (page: Page, words: string): Promise<void> => page.evaluate((message) => window.__app.useUI.getState().toast(message), words)
 
 /** Whether a point of the window lies in a box. */
 const holds = (box: Box, at: { x: number; y: number }): boolean => at.x > box.left && at.x < box.right && at.y > box.top && at.y < box.bottom
@@ -72,7 +72,7 @@ interface Reading {
  */
 const readingOf = (page: Page): Promise<Reading> =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const root = bridge.root!
     const stage = root.gl.domElement.getBoundingClientRect()
     const boxOf = (element: Element): Box => {
@@ -140,7 +140,7 @@ test('a message stands above the shape the marker stands on, with the marker on'
   const under = (await shapesInWindow(page)).find(({ middle }) => holds(usual, middle))
   expect(under, 'a shape of the example lies where the sheet puts a message').toBeDefined()
   await page.mouse.click(under!.middle.x, under!.middle.y)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds), patient).toEqual([under!.id])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds), patient).toEqual([under!.id])
   await say(page, 'A second message, said with the shape selected')
   await expect.poll(() => lift(page), patient).toBeGreaterThan(0)
   await expect.poll(async () => meet(await boxOf(page, '.chrome-toasts'), under!.box), patient).toBe(false)
@@ -212,9 +212,9 @@ const watchMessage = (page: Page, words: string): Promise<void> =>
 test('the message of a stop is off the page as the run plays on, however long the run stood', async ({ page }) => {
   await openApp(page, 'sample=ai-software-factory&view=observe&mode=2d')
   const patient = await patience(page)
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().status === 'ready' && window.__arch3d.factory.useRun.getState().run !== null, null, { timeout: 100_000 })
-  const reviewAgent = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as { id: string; label: string }[]).find((shape) => shape.label === 'Review agent')!.id)
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), reviewAgent)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().run !== null, null, { timeout: 100_000 })
+  const reviewAgent = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; label: string }[]).find((shape) => shape.label === 'Review agent')!.id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), reviewAgent)
   // The day's first pause there. The sentence is the breakpoints' (src/ui/breakpoints/onStop.ts), said again for as long as
   // the run stands: by a message, or by the first line of the card that steps a piece of work, until that card is put away.
   const STOP = 'Paused at Review agent: pull request 3.'

@@ -66,7 +66,7 @@ function threeMf(model: string, parts: Array<[name: string, model: string]> = []
 test('a 3MF of two cubes, one red and one blue, becomes one shape that stands in its own colours, flat and in 3D, and still after a reload', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
 
@@ -102,7 +102,7 @@ test('a 3MF of two cubes, one red and one blue, becomes one shape that stands in
   // THE PAGE LOADED ANEW: it is still one model, and it still stands in its colours.
   await page.waitForTimeout(1500)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await expect.poll(async () => (await shapes(page)).map((shape) => `${shape.kind} ${shape.label} ${shape.file}`)).toEqual([`art Two cubes ${cubes.file}`])
   await view(page, '3d')
   await expect.poll(() => trianglesDrawn(page, cubes.id), { timeout: 20_000 }).toBe(24)
@@ -115,7 +115,7 @@ test('a 3MF of two cubes, one red and one blue, becomes one shape that stands in
 test('a project file of a slicer, whose two cubes lie in two more entries of the zip, becomes one shape that stands: each cube where the build puts it, in its colour', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
 

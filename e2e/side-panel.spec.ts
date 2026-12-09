@@ -15,7 +15,7 @@ const SIDE = '.app__side'
 /** Two frames: the window is laid out again after the panel went or came. */
 const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const stageWidth = async (page: Page) => Math.round((await page.locator('.app__stage').boundingBox())!.width)
-const side = (page: Page) => page.evaluate(() => ({ panels: window.__arch3d.useUI.getState().panels, tab: window.__arch3d.useUI.getState().sidePanel }))
+const side = (page: Page) => page.evaluate(() => ({ panels: window.__app.useUI.getState().panels, tab: window.__app.useUI.getState().sidePanel }))
 
 test('the side panel is hidden by the button at the end of its tabs and comes back by the button at the window’s edge, and by the chat’s key', async ({ page }) => {
   const errors = await openApp(page, 'sample=agent-platform-2027&theme=dark')

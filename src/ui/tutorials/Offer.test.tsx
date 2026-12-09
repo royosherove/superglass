@@ -75,7 +75,7 @@ async function load({ address = '/', start = 'firstRun', app = 'factory', viewSt
   const viewSays = () => act(() => void registerFactoryView(useUI.getState().factoryView, { part: 'lead' }))
   if (!viewStillToSay) viewSays()
   const handles: { tutorials?: { offer: () => string | null } } = {}
-  ;(window as unknown as { __arch3d: unknown }).__arch3d = handles
+  ;(window as unknown as { __app: unknown }).__app = handles
   const ran: string[] = []
   registry.registerCommands([
     { id: 'help.tutorials', title: 'Tutorials', group: 'Help', keys: ['F1'], run: () => void ran.push('help.tutorials') },

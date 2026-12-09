@@ -40,18 +40,18 @@ async function ownPageWithTwoChanges(walk) {
   // Two changes, by real keys: a shape marked, and copied twice.
   await pressCommand(mine, COMMANDS.next)
   await pressCommand(mine, COMMANDS.copy)
-  await holds(mine, () => window.__arch3d.useDoc.getState().past.length === 1)
+  await holds(mine, () => window.__app.useDoc.getState().past.length === 1)
   await pressCommand(mine, COMMANDS.copy)
-  await holds(mine, () => window.__arch3d.useDoc.getState().past.length === 2)
+  await holds(mine, () => window.__app.useDoc.getState().past.length === 2)
   // What the browser keeps of them is waited for, so that the three readings are of a browser at rest.
   await holds(mine, (slot) => {
     try {
-      return Object.keys(JSON.parse(window.localStorage.getItem(slot) ?? '{}').nodes ?? {}).length === Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length
+      return Object.keys(JSON.parse(window.localStorage.getItem(slot) ?? '{}').nodes ?? {}).length === Object.keys(window.__app.useDoc.getState().doc.nodes).length
     } catch {
       return false
     }
   }, KEPT.autosave, 15_000)
-  const drawing = () => mine.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+  const drawing = () => mine.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
   return { context, mine, drawing, was: { look: await look(mine), drawing: await drawing(), storage: await storageOf(mine) } }
 }
 
@@ -81,7 +81,7 @@ async function leaveByKeys(page) {
   const byEscape = { there: await holds(page, keyboardOnButton, 'leave', 400), presses, keyboard: (await look(page))?.keyboard }
   const there = byEscape.there || (await toCardButton(page, 'leave')).there
   if (there) await page.keyboard.press('Enter')
-  await holds(page, () => window.__arch3d.tutorials.state().phase === 'left')
+  await holds(page, () => window.__app.tutorials.state().phase === 'left')
   return { byEscape, there }
 }
 
@@ -132,9 +132,9 @@ async function byTheKeyOfTheList(walk, tab, visit) {
   await mine.evaluate((words) => {
     const said = (window.__walkToasts = [])
     const times = (window.__walkTimes = { enter: null, toast: null })
-    const known = new Set(window.__arch3d.useUI.getState().toasts.map((toast) => toast.id))
+    const known = new Set(window.__app.useUI.getState().toasts.map((toast) => toast.id))
     window.addEventListener('keydown', (event) => event.key === 'Enter' && (times.enter = performance.now()), true)
-    window.__arch3d.useUI.subscribe((state) => {
+    window.__app.useUI.subscribe((state) => {
       for (const toast of state.toasts) {
         if (known.has(toast.id)) continue
         known.add(toast.id)
@@ -184,7 +184,7 @@ async function threeReadings(walk, keys, { mine, was }, { practice, came, why })
       const other = (was.look?.views ?? []).find((view) => view !== was.look.ui.view) ?? null
       if (other) {
         await pressCommand(mine, COMMANDS.view(other))
-        await holds(mine, ([key, view]) => window.__arch3d.useUI.getState().factoryView === view && window.localStorage.getItem(key) === view, [KEPT.view, other])
+        await holds(mine, ([key, view]) => window.__app.useUI.getState().factoryView === view && window.localStorage.getItem(key) === view, [KEPT.view, other])
       }
       const moved = await storageOf(mine)
       keys.note(`the first page went to ${other ?? 'no other view'} and wrote ${differs(before, moved, but).join(', ') || 'nothing'}`)
@@ -238,7 +238,7 @@ async function recentAndUndo(tab, { mine, was }) {
   tab.expect('File, Recent diagrams lists what it listed', lists ?? 'the menu did not open by the keyboard', lists !== null && JSON.stringify(lists) === JSON.stringify(was.recent), was.recent)
   await mine.keyboard.press('Escape')
   await mine.keyboard.press('ControlOrMeta+KeyZ')
-  const back = await holds(mine, () => window.__arch3d.useDoc.getState().past.length === 1 && window.__arch3d.useDoc.getState().future.length === 1)
+  const back = await holds(mine, () => window.__app.useDoc.getState().past.length === 1 && window.__app.useDoc.getState().future.length === 1)
   tab.expect('Mod+Z there takes the last change back', (await look(mine))?.doc ?? 'nothing', back, 'one change left to take back, one to bring again')
 }
 
@@ -281,13 +281,13 @@ export async function endsWithTheSession(walk) {
     const { mine, drawing, was } = visit
     const page = await byTheListTo(walk, step, visit, first, Math.min(3, first.tasks.length))
     const how = await pressCommand(page, COMMANDS.fresh)
-    const ended = await holds(page, () => window.__arch3d.tutorials.state().phase === 'none' && !new URLSearchParams(window.location.search).has('tutorial'), null, LIMITS.small)
+    const ended = await holds(page, () => window.__app.tutorials.state().phase === 'none' && !new URLSearchParams(window.location.search).has('tutorial'), null, LIMITS.small)
     const seen = await look(page)
     step.note(`File, New by ${how ?? 'no key and no palette'}`)
     step.expect('the card and the ring are gone', { card: seen?.card !== null, rings: seen?.rings, phase: seen?.state?.phase }, ended && seen?.card === null && seen.rings === 0)
     step.expect('the address has no tutorial', seen?.address || 'no option at all', !/tutorial/.test(seen?.address ?? 'tutorial'))
     const answer = await page.evaluate(async (id) => {
-      const { useDoc, tutorials } = window.__arch3d
+      const { useDoc, tutorials } = window.__app
       const was = useDoc.getState()
       const answered = await tutorials.start(id)
       const now = useDoc.getState()

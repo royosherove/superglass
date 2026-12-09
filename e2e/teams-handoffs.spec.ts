@@ -47,7 +47,7 @@ async function underCount(page: Page): Promise<string[]> {
 }
 
 const idOf = (page: Page, label: string): Promise<string> =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, label)
 
 /** Ctrl+K, words, Enter: the first row must hold `title`. */
 async function command(page: Page, typed: string, title: string): Promise<void> {
@@ -80,7 +80,7 @@ async function withTeamsAndARun(page: Page): Promise<void> {
   await give(page, ['Reviewers'], 'Security')
   await page.keyboard.press('Shift+3')
   await page.waitForFunction(() => {
-    const run = window.__arch3d.factory.useRun.getState().run
+    const run = window.__app.factory.useRun.getState().run
     return run !== null && run.part === 'load' && Number.isFinite(run.ended) && run.items.length > 1
   })
   await command(page, 'show teams', 'Shapes show: teams')
@@ -89,7 +89,7 @@ async function withTeamsAndARun(page: Page): Promise<void> {
 /** Puts the playhead at a share of the run and lets the stage draw it. */
 async function seek(page: Page, share: number): Promise<void> {
   await page.evaluate((part) => {
-    const state = window.__arch3d.factory.useRun.getState()
+    const state = window.__app.factory.useRun.getState()
     state.seek(state.run!.ended * part)
   }, share)
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
@@ -97,7 +97,7 @@ async function seek(page: Page, share: number): Promise<void> {
 
 const badgeAt = (page: Page, label: string): Promise<string | null> =>
   page.evaluate((name) => {
-    const { useDoc, factory } = window.__arch3d
+    const { useDoc, factory } = window.__app
     const node = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((one) => one.label === name)!
     return factory.stage.stationLook(node.id).badge?.text ?? null
   }, label)
@@ -105,7 +105,7 @@ const badgeAt = (page: Page, label: string): Promise<string | null> =>
 /** How often work arrived at Reviewers from a shape of Platform, worked out from the run's own moves. */
 const arrivalsFromPlatform = (page: Page): Promise<number> =>
   page.evaluate((platform) => {
-    const { useDoc, factory } = window.__arch3d
+    const { useDoc, factory } = window.__app
     const { nodes, edges } = useDoc.getState().doc as { nodes: Record<string, { id: string; label: string }>; edges: Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string } }> }
     const reviewers = Object.values(nodes).find((node) => node.label === 'Reviewers')!.id
     const into = new Set(Object.values(edges).filter((edge) => edge.target.nodeId === reviewers && platform.includes(nodes[edge.source.nodeId].label)).map((edge) => edge.id))
@@ -133,7 +133,7 @@ test('on "AI software factory" with three teams and a run, no row of the legend 
   // Given by the store: the case holds what the legend shows of eight lines in the room it has, not the giving.
   await page.evaluate((byLayer) => {
     type Shape = { layerId: string; factory?: { facts?: Record<string, unknown> } }
-    window.__arch3d.useDoc.getState().apply((draft: { nodes: Record<string, Shape>; layers: Array<{ id: string; name: string }> }) => {
+    window.__app.useDoc.getState().apply((draft: { nodes: Record<string, Shape>; layers: Array<{ id: string; name: string }> }) => {
       for (const [team, name] of Object.entries(byLayer)) {
         const layer = draft.layers.find((one) => one.name === name)!.id
         const shapes = Object.values(draft.nodes).filter((one) => one.layerId === layer)
@@ -143,7 +143,7 @@ test('on "AI software factory" with three teams and a run, no row of the legend 
   }, BY_LAYER)
   await page.keyboard.press('Shift+3')
   await page.waitForFunction(() => {
-    const run = window.__arch3d.factory.useRun.getState().run
+    const run = window.__app.factory.useRun.getState().run
     return run !== null && run.part === 'load' && Number.isFinite(run.ended) && run.items.length > 1
   })
   await command(page, 'show teams', 'Shapes show: teams')
@@ -175,7 +175,7 @@ for (const { list, ...size } of WINDOWS) test(`with a run the legend says how of
 
   await page.keyboard.press('Shift+3')
   await page.waitForFunction(() => {
-    const run = window.__arch3d.factory.useRun.getState().run
+    const run = window.__app.factory.useRun.getState().run
     return run !== null && run.part === 'load' && Number.isFinite(run.ended) && run.items.length > 1
   })
   await command(page, 'show teams', 'Shapes show: teams')
@@ -214,7 +214,7 @@ test('Observe, "Highlight hand-offs between teams": the table counts the run’s
   await withTeamsAndARun(page)
   // With a shape selected the side tab is about that shape: Esc lets go of the one that was given its team.
   await page.keyboard.press('Escape')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.length)).toBe(0)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length)).toBe(0)
   await page.keyboard.press('Shift+4')
   await command(page, 'hand-offs between teams', 'Highlight hand-offs between teams')
   await seek(page, 1)
@@ -229,7 +229,7 @@ test('Observe, "Highlight hand-offs between teams": the table counts the run’s
   expect(count(cells[3])).toBe(times)
   // The card on the stage says what the look counts so far.
   await expect(page.getByTestId('observe-card').first()).toContainText('Hand-offs between teams:')
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().lens.observe)).toBe('teams')
+  expect(await page.evaluate(() => window.__app.useUI.getState().lens.observe)).toBe('teams')
 
   // At a third of the run the count is lower.
   await seek(page, 1 / 3)
@@ -238,7 +238,7 @@ test('Observe, "Highlight hand-offs between teams": the table counts the run’s
   // A press on the row selects the receiving shape.
   await seek(page, 1)
   await row.locator('th').click()
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([await idOf(page, 'Reviewers')])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([await idOf(page, 'Reviewers')])
 })
 
 test('a team changed while a run stands: the legend and the badges count the same run anew, with the teams as they are', async ({ page }) => {
@@ -276,7 +276,7 @@ test('a team given while Observe is open: the look’s table follows it', async 
 test('a drawing with no team: the look says one sentence and no shape wears a badge', async ({ page }) => {
   await openApp(page, 'sample=review-bottleneck&mode=2d')
   await page.keyboard.press('Shift+4')
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().run !== null)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null)
   await command(page, 'hand-offs between teams', 'Highlight hand-offs between teams')
   const table = page.getByTestId('observe-look-table')
   await expect(table).toContainText('No shape has a team yet. Select shapes, then Set the team…')

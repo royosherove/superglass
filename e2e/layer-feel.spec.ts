@@ -43,9 +43,9 @@ interface Row {
   /** Where the foot of the shape is drawn, in px down the page, and the box its body takes up. */
   foot: number
   body: Box
-  /** `window.__arch3d.layerMotion.active()`: a release, or a course back, runs. */
+  /** `window.__app.layerMotion.active()`: a release, or a course back, runs. */
   active: boolean
-  /** `window.__arch3d.layerCarry.pull()`. */
+  /** `window.__app.layerCarry.pull()`. */
   pull: { toward: 1 | -1; share: number; pastEnd: boolean; rung: number } | null
   /** Each `carry-plate`: a layer to be, or the layer whose sheet it lies on, and how strongly it is drawn, 0 to 1. */
   plates: Array<{ toBe: boolean; layer: string; strength: number }>
@@ -72,7 +72,7 @@ interface Row {
 const middleOf = (page: Page, layersUp = 0) =>
   page.evaluate(
     ([label, layersUp]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const doc = useDoc.getState().doc
       const node = Object.values(doc.nodes as Record<string, { id: string; label: string; size: { height: number } }>).find((one) => one.label === label)!
       const { camera, gl, scene } = bridge.root
@@ -88,7 +88,7 @@ const middleOf = (page: Page, layersUp = 0) =>
 /** Starts the film's reader in the page: one row at every frame the stage draws, kept while `window.__feelFilm.on` says so. */
 const startReader = (page: Page) =>
   page.evaluate(async (label) => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { layerElevation } = await import(/* @vite-ignore */ '/src/model/layers.ts' as string)
     const { nodeBaseY } = await import(/* @vite-ignore */ '/src/model/geometry.ts' as string)
     const { getRoutes } = await import(/* @vite-ignore */ '/src/geometry/routing.ts' as string)
@@ -158,7 +158,7 @@ const startReader = (page: Page) =>
           })
           return onPage(end.x, nearest.height, end.z).y - onPage(end.x, end.y + rise, end.z).y
         })
-      const pull = window.__arch3d.layerCarry.pull()
+      const pull = window.__app.layerCarry.pull()
       const says = document.querySelector<HTMLElement>('[data-testid="layer-carry-says"]')
       const box = says?.parentElement?.getBoundingClientRect()
       const shown = box !== undefined && box.width > 0 && box.right > 0 && box.bottom > 0
@@ -167,7 +167,7 @@ const startReader = (page: Page) =>
         pointer,
         foot: onPage(at.x, at.y, at.z).y,
         body: { left: Math.min(...corners.map((c) => c.x)), right: Math.max(...corners.map((c) => c.x)), top: Math.min(...corners.map((c) => c.y)), bottom: Math.max(...corners.map((c) => c.y)) },
-        active: window.__arch3d.layerMotion.active(),
+        active: window.__app.layerMotion.active(),
         // Without the plan ahead: a row keeps what it checks.
         pull: pull && { toward: pull.toward, share: pull.share, pastEnd: pull.pastEnd, rung: pull.rung },
         plates,
@@ -205,14 +205,14 @@ const releaseOf = (page: Page) =>
     return { ms: RELEASE_MS, speedMost: RELEASE_SPEED_MOST }
   }) as Promise<{ ms: number; speedMost: number }>
 
-const layerNames = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.map((layer: { name: string }) => layer.name)) as Promise<string[]>
+const layerNames = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.map((layer: { name: string }) => layer.name)) as Promise<string[]>
 const layerOfShape = (page: Page) =>
   page.evaluate((label) => {
-    const doc = window.__arch3d.useDoc.getState().doc
+    const doc = window.__app.useDoc.getState().doc
     const node = Object.values(doc.nodes as Record<string, { label: string; layerId: string }>).find((one) => one.label === label)!
     return doc.layers.find((layer: { id: string }) => layer.id === node.layerId).name
   }, SHAPE) as Promise<string>
-const atRest = (page: Page) => page.waitForFunction(() => !window.__arch3d.layerMotion.active())
+const atRest = (page: Page) => page.waitForFunction(() => !window.__app.layerMotion.active())
 
 /** Selects the shape with a click, then presses it with Shift held. The button and Shift stay down. */
 async function press(page: Page): Promise<{ x: number; y: number }> {
@@ -466,7 +466,7 @@ test.describe('a shape carried to another layer comes with the hand, held by its
     const onItsWay = onTheLayer.filter((row) => row.active)
     const began = (await drawnInSoftware(page)) ? onItsWay[0] : onTheLayer[0]
     expect(onItsWay.every((row) => row.t - began.t <= 500)).toBe(true)
-    expect(await page.evaluate(() => window.__arch3d.layerMotion.active())).toBe(false)
+    expect(await page.evaluate(() => window.__app.layerMotion.active())).toBe(false)
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => layerOfShape(page)).toBe('Services')
     await atRest(page)
@@ -491,7 +491,7 @@ test.describe('a shape carried to another layer comes with the hand, held by its
 
     // Escape at 100 px: the shape springs back to its place in the document and passes it by an eighth of the way
     // (so that a room sees it settle), and by 12 px at the most.
-    const undoSteps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length as number)
+    const undoSteps = () => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
     const stepsBefore = await undoSteps()
     at = await press(page)
     await page.mouse.move(at.x, at.y - 30, { steps: 3 })

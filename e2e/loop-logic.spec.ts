@@ -17,11 +17,11 @@ import { edgeCount, openApp, viewAtRest } from './helpers.ts'
  */
 async function openTinyKept(page: Page, query: string): Promise<string[]> {
   await openApp(page, `${query}&sample=tiny`)
-  const tiny = await page.evaluate(() => window.__arch3d.useDoc.getState().doc)
+  const tiny = await page.evaluate(() => window.__app.useDoc.getState().doc)
   const errors = await openApp(page, query)
   await page.evaluate((doc) => {
-    window.__arch3d.useDoc.getState().setDocument(doc)
-    window.__arch3d.runCommand('view.fit')
+    window.__app.useDoc.getState().setDocument(doc)
+    window.__app.runCommand('view.fit')
   }, tiny)
   await viewAtRest(page)
   return errors
@@ -57,7 +57,7 @@ interface Sign {
 /** The signs of the loops that are drawn on the stage, each with what its connector says. */
 const signs = (page: Page) =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { doc } = useDoc.getState()
     const found: Sign[] = []
     bridge.root!.scene.traverse((object: unknown) => {
@@ -118,7 +118,7 @@ for (const { where, query } of [
     await expect.poll(() => signs(page)).toMatchObject([WORN])
     expect((await signs(page))[0].size).toBeGreaterThanOrEqual(22)
 
-    await page.evaluate(() => window.__arch3d.runCommand('view.3d'))
+    await page.evaluate(() => window.__app.runCommand('view.3d'))
     await viewAtRest(page)
     await expect.poll(() => signs(page)).toMatchObject([WORN])
 
@@ -132,7 +132,7 @@ for (const { where, query } of [
     // What the browser kept comes back, through the reader of files: the loop says the same and wears the same.
     await page.waitForTimeout(1500)
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
     await expect.poll(() => signs(page)).toMatchObject([WORN])
     expect(errors).toEqual([])
   })

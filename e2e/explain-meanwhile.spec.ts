@@ -30,27 +30,27 @@ const thereNow = (page: Page) => page.getByTestId('explain-there')
 /** The ids of the drawing's first shapes that are no zone, in the drawing's order. */
 const firstShapes = (page: Page, count: number) =>
   page.evaluate((n) => {
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; kind: string }>
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; kind: string }>
     return nodes.filter((node) => node.kind !== 'zone').slice(0, n).map((node) => node.id)
   }, count)
 
 /** An explanation of plain words on these shapes, under this id: a person's before the dialog opens, an operation's under it. */
 const explained = (page: Page, ids: readonly string[], id: string, words: string | null) =>
   page.evaluate(
-    ({ ids, id, words }) => window.__arch3d.useDoc.getState().explain(ids, [], words === null ? null : { id, blocks: [{ block: 'text', runs: [{ text: words }] }] }),
+    ({ ids, id, words }) => window.__app.useDoc.getState().explain(ids, [], words === null ? null : { id, blocks: [{ block: 'text', runs: [{ text: words }] }] }),
     { ids, id, words },
   )
 
 /** The words each of these shapes shows, null for none. */
 const shown = (page: Page, ids: readonly string[]) =>
   page.evaluate((ids) => {
-    const doc = window.__arch3d.useDoc.getState().doc as { nodes: Record<string, { explainedBy?: string }>; explanations?: Record<string, { blocks: Array<{ runs?: Array<{ text: string }> }> }> }
+    const doc = window.__app.useDoc.getState().doc as { nodes: Record<string, { explainedBy?: string }>; explanations?: Record<string, { blocks: Array<{ runs?: Array<{ text: string }> }> }> }
     return ids.map((id) => doc.explanations?.[doc.nodes[id].explainedBy ?? '']?.blocks.flatMap((block) => block.runs ?? []).map((run) => run.text).join('') ?? null)
   }, ids)
 
 /** The shape selected, then the list of commands by its key, the words a person would type, Enter: the dialog comes with the keyboard in its field. */
 async function openTheDialogOn(page: Page, id: string): Promise<void> {
-  await page.evaluate((node) => window.__arch3d.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
+  await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('ControlOrMeta+k')
   await dialog(page).getByRole('combobox').or(dialog(page).locator('input')).first().waitFor()
   await page.keyboard.type('explain')
@@ -95,7 +95,7 @@ test('in the classic UI other words written under the open dialog are shown, not
   await page.keyboard.press('Enter')
   await expect(dialog(page)).toHaveCount(0)
   expect(await shown(page, [agent])).toEqual(['Writes the change. Mine.'])
-  await page.evaluate(() => window.__arch3d.runCommand('edit.undo'))
+  await page.evaluate(() => window.__app.runCommand('edit.undo'))
   expect(await shown(page, [agent])).toEqual([THEIRS])
   expect(errors).toEqual([])
 })

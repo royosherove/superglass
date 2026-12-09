@@ -58,10 +58,10 @@ const sideAway = (page: Page) => expect(page.locator(SIDE)).toBeHidden()
 const sideInSight = (page: Page) => expect(page.locator(SIDE)).toBeVisible()
 const nothingUnder = (page: Page, where = 'under the drawing') => expect(page.locator(DOCK), where).toHaveCount(0)
 /** The views whose panel under the drawing is open, by the page's handle. */
-const openDocks = (page: Page) => page.evaluate(() => Object.entries(window.__arch3d.useUI.getState().dock as Record<string, { open: boolean }>).flatMap(([view, dock]) => (dock.open ? [view] : [])))
+const openDocks = (page: Page) => page.evaluate(() => Object.entries(window.__app.useUI.getState().dock as Record<string, { open: boolean }>).flatMap(([view, dock]) => (dock.open ? [view] : [])))
 const keptDocks = (page: Page) => page.evaluate((key) => window.localStorage.getItem(key), DOCK_KEY)
 /** A run is on the stage, worked out: Observe, Story, Simulate and Bottleneck read one. */
-const runReady = (page: Page) => page.waitForFunction(() => window.__arch3d.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
+const runReady = (page: Page) => page.waitForFunction(() => window.__app.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
 /** The five views that have commands of their own, by the word their commands' ids begin with. */
 const VIEWS_WITH_COMMANDS = ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.']
 
@@ -78,7 +78,7 @@ const viewsHaveSaid = (page: Page) =>
     ([views, frames]) =>
       new Promise<void>((resolve) => {
         const said = (): string | null => {
-          const app = window.__arch3d
+          const app = window.__app
           const ids = (app.allCommands() as Array<{ id: string }>).map((command) => command.id)
           if (!views.every((view) => ids.some((id) => id.startsWith(view))) || app.movie === undefined) return null
           const { dock } = app.useUI.getState()
@@ -124,7 +124,7 @@ async function pageNamed(page: Page, name: string): Promise<void> {
 }
 /** The open view's name, as its word in the row of views has it. */
 async function viewName(page: Page): Promise<string> {
-  const view = await page.evaluate(() => window.__arch3d.useUI.getState().factoryView as string)
+  const view = await page.evaluate(() => window.__app.useUI.getState().factoryView as string)
   return page.locator(VIEWS_ROW).getByRole('tab', { name: new RegExp(`^${view}$`, 'i') }).first().innerText()
 }
 /** Two frames: the window is laid out again after a panel went or came. */
@@ -144,7 +144,7 @@ async function switchByList(page: Page, word: 'simple' | 'classic'): Promise<voi
 /** The page loaded anew, as `openApp` waits for it. */
 async function loaded(page: Page, go: () => Promise<unknown>): Promise<void> {
   await go()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
 }
 
@@ -163,12 +163,12 @@ async function press(page: Page, selector: string): Promise<void> {
 const keyboardInChat = (page: Page) => page.waitForFunction(() => document.activeElement instanceof HTMLElement && document.activeElement.closest('.app__side') !== null)
 
 /** The view that is open, once the page's handle says so. */
-const inView = (page: Page, view: string) => page.waitForFunction((name) => window.__arch3d.useUI.getState().factoryView === name, view)
+const inView = (page: Page, view: string) => page.waitForFunction((name) => window.__app.useUI.getState().factoryView === name, view)
 
 /** What the page's handle holds of the room: the side panel's two parts and its tab, every view's panel under the drawing, and what this browser keeps of those. */
 const room = (page: Page) =>
   page.evaluate(() => {
-    const { panels, sidePanel, dock } = window.__arch3d.useUI.getState()
+    const { panels, sidePanel, dock } = window.__app.useUI.getState()
     return { panels, sidePanel, dock, kept: window.localStorage.getItem('superglass.dock.2') }
   })
 
@@ -289,7 +289,7 @@ const ROUND: Array<[view: string, go: (page: Page) => Promise<unknown>, ownTab: 
 ]
 
 /** A command's title, read from the command. */
-const titleOf = (page: Page, command: string) => page.evaluate((id) => window.__arch3d.allCommands().find((one: { id: string }) => one.id === id).title as string, command)
+const titleOf = (page: Page, command: string) => page.evaluate((id) => window.__app.allCommands().find((one: { id: string }) => one.id === id).title as string, command)
 
 /** A menu of the top bar opened by the pointer, and in it, or in its part `under`, the row of the command. */
 async function menuRow(page: Page, menu: string, command: string, under?: RegExp) {
@@ -396,7 +396,7 @@ test('asked for, the side panel comes as one page, named in a head of its own, a
   // The chat, then "Show layers panel": the layers take the chat's place, one page; the panel's key puts it away.
   await page.keyboard.press('j')
   await pageNamed(page, SHEET_NAMES.agent)
-  await page.evaluate(() => window.__arch3d.runCommand('view.panel.layers'))
+  await page.evaluate(() => window.__app.runCommand('view.panel.layers'))
   await pageNamed(page, SHEET_NAMES.layers)
   await expect(page.locator(`${SIDE} .layers`)).toBeVisible()
   expect(await room(page)).toMatchObject({ panels: { layers: true, inspector: false }, sidePanel: 'design' })
@@ -453,7 +453,7 @@ test('there and back, the side panel exactly: the classic UI’s tab in front, i
   await page.locator('[data-view-panel="observe"]').waitFor({ state: 'attached' })
   // The classic UI's own: the layers switched off, and the view's own tab in front.
   await press(page, '#side-tab-design')
-  await page.evaluate(() => window.__arch3d.runCommand('view.panel.layers'))
+  await page.evaluate(() => window.__app.runCommand('view.panel.layers'))
   await press(page, '#side-tab-view')
   const read = async () => ({ ...(await room(page)), side: await boxOf(page, SIDE), stage: await stageBox(page) })
   const was = await read()
@@ -488,7 +488,7 @@ test('there and back, the side panel exactly: the classic UI’s tab in front, i
 test('the distraction-free build and presenting inside the simple UI: the mode has no panel to close and gives none back, the switch back made inside it gives the classic UI its panel as the mode ends, and after presenting the simple UI is as it was with nothing new said', async ({ page }) => {
   const errors = await opened(page, BUILD)
   // The classic UI's own, to be found again: the layers switched off.
-  await page.evaluate(() => window.__arch3d.runCommand('view.panel.layers'))
+  await page.evaluate(() => window.__app.runCommand('view.panel.layers'))
   const was = await room(page)
   expect(was.panels).toEqual({ layers: false, inspector: true })
   await switchByList(page, 'simple')
@@ -517,15 +517,15 @@ test('the distraction-free build and presenting inside the simple UI: the mode h
   // Presenting: the stage alone; at Esc the simple UI as it was, and the switch says nothing new.
   await switchByList(page, 'simple')
   await sideAway(page)
-  const switchSaid = (): Promise<unknown[]> => page.evaluate(([simple, classic]) => window.__arch3d.useUI.getState().toasts.filter((one: { message: string }) => one.message.startsWith(simple) || one.message === classic).map((one: { id: unknown }) => one.id), [NOW_SIMPLE, NOW_CLASSIC])
+  const switchSaid = (): Promise<unknown[]> => page.evaluate(([simple, classic]) => window.__app.useUI.getState().toasts.filter((one: { message: string }) => one.message.startsWith(simple) || one.message === classic).map((one: { id: unknown }) => one.id), [NOW_SIMPLE, NOW_CLASSIC])
   const saidBefore = await switchSaid()
-  await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
+  await page.evaluate(() => window.__app.runCommand('factory.present'))
   await page.waitForFunction(() => {
     const stage = document.querySelector('[data-testid="stage"]')!.getBoundingClientRect()
     return stage.x === 0 && stage.y === 0 && stage.width === window.innerWidth && stage.height === window.innerHeight
   })
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !window.__arch3d.useUI.getState().presenting)
+  await page.waitForFunction(() => !window.__app.useUI.getState().presenting)
   await inSimpleUI(page)
   await sideAway(page)
   await expect(page.locator(DOOR)).toHaveCount(0)
@@ -537,7 +537,7 @@ test('Basic and a lesson: in Basic the side panel is away in the simple UI and i
   const errors = await opened(page, BUILD)
   await switchByList(page, 'simple')
   await page.keyboard.press('Shift+0')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'basic')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await settled(page)
   await sideAway(page)
   await page.keyboard.press('Alt+Backslash')
@@ -560,7 +560,7 @@ test('Basic and a lesson: in Basic the side panel is away in the simple UI and i
 
 test('a press on a shape lays no bar on the drawing in the simple UI, at 1280 x 720 and at 1440 x 820: its words stand in the tool line, fewer than the classic bar’s tools in the same window', async ({ page }) => {
   const errors = await opened(page, BUILD)
-  const shape = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
+  const shape = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
   /** The shape pressed by the pointer. */
   const press = async () => {
     await viewAtRest(page)
@@ -602,7 +602,7 @@ test('the two deeds that ask for a shape’s properties bring them in the simple
   await page.keyboard.press('Shift+4')
   await inView(page, 'observe')
   await runReady(page)
-  const selected = () => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.length as number)
+  const selected = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length as number)
   const propertiesAlone = async () => {
     await sideInSight(page)
     expect(await room(page)).toMatchObject({ panels: { layers: false, inspector: true }, sidePanel: 'design' })
@@ -633,7 +633,7 @@ test('the two deeds that ask for a shape’s properties bring them in the simple
   await page.keyboard.press('Shift+1')
   await inView(page, 'build')
   await viewAtRest(page)
-  const shape = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
+  const shape = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
   const at = await shapeOnPage(page, shape)
   await page.mouse.move(at.x - 50, at.y + 40, { steps: 4 })
   await page.mouse.move(at.x, at.y, { steps: 6 })
@@ -799,7 +799,7 @@ test('there and back, exactly, round the views: the classic UI’s side panel, e
   // Phases' roadmap does: nobody's), its own tab in front and the layers switched off.
   await page.keyboard.press('y')
   await expect(page.locator(DOCK)).toBeVisible()
-  await page.evaluate(() => window.__arch3d.runCommand('view.panel.layers'))
+  await page.evaluate(() => window.__app.runCommand('view.panel.layers'))
   await page.keyboard.press('Shift+4')
   await inView(page, 'observe')
   await runReady(page)
@@ -814,7 +814,7 @@ test('there and back, exactly, round the views: the classic UI’s side panel, e
     )
   const read = async () => {
     await viewAtRest(page)
-    return { room: await room(page), cells: await cells(), camera: await page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera.getPose())) }
+    return { room: await room(page), cells: await cells(), camera: await page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose())) }
   }
   const was = await read()
   expect([was.room.panels, was.room.sidePanel, await openDocks(page)]).toEqual([{ layers: false, inspector: true }, 'view', ['build', 'observe', 'phases']])
@@ -943,7 +943,7 @@ test('the classic UI is what it was, in a browser that kept nothing (a guard): a
   await page.setViewportSize({ width: 1920, height: 1080 })
   await settled(page)
   await viewAtRest(page)
-  const shape = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
+  const shape = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
   const at = await shapeOnPage(page, shape)
   await page.mouse.move(at.x - 50, at.y + 40, { steps: 4 })
   await page.mouse.move(at.x, at.y, { steps: 6 })
@@ -977,7 +977,7 @@ test('“Put the window back as it opens” in the simple UI lays the simple UI�
   await sideAway(page)
   await nothingUnder(page)
   await expect(atTheRight(page, WINDOW_IS_AS_SIMPLE_OPENS)).toBeVisible()
-  const said = await page.evaluate((switchSays) => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((one) => one.message).filter((one) => !one.startsWith(switchSays)), NOW_SIMPLE)
+  const said = await page.evaluate((switchSays) => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((one) => one.message).filter((one) => !one.startsWith(switchSays)), NOW_SIMPLE)
   expect(said, 'what was said, but for the switch’s own sentence').toEqual([WINDOW_IS_AS_SIMPLE_OPENS])
 
   // The panel's key, in a place that was not open yet in this page and has no page of its own: one page, Properties.

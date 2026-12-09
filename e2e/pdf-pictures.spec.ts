@@ -31,7 +31,7 @@ const chart = (number: number): string =>
 const layIn = (page: Page, side: number, ...addresses: string[]): Promise<void> =>
   page.evaluate(
     ({ pictures, units }) => {
-      const state = window.__arch3d.useDoc.getState() as { doc: { layers: Array<{ id: string }> }; addNode: (input: object) => string }
+      const state = window.__app.useDoc.getState() as { doc: { layers: Array<{ id: string }> }; addNode: (input: object) => string }
       pictures.forEach((imageSrc, at) => state.addNode({ kind: 'image', layerId: state.doc.layers[0].id, x: at * (units + 30), z: 220, size: { width: units, depth: units }, imageSrc, label: `Mark ${at + 1}` }))
     },
     { pictures: addresses, units: side },
@@ -58,7 +58,7 @@ const madeAsPdf = (page: Page): Promise<Made> =>
       if (counting) setTimeout(turn)
     }
     setTimeout(turn)
-    const file = new Uint8Array(await (await window.__arch3d.exportApi.exportDiagram('pdf', {})).blob.arrayBuffer())
+    const file = new Uint8Array(await (await window.__app.exportApi.exportDiagram('pdf', {})).blob.arrayBuffer())
     counting = false
     const text = new TextDecoder('latin1').decode(file)
     const images: Made['images'] = []
@@ -69,7 +69,7 @@ const madeAsPdf = (page: Page): Promise<Made> =>
       const pixels = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
       images.push({ width: Number(found[1]), height: Number(found[2]), first: [...pixels.subarray(0, 3)] })
     }
-    const said = (window.__arch3d.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message)
+    const said = (window.__app.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message)
     return { bytes: file.length, images, away: longest, said }
   })
 

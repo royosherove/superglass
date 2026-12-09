@@ -69,7 +69,7 @@ for (const [ui, shell] of [
   test(`in ${ui} a save that the workspace refuses is said with the workspace’s own sentence, as a message and at a rest of the pointer on the words of where the diagram is kept; once the workspace takes the save those words say that it is saved, and the message has gone by itself, though the store had let go of it before`, async ({ page }) => {
     // The drawing that the workspace holds: an example as the app itself holds it.
     await openApp(page)
-    const holds = (await page.evaluate(() => JSON.parse(JSON.stringify(window.__arch3d.useDoc.getState().doc)) as never)) as Drawing
+    const holds = (await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as never)) as Drawing
     const workspace = await workspaceOf(page, holds)
     const errors = await openApp(page, `doc=checkout&mode=2d&shell=${shell}`)
     await savedToTheWorkspace(page)
@@ -89,7 +89,7 @@ for (const [ui, shell] of [
     await expect(page.getByRole('tooltip').first()).toContainText(KEPT.detail, { timeout: 20_000 })
 
     // A person takes longer to rename a file than the store keeps a message: it stands where they read it, and its words alone reach it.
-    await page.waitForFunction((words) => !(window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), MESSAGE, { timeout: 20_000 })
+    await page.waitForFunction((words) => !(window.__app.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), MESSAGE, { timeout: 20_000 })
     await expect(page.locator(SAID[shell])).toHaveText(MESSAGE)
 
     // The workspace takes the save: the tab sends it again by itself, and nothing is pressed.

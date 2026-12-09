@@ -31,7 +31,7 @@ type Line = 'row' | 'column'
 /** A shape of `neighbour` and one of `concept` in one row or one column on an empty board, nothing selected, both whole in view. */
 async function inOneLine(page: Page, neighbour: string, concept: string, line: Line): Promise<{ first: string; second: string }> {
   const made = await page.evaluate(([firstConcept, secondConcept, inLine]) => {
-    const { useDoc, useUI, runCommand } = window.__arch3d
+    const { useDoc, useUI, runCommand } = window.__app
     const { doc } = useDoc.getState()
     useDoc.getState().removeItems(Object.keys(doc.nodes), Object.keys(doc.edges))
     const layerId = useUI.getState().activeLayerId
@@ -48,7 +48,7 @@ async function inOneLine(page: Page, neighbour: string, concept: string, line: L
 /** The box of a shape on the page, from above. */
 const boxOnPage = (page: Page, id: string): Promise<OnPage> =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const { position, size } = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number }; size: { width: number; depth: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()

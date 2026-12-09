@@ -35,7 +35,7 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
   await page.goto(`/?${query}`)
   // A test that only runs out of time names nothing to put right: when the scene never mounts, the failure says
   // what the page said (a source file that does not load while someone is saving it, most often).
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 }).catch((error: Error) => {
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 }).catch((error: Error) => {
     const seen = [...errors, ...said].slice(0, 4)
     throw new Error(`The app did not come up at /?${query}: ${seen.length > 0 ? seen.join(' | ') : 'the page reported no error'} (${error.message.split('\n')[0]})`)
   })
@@ -63,7 +63,7 @@ export const viewAtRest = (page: Page): Promise<void> =>
     (frames) =>
       new Promise<void>((resolve) => {
         const seen = (): string | null => {
-          const { bridge, useUI } = window.__arch3d
+          const { bridge, useUI } = window.__app
           const pose = bridge.camera?.getPose()
           const stage = bridge.root?.gl.domElement.getBoundingClientRect()
           if (!pose || !stage || useUI.getState().diagramTransition !== null) return null
@@ -112,7 +112,7 @@ export async function stageCentre(page: Page): Promise<{ x: number; y: number }>
 /** Where the middle of a shape of the open diagram is on the page right now, by its id. */
 export const shapeOnPage = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -121,10 +121,10 @@ export const shapeOnPage = (page: Page, id: string) =>
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
   }, id)
 
-export const nodeCount = (page: Page) => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
-export const edgeCount = (page: Page) => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges).length)
-export const layerCount = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.length)
-export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__arch3d.useUI.getState()[k], key) as Promise<T>
+export const nodeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
+export const edgeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
+export const layerCount = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.length)
+export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__app.useUI.getState()[k], key) as Promise<T>
 
 /**
  * A tab of the side panel, by the name on it. It is looked for in the panel's own row of tabs, because every open
@@ -145,14 +145,14 @@ export interface Handles {
 
 /** Where a handle of the selection is on the page right now, by its id; null while it is not drawn. */
 export const handle = (page: Page, id: string) =>
-  page.evaluate((id) => (window as unknown as { __arch3dHandles: Handles }).__arch3dHandles.list().find((one) => one.id === id) ?? null, id)
+  page.evaluate((id) => (window as unknown as { __appHandles: Handles }).__appHandles.list().find((one) => one.id === id) ?? null, id)
 
 /** Ids of the most recently added shapes, oldest first. */
 export const lastNodeIds = (page: Page, n: number) =>
-  page.evaluate((count) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).slice(-count), n)
+  page.evaluate((count) => Object.keys(window.__app.useDoc.getState().doc.nodes).slice(-count), n)
 
 export const nodePosition = (page: Page, id: string) =>
-  page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId].position as { x: number; z: number }, id)
+  page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].position as { x: number; z: number }, id)
 
 /** Drags with the given mouse button from one page point to another, in small steps like a hand would. */
 export async function drag(
@@ -176,7 +176,7 @@ export async function drag(
  */
 export const drawnInSoftware = (page: Page): Promise<boolean> =>
   page.evaluate(() => {
-    const gl = window.__arch3d.bridge.root!.gl.getContext() as WebGL2RenderingContext
+    const gl = window.__app.bridge.root!.gl.getContext() as WebGL2RenderingContext
     const info = gl.getExtension('WEBGL_debug_renderer_info')
     return /swiftshader|llvmpipe|software/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
   })

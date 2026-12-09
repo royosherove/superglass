@@ -37,7 +37,7 @@ const firstRow = (page: Page) => page.locator('.palette [role="option"]').first(
 const looseEndsDrawn = (page: Page): Promise<number> =>
   page.evaluate((order) => {
     let drawn = 0
-    window.__arch3d.bridge.root!.scene.traverseVisible((thing: Object3D) => {
+    window.__app.bridge.root!.scene.traverseVisible((thing: Object3D) => {
       if (thing.type === 'Mesh' && thing.renderOrder === order) drawn += 1
     })
     return drawn
@@ -46,7 +46,7 @@ const looseEndsDrawn = (page: Page): Promise<number> =>
 /** The shape that is selected: what it is, how "Client" is joined to it, and whether its name is open. */
 const landed = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const doc = useDoc.getState().doc
     const [id] = useUI.getState().selection.nodeIds
     const node = doc.nodes[id]
@@ -63,7 +63,7 @@ const landed = (page: Page) =>
     }
   })
 
-const selection = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)
+const selection = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
 
 for (const [name, query] of [
   ['AI factory', 'app=factory&view=build&sample=tiny&mode=2d'],

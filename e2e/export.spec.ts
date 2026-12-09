@@ -32,7 +32,7 @@ test.describe('exports', () => {
       const errors = await openApp(page, 'sample=kitchen&mode=3d')
       const file = await page.evaluate(
         async ([fmt, opts]) => {
-          const result = await window.__arch3d.exportApi.exportDiagram(fmt, opts)
+          const result = await window.__app.exportApi.exportDiagram(fmt, opts)
           const bytes = new Uint8Array(await result.blob.arrayBuffer())
           let head = ''
           for (const b of bytes.slice(0, 16)) head += String.fromCharCode(b)
@@ -44,7 +44,7 @@ test.describe('exports', () => {
       expect(file.head).toMatch(SIGNATURES[format])
       expect(file.filename).toMatch(/\.\w+$/)
       // the app is back to normal afterwards
-      expect(await page.evaluate(() => window.__arch3d.useUI.getState().exporting)).toBe(false)
+      expect(await page.evaluate(() => window.__app.useUI.getState().exporting)).toBe(false)
       expect(errors).toEqual([])
     })
   }

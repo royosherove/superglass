@@ -6,7 +6,7 @@ import { applyUiAction, applyUiActions, currentViewState } from './uiActions'
  * The browser side of the local Superglass server (ARCHITECTURE §4.11): see sync.ts.
  *
  * `useRemote` is the status for the chrome: whether the server is there, which workspace diagram is open, and
- * whether it is saved. Scripts find the same under `window.__arch3d.remote`, and beside it the two ends of the
+ * whether it is saved. Scripts find the same under `window.__app.remote`, and beside it the two ends of the
  * view (§4.16): `applyUiAction`, which applies one action as a tab applies what the server relays (the page a
  * picture is taken in follows a piece of work through it; awaited, it has found that piece of work or there
  * is none), `applyUiActions`, which applies the list of one request as a tab does (what it opened is said
@@ -24,7 +24,7 @@ export function startRemoteSync(): void {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return
   // The debug handle is created at the end of boot(); add to it once that has happened.
   queueMicrotask(() => {
-    const handle = (window as unknown as { __arch3d?: Record<string, unknown> }).__arch3d
+    const handle = (window as unknown as { __app?: Record<string, unknown> }).__app
     if (handle) handle.remote = { useRemote, clientId, openWorkspaceDiagram, applyUiAction, applyUiActions, currentViewState }
   })
   void connectToWorkspace()

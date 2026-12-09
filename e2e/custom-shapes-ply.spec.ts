@@ -82,7 +82,7 @@ interface Stood {
 
 const shapes = (page: Page): Promise<Stood[]> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { height: number } }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { height: number } }> } }).doc
     return Object.values(nodes).map((node) => ({ id: node.id, kind: node.kind, label: node.label, file: node.file, height: node.size.height }))
   })
 
@@ -93,8 +93,8 @@ async function listen(page: Page): Promise<void> {
   await page.evaluate(() => {
     type Said = { toasts: Array<{ message: string }> }
     const heard: string[] = ((window as unknown as { saidSoFar: string[] }).saidSoFar = [])
-    const before = new Set((window.__arch3d.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
-    window.__arch3d.useUI.subscribe((state: Said) => {
+    const before = new Set((window.__app.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
+    window.__app.useUI.subscribe((state: Said) => {
       for (const { message } of state.toasts) if (!before.has(message) && !heard.includes(message)) heard.push(message)
     })
   })
@@ -102,14 +102,14 @@ async function listen(page: Page): Promise<void> {
 
 /** Chooses a file with Insert, From a file, Any file…, as a person does with the keys. */
 async function choose(page: Page, name: string, buffer: Buffer): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles([{ name, mimeType: 'application/octet-stream', buffer }])
 }
 
 /** What a drawing keeps of a file: its name, its bytes, and what it says of the model in it. */
 const keptOf = (page: Page, file: string): Promise<{ name: string; bytes: number; triangles?: number; plain?: boolean; inside: boolean }> =>
   page.evaluate((hash) => {
-    const entry = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; data?: string; solid?: { triangles: number; plain?: boolean } }> } }).doc.files[hash]
+    const entry = (window.__app.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; data?: string; solid?: { triangles: number; plain?: boolean } }> } }).doc.files[hash]
     return { name: entry.name, bytes: entry.bytes, triangles: entry.solid?.triangles, plain: entry.solid?.plain, inside: entry.data !== undefined }
   }, file)
 
@@ -118,7 +118,7 @@ const solidOf = (page: Page, id: string): Promise<{ height: number; bottom: numb
   page.evaluate((nodeId) => {
     type Drawn = { geometry?: { getAttribute(name: string): { count: number } | undefined; boundingBox: { min: { y: number }; max: { y: number } } | null; computeBoundingBox(): void }; scale: { x: number } }
     let solid = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as Drawn
       // The solid is the one mesh of the shape that holds a colour and a normal for each of its many corners.
       const colours = mesh.geometry?.getAttribute('color')
@@ -134,7 +134,7 @@ const solidOf = (page: Page, id: string): Promise<{ height: number; bottom: numb
 async function colourAbove(page: Page, id: string, up: number): Promise<number[]> {
   const at = await page.evaluate(
     ({ nodeId, up }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -161,7 +161,7 @@ async function colourAbove(page: Page, id: string, up: number): Promise<number[]
 test('a coloured binary PLY becomes one shape that stands in 3D, red below and blue above as the file colours its corners', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
 
@@ -176,7 +176,7 @@ test('a coloured binary PLY becomes one shape that stands in 3D, red below and b
   await expect.poll(() => saidSoFar(page)).toEqual(['Reading “tower.ply”…', `“tower.ply” was added as the 3D model “Tower”, and a small form of it ${kept.inside ? 'is kept inside this drawing' : 'was uploaded to the Superglass server'}.`])
 
   // IN 3D IT STANDS: the solid is as tall as the shape says, on its base.
-  await page.evaluate(() => window.__arch3d.runCommand('view.3d'))
+  await page.evaluate(() => window.__app.runCommand('view.3d'))
   await expect.poll(() => solidOf(page, tower.id)).not.toBeNull()
   const solid = (await solidOf(page, tower.id))!
   expect(solid.triangles).toBe(284)
@@ -196,7 +196,7 @@ test('a coloured binary PLY becomes one shape that stands in 3D, red below and b
 
 test('a PLY of points with no face is told that it is a cloud of points, and is kept as a file', async ({ page }) => {
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
   await choose(page, 'scan.ply', cloudPly())

@@ -108,7 +108,7 @@ export function seedIn(entries) {
 
 /** Everything the walk reads of a page. It runs in the page and writes nothing. */
 function lookIn(hooks) {
-  const app = window.__arch3d
+  const app = window.__app
   if (!app?.useUI || !app.useDoc) return null
   const flat = (text) => String(text ?? '').replace(/\s+/g, ' ').trim()
   const boxOf = (el) => {
@@ -217,7 +217,7 @@ export async function look(page) {
  * point answers the boxes of all the shapes on the stage. Runs in the page.
  */
 function targetIn({ point, places, regions, ring }) {
-  const app = window.__arch3d
+  const app = window.__app
   const boxOf = (el) => {
     const r = el.getBoundingClientRect()
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
@@ -377,7 +377,7 @@ export const rests = (page) =>
     page,
     (hook) => {
       const ring = document.querySelector(hook)?.getBoundingClientRect()
-      return `${window.__arch3d.useUI.getState().zoomPercent} ${ring ? [ring.left, ring.top, ring.width, ring.height].map(Math.round).join(',') : ''}`
+      return `${window.__app.useUI.getState().zoomPercent} ${ring ? [ring.left, ring.top, ring.width, ring.height].map(Math.round).join(',') : ''}`
     },
     HOOKS.ring,
     3,
@@ -389,7 +389,7 @@ export const taskInHand = (page, tutorial, task, limit = LIMITS.task) =>
   holds(
     page,
     ([id, wanted]) => {
-      const now = window.__arch3d?.tutorials?.state?.()
+      const now = window.__app?.tutorials?.state?.()
       if (!now || now.tutorial !== id) return false
       return wanted === null ? now.ended === true : now.phase === 'task' && now.task === wanted
     },
@@ -402,7 +402,7 @@ export const someTaskInHand = (page, tutorial, limit = LIMITS.opens) =>
   holds(
     page,
     (id) => {
-      const now = window.__arch3d?.tutorials?.state?.()
+      const now = window.__app?.tutorials?.state?.()
       return !!now && now.tutorial === id && now.phase === 'task'
     },
     tutorial,
@@ -410,7 +410,7 @@ export const someTaskInHand = (page, tutorial, limit = LIMITS.opens) =>
   )
 
 /** Whether a lesson loaded in a page whose app is up: its table is in the page's list. Null where the page does not answer. */
-export const lessonLoaded = (page, tutorial) => page.evaluate((id) => window.__arch3d.tutorials.list().some((one) => one.id === id), tutorial).catch(() => null)
+export const lessonLoaded = (page, tutorial) => page.evaluate((id) => window.__app.tutorials.list().some((one) => one.id === id), tutorial).catch(() => null)
 
 /** Waits until the ring that is shown is the ring of a task. */
 export const ringIsOf = (page, task) => holds(page, ([ring, id]) => document.querySelector(ring)?.getAttribute('data-tutorial-ring') === id, [HOOKS.ring, task], LIMITS.ring)
@@ -434,7 +434,7 @@ export const cardIsPlaced = async (page) =>
         new Promise((resolve) => {
           const read = () => {
             const box = document.querySelector(card)?.getBoundingClientRect()
-            return `${JSON.stringify(window.__arch3d?.bridge?.camera?.getPose?.() ?? null)} ${box ? [box.left, box.top, box.width, box.height].map(Math.round).join(',') : ''}`
+            return `${JSON.stringify(window.__app?.bridge?.camera?.getPose?.() ?? null)} ${box ? [box.left, box.top, box.width, box.height].map(Math.round).join(',') : ''}`
           }
           const began = performance.now()
           let was = read()
@@ -490,9 +490,9 @@ export const cardDrawnAt = (page) =>
 /** Waits until the app and the tutorials' whole handle are on the page. */
 export async function appIsUp(page) {
   try {
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root && !!window.__arch3d.tutorials, null, { timeout: BOOT_TIMEOUT })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root && !!window.__app.tutorials, null, { timeout: BOOT_TIMEOUT })
     await page.evaluate(() => document.fonts.ready)
-    await page.evaluate(() => window.__arch3d.tutorials.ready())
+    await page.evaluate(() => window.__app.tutorials.ready())
     return true
   } catch {
     return false
@@ -572,9 +572,9 @@ export async function roomUnder(page, card) {
 export async function readTables(page) {
   // A tutorial about a view is listed once that view is on the strip: the strip first, then the table.
   await holds(page, () => document.querySelectorAll('.factory-tabs [role="tab"]').length >= 4, null, LIMITS.small)
-  await page.evaluate(() => window.__arch3d.tutorials.ready())
+  await page.evaluate(() => window.__app.tutorials.ready())
   return page.evaluate(() => {
-    const handle = window.__arch3d.tutorials
+    const handle = window.__app.tutorials
     const answered = (name) => (typeof handle[name] === 'function' ? handle[name]() : null)
     return { list: handle.list(), doors: handle.doors(), places: answered('places'), regions: answered('regions') }
   })

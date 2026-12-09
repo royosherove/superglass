@@ -16,8 +16,8 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const SOFTWARE = 'sample=ai-software-factory&view=simulate'
 const REVIEW = 'sample=review-bottleneck&view=simulate'
 
-type Shown = { __arch3d: { useDoc: { getState: () => { doc: { factory?: { today?: unknown } } } }; runCommand: (id: string) => void } }
-const today = (page: Page) => page.evaluate(() => (window as unknown as Shown).__arch3d.useDoc.getState().doc.factory?.today ?? null)
+type Shown = { __app: { useDoc: { getState: () => { doc: { factory?: { today?: unknown } } } }; runCommand: (id: string) => void } }
+const today = (page: Page) => page.evaluate(() => (window as unknown as Shown).__app.useDoc.getState().doc.factory?.today ?? null)
 
 /** Opens the dialog through the list of commands, as a person who knows no key does. */
 async function open(page: Page): Promise<void> {
@@ -190,7 +190,7 @@ test('"An hour of a person costs" prices people\'s time on the page: one sum, it
 
 test('in Basic, which has no run, the command is greyed and opens nothing', async ({ page }) => {
   await openApp(page, 'sample=ai-software-factory&app=basic')
-  await page.evaluate(() => (window as unknown as Shown).__arch3d.runCommand('deliver.case'))
+  await page.evaluate(() => (window as unknown as Shown).__app.runCommand('deliver.case'))
   await expect(page.locator('[data-case="page"]')).toHaveCount(0)
 })
 
@@ -198,9 +198,9 @@ test('the kept way: a kept run chosen as today gives lead time, cost and people\
   await openApp(page, SOFTWARE)
   await expect(page.getByTestId('simulate-card')).toContainText('11 of 13')
   // Today's factory was run and kept; then the drawing was redrawn (here: a shape renamed).
-  await page.evaluate(() => (window as unknown as Shown).__arch3d.runCommand('run.keep'))
+  await page.evaluate(() => (window as unknown as Shown).__app.runCommand('run.keep'))
   await page.evaluate(() => {
-    const { useDoc } = (window as unknown as { __arch3d: { useDoc: { getState: () => { apply: (recipe: (draft: { nodes: Record<string, { label: string }> }) => void) => void } } } }).__arch3d
+    const { useDoc } = (window as unknown as { __app: { useDoc: { getState: () => { apply: (recipe: (draft: { nodes: Record<string, { label: string }> }) => void) => void } } } }).__app
     useDoc.getState().apply((draft) => {
       const first = Object.values(draft.nodes)[0]
       first.label = `${first.label}, redrawn`

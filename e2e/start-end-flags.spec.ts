@@ -30,7 +30,7 @@ interface Flag {
 /** The flags the stage draws, in the order they were placed. */
 const flags = (page: Page) =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { nodes } = useDoc.getState().doc
     const found: unknown[] = []
     bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { standing: { shape: string; seat: number }; shows: object; box: object } }) => {
@@ -51,7 +51,7 @@ const picturesSeenIn = (page: Page, ms: number) =>
         const seen = new Set<number>()
         const until = performance.now() + ms
         const look = (): void => {
-          window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { shows: { frame: number } } }) => {
+          window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { shows: { frame: number } } }) => {
             if (/^start-end:/.test(object.name) && object.visible) seen.add(object.userData.shows.frame)
           })
           if (performance.now() < until) requestAnimationFrame(look)
@@ -65,7 +65,7 @@ const picturesSeenIn = (page: Page, ms: number) =>
 /** How many times the stage was drawn while `ms` pass. */
 const drawingsIn = (page: Page, ms: number) =>
   page.evaluate(async (ms) => {
-    const { gl } = window.__arch3d.bridge.root
+    const { gl } = window.__app.bridge.root
     const from = gl.info.render.frame
     await new Promise((done) => setTimeout(done, ms))
     return gl.info.render.frame - from
@@ -74,7 +74,7 @@ const drawingsIn = (page: Page, ms: number) =>
 /** A new drawing at 100 per cent with an agent and a reviewer, the agent a start point by a person's word. */
 async function newDrawingWithAStart(page: Page, also: Record<string, boolean> = {}): Promise<{ agent: string; reviewer: string }> {
   return page.evaluate((also) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     useDoc.getState().newDocument('Flags')
     const layerId = useDoc.getState().doc.layers[0].id
     const agent = useDoc.getState().addNode({ concept: 'agent', layerId, x: -160, z: 0 })
@@ -96,7 +96,7 @@ test('"AI software factory" wears its flags without being told: a start flag whe
   expect(labelsOf(shown, 'start')).toEqual(['Chat message', 'Product', 'Schedule', 'Webhook'])
   expect(labelsOf(shown, 'end')).toEqual(['Developer', 'Production'])
   // At the drawing's own scale: the example opens zoomed out, and each flag is its table's size made smaller by the view's zoom: a little flag still, 8 px across at the least.
-  const zoom = await page.evaluate(() => window.__arch3d.bridge.root.camera.zoom as number)
+  const zoom = await page.evaluate(() => window.__app.bridge.root.camera.zoom as number)
   expect(zoom).toBeLessThan(1)
   for (const flag of shown) {
     const [width, height] = flag.size === 'large' ? [38, 46] : [26, 32]
@@ -122,7 +122,7 @@ test('a shape a person made a start wears a Large flag on its north-west corner 
   await page.waitForTimeout(600)
   expect(await drawingsIn(page, 2000)).toBe(0)
   // Both a start and an end: one pole, two cloths.
-  await page.evaluate((id) => window.__arch3d.useDoc.getState().updateNode(id, { endPoint: true }), agent)
+  await page.evaluate((id) => window.__app.useDoc.getState().updateNode(id, { endPoint: true }), agent)
   await expect.poll(async () => (await flags(page)).map((one) => `${one.kind} ${one.box.width} x ${one.box.height}`)).toEqual(['both 38 x 70'])
 })
 
@@ -131,7 +131,7 @@ test('in Basic only what a person set wears a flag', async ({ page }) => {
   await page.waitForTimeout(1500)
   expect(await flags(page)).toEqual([])
   const production = await page.evaluate(() => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     const node = Object.values(useDoc.getState().doc.nodes as Record<string, { id: string; label: string }>).find((one) => one.label === 'Production')!
     useDoc.getState().updateNode(node.id, { endPoint: true })
     return node.id
@@ -156,7 +156,7 @@ test('Settings, by keys alone: "Start and end flags" is reached with Tab, "Shown
   await expect.poll(async () => (await flags(page)).length).toBe(0)
   await page.keyboard.press('Escape')
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await page.waitForTimeout(1500)
   expect(await flags(page)).toEqual([])
   await page.keyboard.press('ControlOrMeta+,')

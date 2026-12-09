@@ -27,7 +27,7 @@
 // of the last stop, the card's "40 at once", its verdict and its rows, as the factory is drawn and again with the
 // what-if on the stage, there with every "was" and the line under the verdict, the dock's count, its rows, the
 // trace's own row and the picked row), the same run is worked out again in the page by the engine as it is then
-// (the scenario in hand, the part, the what-if and the luck of the record on the stage; `window.__arch3d.factory`:
+// (the scenario in hand, the part, the what-if and the luck of the record on the stage; `window.__app.factory`:
 // engine, factoryGraph, openScenario) and said by the words module (`factory.words`; a view's own sentence by its
 // pure half, `factory.simulate` and `factory.observe`), and the page is held to that, character for character;
 // the record on the stage is held to it figure for figure. A rate that changes in an example changes both
@@ -128,7 +128,7 @@ const some = (list, most = 6) => (list.length <= most ? list.join(', ') : `${lis
  * what is written nowhere.
  */
 function readPage(what, arg) {
-  const app = window.__arch3d
+  const app = window.__app
   if (!app) return null
   const ui = app.useUI.getState()
   const doc = app.useDoc.getState().doc
@@ -890,7 +890,7 @@ async function restingPose(page, limit = 8000) {
 async function open(page, address) {
   await page.goto(address, { timeout: BOOT_TIMEOUT })
   try {
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
   } catch {
     throw new Error(`the app did not come up at ${address} within ${Math.round(BOOT_TIMEOUT / 1000)} s: its stage never mounted`)
   }
@@ -1045,7 +1045,7 @@ function checkOneSteps(kept = newMemory()) {
             `The seed (${path.basename(SEED_FILE)}) ${asked.takingPart === 0 ? 'has no shape that takes part' : `has ${asked.willNotRun.length} finding(s) that will not run: ${some(asked.willNotRun, 2)}`}. Seeding the example "${SECOND_SEED}" saved as a document instead.`,
           )
           await open(page, `${kept.base}/?sample=${SECOND_SEED}`)
-          const text = await page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+          const text = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
           await page.evaluate((own) => {
             window.localStorage.clear()
             window.sessionStorage.clear()
@@ -1241,7 +1241,7 @@ function checkOneSteps(kept = newMemory()) {
             : bare.length > 0
               ? `${bare.length} of ${parts.length} are not: ${some(bare.map((shape) => `${shape.label} (${whyBare(shape)})`), 5)}`
               : untold.length > 0
-                ? `${parts.length} parts are pictures in the document; what the stage draws for ${untold.length === parts.length ? 'them' : `${untold.length} of them`} could not be read: ${untold[0].artwork === null ? 'the page gives no art registry to ask (window.__arch3d.art.artworkFor)' : 'the scene could not be read'}`
+                ? `${parts.length} parts are pictures in the document; what the stage draws for ${untold.length === parts.length ? 'them' : `${untold.length} of them`} could not be read: ${untold[0].artwork === null ? 'the page gives no art registry to ask (window.__app.art.artworkFor)' : 'the scene could not be read'}`
                 : `${parts.length} parts, each a picture: the document says so, its artwork is found, and the scene holds its relief; ${shapes.length - parts.length} zones`,
           parts.length === 0 || bare.length > 0 ? false : untold.length > 0 ? 'not yet' : true,
         )
@@ -1624,7 +1624,7 @@ function checkOneSteps(kept = newMemory()) {
         expect(
           {
             expectation: "(e) the shape Shift+Y selects is the one to change in the engine's run",
-            expected: now?.toChange ? `${now.toChange}: whoever serves the line work waits in longest (${now.bottleneck}), as Simulate reads the run the engine works out now` : "the shape Simulate says to change for the engine's run (window.__arch3d.factory.simulate.shapeToChange)",
+            expected: now?.toChange ? `${now.toChange}: whoever serves the line work waits in longest (${now.bottleneck}), as Simulate reads the run the engine works out now` : "the shape Simulate says to change for the engine's run (window.__app.factory.simulate.shapeToChange)",
           },
           state?.selected.length ? `selected: ${state.selected.map((one) => one.label).join(', ')}` : 'nothing selected',
           !now || !now.toChange ? 'not yet' : state?.selected.length === 1 && state.selected[0].label === now.toChange && now.toChange !== now.bottleneck,
@@ -1701,7 +1701,7 @@ function checkOneSteps(kept = newMemory()) {
             expected:
               ifNow && typeof ifNow.changed === 'string'
                 ? `under the verdict, ${wantUnder.map((line) => `"${line}"`).join(' and ')}: what Simulate says of the run with the what-if against the run as drawn, both worked out by the engine now`
-                : 'under the verdict, what Simulate says the what-if changed (window.__arch3d.factory.simulate.whatChanged), of the two runs the engine works out now',
+                : 'under the verdict, what Simulate says the what-if changed (window.__app.factory.simulate.whatChanged), of the two runs the engine works out now',
           },
           !card ? 'no stage card on the page' : under === null ? 'the card has no place for a verdict' : under.length === 0 ? `nothing under the verdict${ifNow && ifNow.changed === null ? ', and the engine\'s two runs give no sentence of what changed' : ''}` : `under the verdict: ${under.map((line) => `"${line}"`).join(', ')}`,
           !card || under === null || !ifNow || ifNow.changed === undefined ? 'not yet' : typeof ifNow.changed === 'string' && ifNow.changed !== '' && JSON.stringify(under) === JSON.stringify(wantUnder.map(flat)),
@@ -1921,7 +1921,7 @@ function checkOneSteps(kept = newMemory()) {
             expectation: "(f) the picked row says the engine's figures of that visit",
             expected: visit?.found
               ? `the row's sentence "${visit.says}" and, in its cells, ${visitSays.map((figure) => `"${figure}"`).join(' and ')}: the visit of ${visit.work ?? 'the piece of work in hand'}${visit.at ? ` at ${visit.at}` : ''}, ${Math.round(visit.seconds).toLocaleString('en-US')} s long, in the run the engine works out now`
-              : "the picked row's sentence and its cells, as Observe says that visit of the run the engine works out now (window.__arch3d.factory.observe: traceOf, findRow, sayRow, cells)",
+              : "the picked row's sentence and its cells, as Observe says that visit of the run the engine works out now (window.__app.factory.observe: traceOf, findRow, sayRow, cells)",
           },
           !picked
             ? 'no row is picked'
@@ -2158,7 +2158,7 @@ const figuresSaid = (told) =>
 function holdToEngine(expect, log, step, figures, sentence, part) {
   const what = part === 'lead' ? 'the lead' : 'the load'
   if (!figures || figures.error || !figures.now || !figures.store) {
-    const why = !figures ? 'the engine could not be asked in the page (window.__arch3d.factory: engine.simulate, factoryGraph, openScenario)' : figures.error ? `the engine could not work the run out again: ${figures.error}` : 'the engine gave no run'
+    const why = !figures ? 'the engine could not be asked in the page (window.__app.factory: engine.simulate, factoryGraph, openScenario)' : figures.error ? `the engine could not work the run out again: ${figures.error}` : 'the engine gave no run'
     expect({ expectation: `${step} the run on the stage is what the engine gives now`, expected: `${what}, worked out again by the engine from the drawing as it is: the same figures` }, why, figures?.error ? false : 'not yet')
     expect({ expectation: `${step} the strip's sentence is the engine's, now`, expected: 'the sentence the words module says of that run' }, why, figures?.error ? false : 'not yet')
     return false
@@ -2176,7 +2176,7 @@ function holdToEngine(expect, log, step, figures, sentence, part) {
   expect(
     {
       expectation: `${step} the strip's sentence is the engine's, now`,
-      expected: now.headline === null ? 'the sentence the words module says of that run (window.__arch3d.factory.words.runHeadline)' : `"${now.headline}", as the words module says the run the engine works out now`,
+      expected: now.headline === null ? 'the sentence the words module says of that run (window.__app.factory.words.runHeadline)' : `"${now.headline}", as the words module says the run the engine works out now`,
     },
     sentence === null || sentence === undefined ? 'no run chip on the page' : `"${sentence}"`,
     now.headline === null || sentence === null || sentence === undefined ? 'not yet' : now.headline !== '' && sentence === now.headline,
@@ -2199,7 +2199,7 @@ function holdCardToEngine(expect, step, card, told) {
       expectation: `${step} the verdict is the engine's, now`,
       expected: told?.verdict
         ? `"${told.verdict.say}"${told.verdict.kind === 'allDone' ? `, with "${told.said.ended}" for the ${Math.round(told.ended).toLocaleString('en-US')} s the run lasts` : ''}`
-        : 'the verdict Simulate says of the run the engine works out now (window.__arch3d.factory.simulate.verdict)',
+        : 'the verdict Simulate says of the run the engine works out now (window.__app.factory.simulate.verdict)',
     },
     !card ? 'no stage card on the page' : verdict === null ? 'the card has no place for a verdict' : `"${verdict}"`,
     !card || verdict === null || !told?.verdict ? 'not yet' : verdict === told.verdict.say && (told.verdict.kind !== 'allDone' || holds(verdict, told.said.ended)),

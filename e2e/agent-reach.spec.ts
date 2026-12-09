@@ -5,7 +5,7 @@ import { nodePosition, openApp, shapeOnPage, ui } from './helpers.ts'
 /**
  * An agent's view commands on a person's page: they wait for the person's
  * hand, and they zoom, step sideways, go to a layer and set a layer aside with nothing saved. The page takes a
- * list exactly as the server relays it (`window.__arch3d.remote.applyUiActions`): no server stands behind these
+ * list exactly as the server relays it (`window.__app.remote.applyUiActions`): no server stands behind these
  * cases; what goes through one is held in server/, mcp/ and cli/ (`viewReach.test.ts`).
  */
 
@@ -14,23 +14,23 @@ const REFERENCE = 'sample=agent-platform-2027&mode=2d'
 /** Sends a list to the page as the server relays it; answers what became of each action when the page is done. */
 const agentSends = (page: Page, actions: unknown[]): Promise<void> =>
   page.evaluate((list) => {
-    const told = window.__arch3d.remote.applyUiActions(list)
+    const told = window.__app.remote.applyUiActions(list)
     ;(window as unknown as { told: Promise<boolean[]> }).told = told
   }, actions)
 const agentDone = (page: Page) => page.evaluate(() => (window as unknown as { told: Promise<boolean[]> }).told)
 
-const idOf = (page: Page, label: string) => page.evaluate((text) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((n) => n.label === text)!.id, label)
-const layerId = (page: Page, name: string) => page.evaluate((text) => (window.__arch3d.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.name === text)!.id, name)
-const zoom = (page: Page) => page.evaluate(() => Math.round(window.__arch3d.bridge.camera.getZoomPercent()))
-const target = (page: Page) => page.evaluate(() => (window.__arch3d.bridge.camera.getPose().target as number[]).map((n) => Math.round(n)))
-const report = (page: Page) => page.evaluate(() => window.__arch3d.remote.currentViewState())
+const idOf = (page: Page, label: string) => page.evaluate((text) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((n) => n.label === text)!.id, label)
+const layerId = (page: Page, name: string) => page.evaluate((text) => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.name === text)!.id, name)
+const zoom = (page: Page) => page.evaluate(() => Math.round(window.__app.bridge.camera.getZoomPercent()))
+const target = (page: Page) => page.evaluate(() => (window.__app.bridge.camera.getPose().target as number[]).map((n) => Math.round(n)))
+const report = (page: Page) => page.evaluate(() => window.__app.remote.currentViewState())
 
 /** Waits until the camera has stood still for some frames. */
 const still = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        const pose = () => JSON.stringify(window.__arch3d.bridge.camera.getPose())
+        const pose = () => JSON.stringify(window.__app.bridge.camera.getPose())
         let last = pose()
         let same = 0
         const look = () => {
@@ -130,7 +130,7 @@ test.describe('an agent never fights the person’s hand', () => {
     await page.keyboard.type('me')
     await page.keyboard.press('Enter')
     await agentDone(page)
-    expect(await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].label, lead)).toBe('Half a name')
+    expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].label, lead)).toBe('Half a name')
     expect(((await ui(page, 'selection')) as { nodeIds: string[] }).nodeIds).toEqual([ledger])
   })
 
@@ -198,7 +198,7 @@ test.describe('an agent zooms, steps sideways and goes to an area', () => {
     await agentDone(page)
     await still(page)
     const seen = await report(page)
-    const onLayer = await page.evaluate((id) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; layerId: string }>).filter((n) => n.layerId === id).map((n) => n.id), record)
+    const onLayer = await page.evaluate((id) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; layerId: string }>).filter((n) => n.layerId === id).map((n) => n.id), record)
     expect(seen.inWindow.ids).toEqual(expect.arrayContaining(onLayer))
     expect(seen.zoom).toBeGreaterThan(60)
 
@@ -222,8 +222,8 @@ test.describe('an agent sets a layer aside with nothing saved', () => {
   test('the layer and its shapes leave the stage, the document is what it was, and the person’s “Show everything” brings it back', async ({ page }) => {
     const errors = await openApp(page, REFERENCE)
     const people = await layerId(page, 'People and surfaces')
-    const saved = () => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
-    const steps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+    const saved = () => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+    const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
     const [before, undo] = [await saved(), await steps()]
     const all = (await report(page)).inWindow.of
 
@@ -288,6 +288,6 @@ test.describe('a tutorial’s practice drawing', () => {
   test('is linked to no workspace diagram, so nothing an agent sends through the server is relayed to it', async ({ page }) => {
     await openApp(page, 'tutorial=firstSteps')
     // A view command travels to the pages that follow a workspace diagram's events, and to no other.
-    expect(await page.evaluate(() => window.__arch3d.remote.useRemote.getState().documentId)).toBeNull()
+    expect(await page.evaluate(() => window.__app.remote.useRemote.getState().documentId)).toBeNull()
   })
 })

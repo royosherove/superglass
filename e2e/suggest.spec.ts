@@ -25,7 +25,7 @@ interface Drawing {
 
 const drawing = (page: Page): Promise<Drawing> =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const store = useDoc.getState() as { doc: { nodes: Record<string, any>; edges: Record<string, any> }; past: unknown[]; dirty: boolean }
     const ui = useUI.getState() as { selection: { nodeIds: string[] }; editing: unknown }
     const { nodes, edges } = store.doc
@@ -63,7 +63,7 @@ async function put(page: Page, what: string): Promise<void> {
   await page.keyboard.type(what, { delay: 20 })
   await page.keyboard.press('Enter')
   // With one shape selected the list's own Return has landed the shape, joined; else it waits in the hand for a second Return.
-  await page.waitForFunction((count) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length === count + 1 || window.__arch3d.useUI.getState().tool === 'place', before)
+  await page.waitForFunction((count) => Object.keys(window.__app.useDoc.getState().doc.nodes).length === count + 1 || window.__app.useUI.getState().tool === 'place', before)
   if ((await labels(page)).length === before) await page.keyboard.press('Enter')
   await expect.poll(async () => (await labels(page)).length).toBe(before + 1)
   await expect.poll(async () => (await drawing(page)).typing).toBe(true)
@@ -75,7 +75,7 @@ const pointerAway = (page: Page) => page.mouse.move(700, 130, { steps: 3 })
 /** Where a shape's middle is on the page, by its name. */
 const onPage = (page: Page, label: string) =>
   page.evaluate((name) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = Object.values(useDoc.getState().doc.nodes as Record<string, any>).find((one) => one.label === name)
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -88,7 +88,7 @@ const onPage = (page: Page, label: string) =>
 const moveTo = (page: Page, label: string, x: number, z: number) =>
   page.evaluate(
     ([name, toX, toZ]) => {
-      const store = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, any> }; updateNode: (id: string, patch: unknown) => void }
+      const store = window.__app.useDoc.getState() as { doc: { nodes: Record<string, any> }; updateNode: (id: string, patch: unknown) => void }
       const node = Object.values(store.doc.nodes).find((one) => one.label === name)
       store.updateNode(node.id, { position: { x: toX, z: toZ } })
     },
@@ -222,7 +222,7 @@ test('T4, close: an item that is connected, or within 120 units on the layer, is
 
   // 100 units away in plan on ANOTHER layer: offered.
   await page.evaluate(() => {
-    const store = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, any> }; addLayer: () => string; updateNode: (id: string, patch: unknown) => void }
+    const store = window.__app.useDoc.getState() as { doc: { nodes: Record<string, any> }; addLayer: () => string; updateNode: (id: string, patch: unknown) => void }
     const node = Object.values(store.doc.nodes).find((one) => one.label === 'Long-term memory')
     store.updateNode(node.id, { layerId: store.addLayer() })
   })
@@ -234,7 +234,7 @@ test('T4, close: an item that is connected, or within 120 units on the layer, is
   await pointerAway(page)
   await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
   const made = (await drawing(page)).shapes.at(-1)!
-  await page.evaluate(([id]) => (window.__arch3d.useDoc.getState() as { updateNode: (id: string, patch: unknown) => void }).updateNode(id, { position: { x: 0, z: 900 } }), [made.id])
+  await page.evaluate(([id]) => (window.__app.useDoc.getState() as { updateNode: (id: string, patch: unknown) => void }).updateNode(id, { position: { x: 0, z: 900 } }), [made.id])
   await expect.poll(() => offered(page)).toEqual(EVERY_OFFER.filter((id) => id !== 'memory'))
 })
 
@@ -286,7 +286,7 @@ test('T5, what starts an agent: "Trigger" opens one list of fifteen; the chosen 
 test('a shape of a drawing that was opened is offered nothing by itself: the key opens the menu; Basic has neither', async ({ page }) => {
   await openApp(page, 'app=factory&view=build&sample=ticket-to-pull-request&mode=2d')
   const agent = await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const nodes = Object.values(useDoc.getState().doc.nodes as Record<string, any>)
     const one = nodes.find((node) => node.concept === 'ephemeral-agent')
     ;(useUI.getState() as { select: (selection: { nodeIds: string[] }) => void }).select({ nodeIds: [one.id] })
@@ -300,7 +300,7 @@ test('a shape of a drawing that was opened is offered nothing by itself: the key
   await page.keyboard.press('Escape')
 
   await openApp(page, 'app=basic&sample=tiny&mode=2d')
-  expect(await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string }>).some((command) => command.id.startsWith('suggest.')))).toBe(false)
+  expect(await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string }>).some((command) => command.id.startsWith('suggest.')))).toBe(false)
   await page.keyboard.press('Tab')
   await page.keyboard.press('Alt+r')
   await expect(page.getByRole('menu')).toHaveCount(0)
@@ -329,7 +329,7 @@ test('in a line of shapes in 3D the offers stand on no layer\'s name tag, and af
   // The tag's middle, read from the scene: a press there is the stage's, as with no shape in hand.
   const underTag = () =>
     page.evaluate(() => {
-      const { scene, camera, gl } = window.__arch3d.bridge.root!
+      const { scene, camera, gl } = window.__app.bridge.root!
       const rect = gl.domElement.getBoundingClientRect()
       let tag: any = null
       scene.traverse((object: any) => {
@@ -363,7 +363,7 @@ test('after "Memory" in the flat view the offers are as wide as with the name op
   await expect(rows(page)).toHaveCount(15)
   const list = (await boxOn(page, '[role="menu"]'))!
   const stage = await page.evaluate(() => {
-    const box = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const box = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { top: box.top, bottom: box.bottom }
   })
   expect(list.top).toBeGreaterThanOrEqual(stage.top)
@@ -391,7 +391,7 @@ async function putByPointer(page: Page, x: number, y: number): Promise<void> {
 /** The stage as the page shows it. */
 const stageOnPage = (page: Page): Promise<Edges> =>
   page.evaluate(() => {
-    const box = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const box = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { left: box.left, top: box.top, right: box.right, bottom: box.bottom }
   })
 
@@ -443,7 +443,7 @@ const stood = (page: Page) =>
   page.evaluate(async (onStage) => {
     const { shapeOnScreen } = await import(/* @vite-ignore */ onStage)
     const edges = (box: { left: number; top: number; width: number; height: number }) => ({ left: box.left, top: box.top, right: box.left + box.width, bottom: box.top + box.height })
-    const { bridge, useUI } = window.__arch3d
+    const { bridge, useUI } = window.__app
     return {
       offers: edges(document.querySelector('.offers[data-shown]')!.getBoundingClientRect()),
       shape: edges(shapeOnScreen((useUI.getState() as { selection: { nodeIds: string[] } }).selection.nodeIds[0])),

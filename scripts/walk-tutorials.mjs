@@ -20,7 +20,7 @@
 // and the ones that hold that a tutorial costs nobody their work: tutorials-safe.mjs.
 //
 // THE TABLE IS THE PAGE'S. A tutorial is a table of tasks. This script holds no sentence, no key and no id of
-// any lesson: it asks the running app (`await window.__arch3d.tutorials.ready()`, then `list()` and `doors()`),
+// any lesson: it asks the running app (`await window.__app.tutorials.ready()`, then `list()` and `doors()`),
 // which answers the same table the person is led by. So a lesson that joins the list later is walked with no
 // line here.
 //
@@ -255,7 +255,7 @@ async function readList(walk) {
   try {
     const page = await open(await newContext(), '/?sample=tiny')
     if (page) read = await readTables(page)
-    list.expect('the app answers its table of tutorials', read ? `${plural(read.list.length, 'tutorial')} of ${plural(read.doors.length, 'row')}` : `no app came up at ${where || 'no address'}, or it has no handle for the tutorials`, read !== null && read.list.length > 0, 'window.__arch3d.tutorials, with list() and doors()')
+    list.expect('the app answers its table of tutorials', read ? `${plural(read.list.length, 'tutorial')} of ${plural(read.doors.length, 'row')}` : `no app came up at ${where || 'no address'}, or it has no handle for the tutorials`, read !== null && read.list.length > 0, 'window.__app.tutorials, with list() and doors()')
   } catch (error) {
     list.expect('the app answers its table of tutorials', flat(String(error?.message ?? error).split('\n')[0]), false)
   } finally {

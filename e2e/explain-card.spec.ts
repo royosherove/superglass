@@ -13,7 +13,7 @@ const SAMPLE = 'sample=ai-software-factory&mode=2d'
 /** The id of the shape with this name. */
 const shapeNamed = (page: Page, name: string) =>
   page.evaluate((label) => {
-    const shapes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+    const shapes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
     const node = shapes.find((shape) => shape.label === label)
     if (!node) throw new Error(`No shape named ${label}`)
     return node.id
@@ -25,7 +25,7 @@ const middleOf = async (page: Page, name: string) => shapeOnPage(page, await sha
 /** The name of the diagram that is open on the stage; null at the top. */
 const openDiagram = (page: Page) =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     return doc.openDiagramId ? ((doc.diagrams?.[doc.openDiagramId]?.name as string | undefined) ?? null) : null
   })
 
@@ -34,7 +34,7 @@ const row = (page: Page) => card(page).getByRole('button', { name: /^Open the di
 
 /** A shape whose middle lies under the plate of the card that is up, on no link and no button of it: its id, and where that middle is on the page. */
 async function shapeUnderThePlate(page: Page): Promise<{ id: string; x: number; y: number } | null> {
-  const ids = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; kind: string }>).filter((shape) => shape.kind !== 'zone').map((shape) => shape.id))
+  const ids = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; kind: string }>).filter((shape) => shape.kind !== 'zone').map((shape) => shape.id))
   for (const id of ids) {
     const at = await shapeOnPage(page, id)
     const onThePlate = await page.evaluate(({ x, y }) => {
@@ -61,7 +61,7 @@ async function restOnCiPipeline(page: Page): Promise<void> {
  */
 async function leaveAndSeeItGo(page: Page): Promise<number> {
   const corner = await page.evaluate(() => {
-    const { left, bottom } = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const { left, bottom } = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { x: left + 20, y: bottom - 30 }
   })
   // The page listens before the hand moves: a listener nobody waited for may come after the hand's first move on
@@ -69,7 +69,7 @@ async function leaveAndSeeItGo(page: Page): Promise<number> {
   const heard = await page.evaluateHandle(() => ({
     stayed: new Promise<number>((resolve) => {
       let leftAt: number | null = null
-      const stop = window.__arch3d.useUI.subscribe((ui: { hoveredNodeId: string | null }) => {
+      const stop = window.__app.useUI.subscribe((ui: { hoveredNodeId: string | null }) => {
         if (ui.hoveredNodeId === null) leftAt ??= performance.now()
       })
       const seen = new MutationObserver(() => {
@@ -219,7 +219,7 @@ test.describe('a slow hand on its way to a card that stands far from its shape',
   /** The shape the scene says the pointer is on, or the connector where it is on no shape; the card that is up; the page's clock. */
   const underTheHand = (page: Page): Promise<{ shape: string | null; connector: string | null; card: string | null; at: number }> =>
     page.evaluate(() => {
-      const ui = window.__arch3d.useUI.getState()
+      const ui = window.__app.useUI.getState()
       return {
         shape: ui.hoveredNodeId as string | null,
         connector: ui.hoveredNodeId === null ? (ui.hoveredEdgeId as string | null) : null,
@@ -389,7 +389,7 @@ test.describe('the card of the last shape of a row a person went along', () => {
   const hearsItLeft = async (page: Page, name: string) =>
     page.evaluateHandle((id) => {
       const heard = { leftAt: Infinity }
-      window.__arch3d.useUI.subscribe((ui: { hoveredNodeId: string | null }, was: { hoveredNodeId: string | null }) => {
+      window.__app.useUI.subscribe((ui: { hoveredNodeId: string | null }, was: { hoveredNodeId: string | null }) => {
         if (was.hoveredNodeId === id && ui.hoveredNodeId !== id) heard.leftAt = performance.now()
       })
       return heard
@@ -433,7 +433,7 @@ test.describe('the card of the last shape of a row a person went along', () => {
  */
 test.describe('the card of a shape that shows many words with a link', () => {
   const open = (page: Page) => page.getByRole('dialog', { name: 'What Coding agent is' })
-  const selectedShape = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.join(','))
+  const selectedShape = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.join(','))
 
   /** Writes twelve paragraphs with a link on "Coding agent"; answers the shape's id. */
   async function explainCodingAgent(page: Page): Promise<string> {
@@ -442,7 +442,7 @@ test.describe('the card of a shape that shows many words with a link', () => {
       ({ id, address }) => {
         const paragraph = (n: number) => ({ block: 'text', runs: [{ text: `Paragraph ${n}: it reads the task, writes the change on a branch of its own and asks for a review before anything is merged.` }] })
         const blocks = [{ block: 'text', runs: [{ text: 'Never merges alone: see ' }, { text: 'the runbook', link: address }, { text: '.' }] }, ...Array.from({ length: 12 }, (_, i) => paragraph(i + 1))]
-        window.__arch3d.useDoc.getState().explain([id], [], { id: 'x_e2e', blocks })
+        window.__app.useDoc.getState().explain([id], [], { id: 'x_e2e', blocks })
       },
       { id, address: `${new URL(page.url()).origin}/?sample=tiny` },
     )
@@ -460,7 +460,7 @@ test.describe('the card of a shape that shows many words with a link', () => {
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
     await expect(card(page)).toHaveCSS('pointer-events', 'auto')
     // Never more than 60 per cent of the stage: the words give way, and end in "More".
-    const [cardHigh, stageHigh] = await page.evaluate(() => [document.querySelector('.whatis')!.getBoundingClientRect().height, window.__arch3d.bridge.root!.size.height])
+    const [cardHigh, stageHigh] = await page.evaluate(() => [document.querySelector('.whatis')!.getBoundingClientRect().height, window.__app.bridge.root!.size.height])
     expect(cardHigh).toBeLessThanOrEqual(0.6 * stageHigh + 1)
 
     const onLink = (await link.boundingBox())!
@@ -512,9 +512,9 @@ test.describe('the card of a shape that shows many words with a link', () => {
   /** Presents, and brings the pointer to rest on the shape once presenting has framed the drawing anew: the shape's card comes. */
   async function presentAndRestOn(page: Page, id: string): Promise<void> {
     await page.keyboard.press('Shift+5')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
     // Presenting frames the drawing anew on a stage as wide as the window: the hand waits until the shape has stood still for half a second.
-    await page.waitForFunction(() => window.__arch3d.bridge.root!.size.width === window.innerWidth)
+    await page.waitForFunction(() => window.__app.bridge.root!.size.width === window.innerWidth)
     let at = await shapeOnPage(page, id)
     for (let still = 0; still < 4; ) {
       await page.waitForTimeout(150)
@@ -527,7 +527,7 @@ test.describe('the card of a shape that shows many words with a link', () => {
     await expect(card(page)).toBeVisible()
   }
 
-  const slide = (page: Page) => page.evaluate(() => window.__arch3d.factory.useRun.getState().beat)
+  const slide = (page: Page) => page.evaluate(() => window.__app.factory.useRun.getState().beat)
 
   test('while presenting, a right click on the card is the next slide, as anywhere in the window: one slide, no menu, and presenting goes on', async ({ page }) => {
     const errors = await openApp(page, SAMPLE)
@@ -546,7 +546,7 @@ test.describe('the card of a shape that shows many words with a link', () => {
     // One press is one slide: nothing turns it a second time once the card has gone.
     await page.waitForTimeout(600)
     expect(await slide(page)).toBe(before + 1)
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+    expect(await page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
     expect(errors).toEqual([])
   })
 
@@ -565,7 +565,7 @@ test.describe('the card of a shape that shows many words with a link', () => {
     await expect(open(page)).toHaveCount(0)
     await expect.poll(() => slide(page)).toBe(before + 1)
     expect(context.pages()).toHaveLength(1)
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+    expect(await page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
     expect(errors).toEqual([])
   })
 

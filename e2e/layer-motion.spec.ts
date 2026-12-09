@@ -68,7 +68,7 @@ const SHEETS = [SHEET, 'layer-sheet-leaving']
 /** Selects a shape by its name, as a click on it does. Answers its id. */
 const select = (page: Page, label: string) =>
   page.evaluate((label) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const node = Object.values((useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!
     useUI.getState().select({ nodeIds: [node.id] })
     return node.id
@@ -77,19 +77,19 @@ const select = (page: Page, label: string) =>
 /** The layer a shape stands on, by name. */
 const layerOf = (page: Page, id: string) =>
   page.evaluate((id) => {
-    const doc: Drawing = window.__arch3d.useDoc.getState().doc
+    const doc: Drawing = window.__app.useDoc.getState().doc
     return doc.layers.find((layer) => layer.id === doc.nodes[id].layerId)!.name
   }, id) as Promise<string>
 
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length) as Promise<number>
-const onItsWay = (page: Page) => page.evaluate(() => window.__arch3d.layerMotion.active()) as Promise<boolean>
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length) as Promise<number>
+const onItsWay = (page: Page) => page.evaluate(() => window.__app.layerMotion.active()) as Promise<boolean>
 
 /** The height the scene draws a shape at, and the height the document has it at (the model's own rule, served by the page's dev server). */
 const heights = (page: Page, id: string) =>
   page.evaluate(
     async ([id, geometry]) => {
       const { nodeBaseY } = await import(/* @vite-ignore */ geometry)
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const doc = useDoc.getState().doc
       return { drawn: bridge.root.scene.getObjectByName(`node:${id}`).position.y as number, rests: nodeBaseY(doc, doc.nodes[id]) as number }
     },
@@ -103,7 +103,7 @@ const heights = (page: Page, id: string) =>
 const watch = (page: Page, id: string) =>
   page.evaluate(
     ([id, sheetNames]) => {
-      const { bridge, layerMotion } = window.__arch3d
+      const { bridge, layerMotion } = window.__app
       const seen: Reading[] = []
       const inPicture = (object: Drawn): boolean => object.visible && (object.parent === null || inPicture(object.parent))
       const note = () => {
@@ -159,7 +159,7 @@ const sheetsOf = (page: Page, layerId: string) =>
   page.evaluate(
     ([layerId, names]) => {
       const held: string[] = []
-      window.__arch3d.bridge.root.scene.traverse((object: Drawn) => {
+      window.__app.bridge.root.scene.traverse((object: Drawn) => {
         if (names.includes(object.name) && object.userData.layerId === layerId) held.push(object.name)
       })
       return held
@@ -179,7 +179,7 @@ const fieldBegins = (page: Page) => page.evaluate(async (field) => (await import
  */
 const sendPastTheTop = (page: Page) =>
   page.evaluate(async () => {
-    const { layerMotion, runCommand, useDoc } = window.__arch3d
+    const { layerMotion, runCommand, useDoc } = window.__app
     const layers = () => (useDoc.getState().doc as Drawing).layers
     const before = layers().map((layer) => layer.id)
     runCommand('layer.sendUp')
@@ -191,7 +191,7 @@ const sendPastTheTop = (page: Page) =>
 /** Makes the layer of this name the one in hand and deletes it, by the command the list of commands runs. Answers its id. */
 const deleteLayer = (page: Page, name: string) =>
   page.evaluate((name) => {
-    const { runCommand, useDoc, useUI } = window.__arch3d
+    const { runCommand, useDoc, useUI } = window.__app
     const layer = (useDoc.getState().doc as Drawing).layers.find((one) => one.name === name)!
     useUI.getState().setActiveLayer(layer.id)
     runCommand('layer.delete')
@@ -199,20 +199,20 @@ const deleteLayer = (page: Page, name: string) =>
   }, name) as Promise<string>
 
 /** Whether the document has a layer. */
-const hasLayer = (page: Page, layerId: string) => page.evaluate((layerId) => (window.__arch3d.useDoc.getState().doc as Drawing).layers.some((layer) => layer.id === layerId), layerId) as Promise<boolean>
+const hasLayer = (page: Page, layerId: string) => page.evaluate((layerId) => (window.__app.useDoc.getState().doc as Drawing).layers.some((layer) => layer.id === layerId), layerId) as Promise<boolean>
 
 /** How many marks of a travel the scene holds, in the picture or not. */
 const marksMounted = (page: Page) =>
   page.evaluate(() => {
     let count = 0
-    window.__arch3d.bridge.root.scene.traverse((object: Drawn) => {
+    window.__app.bridge.root.scene.traverse((object: Drawn) => {
       if (object.name.startsWith('travel-')) count += 1
     })
     return count
   }) as Promise<number>
 
 /** The camera's pose, as one text. */
-const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera.getPose())) as Promise<string>
+const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose())) as Promise<string>
 
 /**
  * Whether a shape's body is whole on the stage as the camera shows it now: every corner of its box inside the
@@ -221,7 +221,7 @@ const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.
 const wholeOnStage = (page: Page, id: string, raised = 0) =>
   page.evaluate(
     ([id, raised]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const { camera, scene, size } = bridge.root
       const { size: body } = (useDoc.getState().doc as Drawing).nodes[id]
       const at = scene.getObjectByName(`node:${id}`).position
@@ -268,7 +268,7 @@ test.describe('a shape that is sent to another layer travels there, in the 3D vi
 
     // The command and the answer in ONE task of the page: no frame can come between them.
     const told = await page.evaluate(async () => {
-      const { layerMotion, runCommand } = window.__arch3d
+      const { layerMotion, runCommand } = window.__app
       const before = layerMotion.active()
       runCommand('layer.sendUp')
       await Promise.resolve()
@@ -289,8 +289,8 @@ test.describe('a shape that is sent to another layer travels there, in the 3D vi
     await watch(page, id)
 
     await page.evaluate(() => {
-      window.__arch3d.runCommand('layer.sendDown')
-      window.__arch3d.runCommand('layer.sendDown')
+      window.__app.runCommand('layer.sendDown')
+      window.__app.runCommand('layer.sendDown')
     })
     expect(await layerOf(page, id)).toBe('Data')
     expect(await undoSteps(page)).toBe(steps + 2)
@@ -313,7 +313,7 @@ test.describe('a shape that is sent to another layer travels there, in the 3D vi
     await watch(page, id)
 
     const told = await page.evaluate(async () => {
-      const { layerMotion, runCommand } = window.__arch3d
+      const { layerMotion, runCommand } = window.__app
       runCommand('layer.sendUp')
       await Promise.resolve()
       return layerMotion.active()
@@ -385,7 +385,7 @@ test.describe('a shape that is sent to another layer in the flat view, where it 
 
 test.describe('the view after a shape is sent to another layer, in the AI factory interface', () => {
   /** Brings the view so near to the selected shape that the layer above is out of the window. */
-  const zoomIn = (page: Page) => page.evaluate(() => window.__arch3d.bridge.camera.fit('selection', { animate: false, padding: 0.6 }))
+  const zoomIn = (page: Page) => page.evaluate(() => window.__app.bridge.camera.fit('selection', { animate: false, padding: 0.6 }))
 
   test('stays as it is where the landing place is in view', async ({ page }) => {
     await openApp(page, EXAMPLE)
@@ -421,7 +421,7 @@ test.describe('the view after a shape is sent to another layer, in the AI factor
     expect(await wholeOnStage(page, id, 240)).toBe(false)
     // Where the stage draws the shape's foot, in px from its top, noted after every drawing of the stage itself.
     await page.evaluate((id) => {
-      const { camera, scene, size } = window.__arch3d.bridge.root
+      const { camera, scene, size } = window.__app.bridge.root
       const seen: number[] = []
       const drawn = scene.onAfterRender
       scene.onAfterRender = (...told: unknown[]) => {
@@ -522,7 +522,7 @@ test.describe('the last shape of a layer that is sent to the layer above, in the
   /** Leaves "API gateway" alone on its layer and selects it. Answers its id and its layer's. */
   const aloneOnItsLayer = (page: Page) =>
     page.evaluate(() => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       const doc: Drawing = useDoc.getState().doc
       const shape = Object.values(doc.nodes).find((one) => one.label === 'API gateway')!
       const others = Object.values(doc.nodes).filter((one) => one.layerId === shape.layerId && one.id !== shape.id)
@@ -531,7 +531,7 @@ test.describe('the last shape of a layer that is sent to the layer above, in the
       return { id: shape.id, layerId: shape.layerId }
     }) as Promise<{ id: string; layerId: string }>
 
-  const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc)) as Promise<string>
+  const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc)) as Promise<string>
 
   test('Shift+] shows it on its way to the sheet above; at rest its layer has no row and the stack has closed; Ctrl+Z twice gives the document back', async ({ page }) => {
     const errors = await openApp(page, EXAMPLE)

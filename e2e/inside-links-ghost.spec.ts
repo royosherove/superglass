@@ -30,12 +30,12 @@ const TAKEN_AT = 4
 
 /** The id of a shape of the open diagram, by the first line of its name. */
 const idOf = (page: Page, name: string): Promise<string> =>
-  page.evaluate((label) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === label)!.id, name)
+  page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === label)!.id, name)
 
 /** The shape of the inside that a way says in the document, or null while nobody has said one; and the diagram that is open. */
 const saidBy = (page: Page, key: string): Promise<{ said: string | null; open: string | null }> =>
   page.evaluate((way) => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     const cut = way.lastIndexOf('.')
     const end = way.slice(cut + 1) as 'source' | 'target'
     const above = (doc.trail ?? []).at(-1)?.edges[way.slice(0, cut)] as Record<'source' | 'target', { inside?: string }> | undefined
@@ -45,7 +45,7 @@ const saidBy = (page: Page, key: string): Promise<{ said: string | null; open: s
 /** Every connector of every diagram as text, and how many steps Undo has. */
 const written = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const { doc, past } = window.__arch3d.useDoc.getState()
+    const { doc, past } = window.__app.useDoc.getState()
     const above = (doc.trail ?? []).map((frame: { edges: unknown }) => frame.edges)
     return JSON.stringify([past.length, doc.edges, above])
   })
@@ -55,7 +55,7 @@ const endDots = (page: Page, name: string): Promise<number> =>
   page.evaluate((named) => {
     let count = 0
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root!.scene.traverse((o: any) => {
+    window.__app.bridge.root!.scene.traverse((o: any) => {
       if (o.name === named && o.visible) count++
     })
     return count
@@ -70,7 +70,7 @@ const shapeDots = (page: Page): Promise<number> =>
   page.evaluate((order) => {
     let count = 0
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root!.scene.traverseVisible((thing: any) => {
+    window.__app.bridge.root!.scene.traverseVisible((thing: any) => {
       if (thing.renderOrder === order && thing.type === 'Mesh') count++
     })
     return count
@@ -79,7 +79,7 @@ const shapeDots = (page: Page): Promise<number> =>
 /** A place of the page where no shape of the open diagram stands: beyond the corner of the box round them all. */
 const emptyPlace = (page: Page): Promise<Point> =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const nodes = Object.values(useDoc.getState().doc.nodes) as Array<{ position: { x: number; z: number }; size: { width: number; depth: number } }>
     const west = Math.min(...nodes.map((node) => node.position.x - node.size.width / 2))
     const south = Math.max(...nodes.map((node) => node.position.z + node.size.depth / 2))
@@ -99,7 +99,7 @@ async function rimAtRest(page: Page): Promise<void> {
         const places = (): string => {
           const found: string[] = []
           // oxlint-disable-next-line typescript/no-explicit-any
-          window.__arch3d.bridge.root!.scene.traverse((o: any) => {
+          window.__app.bridge.root!.scene.traverse((o: any) => {
             if (o.name.startsWith('inside-rim-plate:') && o.visible) found.push(`${o.name} ${JSON.stringify(o.userData.box)}`)
           })
           return found.join('|')
@@ -122,11 +122,11 @@ async function rimAtRest(page: Page): Promise<void> {
 async function insideCi(page: Page, query: string, mode: '2d' | '3d' = '2d'): Promise<void> {
   expect(await openApp(page, `sample=ai-software-factory&mode=${mode}&${query}`)).toEqual([])
   const outside = await idOf(page, 'CI pipeline')
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), outside)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), outside)
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
   await viewAtRest(page)
-  await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
   await rimAtRest(page)
 }
 
@@ -137,19 +137,19 @@ async function insideCi(page: Page, query: string, mode: '2d' | '3d' = '2d'): Pr
 async function closeNeighbours(page: Page, query: string, mode: '2d' | '3d'): Promise<void> {
   expect(await openApp(page, `mode=${mode}&${query}`)).toEqual([])
   await page.evaluate(() => {
-    const now = () => window.__arch3d.useDoc.getState()
+    const now = () => window.__app.useDoc.getState()
     now().newDocument()
     const layerId = now().doc.layers[0].id
     const [a, s, b] = ['A', 'S', 'B'].map((label, i) => now().addNode({ layerId, x: (i - 1) * 300, z: 0, label }))
     now().addEdge({ source: a, target: s })
     now().addEdge({ source: s, target: b })
-    window.__arch3d.useUI.getState().select({ nodeIds: [s], edgeIds: [] })
+    window.__app.useUI.getState().select({ nodeIds: [s], edgeIds: [] })
   })
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
   await viewAtRest(page)
   await page.evaluate(() => {
-    const now = () => window.__arch3d.useDoc.getState()
+    const now = () => window.__app.useDoc.getState()
     const layerId = now().doc.layers[0].id
     const x = now().addNode({ layerId, x: 0, z: 0, label: 'X' })
     const apart = now().doc.nodes[x].size.width * 1.25
@@ -157,8 +157,8 @@ async function closeNeighbours(page: Page, query: string, mode: '2d' | '3d'): Pr
     const z = now().addNode({ layerId, x: 2 * apart, z: 0, label: 'Z' })
     now().addEdge({ source: x, target: y })
     now().addEdge({ source: y, target: z })
-    window.__arch3d.useUI.getState().clearSelection()
-    window.__arch3d.runCommand('view.fit')
+    window.__app.useUI.getState().clearSelection()
+    window.__app.runCommand('view.fit')
   })
   await viewAtRest(page)
   await rimAtRest(page)
@@ -175,7 +175,7 @@ type Box = { x: number; y: number; width: number; height: number }
 const westOf = (page: Page, id: string, west: string, along: number): Promise<{ boxes: Box[]; room: number; head: Point[] }> =>
   page.evaluate(
     ([nodeId, westId, share]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       type Shape = { position: { x: number; z: number }; size: { width: number; depth: number; height: number } }
       const nodes = useDoc.getState().doc.nodes as Record<string, Shape>
       const camera = bridge.root!.camera
@@ -220,7 +220,7 @@ async function carry(page: Page, from: Point, to: Point): Promise<void> {
 /** The pairs of shapes of the open diagram that a connector joins from due west to east, by name: its tail stands on the middle of the first one's east side, its head on the middle of the second one's west side. */
 const joinedFromTheWest = (page: Page): Promise<Array<[string, string]>> =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     type Shape = { label: string; position: { x: number; z: number }; size: { width: number; depth: number } }
     const nodes = doc.nodes as Record<string, Shape>
     const edges = Object.values(doc.edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>
@@ -236,7 +236,7 @@ const joinedFromTheWest = (page: Page): Promise<Array<[string, string]>> =>
 const onTop = (page: Page, id: string, east: number, south: number): Promise<Point> =>
   page.evaluate(
     ([nodeId, along, down]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId as string] as { position: { x: number; z: number }; size: { width: number; depth: number; height: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -270,7 +270,7 @@ const FAINT = { '2d': 0.22, '3d': 0.4 } as const
 /** The place on the shape inside that a way keeps in the document: its side and where along it; null while it keeps none. */
 const placeBy = (page: Page, key: string): Promise<{ side: string; offset: number } | null> =>
   page.evaluate((way) => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     const cut = way.lastIndexOf('.')
     const end = way.slice(cut + 1) as 'source' | 'target'
     const above = (doc.trail ?? []).at(-1)?.edges[way.slice(0, cut)] as Record<'source' | 'target', { insideAt?: { side: string; offset: number } }> | undefined
@@ -598,7 +598,7 @@ test('AI factory, 3d: an arrow keeps its side while a hand turns the view, and c
   /** Where round the drawing the camera stands, as an angle. */
   const stands = () =>
     page.evaluate(() => {
-      const { position, target } = window.__arch3d.bridge.camera!.getPose()
+      const { position, target } = window.__app.bridge.camera!.getPose()
       return Math.atan2(position[0] - target[0], position[2] - target[2])
     })
   expect(await side()).toBe('s')
@@ -633,7 +633,7 @@ test('AI factory, 3d: an arrow a person put on a side that faces away from the c
   await page.mouse.up()
   await expect.poll(async () => (await placeBy(page, comesIn.key))?.side).toBe('w')
   // In 3D that side faces away from the camera: the arrow stands where it was put.
-  await page.evaluate(() => window.__arch3d.runCommand('view.3d'))
+  await page.evaluate(() => window.__app.runCommand('view.3d'))
   await viewAtRest(page)
   await rimAtRest(page)
   const arrow = (await ways(page)).find((way) => way.key === comesIn.key)!.arrow!

@@ -558,4 +558,4 @@ export function resetLucks(): void {
 }
 
 // For a checker and the walk.
-if (typeof window !== 'undefined') (window as unknown as { __arch3dLucks?: unknown }).__arch3dLucks = { useLucks, counts }
+if (typeof window !== 'undefined') (window as unknown as { __appLucks?: unknown }).__appLucks = { useLucks, counts }

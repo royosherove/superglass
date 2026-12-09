@@ -228,7 +228,7 @@ test('by the keyboard alone: "choose folder" goes to the field, the folder trave
 
   // The next day: the field holds the diagram's folder.
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await sideTab(page, 'Agent').click()
   await expect(field(page)).toHaveValue('~/code/shop')
   expect(errors).toEqual([])

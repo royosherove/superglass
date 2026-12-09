@@ -47,7 +47,7 @@ interface Stood {
 /** The shape that stands by a stored file, once there is one. */
 const model = (page: Page): Promise<Stood | undefined> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { id: string; label: string; file?: string; style: { fill: string }; size: { width: number; depth: number; height: number } }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { id: string; label: string; file?: string; style: { fill: string }; size: { width: number; depth: number; height: number } }> } }).doc
     const found = Object.values(nodes).find((node) => node.file !== undefined)
     return found && { id: found.id, label: found.label, fill: found.style.fill, ...found.size }
   })
@@ -56,7 +56,7 @@ const model = (page: Page): Promise<Stood | undefined> =>
 const pictureLies = (page: Page, id: string): Promise<boolean> =>
   page.evaluate((nodeId) => {
     let lies = false
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as { material?: { map?: unknown }; geometry?: { type: string } }
       if (mesh.material?.map && mesh.geometry?.type === 'PlaneGeometry') lies = true
     })
@@ -66,13 +66,13 @@ const pictureLies = (page: Page, id: string): Promise<boolean> =>
 test('a 3D model is in the exported SVG as the picture of its front, and in the exported GLB as its real solid', async ({ page }, testInfo) => {
   const errors = await openApp(page, 'mode=2d')
   await page.evaluate((lego) => {
-    const store = window.__arch3d.useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string }
+    const store = window.__app.useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string }
     store.newDocument('Parts and a model')
-    const fresh = window.__arch3d.useDoc.getState() as unknown as typeof store
+    const fresh = window.__app.useDoc.getState() as unknown as typeof store
     fresh.addNode({ id: 'lego', layerId: fresh.doc.layers[0].id, parts: { arch3d: 'shape/1', name: lego.name, parts: lego.parts }, x: -260, z: 0 })
   }, LEGO_PERSON)
 
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles([{ name: 'house.stl', mimeType: 'model/stl', buffer: houseStl() }])
   await expect.poll(() => model(page), { timeout: 30_000 }).toBeDefined()
   const house = (await model(page))!
@@ -80,7 +80,7 @@ test('a 3D model is in the exported SVG as the picture of its front, and in the 
   await expect.poll(() => pictureLies(page, house.id), { timeout: 30_000 }).toBe(true)
 
   // THE SVG: one picture on the base of the model shape, in the shape's fill, and no block under it.
-  const svg = await page.evaluate(async () => (await window.__arch3d.exportApi.exportDiagram('svg', {})).blob.text())
+  const svg = await page.evaluate(async () => (await window.__app.exportApi.exportDiagram('svg', {})).blob.text())
   await testInfo.attach('parts-and-a-model.svg', { body: svg, contentType: 'image/svg+xml' })
   const group = svg.slice(svg.indexOf('data-name="House"'))
   const shape = group.slice(0, group.indexOf('</g>'))
@@ -118,7 +118,7 @@ test('a 3D model is in the exported SVG as the picture of its front, and in the 
 
   // THE GLB: one mesh of the model's own fourteen triangles in the fill, standing as large as its base; the figure beside it as large as its own.
   const gltf = await page.evaluate(async () => {
-    const bytes = new Uint8Array(await (await window.__arch3d.exportApi.exportDiagram('glb', {})).blob.arrayBuffer())
+    const bytes = new Uint8Array(await (await window.__app.exportApi.exportDiagram('glb', {})).blob.arrayBuffer())
     return { json: JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + new DataView(bytes.buffer).getUint32(12, true)))), bytes: bytes.length }
   })
   interface Gltf {

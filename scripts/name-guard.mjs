@@ -427,7 +427,6 @@ function standsAsAKeyOfTheBrowser(before, after) {
  * its form there (`tech`), and its test takes the technical words: it is spelled with today's or an earlier one.
  */
 const KEPT_SHAPES = [
-  { form: 'the debug handle', is: ({ word, before }) => word === KEPT_WORD && /(?:^|\W)__$/.test(before) },
   // A variable of the environment: a technical word in capitals, an underscore, and a capital or a digit. Also
   // inside a pattern, where a class or a closing bracket follows the underscore. The word in small letters
   // before an underscore stays what it is.
@@ -646,6 +645,16 @@ const ALLOWED = [
     spellings: [spelled('"entry": { "mcpServers": { "arch3d"', { before: /"entry": \{ "mcpServers": \{ "$/ })],
   },
   { row: 'an earlier spelling in the changelog', why: 'The changelog says which spellings of an earlier word are still read, so it writes them. The name and the command are held there as in every page.', left: /^docs\/changelog\.md$/ },
+  {
+    row: "the debug handle's earlier name",
+    why: 'The app hangs its debug handle under this name too, and the export looks for it there: a script and a page from before the handle had its own name go on working.',
+    spellings: [
+      spelled('<the window>.__arch3d = debug', { before: /\)\.__$/, after: /^ = debug(?![\w$])/ }),
+      spelled('?? <the window>.__arch3d', { before: /\?\? \w+\.__$/, after: /^(?![\w$])/ }),
+      spelled("'__arch3d' in a test", { before: /['"]__$/, after: /^['"]/, tests: true }),
+      spelled('`window.__arch3d` still works', { before: /`window\.__$/, after: /^` still works/ }),
+    ],
+  },
   {
     row: 'an inner name',
     why: 'A name inside the code that no person and no other program reads.',

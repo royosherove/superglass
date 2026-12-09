@@ -69,7 +69,7 @@ export async function goInside(page: Page, name: string): Promise<void> {
   const [shape] = picked(await readRoom(page), { name })
   await page.mouse.click(shape.middle.x, shape.middle.y)
   await page.keyboard.press('Control+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId, null, { timeout: 8000 })
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId, null, { timeout: 8000 })
   await settled(page)
 }
 
@@ -119,7 +119,7 @@ async function withAMessage(page: Page): Promise<Room> {
 
 /** A message, as the app says one: by the store's own `toast` (no key says a message for certain), read once it has come. */
 export async function showMessage(page: Page): Promise<Room> {
-  await page.evaluate(() => window.__arch3d.useUI.getState().toast('The table of tries looks where a message stands.'))
+  await page.evaluate(() => window.__app.useUI.getState().toast('The table of tries looks where a message stands.'))
   return withAMessage(page)
 }
 
@@ -135,7 +135,7 @@ export async function arriveByLink(page: Page, words: string): Promise<{ came: R
   await page.mouse.move(plate.box.x + 20 + (plate.box.width - 27) / 2, plate.box.y + plate.box.height / 2, { steps: 4 })
   await page.mouse.down()
   await page.mouse.up()
-  await page.waitForFunction(() => !window.__arch3d.useDoc.getState().doc.openDiagramId, null, { timeout: 8000 })
+  await page.waitForFunction(() => !window.__app.useDoc.getState().doc.openDiagramId, null, { timeout: 8000 })
   const came = await withAMessage(page)
   await viewAtRest(page)
   const rested = await readRoom(page)
@@ -168,7 +168,7 @@ const FRAMES_TRIED = 5
 /** What is selected, shapes and connectors, as one word. */
 const selectedNow = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const { nodeIds, edgeIds } = window.__arch3d.useUI.getState().selection
+    const { nodeIds, edgeIds } = window.__app.useUI.getState().selection
     return [...nodeIds, ...edgeIds].sort().join(' ')
   })
 

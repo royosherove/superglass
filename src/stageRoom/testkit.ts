@@ -387,7 +387,7 @@ const LOW_TOOLS: Readonly<Record<string, readonly number[]>> = {
 /**
  * The view "Phases" on a stage of 414 px: the dock open at 1024 x 720 and at 1280 x 720, the phase "Scale". READ
  * on the tree's page, the marker on, each shape pressed by a real pointer: the room the page handed the function
- * (`window.__arch3d.stageRoom.input`, to 0.1 px). LEFT OUT, and no
+ * (`window.__app.stageRoom.input`, to 0.1 px). LEFT OUT, and no
  * answer of the twelve moves by it: the name in hand and the layer's sign, which was out of sight.
  */
 const LOW_LOOKS: Readonly<Record<LowWindow, LowLook>> = {

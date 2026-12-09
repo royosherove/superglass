@@ -23,7 +23,7 @@ const WALL = 16
 const drawnTop = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
     let top = 0
-    for (const mesh of window.__arch3d.bridge.root.scene.getObjectByName(`node:${nodeId}`).children) {
+    for (const mesh of window.__app.bridge.root.scene.getObjectByName(`node:${nodeId}`).children) {
       if (!mesh.isMesh || !mesh.visible || mesh.name) continue
       const at = mesh.geometry.attributes.position
       for (let k = 0; k < at.count; k++) top = Math.max(top, at.getY(k))
@@ -35,7 +35,7 @@ const drawnTop = (page: Page, id: string) =>
 const onPage = (page: Page, id: string, local: readonly [number, number, number]) =>
   page.evaluate(
     ({ nodeId, local }) => {
-      const root = window.__arch3d.bridge.root
+      const root = window.__app.bridge.root
       root.scene.updateMatrixWorld(true)
       root.camera.updateMatrixWorld()
       const spot = root.scene.getObjectByName(`node:${nodeId}`).localToWorld(root.camera.position.clone().set(local[0], local[1], local[2])).project(root.camera)
@@ -47,17 +47,17 @@ const onPage = (page: Page, id: string, local: readonly [number, number, number]
 
 const selected = (page: Page) =>
   page.evaluate(() => {
-    const { nodeIds, edgeIds } = window.__arch3d.useUI.getState().selection
+    const { nodeIds, edgeIds } = window.__app.useUI.getState().selection
     return { shapes: nodeIds as string[], connectors: edgeIds as string[] }
   })
 
-const sizeOf = (page: Page, id: string) => page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId].size as { width: number; depth: number; height: number }, id)
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length as number)
+const sizeOf = (page: Page, id: string) => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].size as { width: number; depth: number; height: number }, id)
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
 
 /** Brings the runtime near, as a person does with "Zoom to selection". */
 async function comeNear(page: Page): Promise<void> {
-  await page.evaluate((id) => window.__arch3d.bridge.camera.fit([id], { animate: false, padding: 0.25 }), RUNTIME)
-  await page.evaluate(() => window.__arch3d.bridge.root.invalidate())
+  await page.evaluate((id) => window.__app.bridge.camera.fit([id], { animate: false, padding: 0.25 }), RUNTIME)
+  await page.evaluate(() => window.__app.bridge.root.invalidate())
 }
 
 /** Places on the middle line of the wall's top, two on each side of the zone, clear of the sides' middles. */
@@ -79,10 +79,10 @@ async function onTheWallsTop(page: Page): Promise<Array<readonly [number, number
 const floorSeenThrough = (page: Page, place: readonly [number, number, number]) =>
   page.evaluate(
     ({ nodeId, place, wall }) => {
-      const root = window.__arch3d.bridge.root
+      const root = window.__app.bridge.root
       root.scene.updateMatrixWorld(true)
       const eye = root.scene.getObjectByName(`node:${nodeId}`).worldToLocal(root.camera.position.clone())
-      const { width, depth } = window.__arch3d.useDoc.getState().doc.nodes[nodeId].size
+      const { width, depth } = window.__app.useDoc.getState().doc.nodes[nodeId].size
       const on = place[1] / (eye.y - place[1])
       const lands = [place[0] + (place[0] - eye.x) * on, place[2] + (place[2] - eye.z) * on]
       return Math.abs(lands[0]) < width / 2 - wall && Math.abs(lands[1]) < depth / 2 - wall
@@ -120,7 +120,7 @@ test('a zone’s walls are 16 high; Settings changes them by keys alone, the sta
   await page.keyboard.press('Escape')
   await expect(part).toBeHidden()
 
-  expect(await page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc).includes('zoneWalls'))).toBe(false)
+  expect(await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc).includes('zoneWalls'))).toBe(false)
   await openApp(page, REFERENCE)
   expect(await drawnTop(page, RUNTIME)).toBe(24)
 })
@@ -174,7 +174,7 @@ test('a box begun just inside the near wall is a box: the zone stands where it s
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(to.x, to.y, { steps: 4 })
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().gesture)).toBe('marquee')
+  expect(await page.evaluate(() => window.__app.useUI.getState().gesture)).toBe('marquee')
   await page.mouse.up()
   await page.keyboard.up('Control')
 

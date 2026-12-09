@@ -98,7 +98,7 @@ async function tablesOf(browser, base) {
   for (let loads = 0; loads < 2; loads++) {
     await page.goto(`${base}/`, { timeout: BOOT_TIMEOUT })
     if (!(await appIsUp(page))) continue
-    tables = { ...(await readTables(page)), clips: await page.evaluate(() => window.__arch3d.tutorials.clips()) }
+    tables = { ...(await readTables(page)), clips: await page.evaluate(() => window.__app.tutorials.clips()) }
     if (tables.list.length === tables.doors.filter((door) => door.listed).length) break
   }
   const lost = tables ? await typefacesLost(page) : []

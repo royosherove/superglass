@@ -14,13 +14,13 @@ test.use({ viewport: { width: 1280, height: 720 } })
 /** Flat, nine million units from every shape. */
 const FAR = { position: [9e6, 9e6 + 500, 9e6], target: [9e6, 9e6, 9e6], projection: 'orthographic', zoom: 1 }
 
-const viewMode = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().viewMode as string)
+const viewMode = (page: Page) => page.evaluate(() => window.__app.useUI.getState().viewMode as string)
 /** Whether the middle of each shape of the drawing on the stage falls inside the window. */
 const shapesInSight = (page: Page) =>
   page.evaluate(() => {
-    const camera = window.__arch3d.bridge.root!.camera
+    const camera = window.__app.bridge.root!.camera
     camera.updateMatrixWorld()
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ position: { x: number; z: number } }>
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ position: { x: number; z: number } }>
     return nodes.map((node) => {
       const at = camera.position.clone().set(node.position.x, 0, node.position.z).project(camera)
       return Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1
@@ -44,7 +44,7 @@ test('a drawing that comes onto the stage with a start view nine million units a
 
   // The drawing on the stage comes again as another drawing, with that start view: as a file opened would bring it.
   await page.evaluate((pose) => {
-    const store = window.__arch3d.useDoc.getState()
+    const store = window.__app.useDoc.getState()
     store.setDocument({ ...structuredClone(store.doc), id: 'd_far_start_view', views: [{ id: 'v_far', name: 'Start view', start: true, pose }] })
   }, FAR)
   await frames(page)
@@ -55,6 +55,6 @@ test('a drawing that comes onto the stage with a start view nine million units a
   expect(seen.length).toBeGreaterThan(0)
   expect(seen.every(Boolean), 'every shape of the drawing is in sight').toBe(true)
   // Nothing is written: the saved view stands as it came, and still carries the mark.
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.views)).toEqual([{ id: 'v_far', name: 'Start view', start: true, pose: FAR }])
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.views)).toEqual([{ id: 'v_far', name: 'Start view', start: true, pose: FAR }])
   expect(errors).toEqual([])
 })

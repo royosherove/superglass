@@ -27,9 +27,9 @@ interface Shape {
   factory?: { facts?: Record<string, string> }
 }
 
-const shapes = (page: Page): Promise<Shape[]> => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[])
+const shapes = (page: Page): Promise<Shape[]> => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[])
 
-const whole = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const whole = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 
 /** Where every shape stands, by its id. */
 const places = async (page: Page): Promise<Record<string, { x: number; z: number }>> => Object.fromEntries((await shapes(page)).map((shape) => [shape.id, shape.position]))
@@ -47,7 +47,7 @@ const legend = (page: Page): Promise<string[]> =>
 /** Every shape but the zones gets one of three teams, a third of the drawing each from left to right. */
 const giveTeams = (page: Page): Promise<void> =>
   page.evaluate((teams) => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     const free = (Object.values(useDoc.getState().doc.nodes) as Shape[]).filter((node) => node.kind !== 'zone').sort((a, b) => a.position.x - b.position.x || a.id.localeCompare(b.id))
     useDoc.getState().apply((draft: { nodes: Record<string, Shape> }) => {
       free.forEach((node, i) => {
@@ -74,7 +74,7 @@ async function strips(page: Page): Promise<Array<{ team: string; from: number; t
 /** The lanes' titles as the stage draws them, from the top down: the name, and how high its first line is on the screen. */
 const titles = (page: Page): Promise<Array<{ title: string; x: number; y: number; firstLine: number }>> =>
   page.evaluate(() => {
-    const group = window.__arch3d.bridge.root.scene.getObjectByName('lanes')
+    const group = window.__app.bridge.root.scene.getObjectByName('lanes')
     type Title = { name: string; visible: boolean; userData: { title: string; seen?: { x: number; y: number; firstLine: number } } }
     return ((group?.children ?? []) as Title[])
       .filter((mesh) => mesh.name.startsWith('lane-title:') && mesh.visible && mesh.userData.seen !== undefined)
@@ -138,7 +138,7 @@ test('Ctrl+K, "lanes back", Enter after three edits: every shape where it stood,
   const [first, second] = Object.keys(before)
   await page.evaluate(
     ([renamed, moved]) => {
-      window.__arch3d.useDoc.getState().apply((draft: { nodes: Record<string, Shape> }) => {
+      window.__app.useDoc.getState().apply((draft: { nodes: Record<string, Shape> }) => {
         draft.nodes[renamed].label = 'Renamed in the lanes'
         draft.nodes[moved].position = { x: draft.nodes[moved].position.x + 40, z: draft.nodes[moved].position.z }
         draft.nodes.made = { ...structuredClone(JSON.parse(JSON.stringify(draft.nodes[moved]))), id: 'made', label: 'Made since', position: { x: 6000, z: 6000 } }
@@ -200,7 +200,7 @@ test('the titles claim no lanes a drawing does not have: a shape dragged into an
   const stage = (await page.getByTestId('stage').boundingBox())!
   const [top] = await titles(page)
   await page.mouse.click(stage.x + top.x + 24, stage.y + top.y)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection)).toEqual({ nodeIds: [], edgeIds: [] })
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection)).toEqual({ nodeIds: [], edgeIds: [] })
 
   // A shape of the first lane dragged down into the last one: the strips are no longer apart.
   const lanes = await strips(page)
@@ -215,7 +215,7 @@ test('the titles claim no lanes a drawing does not have: a shape dragged into an
   await expect.poll(async () => (await titles(page)).length).toBe(3)
 
   // Under another lens the stage is as it was without lanes.
-  await page.evaluate(() => window.__arch3d.useUI.getState().setLens('none'))
+  await page.evaluate(() => window.__app.useUI.getState().setLens('none'))
   await expect.poll(() => titles(page)).toEqual([])
 })
 
@@ -230,13 +230,13 @@ test('the places from before outlive a reload: the drawing opens in lanes and "l
   // The open drawing is copied to the browser half a second after a change.
   await page.waitForTimeout(1500)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.waitForTimeout(500)
   expect(await places(page)).toEqual(inLanes)
   // The lens starts as the view has it, so no title is on the stage: one passing message says it, with the way back.
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().lens.build)).toBe('none')
+  expect(await page.evaluate(() => window.__app.useUI.getState().lens.build)).toBe('none')
   await expect.poll(() => toasts(page)).toContain(`This drawing stands in lanes by team. Ctrl+K, ${BACK_TYPED}, puts the shapes back.`)
-  await page.evaluate(() => window.__arch3d.useUI.getState().setLens('teams'))
+  await page.evaluate(() => window.__app.useUI.getState().setLens('teams'))
   await expect.poll(async () => (await titles(page)).length).toBe(3)
   await choose(page, BACK_TYPED, BACK)
   expect(await places(page)).toEqual(before)
@@ -251,7 +251,7 @@ test('a drawing that only looks like lanes (no places of a press are kept here) 
   const [first] = Object.keys(await places(page))
   await page.evaluate((renamed) => {
     localStorage.removeItem('superglass.lanes.v1')
-    window.__arch3d.useDoc.getState().apply((draft: { nodes: Record<string, Shape> }) => {
+    window.__app.useDoc.getState().apply((draft: { nodes: Record<string, Shape> }) => {
       draft.nodes[renamed].label = 'Renamed in the lanes'
     })
   }, first)
@@ -267,7 +267,7 @@ test('a drawing that only looks like lanes (no places of a press are kept here) 
 test('before a room: while presenting, Ctrl+K, "lanes", Enter arranges and the lanes are titled', async ({ page }) => {
   await openApp(page, 'sample=review-bottleneck&mode=2d&present=1')
   // `?present=1` begins to present after the page's first frames: later than `openApp` answers where software draws.
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
   await giveTeams(page)
   await choose(page, 'lanes', PRESS)
   await expect.poll(async () => (await titles(page)).length).toBe(3)

@@ -60,7 +60,7 @@ interface Row {
 /** Starts the film's reader in the page: one row at every frame the stage draws, kept while `window.__dropFilm.on` says so. */
 const startReader = (page: Page) =>
   page.evaluate(async () => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { useVisuals } = await import(/* @vite-ignore */ '/src/scene/interaction/visuals.ts' as string)
     const film = { rows: [] as unknown[], on: false }
     ;(window as unknown as { __dropFilm: typeof film }).__dropFilm = film
@@ -102,7 +102,7 @@ const startReader = (page: Page) =>
       const says = document.querySelector<HTMLElement>('[data-testid="drop-into-says"]')
       const box = says?.parentElement?.getBoundingClientRect()
       const shown = box !== undefined && box.width > 0 && box.right > 0 && box.bottom > 0
-      const offer = window.__arch3d.dropInto.offer()
+      const offer = window.__app.dropInto.offer()
       return {
         t: frameBegan,
         still: performance.now() - movedAt,
@@ -139,7 +139,7 @@ async function filmOff(page: Page): Promise<Row[]> {
 /** A shape of the open diagram by its name: its middle on the page and the box round its body there. */
 const shape = (page: Page, label: string) =>
   page.evaluate((name) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const doc = useDoc.getState().doc
     const node = Object.values(doc.nodes as Record<string, { id: string; label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>).find((one) => one.label.replace(/\s+/g, ' ').trim() === name)
     if (!node) throw new Error(`no shape named "${name}"`)
@@ -155,18 +155,18 @@ const shape = (page: Page, label: string) =>
     return { id: node.id, ...onPage(node.position.x, node.position.z), box: { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) } }
   }, label) as Promise<{ id: string; x: number; y: number; box: Box }>
 
-const documentNow = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const documentNow = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 const counts = (page: Page) =>
   page.evaluate(() => {
-    const { doc, past } = window.__arch3d.useDoc.getState()
+    const { doc, past } = window.__app.useDoc.getState()
     return { shapes: Object.keys(doc.nodes).length, connectors: Object.keys(doc.edges).length, diagrams: Object.keys(doc.diagrams ?? {}).length, undoSteps: past.length }
   })
 const selected = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     return (useUI.getState().selection.nodeIds as string[]).map((id) => useDoc.getState().doc.nodes[id]?.label)
   }) as Promise<string[]>
-const messages = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+const messages = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
 const bar = (page: Page) => page.locator('.chrome-status__hint').innerText()
 
 type Place = { x: number; y: number }
@@ -206,7 +206,7 @@ test('T1: "Evals" rested on "CI pipeline", which has a diagram inside, is offere
   const target = await shape(page, 'CI pipeline')
   const before = await documentNow(page)
   const was = await counts(page)
-  const ends = await page.evaluate((id) => Object.values(window.__arch3d.useDoc.getState().doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === id || edge.target.nodeId === id).length, evals.id)
+  const ends = await page.evaluate((id) => Object.values(window.__app.useDoc.getState().doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === id || edge.target.nodeId === id).length, evals.id)
   expect(ends).toBe(3)
 
   await filmOn(page)
@@ -236,7 +236,7 @@ test('T1: "Evals" rested on "CI pipeline", which has a diagram inside, is offere
   const after = await filmOff(page)
   expect(await counts(page)).toEqual({ ...was, shapes: was.shapes - 1, undoSteps: was.undoSteps + 1 })
   expect(await selected(page)).toEqual(['CI pipeline'])
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.openDiagramId ?? null)).toBeNull()
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.openDiagramId ?? null)).toBeNull()
   const said = (await messages(page)).join(' ')
   expect(said).toContain('3 connectors now end at CI pipeline.')
   // The keys as the registry prints them (Enter is drawn as its cap).
@@ -247,7 +247,7 @@ test('T1: "Evals" rested on "CI pipeline", which has a diagram inside, is offere
   expect(closing[closing.length - 1].reach!).toBeLessThan(closing[0].reach! + 0.001)
   expect(closing[closing.length - 1].t - closing[0].t).toBeLessThan(400)
   expect(after.some((row) => row.mark && row.frame === null)).toBe(true)
-  expect(await page.evaluate(() => !!window.__arch3d.bridge.root.scene.getObjectByName('drop-into'))).toBe(false)
+  expect(await page.evaluate(() => !!window.__app.bridge.root.scene.getObjectByName('drop-into'))).toBe(false)
 
   await page.keyboard.press('Control+z')
   expect(await documentNow(page)).toBe(before)
@@ -357,7 +357,7 @@ test('T5: the offer stays while the pointer is on the shape, goes when it moves 
 
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  expect(await page.evaluate(() => window.__arch3d.dropInto.offer())).toBeNull()
+  expect(await page.evaluate(() => window.__app.dropInto.offer())).toBeNull()
   expect(await documentNow(page)).toBe(before)
   expect(await counts(page)).toEqual(was)
 })
@@ -367,7 +367,7 @@ test('T6: rested on a text that has no diagram, a shape is told why not, with no
   const inHand = await shape(page, 'Pull request')
   // A text on an empty place under the shape, on the shape's own layer.
   await page.evaluate((id) => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     const node = useDoc.getState().doc.nodes[id]
     useDoc.getState().addNode({ kind: 'text', layerId: node.layerId, x: node.position.x + 40, z: node.position.z + 220, label: 'Notes on the review' })
   }, inHand.id)
@@ -402,7 +402,7 @@ test('by keys, "Move into the diagram inside…" says before Enter what the offe
   await page.mouse.click(going.x, going.y)
   expect(await selected(page)).toEqual(['Pull request'])
 
-  await page.evaluate(() => window.__arch3d.runCommand('diagram.moveInto'))
+  await page.evaluate(() => window.__app.runCommand('diagram.moveInto'))
   const warns = page.locator('[data-move-into-warns]')
   await page.locator('[data-move-into] [role="combobox"]').fill('CI pipeline')
   // The same sentences as the offer's second line (T2), from the same source, under the list for the highlighted row.

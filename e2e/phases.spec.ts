@@ -38,14 +38,14 @@ interface Stage {
 
 const stage = (page: Page): Promise<Stage> =>
   page.evaluate(() => {
-    const ui = window.__arch3d.useUI.getState() as unknown as {
+    const ui = window.__app.useUI.getState() as unknown as {
       phaseAt: string | null
       phaseHolds: { gone: string[] } | null
       shownNodeIds: string[] | null
       selection: { nodeIds: string[]; edgeIds: string[] }
       factoryView: string
     }
-    const phases = (window.__arch3d.useDoc.getState().doc as unknown as { phases?: Array<{ id: string; name: string }> }).phases ?? []
+    const phases = (window.__app.useDoc.getState().doc as unknown as { phases?: Array<{ id: string; name: string }> }).phases ?? []
     return {
       phases: phases.map((one) => one.name),
       inHand: phases.find((one) => one.id === ui.phaseAt)?.name ?? null,
@@ -56,31 +56,31 @@ const stage = (page: Page): Promise<Stage> =>
     }
   })
 
-const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 
 /** What the stage draws, by the page's own account: the shapes it shows and the connectors between them that are not gone, by id. */
 const picture = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
-    const ui = window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] | null; phaseHolds: { gone: string[] } | null }
-    const doc = window.__arch3d.useDoc.getState().doc as unknown as { nodes: Record<string, unknown>; edges: Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string } }> }
+    const ui = window.__app.useUI.getState() as unknown as { shownNodeIds: string[] | null; phaseHolds: { gone: string[] } | null }
+    const doc = window.__app.useDoc.getState().doc as unknown as { nodes: Record<string, unknown>; edges: Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string } }> }
     const shown = new Set(ui.shownNodeIds ?? Object.keys(doc.nodes))
     const gone = new Set(ui.phaseHolds?.gone ?? [])
     const connectors = Object.values(doc.edges).filter((edge) => shown.has(edge.source.nodeId) && shown.has(edge.target.nodeId) && !gone.has(edge.id))
     return [...shown, ...connectors.map((edge) => edge.id)].sort()
   })
-const toasts = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
+const toasts = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
 const markOf = (page: Page, id: string, kind: 'nodes' | 'edges' = 'nodes') =>
-  page.evaluate(([itemId, where]) => (window.__arch3d.useDoc.getState().doc as unknown as Record<string, Record<string, { phase?: string; until?: string }>>)[where][itemId]?.phase ?? null, [id, kind] as const)
+  page.evaluate(([itemId, where]) => (window.__app.useDoc.getState().doc as unknown as Record<string, Record<string, { phase?: string; until?: string }>>)[where][itemId]?.phase ?? null, [id, kind] as const)
 
 /** The phase a shape is gone from, as the file has it: its id, or null where it stays. */
-const goneFromOf = (page: Page, id: string) => page.evaluate((nodeId) => (window.__arch3d.useDoc.getState().doc as unknown as { nodes: Record<string, { until?: string }> }).nodes[nodeId]?.until ?? null, id)
+const goneFromOf = (page: Page, id: string) => page.evaluate((nodeId) => (window.__app.useDoc.getState().doc as unknown as { nodes: Record<string, { until?: string }> }).nodes[nodeId]?.until ?? null, id)
 /** Whether a shape is drawn on the stage as of the phase in hand. */
-const drawn = (page: Page, id: string) => page.evaluate((nodeId) => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds.includes(nodeId), id)
+const drawn = (page: Page, id: string) => page.evaluate((nodeId) => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds.includes(nodeId), id)
 
 /** The connector that leads from one shape to another, as the file has it: its id, or '' where there is none. */
 const connectorBetween = (page: Page, from: string, to: string) =>
   page.evaluate(
-    ([source, target]) => Object.values(window.__arch3d.useDoc.getState().doc.edges as Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string } }>).find((edge) => edge.source.nodeId === source && edge.target.nodeId === target)?.id ?? '',
+    ([source, target]) => Object.values(window.__app.useDoc.getState().doc.edges as Record<string, { id: string; source: { nodeId: string }; target: { nodeId: string } }>).find((edge) => edge.source.nodeId === source && edge.target.nodeId === target)?.id ?? '',
     [from, to] as const,
   )
 
@@ -147,8 +147,8 @@ test('pressing Today, Pilot, Scale shows the drawing as of each; the keys move t
   await expect(page.getByTestId('run-chip')).not.toContainText('will not run')
   // A person takes the first story back (the one told as of Today) while Pilot stays: the bar says so, and one press beside the line takes the one that fits.
   await page.evaluate(() => {
-    const stories = (window.__arch3d.useDoc.getState().doc as unknown as { factory: { scenarios: Array<{ id: string; name: string }> } }).factory.scenarios
-    const ui = window.__arch3d.useUI.getState() as unknown as { setScenario: (id: string) => void }
+    const stories = (window.__app.useDoc.getState().doc as unknown as { factory: { scenarios: Array<{ id: string; name: string }> } }).factory.scenarios
+    const ui = window.__app.useUI.getState() as unknown as { setScenario: (id: string) => void }
     ui.setScenario(stories.find((story) => story.name === 'A ticket, from the board to production')!.id)
   })
   await expect(page.getByTestId('phase-story')).toContainText('has steps that cannot happen in “Pilot”. “Pilot: a reviewer agent reads it first” fits.')
@@ -303,7 +303,7 @@ test('a shape and a connector drawn while Pilot is in hand come in with Pilot: g
 
   const shownIn = async (name: string) => {
     await phase(page, name).click()
-    return page.evaluate((id) => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds.includes(id), drawn)
+    return page.evaluate((id) => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds.includes(id), drawn)
   }
   expect(await shownIn('Today')).toBe(false)
   expect(await shownIn('Pilot')).toBe(true)
@@ -404,7 +404,7 @@ for (const [where, simple, byPointer] of [
       await viewAtRest(page)
       const at = await shapeOnPage(page, id)
       await page.mouse.click(at.x, at.y)
-      await expect.poll(() => page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { selection: { nodeIds: string[] } }).selection.nodeIds)).toEqual([id])
+      await expect.poll(() => page.evaluate(() => (window.__app.useUI.getState() as unknown as { selection: { nodeIds: string[] } }).selection.nodeIds)).toEqual([id])
     }
 
     // Cmd+D: the copy is the selected shape, and the window says of it "Comes in with Pilot".
@@ -420,7 +420,7 @@ for (const [where, simple, byPointer] of [
     if (simple) {
       const at = await shapeOnPage(page, 'n_ticket')
       await page.mouse.click(at.x, at.y, { button: 'right' })
-      const duplicate = await page.evaluate(() => window.__arch3d.allCommands().find((one: { id: string }) => one.id === 'edit.duplicate').title as string)
+      const duplicate = await page.evaluate(() => window.__app.allCommands().find((one: { id: string }) => one.id === 'edit.duplicate').title as string)
       await page.getByRole('menu').getByRole('menuitem', { name: duplicate }).click()
     } else await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
     await expect.poll(() => nodeCount(page)).toBe(shapes + 2)
@@ -498,7 +498,7 @@ for (const [where, simple, byPointer] of [
     const onBuild = await selectBoth()
     if (simple) {
       await page.mouse.click(onBuild.x, onBuild.y, { button: 'right' })
-      const duplicate = await page.evaluate(() => window.__arch3d.allCommands().find((one: { id: string }) => one.id === 'edit.duplicate').title as string)
+      const duplicate = await page.evaluate(() => window.__app.allCommands().find((one: { id: string }) => one.id === 'edit.duplicate').title as string)
       await page.getByRole('menu').getByRole('menuitem', { name: duplicate }).click()
     } else await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
     await twoMoreAndNoLine(4)
@@ -742,13 +742,13 @@ test('Build on three phases shows nothing of phases over the stage and every sha
   expect(Math.min(...withPhases.map((at) => at.y))).toBeGreaterThan(0)
   // The same drawing with no phases: every mark and the list itself out of the file, then the app's own fit.
   await page.evaluate(() => {
-    const store = window.__arch3d.useDoc.getState()
+    const store = window.__app.useDoc.getState()
     const doc = JSON.parse(JSON.stringify(store.doc)) as { phases?: unknown; nodes: Record<string, Record<string, unknown>>; edges: Record<string, Record<string, unknown>>; diagrams?: Record<string, { nodes: Record<string, Record<string, unknown>>; edges: Record<string, Record<string, unknown>> }> }
     delete doc.phases
     for (const content of [doc, ...Object.values(doc.diagrams ?? {})]) for (const item of [...Object.values(content.nodes), ...Object.values(content.edges)]) for (const mark of ['phase', 'until']) delete item[mark]
     store.setDocument(doc as unknown as Parameters<typeof store.setDocument>[0])
   })
-  await page.evaluate(() => window.__arch3d.runCommand('view.fit'))
+  await page.evaluate(() => window.__app.runCommand('view.fit'))
   await viewAtRest(page)
   const without = await places()
   for (const [at, place] of withPhases.entries()) {
@@ -764,7 +764,7 @@ test('from Build the menu Factory, “Phases” leads to the roadmap’s sheet, 
   await page.getByRole('menuitem', { name: 'Phases', exact: true }).click()
   await page.locator('[data-menu-command="roadmap.show"]').click()
   await expect(page.locator('[data-roadmap="row"]')).toHaveCount(3)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().dialog)).toBe('roadmap')
+  expect(await page.evaluate(() => window.__app.useUI.getState().dialog)).toBe('roadmap')
   await page.locator('[data-roadmap="row"][data-phase="p_scale"]').focus()
   await page.keyboard.press('Enter')
   await expect(bar(page)).toBeVisible()
@@ -789,18 +789,18 @@ test('in Build a shape’s and a connector’s phase is set in its options, and 
   await setInOptions(page, 'comes-in', 'Pilot')
   expect(await markOf(page, 'n_ticket')).toBe('p_pilot')
   // A connector's stand at the foot of its "In a run".
-  await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: ['e_build_reviewer_agent'] }))
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: ['e_build_reviewer_agent'] }))
   await expect(page.locator('.side .ph-mark-gone-from')).toContainText('it stays')
   await setInOptions(page, 'gone-from', 'Scale')
-  expect(await page.evaluate(() => (window.__arch3d.useDoc.getState().doc.edges.e_build_reviewer_agent as unknown as { until?: string }).until)).toBe('p_scale')
+  expect(await page.evaluate(() => (window.__app.useDoc.getState().doc.edges.e_build_reviewer_agent as unknown as { until?: string }).until)).toBe('p_scale')
   await expect(overStage(page)).toHaveCount(0)
 
   await tab(page, 'Phases').click()
   await phase(page, 'Today').click()
-  const today = await page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)
+  const today = await page.evaluate(() => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)
   expect(today).not.toContain('n_ticket')
   await phase(page, 'Pilot').click()
-  expect(await page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).toContain('n_ticket')
+  expect(await page.evaluate(() => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).toContain('n_ticket')
 })
 
 test('a shape drawn in Build is there from the first phase: its row and the status line say so, and the view shows it as of Today; drawn in the view with Pilot in hand it is not in Today', async ({ page }) => {
@@ -824,25 +824,25 @@ test('a shape drawn in Build is there from the first phase: its row and the stat
   await expect(statusLine(page)).toHaveText('This shape is there from the first phase. Its options say “Comes in with”. To draw into a later phase, open the tab “Phases”.')
   // The words are in the page whether they are cut or not: a line that is cut is wider than its box.
   expect(await statusLine(page).evaluate((line) => line.scrollWidth - line.clientWidth)).toBeLessThanOrEqual(0)
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), drawn)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), drawn)
   await page.locator('.side [data-build-fold="shape-about"] .bf-fold__toggle').click()
   await expect(page.locator('.side .ph-mark-comes-in')).toContainText('Today')
 
   await tab(page, 'Phases').click()
   await phase(page, 'Today').click()
-  expect(await page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).toContain(drawn)
+  expect(await page.evaluate(() => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).toContain(drawn)
   await phase(page, 'Pilot').click()
   await addShapes(page, [{ id: 'n_in_view', label: 'In the view', x: 900, z: 300 }])
   expect(await markOf(page, 'n_in_view')).toBe('p_pilot')
   await phase(page, 'Today').click()
-  expect(await page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).not.toContain('n_in_view')
+  expect(await page.evaluate(() => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] }).shownNodeIds)).not.toContain('n_in_view')
 })
 
 /** Adds shapes by the store, as a block or an agent does; `phase`: the index of the phase they come in with. Their ids. */
 const addShapes = (page: Page, shapes: Array<{ id: string; label: string; x: number; z: number }>, phase?: number) =>
   page.evaluate(
     ([list, at]) => {
-      const store = window.__arch3d.useDoc.getState()
+      const store = window.__app.useDoc.getState()
       const doc = store.doc as unknown as { phases: Array<{ id: string }>; nodes: Record<string, { layerId: string }> }
       const layerId = Object.values(doc.nodes)[0].layerId
       for (const shape of list) store.addNode({ ...shape, layerId, ...(at === null ? {} : { phase: doc.phases[at].id }) })
@@ -854,7 +854,7 @@ const addShapes = (page: Page, shapes: Array<{ id: string; label: string; x: num
 async function addRoundOfPilot(page: Page): Promise<void> {
   await addShapes(page, [{ id: 'n_loop_a', label: 'Loop A', x: 200, z: 500 }, { id: 'n_loop_b', label: 'Loop B', x: 500, z: 500 }], 1)
   await page.evaluate(() => {
-    const store = window.__arch3d.useDoc.getState()
+    const store = window.__app.useDoc.getState()
     for (const [source, target] of [['n_build', 'n_loop_a'], ['n_loop_a', 'n_loop_b'], ['n_loop_b', 'n_loop_a']]) store.addEdge({ source, target })
   })
 }
@@ -895,7 +895,7 @@ test('in the view the count at the top reads the drawing as of the phase in hand
 test('“Show only” under a phase is counted against what is there as of it', async ({ page }) => {
   await openApp(page, EXAMPLE)
   await phase(page, 'Today').click()
-  await page.evaluate(() => window.__arch3d.useUI.getState().showOnly(['n_ticket', 'n_build'], 'person'))
+  await page.evaluate(() => window.__app.useUI.getState().showOnly(['n_ticket', 'n_build'], 'person'))
   await expect(page.getByTestId('show-only-bar').getByRole('status')).toHaveText('Showing 2 of 5 shapes')
   await expect(page.getByText('2 of 5 shapes shown', { exact: true })).toBeVisible()
 })
@@ -903,13 +903,13 @@ test('“Show only” under a phase is counted against what is there as of it', 
 test('the phase in hand is kept by a reload', async ({ page }) => {
   // No example in the address: the browser keeps this drawing, as it keeps a person's own.
   await openApp(page, 'mode=2d&view=phases')
-  await page.evaluate(() => window.__arch3d.useDoc.getState().setPhases([{ name: 'Today' }, { name: 'Pilot' }, { name: 'Scale' }]))
+  await page.evaluate(() => window.__app.useDoc.getState().setPhases([{ name: 'Today' }, { name: 'Pilot' }, { name: 'Scale' }]))
   await phase(page, 'Pilot').click()
   expect((await stage(page)).inHand).toBe('Pilot')
   // The open drawing is copied to the browser half a second after a change.
   await page.waitForTimeout(1500)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await expect(phase(page, 'Pilot')).toHaveAttribute('aria-checked', 'true')
   expect((await stage(page)).inHand).toBe('Pilot')
 })
@@ -918,7 +918,7 @@ test('Present from Build tells the story: no plate names a phase, and every phas
   await openApp(page, IN_BUILD)
   await page.mouse.click(700, 560)
   await page.keyboard.press('Shift+5')
-  await expect.poll(() => page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { presenting: boolean }).presenting)).toBe(true)
+  await expect.poll(() => page.evaluate(() => (window.__app.useUI.getState() as unknown as { presenting: boolean }).presenting)).toBe(true)
   await page.keyboard.press('ArrowRight')
   await expect(overStage(page)).toHaveCount(0)
   expect((await stage(page)).shown).toBeNull()
@@ -978,7 +978,7 @@ test('Present from the view Phases walks the phases: a plate names each large, t
 /** The largest share (0 to 1) of a shape that is there as of the phase on the stage that lies under the plate: by the boxes on the page, a shape's from its eight corners. */
 const mostUnderPlate = (page: Page): Promise<number> =>
   page.evaluate(() => {
-    const { useDoc, useUI, bridge } = window.__arch3d
+    const { useDoc, useUI, bridge } = window.__app
     const there: string[] | null = useUI.getState().shownNodeIds
     const camera = bridge.root.camera
     camera.updateMatrixWorld()
@@ -1030,7 +1030,7 @@ test('shapes that come into the drawing above it are brought clear of the bar', 
   await page.mouse.wheel(0, 120)
   await viewAtRest(page)
   // Three shapes come in with Pilot, far above the line, as a block does: where the bar is.
-  const top = await page.evaluate(() => Math.min(...Object.values(window.__arch3d.useDoc.getState().doc.nodes).map((node) => (node as { position: { z: number } }).position.z)))
+  const top = await page.evaluate(() => Math.min(...Object.values(window.__app.useDoc.getState().doc.nodes).map((node) => (node as { position: { z: number } }).position.z)))
   await addShapes(page, ['Reviewers', 'Risk router', 'Second reader'].map((label, at) => ({ id: `n_above_${at}`, label, x: -340 + at * 260, z: top - 330 })))
   await page.waitForTimeout(1500)
   const under = (await bar(page).boundingBox())!
@@ -1038,7 +1038,7 @@ test('shapes that come into the drawing above it are brought clear of the bar', 
   const scale = ((await shapeOnPage(page, 'n_build')).x - (await shapeOnPage(page, 'n_ticket')).x) / ((await nodePosition(page, 'n_build')).x - (await nodePosition(page, 'n_ticket')).x)
   for (const at of [0, 1, 2]) {
     const middle = await shapeOnPage(page, `n_above_${at}`)
-    const depth = await page.evaluate((id) => (window.__arch3d.useDoc.getState().doc.nodes[id] as unknown as { size: { depth: number } }).size.depth, `n_above_${at}`)
+    const depth = await page.evaluate((id) => (window.__app.useDoc.getState().doc.nodes[id] as unknown as { size: { depth: number } }).size.depth, `n_above_${at}`)
     // The shape's upper edge on the page stands under the bar's lower edge.
     expect(middle.y - (depth / 2) * scale, `n_above_${at}`).toBeGreaterThanOrEqual(under.y + under.height)
   }

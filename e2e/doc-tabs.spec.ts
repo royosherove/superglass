@@ -37,7 +37,7 @@ const tabs = (page: Page) => page.locator(TAB).evaluateAll((all) => all.map((tab
  */
 const own = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI, bridge } = window.__arch3d
+    const { useDoc, useUI, bridge } = window.__app
     const { doc, past } = useDoc.getState()
     const { viewMode, selection } = useUI.getState() as { viewMode: string; selection: { nodeIds: string[] } }
     const pose = bridge.camera!.getPose()
@@ -58,7 +58,7 @@ const own = (page: Page) =>
  */
 const noteMessages = (page: Page) =>
   page.evaluate(() => {
-    const store = window.__arch3d.useUI
+    const store = window.__app.useUI
     const up = (): string[] => (store.getState().toasts as Array<{ message: string }>).map((toast) => toast.message)
     const before = new Set(up())
     const said: string[] = []
@@ -70,7 +70,7 @@ const noteMessages = (page: Page) =>
     ;(window as unknown as { said: string[] }).said = said
   })
 const said = (page: Page) => page.evaluate(() => (window as unknown as { said: string[] }).said)
-const onScreen = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+const onScreen = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
 
 /** Opens an example by a click on its card in File, Browse examples. */
 async function openExample(page: Page, name: string, modifiers: Array<'ControlOrMeta'> = []): Promise<void> {
@@ -102,7 +102,7 @@ async function atRest(page: Page): Promise<Awaited<ReturnType<typeof own>>> {
 /** Selects a shape that can be moved and nudges it with a real arrow key: one change, one Undo step. */
 async function change(page: Page): Promise<string> {
   const id = await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { doc } = useDoc.getState()
     const shape = (Object.values(doc.nodes) as Shape[]).find((node) => !node.locked && node.kind !== 'zone' && doc.layers.some((layer: { id: string; locked?: boolean }) => layer.id === (node as unknown as { layerId: string }).layerId && !layer.locked))!
     useUI.getState().select({ nodeIds: [shape.id], edgeIds: [] })
@@ -114,7 +114,7 @@ async function change(page: Page): Promise<string> {
   return id
 }
 
-const position = (page: Page, id: string) => page.evaluate((nodeId) => (window.__arch3d.useDoc.getState().doc.nodes[nodeId] as Shape | undefined)?.position ?? null, id)
+const position = (page: Page, id: string) => page.evaluate((nodeId) => (window.__app.useDoc.getState().doc.nodes[nodeId] as Shape | undefined)?.position ?? null, id)
 
 /**
  * Adds a shape by a double click on the bare stage and names it. Whatever lies over that place takes the press
@@ -129,7 +129,7 @@ async function addShape(page: Page, at: { x: number; y: number }, name: string):
   expect(under, 'what the double click falls on').toBe('canvas')
   await page.mouse.dblclick(at.x, at.y)
   // The name box opens a moment after the double click: what is typed before it is the stage's keys.
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().editing !== null)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().editing !== null)).toBe(true)
   await page.keyboard.type(name)
   await page.keyboard.press('Enter')
 }
@@ -430,7 +430,7 @@ for (const [ui, query] of [
     // The first tab's change was never saved to a file: it comes back with its tab, and is still a change to save.
     await goTo(page, name)
     expect(await position(page, moved)).toEqual(where)
-    expect(await page.evaluate(() => window.__arch3d.useDoc.getState().dirty)).toBe(true)
+    expect(await page.evaluate(() => window.__app.useDoc.getState().dirty)).toBe(true)
     await goTo(page, 'Another file')
     expect((await own(page)).name).toBe('Another file')
   })
@@ -575,7 +575,7 @@ test('a busy session: from a list of five changed diagrams, three changed diagra
   }
   expect(await said(page), 'no switch says anything').toEqual(saidBefore)
   expect(dialogs).toBe(0)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().dialog)).toBeNull()
+  expect(await page.evaluate(() => window.__app.useUI.getState().dialog)).toBeNull()
   // What the openings said: the list was full of work that was never saved, and it grew. Nothing made way, and none says "is kept".
   for (const message of await said(page)) {
     expect(message).not.toMatch(/had to make way|is gone|are gone|no room left/)
@@ -586,7 +586,7 @@ test('a busy session: from a list of five changed diagrams, three changed diagra
 test('a new tab, at once a double click, a name and a second shape: both stand a second later, after a switch away and back, and after a reload in their tab, which stands again', async ({ page }) => {
   await openApp(page, '')
   const centre = await stageCentre(page)
-  const names = () => page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ label: string }>).map((node) => node.label).sort())
+  const names = () => page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string }>).map((node) => node.label).sort())
   await page.keyboard.press('ControlOrMeta+Alt+t')
   await addShape(page, centre, 'Mine')
   // In front of the first, on the layer's sheet: clear of the bar over the selection and of the layer's name with its eye.
@@ -614,7 +614,7 @@ test('while presenting, with the interface hidden and in the distraction-free bu
     await expect.poll(() => boxes(page), { message: how }).toMatchObject({ top: { height: 0 }, strip: { height: 0 }, stage: { y: 0 } })
   }
   const back = () => expect.poll(() => boxes(page)).toMatchObject({ top: { y: 0, bottom: 74 }, strip: { y: 44, bottom: 74 }, stage: { y: 110, height: 584 } })
-  await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
+  await page.evaluate(() => window.__app.runCommand('factory.present'))
   await gone('presenting')
   await page.keyboard.press('ControlOrMeta+Alt+1')
   await page.keyboard.press('ControlOrMeta+Alt+t')
@@ -705,7 +705,7 @@ test('a diagram with nothing drawn wears no dot and says nothing of keeping, and
   await page.keyboard.press('ControlOrMeta+Alt+t')
   await expect.poll(() => tabs(page)).toEqual(['Agent platform 2027', 'Untitled diagram*'])
   await page.getByRole('button', { name: 'Add layer above' }).click()
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useDoc.getState().dirty)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().dirty)).toBe(true)
   const marks = () => page.locator('.doc-tabs__tab').evaluateAll((all) => all.map((tab) => tab.querySelector('.doc-tabs__dot')?.getAttribute('data-mark') ?? 'none'))
   expect(await marks()).toEqual(['changes', 'none'])
   // The tooltip's second line, drawn under a real pointer.
@@ -722,7 +722,7 @@ test('a second tab comes and goes ten times, and the one diagram left is drawn w
   /** The zoom's read-out, the stage's box, and where twenty shapes are drawn on the page. */
   const seen = () =>
     page.evaluate(() => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
       const rect = bridge.root!.gl.domElement.getBoundingClientRect()
@@ -785,12 +785,12 @@ async function inWorkspace(request: APIRequestContext, name: string): Promise<{ 
   return { id: ((await made.json()) as { id: string }).id, name }
 }
 
-const linkedTo = (page: Page) => page.evaluate(() => window.__arch3d.remote.useRemote.getState().documentId as string | null)
+const linkedTo = (page: Page) => page.evaluate(() => window.__app.remote.useRemote.getState().documentId as string | null)
 
 /** The page is loaded anew, as the browser's own reload does it: at the address the page has by now. */
 async function reloadPage(page: Page): Promise<void> {
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
 }
 
 /*
@@ -870,7 +870,7 @@ for (const [ui, shell] of [
       const sentence = `“${map.name}” is not open again: the workspace no longer has it.`
       await expect(said).toHaveText(sentence)
       // The page starts on the drawing this browser kept; the diagram of its address takes the stage after it.
-      await expect.poll(() => page.evaluate(() => window.__arch3d.remote.useRemote.getState().state as string)).toBe('saved')
+      await expect.poll(() => page.evaluate(() => window.__app.remote.useRemote.getState().state as string)).toBe('saved')
       expect(await own(page)).toMatchObject({ name: plan.name })
       await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
       await expect(said).toHaveText(sentence)

@@ -70,14 +70,14 @@ async function escapeIsTheStages(walk) {
     const page = await openAt(walk, step, await newContext(), first)
     await rests(page)
     await pressCommand(page, COMMANDS.box)
-    const inHand = await holds(page, () => window.__arch3d.useUI.getState().tool !== 'select')
+    const inHand = await holds(page, () => window.__app.useUI.getState().tool !== 'select')
     await page.keyboard.press('Escape')
-    const down = await holds(page, () => window.__arch3d.useUI.getState().tool === 'select')
+    const down = await holds(page, () => window.__app.useUI.getState().tool === 'select')
     step.expect('with a box in hand, Escape puts the tool down', { inHand, tool: (await look(page))?.ui.tool }, inHand && down)
     await pressCommand(page, COMMANDS.next)
-    const marked = await holds(page, () => window.__arch3d.useUI.getState().selection.nodeIds.length === 1)
+    const marked = await holds(page, () => window.__app.useUI.getState().selection.nodeIds.length === 1)
     await page.keyboard.press('Escape')
-    const cleared = await holds(page, () => window.__arch3d.useUI.getState().selection.nodeIds.length === 0)
+    const cleared = await holds(page, () => window.__app.useUI.getState().selection.nodeIds.length === 0)
     step.expect('with a selection, Escape clears it', { marked, selected: (await look(page))?.ui.selected }, marked && cleared)
     await page.keyboard.press('Escape')
     const onLeave = await holds(page, keyboardOnButton, 'leave', 1500)
@@ -164,7 +164,7 @@ async function begunOtherwise(walk, step, tutorial, at, begins) {
   const other = await openAt(walk, step, await newContext(), tutorial, at + 1)
   await rests(other)
   const anotherIs = (name) => {
-    const { useUI, useDoc } = window.__arch3d
+    const { useUI, useDoc } = window.__app
     const { nodeIds, edgeIds } = useUI.getState().selection
     return edgeIds.length === 0 && nodeIds.length === 1 && (useDoc.getState().doc.nodes[nodeIds[0]]?.label ?? '').trim().toLowerCase() !== name.trim().toLowerCase()
   }
@@ -240,7 +240,7 @@ async function theOfferCard(step, page) {
   const before = await look(page)
   const inOffer = await page.evaluate((card) => !!document.activeElement?.closest(card), HOOKS.offer)
   const play = await pressCommand(page, COMMANDS.play)
-  const plays = await holds(page, () => window.__arch3d.factory.useRun.getState().playing === true, null, LIMITS.small)
+  const plays = await holds(page, () => window.__app.factory.useRun.getState().playing === true, null, LIMITS.small)
   step.expect('the keyboard is not in it: the key of "Play" plays at once', { keyboard: inOffer ? 'in the offer card' : (before?.keyboard ?? 'nothing'), pressed: play ?? 'no key', playing: plays }, !inOffer && play !== null && plays, 'the keyboard outside the card; the scenario plays')
   // The card makes room for itself over the first-run example: the view backs off a moment after the card is
   // there, and then no shape of the reference lies under it.
@@ -291,12 +291,12 @@ async function fromTheOfferAndBack(walk, step, context, page) {
   if (back !== true) return
   /** The page as a first run has it, with no offer and nothing of a tutorial: read once the app is up again. */
   const firstRun = async (label, expected) => {
-    const up = (await holds(page, (address) => window.location.href === address && !!window.__arch3d?.bridge?.root && typeof window.__arch3d.tutorials?.offer === 'function', expected, LIMITS.opens)) && (await appIsUp(page))
+    const up = (await holds(page, (address) => window.location.href === address && !!window.__app?.bridge?.root && typeof window.__app.tutorials?.offer === 'function', expected, LIMITS.opens)) && (await appIsUp(page))
     // The drawing of a first run on the stage, and two frames more: an offer that were due would be decided by then.
-    await holds(page, (name) => document.querySelector('.app__stage canvas') !== null && window.__arch3d.useDoc.getState().doc.name === name, REFERENCE)
+    await holds(page, (name) => document.querySelector('.app__stage canvas') !== null && window.__app.useDoc.getState().doc.name === name, REFERENCE)
     await twoFrames(page)
     const seen = await look(page)
-    const due = up ? await page.evaluate(() => window.__arch3d.tutorials.offer()) : 'the page did not come up'
+    const due = up ? await page.evaluate(() => window.__app.tutorials.offer()) : 'the page did not come up'
     const offers = up ? await offersOnStage(page) : []
     step.expect(label, { address: seen ? (seen.address || 'no option at all') : 'nothing', drawing: seen?.doc.name, interface: seen?.ui.app, view: seen?.ui.view, mode: seen?.ui.mode, offer: due, cards: offers, tutorial: seen?.state?.phase }, up && seen?.doc.name === REFERENCE && seen.ui.app === 'factory' && seen.ui.view === 'build' && seen.ui.mode === '3d' && !/tutorial/.test(seen.address) && due === null && offers.length === 0 && seen.card === null && seen.state?.phase === 'none', 'the reference in AI factory, Build, 3D; no tutorial in the address; offer() answers null; no offer card and no card of a tutorial')
   }
@@ -389,7 +389,7 @@ async function smallWindow(walk) {
     /** One more measure, of the page as a command leaves it. Where the command does not bring the page there, that fails by its name and the measure is not made. */
     const measureAfter = async (command, what, stands, label) => {
       const how = await pressCommand(page, command)
-      const there = how !== null && (await holds(page, ([mode, view]) => (mode === null || window.__arch3d.useUI.getState().viewMode === mode) && (view === null || window.__arch3d.useUI.getState().factoryView === view), [stands.mode ?? null, stands.view ?? null]))
+      const there = how !== null && (await holds(page, ([mode, view]) => (mode === null || window.__app.useUI.getState().viewMode === mode) && (view === null || window.__app.useUI.getState().factoryView === view), [stands.mode ?? null, stands.view ?? null]))
       const now = there ? null : (await look(page))?.ui
       step.expect(`${what}, by its command`, there ? how : `${how ?? 'the page gives no key for it and the palette has no row'}; the page is ${now?.mode ?? 'nowhere'}, in ${now?.view ?? 'no view'}`, there)
       if (there) await measure(label)
@@ -442,19 +442,19 @@ async function hidden(walk) {
       }
       // Present, then Escape.
       const present = await pressCommand(page, COMMANDS.present)
-      await gone(`${asked}presenting (${present ?? 'no key and no palette'})`, await holds(page, () => window.__arch3d.useUI.getState().presenting === true))
+      await gone(`${asked}presenting (${present ?? 'no key and no palette'})`, await holds(page, () => window.__app.useUI.getState().presenting === true))
       await page.waitForTimeout(STAYS_AWAY)
       await watchCardDrawn(page)
       await page.keyboard.press('Escape')
-      await holds(page, () => window.__arch3d.useUI.getState().presenting === false)
+      await holds(page, () => window.__app.useUI.getState().presenting === false)
       await back('after Escape')
       // The interface hidden, then shown again, by the same key.
       const hide = await pressCommand(page, COMMANDS.chrome)
-      await gone(`${asked}the interface hidden (${hide ?? 'no key and no palette'})`, await holds(page, () => window.__arch3d.useUI.getState().showUI === false))
+      await gone(`${asked}the interface hidden (${hide ?? 'no key and no palette'})`, await holds(page, () => window.__app.useUI.getState().showUI === false))
       await page.waitForTimeout(STAYS_AWAY)
       await watchCardDrawn(page)
       await pressCommand(page, COMMANDS.chrome)
-      await holds(page, () => window.__arch3d.useUI.getState().showUI === true)
+      await holds(page, () => window.__app.useUI.getState().showUI === true)
       await back('the interface shown again')
     }
     const page = await openAt(walk, step, await newContext(), first)
@@ -477,10 +477,10 @@ async function singleKeysOff(walk) {
     // A person's own choice, kept by the browser, and a practice session keeps to it.
     const page = await openAt(walk, step, await newContext({ holding: { [KEPT.singleKeys]: 'off' } }), first)
     // The table as THIS page prints it: with single keys off a sentence names another key, or the palette's way.
-    const off = (await page.evaluate(() => window.__arch3d.tutorials.list())).find((tutorial) => tutorial.id === first.id)
+    const off = (await page.evaluate(() => window.__app.tutorials.list())).find((tutorial) => tutorial.id === first.id)
     // What the switch took away, read from the page: of the commands the tasks run, the keys that no longer work.
     const runs = [...new Set(off.tasks.flatMap((task) => task.keys.filter((act) => 'run' in act).map((act) => act.run)))]
-    const keys = await page.evaluate((ids) => ids.map((id) => ({ id, all: window.__arch3d.allCommands().find((one) => one.id === id)?.keys ?? [], work: window.__arch3d.tutorials.keysFor(id) })), runs)
+    const keys = await page.evaluate((ids) => ids.map((id) => ({ id, all: window.__app.allCommands().find((one) => one.id === id)?.keys ?? [], work: window.__app.tutorials.keysFor(id) })), runs)
     const lost = keys.filter((one) => one.work.length < one.all.length)
     const single = keys.flatMap((one) => one.work).filter((chord) => chord.length === 1)
     step.expect('single-key shortcuts are off in the tutorial\'s page', lost.length > 0 ? `${plural(lost.length, 'command')} of its tasks lost a key: ${lost.map((one) => `${one.id} (${one.all.join(', ')} → ${one.work.join(', ') || 'no key'})`).join('; ')}` : { keys, kept: await page.evaluate((key) => window.localStorage.getItem(key), KEPT.singleKeys) }, lost.length > 0 && single.length === 0, 'a key of one character works for no command of its tasks')

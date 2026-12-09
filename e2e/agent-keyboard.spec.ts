@@ -142,7 +142,7 @@ test('Esc on a waiting picture gives the keyboard to the message box: a picture 
  */
 const drawing = (page: Page): Promise<Record<string, unknown>> =>
   page.evaluate(() => {
-    const { useDoc, useUI, factory } = window.__arch3d
+    const { useDoc, useUI, factory } = window.__app
     const { doc } = useDoc.getState()
     const { tool, placing } = useUI.getState()
     const { playing, time } = factory.useRun.getState()

@@ -39,7 +39,7 @@ async function at(page: Page): Promise<string[]> {
 }
 
 async function up(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(500)
 }
@@ -47,12 +47,12 @@ async function up(page: Page): Promise<void> {
 /** The drawing on the stage gets this name and one shape more: it has changes that were never saved. */
 const change = (page: Page, name: string) =>
   page.evaluate((as) => {
-    const { doc, renameDocument, addNode } = window.__arch3d.useDoc.getState()
+    const { doc, renameDocument, addNode } = window.__app.useDoc.getState()
     renameDocument(as)
     addNode({ layerId: doc.layers[0].id, label: `A shape of ${as}`, x: 40, z: 40 })
   }, name)
 
-const onStage = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)
+const onStage = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.name)
 
 /** Everything that the browser keeps between visits, key by key. */
 const kept = (page: Page) => page.evaluate(() => Object.fromEntries(Object.entries(window.localStorage)) as Record<string, string>)
@@ -67,7 +67,7 @@ const ofTheApp = (keys: string[]) => keys.filter((key) => TECH.browserPrefix.rea
 /** What the page shows of what was kept: the drawing on the stage, the theme, and which of the two interfaces stands. */
 async function shown(page: Page): Promise<{ drawing: string; theme: string; simple: boolean }> {
   const simple = await page.getByTestId('lean-top').isVisible()
-  return { drawing: await onStage(page), theme: await page.evaluate(() => window.__arch3d.useUI.getState().theme), simple }
+  return { drawing: await onStage(page), theme: await page.evaluate(() => window.__app.useUI.getState().theme), simple }
 }
 
 /** What the list of commands says of the first recent diagram, once a drawing's name is typed into it. */
@@ -117,7 +117,7 @@ async function recentRows(page: Page) {
 
 /** File, Open diagram by its keys, answered with a file of that name which holds the stage's drawing under an id and a name of its own. */
 async function openFile(page: Page, file: string, id: string, name: string): Promise<void> {
-  const text = await page.evaluate(([as, named]) => JSON.stringify({ ...window.__arch3d.useDoc.getState().doc, id: as, name: named }), [id, name])
+  const text = await page.evaluate(([as, named]) => JSON.stringify({ ...window.__app.useDoc.getState().doc, id: as, name: named }), [id, name])
   const chooser = page.waitForEvent('filechooser')
   // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
   await viewAtRest(page)
@@ -174,7 +174,7 @@ const noteMessages = (page: Page) =>
       for (const { message } of toasts) if (!said.includes(message)) said.push(message)
     }
     const waiting = setInterval(() => {
-      const useUI = window.__arch3d?.useUI
+      const useUI = window.__app?.useUI
       if (!useUI) return
       clearInterval(waiting)
       note(useUI.getState().toasts)
@@ -187,7 +187,7 @@ const seen = (page: Page, shape: string) =>
   page.evaluate(async (id) => {
     const databases = (await window.indexedDB.databases()).map((one) => one.name ?? '').sort()
     const said = (window as unknown as { saidFromTheStart: string[] }).saidFromTheStart
-    return { picture: window.__arch3d.useDoc.getState().doc.nodes[id]?.imageSrc, databases, said: [...said] }
+    return { picture: window.__app.useDoc.getState().doc.nodes[id]?.imageSrc, databases, said: [...said] }
   }, shape)
 
 for (const [ui, shell] of [
@@ -203,9 +203,9 @@ for (const [ui, shell] of [
     // A browser that kept nothing: a drawing with changes is put away for a new one, which is changed too, and the theme is chosen.
     const errors = await at(page)
     await change(page, 'First drawing')
-    await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+    await page.evaluate(() => window.__app.runCommand('file.new'))
     await change(page, 'Second drawing')
-    await page.evaluate(() => window.__arch3d.useUI.getState().setTheme('light'))
+    await page.evaluate(() => window.__app.useUI.getState().setTheme('light'))
     await expect.poll(() => inSlot(page, WRITTEN), { timeout: 60_000 }).toBe('Second drawing')
     const written = await kept(page)
     expect(errors).toEqual([])
@@ -248,7 +248,7 @@ for (const [ui, shell] of [
     const errors = await at(page)
     await change(page, 'Drawing with a picture')
     const shot = await page.evaluate((src) => {
-      const { doc, addNode } = window.__arch3d.useDoc.getState()
+      const { doc, addNode } = window.__app.useDoc.getState()
       return addNode({ kind: 'image', layerId: doc.layers[0].id, label: 'A picture', x: 0, z: 220, imageSrc: src })
     }, PNG)
     await expect.poll(() => slotText(page, WRITTEN), { timeout: 60_000 }).toContain(shot)
@@ -306,7 +306,7 @@ test('a browser that an older copy filled and that holds one key of today’s wo
   // A browser that kept nothing: a drawing with changes is put away for a new one, which is changed too.
   const errors = await at(page)
   await change(page, 'First drawing')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await change(page, 'Second drawing')
   await expect.poll(() => inSlot(page, WRITTEN), { timeout: 60_000 }).toBe('Second drawing')
   const written = await kept(page)

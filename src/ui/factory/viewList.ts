@@ -246,7 +246,7 @@ function rowOf(said: RowSaid): ViewRow {
 }
 
 /**
- * For tests and harness scripts, `window.__arch3d.factory.views`:
+ * For tests and harness scripts, `window.__app.factory.views`:
  * - `register(row, parts?)` puts a view on the strip: `{ view: 'x-look', name: 'Look', about: 'A look of my own' }`
  *   is enough (the icon, the command, the motion "beats" and the lens "none" are filled in), with what it puts in
  *   its places (`{ Card: () => null }`). Answers the function that takes both back.
@@ -281,7 +281,7 @@ const handle = {
 }
 
 function publish(): void {
-  const debug = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const debug = (globalThis as { __app?: Record<string, unknown> }).__app
   if (!debug) return
   debug.factory = { ...(debug.factory as object | undefined), views: handle }
   globalThis.dispatchEvent?.(new Event('arch3d:views'))

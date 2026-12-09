@@ -414,9 +414,9 @@ function Words({ carry, doc }: { carry: LayerCarry; doc: ArchDocument }) {
   )
 }
 
-/** For scripts and the browser tests, `window.__arch3d.layerCarry.pull()`: the pull of the moment, null at rest (./carry.ts). */
+/** For scripts and the browser tests, `window.__app.layerCarry.pull()`: the pull of the moment, null at rest (./carry.ts). */
 function answerScripts(): void {
-  const handle = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const handle = (globalThis as { __app?: Record<string, unknown> }).__app
   if (handle) handle.layerCarry = { pull: carryPull }
 }
 

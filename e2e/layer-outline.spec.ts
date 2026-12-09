@@ -27,7 +27,7 @@ interface Sheet {
 /** What the stage draws of the sheet of the layer in hand. */
 const sheetInHand = (page: Page) =>
   page.evaluate(() => {
-    const { bridge, useUI } = window.__arch3d
+    const { bridge, useUI } = window.__app
     const inHand = useUI.getState().activeLayerId
     const found: Sheet[] = []
     // oxlint-disable-next-line typescript/no-explicit-any
@@ -51,7 +51,7 @@ const sheetInHand = (page: Page) =>
 /** What the layer in hand keeps of its sheet in the document. */
 const kept = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const layer = useDoc.getState().doc.layers.find((l: { id: string }) => l.id === useUI.getState().activeLayerId)
     return { solid: 'solid' in layer, outlineOnly: layer.outlineOnly === true }
   })

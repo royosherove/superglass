@@ -33,7 +33,7 @@ function saidInRed(page: Page): string[] {
 /** Lays an image shape that holds the address on the open drawing; answers the shape's id. */
 const lay = (page: Page, imageSrc: string): Promise<string> =>
   page.evaluate((src) => {
-    const state = window.__arch3d.useDoc.getState() as { doc: { layers: Array<{ id: string }> }; addNode: (input: object) => string }
+    const state = window.__app.useDoc.getState() as { doc: { layers: Array<{ id: string }> }; addNode: (input: object) => string }
     return state.addNode({ kind: 'image', layerId: state.doc.layers[0].id, x: 0, z: 220, size: { width: 120, depth: 120 }, imageSrc: src, label: 'Mark' })
   }, imageSrc)
 
@@ -60,7 +60,7 @@ const showsThePicture = (page: Page, id: string) => async (): Promise<boolean> =
 const onTheCard = (page: Page, id: string): Promise<{ width: number; height: number } | null> =>
   page.evaluate((nodeId) => {
     let handed: { width: number; height: number } | null = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((part: object) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((part: object) => {
       const material = (part as { material?: { isMeshStandardMaterial?: boolean; map?: { image?: { width: number; height: number } } | null } }).material
       const picture = material?.isMeshStandardMaterial ? material.map?.image : undefined
       if (picture) handed = { width: picture.width, height: picture.height }
@@ -76,7 +76,7 @@ test('a shape that holds an SVG picture of 24 by 24 shows it at that size, and t
   await expect.poll(() => onTheCard(page, shape)).toEqual({ width: 24, height: 24 })
   await expect.poll(showsThePicture(page, shape)).toBe(true)
 
-  const written = await page.evaluate(async () => (await window.__arch3d.exportApi.exportDiagram('json', {})).blob.text())
+  const written = await page.evaluate(async () => (await window.__app.exportApi.exportDiagram('json', {})).blob.text())
   expect(written).toContain(JSON.stringify(SAYS_24_BY_24))
   expect(said).toEqual([])
 })

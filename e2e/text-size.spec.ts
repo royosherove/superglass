@@ -184,7 +184,7 @@ for (const app of INTERFACES) {
     test('by the list of commands: "larger interface" steps once on the bare page and says so, Enter alone steps again, and "interface text size" opens Settings at the part with the keyboard on its row', async ({ page }) => {
       await openApp(page, `sample=tiny&mode=2d&app=${app}`)
       const stage = await stageBox(page)
-      const zoom = () => page.evaluate(() => window.__arch3d.useUI.getState().zoomPercent)
+      const zoom = () => page.evaluate(() => window.__app.useUI.getState().zoomPercent)
       const zoomed = await zoom()
 
       await page.keyboard.press('ControlOrMeta+k')
@@ -238,6 +238,6 @@ test('a page that opens with a kept size is large at its first frame, and after 
   expect(await firstFrames()).toEqual([{ step: '130', body: '17px' }])
   expect(await sizes(page)).toEqual(TABLE['130'])
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   expect(await firstFrames()).toEqual([{ step: '130', body: '17px' }])
 })

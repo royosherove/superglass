@@ -3324,7 +3324,7 @@ on screen changes: the camera, the selection and the undo history stay, and what
 sent goes to the file as the next save.
 
 For the chrome and for scripts, `src/remote` exports `useRemote` (a zustand store, also at
-`window.__arch3d.remote.useRemote`):
+`window.__app.remote.useRemote`):
 
 ```ts
 interface RemoteStatus {

@@ -21,15 +21,15 @@ interface Pose {
 /** What the app says, in the classic UI and in the simple one. */
 const VOICE = '.chrome-toast, [data-testid="lean-said"] .lean-said__words'
 
-const pose = (page: Page) => page.evaluate(() => window.__arch3d.bridge.camera!.getPose() as Pose)
-const viewMode = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().viewMode as string)
-const openDiagram = (page: Page) => page.evaluate(() => (window.__arch3d.useDoc.getState().doc.openDiagramId ?? null) as string | null)
+const pose = (page: Page) => page.evaluate(() => window.__app.bridge.camera!.getPose() as Pose)
+const viewMode = (page: Page) => page.evaluate(() => window.__app.useUI.getState().viewMode as string)
+const openDiagram = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId ?? null) as string | null)
 /** The camera of the start view of the diagram on the stage; null where it has none. */
 const startPose = (page: Page) =>
-  page.evaluate(() => ((window.__arch3d.useDoc.getState().doc.views as Array<{ start?: boolean; pose: unknown }>).find((view) => view.start === true)?.pose ?? null) as Pose | null)
+  page.evaluate(() => ((window.__app.useDoc.getState().doc.views as Array<{ start?: boolean; pose: unknown }>).find((view) => view.start === true)?.pose ?? null) as Pose | null)
 /** The saved views of the diagram on the stage: each by its name and whether it carries the mark. */
 const views = (page: Page) =>
-  page.evaluate(() => (window.__arch3d.useDoc.getState().doc.views as Array<{ name: string; start?: boolean }>).map((view) => [view.name, view.start === true]))
+  page.evaluate(() => (window.__app.useDoc.getState().doc.views as Array<{ name: string; start?: boolean }>).map((view) => [view.name, view.start === true]))
 
 /**
  * True where two poses show one picture: the eye in the same place, looking the same way, at the same zoom. The
@@ -53,7 +53,7 @@ function samePicture(a: Pose, b: Pose): boolean {
 /** Gives the first shape of the drawing a diagram inside that holds two shapes, and answers the shape's id. The stage stays at the top. */
 function shapeWithADiagramInside(page: Page): Promise<string> {
   return page.evaluate(() => {
-    const store = () => window.__arch3d.useDoc.getState()
+    const store = () => window.__app.useDoc.getState()
     const [id] = Object.keys(store().doc.nodes)
     store().createSubDiagram(id)
     store().enterDiagram(id)
@@ -67,7 +67,7 @@ function shapeWithADiagramInside(page: Page): Promise<string> {
 
 /** A person's own press to go inside: with the shape selected, the command's own key (Cmd+Enter on a Mac). */
 async function goInside(page: Page, id: string): Promise<void> {
-  await page.evaluate((nodeId) => window.__arch3d.useUI.getState().select({ nodeIds: [nodeId] }), id)
+  await page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId] }), id)
   await page.keyboard.press('Control+Enter')
   await expect.poll(() => openDiagram(page)).not.toBeNull()
   await viewAtRest(page)
@@ -143,7 +143,7 @@ const SHOWS_NOTHING: Array<[string, Pose]> = [
 /** Makes a saved view at `at` the start view of the diagram on the stage, as an operation or a file leaves one there. */
 const layStartView = (page: Page, at: Pose) =>
   page.evaluate((pose) => {
-    const store = window.__arch3d.useDoc.getState()
+    const store = window.__app.useDoc.getState()
     store.setStartView(store.saveView('Opens here', pose))
   }, at)
 

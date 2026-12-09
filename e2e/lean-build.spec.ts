@@ -87,7 +87,7 @@ const hasTheClass = (page: Page): Promise<boolean> => root(page).evaluate((app) 
 const place = (page: Page, name: string) => page.locator(TOP).getByRole('tab', { name, exact: true })
 const listIsOpen = (page: Page, open: boolean) => expect(page.locator(LIST)).toHaveCount(open ? 1 : 0)
 /** The list of commands, which the card's button opens in the classic UI. */
-const commandsAreOpen = (page: Page, open: boolean) => page.waitForFunction((wanted) => (window.__arch3d.useUI.getState().dialog === 'palette') === wanted, open)
+const commandsAreOpen = (page: Page, open: boolean) => page.waitForFunction((wanted) => (window.__app.useUI.getState().dialog === 'palette') === wanted, open)
 /** Two frames: the window is laid out again after a part went or came. */
 const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<number[]> => {
@@ -119,7 +119,7 @@ const twoLines = async (page: Page) => [await box(page.locator(CELL)), await box
 async function opened(page: Page, query: string): Promise<string[]> {
   const errors = await openApp(page, query)
   await page.waitForFunction(() => {
-    const ids = (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
   })
   await viewAtRest(page)
@@ -172,7 +172,7 @@ test('“Shape…” stands on a line of its own above the foot line, in the sev
   expect([button[1] >= LINE_BOX[1], button[1] + button[3] <= LINE_BOX[1] + LINE_BOX[3]], '“Shape…” is whole on its line').toEqual([true, true])
   for (const { view, name } of SEVEN) {
     await press(page, place(page, name))
-    await page.waitForFunction((open) => window.__arch3d.useUI.getState().factoryView === open, view)
+    await page.waitForFunction((open) => window.__app.useUI.getState().factoryView === open, view)
     await viewAtRest(page)
     expect([await twoLines(page), await box(page.locator(SHAPE_BUTTON))], `${name}: the two lines and “Shape…”`).toEqual([[CELL_BOX, LINE_BOX, FOOT_BOX, 66], button])
     const stage = await box(page.locator(STAGE))
@@ -180,7 +180,7 @@ test('“Shape…” stands on a line of its own above the foot line, in the sev
     expect([stage.slice(0, 3), Math.round((stage[1] + stage[3] + under) * 10) / 10], `${name}: the stage begins where it began, and it or the panel under it reaches down to the cell`).toEqual([[0, 110, 1280], CELL_BOX[1]])
   }
   await press(page, place(page, BASIC))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode !== 'factory')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode !== 'factory')
   await viewAtRest(page)
   expect([await twoLines(page), await box(page.locator(SHAPE_BUTTON)), await box(page.locator(STAGE))], 'Basic: the two lines, “Shape…” and the stage').toEqual([[CELL_BOX, LINE_BOX, FOOT_BOX, 66], button, [0, 110, 1280, 544]])
   expect(errors).toEqual([])
@@ -193,8 +193,8 @@ async function inSight(page: Page, id: string): Promise<boolean> {
   return at.x > x && at.x < x + width && at.y > y && at.y < y + height
 }
 
-const label = (page: Page, id: string): Promise<string> => page.evaluate((node) => window.__arch3d.useDoc.getState().doc.nodes[node].label as string, id)
-const handAndMenus = (page: Page) => page.evaluate(() => [window.__arch3d.useUI.getState().tool, window.__arch3d.useUI.getState().placing, window.__arch3d.useUI.getState().dialog, document.querySelectorAll('[role="menu"]').length])
+const label = (page: Page, id: string): Promise<string> => page.evaluate((node) => window.__app.useDoc.getState().doc.nodes[node].label as string, id)
+const handAndMenus = (page: Page) => page.evaluate(() => [window.__app.useUI.getState().tool, window.__app.useUI.getState().placing, window.__app.useUI.getState().dialog, document.querySelectorAll('[role="menu"]').length])
 /** How many lines the words of an element stand on. */
 const linesOf = (locator: Locator): Promise<number> =>
   locator.evaluate((element) => {
@@ -203,7 +203,7 @@ const linesOf = (locator: Locator): Promise<number> =>
     return new Set([...words.getClientRects()].map((one) => Math.round(one.top))).size
   })
 const connectors = (page: Page, from: string, to: string): Promise<number> =>
-  page.evaluate(([source, target]) => Object.values(window.__arch3d.useDoc.getState().doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === source && edge.target.nodeId === target).length, [from, to])
+  page.evaluate(([source, target]) => Object.values(window.__app.useDoc.getState().doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === source && edge.target.nodeId === target).length, [from, to])
 
 /** One shape by the list: a press on “Shape…”, the letters, Return (or `key` in its place), its name, Return. Answers the line that stood under the field before the Return, and the new shape's id. */
 async function addByTheList(page: Page, letters: string, name: string, key = 'Enter'): Promise<{ said: string; id: string }> {
@@ -229,7 +229,7 @@ test('a press on “Shape…” opens the list of shapes upward from the tool li
   await press(page, page.locator(SHAPE_BUTTON))
   await listIsOpen(page, true)
   await expect(page.locator(FIELD)).toBeFocused()
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().dialog), 'the list of commands stays closed').toBeNull()
+  expect(await page.evaluate(() => window.__app.useUI.getState().dialog), 'the list of commands stays closed').toBeNull()
   // The list stands over the drawing at the window's left, once it has come: its foot on the tool line, its head no higher than the drawing's.
   await page.locator(LIST).evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
   const list = await box(page.locator(LIST))
@@ -264,10 +264,10 @@ test('a press on “Shape…” opens the list of shapes upward from the tool li
 test('on a plain diagram: “box” typed into “Shape…” and Return put a box in the middle of what is in sight, its name open, joined to nothing; the next kind lands at that box’s right, connected from it, and the line under the field said so before the Return', async ({ page }) => {
   const errors = await openApp(page, PLAIN_WITH_SHAPES)
   await viewAtRest(page)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().appMode)).toBe('basic')
+  expect(await page.evaluate(() => window.__app.useUI.getState().appMode)).toBe('basic')
   const lines = await edgeCount(page)
   const first = await addByTheList(page, 'box', 'Till')
-  expect([first.said, await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].kind, first.id), await edgeCount(page)]).toEqual([LANDS_IN_THE_MIDDLE, 'box', lines])
+  expect([first.said, await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind, first.id), await edgeCount(page)]).toEqual([LANDS_IN_THE_MIDDLE, 'box', lines])
   await viewAtRest(page)
   expect(await inSight(page, first.id), 'the box is in sight').toBe(true)
   const second = await addByTheList(page, 'queue', 'Orders')
@@ -337,7 +337,7 @@ test('at 130 per cent at 1,024 px, with a shape of a short name selected, the li
   const errors = await opened(page, LEAN)
   await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '130' })), TEXT_KEY)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(SHAPE_BUTTON)).toBeVisible()
   await viewAtRest(page)
@@ -357,7 +357,7 @@ test('at 130 per cent at 1,024 px the list of shapes stands whole in the window 
   const errors = await opened(page, LEAN)
   await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '130' })), TEXT_KEY)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(SHAPE_BUTTON)).toBeVisible()
   await viewAtRest(page)
@@ -431,7 +431,7 @@ test('a first kind of a family is three presses: “Shape…”, the family’s 
   await expect.poll(() => nodeCount(page)).toBe(shapes + 1)
   await expect(page.locator(NAME)).toBeFocused()
   const [added] = await lastNodeIds(page, 1)
-  expect(await page.evaluate((id) => `insert.concept.${window.__arch3d.useDoc.getState().doc.nodes[id].concept}`, added), `${name} stands on the drawing`).toBe(command)
+  expect(await page.evaluate((id) => `insert.concept.${window.__app.useDoc.getState().doc.nodes[id].concept}`, added), `${name} stands on the drawing`).toBe(command)
   expect(errors).toEqual([])
 })
 
@@ -449,7 +449,7 @@ test('on a plain diagram the first name is the basic shapes’: it is lit as the
   await expect.poll(() => nodeCount(page)).toBe(shapes + 1)
   await expect(page.locator(NAME)).toBeFocused()
   const [added] = await lastNodeIds(page, 1)
-  expect(await page.evaluate((id) => `insert.${window.__arch3d.useDoc.getState().doc.nodes[id].kind}`, added)).toBe(command)
+  expect(await page.evaluate((id) => `insert.${window.__app.useDoc.getState().doc.nodes[id].kind}`, added)).toBe(command)
   expect(errors).toEqual([])
 })
 
@@ -483,7 +483,7 @@ test('in the distraction-free build with work at risk the tool line stands where
   // One change by the keys, to a drawing that this browser keeps nowhere: every shape a step to the right.
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('ArrowRight')
-  await page.waitForFunction(() => window.__arch3d.useDoc.getState().dirty === true)
+  await page.waitForFunction(() => window.__app.useDoc.getState().dirty === true)
   await page.keyboard.press('Escape')
   await expect(page.locator(WARNING)).toHaveText(EXAMPLE_IN_FRONT.changed.label)
   const button = await box(page.locator(SHAPE_BUTTON))
@@ -548,7 +548,7 @@ test('at the largest text, 150 per cent, both lines stand as they stand at 100: 
   const usual = await box(page.locator(SHAPE_BUTTON))
   await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '150' })), TEXT_KEY)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(SHAPE_BUTTON)).toBeVisible()
   await viewAtRest(page)
@@ -622,7 +622,7 @@ test('“Connect” is lit while in the hand and a second press puts it down: by
   await expect(page.locator(WORDS)).toHaveText([SHAPE, CONNECT, TEXT])
 
   await press(page, place(page, BASIC))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode !== 'factory')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode !== 'factory')
   await viewAtRest(page)
   await expect(page.locator(WORDS)).toHaveText([SHAPE, CONNECT, TEXT])
   await litAndPutDown('a plain diagram')
@@ -659,7 +659,7 @@ test('“Text”: a press lights it and puts a text in the hand, a click on the 
   await expect(page.locator(NAME_FIELD)).toBeFocused()
   const at = await shapeOnPage(page, landed)
   expect(
-    [await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].kind as string, landed), (await ui<{ id: string } | null>(page, 'editing'))?.id, Math.abs(at.x - spot!.x) < 60 && Math.abs(at.y - spot!.y) < 60, await lit(page), await inHand(page)],
+    [await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, landed), (await ui<{ id: string } | null>(page, 'editing'))?.id, Math.abs(at.x - spot!.x) < 60 && Math.abs(at.y - spot!.y) < 60, await lit(page), await inHand(page)],
     'a text, its name open, where the click was; no button is lit and the hand is empty',
   ).toEqual(['text', landed, true, [false, false, false], 'select'])
   expect(errors).toEqual([])
@@ -672,7 +672,7 @@ test('at 130 and at 150 per cent in a window 1,024 px wide the three stand whole
   for (const step of ['130', '150']) {
     await page.evaluate(([key, kept]) => window.localStorage.setItem(key, kept), [TEXT_KEY, JSON.stringify({ step })])
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
     await page.evaluate(() => document.fonts.ready)
     await expect(page.locator(WORDS)).toHaveText([SHAPE, CONNECT, TEXT])
     await viewAtRest(page)
@@ -714,12 +714,12 @@ test('an empty factory and an empty plain diagram: the card and the foot say “
   await page.keyboard.press('Escape')
 
   await press(page, place(page, BASIC))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode !== 'factory')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode !== 'factory')
   await emptied(page)
   await expect(page.locator(PLAIN_SAYS)).toHaveText(byToolLine.plainCard)
   await expect(page.locator(SENTENCE)).toHaveText(byToolLine.plain)
   // The Hand has no button on the line: its sentence names it by its command's own title, and Esc puts it down.
-  const hand = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'tool.hand')!.title)
+  const hand = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'tool.hand')!.title)
   await page.keyboard.press('h')
   await expect(page.locator(SENTENCE)).toHaveText(new RegExp(`^${hand}: drag to pan\\. .+ to zoom\\. Esc goes back to selecting\\.$`))
   await page.keyboard.press('Escape')
@@ -800,7 +800,7 @@ const SAID = '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__w
 const MORE_BUTTON = '[data-testid="lean-place"] [data-testid="lean-more"] button'
 const moreRow = (page: Page, words: string) => page.locator('.k-menu .k-menu__item').filter({ has: page.locator('.k-menu__label', { hasText: words }) })
 /** Whether a run is on the stage, and whether it plays. */
-const runNow = (page: Page): Promise<boolean[]> => page.evaluate(() => [window.__arch3d.factory.useRun.getState().run !== null, window.__arch3d.factory.useRun.getState().playing as boolean])
+const runNow = (page: Page): Promise<boolean[]> => page.evaluate(() => [window.__app.factory.useRun.getState().run !== null, window.__app.factory.useRun.getState().playing as boolean])
 const playIsGrey = (page: Page): Promise<boolean> => page.locator(PLAY_BUTTON).evaluate((button) => button.getAttribute('aria-disabled') === 'true')
 /** The buttons of the run bar that are in sight, by their commands. */
 const runBarHolds = (page: Page): Promise<(string | null)[]> => page.locator(`${RUN_BAR} button:visible`).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-command')))
@@ -841,7 +841,7 @@ test('“Play” is grey on an empty drawing, with one shape and with two that n
   expect([tests.said, await nodeCount(page), await edgeCount(page)], 'the next shape lands connected').toEqual([connectsFrom('Coder'), 2, 1])
   await expect.poll(() => playIsGrey(page), { message: 'two shapes are connected: “Play” is live' }).toBe(false)
   await press(page, play)
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().run !== null && window.__arch3d.factory.useRun.getState().beats >= 1)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null && window.__app.factory.useRun.getState().beats >= 1)
   await expect(page.locator(RUN_BAR)).toBeVisible()
   await expect(play.locator('.k-btn__label')).toHaveText(PLAY)
   expect(errors).toEqual([])
@@ -870,7 +870,7 @@ test('“Play” is grey where the one piece of work would start at a shape that
   await expect.poll(() => connectors(page, planner.id, coder.id), { message: 'the first shape is connected to the second' }).toBe(1)
   await expect.poll(() => playIsGrey(page), { message: 'a hand-off leaves the shape at which the work starts: “Play” is live' }).toBe(false)
   await press(page, play)
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().run !== null && window.__arch3d.factory.useRun.getState().beats >= 1)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null && window.__app.factory.useRun.getState().beats >= 1)
   await expect(page.locator(RUN_BAR)).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -894,7 +894,7 @@ test('no run bar lies on Build’s drawing before the first Play, on the example
   await expect(page.locator(RUN_BAR)).toHaveCount(0)
 
   // One press plays, and the run bar comes with the run; a second press pauses.
-  const playing = (is: boolean) => page.waitForFunction((wanted) => window.__arch3d.factory.useRun.getState().playing === wanted, is)
+  const playing = (is: boolean) => page.waitForFunction((wanted) => window.__app.factory.useRun.getState().playing === wanted, is)
   await press(page, play)
   await playing(true)
   await expect(play).toHaveAttribute('aria-pressed', 'true')
@@ -916,7 +916,7 @@ test('no run bar lies on Build’s drawing before the first Play, on the example
   await page.setViewportSize({ width: 1024, height: 720 })
   await page.evaluate(([key, kept]) => window.localStorage.setItem(key, kept), [TEXT_KEY, JSON.stringify({ step: '150' })])
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(`${LINE} .k-btn__label`)).toHaveText([SHAPE, CONNECT, TEXT, PLAY])
   await viewAtRest(page)
@@ -937,7 +937,7 @@ const PLACE_LINE = '[data-testid="lean-place"]'
 const PICKER = '[data-testid="scenario-picker"]'
 const PICKER_BUTTON = `${PICKER} button.factory-picker__button`
 /** The name of the scenario in hand. */
-const scenarioNow = (page: Page): Promise<string> => page.evaluate(() => window.__arch3d.factory.openScenario().name as string)
+const scenarioNow = (page: Page): Promise<string> => page.evaluate(() => window.__app.factory.openScenario().name as string)
 
 test('More, the scenario’s row: Build’s place line holds no picker; the first of Build’s own rows of “More” says “Scenario: ” and the scenario’s name, with its key; a press on it puts the picker on the tool line, directly before “Play”, with its list open; a scenario taken there is the one in hand, and the row then names it; the backslash opens the list again; in Observe the picker stands in the place line, and back in Build it is on neither line; with the picker standing the line is whole at 150 per cent in a window 1,024 px wide', async ({ page }) => {
   const errors = await opened(page, LEAN)
@@ -990,7 +990,7 @@ test('More, the scenario’s row: Build’s place line holds no picker; the firs
   await page.setViewportSize({ width: 1024, height: 720 })
   await page.evaluate(([key, kept]) => window.localStorage.setItem(key, kept), [TEXT_KEY, JSON.stringify({ step: '150' })])
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(PLAY_BUTTON)).toBeVisible()
   await viewAtRest(page)
@@ -1100,7 +1100,7 @@ test('let go inside a zone it lands in the zone', async ({ page }) => {
   const errors = await opened(page, LEAN)
   await emptied(page)
   const zone = await addByTheList(page, 'zone', 'Team')
-  expect(await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].kind as string, zone.id)).toBe('zone')
+  expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, zone.id)).toBe('zone')
   await viewAtRest(page)
   const row = await rowFor(page, 'agent')
   await carried(page, row, await shapeOnPage(page, zone.id))
@@ -1110,7 +1110,7 @@ test('let go inside a zone it lands in the zone', async ({ page }) => {
   await expect(page.locator(NAME)).toBeFocused()
   const inTheZone = await page.evaluate(
     ([around, id]) => {
-      const { nodes } = window.__arch3d.useDoc.getState().doc as { nodes: Record<string, { position: { x: number; z: number }; size: { width: number; depth: number } }> }
+      const { nodes } = window.__app.useDoc.getState().doc as { nodes: Record<string, { position: { x: number; z: number }; size: { width: number; depth: number } }> }
       const [zone, shape] = [nodes[around], nodes[id]]
       return Math.abs(shape.position.x - zone.position.x) < zone.size.width / 2 && Math.abs(shape.position.z - zone.position.z) < zone.size.depth / 2
     },
@@ -1173,7 +1173,7 @@ test('Shift: three of one kind by three presses on the drawing, and Esc ends it'
     await page.mouse.up()
     await expect.poll(() => nodeCount(page), { message: `press ${presses + 1} on the drawing lands one more` }).toBe(presses + 2)
   }
-  const kinds = await page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { concept?: string }>).map((node) => node.concept))
+  const kinds = await page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { concept?: string }>).map((node) => node.concept))
   expect([kinds.slice(1), await edgeCount(page), await inHand(page), (await placing(page))?.concept], 'three of the kind, joined to nothing, and the kind is still in the hand').toEqual([[kind, kind, kind], 0, 'place', kind])
   await page.keyboard.press('Escape')
   await expect.poll(() => handAndMenus(page), { message: 'Esc ends it' }).toEqual(['select', null, null, 0])
@@ -1185,7 +1185,7 @@ test('a row carried in 3D lands on the layer in hand', async ({ page }) => {
   const errors = await opened(page, `${LEAN.replace('mode=2d', 'mode=3d')}`)
   // The layer in hand is another than the one the page starts with.
   const layer = await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const other = (useDoc.getState().doc.layers as Array<{ id: string; visible: boolean; locked: boolean }>).find((one) => one.id !== useUI.getState().activeLayerId && one.visible && !one.locked)!
     useUI.getState().setActiveLayer(other.id)
     return other.id
@@ -1198,6 +1198,6 @@ test('a row carried in 3D lands on the layer in hand', async ({ page }) => {
   await expect.poll(() => nodeCount(page), { message: 'one shape lands' }).toBe(shapes + 1)
   const [landed] = await lastNodeIds(page, 1)
   await expect(page.locator(NAME)).toBeFocused()
-  expect([await ui<string>(page, 'viewMode'), await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].layerId as string, landed), await handAndMenus(page)], 'in 3D, on the layer in hand, and nothing is left in the hand').toEqual(['3d', layer, ['select', null, null, 0]])
+  expect([await ui<string>(page, 'viewMode'), await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].layerId as string, landed), await handAndMenus(page)], 'in 3D, on the layer in hand, and nothing is left in the hand').toEqual(['3d', layer, ['select', null, null, 0]])
   expect(errors).toEqual([])
 })

@@ -344,7 +344,7 @@ describe('the handle for scripts', () => {
   async function withHandle(body: (page: { views: Handle; told: () => string[][]; other: () => number | undefined }) => Promise<void>): Promise<void> {
     vi.resetModules()
     const app: { factory?: { views?: Handle; other?: number } } = { factory: { other: 1 } }
-    ;(globalThis as { __arch3d?: unknown }).__arch3d = app
+    ;(globalThis as { __app?: unknown }).__app = app
     const told = vi.fn(() => Object.keys(app.factory?.views ?? {}))
     window.addEventListener('arch3d:views', told)
     try {
@@ -353,7 +353,7 @@ describe('the handle for scripts', () => {
       await body({ views: app.factory!.views!, told: () => told.mock.results.map((result) => result.value as string[]), other: () => app.factory?.other })
     } finally {
       window.removeEventListener('arch3d:views', told)
-      delete (globalThis as { __arch3d?: unknown }).__arch3d
+      delete (globalThis as { __app?: unknown }).__app
     }
   }
 

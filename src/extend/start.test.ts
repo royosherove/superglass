@@ -16,7 +16,7 @@ type Handle = Record<'check' | 'offer' | 'add' | 'accept' | 'setOn' | 'takeOut' 
 
 afterEach(() => {
   forgetTaking()
-  delete (window as unknown as { __arch3d?: unknown }).__arch3d
+  delete (window as unknown as { __app?: unknown }).__app
 })
 
 describe('startExtensions', () => {
@@ -24,10 +24,10 @@ describe('startExtensions', () => {
     const { startExtensions, whenFirstTaken, firstTaken } = await import('./start')
     expect(firstTaken()).toBe(false)
     expect(kinds()).toEqual([])
-    // boot() makes `window.__arch3d` after the start, in the same task: so does the test.
+    // boot() makes `window.__app` after the start, in the same task: so does the test.
     const debug: Record<string, unknown> = {}
     startExtensions()
-    ;(window as unknown as { __arch3d: unknown }).__arch3d = debug
+    ;(window as unknown as { __app: unknown }).__app = debug
     // The shell was handed the first taking in ONE call, before anything else was done (no kind was registered yet).
     expect(held).toHaveLength(1)
     expect(held[0].until).toBe(whenFirstTaken())
@@ -38,7 +38,7 @@ describe('startExtensions', () => {
     expect(kinds().map((row) => row.id)).toEqual(['view', 'icons', 'rule'])
     expect(hasTaker('view')).toBe(true)
 
-    // The handle is laid once boot() has made `window.__arch3d`.
+    // The handle is laid once boot() has made `window.__app`.
     const handle = debug.extend as Handle
     expect(Object.keys(handle).sort()).toEqual(['accept', 'add', 'check', 'list', 'offer', 'putBack', 'putNewer', 'setOn', 'takeOut'])
 

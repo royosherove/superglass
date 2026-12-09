@@ -41,7 +41,7 @@ const NOTE = 'Gemini CLI may answer without seeing a picture: nobody has tried i
 async function loadAgain(page: Page, step?: TextStep): Promise<void> {
   if (step) await page.evaluate((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), step)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await sideTab(page, 'Agent').click()
   await expect(page.locator(BOX)).toBeVisible()

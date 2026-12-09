@@ -33,7 +33,7 @@ export interface Way {
 
 export const ways = (page: Page): Promise<Way[]> =>
   page.evaluate((prefix) => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { doc } = useDoc.getState()
     const root = bridge.root!
     const camera = root.camera
@@ -164,7 +164,7 @@ export interface LiftArrow {
  */
 export const liftArrow = (page: Page): Promise<LiftArrow | null> =>
   page.evaluate(() => {
-    const root = window.__arch3d.bridge.root!
+    const root = window.__app.bridge.root!
     const camera = root.camera
     camera.updateMatrixWorld()
     const rect = root.gl.domElement.getBoundingClientRect()

@@ -102,7 +102,7 @@ const letGo = (page: Page, files: Dropped[], at: { x: number; y: number }, alt =
       under.dispatchEvent(event('dragover'))
       await new Promise((done) => setTimeout(done, 120))
       const hint = document.querySelector('[data-testid="drop-hint"]')?.textContent ?? null
-      const { root } = window.__arch3d.bridge
+      const { root } = window.__app.bridge
       root.camera.updateMatrixWorld()
       const stage = root.gl.domElement.getBoundingClientRect()
       const aim = root.camera.position.clone().set(((at.x - stage.left) / stage.width) * 2 - 1, 1 - ((at.y - stage.top) / stage.height) * 2, 0).unproject(root.camera)
@@ -115,7 +115,7 @@ const letGo = (page: Page, files: Dropped[], at: { x: number; y: number }, alt =
 
 const shapes = (page: Page): Promise<Shape[]> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, any> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, any> } }).doc
     return Object.values(nodes).map((node) => ({
       id: node.id,
       kind: node.kind,
@@ -133,15 +133,15 @@ const shapes = (page: Page): Promise<Shape[]> =>
 
 /** Runs a command from the list of commands by its title, as a person types it: the title is read from the command. */
 async function runFromList(page: Page, id: string): Promise<void> {
-  const title = await page.evaluate((command) => window.__arch3d.allCommands().find((one: { id: string }) => one.id === command)!.title as string, id)
+  const title = await page.evaluate((command) => window.__app.allCommands().find((one: { id: string }) => one.id === command)!.title as string, id)
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type(title)
   await page.keyboard.press('Enter')
 }
 
-const steps = (page: Page) => page.evaluate(() => (window.__arch3d.useDoc.getState() as { past: unknown[] }).past.length)
-const selected = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState() as { selection: { nodeIds: string[] } }).selection.nodeIds)
-const messages = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
+const steps = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState() as { past: unknown[] }).past.length)
+const selected = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as { selection: { nodeIds: string[] } }).selection.nodeIds)
+const messages = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
 
 /**
  * Waits until the view has stood still for a second, looking in every frame. In AI factory it slides a while after
@@ -151,7 +151,7 @@ const viewAtRest = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<void>((done) => {
-        const { camera } = window.__arch3d.bridge.root
+        const { camera } = window.__app.bridge.root
         const view = (): string => [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.zoom].join(' ')
         let last = view()
         let since = performance.now()
@@ -192,7 +192,7 @@ async function dropOne(page: Page, file: Dropped, at: { x: number; y: number }, 
 
 /** The shape stands where its file was let go: on the grid, so a cell from the pointer at the most. */
 async function expectWhereLetGo(page: Page, shape: Landed): Promise<void> {
-  const cell = await page.evaluate(() => (window.__arch3d.useDoc.getState() as { doc: { settings: { gridSize: number } } }).doc.settings.gridSize)
+  const cell = await page.evaluate(() => (window.__app.useDoc.getState() as { doc: { settings: { gridSize: number } } }).doc.settings.gridSize)
   expect(Math.abs(shape.x - shape.aim.x), `${shape.label} across`).toBeLessThanOrEqual(cell)
   expect(Math.abs(shape.z - shape.aim.z), `${shape.label} down`).toBeLessThanOrEqual(cell)
 }
@@ -228,7 +228,7 @@ for (const app of ['factory', 'basic'] as const) {
       await drag(page, await shapeOnPage(page, house.id), await shapeOnPage(page, photo.id))
       expect(await edgeCount(page)).toBe(edges + 1)
       const ends = await page.evaluate(() => {
-        const all = Object.values((window.__arch3d.useDoc.getState() as { doc: { edges: Record<string, any> } }).doc.edges)
+        const all = Object.values((window.__app.useDoc.getState() as { doc: { edges: Record<string, any> } }).doc.edges)
         const last = all[all.length - 1]
         return [last.source.nodeId, last.target.nodeId]
       })
@@ -347,7 +347,7 @@ for (const app of ['factory', 'basic'] as const) {
       await expectWhereLetGo(page, card)
       await expect.poll(async () => await messages(page)).toContain('“package.json” was added as the file “Package”, kept inside this drawing. Superglass found no diagram to open: it is kept as a file.')
       const kept = await page.evaluate((id) => {
-        const { doc } = window.__arch3d.useDoc.getState() as { doc: { files?: Record<string, { name: string; bytes: number; data?: string }>; nodes: Record<string, { file?: string }> } }
+        const { doc } = window.__app.useDoc.getState() as { doc: { files?: Record<string, { name: string; bytes: number; data?: string }>; nodes: Record<string, { file?: string }> } }
         const file = doc.files?.[doc.nodes[id].file ?? '']
         return file && { name: file.name, bytes: file.bytes, inside: file.data !== undefined }
       }, card.id)
@@ -365,7 +365,7 @@ for (const app of ['factory', 'basic'] as const) {
       await page.keyboard.press('v')
 
       // The saved diagram behind so much white space that its first bytes tell nothing: only its name and its type call it a diagram.
-      const saved = await page.evaluate(() => JSON.stringify((window.__arch3d.useDoc.getState() as { doc: unknown }).doc))
+      const saved = await page.evaluate(() => JSON.stringify((window.__app.useDoc.getState() as { doc: unknown }).doc))
       await page.keyboard.press('ControlOrMeta+a')
       await page.keyboard.press('Delete')
       await expect.poll(async () => (await shapes(page)).length).toBe(0)
@@ -414,7 +414,7 @@ test.describe('what a dropped file is, is told by what is in it', () => {
     expect((await shapes(page)).map((shape) => shape.label)).toEqual(['Part', 'Spec', 'Notes'])
     expect(await steps(page), 'one undo step a file').toBe(before + 2)
     const kept = await page.evaluate(() => {
-      const { doc } = window.__arch3d.useDoc.getState() as { doc: { files?: Record<string, { name: string; type: string; data?: string }>; nodes: Record<string, { file?: string }> } }
+      const { doc } = window.__app.useDoc.getState() as { doc: { files?: Record<string, { name: string; type: string; data?: string }>; nodes: Record<string, { file?: string }> } }
       return Object.values(doc.nodes).map((node) => {
         const file = doc.files?.[node.file ?? '']
         return file ? `${file.name} ${file.type} ${file.data ? 'inside the drawing' : 'in the store'}` : 'no file'
@@ -466,7 +466,7 @@ test.describe('what a dropped file is, is told by what is in it', () => {
 
   test('a diagram file still opens, whatever it is named', async ({ page }) => {
     await openApp(page, 'sample=tiny&mode=2d')
-    const saved = await page.evaluate(() => JSON.stringify((window.__arch3d.useDoc.getState() as { doc: unknown }).doc))
+    const saved = await page.evaluate(() => JSON.stringify((window.__app.useDoc.getState() as { doc: unknown }).doc))
     const count = (await shapes(page)).length
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Delete')
@@ -505,7 +505,7 @@ test.describe('an SVG that is not whole in its shape', () => {
 
   test('the flat picture of a small drawing is small: an SVG of 437 bytes with a gradient grows the diagram by under 20,000 characters', async ({ page }) => {
     await openEmpty(page, 'sample=tiny&mode=2d')
-    const written = () => page.evaluate(() => JSON.stringify((window.__arch3d.useDoc.getState() as { doc: unknown }).doc).length)
+    const written = () => page.evaluate(() => JSON.stringify((window.__app.useDoc.getState() as { doc: unknown }).doc).length)
     const empty = await written()
     await dropOne(page, { name: 'losing.svg', type: 'image/svg+xml', text: LOSING }, { x: 560, y: 380 })
     await page.getByTestId('drop-as-picture').click()
@@ -664,7 +664,7 @@ test('a held model and a held PDF say before they are let go what letting go add
  */
 const holdThenLetGo = (page: Page, points: Array<{ x: number; y: number }>) =>
   page.evaluate(async (points) => {
-    const { root } = window.__arch3d.bridge
+    const { root } = window.__app.bridge
     const stage = root.gl.domElement.getBoundingClientRect()
     const square = (): { x: number; z: number } | null => {
       const drawn = root.scene.getObjectByName('drop-spot')
@@ -705,7 +705,7 @@ const holdThenLetGo = (page: Page, points: Array<{ x: number; y: number }>) =>
     const carried = new DataTransfer()
     carried.items.add(new File([stl.buffer], 'part.stl', { type: 'model/stl' }))
     tell('drop', points[points.length - 1], carried)
-    const standing = (): number => Object.keys((window.__arch3d.useDoc.getState() as { doc: { nodes: object } }).doc.nodes).length
+    const standing = (): number => Object.keys((window.__app.useDoc.getState() as { doc: { nodes: object } }).doc.nodes).length
     const atDrop = { square: square(), shapes: standing() }
     let empty = 0
     let framesToStand = 0
@@ -721,7 +721,7 @@ const holdThenLetGo = (page: Page, points: Array<{ x: number; y: number }>) =>
 test('while a 3D model is held over the drawing a square marks where it will stand and follows the pointer; let go, the square stays until the model stands in it', async ({ page }) => {
   await openEmpty(page, 'sample=tiny&mode=2d')
   await viewAtRest(page)
-  const cell = await page.evaluate(() => (window.__arch3d.useDoc.getState() as { doc: { settings: { gridSize: number } } }).doc.settings.gridSize)
+  const cell = await page.evaluate(() => (window.__app.useDoc.getState() as { doc: { settings: { gridSize: number } } }).doc.settings.gridSize)
   const { seen, atDrop, empty, framesToStand, framesToGo, squareWent } = await holdThenLetGo(page, [
     { x: 560, y: 380 },
     { x: 760, y: 300 },
@@ -744,12 +744,12 @@ test('while a 3D model is held over the drawing a square marks where it will sta
   await expect.poll(async () => (await shapes(page)).map((shape) => shape.label)).toEqual(['Part'])
   const [model] = await shapes(page)
   expect({ x: model.x, z: model.z }).toEqual(seen[2].square)
-  expect(await page.evaluate(() => window.__arch3d.bridge.root.scene.getObjectByName('drop-spot') !== undefined)).toBe(false)
+  expect(await page.evaluate(() => window.__app.bridge.root.scene.getObjectByName('drop-spot') !== undefined)).toBe(false)
 })
 
 test('a file let go while presenting is not added, and one sentence says to leave presenting', async ({ page }) => {
   await openEmpty(page, 'sample=tiny&mode=2d')
-  await page.evaluate(() => window.__arch3d.useUI.setState({ presenting: true }))
+  await page.evaluate(() => window.__app.useUI.setState({ presenting: true }))
   const held = await letGo(page, [{ name: 'bell-icon.png', type: 'image/png', png: 64 }], { x: 560, y: 380 })
   expect(held.taken).toBe(true)
   await expect.poll(async () => await messages(page)).toContain('Leave presenting to add files.')
@@ -766,7 +766,7 @@ test('a file that is taken gets its sentence in sight: the file and the shape it
 
 test('a file let go while an export runs is not added, and one sentence says why', async ({ page }) => {
   await openEmpty(page, 'sample=tiny&mode=2d')
-  await page.evaluate(() => window.__arch3d.useUI.setState({ exporting: true }))
+  await page.evaluate(() => window.__app.useUI.setState({ exporting: true }))
   const held = await letGo(page, [{ name: 'bell-icon.png', type: 'image/png', png: 64 }], { x: 560, y: 380 })
   expect(held.taken).toBe(true)
   await expect.poll(async () => await messages(page)).toContain('Nothing was added: an export is running. Drop the files again when it is done.')
@@ -777,7 +777,7 @@ test('an SVG let go with Alt held is kept light: its flat picture is under 40,00
   await openEmpty(page, 'sample=tiny&mode=2d')
   const flat = await dropOne(page, { name: 'evening-sky.svg', type: 'image/svg+xml', text: SKY }, { x: 560, y: 380 }, true)
   expect(flat).toMatchObject({ kind: 'image', label: 'Evening sky', picture: true })
-  const characters = await page.evaluate((id) => (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { imageSrc: string }> } }).doc.nodes[id].imageSrc.length, flat.id)
+  const characters = await page.evaluate((id) => (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { imageSrc: string }> } }).doc.nodes[id].imageSrc.length, flat.id)
   expect(characters).toBeLessThan(40_000)
 })
 
@@ -806,7 +806,7 @@ test('a file shape gives its file back: the panel names the file, its kind and i
 
 test('a file chosen with the keys goes the road of a drop: the command of Insert, From a file, Any file… adds it as a shape', async ({ page }) => {
   await openEmpty(page, 'sample=tiny&mode=2d')
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles([{ name: 'meeting-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('what was said') }])
   await expect.poll(async () => await messages(page)).toContain('“meeting-notes.txt” was added as the file “Meeting notes”, kept inside this drawing.')
   expect((await shapes(page)).map((shape) => shape.label)).toEqual(['Meeting notes'])
@@ -819,7 +819,7 @@ test('a file chosen with the keys goes the road of a drop: the command of Insert
  */
 const fillTable = (page: Page, bound: number) =>
   page.evaluate((bound) => {
-    const { doc, apply } = window.__arch3d.useDoc.getState() as { doc: Record<string, any>; apply: (recipe: (draft: Record<string, any>) => void) => void }
+    const { doc, apply } = window.__app.useDoc.getState() as { doc: Record<string, any>; apply: (recipe: (draft: Record<string, any>) => void) => void }
     const card = Object.values(doc.nodes)[0] as Record<string, unknown>
     const nodes: Record<string, unknown> = {}
     const files: Record<string, unknown> = { ...doc.files }
@@ -836,12 +836,12 @@ const fillTable = (page: Page, bound: number) =>
 /** Of the drawing's table of files: how many entries it has, and of these ids what stands under each: the file's name, and whether its bytes are inside. */
 const tableSays = (page: Page, ids: string[]) =>
   page.evaluate((ids) => {
-    const files = ((window.__arch3d.useDoc.getState() as { doc: { files?: Record<string, { name: string; data?: string }> } }).doc.files ?? {}) as Record<string, { name: string; data?: string }>
+    const files = ((window.__app.useDoc.getState() as { doc: { files?: Record<string, { name: string; data?: string }> } }).doc.files ?? {}) as Record<string, { name: string; data?: string }>
     const under = (id: string): string => (files[id] === undefined ? 'nothing' : `${files[id].name}${files[id].data === undefined ? '' : ', its bytes inside'}`)
     return { entries: Object.keys(files).length, under: ids.map(under) }
   }, ids)
 
-const drawingAsText = (page: Page) => page.evaluate(() => JSON.stringify((window.__arch3d.useDoc.getState() as { doc: unknown }).doc))
+const drawingAsText = (page: Page) => page.evaluate(() => JSON.stringify((window.__app.useDoc.getState() as { doc: unknown }).doc))
 
 /** Deletes a card as a person does: a click on it, then the key. */
 async function clickAndDelete(page: Page, id: string): Promise<void> {
@@ -899,14 +899,14 @@ test('a file that the drawing keeps inside is not sent again where a server is: 
   await expect.poll(async () => await messages(page)).toEqual([kept])
   // From here the page has a server, and the same file is let go again.
   await page.evaluate(() => {
-    ;(window.__arch3d.useUI as unknown as { setState(state: { toasts: never[] }): void }).setState({ toasts: [] })
-    window.__arch3d.remote.useRemote.setState({ connected: true })
+    ;(window.__app.useUI as unknown as { setState(state: { toasts: never[] }): void }).setState({ toasts: [] })
+    window.__app.remote.useRemote.setState({ connected: true })
   })
   await dropOne(page, spec, { x: 700, y: 380 })
   await expect.poll(async () => await messages(page)).toEqual([kept])
   expect(uploads).toEqual([])
   const files = await page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { file?: string }>; files?: Record<string, { data?: string }> } }
+    const { doc } = window.__app.useDoc.getState() as { doc: { nodes: Record<string, { file?: string }>; files?: Record<string, { data?: string }> } }
     return { named: Object.values(doc.nodes).map((node) => node.file), inside: Object.values(doc.files ?? {}).map((file) => file.data !== undefined) }
   })
   expect(files.named).toHaveLength(2)
@@ -947,8 +947,8 @@ test('a drawing that came with more bytes inside one entry than a drawing lays i
   await expect.poll(async () => await tableSays(page, ['f1']), { timeout: 30_000 }).toEqual({ entries: 1, under: ['report.pdf, its bytes inside'] })
   // From here the page has a server, and the file of that hash is let go.
   await page.evaluate(() => {
-    ;(window.__arch3d.useUI as unknown as { setState(state: { toasts: never[] }): void }).setState({ toasts: [] })
-    window.__arch3d.remote.useRemote.setState({ connected: true })
+    ;(window.__app.useUI as unknown as { setState(state: { toasts: never[] }): void }).setState({ toasts: [] })
+    window.__app.remote.useRemote.setState({ connected: true })
   })
   const report = await dropOne(page, { name: 'report.pdf', type: 'application/pdf', text: mine }, { x: 700, y: 380 })
   await expect.poll(async () => await messages(page)).toEqual([takenWords([{ file: 'report.pdf', shape: report.label, as: 'file', kept: 'server' }])])

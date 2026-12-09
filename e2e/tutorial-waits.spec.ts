@@ -25,10 +25,10 @@ const card = (page: Page) => page.locator('[data-tutorial-card="firstSteps"]')
 /** The field of the list of commands: where the keyboard is while the list is open. */
 const field = (page: Page) => page.getByRole('combobox', { name: 'Find a command' })
 const button = (page: Page, name: string) => card(page).locator(`[data-tutorial-button="${name}"]`)
-const drawingId = (page: Page): Promise<string> => page.evaluate(() => window.__arch3d.useDoc.getState().doc.id)
+const drawingId = (page: Page): Promise<string> => page.evaluate(() => window.__app.useDoc.getState().doc.id)
 /** A message the app has up, by its words. */
 const said = (page: Page, words: string) => page.locator('.chrome-toast', { hasText: words })
-const shapes = (page: Page): Promise<string[]> => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { label: string }>).map((node) => node.label))
+const shapes = (page: Page): Promise<string[]> => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { label: string }>).map((node) => node.label))
 
 /** Lets frames of the page pass: the engine has had its turns, and what it does by itself it has done. */
 const framesPass = (page: Page, count: number): Promise<void> =>
@@ -118,7 +118,7 @@ test('the list of commands opened while the lesson was on its way stands when th
   await expect(waits).toHaveCount(0)
   await expect(card(page)).toHaveAttribute('data-phase', 'task')
   await expect(card(page)).toHaveAttribute('data-task', 'zoom')
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)).toBe('Practice: First steps')
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.name)).toBe('Practice: First steps')
   expect(errors).toEqual([])
 })
 
@@ -142,7 +142,7 @@ test('a name of the diagram being typed while the lesson was on its way stands w
   await page.keyboard.press('Enter')
   await expect(card(page)).toHaveAttribute('data-phase', 'task')
   await expect(card(page)).toHaveAttribute('data-task', 'zoom')
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)).toBe('Practice: First steps')
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.name)).toBe('Practice: First steps')
   expect(errors).toEqual([])
 })
 
@@ -157,7 +157,7 @@ test('a key of the person\'s own is heard with the keyboard in the lesson\'s car
   // waits. It came from the stage, so it ends that round, and the drawing is put back once more.
   await page.keyboard.press('ControlOrMeta+Alt+/')
   await expect(button(page, 'leave')).toBeFocused()
-  await page.waitForFunction((was) => window.__arch3d.useDoc.getState().doc.id !== was, first)
+  await page.waitForFunction((was) => window.__app.useDoc.getState().doc.id !== was, first)
   // Cmd+K as that round begins, before a key of the lesson's, with the keyboard on "Leave": their list opens.
   await page.keyboard.press('ControlOrMeta+k')
   await expect(field(page)).toBeFocused()

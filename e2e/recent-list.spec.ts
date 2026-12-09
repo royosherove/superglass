@@ -10,9 +10,9 @@ import { openApp } from './helpers.ts'
 
 /** The diagram on the stage as the text of a file of its own, under another name. */
 const asFile = (page: Page, name: string) =>
-  page.evaluate((as) => JSON.stringify({ ...window.__arch3d.useDoc.getState().doc, id: `d_${as.toLowerCase()}`, name: as }), name)
+  page.evaluate((as) => JSON.stringify({ ...window.__app.useDoc.getState().doc, id: `d_${as.toLowerCase()}`, name: as }), name)
 
-const onStage = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)
+const onStage = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.name)
 
 /** "Open diagram" from the File menu with a real pointer, answered with a file of that name. */
 async function openFile(page: Page, name: string, text: string): Promise<void> {

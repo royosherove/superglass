@@ -10,7 +10,7 @@ const ROBOT =
 
 const shapes = (page: Page) =>
   page.evaluate(() => {
-    const doc = window.__arch3d.useDoc.getState().doc
+    const doc = window.__app.useDoc.getState().doc
     const nodes = Object.values(doc.nodes) as Array<{ kind: string }>
     return { theme: doc.settings.shapeTheme as string, total: nodes.length, pictures: nodes.filter((n) => n.kind === 'art').length }
   })
@@ -24,7 +24,7 @@ test.describe('shape themes and picture shapes', () => {
 
     // The registry says which themes there are (a new set of icons is a new pack under builtin/): the
     // five this test has always counted on are named, and Shift+T goes round every one the registry holds, once.
-    const themes = await page.evaluate(() => (window.__arch3d.art.shapeThemes() as Array<{ id: string }>).map((t) => t.id))
+    const themes = await page.evaluate(() => (window.__app.art.shapeThemes() as Array<{ id: string }>).map((t) => t.id))
     for (const id of ['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes', 'classic']) expect(themes).toContain(id)
     const seen = [start.theme]
     for (let i = 1; i < themes.length; i++) {
@@ -37,10 +37,10 @@ test.describe('shape themes and picture shapes', () => {
     // Whatever the theme, the factory is the same factory.
     expect((await shapes(page)).total).toBe(start.total)
 
-    await page.evaluate(() => window.__arch3d.runCommand('theme.classic'))
+    await page.evaluate(() => window.__app.runCommand('theme.classic'))
     await page.waitForTimeout(300)
     expect((await shapes(page)).pictures).toBe(0)
-    await page.evaluate(() => window.__arch3d.runCommand('theme.tiles'))
+    await page.evaluate(() => window.__app.runCommand('theme.tiles'))
     await page.waitForTimeout(300)
     expect(await shapes(page)).toEqual(start)
     expect(errors).toEqual([])
@@ -49,18 +49,18 @@ test.describe('shape themes and picture shapes', () => {
   test('a picture of your own becomes a shape that stands up in 3D', async ({ page }) => {
     const errors = await openApp(page, 'sample=tiny&mode=3d')
     const id = await page.evaluate((svg) => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       return useDoc.getState().addNode({ layerId: useUI.getState().activeLayerId, artSvg: svg, label: 'Robot', x: 0, z: 240 }) as string
     }, ROBOT)
     await page.waitForTimeout(900)
     const node = await page.evaluate((nodeId) => {
-      const n = window.__arch3d.useDoc.getState().doc.nodes[nodeId]
+      const n = window.__app.useDoc.getState().doc.nodes[nodeId]
       return { kind: n.kind as string, hasPicture: typeof n.artSvg === 'string', width: n.size.width as number }
     }, id)
     expect(node).toEqual({ kind: 'art', hasPicture: true, width: 96 })
     // It survives a round trip through the file format.
     const again = await page.evaluate(async (nodeId) => {
-      const file = await window.__arch3d.exportApi.exportDiagram('json', {})
+      const file = await window.__app.exportApi.exportDiagram('json', {})
       const text = await file.blob.text()
       return JSON.parse(text).nodes[nodeId].kind as string
     }, id)
@@ -72,8 +72,8 @@ test.describe('shape themes and picture shapes', () => {
 test.describe('show only', () => {
   test('Alt+Q shows only the selection and Shift+Alt+Q brings everything back', async ({ page }) => {
     const errors = await openApp(page, 'sample=kitchen&mode=2d')
-    const ids = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).slice(0, 2))
-    await page.evaluate((nodeIds) => window.__arch3d.useUI.getState().select({ nodeIds }), ids)
+    const ids = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).slice(0, 2))
+    await page.evaluate((nodeIds) => window.__app.useUI.getState().select({ nodeIds }), ids)
     await page.keyboard.press('Alt+KeyQ')
     await page.waitForTimeout(400)
     expect(await ui<string[] | null>(page, 'shownNodeIds')).toEqual(ids)
@@ -87,13 +87,13 @@ test.describe('show only', () => {
 test.describe('connector ends', () => {
   test('an end keeps the place along a side it was given, through undo and a reload of the file', async ({ page }) => {
     const errors = await openApp(page, 'sample=tiny&mode=2d')
-    const edgeId = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges)[0])
-    await page.evaluate((id) => window.__arch3d.useDoc.getState().updateEdge(id, { source: { side: 'e', offset: 0.6 } }), edgeId)
+    const edgeId = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges)[0])
+    await page.evaluate((id) => window.__app.useDoc.getState().updateEdge(id, { source: { side: 'e', offset: 0.6 } }), edgeId)
     await page.waitForTimeout(400)
-    const end = () => page.evaluate((id) => window.__arch3d.useDoc.getState().doc.edges[id].source as { side: string; offset?: number }, edgeId)
+    const end = () => page.evaluate((id) => window.__app.useDoc.getState().doc.edges[id].source as { side: string; offset?: number }, edgeId)
     expect(await end()).toMatchObject({ side: 'e', offset: 0.6 })
     // A place along a side means nothing on an automatic end: the store drops it.
-    await page.evaluate((id) => window.__arch3d.useDoc.getState().updateEdge(id, { source: { side: 'auto' } }), edgeId)
+    await page.evaluate((id) => window.__app.useDoc.getState().updateEdge(id, { source: { side: 'auto' } }), edgeId)
     expect((await end()).offset).toBeUndefined()
     await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(300)

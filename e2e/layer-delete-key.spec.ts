@@ -24,18 +24,18 @@ interface OnDrawing {
 
 const layersSeen = (page: Page): Promise<LayerSeen[]> =>
   page.evaluate(() => {
-    const doc: OnDrawing = window.__arch3d.useDoc.getState().doc
+    const doc: OnDrawing = window.__app.useDoc.getState().doc
     return doc.layers.map((l) => ({ id: l.id, name: l.name, shapes: Object.values(doc.nodes).filter((n) => n.layerId === l.id).map((n) => n.id) }))
   })
 
-const said = (page: Page): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((t: { message: string }) => t.message))
+const said = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().toasts.map((t: { message: string }) => t.message))
 
 const selected = (page: Page) => ui<{ nodeIds: string[]; edgeIds: string[] }>(page, 'selection')
 
 /** The middle of a layer's name tab on the page, read from the scene (as e2e/layer-tags.spec.ts reads the tags). */
 const tabOnPage = (page: Page, layerId: string): Promise<{ x: number; y: number } | null> =>
   page.evaluate((id) => {
-    const { scene, camera, gl } = window.__arch3d.bridge.root
+    const { scene, camera, gl } = window.__app.bridge.root
     const box = gl.domElement.getBoundingClientRect()
     let at: { x: number; y: number } | null = null
     // oxlint-disable-next-line typescript/no-explicit-any
@@ -180,7 +180,7 @@ async function pressToMove(page: Page, key: 'F6' | 'Tab'): Promise<void> {
 
 /** The keyboard goes into the list as a person brings it there: F6 to the pane's first button, then Tab. */
 async function keyboardIntoList(page: Page, layer: LayerSeen): Promise<void> {
-  const firstButton = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'layer.addAbove')!.title)
+  const firstButton = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'layer.addAbove')!.title)
   for (let press = 0; press < 9 && !(await keyboardOn(page)).control.startsWith(firstButton); press++) await pressToMove(page, 'F6')
   for (let press = 0; press < 6 && (await keyboardOn(page)).row === null; press++) await pressToMove(page, 'Tab')
   expect((await keyboardOn(page)).row, `the keyboard on the row of ${layer.name}`).toContain(layer.id)

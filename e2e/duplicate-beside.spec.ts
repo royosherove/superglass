@@ -39,7 +39,7 @@ interface Standing {
 const shapes = (page: Page): Promise<Standing[]> =>
   page.evaluate(() =>
     (
-      Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{
+      Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{
         id: string
         label: string
         kind: string
@@ -57,13 +57,13 @@ const shapes = (page: Page): Promise<Standing[]> =>
     })),
   )
 
-const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
-const connectors = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges).length)
+const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
+const connectors = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
 
 /** The drawing: a queue, and an agent in its row 40 units to its right, as two shapes dropped one after the other stand. Nothing else. */
 async function queueAndAgent(page: Page): Promise<{ queue: string; agent: string }> {
   const made = await page.evaluate((gap) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { doc } = useDoc.getState()
     useDoc.getState().removeItems(Object.keys(doc.nodes), Object.keys(doc.edges))
     const layerId = useUI.getState().activeLayerId
@@ -72,7 +72,7 @@ async function queueAndAgent(page: Page): Promise<{ queue: string; agent: string
     const width = (id: string) => useDoc.getState().doc.nodes[id].size.width as number
     useDoc.getState().updateNode(agent, { position: { x: width(queue) / 2 + gap + width(agent) / 2, z: 0 } })
     useUI.getState().select({ nodeIds: [], edgeIds: [] })
-    window.__arch3d.runCommand('view.fit')
+    window.__app.runCommand('view.fit')
     return { queue, agent }
   }, GAP)
   await viewAtRest(page)
@@ -87,7 +87,7 @@ async function press(page: Page, id: string): Promise<void> {
   await page.mouse.down()
   await page.mouse.up()
   await page.waitForFunction((shape) => {
-    const { nodeIds } = window.__arch3d.useUI.getState().selection
+    const { nodeIds } = window.__app.useUI.getState().selection
     return nodeIds.length === 1 && nodeIds[0] === shape
   }, id)
 }
@@ -97,7 +97,7 @@ async function copyMadeBy(page: Page, duplicate: () => Promise<void>): Promise<S
   const before = new Set((await shapes(page)).map((shape) => shape.id))
   await duplicate()
   await page.waitForFunction((count) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const ids = Object.keys(useDoc.getState().doc.nodes)
     const { nodeIds } = useUI.getState().selection
     return ids.length === count && nodeIds.length === 1 && ids.indexOf(nodeIds[0]) === count - 1
@@ -195,7 +195,7 @@ const cmdD = (page: Page) => () => page.keyboard.press('ControlOrMeta+d')
 /** Where a shape is drawn in the window, and whether the stage shows it whole; how many pixels a hundred units take. */
 const drawn = (page: Page, id: string): Promise<{ at: [number, number]; whole: boolean; zoom: number }> =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number }; size: { width: number; depth: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -218,7 +218,7 @@ async function copiedAndUndone(page: Page, id: string) {
   const after = await drawn(page, id)
   const theCopy = await drawn(page, copy.id)
   await page.keyboard.press('ControlOrMeta+z')
-  await page.waitForFunction((gone) => !(gone in window.__arch3d.useDoc.getState().doc.nodes), copy.id)
+  await page.waitForFunction((gone) => !(gone in window.__app.useDoc.getState().doc.nodes), copy.id)
   await viewAtRest(page)
   return { before, after, theCopy, undone: await drawn(page, id) }
 }

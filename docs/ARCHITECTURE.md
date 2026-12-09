@@ -2008,10 +2008,11 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
 
 ### 4.19 Debug handle
 
-`window.__arch3d = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, stageRoom, factory }`
+`window.__app = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, stageRoom, factory }`
 (`art` is the `src/art` module, `stageRoom` the last pass of the stage's room) where `exportApi` is the
 `src/export/index.ts` module and `sim` is the `src/sim/simStore.ts` module. Tests and harness scripts drive the app
-through it. `factory` holds `useRun`, `engine` and `stage` (§4.20) and, for tests and harness scripts, the
+through it. The app hangs the same object under the handle's earlier name too, so that a script written for that
+name still works. `factory` holds `useRun`, `engine` and `stage` (§4.20) and, for tests and harness scripts, the
 pure halves that `src/app/boot.ts` lists, with `openScenario`, `factoryGraph` and `shownAt`; it is put there a
 moment after startup, and a
 view may add a handle of its own under it (`factory.observe`). More handles are laid on it once it is
@@ -2423,7 +2424,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   the file holds, a file changed by hand too. `whenFirstTaken()` settles when the first list is in and what it
   holds was taken in or failed; until then the shell holds a kept view that was added (`holdAddedViews`), so
   that it is neither thrown out to Build before its row came nor kept open for a row that never comes.
-- **The tab's side, for scripts and tests**: `window.__arch3d.extend` (`check`, `offer`, `add`, `accept`,
+- **The tab's side, for scripts and tests**: `window.__app.extend` (`check`, `offer`, `add`, `accept`,
   `setOn`, `takeOut`, `putBack`, `putNewer`, `list`; `src/extend/start.ts`). Every function but `list` answers
   once the change is kept and what follows from it is on the screen. `offer(json, by?)` is what a tool of the
   agent's amounts to: kept as offered until `accept(id)`, the card's button; `add(json)` is a person's own,
@@ -2741,7 +2742,7 @@ Tutorials get a person who is new to the app started, one feature at a time.
   `src/ui/tutorials/Clip.test.tsx` and `clip.css.test.ts`; what an agent is told: `src/tutorials/told.test.ts`. In
   the running app the walk of the tutorials (`scripts/walk-tutorials.mjs`, as a browser test
   `e2e/tutorials-walk.spec.ts`, once in each theme) carries out every task of every tutorial by real keys and holds
-  that a tutorial costs nobody their work; it reads the table of tasks from the page (`window.__arch3d.tutorials`,
+  that a tutorial costs nobody their work; it reads the table of tasks from the page (`window.__app.tutorials`,
   `src/tutorials/handle.ts`), so a tutorial that joins the list is walked with no line more.
 
 ### 4.23 Readable names
@@ -3600,7 +3601,7 @@ Read `docs/ui-kit.md` and build every piece of chrome from the kit. Tokens live 
 Chord syntax is documented at the top of the registry. `Mod` = ⌘ on macOS, Ctrl elsewhere.
 
 The registry holds more commands than the ids below: in the running app
-`window.__arch3d.allCommands()` gives every one. An id with no chord after it has none.
+`window.__app.allCommands()` gives every one. An id with no chord after it has none.
 
 **Tools** `tool.select` V · `tool.hand` H (hold Space = temporary) · `tool.connect` C · `tool.cancel` Escape
 (one press gets out of one thing, in this order: text selected on the page, which the press lets go of and
@@ -3816,7 +3817,7 @@ of the seven views may use, since one view is open at a time. A list with a comm
 whole, and so is a list for a view that was added (§4.21): such a view has no commands of its own. Each of the five
 keeps its list in the `commands.ts` beside it (`src/ui/factory/<view>/commands.ts`, which exports
 `<view>Commands()`), and the registry is the list of them: 134 (Build 23, Story 25, Simulate 33,
-Observe 29, Bottleneck 24). In the running app `window.__arch3d.allCommands()` has them with the rest, each
+Observe 29, Bottleneck 24). In the running app `window.__app.allCommands()` has them with the rest, each
 under its view's prefix, and the cheat sheet lists the open view's.
 
 Those six and the two shared chords beside them are **one grammar for the keys**: each of the eight means the

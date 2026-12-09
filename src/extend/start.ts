@@ -125,7 +125,7 @@ function readWhenTheTabComesToADiagram(): void {
 }
 
 /**
- * For scripts, the browser tests and whoever checks: `window.__arch3d.extend`. Every function but `list` answers
+ * For scripts, the browser tests and whoever checks: `window.__app.extend`. Every function but `list` answers
  * a promise, settled once the change is kept and what follows from it is on the screen. `offer(json, by?)` is
  * what a tool of the agent's amounts to: kept as offered until `accept(id)`, the card's button. `add(json)` is a
  * person's own, added at once, as "Add from a file" does. `setOn`, `takeOut`, `putBack` and `putNewer` (the way
@@ -162,7 +162,7 @@ export function startExtensions(): void {
   if (typeof window !== 'undefined') {
     // The debug handle is created at the end of boot(); add to it once that has happened.
     queueMicrotask(() => {
-      const debug = (window as unknown as { __arch3d?: Record<string, unknown> }).__arch3d
+      const debug = (window as unknown as { __app?: Record<string, unknown> }).__app
       if (debug) debug.extend = handle
     })
   }

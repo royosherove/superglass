@@ -209,7 +209,7 @@ for (const size of [
     // At a desk: the page's own largest size, whatever the window's width.
     expect(await sizeOf(page, '.voice-sign__state')).toBeLessThan(24)
 
-    await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
+    await page.evaluate(() => window.__app.runCommand('factory.present'))
     await expect(sign(page)).toHaveAttribute('data-voice-room', '')
     await say(page, server, 'add a gate after the builder')
     await expect(sign(page).locator('.voice-sign__words')).toHaveText('“add a gate after the builder”', { timeout: 20_000 })
@@ -248,7 +248,7 @@ async function bringTo(page: Page, id: string, to: { x: number; y: number }): Pr
   for (const way of [1, -1]) {
     const at = await shapeOnPage(page, id)
     if (Math.abs(at.x - to.x) + Math.abs(at.y - to.y) < 4) return
-    await page.evaluate(([dx, dy]) => window.__arch3d.bridge.camera?.panBy(dx, dy, { animate: false }), [way * (to.x - at.x), way * (to.y - at.y)])
+    await page.evaluate(([dx, dy]) => window.__app.bridge.camera?.panBy(dx, dy, { animate: false }), [way * (to.x - at.x), way * (to.y - at.y)])
     await viewAtRest(page)
   }
 }
@@ -257,7 +257,7 @@ async function bringTo(page: Page, id: string, to: { x: number; y: number }): Pr
 async function selectUnderTheSign(page: Page, what: 'shape' | 'connector'): Promise<void> {
   const stage = (await page.getByTestId('stage').boundingBox())!
   const [from, to] = await page.evaluate(() => {
-    const edge = Object.values(window.__arch3d.useDoc.getState().doc.edges)[0] as { source: { nodeId: string }; target: { nodeId: string } }
+    const edge = Object.values(window.__app.useDoc.getState().doc.edges)[0] as { source: { nodeId: string }; target: { nodeId: string } }
     return [edge.source.nodeId, edge.target.nodeId]
   })
   await bringTo(page, from, { x: stage.x + 250, y: stage.y + 200 })
@@ -397,7 +397,7 @@ const signAtRest = (page: Page) =>
           const place = document.querySelector('.voice-place')
           const at = place?.getBoundingClientRect()
           const now = at ? `${at.x},${at.y},${at.width},${at.height},${place?.hasAttribute('data-voice-short')}` : ''
-          const room = (window.__arch3d as unknown as { stageRoom: { places: ReadonlyMap<string, { stood: { unrested?: string } | null }> } | null }).stageRoom
+          const room = (window.__app as unknown as { stageRoom: { places: ReadonlyMap<string, { stood: { unrested?: string } | null }> } | null }).stageRoom
           const waits = room?.places.get('voice-sign')?.stood?.unrested !== undefined
           same = now !== '' && now === was && !waits ? same + 1 : 0
           was = now
@@ -423,7 +423,7 @@ async function picturesUnder(page: Page, thing: Locator): Promise<string[]> {
 /** Where the shape at the drawing's upper left is drawn, and its id. */
 async function upperLeftShape(page: Page): Promise<{ id: string; x: number; y: number }> {
   const id = await page.evaluate(() => {
-    const shapes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as { id: string; position: { x: number; y: number; z?: number } }[]
+    const shapes = Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; position: { x: number; y: number; z?: number } }[]
     const along = (shape: (typeof shapes)[number]): number => shape.position.x + (shape.position.z ?? shape.position.y)
     return shapes.reduce((first, shape) => (along(shape) < along(first) ? shape : first)).id
   })
@@ -603,7 +603,7 @@ async function watchThePlacesTaken(page: Page): Promise<void> {
     holder.signTaken = taken
     const look = (): void => {
       if (holder.signTaken !== taken) return
-      const room = (window.__arch3d as unknown as { stageRoom: { places: ReadonlyMap<string, { box: { x: number; y: number }; size: number }> } | null }).stageRoom
+      const room = (window.__app as unknown as { stageRoom: { places: ReadonlyMap<string, { box: { x: number; y: number }; size: number }> } | null }).stageRoom
       const place = room?.places.get('voice-sign')
       const now = place ? `${Math.round(place.box.x)},${Math.round(place.box.y)} ${place.size === 0 ? 'whole' : 'short'}` : ''
       if (now !== '' && taken[taken.length - 1] !== now) taken.push(now)
@@ -703,7 +703,7 @@ async function watchWhatLiesOnTheSign(page: Page): Promise<void> {
     holder.signUnder = seen
     const look = (): void => {
       if (holder.signUnder !== seen) return
-      const room = (window.__arch3d as unknown as { stageRoom: { places: ReadonlyMap<string, { stood: { unrested?: string; under?: readonly { id: string }[] } | null }> } | null }).stageRoom
+      const room = (window.__app as unknown as { stageRoom: { places: ReadonlyMap<string, { stood: { unrested?: string; under?: readonly { id: string }[] } | null }> } | null }).stageRoom
       const stood = room?.places.get('voice-sign')?.stood
       const cut = document.querySelector<HTMLElement>('.voice-place')?.style.clipPath ? 'cut' : ''
       const now = `${stood?.unrested ?? 'rests'}:${(stood?.under ?? []).map((thing) => thing.id).join(' ')}:${cut}`
@@ -817,7 +817,7 @@ async function emptyCanvasIn(page: Page, box: { x: number; y: number; width: num
     await twoFrames(page)
     const empty = await page.evaluate(
       (at) => {
-        const { hoveredNodeId, hoveredEdgeId } = window.__arch3d.useUI.getState()
+        const { hoveredNodeId, hoveredEdgeId } = window.__app.useUI.getState()
         return document.elementFromPoint(at.x, at.y)?.tagName === 'CANVAS' && hoveredNodeId === null && hoveredEdgeId === null
       },
       { x, y },
@@ -890,7 +890,7 @@ test('the room never hides the sign: it holds the short sign’s own size from t
   // took 30 px of the stage, at 1280 x 720 the whole sign has no clear place beside the tools of "Handoff": it is
   // short before the notch, and nothing has to give way at it.
   const errors = await openOnWorkspaceDiagram(page, { width: 1280, height: 750 }, 'dark', 'ai-software-factory')
-  await page.evaluate(() => window.__arch3d.useUI.getState().setViewMode('3d'))
+  await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
   await settled(page)
   await goInside(page, 'Coding agent')
   const [shape] = picked(await readRoom(page), { name: 'Handoff' })
@@ -901,7 +901,7 @@ test('the room never hides the sign: it holds the short sign’s own size from t
   await signAtRest(page)
 
   const told = await page.evaluate(() => {
-    const room = (window.__arch3d as unknown as { stageRoom: { input: { stage: { width: number }; things: { id: string; sizes: { width: number; height: number }[] }[] } } }).stageRoom
+    const room = (window.__app as unknown as { stageRoom: { input: { stage: { width: number }; things: { id: string; sizes: { width: number; height: number }[] }[] } } }).stageRoom
     return { stage: room.input.stage.width, sizes: room.input.things.find((thing) => thing.id === 'voice-sign')!.sizes }
   })
   const place = page.locator('.voice-place')
@@ -954,7 +954,7 @@ test('Basic is what it was: no microphone beside Send and no command of talking 
   await page.getByRole('button', { name: 'Save to the workspace and continue' }).click()
   await expect(box(page)).toBeVisible()
   await expect(page.locator('[data-voice-mic]')).toHaveCount(0)
-  expect(await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string }>).filter((command) => command.id.startsWith('voice.')).length)).toBe(0)
+  expect(await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string }>).filter((command) => command.id.startsWith('voice.')).length)).toBe(0)
   await noRealRecogniser(page)
   expect(errors).toEqual([])
 })

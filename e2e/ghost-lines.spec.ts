@@ -29,7 +29,7 @@ const lines = (page: Page) =>
   page.evaluate(() => {
     const found: Line[] = []
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root!.scene.traverse((group: any) => {
+    window.__app.bridge.root!.scene.traverse((group: any) => {
       if (!group.name.startsWith('edge:')) return
       const line: Line = { id: group.name.slice(5), fades: false, low: Infinity, high: -Infinity, pointable: false }
       // oxlint-disable-next-line typescript/no-explicit-any
@@ -54,7 +54,7 @@ const halfShownLines = async (page: Page) => (await lines(page)).filter((line) =
 /** The level of the sheet of the layer of that name. */
 const levelOf = (page: Page, name: string) =>
   page.evaluate((layerName) => {
-    const doc = window.__arch3d.useDoc.getState().doc
+    const doc = window.__app.useDoc.getState().doc
     const index = doc.layers.findIndex((l: { name: string }) => l.name === layerName)
     const ground = doc.layers.findIndex((l: { id: string }) => l.id === doc.groundLayerId)
     return (index - ground) * doc.settings.layerSpacing
@@ -70,7 +70,7 @@ async function tagOf(page: Page, name: string): Promise<{ x: number; y: number }
     .poll(
       async () =>
         (at = await page.evaluate((layerName) => {
-          const { bridge, useDoc } = window.__arch3d
+          const { bridge, useDoc } = window.__app
           const { scene, camera, gl } = bridge.root!
           const box = gl.domElement.getBoundingClientRect()
           const layer = useDoc.getState().doc.layers.find((l: { name: string }) => l.name === layerName)
@@ -93,7 +93,7 @@ async function tagOf(page: Page, name: string): Promise<{ x: number; y: number }
 /** The places of a connector's line on the page, a share of the way along what is drawn of it, nearest its shape first. */
 const placesOn = (page: Page, id: string) =>
   page.evaluate((edgeId) => {
-    const { scene, camera, gl } = window.__arch3d.bridge.root!
+    const { scene, camera, gl } = window.__app.bridge.root!
     const box = gl.domElement.getBoundingClientRect()
     const points: Array<{ x: number; y: number }> = []
     // oxlint-disable-next-line typescript/no-explicit-any
@@ -111,7 +111,7 @@ const placesOn = (page: Page, id: string) =>
   }, id) as Promise<Array<{ x: number; y: number }>>
 
 /** What the stage's cursor says: "pointer" where a click does something. */
-const cursor = (page: Page) => page.evaluate(() => window.__arch3d.bridge.root!.gl.domElement.style.cursor)
+const cursor = (page: Page) => page.evaluate(() => window.__app.bridge.root!.gl.domElement.style.cursor)
 
 /** Brings the pointer onto a ghost line where nothing else has it, and answers the place: the line lights there. */
 async function pointAt(page: Page, id: string): Promise<{ x: number; y: number }> {
@@ -121,7 +121,7 @@ async function pointAt(page: Page, id: string): Promise<{ x: number; y: number }
     await expect(page.locator('.whatis')).toHaveCount(0)
     await page.mouse.move(at.x - 20, at.y - 20)
     await page.mouse.move(at.x, at.y, { steps: 4 })
-    const lit = await page.waitForFunction(() => window.__arch3d.bridge.root!.gl.domElement.style.cursor === 'pointer', null, { timeout: 1500 }).then(
+    const lit = await page.waitForFunction(() => window.__app.bridge.root!.gl.domElement.style.cursor === 'pointer', null, { timeout: 1500 }).then(
       () => true,
       () => false,
     )
@@ -131,7 +131,7 @@ async function pointAt(page: Page, id: string): Promise<{ x: number; y: number }
 }
 
 const hiddenLayers = (page: Page) =>
-  page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => !l.visible).map((l: { name: string }) => l.name)) as Promise<string[]>
+  page.evaluate(() => window.__app.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => !l.visible).map((l: { name: string }) => l.name)) as Promise<string[]>
 
 /** Hides a shown layer as a person does on the stage: a click on its name tag, then on the eye at its end. */
 async function hideByItsTag(page: Page, name: string): Promise<void> {
@@ -185,10 +185,10 @@ test.describe('a connector to a layer that is not shown', () => {
   test('in Basic too: the layer in hand hidden with Shift+H, its neighbours’ connectors go out toward it', async ({ page }) => {
     const errors = await openApp(page, `app=basic&${EXAMPLE}&mode=3d`)
     expect(await halfShownLines(page)).toEqual([])
-    const before = await page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.map((l: { visible: boolean }) => l.visible))
+    const before = await page.evaluate(() => window.__app.useDoc.getState().doc.layers.map((l: { visible: boolean }) => l.visible))
     await page.getByTestId('stage').hover()
     await page.keyboard.press('Shift+H')
-    const hidden = await page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => !l.visible).map((l: { name: string }) => l.name))
+    const hidden = await page.evaluate(() => window.__app.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => !l.visible).map((l: { name: string }) => l.name))
     expect(before).toEqual([true, true, true])
     expect(hidden).toHaveLength(1)
     const level = await levelOf(page, hidden[0])
@@ -212,13 +212,13 @@ test.describe('a click on a connector to a layer that is not shown', () => {
     await expect.poll(async () => (await halfShownLines(page)).length).toBe(5)
     const at = await pointAt(page, ORDERS)
     // It is never the hovered connector of the editor: no end lights up, no handle answers.
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().hoveredEdgeId)).toBeNull()
+    expect(await page.evaluate(() => window.__app.useUI.getState().hoveredEdgeId)).toBeNull()
 
     await page.mouse.click(at.x, at.y)
     await expect.poll(() => hiddenLayers(page), { message: 'the click shows “Data”' }).toEqual([])
     await expect(page.getByText(/^The layer Data is shown again, to show Orders DB\. .+ hides it again\.$/)).toBeVisible()
     expect(await halfShownLines(page)).toEqual([])
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.edgeIds)).toEqual([])
+    expect(await page.evaluate(() => window.__app.useUI.getState().selection.edgeIds)).toEqual([])
     expect(await cursor(page)).toBe('')
 
     await page.keyboard.press('ControlOrMeta+z')
@@ -252,7 +252,7 @@ test.describe('a click on a connector to a layer that is not shown', () => {
     await page.mouse.click(at.x, at.y)
     await expect.poll(() => hiddenLayers(page), { message: 'the click shows “Data”' }).toEqual([])
 
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().hoveredEdgeId), { message: 'whole, it is the hovered connector where the pointer rests' }).toBe(ORDERS)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().hoveredEdgeId), { message: 'whole, it is the hovered connector where the pointer rests' }).toBe(ORDERS)
     await page.mouse.click(at.x, at.y, { button: 'right' })
     await expect(page.getByRole('menu', { name: 'Connector menu' })).toBeVisible()
     expect(errors).toEqual([])
@@ -268,9 +268,9 @@ test.describe('a click on a connector to a layer that is not shown', () => {
     const at = await pointAt(page, ORDERS)
     await page.mouse.click(at.x, at.y)
     await expect.poll(() => hiddenLayers(page), { message: 'the click shows “Data” and no other' }).toEqual(['Experience'])
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().soloRestore)).toBeNull()
+    expect(await page.evaluate(() => window.__app.useUI.getState().soloRestore)).toBeNull()
     // The sentence names the command by its own title, read from the app.
-    const showAll = await page.evaluate(() => window.__arch3d.allCommands().find((command: { id: string }) => command.id === 'layer.showAll')!.title)
+    const showAll = await page.evaluate(() => window.__app.allCommands().find((command: { id: string }) => command.id === 'layer.showAll')!.title)
     await expect(page.getByText(`“${showAll}”`, { exact: false })).toBeVisible()
     await expect(page.getByText(/^The layer Data is shown again, to show Orders DB\. .+ brings back the rest\.$/)).toBeVisible()
     expect(errors).toEqual([])
@@ -285,7 +285,7 @@ test.describe('a click on a connector to a layer that is not shown', () => {
     const at = await pointAt(page, UP)
     await page.mouse.click(at.x, at.y)
     await expect(page.getByText('Experience is not showing: only Services and the layers beneath it are. Hold its row to look at it, or press Esc to show everything.')).toBeVisible()
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().layerCutId)).not.toBeNull()
+    expect(await page.evaluate(() => window.__app.useUI.getState().layerCutId)).not.toBeNull()
     expect(await hiddenLayers(page)).toEqual([])
     expect((await halfShownLines(page)).length).toBe(2)
 

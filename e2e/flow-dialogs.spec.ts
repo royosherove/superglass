@@ -9,14 +9,14 @@ test.describe('data flow and dialogs', () => {
     await page.keyboard.press('p')
     await page.waitForTimeout(2500)
     const playing = await page.evaluate(() => {
-      const s = window.__arch3d.sim.useSim.getState()
+      const s = window.__app.sim.useSim.getState()
       return { playing: s.playing as boolean, emitted: s.stats.emitted as number }
     })
     expect(playing.playing).toBe(true)
     expect(playing.emitted).toBeGreaterThan(0)
     await page.keyboard.press('Shift+p')
     await page.waitForTimeout(200)
-    expect(await page.evaluate(() => window.__arch3d.sim.useSim.getState().playing)).toBe(false)
+    expect(await page.evaluate(() => window.__app.sim.useSim.getState().playing)).toBe(false)
     expect(errors).toEqual([])
   })
 
@@ -55,7 +55,7 @@ test.describe('data flow and dialogs', () => {
     }, names)
     expect(reached).toEqual({ one: true, playing: true })
 
-    await page.evaluate(() => window.__arch3d.runCommand('flow.liveFeed'))
+    await page.evaluate(() => window.__app.runCommand('flow.liveFeed'))
     const line = page.locator('.k-copyline', { has: page.getByRole('button', { name: 'Copy this line' }) }).locator('code')
     const script = (await line.textContent()) ?? ''
     expect(script.startsWith(`window.${TECH.pageHandle.written}.flow.emit(`)).toBe(true)

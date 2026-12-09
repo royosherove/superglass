@@ -21,8 +21,8 @@ for (let i = 0; i < args.length; i++) {
 }
 fs.mkdirSync(outDir, { recursive: true })
 
-const ui = 'window.__arch3d.useUI.getState()'
-const doc = 'window.__arch3d.useDoc.getState()'
+const ui = 'window.__app.useUI.getState()'
+const doc = 'window.__app.useDoc.getState()'
 const firstNode = `Object.keys(${doc}.doc.nodes)[0]`
 const firstEdge = `Object.keys(${doc}.doc.edges)[0]`
 
@@ -32,13 +32,13 @@ const SHOTS = [
   { name: 'first-run-3d', query: 'mode=3d', wait: 1200 },
   { name: 'workflow-2d', query: 'sample=workflow-3d&mode=2d' },
   { name: 'workflow-3d', query: 'sample=workflow-3d&mode=3d', wait: 1200 },
-  { name: 'workflow-3d-top', query: 'sample=workflow-3d&mode=3d', evals: [`window.__arch3d.runCommand('view.top')`], wait: 1200 },
-  { name: 'workflow-3d-front', query: 'sample=workflow-3d&mode=3d', evals: [`window.__arch3d.runCommand('view.front')`], wait: 1200 },
+  { name: 'workflow-3d-top', query: 'sample=workflow-3d&mode=3d', evals: [`window.__app.runCommand('view.top')`], wait: 1200 },
+  { name: 'workflow-3d-front', query: 'sample=workflow-3d&mode=3d', evals: [`window.__app.runCommand('view.front')`], wait: 1200 },
   { name: 'workflow-flat-2d', query: 'sample=dev-workflow&mode=2d' },
   { name: 'layered-3d', query: 'sample=layered-system&mode=3d', wait: 1200 },
-  { name: 'layered-3d-flow', query: 'sample=layered-system&mode=3d', evals: [`window.__arch3d.runCommand('flow.toggle')`], wait: 4000 },
-  { name: 'layered-2d-flow', query: 'sample=layered-system&mode=2d', evals: [`window.__arch3d.runCommand('flow.toggle')`], wait: 4000 },
-  { name: 'pipeline-3d-flow', query: 'sample=event-pipeline&mode=3d', evals: [`window.__arch3d.runCommand('flow.toggle')`], wait: 4000 },
+  { name: 'layered-3d-flow', query: 'sample=layered-system&mode=3d', evals: [`window.__app.runCommand('flow.toggle')`], wait: 4000 },
+  { name: 'layered-2d-flow', query: 'sample=layered-system&mode=2d', evals: [`window.__app.runCommand('flow.toggle')`], wait: 4000 },
+  { name: 'pipeline-3d-flow', query: 'sample=event-pipeline&mode=3d', evals: [`window.__app.runCommand('flow.toggle')`], wait: 4000 },
   { name: 'kitchen-2d', query: 'sample=kitchen&mode=2d' },
   { name: 'kitchen-3d', query: 'sample=kitchen&mode=3d', wait: 1200 },
   { name: 'kitchen-3d-light', query: 'sample=kitchen&mode=3d&theme=light', evals: [`${doc}.updateSettings({ background: '#f3f5f9' })`], wait: 1200 },
@@ -55,7 +55,7 @@ const SHOTS = [
   { name: 'dialog-examples', query: 'sample=workflow-3d', evals: [`${ui}.openDialog('examples')`], wait: 1200 },
   { name: 'empty-2d', query: 'sample=tiny', evals: [`${doc}.newDocument()`] },
   { name: 'empty-2d-light', query: 'sample=tiny&theme=light', evals: [`${doc}.newDocument()`, `${doc}.updateSettings({ background: '#f3f5f9' })`] },
-  { name: 'placing-2d', query: 'sample=tiny', evals: [`window.__arch3d.runCommand('insert.diamond')`] },
+  { name: 'placing-2d', query: 'sample=tiny', evals: [`window.__app.runCommand('insert.diamond')`] },
   { name: 'stage-only-3d', query: 'sample=workflow-3d&mode=3d&ui=0', wait: 1200 },
   { name: 'small-window-2d', query: 'sample=workflow-3d&mode=2d', size: [1280, 720] },
   { name: 'small-window-3d-light', query: 'sample=layered-system&mode=3d&theme=light', size: [1280, 720], wait: 1200 },

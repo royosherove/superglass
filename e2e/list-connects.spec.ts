@@ -52,7 +52,7 @@ interface Drawn {
 
 const drawn = (page: Page): Promise<Drawn> =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const doc = useDoc.getState().doc as { nodes: Record<string, Shape>; edges: Record<string, Way>; layers: unknown[] }
     const ui = useUI.getState()
     const name = (id: string): string => doc.nodes[id]?.label ?? ''
@@ -95,7 +95,7 @@ async function open(page: Page, shell: 'classic' | 'simple', query = BUILD): Pro
 /** "Product" pressed, and nothing else selected: the drawing as it stands then. */
 async function productPressed(page: Page): Promise<Drawn> {
   await viewAtRest(page)
-  const id = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[]).find((shape) => shape.label === 'Product')!.id)
+  const id = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[]).find((shape) => shape.label === 'Product')!.id)
   await pressAt(page, await shapeOnPage(page, id))
   await expect.poll(async () => (await drawn(page)).selected).toEqual(['Product'])
   return drawn(page)

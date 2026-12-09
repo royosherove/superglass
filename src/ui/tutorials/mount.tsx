@@ -207,7 +207,7 @@ async function startAsked(id: string): Promise<void> {
  */
 if (typeof window !== 'undefined' && !new URLSearchParams(window.location.search).has('kit')) {
   queueMicrotask(() => {
-    const app = (window as unknown as { __arch3d?: Record<string, unknown> }).__arch3d
+    const app = (window as unknown as { __app?: Record<string, unknown> }).__app
     if (app) app.tutorials = handle
     const asked = practiceAsked()
     // Said before a key can come: until the tutorial's first task is in hand the list stays shut (the tutorial

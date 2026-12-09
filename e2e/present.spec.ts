@@ -19,20 +19,20 @@ const SAYS = `${LINE} .modes-note__line`
 /** The word on the top bar's button: what a person who knows no key looks for. */
 const WORD = `${PRESENT} .chrome-top__word`
 
-const presenting = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().presenting)
+const presenting = (page: Page) => page.evaluate(() => window.__app.useUI.getState().presenting)
 /** The drawing as it would be saved, and how many things are selected in it. */
-const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 const selected = (page: Page) =>
   page.evaluate(() => {
-    const { nodeIds, edgeIds } = window.__arch3d.useUI.getState().selection
+    const { nodeIds, edgeIds } = window.__app.useUI.getState().selection
     return nodeIds.length + edgeIds.length
   })
-const interfaceShown = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().showUI)
+const interfaceShown = (page: Page) => page.evaluate(() => window.__app.useUI.getState().showUI)
 
 /** Whether the camera stands on the saved view of that name, as "Go to saved view" leaves it. */
 const standsOn = (page: Page, name: string) =>
   page.evaluate((view) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const saved = useDoc.getState().doc.views.find((one: { name: string }) => one.name === view)
     const pose = bridge.camera?.getPose()
     if (!saved || !pose) return false
@@ -47,7 +47,7 @@ async function pointOnAShape(page: Page): Promise<{ x: number; y: number }> {
   for (let y = 150; y <= 570; y += 20) {
     for (let x = 80; x <= 1200; x += 20) {
       await page.mouse.move(x, y)
-      if (await page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId !== null)) return { x, y }
+      if (await page.evaluate(() => window.__app.useUI.getState().hoveredNodeId !== null)) return { x, y }
     }
   }
   throw new Error('the pointer found no shape anywhere on the stage')
@@ -155,7 +155,7 @@ test('Basic, by the pointer alone: a drawing with no saved view says so, "Save t
 test('AI factory, then the switch to Basic: each presents its own slides, steps there and saved views here', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=ticket-to-pull-request&view=story&theme=dark')
-  const beat = () => page.evaluate(() => window.__arch3d.factory.useRun.getState().beat)
+  const beat = () => page.evaluate(() => window.__app.factory.useRun.getState().beat)
 
   await pressPresent(page)
   await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next step, ← to go back, P plays by itself, Esc ends.' })).toBeVisible()
@@ -173,7 +173,7 @@ test('AI factory, then the switch to Basic: each presents its own slides, steps 
 
   // One way through it: the switch to Basic, "Present", →, Esc.
   await page.locator('.chrome-top .factory-interface [role="radio"]').nth(1).click()
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'basic')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   const stood = await beat()
   await pressPresent(page)
   await arrivesAt(page, 'Overview')
@@ -221,11 +221,11 @@ test('Basic: the button says "Present" at 1280 px; a right click is the next vie
 test('AI factory: the button says "Present" at 1280 px beside a long name; a right click tells the next step, whose shapes are lit, and the left button changes nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, 'sample=ticket-to-pull-request&view=story&theme=dark')
-  const beat = () => page.evaluate(() => window.__arch3d.factory.useRun.getState().beat)
+  const beat = () => page.evaluate(() => window.__app.factory.useRun.getState().beat)
   /** How many shapes the stage has lit as the step in hand ("Spotlight while presenting"). */
   const lit = () =>
     page.evaluate(() => {
-      const { useDoc, factory } = window.__arch3d
+      const { useDoc, factory } = window.__app
       return Object.keys(useDoc.getState().doc.nodes).filter((id) => (factory.stage.stationLook(id)?.lit ?? 0) > 0).length
     })
   await expect(page.locator(WORD), 'the word "Present" is on the button at 1280 px, on “Ticket to merged pull request”').toBeVisible()
@@ -253,8 +253,8 @@ test('AI factory: the button says "Present" at 1280 px beside a long name; a rig
 test('Basic, by a clicker’s keys with the pointer at rest: the count is seen with every view, a stray key changes nothing, a view saved on view 2 stands third, Tab reaches the line, and Esc gives the view and the flow back', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d&theme=dark')
-  const flowPlays = () => page.evaluate(() => window.__arch3d.sim.useSim.getState().playing as boolean)
-  const stageShows = () => page.evaluate(() => ({ pose: window.__arch3d.bridge.camera!.getPose(), mode: window.__arch3d.useUI.getState().viewMode as string }))
+  const flowPlays = () => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
+  const stageShows = () => page.evaluate(() => ({ pose: window.__app.bridge.camera!.getPose(), mode: window.__app.useUI.getState().viewMode as string }))
   const shown = page.locator(`${LINE}[data-shown]`)
   const hasKeyboard = page.locator(`${LINE} button:focus`)
 
@@ -327,8 +327,8 @@ test('Basic, before a room: Shift+Insert pastes nothing of what is on the clipbo
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d&theme=dark')
-  const flowPlays = () => page.evaluate(() => window.__arch3d.sim.useSim.getState().playing as boolean)
-  const shapes = () => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+  const flowPlays = () => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
+  const shapes = () => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
   await page.evaluate(() => navigator.clipboard.writeText('Salaries 2026, draft: do not show'))
   await page.mouse.move(640, 400)
   const start = await drawing(page)

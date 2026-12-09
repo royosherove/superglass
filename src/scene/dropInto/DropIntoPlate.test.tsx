@@ -233,13 +233,13 @@ describe('the offer on the stage of the editor', () => {
     expect(stage.named('drop-into')).toHaveLength(1)
   })
 
-  it('answers scripts and the browser tests: window.__arch3d.dropInto.offer()', () => {
+  it('answers scripts and the browser tests: window.__app.dropInto.offer()', () => {
     const handle: { dropInto?: { offer(): DropOffer | null } } = {}
-    ;(globalThis as { __arch3d?: unknown }).__arch3d = handle
+    ;(globalThis as { __app?: unknown }).__app = handle
     stage.unmount()
     stage = mountOnStage(<DropIntoPlate />)
     offered()
     expect(handle.dropInto?.offer()?.targetId).toBe('b')
-    delete (globalThis as { __arch3d?: unknown }).__arch3d
+    delete (globalThis as { __app?: unknown }).__app
   })
 })

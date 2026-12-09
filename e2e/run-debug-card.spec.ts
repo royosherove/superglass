@@ -34,25 +34,25 @@ const button = (page: Page, name: string) => card(page).getByRole('button', { na
 
 const run = (page: Page) =>
   page.evaluate(() => {
-    const { playing, time, beat, followCase } = window.__arch3d.factory.useRun.getState()
+    const { playing, time, beat, followCase } = window.__app.factory.useRun.getState()
     return { playing, time, beat, followCase } as { playing: boolean; time: number; beat: number; followCase: number | null }
   })
 const runIsReady = (page: Page) =>
-  page.waitForFunction(() => window.__arch3d.factory.useRun.getState().status === 'ready' && window.__arch3d.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
+  page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
 
 /** P, and P again once the run plays: the card is on the stage and the run stands. */
 async function playAndPause(page: Page) {
   await page.keyboard.press('p')
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === true)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   await page.keyboard.press('p')
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === false)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === false)
 }
 
 /** The camera's pose once it has come to rest: where it stands and what it looks at, to a hundredth of a unit. */
 async function restingPose(page: Page): Promise<string> {
   const read = () =>
     page.evaluate(() => {
-      const { position, target } = window.__arch3d.bridge.camera.getPose() as { position: number[]; target: number[] }
+      const { position, target } = window.__app.bridge.camera.getPose() as { position: number[]; target: number[] }
       return JSON.stringify([position, target].map((point) => point.map((n) => Math.round(n * 100) / 100)))
     })
   let before = await read()
@@ -80,12 +80,12 @@ const meet = (a: Box, b: Box) => a.x < b.x + b.width - 1 && a.x + a.width > b.x 
  * module: the stage's canvas has no element to ask.
  */
 async function textsOnStage(page: Page): Promise<Box[]> {
-  await page.evaluate(() => window.__arch3d.bridge.root!.invalidate())
+  await page.evaluate(() => window.__app.bridge.root!.invalidate())
   await page.waitForTimeout(300)
   return page.evaluate(async () => {
     const path = '/src/scene/factory/stageText.ts'
     const book = (await import(/* @vite-ignore */ path)) as { textBoxes(): ReadonlyArray<{ x: number; y: number; width: number; height: number }> }
-    const stage = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const stage = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return book.textBoxes().map((box) => ({ x: stage.left + box.x, y: stage.top + box.y, width: box.width, height: box.height }))
   })
 }
@@ -93,7 +93,7 @@ async function textsOnStage(page: Page): Promise<Box[]> {
 /** Where a shape of the open diagram is on the page: the box round its footprint; null for a name the diagram does not have. */
 const shapeBox = (page: Page, label: string) =>
   page.evaluate((name) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const nodes = Object.values(useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>
     const node = nodes.find((one) => String(one.label).replace(/\s+/g, ' ').trim() === name)
     if (!node) return null
@@ -132,13 +132,13 @@ async function pickARowOfATrace(page: Page) {
   await expect(page.getByTestId('factory-dock').getByLabel('Where you are')).toContainText('›')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => (window.__arch3d.factory.useRun.getState().callouts as Array<{ at: { node?: string } }>).some((plate) => plate.at.node !== undefined))
+  await page.waitForFunction(() => (window.__app.factory.useRun.getState().callouts as Array<{ at: { node?: string } }>).some((plate) => plate.at.node !== undefined))
 }
 
 /** The shape that carries the plate of the picked row, by its id; null where no shape carries one. */
 const framedShape = (page: Page) =>
   page.evaluate(() => {
-    const plates = window.__arch3d.factory.useRun.getState().callouts as Array<{ at: { node?: string } }>
+    const plates = window.__app.factory.useRun.getState().callouts as Array<{ at: { node?: string } }>
     return plates.find((plate) => plate.at.node !== undefined)?.at.node ?? null
   })
 
@@ -171,7 +171,7 @@ test('in Observe the card is one low row, a row that is picked is framed as with
   // The shape the row is about is whole on the stage and not under the card, and the card lies on no name or plate.
   const picked = await page.evaluate(() => document.activeElement?.textContent ?? '')
   const framedId = await framedShape(page)
-  const framed = framedId === null ? null : await page.evaluate((id) => String((window.__arch3d.useDoc.getState().doc.nodes[id] as { label: string }).label), framedId)
+  const framed = framedId === null ? null : await page.evaluate((id) => String((window.__app.useDoc.getState().doc.nodes[id] as { label: string }).label), framedId)
   expect(framed, `the shape that carries the plate of the picked row "${picked}"`).not.toBeNull()
   const shape = (await shapeBox(page, framed!.replace(/\s+/g, ' ').trim()))!
   expect(meet(await cardBox(page), shape), `the framed shape ${JSON.stringify(shape)} under the card`).toBe(false)
@@ -264,9 +264,9 @@ test('the card comes as a run is played; the four steps, by their keys and by th
 
   // "Play the run" goes on from there, and its button stops it again.
   await button(page, 'Play the run').click()
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === true)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   await card(page).locator('button[data-command="run.toggle"]').click()
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === false)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === false)
   expect((await run(page)).time).toBeGreaterThan(before.time)
   await expect(card(page)).toBeVisible()
 
@@ -320,7 +320,7 @@ async function barsOnStage(page: Page): Promise<Box[]> {
   const bars = await page.evaluate(async () => {
     const path = '/src/scene/factory/stageText.ts'
     const book = (await import(/* @vite-ignore */ path)) as { stageBars(fresh: boolean): ReadonlyArray<{ x: number; y: number; width: number; height: number }> }
-    const stage = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const stage = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return book.stageBars(true).map((box) => ({ x: stage.left + box.x, y: stage.top + box.y, width: box.width, height: box.height }))
   })
   const isOwn = (bar: Box) => (['x', 'y', 'width', 'height'] as const).every((side) => Math.abs(bar[side] - own[side]) <= 1)
@@ -341,7 +341,7 @@ const shapeDrawn = (page: Page, id: string) =>
       nodeBaseY(doc: Doc, node: unknown): number
       nodeStandingTopY(doc: Doc, node: unknown): number
     }
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const doc = useDoc.getState().doc as Doc
     const node = doc.nodes[nodeId]
     const camera = bridge.root!.camera
@@ -362,7 +362,7 @@ const shapeDrawn = (page: Page, id: string) =>
 /** The shape of the open diagram that the card's first line names, by its id. */
 const shapeNamed = (page: Page, words: string) =>
   page.evaluate((name) => {
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
     return nodes.find((one) => String(one.label).replace(/\s+/g, ' ').trim() === name)?.id ?? null
   }, shapeSaid(words))
 

@@ -16,13 +16,13 @@ const EXAMPLE = `${IN_BUILD}&view=phases`
 const chip = (page: Page) => page.getByTestId('phases-chip')
 const x = (page: Page) => page.getByRole('button', { name: 'Hide the phases’ window' })
 const showPhases = (page: Page) => chip(page).getByRole('button', { name: 'Show the phases’ window' })
-const holds = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { phaseHolds: { phase: string } | null }).phaseHolds?.phase ?? null)
-const view = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().factoryView)
+const holds = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { phaseHolds: { phase: string } | null }).phaseHolds?.phase ?? null)
+const view = (page: Page) => page.evaluate(() => window.__app.useUI.getState().factoryView)
 
 /** A shape's footprint on the page. */
 const shapeBox = (page: Page, id: string) =>
   page.evaluate((shape) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const { position, size } = (useDoc.getState().doc.nodes as unknown as Record<string, { position: { x: number; z: number }; size: { width: number; depth: number } }>)[shape]
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -89,7 +89,7 @@ async function zoomAtRest(page: Page): Promise<number> {
 }
 
 /** The camera as it stands, to a hundredth. */
-const poseNow = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera!.getPose(), (_key, value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
+const poseNow = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera!.getPose(), (_key, value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
 
 /** A large drawing (“AI software factory”, 42 shapes) with its phases added from Build: the view opens with its window and its dock. The marker of a selection on, the table’s reader laid. */
 async function largeDrawing(page: Page, width: number, height: number, mode: '2d' | '3d'): Promise<string[]> {
@@ -98,7 +98,7 @@ async function largeDrawing(page: Page, width: number, height: number, mode: '2d
   await page.setViewportSize({ width, height })
   const errors = await openApp(page, `sample=ai-software-factory&mode=${mode}`)
   await viewAtRest(page)
-  await page.evaluate(() => window.__arch3d.runCommand('phase.start'))
+  await page.evaluate(() => window.__app.runCommand('phase.start'))
   await expect(win(page)).toBeVisible()
   await expect(page.getByTestId('phases-dock')).toBeVisible()
   // The view's own word of which way it is (src/ui/factory/phases/BarInRoom.tsx): under the floor it keeps no room.
@@ -243,7 +243,7 @@ test('the x puts the window away and leaves the chip “Show phases” at the to
   await expect.poll(() => holds(page)).toBe('p_pilot')
   await expect(chip(page).getByTestId('phase-compact')).toContainText('Pilot, 2 of 3')
   await viewAtRest(page)
-  const shown = await page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { shownNodeIds: string[] | null }).shownNodeIds?.length ?? null)
+  const shown = await page.evaluate(() => (window.__app.useUI.getState() as unknown as { shownNodeIds: string[] | null }).shownNodeIds?.length ?? null)
   expect(shown, 'the stage shows Pilot').not.toBeNull()
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => holds(page)).toBe('p_scale')
@@ -475,7 +475,7 @@ test('“Move the keyboard to the next part of the window”, after a pointer’
 const statusLine = (page: Page) => page.locator('.chrome-status__hint')
 const tab = (page: Page, name: string) => page.locator('.factory-tabs [role="tab"]', { hasText: new RegExp(`^${name}$`) })
 const RUN_OF_ALL = 'This run is of all phases at once.'
-const runOnStage = (page: Page) => page.waitForFunction(() => window.__arch3d.factory.useRun.getState().run !== null)
+const runOnStage = (page: Page) => page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null)
 
 /** The two roads on which a person comes to have a run on the stage in this view. */
 async function throughStory(page: Page): Promise<void> {
@@ -710,7 +710,7 @@ for (const { ui, topBarName, px } of INTERFACES) {
 }
 
 /** A command's title, read from the app's own list: a control that runs the command is named by it. */
-const titleOf = (page: Page, id: string) => page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+const titleOf = (page: Page, id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
 const names = (page: Page) => win(page).getByRole('radio')
 const inHead = (page: Page) => win(page).getByTestId('phase-named').locator('.ph-plate__name')
 
@@ -778,7 +778,7 @@ for (const { ui } of INTERFACES) {
     expect(await afterIt(one.getByRole('button', { name: await titleOf(page, 'phase.next'), exact: true }), plus), 'from the second arrow to the “+”, px').toBeGreaterThanOrEqual(0)
     expect(await afterIt(one.getByRole('button', { name: await titleOf(page, 'phase.next'), exact: true }), plus), 'from the second arrow to the “+”, px').toBeLessThanOrEqual(12)
     expect(await rowSpills(page), 'the row with one name between two arrows: past its end or cut, px').toBe(0)
-    const phases = () => page.evaluate(() => (window.__arch3d.useDoc.getState().doc as unknown as { phases: unknown[] }).phases.length)
+    const phases = () => page.evaluate(() => (window.__app.useDoc.getState().doc as unknown as { phases: unknown[] }).phases.length)
     const before = await phases()
     await addPhase(page, plus, 'Target')
     expect(await phases()).toBe(before + 1)
@@ -790,7 +790,7 @@ for (const { ui } of INTERFACES) {
 /** The drawing as it is written, with how many steps its history holds for Undo and for Redo. */
 const withHistory = (page: Page) =>
   page.evaluate(() => {
-    const { doc, past, future } = window.__arch3d.useDoc.getState() as unknown as { doc: unknown; past: unknown[]; future: unknown[] }
+    const { doc, past, future } = window.__app.useDoc.getState() as unknown as { doc: unknown; past: unknown[]; future: unknown[] }
     return { drawing: JSON.stringify(doc), undo: past.length, redo: future.length }
   })
 
@@ -940,7 +940,7 @@ for (const { ui } of INTERFACES) {
     const errors = await openApp(page, EXAMPLE)
     await inInterface(page, ui)
     const third = await page.evaluate((long) => {
-      const store = window.__arch3d.useDoc.getState() as unknown as { doc: { phases: Array<{ id: string }> }; setPhases: (inputs: Array<{ id: string; name: string }>) => unknown }
+      const store = window.__app.useDoc.getState() as unknown as { doc: { phases: Array<{ id: string }> }; setPhases: (inputs: Array<{ id: string; name: string }>) => unknown }
       store.setPhases(store.doc.phases.map((phase, at) => ({ id: phase.id, name: long[at] })))
       return store.doc.phases[2].id
     }, LONG_NAMES)
@@ -962,7 +962,7 @@ for (const { ui } of INTERFACES) {
 }
 
 /** Whether the app holds a message of these words now: said, and not yet let go. */
-const holdsSaid = (page: Page, words: string) => page.evaluate((said) => (window.__arch3d.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.some((one) => one.message === said), words)
+const holdsSaid = (page: Page, words: string) => page.evaluate((said) => (window.__app.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.some((one) => one.message === said), words)
 
 /**
  * ONE ROAD TO A SENTENCE OF THE APP: nothing holds the sentence before the press (an earlier road's has been let
@@ -1014,7 +1014,7 @@ for (const { ui } of INTERFACES) {
     await expect(one).toBeFocused()
     await says(page, atTheLast, () => page.keyboard.press('ArrowRight'))
     await expect(one).toContainText('Scale, 3 of 3')
-    expect(await page.evaluate(() => (window.__arch3d.useDoc.getState().doc as unknown as { phases: unknown[] }).phases.length), 'no phase was made').toBe(3)
+    expect(await page.evaluate(() => (window.__app.useDoc.getState().doc as unknown as { phases: unknown[] }).phases.length), 'no phase was made').toBe(3)
     expect(errors).toEqual([])
   })
 }

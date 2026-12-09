@@ -19,7 +19,7 @@ const usualForAll = (page: Page): Locator => bar(page).getByRole('button', { nam
 /** The ids of the shape and of the first connector that leaves it, by the shape's name. */
 const idsOf = (page: Page, label: string): Promise<{ node: string; edge: string }> =>
   page.evaluate((name) => {
-    const { nodes, edges } = window.__arch3d.useDoc.getState().doc
+    const { nodes, edges } = window.__app.useDoc.getState().doc
     const node = (Object.values(nodes) as Array<{ id: string; label: string }>).find((each) => each.label === name)!.id
     const edge = (Object.values(edges) as Array<{ id: string; source: { nodeId: string } }>).find((each) => each.source.nodeId === node)!.id
     return { node, edge }
@@ -71,14 +71,14 @@ test('the button that puts every number back lies on no other control, for a sha
   await openApp(page, 'sample=ai-software-factory')
   const { node, edge } = await idsOf(page, 'Developer')
 
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), node)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), node)
   await expect(usualForAll(page)).toBeVisible()
   expect(await liesOn(page)).toEqual([])
   await bar(page).locator('[data-build-fold="shape-more"] .bf-fold__toggle').click()
   await usualForAll(page).scrollIntoViewIfNeeded()
   expect(await liesOn(page)).toEqual([])
 
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), edge)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), edge)
   await expect(usualForAll(page)).toBeVisible()
   expect(await liesOn(page)).toEqual([])
 })

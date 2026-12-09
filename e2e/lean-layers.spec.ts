@@ -59,7 +59,7 @@ async function press(page: Page, on: Locator): Promise<void> {
 /** The document's layers, the lowest first, each by its id and the name the house says it by; and the one in hand. */
 const layersNow = (page: Page) =>
   page.evaluate(() => {
-    const app = window.__arch3d
+    const app = window.__app
     const layers = (app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).map((layer) => ({ id: layer.id, name: layer.name.trim() || 'Unnamed layer' }))
     const inHand = layers.findIndex((layer) => layer.id === app.useUI.getState().activeLayerId)
     return { layers, inHand, name: layers[inHand].name, id: layers[inHand].id }
@@ -67,14 +67,14 @@ const layersNow = (page: Page) =>
 
 /** A box dropped by the keys alone, as the classic rail teaches it; the id of the layer it landed on. */
 async function droppedByKeys(page: Page): Promise<string> {
-  const before = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes))
+  const before = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))
   await page.keyboard.press('r')
   await expect.poll(() => ui<string>(page, 'tool')).toBe('place')
   await page.keyboard.press('Enter')
   await expect.poll(() => nodeCount(page)).toBe(before.length + 1)
   await page.keyboard.press('Escape')
   return page.evaluate((had) => {
-    const nodes = window.__arch3d.useDoc.getState().doc.nodes as Record<string, { layerId: string }>
+    const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { layerId: string }>
     return nodes[Object.keys(nodes).find((id) => !had.includes(id))!].layerId
   }, before)
 }
@@ -125,7 +125,7 @@ test('while the list has the keyboard the foot says what its keys do; “Rename 
   await press(page, page.locator(BUTTON))
   await expect(page.locator(`${FOOT} .chrome-status__hint`)).toHaveText(LAYER_LIST_KEYS)
   const row = page.locator(`${LIST} [data-command="${RENAME}"]`)
-  const title = await page.evaluate((id) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, RENAME)
+  const title = await page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, RENAME)
   await expect(row.locator('.k-btn__label')).toHaveText(title)
   const printed = await row.locator('.k-kbd__key').allTextContents()
   expect(printed.length, 'the row prints a key').toBeGreaterThan(0)
@@ -152,13 +152,13 @@ test('the layer’s button stands in each of the seven places and on a plain dia
   }
   for (const place of [...SEVEN.slice(1), SEVEN[0]]) {
     await press(page, page.locator(TOP).getByRole('tab', { name: place.name, exact: true }))
-    await page.waitForFunction((open) => window.__arch3d.useUI.getState().factoryView === open, place.view)
+    await page.waitForFunction((open) => window.__app.useUI.getState().factoryView === open, place.view)
     await viewAtRest(page)
     await reads(page, name)
     await whole(place.name, 1280)
   }
   await page.goto(`/?${BASIC}`)
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await viewAtRest(page)
   await reads(page, name)
   await whole('a plain diagram', 1280)
@@ -218,11 +218,11 @@ test('a layer is hidden by its word in two presses: its shapes leave the drawing
   const { layers, inHand } = await layersNow(page)
   const other = layers.findIndex((_, at) => at !== inHand)
   const counts = await page.evaluate((id) => {
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { layerId: string }>)
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { layerId: string }>)
     return { total: nodes.length, on: nodes.filter((node) => node.layerId === id).length }
   }, layers[other].id)
   expect(counts.on, 'the layer holds shapes').toBeGreaterThan(0)
-  const eyes = () => page.evaluate(() => (window.__arch3d.useDoc.getState().doc.layers as Array<{ visible: boolean }>).map((layer) => layer.visible))
+  const eyes = () => page.evaluate(() => (window.__app.useDoc.getState().doc.layers as Array<{ visible: boolean }>).map((layer) => layer.visible))
   await press(page, page.locator(BUTTON))
   const row = page.locator(`${LIST} .lean-layers__row`).nth(layers.length - 1 - other)
   await press(page, row.getByRole('button', { name: HIDE, exact: true }))
@@ -242,8 +242,8 @@ test('a layer is hidden by its word in two presses: its shapes leave the drawing
 test('a locked layer’s shape is not selected by a press: [Lock] on the layer’s row, the row reads “(locked)” and [Unlock], and the press that selected a shape of that layer before selects nothing; after [Unlock] it selects the shape again', async ({ page }) => {
   const errors = await opened(page, BASIC)
   const { id, layers, inHand } = await layersNow(page)
-  const shape = await page.evaluate((layer) => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { id: string; layerId: string }>).find((node) => node.layerId === layer)!.id, id)
-  const selected = () => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
+  const shape = await page.evaluate((layer) => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; layerId: string }>).find((node) => node.layerId === layer)!.id, id)
+  const selected = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
   const pressShape = async (): Promise<void> => {
     const at = await shapeOnPage(page, shape)
     await page.mouse.move(at.x - 40, at.y - 30, { steps: 3 })

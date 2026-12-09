@@ -17,14 +17,14 @@ const listed = (page: Page) =>
     (JSON.parse(localStorage.getItem('superglass.recent.v1') ?? '[]') as Array<{ name: string; unsaved: boolean }>).map((entry) => `${entry.name}${entry.unsaved ? '*' : ''}`),
   )
 
-const run = (page: Page, id: string) => page.evaluate((command) => window.__arch3d.runCommand(command), id)
+const run = (page: Page, id: string) => page.evaluate((command) => window.__app.runCommand(command), id)
 
 /** Six diagrams of a person's own, each changed and never saved: five on the list, the sixth on the stage; under them the example the app opened with. */
 async function sixChangedDiagrams(page: Page): Promise<void> {
   for (let n = 1; n <= 6; n++) {
     await run(page, 'file.new')
     await page.evaluate((name) => {
-      const store = window.__arch3d.useDoc.getState()
+      const store = window.__app.useDoc.getState()
       store.renameDocument(name)
       store.addNode({ kind: 'roundedBox', layerId: store.doc.layers[0].id, label: 'Step', x: 0, z: 0 })
     }, `Mine ${n}`)
@@ -43,7 +43,7 @@ test('views, interfaces and a diagram that can be had again cost no changed diag
   await run(page, 'view.3d')
   await run(page, 'view.2d')
   // The sixth is saved now, as far as the app knows: a file holds it, so the list need not.
-  await page.evaluate(() => window.__arch3d.useDoc.getState().markSaved())
+  await page.evaluate(() => window.__app.useDoc.getState().markSaved())
   await page.getByRole('menubar').getByRole('menuitem', { name: 'File', exact: true }).click()
   await page.getByRole('menuitem', { name: /^New diagram/ }).click()
   await expect(page.locator('.chrome-toast__text').filter({ hasText: /^Started a new diagram\. The previous one is kept: File, Reopen previous\.$/ })).toBeVisible()
@@ -92,7 +92,7 @@ async function openExample(page: Page, name: string): Promise<void> {
   await page.getByRole('menubar').getByRole('menuitem', { name: 'File', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Browse examples/ }).click()
   await page.getByRole('dialog').getByText(name, { exact: true }).first().click()
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)).toBe(name)
+  await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.name)).toBe(name)
 }
 
 /** Six examples a person walks through, in the order they are opened. */
@@ -106,7 +106,7 @@ const FIRST = 'Agent platform 2027'
  * the stage marks as changed, for the list's five places, so the sixth opening is where one has to leave.
  */
 async function walkExamples(page: Page, act: () => Promise<void>): Promise<void> {
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)).toBe(FIRST)
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.name)).toBe(FIRST)
   await act()
   for (const [n, name] of WALK.entries()) {
     await openExample(page, name)
@@ -118,10 +118,10 @@ test('six examples opened one after the other with a layer hidden in each: no er
   await openApp(page, 'mode=2d')
   await walkExamples(page, async () => {
     const changed = await page.evaluate(() => {
-      const store = window.__arch3d.useDoc.getState()
+      const store = window.__app.useDoc.getState()
       store.updateLayer(store.doc.layers[0].id, { visible: false })
       // The stage's own mark is as on main: a hidden layer is a change that Ctrl+S saves.
-      return window.__arch3d.useDoc.getState().dirty
+      return window.__app.useDoc.getState().dirty
     })
     expect(changed).toBe(true)
   })
@@ -136,7 +136,7 @@ test('six examples opened one after the other with a shape moved in each, then e
   await openApp(page, 'mode=2d')
   await walkExamples(page, () =>
     page.evaluate(() => {
-      const store = window.__arch3d.useDoc.getState()
+      const store = window.__app.useDoc.getState()
       const shape = Object.values(store.doc.nodes as Record<string, { id: string; position: { x: number; z: number } }>)[0]
       store.updateNode(shape.id, { position: { x: shape.position.x + 40, z: shape.position.z } })
     }),
@@ -150,13 +150,13 @@ test('six examples opened one after the other with a shape moved in each, then e
     await tabs.nth(at).locator('.doc-tabs__name').click()
     await expect(tabs.nth(at)).toHaveAttribute('data-front', 'true')
     await expect(aboutTheList(page)).toHaveCount(0)
-    const onStage = await page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)
+    const onStage = await page.evaluate(() => window.__app.useDoc.getState().doc.name)
     expect([...(await listed(page)).map((name) => name.replace(/\*$/, '')), onStage].sort()).toEqual([FIRST, ...WALK].sort())
   }
 })
 
 /** Raises a message through the app's own store, as every part of the app does. */
-const say = (page: Page, message: string, tone: 'info' | 'error') => page.evaluate(([words, as]) => window.__arch3d.useUI.getState().toast(words, as as 'info' | 'error'), [message, tone])
+const say = (page: Page, message: string, tone: 'info' | 'error') => page.evaluate(([words, as]) => window.__app.useUI.getState().toast(words, as as 'info' | 'error'), [message, tone])
 
 /**
  * Where the two messages of these words stand, read in one look at the page: the one that stays and the one that
@@ -222,7 +222,7 @@ test('twelve changed diagrams: no row of the menu is grey for want of a command,
   for (let n = 1; n <= 12; n++) {
     await run(page, 'file.new')
     await page.evaluate((name) => {
-      const store = window.__arch3d.useDoc.getState()
+      const store = window.__app.useDoc.getState()
       store.renameDocument(name)
       store.addNode({ kind: 'roundedBox', layerId: store.doc.layers[0].id, label: `Step of ${name}`, x: 0, z: 0 })
     }, `Mine ${n}`)
@@ -253,7 +253,7 @@ test('twelve changed diagrams: no row of the menu is grey for want of a command,
   await page.keyboard.press('Enter')
   const stage = () =>
     page.evaluate(() => {
-      const { doc } = window.__arch3d.useDoc.getState()
+      const { doc } = window.__app.useDoc.getState()
       return [doc.name, ...Object.values(doc.nodes).map((node) => (node as { label: string }).label)]
     })
   await expect.poll(stage).toEqual(['Mine 1', 'Step of Mine 1'])
@@ -274,7 +274,7 @@ test('as many changed diagrams as the tabs and the list’s places hold together
   const changeAnother = async (n: number): Promise<void> => {
     await run(page, 'file.new')
     await page.evaluate((name) => {
-      const store = window.__arch3d.useDoc.getState()
+      const store = window.__app.useDoc.getState()
       store.renameDocument(name)
       store.addNode({ kind: 'roundedBox', layerId: store.doc.layers[0].id, label: 'Step', x: 0, z: 0 })
     }, `Mine ${n}`)
@@ -296,14 +296,14 @@ test('a double click that falls on a message is the stage’s: a shape is added 
   await run(page, 'file.new')
   // Long enough to stand ten seconds: it goes by itself, and has nothing to press.
   const words = 'Names are drawn as the diagram has them, and a message that only says so is never in the way of a press. '.repeat(2).trim()
-  await page.evaluate((message) => window.__arch3d.useUI.getState().toast(message), words)
+  await page.evaluate((message) => window.__app.useUI.getState().toast(message), words)
   const said = page.locator('.chrome-toast:not([data-leaving])', { hasText: words })
   await expect(said).toBeVisible()
   const box = (await said.boundingBox())!
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().editing !== null)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().editing !== null)).toBe(true)
   await expect(said).toHaveCount(1)
   await page.keyboard.type('Under')
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes).map((node) => (node as { label: string }).label))).toEqual(['Under'])
+  await expect.poll(() => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes).map((node) => (node as { label: string }).label))).toEqual(['Under'])
 })

@@ -15,11 +15,11 @@ import { edgeCount, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './he
  */
 async function openTinyKept(page: Page, query: string): Promise<string[]> {
   await openApp(page, `${query}&sample=tiny`)
-  const tiny = await page.evaluate(() => window.__arch3d.useDoc.getState().doc)
+  const tiny = await page.evaluate(() => window.__app.useDoc.getState().doc)
   const errors = await openApp(page, query)
   await page.evaluate((doc) => {
-    window.__arch3d.useDoc.getState().setDocument(doc)
-    window.__arch3d.runCommand('view.fit')
+    window.__app.useDoc.getState().setDocument(doc)
+    window.__app.runCommand('view.fit')
   }, tiny)
   await viewAtRest(page)
   return errors
@@ -57,7 +57,7 @@ interface Loop {
 const loops = (page: Page) =>
   page.evaluate(async (router) => {
     const { getRoutes } = await import(/* @vite-ignore */ router)
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { doc } = useDoc.getState()
     const routes = getRoutes(doc)
     type End = { nodeId: string; side: string }
@@ -84,7 +84,7 @@ const loops = (page: Page) =>
 /** The names of the shapes that are connected to themselves, asked of the page's own document. */
 const shapesWithALoop = (page: Page) =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     type Edge = { source: { nodeId: string }; target: { nodeId: string } }
     return (Object.values(doc.edges) as Edge[])
       .filter((edge) => edge.source.nodeId === edge.target.nodeId)
@@ -93,7 +93,7 @@ const shapesWithALoop = (page: Page) =>
 
 /** The id of the shape of the open diagram that has this name. */
 const shapeNamed = (page: Page, label: string) =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as { id: string; label: string }[]).find((node) => node.label === name)!.id, label)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; label: string }[]).find((node) => node.label === name)!.id, label)
 
 const CASES = [
   { where: 'in the flat view of Basic', query: 'app=basic&mode=2d', look: { dash: 'solid', arrowEnd: 'arrow' } },
@@ -123,7 +123,7 @@ for (const { where, query, look } of CASES) {
     // What the browser kept comes back, through the reader of files: the same loop, drawn the same.
     await page.waitForTimeout(1500)
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
     expect(await loops(page)).toEqual([{ ...loop, selected: false }])
     expect(errors).toEqual([])
   })
@@ -196,7 +196,7 @@ test('from the keyboard, with one shape selected, "itself" in the list of comman
   await viewAtRest(page)
   const before = await edgeCount(page)
   const [lens, loopCommand] = await page.evaluate(() => {
-    const titles = new Map((window.__arch3d.allCommands() as Array<{ id: string; title: string }>).map((command) => [command.id, command.title]))
+    const titles = new Map((window.__app.allCommands() as Array<{ id: string; title: string }>).map((command) => [command.id, command.title]))
     return [titles.get('factory.lens.unattended')!, titles.get('insert.loop')!]
   })
   const client = await shapeOnPage(page, await shapeNamed(page, 'Client'))

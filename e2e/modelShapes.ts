@@ -53,7 +53,7 @@ export interface Stood {
 
 export const shapes = (page: Page): Promise<Stood[]> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { width: number; depth: number; height: number } }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { width: number; depth: number; height: number } }> } }).doc
     return Object.values(nodes).map((node) => ({ id: node.id, kind: node.kind, label: node.label, file: node.file, ...node.size }))
   })
 
@@ -65,8 +65,8 @@ export async function listen(page: Page): Promise<void> {
   await page.evaluate(() => {
     type Said = { toasts: Array<{ message: string }> }
     const heard: string[] = ((window as unknown as { saidSoFar: string[] }).saidSoFar = [])
-    const before = new Set((window.__arch3d.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
-    window.__arch3d.useUI.subscribe((state: Said) => {
+    const before = new Set((window.__app.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
+    window.__app.useUI.subscribe((state: Said) => {
       for (const { message } of state.toasts) if (!before.has(message) && !heard.includes(message)) heard.push(message)
     })
   })
@@ -74,14 +74,14 @@ export async function listen(page: Page): Promise<void> {
 
 /** Chooses a file with Insert, From a file, Any file…, as a person does with the keys. */
 export async function choose(page: Page, name: string, buffer: Buffer, mimeType = 'model/3mf'): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles([{ name, mimeType, buffer }])
 }
 
 /** What a drawing keeps of a shape's file. */
 export const keptOf = (page: Page, file: string): Promise<{ name: string; bytes: number; triangles?: number; plain?: boolean; inside: boolean }> =>
   page.evaluate((name) => {
-    const entry = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; data?: string; solid?: { triangles: number; plain?: boolean } }> } }).doc.files[name]
+    const entry = (window.__app.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; data?: string; solid?: { triangles: number; plain?: boolean } }> } }).doc.files[name]
     return { name: entry.name, bytes: entry.bytes, triangles: entry.solid?.triangles, plain: entry.solid?.plain, inside: entry.data !== undefined }
   }, file)
 
@@ -90,7 +90,7 @@ export const trianglesDrawn = (page: Page, id: string): Promise<number> =>
   page.evaluate((nodeId) => {
     type Drawn = { geometry?: { getAttribute(name: string): { count: number } | undefined } }
     let triangles = 0
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const { geometry } = object as Drawn
       const colours = geometry?.getAttribute('color')
       // The solid is the one mesh of the shape that holds a colour and a normal for each of its corners.
@@ -103,7 +103,7 @@ export const trianglesDrawn = (page: Page, id: string): Promise<number> =>
 export async function colourAt(page: Page, id: string, across: number, up: number): Promise<{ red: number; green: number; blue: number }> {
   const at = await page.evaluate(
     ({ nodeId, across, up }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -128,4 +128,4 @@ export async function colourAt(page: Page, id: string, across: number, up: numbe
   }, shot.toString('base64'))
 }
 
-export const view = (page: Page, mode: '2d' | '3d'): Promise<unknown> => page.evaluate((to) => window.__arch3d.runCommand(`view.${to}`), mode)
+export const view = (page: Page, mode: '2d' | '3d'): Promise<unknown> => page.evaluate((to) => window.__app.runCommand(`view.${to}`), mode)

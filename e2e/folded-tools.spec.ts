@@ -142,12 +142,12 @@ const standing = (thing: Locator): Promise<Box> =>
       }),
   )
 
-const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)
+const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
 
 /** The shapes and the connectors of the drawing, by their ids, and the connectors that end at a shape. */
 const drawing = (page: Page, shape: string): Promise<{ shapes: string[]; connectors: string[]; ofShape: string[] }> =>
   page.evaluate((id) => {
-    const { nodes, edges } = window.__arch3d.useDoc.getState().doc
+    const { nodes, edges } = window.__app.useDoc.getState().doc
     return { shapes: Object.keys(nodes).sort(), connectors: Object.keys(edges).sort(), ofShape: Object.keys(edges).filter((key) => JSON.stringify(edges[key]).includes(`"nodeId":"${id}"`)) }
   }, shape)
 
@@ -360,7 +360,7 @@ const HELD_MS = 500
 const breakpointMarks = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const names: string[] = []
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
       if (/^break:/.test(object.name) && object.visible) names.push(object.name)
     })
     return names.sort()

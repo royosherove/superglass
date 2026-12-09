@@ -61,14 +61,14 @@ async function switchByList(page: Page, word: 'simple' | 'classic'): Promise<voi
 /** The page loaded anew, as `openApp` waits for it. */
 async function loaded(page: Page, go: () => Promise<unknown>): Promise<void> {
   await go()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
 }
 
 /** Seven things of the page's handle that a switch must leave as they are. */
 const seven = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI, bridge, factory } = window.__arch3d
+    const { useDoc, useUI, bridge, factory } = window.__app
     const run = factory?.useRun?.getState()
     let stopped = false
     bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: unknown } }) => {
@@ -87,8 +87,8 @@ const seven = (page: Page) =>
   })
 
 /** The stage's canvas, kept: a switch must not make it anew. */
-const canvasOf = (page: Page) => page.evaluateHandle(() => window.__arch3d.bridge.root.gl.domElement as HTMLCanvasElement)
-const sameCanvas = (page: Page, was: JSHandle<HTMLCanvasElement>) => page.evaluate((canvas) => canvas === window.__arch3d.bridge.root.gl.domElement && canvas.isConnected, was)
+const canvasOf = (page: Page) => page.evaluateHandle(() => window.__app.bridge.root.gl.domElement as HTMLCanvasElement)
+const sameCanvas = (page: Page, was: JSHandle<HTMLCanvasElement>) => page.evaluate((canvas) => canvas === window.__app.bridge.root.gl.domElement && canvas.isConnected, was)
 
 /** The boxes of the window's cells: the stage, the top bar, the row of views, the rail, the side panel and the panel under the drawing. */
 const cells = (page: Page) =>
@@ -212,7 +212,7 @@ const textSize = (page: Page) => page.evaluate(() => document.documentElement.ge
 
 /** The interface text a step larger, or at its usual size again (nothing of it is then kept: the next page opens at the usual size), by its command; the bar at rest. */
 async function textTo(page: Page, command: 'settings.textLarger' | 'settings.textUsual'): Promise<string> {
-  await page.evaluate((id) => window.__arch3d.runCommand(id), command)
+  await page.evaluate((id) => window.__app.runCommand(id), command)
   await barAtRest(page)
   return textSize(page)
 }
@@ -247,7 +247,7 @@ async function thereAndBackByTheButton(page: Page, was: Awaited<ReturnType<typeo
 
 const selectByName = (page: Page, name: string) =>
   page.evaluate((label) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((one) => one.label === label)!
     useUI.getState().select({ nodeIds: [shape.id], edgeIds: [] })
   }, name)
@@ -256,7 +256,7 @@ const runIsReady = (page: Page) =>
   page.waitForFunction(
     () => {
       // Where frames are slow the page is asked before the factory's stores are on it: not ready yet, never a fault.
-      const run = window.__arch3d?.factory?.useRun?.getState()
+      const run = window.__app?.factory?.useRun?.getState()
       return run?.status === 'ready' && run.run !== null
     },
     null,
@@ -265,11 +265,11 @@ const runIsReady = (page: Page) =>
 
 /** A key that moves the playhead, and then the moment the run stands again somewhere else: looked for in every frame. */
 async function toNextStop(page: Page, key: string): Promise<void> {
-  const from = await page.evaluate(() => window.__arch3d.factory.useRun.getState().time as number)
+  const from = await page.evaluate(() => window.__app.factory.useRun.getState().time as number)
   await page.keyboard.press(key)
   await page.waitForFunction(
     (was) => {
-      const state = window.__arch3d.factory.useRun.getState()
+      const state = window.__app.factory.useRun.getState()
       return !state.playing && state.time !== was
     },
     from,
@@ -418,7 +418,7 @@ test('nothing of the list of commands is lost in the simple UI: the same command
     page.evaluate(
       (frames) =>
         new Promise<string[]>((resolve) => {
-          const ids = () => (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id).sort()
+          const ids = () => (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id).sort()
           const arrived = (all: string[]) => ['story.', 'simulate.', 'observe.'].every((view) => all.some((id) => id.startsWith(view)))
           let was = -1
           let stood = 0
@@ -524,7 +524,7 @@ test('in the classic UI the switch stands only where the bar has room for it bes
   for (const app of ['factory', 'basic']) {
     for (const selected of [false, true]) {
       errors.push(...(await openApp(page, `app=${app}&${REFERENCE}`)))
-      if (selected) await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [Object.keys(window.__arch3d.useDoc.getState().doc.nodes)[0]], edgeIds: [] }))
+      if (selected) await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [Object.keys(window.__app.useDoc.getState().doc.nodes)[0]], edgeIds: [] }))
       for (const size of SIZES) {
         const where = `${app}, ${selected ? 'one shape selected' : 'nothing selected'}, ${size}%`
         expect(size === '100' ? await textSize(page) : await textTo(page, 'settings.textLarger'), where).toBe(size)
@@ -554,7 +554,7 @@ test('in the simple UI the way back never gives way: “Classic UI” is seen an
     for (const selected of [false, true]) {
       errors.push(...(await openApp(page, `app=${app}&${REFERENCE}&shell=lean`)))
       await inSimpleUI(page)
-      if (selected) await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [Object.keys(window.__arch3d.useDoc.getState().doc.nodes)[0]], edgeIds: [] }))
+      if (selected) await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [Object.keys(window.__app.useDoc.getState().doc.nodes)[0]], edgeIds: [] }))
       for (const size of SIZES) {
         const where = `${app}, ${selected ? 'one shape selected' : 'nothing selected'}, ${size}%`
         expect(size === '100' ? await textSize(page) : await textTo(page, 'settings.textLarger'), where).toBe(size)
@@ -588,7 +588,7 @@ test('there and back by the button while a run plays: it plays on', async ({ pag
   const errors = await openApp(page, OBSERVE)
   await runIsReady(page)
   await page.keyboard.press('p')
-  await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().playing === true)
+  await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   const was = await before(page, { playing: true })
   expect(was.seven.playing).toBe(true)
   await thereAndBackByTheButton(page, was)
@@ -624,15 +624,15 @@ test('there and back by the button inside a shape’s diagram, and in Basic: the
   const errors = await openApp(page, BUILD)
   await selectByName(page, 'Review agent')
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => window.__arch3d.useDoc.getState().doc.openDiagramId != null)
+  await page.waitForFunction(() => window.__app.useDoc.getState().doc.openDiagramId != null)
   const inside = await before(page)
   await thereAndBackByTheButton(page, inside)
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.openDiagramId != null), 'the diagram is still open').toBe(true)
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.openDiagramId != null), 'the diagram is still open').toBe(true)
 
   errors.push(...(await openApp(page, `${BUILD}&app=basic`)))
   const basic = await before(page)
   await thereAndBackByTheButton(page, basic)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().appMode)).toBe('basic')
+  expect(await page.evaluate(() => window.__app.useUI.getState().appMode)).toBe('basic')
   expect(errors).toEqual([])
 })
 
@@ -658,7 +658,7 @@ test('there and back by the keyboard on the button: the keyboard stays on the sw
   await expect(button).toBeFocused()
   // The keyboard on the pair, and the switch by its command: the foot line's button takes nothing.
   await page.locator(`${PAIR} button:not([disabled])`).first().focus()
-  await page.evaluate((id) => window.__arch3d.runCommand(id), TO_SIMPLE_UI)
+  await page.evaluate((id) => window.__app.runCommand(id), TO_SIMPLE_UI)
   await inSimpleUI(page)
   await expect(wayBack).toBeVisible()
   await expect(wayBack).not.toBeFocused()
@@ -667,8 +667,8 @@ test('there and back by the keyboard on the button: the keyboard stays on the sw
 
 test('while presenting the list switches with nothing in sight changing: presenting does not end, no word is said, and after Esc the simple UI stands', async ({ page }) => {
   const errors = await openApp(page, BUILD)
-  await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().presenting === true)
+  await page.evaluate(() => window.__app.runCommand('factory.present'))
+  await page.waitForFunction(() => window.__app.useUI.getState().presenting === true)
   await viewAtRest(page)
   // From before the keys on, in the page: every message that says the switch's sentence, and whether presenting ever ended.
   await page.evaluate((words) => {
@@ -677,7 +677,7 @@ test('while presenting the list switches with nothing in sight changing: present
     new MutationObserver(() => {
       for (const toast of document.querySelectorAll('.chrome-toast')) if (toast.textContent?.includes(words)) seen.said += 1
     }).observe(document.body, { subtree: true, childList: true, characterData: true })
-    window.__arch3d.useUI.subscribe((state: { presenting: boolean }) => {
+    window.__app.useUI.subscribe((state: { presenting: boolean }) => {
       if (!state.presenting) seen.ended += 1
     })
   }, NOW_SIMPLE)
@@ -685,12 +685,12 @@ test('while presenting the list switches with nothing in sight changing: present
   await switchByList(page, 'simple')
   await viewAtRest(page)
   expect(await page.evaluate(() => (window as unknown as { __whilePresenting: unknown }).__whilePresenting)).toEqual({ said: 0, ended: 0 })
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+  expect(await page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
   const stage = (await page.getByTestId('stage').boundingBox())!
   expect([stage.x, stage.y, stage.width, stage.height], 'the stage’s box is the window’s').toEqual([0, 0, 1280, 720])
 
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().presenting === false)
+  await page.waitForFunction(() => window.__app.useUI.getState().presenting === false)
   await inSimpleUI(page)
   expect(await kept(page)).toBe('lean')
   expect(errors).toEqual([])

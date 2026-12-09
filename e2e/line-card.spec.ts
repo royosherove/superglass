@@ -25,7 +25,7 @@ interface Point {
 /** Points along a connector as it is drawn, on the page: the middle of each piece first, then its thirds. */
 const alongConnector = (page: Page, id: string) =>
   page.evaluate((edgeId) => {
-    const root = window.__arch3d.bridge.root!
+    const root = window.__app.bridge.root!
     const stage = root.gl.domElement.getBoundingClientRect()
     const points: { x: number; y: number }[] = []
     root.scene.traverse((line: { name: string; traverse: (each: (part: any) => void) => void }) => {
@@ -47,14 +47,14 @@ const alongConnector = (page: Page, id: string) =>
 
 const pointedAt = (page: Page) =>
   page.evaluate(() => {
-    const { hoveredNodeId, hoveredEdgeId } = window.__arch3d.useUI.getState()
+    const { hoveredNodeId, hoveredEdgeId } = window.__app.useUI.getState()
     return { shape: hoveredNodeId as string | null, connector: hoveredEdgeId as string | null }
   })
 
 /** A corner of the stage where nothing is drawn: the hand sets out from there. */
 const aside = async (page: Page): Promise<Point> => {
   const stage = await page.evaluate(() => {
-    const { left, bottom } = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const { left, bottom } = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { left, bottom }
   })
   return { x: stage.left + 20, y: stage.bottom - 30 }
@@ -80,15 +80,15 @@ const end = (page: Page, within: string, name: string) => page.locator(`${within
 const lineOf = (page: Page, about: string) => card(page).locator(`.line-says > [data-line='${about}']`)
 const selected = (page: Page) =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
-    const { selection } = window.__arch3d.useUI.getState()
+    const { doc } = window.__app.useDoc.getState()
+    const { selection } = window.__app.useUI.getState()
     return { shapes: selection.nodeIds.map((id: string) => String(doc.nodes[id]?.label)), connectors: selection.edgeIds as string[] }
   })
-const selectedIds = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
+const selectedIds = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
 /** What the card must leave as it was: the drawing itself, the length of Undo's list and the keeping mark. */
 const written = (page: Page) =>
   page.evaluate(() => {
-    const { doc, past, dirty } = window.__arch3d.useDoc.getState()
+    const { doc, past, dirty } = window.__app.useDoc.getState()
     return { drawing: JSON.stringify(doc), undoSteps: past.length as number, changed: dirty as boolean }
   })
 /** The list of commands is opened by its key, a row is found by what a person types, and Enter runs it. */
@@ -222,7 +222,7 @@ test('T4: a hand that passes or works gets no card: none on a crossing of the dr
     ;(window as unknown as { cardsSeen: { cards: number } }).cardsSeen = seen
   })
   const stage = await page.evaluate(() => {
-    const { left, top, right, bottom } = window.__arch3d.bridge.root!.gl.domElement.getBoundingClientRect()
+    const { left, top, right, bottom } = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
     return { left, top, right, bottom }
   })
 
@@ -245,8 +245,8 @@ test('T4: a hand that passes or works gets no card: none on a crossing of the dr
 
 test('T4: a piece of a connector is pulled where the cursor offers it, as before: no card comes while it is pulled, and the piece moves', async ({ page }) => {
   await openApp(page, SAMPLE)
-  const cursor = () => page.evaluate(() => getComputedStyle(window.__arch3d.bridge.root!.gl.domElement).cursor)
-  const bends = () => page.evaluate((id) => JSON.stringify(window.__arch3d.useDoc.getState().doc.edges[id].waypoints ?? []), FAILED)
+  const cursor = () => page.evaluate(() => getComputedStyle(window.__app.bridge.root!.gl.domElement).cursor)
+  const bends = () => page.evaluate((id) => JSON.stringify(window.__app.useDoc.getState().doc.edges[id].waypoints ?? []), FAILED)
   const before = await bends()
   // A place on "failed" where the cursor offers to pull the piece under it: an arrow with two heads.
   let at: Point | null = null
@@ -286,7 +286,7 @@ test('at an end that names a shape inside, the card’s tile says where it goes 
     await openApp(page, basic ? `${SAMPLE}&app=basic` : SAMPLE)
     // No example has such an end: one is made in the drawing on the page. "Pull request to CI pipeline" goes in at "PR event", inside CI pipeline.
     const made = await page.evaluate(() => {
-      const { useDoc } = window.__arch3d
+      const { useDoc } = window.__app
       const { doc } = useDoc.getState()
       const shapes = Object.values(doc.nodes) as Array<{ id: string; label: string }>
       const ci = shapes.find((shape) => shape.label === 'CI pipeline')!
@@ -309,7 +309,7 @@ test('at an end that names a shape inside, the card’s tile says where it goes 
     await page.mouse.move(at.x - 1, at.y, { steps: 2 })
     await page.mouse.move(at.x, at.y, { steps: 2 })
     expect((await pointedAt(page)).connector).toBe(made.connector)
-    const title = () => page.evaluate(() => window.__arch3d.bridge.root!.gl.domElement.title)
+    const title = () => page.evaluate(() => window.__app.bridge.root!.gl.domElement.title)
 
     if (basic) {
       await page.waitForTimeout(900)

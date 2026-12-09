@@ -22,12 +22,12 @@ function hint(): string | null {
 }
 
 /**
- * Puts the view's handle for tests and harness scripts on the page: `window.__arch3d.movie`: the movie in hand,
+ * Puts the view's handle for tests and harness scripts on the page: `window.__app.movie`: the movie in hand,
  * the film's second the page is at, the pose on this stage at a second, whether the film moves, and the
  * pictures a second of the last Play.
  */
 function publish(): void {
-  const debug = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const debug = (globalThis as { __app?: Record<string, unknown> }).__app
   if (!debug) return
   const film = (): ReturnType<typeof filmInHand> => filmInHand()
   debug.movie = {

@@ -42,7 +42,7 @@ const tab = (page: Page) => page.getByTestId('story-tab')
 /** The steps of the scenario in hand as the document holds them: the name of the shape each arrives at. */
 const arrivals = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
-    const { factory } = window.__arch3d
+    const { factory } = window.__app
     const graph = factory.factoryGraph()
     const links = [...graph.links.values()] as Array<{ edgeId: string; to: string }>
     return factory.openScenario().steps.map((step: { hops: Array<{ edge: string }> }) => {
@@ -75,7 +75,7 @@ async function newStory(page: Page, name: string): Promise<void> {
   await expect(page.locator('.story-head__top input')).toBeFocused()
   await page.keyboard.type(name)
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.factory.openScenario().name)).toBe(name)
+  await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().name)).toBe(name)
   await page.keyboard.press('Alt+\\')
   await expect(tab(page)).toBeHidden()
   await expect(addOnCard(page)).toContainText('Add the first step')
@@ -268,11 +268,11 @@ for (const ui of ['classic', 'simple'] as const) {
     expect(await tipComes(page), 'a tip while the name of the new story is open').toBe(false)
     await page.keyboard.type('Told by me')
     await page.keyboard.press('Enter')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.factory.openScenario().name)).toBe('Told by me')
+    await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().name)).toBe('Told by me')
     await expect(page.locator('[data-story-place="add"]')).toContainText('Add the first step')
 
     await page.getByRole('tab', { name: 'Simulate', exact: true }).first().click()
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().factoryView)).toBe('simulate')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().factoryView)).toBe('simulate')
     const elsewhere = await rowsOfNew()
     expect(elsewhere).toContain('An empty scenario')
     expect(elsewhere).not.toContain('A new story')
@@ -296,7 +296,7 @@ function tipComes(page: Page): Promise<boolean> {
 }
 
 /** The words under the drawing, as the stage is told to draw them. */
-const underDrawing = (page: Page) => page.evaluate(() => window.__arch3d.factory.useRun.getState().caption?.text ?? null)
+const underDrawing = (page: Page) => page.evaluate(() => window.__app.factory.useRun.getState().caption?.text ?? null)
 const readout = (page: Page) => page.getByTestId('playback-readout')
 
 for (const ui of ['classic', 'simple'] as const) {
@@ -426,7 +426,7 @@ test('in the simple UI at 1024 x 640 the line at the foot keeps â€œEnter takes â
     await page.keyboard.press('Shift+Digit6')
     const press = await page
       .waitForFunction((before) => {
-        if (window.__arch3d.factory.openScenario().steps.length > before) return 'added'
+        if (window.__app.factory.openScenario().steps.length > before) return 'added'
         return document.activeElement?.getAttribute('data-testid') === 'ways-on' ? 'asks' : null
       }, told)
       .then((answer) => answer.jsonValue())

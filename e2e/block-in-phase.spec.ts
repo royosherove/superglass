@@ -14,9 +14,9 @@ import { nodeCount, openApp, shapeOnPage } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const phase = (page: Page, name: string) => page.getByTestId('phase-bar').getByRole('radio', { name, exact: true })
-const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
-const toasts = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
-const selectedConnectors = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { selection: { edgeIds: string[] } }).selection.edgeIds)
+const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+const toasts = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
+const selectedConnectors = (page: Page) => page.evaluate(() => (window.__app.useUI.getState() as unknown as { selection: { edgeIds: string[] } }).selection.edgeIds)
 
 interface Connector {
   id: string
@@ -25,7 +25,7 @@ interface Connector {
   phase?: string
   until?: string
 }
-const connectors = (page: Page): Promise<Connector[]> => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.edges) as unknown as Connector[])
+const connectors = (page: Page): Promise<Connector[]> => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.edges) as unknown as Connector[])
 
 /** What stands beside "Check the factory": it is of the phase the bar shows. */
 const checkSays = (page: Page) => page.locator('.bc-check .bc-note')

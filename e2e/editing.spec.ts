@@ -8,7 +8,7 @@ import { drag, edgeCount, lastNodeIds, nodeCount, nodePosition, openApp, stageCe
  */
 const centreOf = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[nodeId]
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -46,7 +46,7 @@ test.describe('drawing a diagram with keyboard and mouse', () => {
 
     // dragging moves the shape, and one undo puts it back
     const [first, second] = await lastNodeIds(page, 2)
-    expect(await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].label, first)).toBe('Load balancer')
+    expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].label, first)).toBe('Load balancer')
     // The view has settled by now: from here on the two shapes are found where they are on the page.
     await page.waitForTimeout(700)
     const start = await nodePosition(page, first)
@@ -76,10 +76,10 @@ test.describe('drawing a diagram with keyboard and mouse', () => {
     await page.keyboard.type('Checkout API')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(150)
-    expect(await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].label, first)).toBe('Checkout API')
+    expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].label, first)).toBe('Checkout API')
 
     // Mod+Right adds a connected shape next to the selection
-    await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id] }), first)
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id] }), first)
     const n = await nodeCount(page)
     const e = await edgeCount(page)
     await page.keyboard.press('ControlOrMeta+ArrowRight')

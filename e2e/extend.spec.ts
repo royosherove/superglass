@@ -7,7 +7,7 @@ import { openApp, ui } from './helpers.ts'
  * A view that is added to the app, as a person sees it: an offer shows a card and no tab; the card's button adds
  * the tab; it is switched off and on, taken out and put back; a faulty file is refused in File, Extensions; and
  * Basic is the same picture before and after. No server and no agent: the page keeps a shelf of its own, and
- * `window.__arch3d.extend.offer` is what a tool of the agent's amounts to.
+ * `window.__app.extend.offer` is what a tool of the agent's amounts to.
  */
 
 const COSTS = JSON.parse(readFileSync(new URL('../src/extend/view/examples/costs.superglass-ext.json', import.meta.url), 'utf8')) as { id: string; name: string }
@@ -19,16 +19,16 @@ const card = (page: Page) => page.locator(`[data-extend-offer="${COSTS.id}"]`)
 
 async function ready(page: Page, query = FACTORY): Promise<void> {
   await openApp(page, query)
-  await page.waitForFunction(() => !!window.__arch3d.extend)
+  await page.waitForFunction(() => !!window.__app.extend)
 }
 
 /** What a tool of the agent's amounts to: the extension is kept as offered. */
-const offer = (page: Page): Promise<void> => page.evaluate((extension) => window.__arch3d.extend.offer(extension).then(() => undefined), COSTS)
+const offer = (page: Page): Promise<void> => page.evaluate((extension) => window.__app.extend.offer(extension).then(() => undefined), COSTS)
 
 /** The row of the list for Costs, as a script reads it; null when it is not on the shelf. */
 const listed = (page: Page): Promise<{ accepted: boolean; on: boolean; shown: boolean } | null> =>
   page.evaluate((id) => {
-    const row = (window.__arch3d.extend.list() as Array<{ id: string; accepted: boolean; on: boolean; shown: boolean }>).find((one) => one.id === id)
+    const row = (window.__app.extend.list() as Array<{ id: string; accepted: boolean; on: boolean; shown: boolean }>).find((one) => one.id === id)
     return row ? { accepted: row.accepted, on: row.on, shown: row.shown } : null
   }, COSTS.id)
 
@@ -43,7 +43,7 @@ async function picture(page: Page): Promise<Buffer> {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
-        window.__arch3d.bridge.root.invalidate()
+        window.__app.bridge.root.invalidate()
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       }),
   )
@@ -83,19 +83,19 @@ test.describe('a view that is added to the app', () => {
   test('switched off the tab goes, switched on it is back', async ({ page }) => {
     await ready(page)
     await offerAndAdd(page)
-    await page.evaluate((id) => window.__arch3d.extend.setOn(id, false), COSTS.id)
+    await page.evaluate((id) => window.__app.extend.setOn(id, false), COSTS.id)
     await expect.poll(() => tabs(page)).not.toContain(COSTS.name)
-    await page.evaluate((id) => window.__arch3d.extend.setOn(id, true), COSTS.id)
+    await page.evaluate((id) => window.__app.extend.setOn(id, true), COSTS.id)
     await expect.poll(() => tabs(page)).toContain(COSTS.name)
   })
 
   test('taken out the tab goes, put back it is there again', async ({ page }) => {
     await ready(page)
     await offerAndAdd(page)
-    await page.evaluate((id) => window.__arch3d.extend.takeOut(id), COSTS.id)
+    await page.evaluate((id) => window.__app.extend.takeOut(id), COSTS.id)
     await expect.poll(() => tabs(page)).not.toContain(COSTS.name)
     expect(await listed(page)).toBeNull()
-    await page.evaluate((id) => window.__arch3d.extend.putBack(id), COSTS.id)
+    await page.evaluate((id) => window.__app.extend.putBack(id), COSTS.id)
     await expect.poll(() => tabs(page)).toContain(COSTS.name)
   })
 
@@ -104,25 +104,25 @@ test.describe('a view that is added to the app', () => {
     await offerAndAdd(page)
     await page.locator('.factory-tabs [role="tab"]', { hasText: COSTS.name }).click()
     await expect.poll(() => ui<string>(page, 'factoryView')).toBe(COSTS.id)
-    await page.evaluate((id) => window.__arch3d.extend.takeOut(id), COSTS.id)
+    await page.evaluate((id) => window.__app.extend.takeOut(id), COSTS.id)
     await expect.poll(() => ui<string>(page, 'factoryView')).toBe('build')
   })
 
   test('a script takes the tab to the added view, and the tab reports that view as itself', async ({ page }) => {
     await ready(page)
     await offerAndAdd(page)
-    await page.evaluate((id) => window.__arch3d.remote.applyUiActions([{ type: 'factory', view: id }]), COSTS.id)
+    await page.evaluate((id) => window.__app.remote.applyUiActions([{ type: 'factory', view: id }]), COSTS.id)
     await expect.poll(() => ui<string>(page, 'factoryView')).toBe(COSTS.id)
-    expect(await page.evaluate(() => window.__arch3d.remote.currentViewState().factoryView)).toBe(COSTS.id)
-    await page.evaluate(() => window.__arch3d.remote.applyUiActions([{ type: 'factory', view: 'story' }]))
+    expect(await page.evaluate(() => window.__app.remote.currentViewState().factoryView)).toBe(COSTS.id)
+    await page.evaluate(() => window.__app.remote.applyUiActions([{ type: 'factory', view: 'story' }]))
     await expect.poll(() => ui<string>(page, 'factoryView')).toBe('story')
-    expect(await page.evaluate(() => window.__arch3d.remote.currentViewState().factoryView)).toBe('story')
+    expect(await page.evaluate(() => window.__app.remote.currentViewState().factoryView)).toBe('story')
   })
 
   test('a faulty file is refused in File, Extensions, in sentences, and adds nothing', async ({ page }) => {
     await ready(page)
     const before = await tabs(page)
-    await page.evaluate(() => window.__arch3d.runCommand('extend.manage'))
+    await page.evaluate(() => window.__app.runCommand('extend.manage'))
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await dialog.locator('[data-extend-file]').setInputFiles({ name: 'faulty.superglass-ext.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...COSTS, name: '' })) })
@@ -134,8 +134,8 @@ test.describe('a view that is added to the app', () => {
   test('Basic is one picture before a view is offered and after it is taken out', async ({ page }) => {
     await ready(page, 'app=basic&sample=tiny&mode=2d')
     const before = await picture(page)
-    await page.evaluate((extension) => window.__arch3d.extend.add(extension).then(() => undefined), COSTS)
-    await page.evaluate((id) => window.__arch3d.extend.takeOut(id), COSTS.id)
+    await page.evaluate((extension) => window.__app.extend.add(extension).then(() => undefined), COSTS)
+    await page.evaluate((id) => window.__app.extend.takeOut(id), COSTS.id)
     let after = await picture(page)
     // One asked frame settles the stage nearly always: where the two still differ, a frame is asked once more.
     if (!after.equals(before)) after = await picture(page)

@@ -51,7 +51,7 @@ const signs = (page: Page) =>
   page.evaluate(() => {
     const found: Sign[] = []
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root.scene.traverse((o: any) => {
+    window.__app.bridge.root.scene.traverse((o: any) => {
       if (!o.name.startsWith('line-sign:') || !o.visible || !(o.material.uniforms.opacity.value > 0.01)) return
       found.push({ name: o.name, ...o.userData })
     })
@@ -64,23 +64,23 @@ const drawnRings = async (page: Page) => (await signs(page)).filter((sign) => si
 const rings = async (page: Page) => (await drawnRings(page)).length
 
 /** How many pixels across an icon is asked to stand in the flat view at the zoom in hand: 22 px in this window at 100 per cent and nearer, smaller with the shapes zoomed out, and never under 4 px (`signAcross`). */
-const acrossNow = (page: Page) => page.evaluate(() => Math.max(4, Math.round(22 * Math.min(1, window.__arch3d.bridge.camera.getZoomPercent() / 100))))
+const acrossNow = (page: Page) => page.evaluate(() => Math.max(4, Math.round(22 * Math.min(1, window.__app.bridge.camera.getZoomPercent() / 100))))
 
 /** What the document holds of the line: its text, and what "When" and "Carries" were set to. */
 const set = (page: Page, id: string) =>
   page.evaluate((id) => {
-    const edge = window.__arch3d.useDoc.getState().doc.edges[id] as { label: string; factory?: { on?: string; carries?: string } }
+    const edge = window.__app.useDoc.getState().doc.edges[id] as { label: string; factory?: { on?: string; carries?: string } }
     return { text: edge.label, on: edge.factory?.on ?? '', carries: edge.factory?.carries ?? '' }
   }, id)
 
 /** The id of the shape of this name. */
 const shapeId = (page: Page, name: string) =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, name)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id, name)
 
 /** Where the stage begins on the page: an icon says its place in pixels of the stage. */
 const stageCorner = (page: Page) =>
   page.evaluate(() => {
-    const rect = window.__arch3d.bridge.root.gl.domElement.getBoundingClientRect()
+    const rect = window.__app.bridge.root.gl.domElement.getBoundingClientRect()
     return { x: rect.left, y: rect.top }
   })
 
@@ -94,12 +94,12 @@ async function clickTheLine(page: Page, id: string, tries: readonly Point[]) {
   for (const at of tries) {
     await page.mouse.move(at.x, at.y, { steps: 3 })
     const onIt = await page
-      .waitForFunction((id) => window.__arch3d.useUI.getState().hoveredEdgeId === id, id, { timeout: 400 })
+      .waitForFunction((id) => window.__app.useUI.getState().hoveredEdgeId === id, id, { timeout: 400 })
       .then(() => true)
       .catch(() => false)
     if (!onIt) continue
     await page.mouse.click(at.x, at.y)
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.edgeIds)).toEqual([id])
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.edgeIds)).toEqual([id])
     return
   }
   throw new Error(`The pointer did not find the line ${id}.`)
@@ -121,7 +121,7 @@ async function chooseOnTheBar(page: Page, id: string, tries: readonly Point[], l
   await page.getByRole('option', { name: row, exact: true }).click()
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.edgeIds)).toEqual([])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.edgeIds)).toEqual([])
   // Off every line and off every shape: nothing is pointed at.
   await page.mouse.move(640, 130, { steps: 3 })
 }
@@ -211,10 +211,10 @@ interface Name {
 /** The readable names and zones' titles the stage shows at this moment, each with where its last drawing put it. */
 const names = (page: Page) =>
   page.evaluate(() => {
-    const nodes = window.__arch3d.useDoc.getState().doc.nodes as Record<string, { label: string; kind: string }>
+    const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { label: string; kind: string }>
     const found: Name[] = []
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root.scene.traverse((o: any) => {
+    window.__app.bridge.root.scene.traverse((o: any) => {
       if (!o.name.startsWith('name:') || !o.visible || !o.userData.shown || !o.userData.box) return
       const node = nodes[o.name.slice('name:'.length)]
       if (node) found.push({ label: node.label, title: node.kind === 'zone', box: o.userData.box, place: o.userData.place, order: o.renderOrder })
@@ -279,7 +279,7 @@ test('on the drawing the app opens with no name and no title moves for an icon; 
   const icons = await page.evaluate(() => {
     const orders: number[] = []
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root.scene.traverse((o: any) => {
+    window.__app.bridge.root.scene.traverse((o: any) => {
       if (o.name.startsWith('line-sign:')) orders.push(o.renderOrder)
     })
     return orders
@@ -297,14 +297,14 @@ test('the icons are there in Story; Basic draws none', async ({ page }) => {
   await page.evaluate(
     () =>
       new Promise<void>((done) => {
-        window.__arch3d.bridge.root.invalidate()
+        window.__app.bridge.root.invalidate()
         requestAnimationFrame(() => requestAnimationFrame(() => done()))
       }),
   )
   const named = await page.evaluate(() => {
     const names: string[] = []
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root.scene.traverse((o: any) => {
+    window.__app.bridge.root.scene.traverse((o: any) => {
       if (o.name.startsWith('line-sign:')) names.push(o.name)
     })
     return names
@@ -316,7 +316,7 @@ test('the icons are there in Story; Basic draws none', async ({ page }) => {
 /** How many pixels wide a shape is on the page at this moment. */
 const shapeWide = (page: Page, id: string) =>
   page.evaluate((id) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[id] as { position: { x: number; z: number }; size: { width: number } }
     const { camera, gl } = bridge.root
     camera.updateMatrixWorld()
@@ -327,10 +327,10 @@ const shapeWide = (page: Page, id: string) =>
 /** Sets the zoom the read-out shows. The camera's own call: what is held is the size at a zoom, not the wheel. */
 async function zoomTo(page: Page, percent: number) {
   await page.evaluate((percent) => {
-    const { camera } = window.__arch3d.bridge
+    const { camera } = window.__app.bridge
     camera.zoomBy(percent / camera.getZoomPercent(), { animate: false })
   }, percent)
-  await expect.poll(() => page.evaluate(() => Math.round(window.__arch3d.bridge.camera.getZoomPercent()))).toBe(percent)
+  await expect.poll(() => page.evaluate(() => Math.round(window.__app.bridge.camera.getZoomPercent()))).toBe(percent)
 }
 
 test('zoomed out the icons shrink with the shapes, to a plain dot that is never under 4 px: none goes; at 100 per cent and nearer they are their usual size', async ({ page }) => {

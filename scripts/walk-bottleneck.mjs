@@ -35,7 +35,7 @@
 // `verdict`: Bottleneck's card says in one line what Simulate's card says in two, and (g) reads that card too);
 // whose Simulate's first "Try" is, to Simulate's own list (`thingsToTry`: the shape its change is made at).
 //
-// THE SIGNS are read as the scene reads them, `window.__arch3d.factory.waits.signs()`, on every frame drawn
+// THE SIGNS are read as the scene reads them, `window.__app.factory.waits.signs()`, on every frame drawn
 // while a scenario plays: which shape carries which sign, which one is the bottleneck's (`pace`: the larger
 // size and the second rim are drawn from it) and which one beats (`beat` leaving 1); and in (b) that the scene
 // itself holds a disc for each (`wait:<shape>`), and "the larger" by measure: the side of each disc's plate in
@@ -142,7 +142,7 @@ async function press(page, key, ms = 300) {
  * the stores for what is written nowhere. Null while the app is not up.
  */
 function readPage(tabNames) {
-  const app = window.__arch3d
+  const app = window.__app
   const factory = app?.factory
   if (!app || !factory?.useRun || !factory.stage || !factory.engine || typeof factory.factoryGraph !== 'function') return null
   const flat = (text) => String(text ?? '').replace(/\s+/g, ' ').trim()
@@ -343,7 +343,7 @@ async function see(page) {
  * the playhead stood when a run of the load was first seen playing.
  */
 function startWatching() {
-  const app = window.__arch3d
+  const app = window.__app
   const factory = app.factory
   const kept = (window.__walkBottleneck ??= {})
   kept.stop?.()
@@ -434,7 +434,7 @@ function stopWatching() {
 function armStopwatch() {
   const kept = (window.__walkBottleneck ??= {})
   kept.disarm?.()
-  const factory = window.__arch3d.factory
+  const factory = window.__app.factory
   const clock = { key: null, store: null, strip: null }
   const onKey = (event) => {
     if (clock.key === null && event.code === 'KeyZ' && event.shiftKey) clock.key = performance.now()
@@ -468,7 +468,7 @@ const readStopwatch = () => {
 async function open(page, address) {
   await page.goto(address, { timeout: BOOT_TIMEOUT })
   try {
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
   } catch {
     throw new Error(`the app did not come up at ${address} within ${Math.round(BOOT_TIMEOUT / 1000)} s: its stage never mounted`)
   }

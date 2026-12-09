@@ -15,7 +15,7 @@ const KEYS_ON_THE_WINDOW = 'Arrow keys stay here. Esc when done.'
 
 /** The box the window's rows stand in: what holds the keyboard after a press on any line of the window. */
 const rowsBox = (page: Page) => win(page).locator('.watch-window__rows')
-const selectedIds = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
+const selectedIds = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
 const keyboardOnThePage = (page: Page) => page.evaluate(() => document.activeElement === document.body)
 
 /** A press of the pointer at the middle of the window's first row, the pointer travelling there as a hand's does. (At a larger text the last rows lie under the stop's message.) */
@@ -76,7 +76,7 @@ test('IT KEEPS ITS KEYS: after a press on a row the arrow keys and their chords,
   await page.keyboard.up('Space')
   await expect.poll(async () => ((await stopMark(page))?.x ?? sign.x) - sign.x, 'the view panned: the stop’s sign went with the drag').toBeGreaterThan(30)
   await untouched('Space held and a drag that began on the selected shape')
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().panHeld), 'the view is let go with the key').toBe(false)
+  expect(await page.evaluate(() => window.__app.useUI.getState().panHeld), 'the view is let go with the key').toBe(false)
 
   // A press on the fold by the pointer leaves the keyboard on the rows; and a press on the folded window's one line puts it there.
   const stood = cornerAndWidth(await winBox(page))
@@ -305,7 +305,7 @@ test('INSIDE A DIAGRAM IN 3D, IN A BROWSER WINDOW MADE SHORTER SO THAT ITS BODY 
   await expect(rowsBox(page)).toBeFocused()
   expect(await onTopAlongTheRing(page), 'on top along the ring, folded').toEqual(ROWS_ALONE)
   // A GUARD, green on main's build too: Escape from the rows gives the keyboard back and leaves the diagram open.
-  const open = () => page.evaluate(() => (window.__arch3d.useDoc.getState().doc.openDiagramId as string | undefined) ?? null)
+  const open = () => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId as string | undefined) ?? null)
   const inside = await open()
   expect(inside, 'the diagram that is open').not.toBeNull()
   await page.keyboard.press('Escape')

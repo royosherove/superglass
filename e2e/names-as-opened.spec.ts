@@ -41,7 +41,7 @@ const watchNames = (page: Page): Promise<void> =>
     const stood: Stood[] = []
     ;(window as unknown as { namesStood: Stood[] }).namesStood = stood
     const look = () => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const group = bridge.root!.scene.getObjectByName('shape-names')
       const nodes = useDoc.getState().doc.nodes as Record<string, { label?: string }>
       const names: Names = {}
@@ -117,7 +117,7 @@ const changedMoreThan = (sides: Record<string, string[]>, most: number): string[
     .map(([name, stood]) => `${name}: ${stood.join(', ')}`)
 
 const titleOf = (page: Page, id: string) =>
-  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+  page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
 
 /** A command by the list of commands, as a person asks for it: Cmd+K, its title typed, Return. */
 async function ask(page: Page, id: string): Promise<void> {
@@ -148,20 +148,20 @@ const namesWhole = (page: Page) =>
 
 /** The opening is over once the names' group says that the next drawing keeps what this one laid out. */
 const openingOver = (page: Page) =>
-  page.waitForFunction(() => window.__arch3d.bridge.root!.scene.getObjectByName('shape-names')?.userData.fresh === false, null, { timeout: 15_000 })
+  page.waitForFunction(() => window.__app.bridge.root!.scene.getObjectByName('shape-names')?.userData.fresh === false, null, { timeout: 15_000 })
 
 /** The names as a page that has shown nothing lays them out at the view it stands at: flat and 3D are two stages to the names, so there and back nothing is kept. */
 async function namesAsOpened(page: Page): Promise<Names> {
-  const back = await page.evaluate(() => window.__arch3d.useUI.getState().viewMode)
-  await page.evaluate((mode) => window.__arch3d.runCommand(mode === '2d' ? 'view.3d' : 'view.2d'), back)
+  const back = await page.evaluate(() => window.__app.useUI.getState().viewMode)
+  await page.evaluate((mode) => window.__app.runCommand(mode === '2d' ? 'view.3d' : 'view.2d'), back)
   await viewAtRest(page)
-  await page.evaluate((mode) => window.__arch3d.runCommand(mode === '2d' ? 'view.2d' : 'view.3d'), back)
+  await page.evaluate((mode) => window.__app.runCommand(mode === '2d' ? 'view.2d' : 'view.3d'), back)
   await viewAtRest(page)
   await openingOver(page)
   return namesAtRest(page)
 }
 
-const zoom = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().zoomPercent)
+const zoom = (page: Page) => page.evaluate(() => window.__app.useUI.getState().zoomPercent)
 
 test.describe('at 1280 x 720', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
@@ -221,7 +221,7 @@ test.describe('a drawing closed and opened again', () => {
     await openApp(page, 'sample=ai-software-factory&mode=2d')
     await watchNames(page)
     // One step of an arrow key: the drawing has a change, so "Recent" has it once its tab is closed.
-    const moved = await page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { id: string; label?: string }>).find((node) => node.label === 'Review agent')!.id)
+    const moved = await page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; label?: string }>).find((node) => node.label === 'Review agent')!.id)
     const shape = await shapeOnPage(page, moved)
     await page.mouse.click(shape.x, shape.y)
     await page.keyboard.press('ArrowRight')
@@ -240,7 +240,7 @@ test.describe('a drawing closed and opened again', () => {
     await ask(page, 'tabs.close')
     const closed = await stretchNow(page)
     await ask(page, 'file.recent.1')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useDoc.getState().doc.name)).toBe('AI software factory')
+    await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.name)).toBe('AI software factory')
     await viewAtRest(page)
     const after = await namesAtRest(page)
     expect(await zoom(page), 'the drawing is opened again at the view it was closed at').toBe(at)

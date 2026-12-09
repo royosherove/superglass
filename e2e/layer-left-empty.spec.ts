@@ -25,13 +25,13 @@ interface OnDrawing {
 
 const layersSeen = (page: Page): Promise<LayerSeen[]> =>
   page.evaluate(() => {
-    const doc: OnDrawing = window.__arch3d.useDoc.getState().doc
+    const doc: OnDrawing = window.__app.useDoc.getState().doc
     return doc.layers.map((l) => ({ id: l.id, name: l.name, shapes: Object.values(doc.nodes).filter((n) => n.layerId === l.id).map((n) => n.id) }))
   })
 
 const layerSeen = async (page: Page, id: string): Promise<LayerSeen | undefined> => (await layersSeen(page)).find((l) => l.id === id)
 
-const said = (page: Page): Promise<string[]> => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((t: { message: string }) => t.message))
+const said = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().toasts.map((t: { message: string }) => t.message))
 
 const row = (page: Page, layerId: string) => page.locator(`[data-layer-row="${layerId}"]`)
 
@@ -45,7 +45,7 @@ async function deleteShape(page: Page, id: string): Promise<void> {
 
 /** Deletes shapes wherever they stand on the page (under a panel too): selected by the app, then the real key. */
 async function deleteSelected(page: Page, ids: string[]): Promise<void> {
-  await page.evaluate((nodeIds) => window.__arch3d.useUI.getState().select({ nodeIds }), ids)
+  await page.evaluate((nodeIds) => window.__app.useUI.getState().select({ nodeIds }), ids)
   await page.keyboard.press('Backspace')
 }
 
@@ -87,7 +87,7 @@ test('the last shape of a layer deleted: the layer goes by itself; Undo brings i
 test('a layer that was just added and holds nothing yet stays while the drawing is edited', async ({ page }) => {
   const errors = await openApp(page, `${SAMPLE}&mode=2d`)
   const before = await layersSeen(page)
-  await page.evaluate(() => window.__arch3d.runCommand('layer.addAbove'))
+  await page.evaluate(() => window.__app.runCommand('layer.addAbove'))
   await expect.poll(async () => (await layersSeen(page)).length).toBe(before.length + 1)
   const full = before.find((l) => l.shapes.length > 1)!
   await deleteSelected(page, [full.shapes[0]])

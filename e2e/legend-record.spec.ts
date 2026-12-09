@@ -42,7 +42,7 @@ interface Drawing {
 
 const drawing = (page: Page): Promise<Drawing> =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { nodes, edges } = useDoc.getState().doc as { nodes: Record<string, { label: string }>; edges: Record<string, { source: { nodeId: string }; target: { nodeId: string } }> }
     const ui = useUI.getState() as { selection: { nodeIds: string[] }; editing: unknown }
     return {
@@ -79,7 +79,7 @@ async function put(page: Page, what: string): Promise<void> {
   await expect(rowsOfList(page).first()).toBeVisible()
   await page.keyboard.type(what, { delay: 20 })
   await page.keyboard.press('Enter')
-  await page.waitForFunction((count) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length === count + 1 || window.__arch3d.useUI.getState().tool === 'place', before)
+  await page.waitForFunction((count) => Object.keys(window.__app.useDoc.getState().doc.nodes).length === count + 1 || window.__app.useUI.getState().tool === 'place', before)
   if ((await nodeCount(page)) === before) await page.keyboard.press('Enter')
   await expect.poll(() => nodeCount(page)).toBe(before + 1)
   await expect.poll(async () => (await drawing(page)).typing).toBe(true)
@@ -91,7 +91,7 @@ async function put(page: Page, what: string): Promise<void> {
 async function select(page: Page, label: string, earlier = 0): Promise<void> {
   await viewAtRest(page)
   const id = await page.evaluate(
-    ([name, before]) => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { id: string; label: string }>).filter((node) => node.label === name)[before].id,
+    ([name, before]) => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { id: string; label: string }>).filter((node) => node.label === name)[before].id,
     [label, earlier] as const,
   )
   const at = await shapeOnPage(page, id)

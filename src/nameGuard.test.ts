@@ -175,8 +175,6 @@ describe('the shape of a place', () => {
     ['window.arch3d.run()', "the page's handle"],
     ["'arch3d:none'", "a trace's word"],
     ["'arch3d:views'", 'the word before a colon'],
-    ['window.__arch3d.useDoc', 'the debug handle'],
-    ['__arch3dHandles', 'the debug handle'],
     ['/(\\.arch3d)?\\.json$/i', "a drawing's ending"],
     ['Payments.ARCH3D.JSON', "a drawing's ending"],
     ["extension: 'arch3d.json'", "a drawing's ending"],
@@ -270,7 +268,7 @@ describe('the shape of a place', () => {
     expect(placesOf('docs/page.md', link, ['start', 'doctor'], new Map(), [{ display: 'Blue Print', command }]).map(({ shape }) => shape)).toEqual(["a heading's anchor", "a heading's anchor"])
   })
 
-  it.each(['ARCH3D', 'Arch3d', 'some-arch3d-thing', 'arch3dfile'])('is none in: %s', (text) => {
+  it.each(['ARCH3D', 'Arch3d', 'some-arch3d-thing', 'arch3dfile', 'window.__arch3d.useDoc', '__arch3dHandles'])('is none in: %s', (text) => {
     expect(shapes(text)).toEqual([['no shape', '']])
   })
 
@@ -286,6 +284,9 @@ describe('the shape of a place', () => {
 
 /** The row of the allowed list that excuses each place of a text, or nothing where none does. */
 const rows = (text: string, path: string) => placesOf(path, text).map(({ kind, of }) => (kind === 'the allowed list' ? of : ''))
+
+/** The row of the allowed list that lets the debug handle's earlier name stand. */
+const HANDLES_EARLIER_NAME = "the debug handle's earlier name"
 
 describe('the allowed list', () => {
   it.each<[row: string, text: string, path: string]>([
@@ -308,6 +309,10 @@ describe('the allowed list', () => {
     ["an earlier ending named after today's", 'a diagram (.kit.json or .arch3d.json) read, changed or tidied', 'skills/arch3d/SKILL.md'],
     ["the entry of a server's answer", '  "entry": { "mcpServers": { "arch3d": { "command": "node", "args": ["mcp"] } } },', 'docs/api.md'],
     ["the guard's own file", "const KEPT_WORD = 'arch3d'", 'scripts/name-guard.mjs'],
+    [HANDLES_EARLIER_NAME, ';(window as unknown as Record<string, unknown>).__arch3d = debug', 'src/app/boot.ts'],
+    [HANDLES_EARLIER_NAME, 'const app = held.__app ?? held.__arch3d', 'server/render.ts'],
+    [HANDLES_EARLIER_NAME, "const EARLIER = '__arch3d'", 'src/app/boot.test.ts'],
+    [HANDLES_EARLIER_NAME, '`window.__arch3d` still works: it is the same object.', 'docs/changelog.md'],
   ])('excuses, as %s: %s', (row, text, path) => {
     expect([...new Set(rows(text, path))]).toEqual([row])
   })
@@ -315,6 +320,21 @@ describe('the allowed list', () => {
   it('excuses a test’s made-up prefix and the tests’ helper in a test’s own file alone', () => {
     expect(rows("mkdtempSync(join(tmpdir(), 'arch3d-cli-'))", 'cli/part.ts')).toEqual([''])
     expect(rows("await arch3d(['list'])", 'cli/part.ts')).toEqual([''])
+  })
+
+  it('excuses the debug handle’s earlier name between quotation marks in a test’s own file alone, and nowhere that a browser case, a script or a page reaches the app by it: such a place has no shape and fails', () => {
+    const NO_SHAPE = 'the name stands here in no shape that the guard knows: in running code take it from src/name.mjs; in a page or a test write it as a sentence or a line to type has it'
+    const reached = 'await page.evaluate(() => window.__arch3d.useDoc.getState())'
+    const notExcused: Array<[text: string, path: string]> = [
+      ["const EARLIER = '__arch3d'", 'src/app/part.ts'],
+      [reached, 'e2e/part.spec.ts'],
+      [reached, 'scripts/lib/part.mjs'],
+      ['A script reads `window.__arch3d.remote.useRemote`.', 'docs/api.md'],
+    ]
+    for (const [text, path] of notExcused) {
+      expect(rows(text, path), path).toEqual([''])
+      expect(nameFailures({ places: placesOf(path, text), halves: [], lists: listsOf(() => null) }).failures, path).toEqual([`${path}:1  ${NO_SHAPE}`])
+    }
   })
 
   it('takes the made-up stack of an example for the command in a test too, where a made-up prefix would excuse it: the command that changes the name turns it', () => {
@@ -621,8 +641,8 @@ describe('a spelling that follows the technical word', () => {
     expect(each('quib')).toEqual(lines('quib').map(() => [{ ...THE_PAGES_HANDLE, left: true, ahead: false }]))
     expect(each('quib', TRACE_AND_HANDLE_WAIT)).toEqual(lines('quib').map(() => [{ ...THE_PAGES_HANDLE, left: false, ahead: false }]))
     expect(each('zorb', TRACE_AND_HANDLE_WAIT)).toEqual(lines('zorb').map(() => [{ ...THE_PAGES_HANDLE, left: false, ahead: true }]))
-    // The debug handle stays what it is, and a key of the browser that begins as the controls' name does is a key.
-    expect(shaped(`window.__${KEPT_WORD}.runCommand('flow.liveFeed')`, KEYS_OF_THE_KEPT_WORD)).toEqual([{ shape: 'a kept shape', form: 'the debug handle', tech: undefined }])
+    // The debug handle's earlier name is no handle of the page: it has no shape. A key of the browser that begins as the controls' name does is a key.
+    expect(shaped(`window.__${KEPT_WORD}.runCommand('flow.liveFeed')`, KEYS_OF_THE_KEPT_WORD)).toEqual([{ shape: 'no shape', form: '', tech: undefined }])
     expect(shaped("const KEY = 'zorb.flowSpeed'", FOLLOWS)).toEqual([A_KEY])
     // The declaration's own words, each as a script calls the handle with it.
     expect(TECH.pageHandle.read.map((word) => shapes(`window.${word}.flow.play()`))).toEqual(TECH.pageHandle.read.map(() => [['a kept shape', "the page's handle"]]))
@@ -1461,6 +1481,11 @@ describe('the guard on the files that git tracks', () => {
     const walked = walkedOrSkip(context)
     expect(nameFailures(walked).failures).toEqual([])
     expect(idleAllowed(walked.places)).toEqual([])
+  })
+
+  it('finds the debug handle’s earlier name in six places of this checkout and in no other: where the app hangs it, twice where the server’s export looks for it, in the two rows that hold those, and in the changelog', (context) => {
+    const places = walkedOrSkip(context).places.filter((place) => place.kind === 'the allowed list' && place.of === HANDLES_EARLIER_NAME)
+    expect(places.map((place) => place.path).sort()).toEqual(['docs/changelog.md', 'server/render.names.test.ts', 'server/render.ts', 'server/render.ts', 'src/app/boot.test.ts', 'src/app/boot.ts'])
   })
 
   it('finds keys of the browser in the copies of this checkout, each with today’s word, and none that running code types', (context) => {

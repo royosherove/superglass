@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { drag, layerCount, openApp, stageCentre, ui } from './helpers.ts'
 
 const pose = (page: Page) =>
-  page.evaluate(() => window.__arch3d.bridge.camera.getPose() as { position: number[]; target: number[] })
+  page.evaluate(() => window.__app.bridge.camera.getPose() as { position: number[]; target: number[] })
 
 function direction(p: { position: number[]; target: number[] }): number[] {
   const d = p.position.map((v, i) => v - p.target[i])

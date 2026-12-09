@@ -23,7 +23,7 @@ interface Tag {
 /** The name tags the stage draws, with where each is on the page. */
 const tags = (page: Page) =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { scene, camera, gl } = bridge.root
     const box = gl.domElement.getBoundingClientRect()
     const names: Record<string, string> = Object.fromEntries(useDoc.getState().doc.layers.map((l: { id: string; name: string }) => [l.id, l.name]))
@@ -63,21 +63,21 @@ const eyeOf = (page: Page, tag: Tag) => page.locator(`[data-layer-eye="${tag.id}
 
 /** The names of the layers that show, bottom to top. */
 const showing = (page: Page) =>
-  page.evaluate(() => window.__arch3d.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => l.visible).map((l: { name: string }) => l.name)) as Promise<string[]>
+  page.evaluate(() => window.__app.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => l.visible).map((l: { name: string }) => l.name)) as Promise<string[]>
 
 /** The words of the selected shapes. */
 const selected = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     return useUI.getState().selection.nodeIds.map((id: string) => useDoc.getState().doc.nodes[id].label)
   }) as Promise<string[]>
 
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length) as Promise<number>
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length) as Promise<number>
 
 /** How many shapes of a layer the scene holds: none of a hidden layer is there to draw or to point at. */
 const shapesDrawn = (page: Page, layerName: string) =>
   page.evaluate((name) => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const doc = useDoc.getState().doc
     const layer = doc.layers.find((l: { name: string }) => l.name === name)
     // oxlint-disable-next-line typescript/no-explicit-any
@@ -87,7 +87,7 @@ const shapesDrawn = (page: Page, layerName: string) =>
 /** A shape by its words: where the middle of its body is on the page, and its place on its layer. */
 const shape = (page: Page, label: string) =>
   page.evaluate((label) => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const doc = useDoc.getState().doc
     // oxlint-disable-next-line typescript/no-explicit-any
     const node: any = Object.values(doc.nodes).find((one: any) => one.label === label)
@@ -100,13 +100,13 @@ const shape = (page: Page, label: string) =>
 /** The name of the layer in hand: the one a new shape goes to. */
 const inHand = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     return useDoc.getState().doc.layers.find((l: { id: string }) => l.id === useUI.getState().activeLayerId).name
   }) as Promise<string>
 
 /** The title of a command, read from the command: the row of a menu that runs it carries the same words. */
 const titleOf = (page: Page, id: string) =>
-  page.evaluate((id) => window.__arch3d.allCommands().find((command: { id: string }) => command.id === id).title, id) as Promise<string>
+  page.evaluate((id) => window.__app.allCommands().find((command: { id: string }) => command.id === id).title, id) as Promise<string>
 
 /** A click of the other button on a tag, held as long as a hand holds it. */
 async function rightClick(page: Page, at: { x: number; y: number }): Promise<void> {
@@ -225,7 +225,7 @@ test.describe('a layer hidden, shown and focused on from its name tag on the can
     await expect.poll(() => nodeCount(page)).toBe(shapes + 1)
     const [added] = await lastNodeIds(page, 1)
     const landedOn = await page.evaluate((id) => {
-      const { doc } = window.__arch3d.useDoc.getState()
+      const { doc } = window.__app.useDoc.getState()
       return doc.layers.find((l: { id: string }) => l.id === doc.nodes[id].layerId).name
     }, added)
     expect(landedOn).toBe('Services')

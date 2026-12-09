@@ -30,9 +30,9 @@ interface Colours {
 async function drawingWith(page: Page, shapes: Laid[]): Promise<void> {
   await openApp(page, 'app=factory&view=build&mode=2d')
   await page.keyboard.press('Alt+ControlOrMeta+n')
-  await expect.poll(() => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)).toBe(0)
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(0)
   await page.evaluate((list) => {
-    const store = window.__arch3d.useDoc.getState() as { doc: { layers: { id: string }[] }; addNode: (node: unknown) => void }
+    const store = window.__app.useDoc.getState() as { doc: { layers: { id: string }[] }; addNode: (node: unknown) => void }
     for (const { x, ...shape } of list) store.addNode({ ...shape, x, z: 0, layerId: store.doc.layers[0].id })
   }, shapes)
   // The view frames shapes that come onto an empty stage, a frame or more after they come: a place read before
@@ -42,13 +42,13 @@ async function drawingWith(page: Page, shapes: Laid[]): Promise<void> {
 
 const colours = (page: Page): Promise<Record<string, Colours>> =>
   page.evaluate(() => {
-    const nodes = window.__arch3d.useDoc.getState().doc.nodes as Record<string, { style: Colours }>
+    const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { style: Colours }>
     return Object.fromEntries(Object.entries(nodes).map(([id, node]) => [id, { fill: node.style.fill, textColor: node.style.textColor, markColor: node.style.markColor }]))
   })
-const whole = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc.nodes))
-const steps = (page: Page): Promise<number> => page.evaluate(() => (window.__arch3d.useDoc.getState() as { past: unknown[] }).past.length)
+const whole = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.nodes))
+const steps = (page: Page): Promise<number> => page.evaluate(() => (window.__app.useDoc.getState() as { past: unknown[] }).past.length)
 const selected = (page: Page): Promise<number> =>
-  page.evaluate(() => (window.__arch3d.useUI.getState() as { selection: { nodeIds: string[] } }).selection.nodeIds.length)
+  page.evaluate(() => (window.__app.useUI.getState() as { selection: { nodeIds: string[] } }).selection.nodeIds.length)
 
 const bar = (page: Page) => page.getByTestId('selection-toolbar')
 const chip = (page: Page) => bar(page).locator('[data-shape-colours-chip]')

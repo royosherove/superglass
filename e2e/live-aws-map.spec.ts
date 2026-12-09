@@ -20,7 +20,7 @@ interface Drawn {
 /** The marks of live events from AWS that are in the scene, in the order they were laid, in words. */
 const marks = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const { edges, nodes } = useDoc.getState().doc
     const label = (id: string): string => nodes[id]?.label ?? id
     const found: string[] = []
@@ -38,7 +38,7 @@ const untilMarks = (page: Page, begins: string, count: number): Promise<unknown>
   page.waitForFunction(
     ([kind, wanted]) => {
       let found = 0
-      window.__arch3d.bridge.root.scene.traverse((object: Drawn) => {
+      window.__app.bridge.root.scene.traverse((object: Drawn) => {
         if (object.name.startsWith(kind as string) && object.visible) found++
       })
       return found === wanted
@@ -51,7 +51,7 @@ const untilMarks = (page: Page, begins: string, count: number): Promise<unknown>
 const plates = (page: Page): Promise<Array<{ why: string; digits: number }>> =>
   page.evaluate(() => {
     const found: Array<{ why: string; digits: number }> = []
-    window.__arch3d.bridge.root.scene.traverse((object: Drawn) => {
+    window.__app.bridge.root.scene.traverse((object: Drawn) => {
       if (object.name.startsWith('aws-plate:') && object.visible) found.push({ why: object.userData.why ?? '', digits: object.userData.digits ?? 0 })
     })
     return found
@@ -59,7 +59,7 @@ const plates = (page: Page): Promise<Array<{ why: string; digits: number }>> =>
 
 /** From anywhere, by the keys alone: the list of commands, the command's own title typed, Enter. */
 async function playFromTheList(page: Page): Promise<void> {
-  const title = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'aws.playRecorded')!.title)
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'aws.playRecorded')!.title)
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('combobox').first().waitFor()
   await page.keyboard.type(title)
@@ -139,7 +139,7 @@ test('while a play runs no cloud stands on a plate, a small drawing says to zoom
 test('a hop that no connector carries is a dashed line between the two shapes, and nothing is written to the drawing', async ({ page }) => {
   const errors = await openApp(page, 'sample=agentcore-on-aws&view=observe&mode=2d')
   await page.evaluate(() => {
-    const { doc, removeEdges } = window.__arch3d.useDoc.getState()
+    const { doc, removeEdges } = window.__app.useDoc.getState()
     const edges = Object.values(doc.edges) as Array<{ id: string; source: { nodeId: string }; target: { nodeId: string } }>
     removeEdges(edges.filter((edge) => edge.source.nodeId === 'n_runtime' && edge.target.nodeId === 'n_gateway').map((edge) => edge.id))
   })

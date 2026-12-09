@@ -33,13 +33,13 @@ interface Drawing {
 /** The layer a shape stands on, by name, and its place on it. */
 const placeOf = (page: Page, label: string) =>
   page.evaluate((label) => {
-    const doc: Drawing = window.__arch3d.useDoc.getState().doc
+    const doc: Drawing = window.__app.useDoc.getState().doc
     const node = Object.values(doc.nodes).find((one) => one.label === label)!
     return { layer: doc.layers.find((layer) => layer.id === node.layerId)!.name, x: node.position.x, z: node.position.z }
   }, label) as Promise<Place>
 
-const layerNames = (page: Page) => page.evaluate(() => (window.__arch3d.useDoc.getState().doc as Drawing).layers.map((layer) => layer.name))
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length) as Promise<number>
+const layerNames = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc as Drawing).layers.map((layer) => layer.name))
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length) as Promise<number>
 const statusBar = (page: Page) => page.locator('.chrome-status__hint')
 const carryWords = (page: Page) => page.getByTestId('layer-carry-says')
 
@@ -50,7 +50,7 @@ const carryWords = (page: Page) => page.getByTestId('layer-carry-says')
 const middleOf = (page: Page, label: string, layersUp = 0) =>
   page.evaluate(
     ([label, layersUp]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const doc: Drawing = useDoc.getState().doc
       const node = Object.values(doc.nodes).find((one) => one.label === label)!
       const { camera, gl, scene } = bridge.root
@@ -75,7 +75,7 @@ const connectorsOf = (page: Page, label: string) =>
   page.evaluate(
     async ([label, router]) => {
       const { getRoutes } = await import(/* @vite-ignore */ router)
-      const doc: Drawing = window.__arch3d.useDoc.getState().doc
+      const doc: Drawing = window.__app.useDoc.getState().doc
       const id = Object.values(doc.nodes).find((one) => one.label === label)!.id
       const routes = getRoutes(doc)
       return Object.values(doc.edges)

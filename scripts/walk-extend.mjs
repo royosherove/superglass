@@ -196,7 +196,7 @@ async function openPage(context, base, query = '') {
   const errors = []
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   await page.goto(`${base}/?${query}`, { timeout: BOOT_TIMEOUT })
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
   await page.evaluate(() => document.fonts.ready)
   return { page, errors }
 }
@@ -209,7 +209,7 @@ async function newContext(browser) {
     localStorage.setItem('superglass.tutorials', JSON.stringify({ v: 1, offered: true, done: [], left: {}, last: null }))
     window.__views = []
     const watch = () => {
-      const store = window.__arch3d?.useUI
+      const store = window.__app?.useUI
       if (!store) return void setTimeout(watch, 2)
       window.__views.push(store.getState().factoryView)
       store.subscribe((state) => {
@@ -226,14 +226,14 @@ const tabs = (page) => page.locator('.factory-tabs [role="tab"]').allTextContent
 const tabOf = (page, name) => page.locator('.factory-tabs [role="tab"]', { hasText: name })
 const hasTab = (page, yes = true) =>
   within(page.waitForFunction(([name, want]) => [...document.querySelectorAll('.factory-tabs [role="tab"]')].some((tab) => tab.textContent.includes(name)) === want, [COSTS.name, yes], { timeout: WAIT }))
-const inView = (page, id) => within(page.waitForFunction((want) => window.__arch3d.useUI.getState().factoryView === want, id, { timeout: WAIT }))
+const inView = (page, id) => within(page.waitForFunction((want) => window.__app.useUI.getState().factoryView === want, id, { timeout: WAIT }))
 const viewsHeld = (page) => page.evaluate(() => window.__views.join(' > '))
-const forgetViews = (page) => page.evaluate(() => (window.__views = [window.__arch3d.useUI.getState().factoryView]))
+const forgetViews = (page) => page.evaluate(() => (window.__views = [window.__app.useUI.getState().factoryView]))
 const card = (page) => page.locator(`[data-extend-offer="${COSTS.id}"]`)
 const notice = (page) => page.locator('[data-extend-notice]')
-const toasts = (page) => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((toast) => toast.message))
+const toasts = (page) => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast) => toast.message))
 const cardSays = (page) => page.evaluate(() => document.querySelector('[data-part="say"]')?.innerText?.replace(/\s+/g, ' ').trim() ?? null)
-const plates = (page, owner) => page.evaluate((id) => (window.__arch3d.factory.useRun.getState().callouts ?? []).filter((plate) => plate.owner === id).length, owner)
+const plates = (page, owner) => page.evaluate((id) => (window.__app.factory.useRun.getState().callouts ?? []).filter((plate) => plate.owner === id).length, owner)
 const hasColumn = (page, name, yes = true) =>
   within(page.waitForFunction(([head, want]) => (document.querySelector('[data-block-kind="table"] thead')?.innerText ?? '').includes(head) === want, [name, yes], { timeout: WAIT }))
 
@@ -289,10 +289,10 @@ const isTakenOut = (page) => page.evaluate((id) => !!document.querySelector(`[da
 function stageHasItsWords(page) {
   return page.waitForFunction(
     () => {
-      const doc = window.__arch3d.useDoc.getState().doc
+      const doc = window.__app.useDoc.getState().doc
       const words = [...Object.values(doc.nodes), ...Object.values(doc.edges)].filter((item) => item.label.trim() !== '').length
       let texts = 0
-      window.__arch3d.bridge.root.scene.traverse((object) => {
+      window.__app.bridge.root.scene.traverse((object) => {
         if (typeof object.sync === 'function' && typeof object.text === 'string' && object.text !== '' && object.textRenderInfo) texts += 1
       })
       return document.fonts.status === 'loaded' && texts >= words
@@ -312,7 +312,7 @@ async function pictureAtRest(page) {
   let last = null
   let same = 0
   for (let tries = 0; tries < 12 && same < 2; tries += 1) {
-    await page.evaluate(() => new Promise((resolve) => (window.__arch3d.bridge.root.invalidate(), requestAnimationFrame(() => requestAnimationFrame(() => resolve())))))
+    await page.evaluate(() => new Promise((resolve) => (window.__app.bridge.root.invalidate(), requestAnimationFrame(() => requestAnimationFrame(() => resolve())))))
     const picture = await page.screenshot()
     same = last !== null && picture.equals(last) ? same + 1 : 0
     last = picture
@@ -336,7 +336,7 @@ async function takePictures(base, stage) {
       const { page } = await openPage(context, base, query)
       await stageHasItsWords(page)
       await page.reload({ timeout: BOOT_TIMEOUT })
-      await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
+      await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
       pictures[name] = await pictureAtRest(page)
       fs.writeFileSync(path.join(OUT, `${stage}-${name}.png`), pictures[name])
       await context.close()
@@ -466,7 +466,7 @@ const STEPS = {
     await tabOf(page, COSTS.name).click()
     await inView(page, COSTS.id)
     await page.reload({ timeout: BOOT_TIMEOUT })
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: BOOT_TIMEOUT })
     expect('after a reload the view is on the strip', await hasTab(page), await tabs(page))
     expect('and Costs is the open view, with Build never open between', (await inView(page, COSTS.id)) && (await viewsHeld(page)) === COSTS.id, await viewsHeld(page))
     const second = await newContext(browser)
@@ -494,7 +494,7 @@ const STEPS = {
     await hasTab(page, false)
     await ask(base, 'POST', state, { on: true })
     const sent = await ask(base, 'POST', `/api/diagrams/${DIAGRAM}/ui`, { actions: [{ type: 'factory', view: COSTS.id }] })
-    expect('a script that names the view the moment it is switched on takes the tab there', sent.body?.tabs === 1 && (await inView(page, COSTS.id)), `${sent.status}, sent to ${sent.body?.tabs} tab(s); the tab is in ${await page.evaluate(() => window.__arch3d.useUI.getState().factoryView)}`)
+    expect('a script that names the view the moment it is switched on takes the tab there', sent.body?.tabs === 1 && (await inView(page, COSTS.id)), `${sent.status}, sent to ${sent.body?.tabs} tab(s); the tab is in ${await page.evaluate(() => window.__app.useUI.getState().factoryView)}`)
   },
 }
 
@@ -505,7 +505,7 @@ async function beforeAnything(base) {
   let document
   try {
     const example = await openPage(await newContext(browser), base, `sample=${DIAGRAM}`)
-    document = await example.page.evaluate(() => window.__arch3d.useDoc.getState().doc)
+    document = await example.page.evaluate(() => window.__app.useDoc.getState().doc)
   } finally {
     await browser.close()
   }

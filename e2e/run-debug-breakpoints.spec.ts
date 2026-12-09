@@ -21,19 +21,19 @@ interface Shape {
   position: { x: number; z: number }
 }
 
-const shapes = (page: Page) => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes)) as Promise<Shape[]>
+const shapes = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes)) as Promise<Shape[]>
 const shapeNamed = async (page: Page, name: string): Promise<Shape> => {
   const found = (await shapes(page)).find((shape) => shape.label === name)
   if (!found) throw new Error(`The drawing has no shape named ${name}`)
   return found
 }
-const drawingId = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().doc.id as string)
+const drawingId = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.id as string)
 
 /** The marks the stage draws: "break:0", "break:1" … for the plain ones, "break:stopped" for the one a run stands at. */
 const marks = (page: Page) =>
   page.evaluate(() => {
     const names: string[] = []
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
       if (/^break:/.test(object.name) && object.visible) names.push(object.name)
     })
     return names.sort()
@@ -64,16 +64,16 @@ async function take(page: Page, name: string) {
   await viewAtRest(page)
   const at = await shapeOnPage(page, shape.id)
   await page.mouse.click(at.x, at.y)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])).toEqual([shape.id])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])).toEqual([shape.id])
 }
 
 const run = (page: Page) =>
   page.evaluate(() => {
-    const { playing, beat, time, speed } = window.__arch3d.factory.useRun.getState()
+    const { playing, beat, time, speed } = window.__app.factory.useRun.getState()
     return { playing, beat, time, speed } as { playing: boolean; beat: number; time: number; speed: number }
   })
 const runIsReady = (page: Page) =>
-  page.waitForFunction(() => window.__arch3d.factory.useRun.getState().status === 'ready' && window.__arch3d.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
+  page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
 
 /**
  * P, and then the moment the run stands again somewhere else: looked for in every frame, so that the playhead
@@ -84,7 +84,7 @@ async function playToStop(page: Page): Promise<number> {
   await page.keyboard.press('p')
   const stopped = await page.waitForFunction(
     (before) => {
-      const state = window.__arch3d.factory.useRun.getState()
+      const state = window.__app.factory.useRun.getState()
       return !state.playing && (state.time !== before.time || state.beat !== before.beat) ? { time: state.time as number } : null
     },
     { time: from.time, beat: from.beat },
@@ -99,7 +99,7 @@ async function playToStop(page: Page): Promise<number> {
  */
 const arrivalsAt = (page: Page, name: string) =>
   page.evaluate((label) => {
-    const factory = window.__arch3d.factory
+    const factory = window.__app.factory
     const record = factory.useRun.getState().run
     const graph = factory.factoryGraph()
     const calls = new Set<number>(record.items.filter((item: { call?: boolean }) => item.call).map((item: { id: number }) => item.id))
@@ -125,7 +125,7 @@ interface Room {
 const roomOf = (page: Page, name: string) =>
   page.evaluate((wanted) => {
     let room: Room | null = null
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: Room } }) => {
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: Room } }) => {
       if (object.name === wanted && object.visible) room = object.userData.box ?? null
     })
     return room as Room | null
@@ -135,7 +135,7 @@ const roomOf = (page: Page, name: string) =>
 const pinnedPoint = (page: Page, name: string) =>
   page.evaluate((wanted) => {
     let point: number[] | null = null
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { place?: { toArray(): number[] } } }) => {
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { place?: { toArray(): number[] } } }) => {
       if (object.name === wanted && object.visible && object.userData.place) point = object.userData.place.toArray()
     })
     return point as number[] | null
@@ -161,9 +161,9 @@ interface DrawnCorner {
  */
 const drawnCorners = (page: Page) =>
   page.evaluate(() => {
-    const root = window.__arch3d.bridge.root
+    const root = window.__app.bridge.root
     const corners: Record<string, DrawnCorner> = {}
-    for (const id of Object.keys(window.__arch3d.useDoc.getState().doc.nodes)) {
+    for (const id of Object.keys(window.__app.useDoc.getState().doc.nodes)) {
       const parts = root.scene.getObjectByName(`node:${id}`)?.children ?? []
       const solid = parts[0]
       if (!solid?.geometry) continue
@@ -187,8 +187,8 @@ const drawnCorners = (page: Page) =>
  */
 const cornerOnStage = async (page: Page, id: string) =>
   page.evaluate(([shape, { west, north, top }]) => {
-    const root = window.__arch3d.bridge.root
-    const node = window.__arch3d.useDoc.getState().doc.nodes[shape] as { rotation?: number }
+    const root = window.__app.bridge.root
+    const node = window.__app.useDoc.getState().doc.nodes[shape] as { rotation?: number }
     const turn = ((node.rotation ?? 0) * Math.PI) / 180
     const [x, y, z] = root.scene.getObjectByName(`node:${shape}`).matrixWorld.elements.slice(12, 15)
     const seen = root.camera.position.clone().set(x + west * Math.cos(turn) - north * Math.sin(turn), y + top, z + west * Math.sin(turn) + north * Math.cos(turn)).project(root.camera)
@@ -209,9 +209,9 @@ const drawingsPass = (page: Page, count: number) =>
 /** The middle of the mark of the stop, in the window: null where none is drawn. */
 const stopSign = (page: Page) =>
   page.evaluate(() => {
-    const stage = window.__arch3d.bridge.root.gl.domElement.getBoundingClientRect()
+    const stage = window.__app.bridge.root.gl.domElement.getBoundingClientRect()
     const signs: { x: number; y: number }[] = []
-    window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null } }) => {
+    window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null } }) => {
       const box = object.userData.box
       if (object.name === 'break:stopped' && object.visible && box) signs.push({ x: stage.left + box.x + box.width / 2, y: stage.top + box.y + box.height / 2 })
     })
@@ -232,12 +232,12 @@ const watchStop = (page: Page) =>
     const read = () => {
       if (!seen.on) return
       let place = 'nowhere'
-      window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number } | null } }) => {
+      window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number } | null } }) => {
         const box = object.userData.box
         if (object.name === 'break:stopped' && object.visible && box) place = `${Math.round(box.x)},${Math.round(box.y)}`
       })
       seen.places.add(place)
-      const lit = window.__arch3d.useUI.getState().hoveredNodeId as string | null
+      const lit = window.__app.useUI.getState().hoveredNodeId as string | null
       if (lit !== null) seen.lit.add(lit)
       requestAnimationFrame(read)
     }
@@ -303,7 +303,7 @@ test.describe('a breakpoint on a shape', () => {
     await expect.poll(async () => (await shapeNamed(page, 'Partner')).position.x).not.toBe(before.x)
     await page.keyboard.press('F9')
     await expect.poll(() => marks(page)).toEqual(['break:0'])
-    expect(JSON.stringify(await page.evaluate(() => window.__arch3d.useDoc.getState().doc))).not.toMatch(/breakpoint/i)
+    expect(JSON.stringify(await page.evaluate(() => window.__app.useDoc.getState().doc))).not.toMatch(/breakpoint/i)
 
     // Ctrl+Z undoes the last change of the drawing, and not the breakpoint.
     await page.keyboard.press('ControlOrMeta+z')
@@ -316,13 +316,13 @@ test.describe('a breakpoint on a shape', () => {
     const kept = await drawingId(page)
     await page.waitForTimeout(1500)
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
     expect(await drawingId(page)).toBe(kept)
     await expect.poll(() => marks(page)).toEqual(['break:0'])
 
     // Another drawing has none.
     await page.goto('/?sample=tiny&mode=2d')
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+    await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
     expect(await drawingId(page)).not.toBe(kept)
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     expect(await marks(page)).toEqual([])
@@ -355,13 +355,13 @@ test.describe('a breakpoint on a shape', () => {
     await menuRow(page, 'Set a breakpoint').click()
     await expect.poll(() => marks(page)).toEqual(['break:0'])
 
-    const flowPlays = () => page.evaluate(() => window.__arch3d.sim.useSim.getState().playing as boolean)
+    const flowPlays = () => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
     await page.keyboard.press('p')
     await expect.poll(flowPlays).toBe(true)
     // Looked for in every frame: the flow stands in the very step that carried a packet to the shape.
     const stopped = await page.waitForFunction(
       (id) => {
-        const { useSim, flowEngine } = window.__arch3d.sim
+        const { useSim, flowEngine } = window.__app.sim
         return useSim.getState().playing ? null : { clock: flowEngine.stats.time as number, arrived: flowEngine.arrivedAt(id) as number | undefined }
       },
       analytics.id,
@@ -390,7 +390,7 @@ test.describe('a breakpoint on a shape', () => {
     const names = () =>
       page.evaluate(() => {
         const shown: string[] = []
-        window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; parent: { visible: boolean; parent: unknown } | null; material?: { uniforms?: { opacity?: { value: number } } } }) => {
+        window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; parent: { visible: boolean; parent: unknown } | null; material?: { uniforms?: { opacity?: { value: number } } } }) => {
           if (!/^name:/.test(object.name) || (object.material?.uniforms?.opacity?.value ?? 1) <= 0.05) return
           for (let above: { visible: boolean; parent: unknown } | null = object; above; above = above.parent as typeof above) if (!above.visible) return
           shown.push(object.name)
@@ -408,7 +408,7 @@ test.describe('a breakpoint on a shape', () => {
     expect(before.length).toBeGreaterThan(3)
     for (const shape of ['Coding agent', 'CI pipeline', 'Cloud computers']) {
       const { id } = await shapeNamed(page, shape)
-      await page.evaluate((nodeId) => window.__arch3d.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
+      await page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
       await page.keyboard.press('F9')
       await expect.poll(() => marks(page)).toEqual(['break:0'])
       expect(await atRest(), `the names with a breakpoint on ${shape}`).toEqual(expect.arrayContaining(before))
@@ -426,7 +426,7 @@ test.describe('a breakpoint on a shape', () => {
     const { id } = await shapeNamed(page, 'Partner')
     const before = await roomOf(page, `name:${id}`)
     expect(before, 'the stage shows the readable name of “Partner” with no breakpoint').not.toBeNull()
-    await page.evaluate((nodeId) => window.__arch3d.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
+    await page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
     await page.keyboard.press('F9')
     await expect.poll(() => marks(page)).toEqual(['break:0'])
     // Nothing in hand, the pointer on an empty place: the stage at rest.
@@ -498,7 +498,7 @@ test.describe('a breakpoint on a shape', () => {
           const stood = new Set<string>()
           let drawings = 0
           const read = () => {
-            window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number } | null } }) => {
+            window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number } | null } }) => {
               if (object.name !== 'break:stopped' || !object.visible) return
               const box = object.userData.box
               stood.add(box ? `${Math.round(box.x)},${Math.round(box.y)}` : 'nowhere')
@@ -523,7 +523,7 @@ test.describe('a breakpoint on a shape', () => {
     await runIsReady(page)
     // By keys, so that the pointer has been nowhere on the stage when the run stops: the shape in hand, the chord of its breakpoint, P.
     const { id } = await shapeNamed(page, 'Review agent')
-    await page.evaluate((shape) => window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
+    await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
     await page.keyboard.press('Alt+p')
     await expect.poll(() => marks(page)).toEqual(['break:0'])
     await playToStop(page)
@@ -556,13 +556,13 @@ test.describe('a breakpoint on a shape', () => {
     const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&view=observe')
     await runIsReady(page)
     const { id } = await shapeNamed(page, 'Review agent')
-    await page.evaluate((shape) => window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
+    await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
     await page.keyboard.press('Alt+p')
     await expect.poll(() => marks(page)).toEqual(['break:0'])
     await playToStop(page)
     await expect.poll(() => marks(page)).toEqual(['break:stopped'])
     await page.keyboard.press('Shift+5')
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting as boolean)).toBe(true)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting as boolean)).toBe(true)
     // The room has taken the stage, and the three beats of the stop’s sign are over.
     await viewAtRest(page)
     await drawingsPass(page, 180)
@@ -603,11 +603,11 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
     for (const name of names) {
       const { id } = await shapeNamed(page, name)
       await page.evaluate(async (shape) => {
-        window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] })
-        await window.__arch3d.runCommand('debug.breakpoint')
+        window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] })
+        await window.__app.runCommand('debug.breakpoint')
       }, id)
     }
-    await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+    await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
     await signsStand(page, names.length)
   }
 
@@ -625,7 +625,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
    */
   const record = async (page: Page) =>
     page.evaluate((corners) => {
-      const root = window.__arch3d.bridge.root
+      const root = window.__app.bridge.root
       const recorder: { drawings: { moved: boolean; off: Record<string, number> }[] } = { drawings: [] }
       ;(window as unknown as { __signs: typeof recorder }).__signs = recorder
       const after = root.scene.onAfterRender
@@ -643,7 +643,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
         const now = [...root.camera.matrixWorldInverse.elements, ...root.camera.projectionMatrix.elements].join()
         const moved = view !== '' && now !== view
         view = now
-        const nodes = window.__arch3d.useDoc.getState().doc.nodes as Record<string, { rotation?: number }>
+        const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { rotation?: number }>
         const off: Record<string, number> = {}
         root.scene.traverse((object: Sign) => {
           const { standing, place, box } = object.userData
@@ -672,7 +672,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
-          const info = window.__arch3d.bridge.root.gl.info.render
+          const info = window.__app.bridge.root.gl.info.render
           let was = info.frame
           let still = 0
           let looked = 0
@@ -690,11 +690,11 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
   /** A place of the ground that a hand can take: on the stage, as far from every shape as the stage has. */
   const ground = (page: Page) =>
     page.evaluate(() => {
-      const root = window.__arch3d.bridge.root
+      const root = window.__app.bridge.root
       const canvas = root.gl.domElement as HTMLCanvasElement
       const stage = canvas.getBoundingClientRect()
       const point = root.camera.position.clone()
-      const middles = (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[]).map((shape) => {
+      const middles = (Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[]).map((shape) => {
         point.set(shape.position.x, 0, shape.position.z).project(root.camera)
         return { x: stage.left + (point.x * 0.5 + 0.5) * stage.width, y: stage.top + (0.5 - point.y * 0.5) * stage.height }
       })
@@ -744,7 +744,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
     await settled(page)
     await record(page)
     const at = await ground(page)
-    await page.evaluate(() => window.__arch3d.bridge.root.invalidate())
+    await page.evaluate(() => window.__app.bridge.root.invalidate())
     await settled(page)
     await drawn(page)
     const moves: Drawing[][] = []
@@ -775,7 +775,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
     await record(page)
     const at = await ground(page)
     for (const way of [1, -1]) {
-      await page.evaluate(() => window.__arch3d.bridge.root.invalidate())
+      await page.evaluate(() => window.__app.bridge.root.invalidate())
       await settled(page)
       await drawn(page)
       const from = way === 1 ? at : { x: at.x + 240 * at.towards, y: at.y + 40 }
@@ -792,8 +792,8 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
     /** Where the middle of a shape’s top face is seen: where a hand presses a shape in 3D, on whatever layer it stands. */
     const topOnPage = (page: Page, id: string) =>
       page.evaluate((nodeId) => {
-        const root = window.__arch3d.bridge.root
-        const node = window.__arch3d.useDoc.getState().doc.nodes[nodeId] as { size?: { height?: number } }
+        const root = window.__app.bridge.root
+        const node = window.__app.useDoc.getState().doc.nodes[nodeId] as { size?: { height?: number } }
         const [x, y, z] = root.scene.getObjectByName(`node:${nodeId}`).matrixWorld.elements.slice(12, 15)
         const stage = root.gl.domElement.getBoundingClientRect()
         const seen = root.camera.position.clone().set(x, y + (node.size?.height ?? 0), z).project(root.camera)
@@ -813,7 +813,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
         await page.mouse.click(to.x, to.y)
         await drawingsPass(page, 15)
         await page.evaluate((shape) => {
-          const ui = window.__arch3d.useUI.getState()
+          const ui = window.__app.useUI.getState()
           if (ui.selection.nodeIds.length !== 1 || ui.selection.nodeIds[0] !== shape) ui.select({ nodeIds: [shape], edgeIds: [] })
         }, id)
         await page.keyboard.press('Alt+KeyP')
@@ -840,7 +840,7 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
       ] as const
       for (const { by, button } of moves) {
         for (const way of [1, -1]) {
-          await page.evaluate(() => window.__arch3d.bridge.root.invalidate())
+          await page.evaluate(() => window.__app.bridge.root.invalidate())
           await settled(page)
           await drawn(page)
           const from = way === 1 ? at : { x: at.x + by.x, y: at.y + by.y }
@@ -859,10 +859,10 @@ test.describe('the sign of a breakpoint while the view is moved: it stays on its
       await runIsReady(page)
       // By keys, so that the pointer has been nowhere on the stage; then nothing in hand: the name held is an ordinary one.
       const { id } = await shapeNamed(page, 'Source control')
-      await page.evaluate((shape) => window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
+      await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
       await page.keyboard.press('Alt+p')
       await expect.poll(() => marks(page)).toEqual(['break:0'])
-      await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+      await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
       await playToStop(page)
       // The names try their places again when the run has stood for a second: the name is looked for until it is there.
       await expect.poll(() => roomOf(page, `name:${id}`), 'the readable name of “Source control” at the stop').not.toBeNull()
@@ -954,7 +954,7 @@ test.describe('the breakpoint’s row in the list of commands, and the clears', 
     await page.getByText('All the work', { exact: true }).first().click()
     await page.waitForFunction(
       () => {
-        const state = window.__arch3d.factory.useRun.getState()
+        const state = window.__app.factory.useRun.getState()
         return state.part === 'load' && state.status === 'ready' && state.run !== null
       },
       null,
@@ -975,7 +975,7 @@ test.describe('the breakpoint’s row in the list of commands, and the clears', 
     // The three beats of the stop's sign are over: its place is read at rest.
     await viewAtRest(page)
     await drawingsPass(page, 120)
-    const view = () => page.evaluate(() => window.__arch3d.useUI.getState().factoryView as string)
+    const view = () => page.evaluate(() => window.__app.useUI.getState().factoryView as string)
     const stood = { run: await run(page), sign: await stopSign(page), view: await view() }
     if (!stood.sign) throw new Error('No mark of the stop is drawn')
     expect(stood.view).toBe('observe')
@@ -1031,7 +1031,7 @@ test.describe('the breakpoint’s row in the list of commands, and the clears', 
         if (!seen.on) return
         const stands = sentences('.chrome-toast:not([data-leaving])').length > 0
         let signs = 0
-        window.__arch3d.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
+        window.__app.bridge.root.scene.traverse((object: { name: string; visible: boolean }) => {
           if (/^break:/.test(object.name) && object.visible) signs++
         })
         if (stands && signs > 0) seen.stoodBesideASign++

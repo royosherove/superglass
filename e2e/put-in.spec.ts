@@ -34,7 +34,7 @@ interface Drawing {
 
 const drawing = (page: Page): Promise<Drawing> =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const store = useDoc.getState() as { doc: { nodes: Record<string, any> }; past: unknown[] }
     const ui = useUI.getState() as { selection: { nodeIds: string[] } }
     const { nodes } = store.doc
@@ -65,7 +65,7 @@ const zones = async (page: Page): Promise<Shape[]> => (await drawing(page)).shap
 const holds = (zone: Shape, shape: Shape): boolean => zone.minX < shape.minX && zone.maxX > shape.maxX && zone.minZ < shape.minZ && zone.maxZ > shape.maxZ
 
 /** A command's title as the app has it: a row of a menu is named by it, never by words typed here. */
-const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => window.__arch3d.allCommands().find((command: { id: string }) => command.id === wanted).title as string, id)
+const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => window.__app.allCommands().find((command: { id: string }) => command.id === wanted).title as string, id)
 const menu = (page: Page) => page.getByRole('menu', { name: 'Put in a zone' })
 /** The names of the menu's rows, in its order. */
 const rowNames = (page: Page): Promise<string[]> => menu(page).locator('.k-menu__label').allTextContents()
@@ -92,19 +92,19 @@ async function put(page: Page, what: string): Promise<void> {
   await page.keyboard.type(what, { delay: 20 })
   await page.keyboard.press('Enter')
   // With one shape selected the list's own Return has landed the shape, joined; else it waits in the hand for a second Return.
-  await page.waitForFunction((count) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length === count + 1 || window.__arch3d.useUI.getState().tool === 'place', before)
+  await page.waitForFunction((count) => Object.keys(window.__app.useDoc.getState().doc.nodes).length === count + 1 || window.__app.useUI.getState().tool === 'place', before)
   if ((await labels(page)).length === before) await page.keyboard.press('Enter')
   await expect.poll(async () => (await labels(page)).length).toBe(before + 1)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().editing !== null)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().editing !== null)).toBe(true)
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().editing !== null)).toBe(false)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().editing !== null)).toBe(false)
 }
 
 /** Moves a shape through the app's store, as a test sets a distance to the unit. */
 const moveTo = (page: Page, label: string, x: number, z: number) =>
   page.evaluate(
     ([name, toX, toZ]) => {
-      const store = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, any> }; updateNode: (id: string, patch: unknown) => void }
+      const store = window.__app.useDoc.getState() as { doc: { nodes: Record<string, any> }; updateNode: (id: string, patch: unknown) => void }
       const node = Object.values(store.doc.nodes).find((one) => one.label === name)
       store.updateNode(node.id, { position: { x: toX, z: toZ } })
     },
@@ -114,7 +114,7 @@ const moveTo = (page: Page, label: string, x: number, z: number) =>
 /** Selects shapes by their names through the app's store, where a test's set-up is not what it tries. */
 const inHand = (page: Page, names: string[]) =>
   page.evaluate((wanted) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const nodes = Object.values(useDoc.getState().doc.nodes as Record<string, any>)
     useUI.getState().select({ nodeIds: wanted.map((name) => nodes.find((node) => node.label === name).id) })
   }, names)
@@ -293,7 +293,7 @@ test('P8, shapes of two layers: the bar’s button rests and says why, and a pre
   await put(page, 'ai agent')
   await put(page, 'database')
   await page.evaluate(() => {
-    const store = window.__arch3d.useDoc.getState() as { doc: { layers: Array<{ id: string }>; nodes: Record<string, any> }; addLayer: (at: unknown) => string; apply: (recipe: (draft: { nodes: Record<string, any> }) => void) => void }
+    const store = window.__app.useDoc.getState() as { doc: { layers: Array<{ id: string }>; nodes: Record<string, any> }; addLayer: (at: unknown) => string; apply: (recipe: (draft: { nodes: Record<string, any> }) => void) => void }
     const above = store.addLayer({ relativeTo: store.doc.layers[0].id, where: 'above' })
     const database = Object.values(store.doc.nodes).find((node) => node.label === 'Database')
     store.apply((draft) => {
@@ -319,7 +319,7 @@ test('P9, Basic: no such command, no button on the bar, no row in Insert, and th
   await page.keyboard.press('ControlOrMeta+a')
   await expect.poll(async () => (await drawing(page)).selected.length).toBeGreaterThan(1)
 
-  expect(await page.evaluate(() => window.__arch3d.allCommands().some((command: { id: string }) => command.id === 'shape.putIn'))).toBe(false)
+  expect(await page.evaluate(() => window.__app.allCommands().some((command: { id: string }) => command.id === 'shape.putIn'))).toBe(false)
   await expect(barButton(page)).toHaveCount(0)
   await page.keyboard.press('Alt+i')
   await expect(menu(page)).toHaveCount(0)

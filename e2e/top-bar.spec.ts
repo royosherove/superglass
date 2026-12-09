@@ -31,7 +31,7 @@ async function pressAndStay(page: Page, side: 'factory' | 'basic'): Promise<bool
   const at = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
   await page.mouse.move(at.x, at.y)
   await page.mouse.click(at.x, at.y)
-  await page.waitForFunction((mode) => window.__arch3d.useUI.getState().appMode === mode, side)
+  await page.waitForFunction((mode) => window.__app.useUI.getState().appMode === mode, side)
   await settled(page)
   return button.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), at)
 }
@@ -74,7 +74,7 @@ test('"Present" on the top bar, the pointer left where it pressed: the keys are 
   await expect(page.locator('.chrome-toast')).toHaveCount(0, { timeout: 12_000 })
   await expect(page.locator('.modes-note[data-shown]')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !window.__arch3d.useUI.getState().presenting)
+  await page.waitForFunction(() => !window.__app.useUI.getState().presenting)
   expect(errors).toEqual([])
 })
 

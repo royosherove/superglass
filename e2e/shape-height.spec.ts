@@ -31,25 +31,25 @@ interface Handles {
 }
 
 const handle = (page: Page, id: string) =>
-  page.evaluate((id) => (window as unknown as { __arch3dHandles: Handles }).__arch3dHandles.list().find((one) => one.id === id) ?? null, id)
+  page.evaluate((id) => (window as unknown as { __appHandles: Handles }).__appHandles.list().find((one) => one.id === id) ?? null, id)
 const handleIds = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __arch3dHandles: Handles }).__arch3dHandles.list().map((one) => one.id))
+  page.evaluate(() => (window as unknown as { __appHandles: Handles }).__appHandles.list().map((one) => one.id))
 
 const shape = (page: Page, label: string) =>
-  page.evaluate((label) => Object.values((window.__arch3d.useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!, label)
+  page.evaluate((label) => Object.values((window.__app.useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!, label)
 const heightOf = async (page: Page, label: string) => (await shape(page, label)).size.height
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length) as Promise<number>
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length) as Promise<number>
 /** What a dragged handle lands on: half a cell of the grid, as every handle that moves up and down. */
 const step = (page: Page) =>
   page.evaluate(() => {
-    const { snapToGrid, gridSize } = (window.__arch3d.useDoc.getState().doc as Drawing).settings
+    const { snapToGrid, gridSize } = (window.__app.useDoc.getState().doc as Drawing).settings
     return snapToGrid ? gridSize / 2 : 1
   })
 
 /** The middle of a shape's top face on the page, in the 3D view. */
 const topOf = (page: Page, label: string) =>
   page.evaluate((label) => {
-    const { bridge, useDoc } = window.__arch3d
+    const { bridge, useDoc } = window.__app
     const node = Object.values((useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!
     const { camera, gl } = bridge.root
     camera.updateMatrixWorld()
@@ -62,7 +62,7 @@ const topOf = (page: Page, label: string) =>
 const topFaceOf = (page: Page, label: string, rise: number) =>
   page.evaluate(
     ([label, rise]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const node = Object.values((useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!
       const { camera, gl } = bridge.root
       camera.updateMatrixWorld()
@@ -88,7 +88,7 @@ const connectorsOf = (page: Page, label: string) =>
   page.evaluate(
     async ([label, router]) => {
       const { getRoutes } = await import(/* @vite-ignore */ router)
-      const doc: Drawing = window.__arch3d.useDoc.getState().doc
+      const doc: Drawing = window.__app.useDoc.getState().doc
       const id = Object.values(doc.nodes).find((one) => one.label === label)!.id
       const routes = getRoutes(doc)
       return Object.values(doc.edges)
@@ -272,7 +272,7 @@ test('several selected shapes follow one handle, at the shape selected last: a d
 const putUnder = (page: Page, label: string, at: OnPage) =>
   page.evaluate(
     ([label, at]) => {
-      const { bridge, useDoc } = window.__arch3d
+      const { bridge, useDoc } = window.__app
       const node = Object.values((useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!
       const { camera, gl } = bridge.root
       camera.updateMatrixWorld()
@@ -312,7 +312,7 @@ test('a double click on the handle is the handle\'s own: the field "Height" take
 test('a text has no handle for a height: it lies flat', async ({ page }) => {
   await openApp(page, 'sample=tiny&mode=3d')
   const client = await shape(page, 'Client')
-  await page.evaluate((id) => window.__arch3d.useDoc.getState().updateNode(id, { kind: 'text' }), client.id)
+  await page.evaluate((id) => window.__app.useDoc.getState().updateNode(id, { kind: 'text' }), client.id)
   // A text is drawn on its layer, whatever height its shape had.
   const at = await shapeOnPage(page, client.id)
   await page.mouse.click(at.x, at.y)

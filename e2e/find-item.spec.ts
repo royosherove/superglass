@@ -26,12 +26,12 @@ interface Shape {
 
 /** The shape of the open diagram that goes by a name. */
 const shapeNamed = (page: Page, name: string) =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[]).find((node) => node.label.replace(/\s+/g, ' ') === name)!.id, name)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[]).find((node) => node.label.replace(/\s+/g, ' ') === name)!.id, name)
 
 /** The names of the shapes that are highlighted. */
 const highlighted = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { nodeIds } = useUI.getState().selection as { nodeIds: string[] }
     return nodeIds.map((id) => (useDoc.getState().doc.nodes[id] as Shape).label.replace(/\s+/g, ' '))
   })
@@ -39,7 +39,7 @@ const highlighted = (page: Page) =>
 /** What going must leave as it was: the drawing itself, the length of Undo's list and the keeping mark. */
 const written = (page: Page) =>
   page.evaluate(() => {
-    const { doc, past, dirty } = window.__arch3d.useDoc.getState() as { doc: unknown; past: unknown[]; dirty: boolean }
+    const { doc, past, dirty } = window.__app.useDoc.getState() as { doc: unknown; past: unknown[]; dirty: boolean }
     return { drawing: JSON.stringify(doc), undo: past.length, dirty }
   })
 
@@ -142,7 +142,7 @@ test('T3, by the kind of shape: “workflow” still adds one and lists the work
 
 test('T4, the dialog: Edit, “Go to anything on this drawing…” lists every shape, narrows by the same finder, and Enter goes there', async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
-  const title = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'select.byName')!.title)
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'select.byName')!.title)
   await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await page.getByRole('menuitem', { name: title }).click()
   const dialog = page.getByRole('dialog', { name: 'Go to' })
@@ -320,7 +320,7 @@ const EDGE = 2
 
 /** The named shapes of the open diagram, in the document's order. */
 const namedShapes = (page: Page) =>
-  page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[]).filter((node) => node.label.trim() !== '').map((node) => ({ id: node.id, label: node.label.replace(/\s+/g, ' ').trim() })))
+  page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[]).filter((node) => node.label.trim() !== '').map((node) => ({ id: node.id, label: node.label.replace(/\s+/g, ' ').trim() })))
 
 /** What a going left on the stage, as the scene draws it. */
 interface Left {
@@ -350,7 +350,7 @@ const FIT_ROOM = { bars: 56 }
 const leftOnStage = (page: Page, id: string): Promise<Left> =>
   page.evaluate(
     ({ nodeId, edge, bars }) => {
-      const { useDoc, useUI, bridge } = window.__arch3d
+      const { useDoc, useUI, bridge } = window.__app
       const root = bridge.root!
       const doc = useDoc.getState().doc as {
         nodes: Record<string, Sized & { style: { fontSize: number } }>
@@ -425,7 +425,7 @@ const leftOnStage = (page: Page, id: string): Promise<Left> =>
 /** The camera as it stands: two readings that are the same are a camera at rest. */
 const cameraNow = (page: Page) =>
   page.evaluate(() => {
-    const { camera } = window.__arch3d.bridge.root!
+    const { camera } = window.__app.bridge.root!
     return [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.zoom].map((n: number) => n.toFixed(3)).join(',')
   })
 
@@ -439,7 +439,7 @@ const cameraAtRest = (page: Page): Promise<void> =>
     () =>
       new Promise<void>((resolve) => {
         const now = (): string => {
-          const { camera } = window.__arch3d.bridge.root!
+          const { camera } = window.__app.bridge.root!
           return [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.zoom].map((n: number) => n.toFixed(3)).join(',')
         }
         let last = now()
@@ -598,7 +598,7 @@ for (const [app, mode] of [
 /** The named shapes on the layers the zoom has faded now: still drawn, and out of hand. */
 const onFadedLayers = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { ghostLayerIds } = useUI.getState() as { ghostLayerIds: string[] }
     return (Object.values(useDoc.getState().doc.nodes) as (Shape & { layerId: string })[])
       .filter((node) => node.label.trim() !== '' && ghostLayerIds.includes(node.layerId))
@@ -653,7 +653,7 @@ async function inShell(page: Page, shell: 'classic' | 'simple'): Promise<void> {
 const explain = (page: Page, name: string, text: string) =>
   page.evaluate(
     ({ name, text }) => {
-      const { doc, explain } = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, Shape> }; explain: (nodeIds: string[], edgeIds: string[], what: unknown) => void }
+      const { doc, explain } = window.__app.useDoc.getState() as { doc: { nodes: Record<string, Shape> }; explain: (nodeIds: string[], edgeIds: string[], what: unknown) => void }
       const shape = Object.values(doc.nodes).find((node) => node.label.replace(/\s+/g, ' ') === name)!
       explain([shape.id], [], { id: `about-${shape.id}`, blocks: [{ block: 'text', runs: [{ text }] }] })
     },
@@ -725,7 +725,7 @@ for (const shell of ['classic', 'simple'] as const) {
 test('a whole word of a shape’s name leads over that AWS shape too: “Webhook” renamed “Falcon feed” is the row Return takes', async ({ page }) => {
   const errors = await openApp(page, FACTORY)
   const webhook = await shapeNamed(page, 'Webhook')
-  await page.evaluate((id) => window.__arch3d.useDoc.getState().updateNode(id, { label: 'Falcon feed' }), webhook)
+  await page.evaluate((id) => window.__app.useDoc.getState().updateNode(id, { label: 'Falcon feed' }), webhook)
   await falconGoesTo(page, 'Falcon feed')
   expect(errors).toEqual([])
 })
@@ -748,14 +748,14 @@ async function downTo(page: Page, row: Locator): Promise<void> {
 /** The name of the diagram inside that is open on the stage; null on the top drawing. */
 const openDiagram = (page: Page) =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState() as { doc: { openDiagramId?: string | null; diagrams?: Record<string, { name: string }> } }
+    const { doc } = window.__app.useDoc.getState() as { doc: { openDiagramId?: string | null; diagrams?: Record<string, { name: string }> } }
     return doc.openDiagramId ? doc.diagrams![doc.openDiagramId].name : null
   })
 
 /** What a going into another drawing must leave as it was: the drawing as it is kept (which diagram is open is no part of it), the length of Undo's list and the keeping mark. */
 const kept = (page: Page) =>
   page.evaluate(() => {
-    const { doc, past, dirty } = window.__arch3d.useDoc.getState() as { doc: Record<string, unknown>; past: unknown[]; dirty: boolean }
+    const { doc, past, dirty } = window.__app.useDoc.getState() as { doc: Record<string, unknown>; past: unknown[]; dirty: boolean }
     const { trail: _trail, openDiagramId: _open, ...drawing } = doc
     return { drawing: JSON.stringify(drawing), undo: past.length, dirty }
   })

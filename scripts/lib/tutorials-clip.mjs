@@ -122,7 +122,7 @@ export const filmBoxComes = (page) => holds(page, (box) => document.querySelecto
 
 /** The stage as a rehearsal compares it, read from the page's own state. Runs in the page. */
 function stageIn() {
-  const { useDoc, useUI, factory } = window.__arch3d
+  const { useDoc, useUI, factory } = window.__app
   const doc = useDoc.getState().doc
   const ui = useUI.getState()
   const run = factory?.useRun ? factory.useRun.getState() : null
@@ -145,7 +145,7 @@ const cameraRests = (page, limit, frames = 5) =>
   standsStill(
     page,
     () => {
-      const camera = window.__arch3d.bridge.root.camera
+      const camera = window.__app.bridge.root.camera
       return [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.zoom].map((n) => n.toFixed(3)).join(' ')
     },
     null,
@@ -224,7 +224,7 @@ async function glide(page, from, to) {
 }
 
 /** Tells the page the caps of the key that goes down next: asked of the page, so that they are the ones the digest holds. */
-const expectCaps = (page, chord) => page.evaluate((key) => window.__clip.expect(key === null ? null : window.__arch3d.tutorials.caps(key)), chord)
+const expectCaps = (page, chord) => page.evaluate((key) => window.__clip.expect(key === null ? null : window.__app.tutorials.caps(key)), chord)
 
 /**
  * One act of a task's `keys` at the film's pace. A command and a key by the walk's helpers, their caps told to

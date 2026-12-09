@@ -775,7 +775,7 @@ async function heldOpen(page: Page): Promise<() => void> {
 }
 
 /** Where the tab's link to the workspace stands: "loading" while the answer to an open is on its way. */
-const linkOf = (page: Page): Promise<string> => page.evaluate(() => window.__arch3d.remote.useRemote.getState().state)
+const linkOf = (page: Page): Promise<string> => page.evaluate(() => window.__app.remote.useRemote.getState().state)
 
 /** What the page shows of a new drawing that is the browser's own, after the chat's key saved the drawing before it: no shape, the tab linked to nothing, the chat's card, and where the earlier drawing went. */
 async function expectTheNewDrawingOfTheBrowser(page: Page): Promise<void> {
@@ -877,7 +877,7 @@ const OTHER_HAND = 'Written by another hand'
 const AS_THE_WORKSPACE_HAS_IT = 'is shown as the workspace has it, and your own version, with the changes that were never saved there, is kept: File, Recent diagrams, the row marked “not saved”.'
 
 /** The names of the shapes on the stage. */
-const shapesOnStage = (page: Page): Promise<string[]> => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { label: string }>).map((shape) => shape.label))
+const shapesOnStage = (page: Page): Promise<string[]> => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { label: string }>).map((shape) => shape.label))
 
 /** The names of the shapes in the workspace's file of the drawing that the chat's key saved. */
 const shapesInTheFile = (page: Page): Promise<string[]> =>
@@ -934,7 +934,7 @@ test('every answer 150 ms away: a saved drawing that was left with a shape drawn
   expect(onStage).toHaveLength(saved)
   expect(onStage).toContain(OTHER_HAND)
   // The stage holds the file's version and no change of its own: the tab has nothing to send into the file.
-  expect(await page.evaluate(() => [window.__arch3d.useDoc.getState().dirty, window.__arch3d.useDoc.getState().past.length])).toEqual([false, 0])
+  expect(await page.evaluate(() => [window.__app.useDoc.getState().dirty, window.__app.useDoc.getState().past.length])).toEqual([false, 0])
   await expect(page.locator('.chrome-keeping')).toHaveAttribute('aria-label', /^Saved to the workspace\./)
 
   await recentRowByThePointer(page, /not saved ·/)

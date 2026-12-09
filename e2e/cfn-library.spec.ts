@@ -27,7 +27,7 @@ const PICTURE = 'tiles/aws-res-simple-storage-service-bucket'
 /** What the door calls the section of the types. */
 const TYPES = 'AWS CloudFormation'
 
-const inHand = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().placing?.concept ?? null)
+const inHand = (page: Page) => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
 /** The ids of the tiles drawn inside a part of a flyout, in their order. */
 const picks = (within: Locator) => within.locator('[data-pick]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-pick') ?? ''))
 const isType = (id: string) => id.includes('::')
@@ -46,7 +46,7 @@ async function landedAfter(page: Page, before: number): Promise<{ concept?: stri
   await expect.poll(() => nodeCount(page)).toBe(before + 1)
   const [id] = await lastNodeIds(page, 1)
   return page.evaluate((nodeId) => {
-    const node = window.__arch3d.useDoc.getState().doc.nodes[nodeId]
+    const node = window.__app.useDoc.getState().doc.nodes[nodeId]
     return { concept: node.concept, label: node.label, kind: node.kind, art: node.art }
   }, id)
 }
@@ -63,7 +63,7 @@ async function lay(page: Page): Promise<{ concept?: string; label: string; kind:
 for (const [name, shell] of WITH_THE_LIBRARY) {
   test(`a resource type is found in the Library's search in ${name}, after the services of AWS, and its tile lays it`, async ({ page }, testInfo) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
-    await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
     await page.locator('[data-rail="library"]').click()
     const field = page.getByRole('combobox', { name: 'Search concepts' })
     await expect(field).toBeFocused()
@@ -96,7 +96,7 @@ for (const [name, shell] of WITH_THE_LIBRARY) {
 
 test('a resource type is found in the list of shapes in the simple UI by the words of its label, under “AWS CloudFormation” after the other rows, and its row lands it', async ({ page }, testInfo) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
-  await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+  await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
   await page.locator(SHAPE_BUTTON).click()
   const field = page.getByRole('combobox', { name: SHAPE_FIELD })
   await expect(field).toBeFocused()
@@ -134,7 +134,7 @@ test('a resource type is found in the list of shapes in the simple UI by the wor
 for (const [name, shell] of SHELLS) {
   test(`a resource type is found behind the door “AWS” in ${name}, in one last section, and its tile lays it`, async ({ page }) => {
     const errors = await openApp(page, `sample=tiny&mode=2d&shell=${shell}`)
-    await page.evaluate(() => window.__arch3d.useDoc.getState().setShapeTheme('tiles'))
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
     await page.keyboard.press('Alt+a')
     const field = page.getByRole('combobox', { name: 'Search AWS services' })
     await expect(field).toBeFocused()

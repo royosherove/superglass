@@ -31,7 +31,7 @@ const signs = (page: Page): Promise<Sign[]> =>
     [...document.querySelectorAll('[data-bound-sign]')].map((el) => {
       const box = el.getBoundingClientRect()
       const id = el.getAttribute('data-bound-sign') as string
-      const node = window.__arch3d.useDoc.getState().doc.nodes[id] as { label: string }
+      const node = window.__app.useDoc.getState().doc.nodes[id] as { label: string }
       return { id, label: node.label, x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }),
   )
@@ -66,7 +66,7 @@ async function pointAt(page: Page, sign: Sign): Promise<void> {
 /** What a shape's fact "Stands for" holds, by the shape's text. */
 const standsFor = (page: Page, label: string): Promise<string | undefined> =>
   page.evaluate((text) => {
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ label: string; factory?: { facts?: Record<string, string> } }>
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; factory?: { facts?: Record<string, string> } }>
     return nodes.find((node) => node.label === text)?.factory?.facts?.['Stands for']
   }, label)
 
@@ -74,7 +74,7 @@ const row = (page: Page) => page.locator('.aws-stands-for')
 const field = (page: Page) => row(page).locator('input')
 
 /** Lets the selection go: the sign of a selected shape lets the pointer through to the shape's handles, and says nothing. */
-const letGo = (page: Page): Promise<void> => page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+const letGo = (page: Page): Promise<void> => page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
 
 /** Goes to the row of a shape by a press on its sign: the keyboard is then in the row. */
 async function toRow(page: Page, label: string): Promise<void> {
@@ -96,7 +96,7 @@ async function openRecorded(page: Page): Promise<void> {
   await page.evaluate(() => {
     // The plain file input is what a test can answer: the picker of the operating system is not.
     ;(window as { showOpenFilePicker?: unknown }).showOpenFilePicker = undefined
-    void window.__arch3d.runCommand('run.open')
+    void window.__app.runCommand('run.open')
   })
   await (await chooser).setFiles(RECORDED)
   await expect(page.getByTestId('traces-placed')).toBeVisible()
@@ -138,7 +138,7 @@ test('Basic shows the sign too, and a press on it selects the shape', async ({ p
   await pointAt(page, sign)
   await expect(page.getByRole('tooltip')).toContainText('ToolsGateway of the stack superglass-demo-agent')
   await page.mouse.click(sign.x, sign.y)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([sign.id])
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([sign.id])
   await expect(row(page)).toHaveCount(0)
 })
 
@@ -190,8 +190,8 @@ test('a bound shape is resized from its south-east handle as a shape with no sig
   // The corner is the handle's middle: half the handle and the room between them left of the sign.
   const corner = { x: box.x - 7, y: sign.y }
   await page.mouse.click(corner.x - 30, corner.y - 30)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([sign.id])
-  const width = () => page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].size.width, sign.id)
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([sign.id])
+  const width = () => page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].size.width, sign.id)
   const before = await width()
   await page.mouse.move(corner.x, corner.y, { steps: 3 })
   await page.mouse.down()
@@ -216,7 +216,7 @@ test('the list of commands finds the way to the row by the words "stands for", f
   await page.locator('.palette__row', { hasText: 'Say what this shape stands for in AWS…' }).click()
   await expect(field(page)).toBeFocused()
   await expect(field(page)).toHaveValue('')
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([sign.id])
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([sign.id])
 })
 
 test('a duplicate of a bound shape keeps the fact, and both shapes then say that neither gets anything', async ({ page }) => {

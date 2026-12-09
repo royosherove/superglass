@@ -21,16 +21,16 @@ interface Words {
 /** What a person said of that shape, as the document on the stage holds it. */
 const wordsOf = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
-    const { startPoint, endPoint } = window.__arch3d.useDoc.getState().doc.nodes[nodeId]
+    const { startPoint, endPoint } = window.__app.useDoc.getState().doc.nodes[nodeId]
     return { startPoint, endPoint }
   }, id) as Promise<Words>
 
 /** The document on the stage as it would be saved: a field that was taken away is no key of it. */
-const saved = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const saved = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 
 const idOf = (page: Page, label: string) =>
   page.evaluate((name) => {
-    const found = Object.values(window.__arch3d.useDoc.getState().doc.nodes).find((node) => (node as { label: string }).label.replace(/\s+/g, ' ') === name)
+    const found = Object.values(window.__app.useDoc.getState().doc.nodes).find((node) => (node as { label: string }).label.replace(/\s+/g, ' ') === name)
     return (found as { id: string }).id
   }, label)
 
@@ -65,12 +65,12 @@ async function closeMenu(page: Page): Promise<void> {
 async function go(page: Page, command: 'diagram.open' | 'diagram.root', select: string, then: string): Promise<void> {
   await page.evaluate(
     ([id, nodeId]) => {
-      window.__arch3d.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] })
-      window.__arch3d.runCommand(id)
+      window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] })
+      window.__app.runCommand(id)
     },
     [command, select],
   )
-  await expect.poll(() => page.evaluate((nodeId) => nodeId in window.__arch3d.useDoc.getState().doc.nodes, then)).toBe(true)
+  await expect.poll(() => page.evaluate((nodeId) => nodeId in window.__app.useDoc.getState().doc.nodes, then)).toBe(true)
 }
 
 /** A right click on that shape and a press on the row that begins with those words. */
@@ -82,7 +82,7 @@ async function press(page: Page, id: string, row: string): Promise<void> {
 /** A new drawing at 100 per cent: an agent that hands work to a step, and no trigger. */
 const agentAndStep = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     useDoc.getState().newDocument('Start and end')
     const layerId = useDoc.getState().doc.layers[0].id
     const agent = useDoc.getState().addNode({ concept: 'agent', layerId, x: -160, z: 0 })
@@ -138,7 +138,7 @@ test('a trigger is a start without being told; an end the drawing reads is taken
   expect(await saved(page)).toBe(before)
 
   const three = await page.evaluate((endId) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const ids = Object.values(useDoc.getState().doc.nodes)
       .filter((node) => !['text', 'note'].includes((node as { kind: string }).kind))
       .map((node) => (node as { id: string }).id)
@@ -175,7 +175,7 @@ test('inside “CI pipeline” the way in is a start without being told and a st
   const errors = await openApp(page, 'sample=ai-software-factory&mode=2d')
   const holder = await idOf(page, 'CI pipeline')
   const inner = await page.evaluate((id) => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     const inside = Object.values(doc.diagrams[doc.nodes[id].explodesTo].nodes) as Array<{ id: string; label: string }>
     return { wayIn: inside.find((node) => node.label === 'PR event')!.id, other: inside.find((node) => node.label === 'Lint')!.id }
   }, holder)

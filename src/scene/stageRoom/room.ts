@@ -56,7 +56,7 @@ export type RoomScene = Pick<RoomInput, 'selection' | 'drawing'>
 /** A declared thing is told its place the moment the pass has it, or by the next pass where a selection was made in that one and a thing stands otherwise for it; null where the function gave it none. */
 export type Hears = (place: Placed | null, overlay: RoomPoint) => void
 
-/** The last pass the page was told of, for whoever holds the room against the page (the table of tries, through `window.__arch3d.stageRoom`). */
+/** The last pass the page was told of, for whoever holds the room against the page (the table of tries, through `window.__app.stageRoom`). */
 export interface RoomLast extends RoomAnswer {
   input: RoomInput
   fixed: RoomInput['fixed']

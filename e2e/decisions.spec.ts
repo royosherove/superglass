@@ -36,9 +36,9 @@ interface Written {
 }
 
 const shapeNamed = (page: Page, name: string) =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[]).find((node) => node.label.replace(/\s+/g, ' ').trim() === name)!.id, name)
-const select = (page: Page, id: string) => page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), id)
-const records = (page: Page) => page.evaluate(() => ((window.__arch3d.useDoc.getState().doc as { decisions?: { records: unknown[] } }).decisions?.records ?? null) as Written[] | null)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[]).find((node) => node.label.replace(/\s+/g, ' ').trim() === name)!.id, name)
+const select = (page: Page, id: string) => page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), id)
+const records = (page: Page) => page.evaluate(() => ((window.__app.useDoc.getState().doc as { decisions?: { records: unknown[] } }).decisions?.records ?? null) as Written[] | null)
 const inHand = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute('data-decisions') ?? document.activeElement?.textContent?.trim() ?? '')
 const today = (page: Page) => page.evaluate(() => new Date().toLocaleDateString('en-CA'))
 /** How many rows of the list are seen whole. */
@@ -66,7 +66,7 @@ async function runFromList(page: Page, typed: string, row: string): Promise<numb
 const decide = (page: Page, shapes: string[], many = 0) =>
   page.evaluate(
     ({ shapes, many, title }) => {
-      window.__arch3d.useDoc.getState().apply((draft: { decisions?: unknown }) => {
+      window.__app.useDoc.getState().apply((draft: { decisions?: unknown }) => {
         const about = (id: string) => [{ node: id, name: 'named anew by the store' }]
         const written = shapes.map((id, n) => ({
           id: `dec_e2e${n}`,
@@ -121,7 +121,7 @@ test('the tag is a small plain plate while the drawing is seen from far and says
   // Brought to the middle of the stage as the list goes to it, then let go: it stays in sight at every zoom.
   await runFromList(page, 'Decisions…', 'Decisions…')
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([gateway])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([gateway])
   await page.keyboard.press('Escape')
   await viewAtRest(page)
 
@@ -132,7 +132,7 @@ test('the tag is a small plain plate while the drawing is seen from far and says
    */
   const zoomTo = async (percent: number) => {
     await page.evaluate((percent) => {
-      const { camera } = window.__arch3d.bridge
+      const { camera } = window.__app.bridge
       camera.zoomBy(percent / camera.getZoomPercent(), { animate: false })
     }, percent)
     await expect.poll(() => ui<number>(page, 'zoomPercent')).toBe(percent)
@@ -243,7 +243,7 @@ test('"Decisions…" lists them: a word of a why narrows the list, Enter goes to
   await expect(page.locator(ROW)).toContainText('AWS Bedrock')
   await page.keyboard.press('Enter')
   await expect.poll(() => ui<string | null>(page, 'dialog')).toBeNull()
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([bedrock])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([bedrock])
 })
 
 test('Esc with typed words asks once before the dialog closes; with nothing typed it closes at once', async ({ page }) => {
@@ -289,7 +289,7 @@ test('the card of the shape says the decision in every view and in Basic; the ta
   // Brought onto the stage as the list goes to it, then let go.
   await runFromList(page, 'Decisions…', 'Decisions…')
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([gateway])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([gateway])
   await page.waitForTimeout(1200)
   await page.keyboard.press('Escape')
 
@@ -301,7 +301,7 @@ test('the card of the shape says the decision in every view and in Basic; the ta
     await page.mouse.move(at.x, at.y, { steps: 5 })
   }
   for (const [view, tags] of [['build', 1], ['story', 0], ['simulate', 0], ['observe', 0]] as const) {
-    await page.evaluate((view) => window.__arch3d.useUI.getState().setFactoryView(view), view)
+    await page.evaluate((view) => window.__app.useUI.getState().setFactoryView(view), view)
     await page.mouse.move(5, 400)
     await expect(page.locator(TAG)).toHaveCount(tags)
     await pointAtIt()
@@ -312,7 +312,7 @@ test('the card of the shape says the decision in every view and in Basic; the ta
   }
 
   await page.mouse.move(5, 400)
-  await page.evaluate(() => window.__arch3d.useUI.getState().setAppMode('basic'))
+  await page.evaluate(() => window.__app.useUI.getState().setAppMode('basic'))
   await expect(page.locator(TAG)).toHaveCount(0)
   // Basic's stage takes its place first: the pointer goes to the shape where it stands then.
   await expect(async () => {

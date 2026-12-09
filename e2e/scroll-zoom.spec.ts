@@ -55,7 +55,7 @@ async function open(page: Page, where: WheelWhere, scroll: Scroll = 'zoom', quer
   await viewAtRest(page)
   expect(await page.evaluate(() => window.devicePixelRatio)).toBeCloseTo(where.dpr, 3)
   const at = await page.evaluate(() => {
-    const canvas = window.__arch3d.bridge.root!.gl.domElement
+    const canvas = window.__app.bridge.root!.gl.domElement
     const box = canvas.getBoundingClientRect()
     for (const [fx, fy] of [[0.5, 0.86], [0.3, 0.86], [0.7, 0.86], [0.5, 0.5]]) {
       const place = { x: Math.round(box.left + box.width * fx), y: Math.round(box.top + box.height * fy) }
@@ -71,7 +71,7 @@ async function open(page: Page, where: WheelWhere, scroll: Scroll = 'zoom', quer
 /** The zoom at a place of the page, and where the drawing's first shape stands on it. */
 const seen = (page: Page, at: Point) =>
   page.evaluate((at) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = Object.values(useDoc.getState().doc.nodes)[0] as { position: { x: number; z: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -96,7 +96,7 @@ const seen = (page: Page, at: Point) =>
 const dispatch = (page: Page, at: Point, events: readonly SentWheel[]) =>
   page.evaluate(
     ({ events, at }) => {
-      const canvas = window.__arch3d.bridge.root!.gl.domElement
+      const canvas = window.__app.bridge.root!.gl.domElement
       for (const sent of events) canvas.dispatchEvent(new WheelEvent('wheel', { ...sent, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }))
     },
     { events, at },
@@ -115,7 +115,7 @@ async function send(page: Page, at: Point, device: WheelDevice): Promise<void> {
 const pinchInSafari = (page: Page, at: Point) =>
   page.evaluate(
     ({ at, scale }) => {
-      const canvas = window.__arch3d.bridge.root!.gl.domElement
+      const canvas = window.__app.bridge.root!.gl.domElement
       const gesture = (type: string, scale: number) => Object.assign(new Event(type, { bubbles: true, cancelable: true }), { scale, clientX: at.x, clientY: at.y })
       canvas.dispatchEvent(gesture('gesturestart', 1))
       canvas.dispatchEvent(gesture('gesturechange', scale))
@@ -127,8 +127,8 @@ const pinchInSafari = (page: Page, at: Point) =>
 async function holds(page: Page, at: Point, name: string, act: () => Promise<unknown>, does: Does): Promise<void> {
   await page.evaluate(() => {
     const kept = window as unknown as { scrollHome?: unknown }
-    kept.scrollHome ??= window.__arch3d.bridge.camera.getPose()
-    window.__arch3d.bridge.camera.setPose(kept.scrollHome as never, { animate: false })
+    kept.scrollHome ??= window.__app.bridge.camera.getPose()
+    window.__app.bridge.camera.setPose(kept.scrollHome as never, { animate: false })
   })
   await viewAtRest(page)
   const before = await seen(page, at)
@@ -152,11 +152,11 @@ async function holds(page: Page, at: Point, name: string, act: () => Promise<unk
   await page.waitForTimeout(APART)
 }
 
-const choose = (page: Page, scroll: Scroll) => page.evaluate((id) => window.__arch3d.runCommand(id), COMMANDS[scroll])
+const choose = (page: Page, scroll: Scroll) => page.evaluate((id) => window.__app.runCommand(id), COMMANDS[scroll])
 const keptChoice = (page: Page) => page.evaluate(() => window.localStorage.getItem('superglass.scroll'))
 const messages = async (page: Page): Promise<string[]> => (await ui<Array<{ message: string }>>(page, 'toasts')).map((toast) => toast.message)
 const titleOf = (page: Page, scroll: Scroll): Promise<string> =>
-  page.evaluate((id) => window.__arch3d.allCommands().find((command: { id: string }) => command.id === id)!.title, COMMANDS[scroll])
+  page.evaluate((id) => window.__app.allCommands().find((command: { id: string }) => command.id === id)!.title, COMMANDS[scroll])
 
 const travelled = (device: WheelDevice, axis: 'deltaX' | 'deltaY'): number => Math.abs(device.events.reduce((sum, event) => sum + (event[axis] ?? 0), 0))
 const pans = (device: WheelDevice): Does => ({ pans: [travelled(device, 'deltaX'), travelled(device, 'deltaY')] })
@@ -280,7 +280,7 @@ test('Basic has the same choice and default: a notch zooms about the pointer and
 test('a notch over a name being typed is a notch: the editor hands the wheel on as it came', async ({ page }) => {
   await open(page, T.ELSEWHERE)
   const shape = await page.evaluate(() => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const camera = bridge.root!.camera
     const canvas = bridge.root!.gl.domElement
     const rect = canvas.getBoundingClientRect()
@@ -311,7 +311,7 @@ test('a notch over a name being typed is a notch: the editor hands the wheel on 
 
 test('while presenting a smooth stroke zooms and no message is said', async ({ page }) => {
   const at = await open(page, T.MAC, 'zoom', `${REFERENCE}&present=1`)
-  expect(await page.evaluate(() => Boolean(window.__arch3d.useUI.getState().presenting))).toBe(true)
+  expect(await page.evaluate(() => Boolean(window.__app.useUI.getState().presenting))).toBe(true)
   await holds(page, at, T.C1.name, () => send(page, at, T.C1), { zoomsBy: byDistance(travelled(T.C1, 'deltaY')) })
   expect((await messages(page)).filter((message) => message.startsWith('Scrolling'))).toEqual([])
 })
@@ -328,7 +328,7 @@ test('the first smooth scroll that zooms is told the way back once, to the lette
   // Kept only when the message has lived its life.
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('superglass.scrollSaid')), { timeout: 60_000 }).not.toBeNull()
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   await viewAtRest(page)
   await send(page, at, T.C1)
   await page.waitForTimeout(APART)

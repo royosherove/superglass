@@ -82,12 +82,12 @@ interface Stood {
 
 const shapes = (page: Page): Promise<Stood[]> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { width: number; depth: number; height: number } }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { width: number; depth: number; height: number } }> } }).doc
     return Object.values(nodes).map((node) => ({ id: node.id, kind: node.kind, label: node.label, file: node.file, ...node.size }))
   })
 
 const selected = (page: Page): Promise<string[]> =>
-  page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { selection: { nodeIds: string[] } }).selection.nodeIds)
+  page.evaluate(() => (window.__app.useUI.getState() as unknown as { selection: { nodeIds: string[] } }).selection.nodeIds)
 
 /** Every sentence the app has said since `listen`, in the order it said them: one that is taken away again is still in the list. */
 const saidSoFar = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { saidSoFar: string[] }).saidSoFar)
@@ -97,8 +97,8 @@ async function listen(page: Page): Promise<void> {
   await page.evaluate(() => {
     type Said = { toasts: Array<{ message: string }> }
     const heard: string[] = ((window as unknown as { saidSoFar: string[] }).saidSoFar = [])
-    const before = new Set((window.__arch3d.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
-    window.__arch3d.useUI.subscribe((state: Said) => {
+    const before = new Set((window.__app.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
+    window.__app.useUI.subscribe((state: Said) => {
       for (const { message } of state.toasts) if (!before.has(message) && !heard.includes(message)) heard.push(message)
     })
   })
@@ -106,7 +106,7 @@ async function listen(page: Page): Promise<void> {
 
 /** Chooses a file with Insert, From a file, Any file…, as a person does with the keys. */
 async function choose(page: Page, name: string, buffer: Buffer): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles([{ name, mimeType: 'model/stl', buffer }])
 }
 
@@ -120,7 +120,7 @@ const drawn = (page: Page, id: string): Promise<{ solid: { width: number; height
     }
     let solid = null
     let picture = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as Drawn
       if (mesh.material?.map && mesh.geometry?.type === 'PlaneGeometry') picture = { width: mesh.scale.x, along: mesh.scale.y }
       // The solid is the one mesh of the shape that holds a colour and a normal for each of its many corners: the marks of a selection hold a few.
@@ -137,7 +137,7 @@ const drawn = (page: Page, id: string): Promise<{ solid: { width: number; height
 const above = (page: Page, id: string, up: number): Promise<{ x: number; y: number }> =>
   page.evaluate(
     ({ nodeId, up }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -163,13 +163,13 @@ async function pixelsAt(page: Page, at: { x: number; y: number }): Promise<numbe
   }, shot.toString('base64'))
 }
 
-const view = (page: Page, mode: '2d' | '3d'): Promise<unknown> => page.evaluate((to) => window.__arch3d.runCommand(`view.${to}`), mode)
+const view = (page: Page, mode: '2d' | '3d'): Promise<unknown> => page.evaluate((to) => window.__app.runCommand(`view.${to}`), mode)
 
 for (const app of ['factory', 'basic'] as const) {
   test(`a binary STL of 150,000 triangles becomes a shape that stands, in ${app === 'factory' ? 'AI factory' : 'Basic'}: read, made coarser, pressed, sized, duplicated, undone, and standing after a reload`, async ({ page }) => {
     test.setTimeout(120_000)
     const errors = await openApp(page, `mode=2d&app=${app}`)
-    await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+    await page.evaluate(() => window.__app.runCommand('file.new'))
     await expect.poll(async () => (await shapes(page)).length).toBe(0)
     await listen(page)
 
@@ -181,7 +181,7 @@ for (const app of ['factory', 'basic'] as const) {
     expect(ball.file).toBeDefined()
     expect(await selected(page)).toEqual([ball.id])
     const kept = await page.evaluate((file) => {
-      const entry = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; data?: string; solid: { triangles: number } }> } }).doc.files[file]
+      const entry = (window.__app.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; data?: string; solid: { triangles: number } }> } }).doc.files[file]
       return { name: entry.name, bytes: entry.bytes, triangles: entry.solid.triangles, inside: entry.data !== undefined }
     }, ball.file!)
     expect(kept.name).toBe('ball.stl.solid')
@@ -237,14 +237,14 @@ for (const app of ['factory', 'basic'] as const) {
     // THE PAGE LOADED ANEW: it is still a model shape, and it still stands.
     await page.waitForTimeout(1500)
     await page.reload()
-    await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+    await page.waitForFunction(() => !!window.__app?.bridge?.root)
     await expect.poll(async () => (await shapes(page)).map((shape) => `${shape.kind} ${shape.label} ${shape.file}`)).toEqual([`art Ball ${ball.file}`])
     await view(page, '3d')
     await expect.poll(async () => (await drawn(page, ball.id)).solid?.triangles, { timeout: 20_000 }).toBe(kept.triangles)
 
     // WITHOUT THE MODEL the same place of the page shows something else: it was the model that was seen there.
     await page.keyboard.press('Escape')
-    await page.evaluate((id) => window.__arch3d.useDoc.getState().removeNodes([id]), ball.id)
+    await page.evaluate((id) => window.__app.useDoc.getState().removeNodes([id]), ball.id)
     await page.waitForTimeout(900)
     const withoutModel = await pixelsAt(page, body)
     expect(withoutModel).not.toEqual(withModel)
@@ -256,12 +256,12 @@ for (const app of ['factory', 'basic'] as const) {
   test(`a model that is copied and pasted is a second model that stands, in ${app === 'factory' ? 'AI factory' : 'Basic'}: Cmd+C and Cmd+V, Undo, then cut and paste`, async ({ page }) => {
     test.setTimeout(90_000)
     const errors = await openApp(page, `mode=2d&app=${app}`)
-    await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+    await page.evaluate(() => window.__app.runCommand('file.new'))
     await expect.poll(async () => (await shapes(page)).length).toBe(0)
     await choose(page, 'ball.stl', sphereStl(24, 36))
     await expect.poll(async () => (await shapes(page)).length, { timeout: 30_000 }).toBe(1)
     const [ball] = await shapes(page)
-    const triangles = await page.evaluate((file) => (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { solid: { triangles: number } }> } }).doc.files[file].solid.triangles, ball.file!)
+    const triangles = await page.evaluate((file) => (window.__app.useDoc.getState() as { doc: { files: Record<string, { solid: { triangles: number } }> } }).doc.files[file].solid.triangles, ball.file!)
     const standing = (id: string): Promise<number | undefined> => drawn(page, id).then((body) => body.solid?.triangles)
 
     // COPY AND PASTE, BY THE KEYS: a second shape of the same file and the same size, selected.
@@ -298,7 +298,7 @@ for (const app of ['factory', 'basic'] as const) {
 test('a model that is changed into a box names no file any more, and is the model again, standing, after Undo', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await choose(page, 'ball.stl', sphereStl(24, 36))
   await expect.poll(async () => (await shapes(page)).length, { timeout: 30_000 }).toBe(1)
@@ -306,7 +306,7 @@ test('a model that is changed into a box names no file any more, and is the mode
   const said = (): Promise<string[]> => shapes(page).then((all) => all.map((shape) => `${shape.kind} ${shape.label} ${shape.file}`))
 
   // CHANGE SHAPE TO A BOX: it is a box of that name, no card of the form the model is kept in.
-  await page.evaluate(() => window.__arch3d.runCommand('style.shape.box'))
+  await page.evaluate(() => window.__app.runCommand('style.shape.box'))
   await expect.poll(said).toEqual(['box Ball undefined'])
   // UNDO: the model again, and in 3D it stands.
   await page.keyboard.press('ControlOrMeta+z')
@@ -326,7 +326,7 @@ test('a model whose triangles are wound inwards is lit like the same model wound
   }
   /** The colour of a place on the model's picture in the flat view, and of the same model's body standing in 3D, with nothing said over them. */
   const seen = async (wound: boolean): Promise<{ lying: number[]; standing: number[] }> => {
-    await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+    await page.evaluate(() => window.__app.runCommand('file.new'))
     await expect.poll(async () => (await shapes(page)).length).toBe(0)
     await choose(page, 'ball.stl', sphereStl(24, 36, 20, wound))
     await expect.poll(async () => (await shapes(page)).length, { timeout: 30_000 }).toBe(1)
@@ -334,7 +334,7 @@ test('a model whose triangles are wound inwards is lit like the same model wound
     await expect.poll(async () => (await drawn(page, ball.id)).picture, { timeout: 15_000 }).not.toBeNull()
     await page.keyboard.press('Escape')
     await page.evaluate(() => {
-      const ui = window.__arch3d.useUI.getState() as unknown as { toasts: Array<{ id: string }>; dismissToast(id: string): void }
+      const ui = window.__app.useUI.getState() as unknown as { toasts: Array<{ id: string }>; dismissToast(id: string): void }
       for (const { id } of ui.toasts) ui.dismissToast(id)
     })
     await viewAtRest(page)
@@ -358,7 +358,7 @@ test('a model whose triangles are wound inwards is lit like the same model wound
 test('a text STL becomes a shape that stands, and is the same model as the binary file of the same corners', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
   const binary = sphereStl(24, 36)
@@ -367,7 +367,7 @@ test('a text STL becomes a shape that stands, and is the same model as the binar
   const [written] = await shapes(page)
   expect(written).toMatchObject({ kind: 'art', label: 'Ball' })
   const kept = await page.evaluate((file) => {
-    const entry = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { data?: string; solid: { triangles: number } }> } }).doc.files[file]
+    const entry = (window.__app.useDoc.getState() as { doc: { files: Record<string, { data?: string; solid: { triangles: number } }> } }).doc.files[file]
     return { triangles: entry.solid.triangles, inside: entry.data !== undefined }
   }, written.file!)
   expect(kept.triangles).toBe(2 * 36 * 23)
@@ -393,7 +393,7 @@ test('a file of 134 bytes that claims 30,000,000 triangles is told why it is no 
   await expect.poll(async () => (await shapes(page)).length).toBe(before.length + 1)
   const card = (await shapes(page)).find((shape) => !before.includes(shape.id))!
   expect(card).toMatchObject({ kind: 'image', label: 'Hostile' })
-  const inside = await page.evaluate((file) => (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { data?: string }> } }).doc.files[file].data !== undefined, card.file!)
+  const inside = await page.evaluate((file) => (window.__app.useDoc.getState() as { doc: { files: Record<string, { data?: string }> } }).doc.files[file].data !== undefined, card.file!)
   await expect.poll(() => saidSoFar(page)).toEqual([
     'Reading “hostile.stl”…',
     `“hostile.stl” was added as the file “Hostile”${inside ? ', kept inside this drawing' : ' and uploaded to the Superglass server'}. It could not be read as a 3D model (it ends in the middle of a triangle): it is kept as a file.`,

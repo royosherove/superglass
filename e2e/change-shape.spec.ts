@@ -20,12 +20,12 @@ interface Shape {
 
 /** The command's title, read from the command: the words on every door. */
 const titleOf = (page: Page) =>
-  page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'shape.turnInto')!.title)
+  page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'shape.turnInto')!.title)
 
 /** A "Claude Code" named "Our coder" between the example's first two shapes; nothing selected. Answers its id. */
 const ownersShape = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const store = useDoc.getState()
     const [first, second] = Object.keys(store.doc.nodes)
     const id = store.addNode({ layerId: store.doc.layers[0].id, concept: 'claude-code', x: 40, z: 180 })
@@ -38,7 +38,7 @@ const ownersShape = (page: Page) =>
 
 const shapeNow = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
-    const doc = window.__arch3d.useDoc.getState().doc
+    const doc = window.__app.useDoc.getState().doc
     const node = doc.nodes[nodeId]
     const connectors = (Object.values(doc.edges) as Array<{ id: string; source: { nodeId: string }; target: { nodeId: string } }>)
       .filter((edge) => edge.source.nodeId === nodeId || edge.target.nodeId === nodeId)
@@ -49,7 +49,7 @@ const shapeNow = (page: Page, id: string) =>
 /** Where the middle of a shape is on the page right now. */
 const centreNow = (page: Page, id: string) =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[nodeId]
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -93,7 +93,7 @@ async function litRow(page: Page): Promise<{ name: string | null; inView: boolea
   })
 }
 
-const dialogGone = (page: Page) => page.waitForFunction(() => window.__arch3d.useUI.getState().dialog === null)
+const dialogGone = (page: Page) => page.waitForFunction(() => window.__app.useUI.getState().dialog === null)
 const selected = (page: Page) => ui<{ nodeIds: string[] }>(page, 'selection').then((selection) => selection.nodeIds)
 
 /** The middle of a door (a button of the bar, a row of a menu) once it stands still on the page. */
@@ -120,7 +120,7 @@ async function doubleClick(page: Page, at: { x: number; y: number }): Promise<vo
   await page.mouse.down({ clickCount: 2 })
   await page.mouse.up({ clickCount: 2 })
 }
-const toasts = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+const toasts = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
 
 test.describe('"Change shape…" opens the list of every shape on what the shape is', () => {
   test('by a real pointer: the bar over the shape, then the right-click menu', async ({ page }) => {
@@ -197,7 +197,7 @@ test.describe('"Change shape…" opens the list of every shape on what the shape
     const errors = await openApp(page)
     const title = await titleOf(page)
     const id = await ownersShape(page)
-    const database = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Database')!.id)
+    const database = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Database')!.id)
     const coder = { id, was: await shapeNow(page, id), row: 'Claude Code' }
     const store = { id: database, was: await shapeNow(page, database), row: 'Cylinder' }
     /** The time of a double click later the list is up on the shape's own row, and nothing else has happened. */

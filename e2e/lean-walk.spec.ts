@@ -86,9 +86,9 @@ const box = async (locator: Locator): Promise<number[]> => {
 const middle = ([x, y, width, height]: number[]) => ({ x: x + width / 2, y: y + height / 2 })
 const meet = (a: number[], b: number[]): boolean => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 
-const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === wanted)!.title, id)
+const titleOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === wanted)!.title, id)
 /** The first key of a command, as its own list writes it: "D", "Shift+I". */
-const keyOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => (window.__arch3d.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === wanted)!.keys![0], id)
+const keyOf = (page: Page, id: string): Promise<string> => page.evaluate((wanted) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === wanted)!.keys![0], id)
 const inHand = (page: Page) => ui<string>(page, 'tool')
 const placing = (page: Page) => ui<{ kind?: string; concept?: string } | null>(page, 'placing')
 const dialog = (page: Page) => ui<string | null>(page, 'dialog')
@@ -101,17 +101,17 @@ const familyNames = (page: Page) => page.locator(`${NAMES} .lean-shapes__group-n
 /** A shape of the drawing: its outline, its kind of the catalogue where it has one, and the command that adds another of it, as a row of the list names it. */
 const shape = (page: Page, id: string) =>
   page.evaluate((node) => {
-    const { kind, concept } = window.__arch3d.useDoc.getState().doc.nodes[node] as { kind: string; concept?: string }
+    const { kind, concept } = window.__app.useDoc.getState().doc.nodes[node] as { kind: string; concept?: string }
     return { kind, concept, command: concept === undefined ? `insert.${kind}` : `insert.concept.${concept}` }
   }, id)
 const connectors = (page: Page, from: string, to: string): Promise<number> =>
-  page.evaluate(([source, target]) => Object.values(window.__arch3d.useDoc.getState().doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === source && edge.target.nodeId === target).length, [from, to])
+  page.evaluate(([source, target]) => Object.values(window.__app.useDoc.getState().doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === source && edge.target.nodeId === target).length, [from, to])
 
 /** The page as it starts, once every view has said what it puts in its places and the view is at rest. */
 async function opened(page: Page, query: string): Promise<string[]> {
   const errors = await openApp(page, query)
   await page.waitForFunction(() => {
-    const ids = (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
   })
   await viewAtRest(page)
@@ -194,7 +194,7 @@ async function addByTheList(page: Page, letters: string, name: string): Promise<
   const id = await landed(page, shapes)
   await page.keyboard.type(name)
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate((node) => window.__arch3d.useDoc.getState().doc.nodes[node].label as string, id)).toBe(name)
+  await expect.poll(() => page.evaluate((node) => window.__app.useDoc.getState().doc.nodes[node].label as string, id)).toBe(name)
   return id
 }
 
@@ -346,7 +346,7 @@ for (const { where, query, rowsBy } of WALKS) {
   test(`what the rail gave, in ${where}, the shapes: “Shape…”, a family’s name and a row land a kind with its name open, and the list then opens on the kinds used last, that kind first; a basic shape by its family’s row and by its key, “Shape…” lit while it is in the hand; typed words find a kind of the catalogue, a service of AWS, a resource type after the other rows, and a copied pack’s shape, which a press lands`, async ({ page }) => {
     await aCopiedPack(page)
     const errors = await opened(page, query)
-    await page.waitForFunction((id) => (window.__arch3d.allCommands() as Array<{ id: string }>).some((one) => one.id === id), COPIED)
+    await page.waitForFunction((id) => (window.__app.allCommands() as Array<{ id: string }>).some((one) => one.id === id), COPIED)
     const shapes = await nodeCount(page)
 
     // A family's kind: “Shape…”, the family's name, the row.
@@ -466,7 +466,7 @@ for (const { where, query, rowsBy } of WALKS) {
     const another = page.locator(`${MENU_ROW}[data-menu-command^="theme."][aria-checked="false"]`).first()
     const set = ((await another.getAttribute('data-menu-command')) ?? '').slice('theme.'.length)
     await another.click()
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useDoc.getState().doc.settings.shapeTheme as string), { message: 'the drawing’s icon set' }).toBe(set)
+    await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.settings.shapeTheme as string), { message: 'the drawing’s icon set' }).toBe(set)
     await expect(page.locator(MENU_ROW)).toHaveCount(0)
 
     // AWS's door: by the last name of the list of shapes, and by its key.
@@ -570,7 +570,7 @@ test('a lesson: the lesson of drawing in a browser that keeps the simple UI is t
 
   asked.length = 0
   await page.goto('/?tutorial=drawing')
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   // A lesson that arrives closes every dialog: the page is read only once the lesson stands.
   await expect(page.locator('[data-tutorial-card="drawing"]')).toHaveAttribute('data-phase', 'task')
   await viewAtRest(page)
@@ -587,7 +587,7 @@ test('a lesson: the lesson of drawing in a browser that keeps the simple UI is t
   expect(asked, 'what a lesson’s page asks of the simple UI’s folder').toEqual([])
 
   await page.goto('/?sample=tiny&mode=2d')
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await expect(page.locator('.app')).toHaveClass(SIMPLE)
   expect(errors).toEqual([])
 })

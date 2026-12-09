@@ -20,14 +20,14 @@ const PULL_REQUEST = '#2fc55e'
 /** The colours of the marks of the drawing, by the name of the shape that has each. */
 const marks = (page: Page) =>
   page.evaluate(() => {
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ label: string; mark?: { color: string } }>
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; mark?: { color: string } }>
     return Object.fromEntries(nodes.flatMap((node) => (node.mark ? [[node.label, node.mark.color]] : [])))
   })
 
 /** The kinds of the work on the stage at this moment. */
 const kindsOnStage = (page: Page) =>
   page.evaluate(() => {
-    const frame = window.__arch3d.factory.stage.stagePicture()
+    const frame = window.__app.factory.stage.stagePicture()
     return frame ? [...new Set([...frame.moving, ...frame.resting].map((item: { kind: string }) => item.kind))] : []
   })
 
@@ -42,7 +42,7 @@ const tileColours = (page: Page) =>
     }
     const found = new Set<string>()
     // oxlint-disable-next-line typescript/no-explicit-any
-    window.__arch3d.bridge.root.scene.traverse((o: any) => {
+    window.__app.bridge.root.scene.traverse((o: any) => {
       const tint = o.geometry?.attributes?.tint
       if (!tint || !o.geometry.attributes.place) return
       const data: Float32Array = tint.data.array
@@ -68,7 +68,7 @@ async function askFor(page: Page, words: string) {
 async function tabTo(page: Page, name: string) {
   const selected = () =>
     page.evaluate(() => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       return useUI.getState().selection.nodeIds.map((id: string) => useDoc.getState().doc.nodes[id].label)
     })
   for (let presses = 0; presses < 40 && (await selected())[0] !== name; presses++) await page.keyboard.press('Tab')
@@ -94,7 +94,7 @@ async function markByKeys(page: Page, words: string) {
 /** Where the stage's picture has each piece of work at this moment: on a connector or at a shape. */
 const piecesNow = (page: Page) =>
   page.evaluate(() => {
-    const frame = window.__arch3d.factory.stage.stagePicture()
+    const frame = window.__app.factory.stage.stagePicture()
     if (!frame) return []
     return [...frame.moving.map((piece: { edgeId: string }) => `on ${piece.edgeId}`), ...frame.resting.map((piece: { nodeId: string }) => `at ${piece.nodeId}`)]
   })
@@ -178,7 +178,7 @@ test.describe('a mark for what leaves a shape', () => {
     // than not. A wait for a state, not a bound of time: the first dot is there after about twelve seconds.
     const firstOnTheBlueConnector = await page.waitForFunction(
       () => {
-        const { useDoc, sim } = window.__arch3d
+        const { useDoc, sim } = window.__app
         const blue = (Object.values(useDoc.getState().doc.edges) as Array<{ id: string; style: { color: string } }>).find((edge) => edge.style.color === '#2f5fd0')
         const colours = [...new Set((sim.flowEngine.packets as Array<{ edgeId: string; color: string }>).filter((packet) => packet.edgeId === blue?.id).map((packet) => packet.color))]
         return colours.length > 0 ? colours : null
@@ -208,7 +208,7 @@ test.describe('a mark for what leaves a shape', () => {
       await expect(page.locator(`.work-mark-row [aria-label="${list}"]`)).toContainText(entry)
     }
     const whole = () =>
-      page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ mark?: object }>).flatMap((node) => node.mark ?? []))
+      page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ mark?: object }>).flatMap((node) => node.mark ?? []))
     expect(await whole()).toEqual([{ color: FIRST_COLOUR, glyph: 'rocket', form: 'diamond' }])
     await page.keyboard.press('Escape')
 
@@ -218,7 +218,7 @@ test.describe('a mark for what leaves a shape', () => {
       page.evaluate(() => {
         const found = new Set<number>()
         // oxlint-disable-next-line typescript/no-explicit-any
-        window.__arch3d.bridge.root.scene.traverse((o: any) => {
+        window.__app.bridge.root.scene.traverse((o: any) => {
           const tint = o.geometry?.attributes?.tint
           if (!tint || !o.geometry.attributes.place) return
           const data: Float32Array = tint.data.array
@@ -240,7 +240,7 @@ test.describe('a mark for what leaves a shape', () => {
     // shape it leaves, so the legend lists a mark only where work started at its shape or reached it with none.
     const MARKED = [SOURCE, 'Coding agents', 'Pull request']
     await page.evaluate((names) => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       const starts: Array<{ at: { node: string }; when: number; count: number }> = []
       useDoc.getState().apply((draft: { nodes: Record<string, { id: string; label: string; mark?: { color: string } }> }) => {
         for (const node of Object.values(draft.nodes)) {

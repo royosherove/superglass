@@ -17,7 +17,7 @@ const dock = (page: Page) => page.getByTestId('phases-dock')
 const chip = (page: Page) => page.getByTestId('phases-chip')
 const row = (page: Page, phase: string) => dock(page).locator(`[data-roadmap="row"][data-phase="${phase}"]`)
 const tabWords = (page: Page) => page.locator('.factory-tabs [role="tab"]').allInnerTexts()
-const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
 
 interface Now {
   view: string
@@ -32,9 +32,9 @@ interface Now {
 
 const now = (page: Page): Promise<Now> =>
   page.evaluate(() => {
-    const ui = window.__arch3d.useUI.getState() as unknown as { factoryView: string; phaseAt: string | null; phaseHolds: { phase: string } | null; shownNodeIds: string[] | null; presenting: boolean; dialog: string | null }
-    const phases = (window.__arch3d.useDoc.getState().doc as unknown as { phases?: Array<{ name: string }> }).phases ?? []
-    return { view: ui.factoryView, at: ui.phaseAt, holds: ui.phaseHolds?.phase ?? null, shown: ui.shownNodeIds?.length ?? null, phases: phases.map((one) => one.name), run: window.__arch3d.factory.useRun.getState().run !== null, presenting: ui.presenting, dialog: ui.dialog }
+    const ui = window.__app.useUI.getState() as unknown as { factoryView: string; phaseAt: string | null; phaseHolds: { phase: string } | null; shownNodeIds: string[] | null; presenting: boolean; dialog: string | null }
+    const phases = (window.__app.useDoc.getState().doc as unknown as { phases?: Array<{ name: string }> }).phases ?? []
+    return { view: ui.factoryView, at: ui.phaseAt, holds: ui.phaseHolds?.phase ?? null, shown: ui.shownNodeIds?.length ?? null, phases: phases.map((one) => one.name), run: window.__app.factory.useRun.getState().run !== null, presenting: ui.presenting, dialog: ui.dialog }
   })
 
 /** The window's x, by the pointer: the chip stays. */
@@ -96,7 +96,7 @@ test('by keys alone: the list of commands opens the view with the keyboard on th
 
 test('on a drawing with no shape the press takes “Today” in hand, and the bar’s card says where to draw first', async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(() => nodeCount(page)).toBe(0)
   await toPhases(page)
   await expect(card(page)).toContainText('Makes “Today” and “Next”. What you draw then is in “Today”.')
@@ -137,7 +137,7 @@ test('on the example the stage shows the drawing as of the phase in hand under t
   // The dock: the three rows and the line under the row in hand are whole in sight as it starts. The line stands
   // where the story in hand does not fit the phase: the first story, told as of Today, does not fit Scale.
   await expect(row(page, 'p_scale')).toHaveAttribute('aria-selected', 'true')
-  await page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { setScenario: (id: string) => void }).setScenario('s_ticket'))
+  await page.evaluate(() => (window.__app.useUI.getState() as unknown as { setScenario: (id: string) => void }).setScenario('s_ticket'))
   await expect(dock(page).locator('[data-roadmap="under"]')).toHaveCount(1)
   for (const one of [row(page, 'p_today'), row(page, 'p_pilot'), row(page, 'p_scale'), dock(page).locator('[data-roadmap="under"]')]) {
     const box = (await one.boundingBox())!
@@ -168,7 +168,7 @@ const boxesInDrawings = <Name extends string>(page: Page, things: Record<Name, s
   )
 
 /** The story in hand: a press on a phase that takes another one has the numbers worked out again. */
-const story = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().scenarioId)
+const story = (page: Page) => page.evaluate(() => window.__app.useUI.getState().scenarioId)
 
 test('in the view the phases’ bar stands in ONE box in every drawing for two seconds after a press on a phase that takes another story: its number is worked out in the number’s own room', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -224,7 +224,7 @@ interface Shape extends Box {
 /** The shapes on the stage as of the phase in hand, each by the box of its footprint on the page. */
 const shapesOnPage = (page: Page): Promise<Shape[]> =>
   page.evaluate(() => {
-    const { useDoc, useUI, bridge } = window.__arch3d
+    const { useDoc, useUI, bridge } = window.__app
     const nodes = useDoc.getState().doc.nodes as unknown as Record<string, { position: { x: number; z: number }; size: { width: number; depth: number } }>
     const shown = (useUI.getState() as unknown as { shownNodeIds: string[] | null }).shownNodeIds ?? Object.keys(nodes)
     const camera = bridge.root!.camera
@@ -264,7 +264,7 @@ const drawnOnPage = (page: Page): Promise<Drawn[]> =>
       traverse(visit: (o: Seen) => void): void
     }
     type Corner = { x: number; y: number; z: number }
-    const { bridge } = window.__arch3d
+    const { bridge } = window.__app
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
     const stage = bridge.root!.gl.domElement.getBoundingClientRect()
@@ -358,7 +358,7 @@ async function underWindow(page: Page, pins: boolean, away = false): Promise<str
   const found: string[] = []
   for (const pressed of await shapesOnPage(page)) {
     await page.mouse.click(pressed.x + pressed.width / 2, pressed.y + pressed.height / 2)
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([pressed.id])
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([pressed.id])
     await viewAtRest(page)
     const over = away ? { chip: (await chip(page).boundingBox())! } : { 'phases’ window': (await bar(page).boundingBox())! }
     const shapes = await shapesOnPage(page)
@@ -403,7 +403,7 @@ test('whichever way a phase is reached the stage takes that phase’s own fit: f
 
   // By keys: the keyboard goes onto the bar, and each arrow takes the next phase in hand.
   await page.getByTestId('phase-all').click()
-  await page.evaluate(() => window.__arch3d.runCommand('phase.start'))
+  await page.evaluate(() => window.__app.runCommand('phase.start'))
   for (const phase of ['p_today', 'p_pilot', 'p_scale']) {
     if ((await now(page)).holds === phase) continue
     await page.keyboard.press('ArrowRight')
@@ -421,7 +421,7 @@ test('with the marker on, at 1280 x 720 in Scale, the tools of the top shape sta
   await WAYS.bar(page, 'Scale')
   await viewAtRest(page)
   const TOP = 'n_deploy_pipeline'
-  const selected = () => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)
+  const selected = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
   const press = async (id: string) => {
     const shape = (await shapesOnPage(page)).find((one) => one.id === id)!
     await page.mouse.click(shape.x + shape.width / 2, shape.y + shape.height / 2)
@@ -491,18 +491,18 @@ test('in a window 1024 px wide the drawing is whole and the phases’ window, wi
   for (const shape of await shapesOnPage(page)) expect(lieOn(shape, over), `${shape.id} under the chip`).toBe(false)
 })
 
-/** What the stage's room was told and what it answered at its last pass (`window.__arch3d.stageRoom`, src/app/boot.ts): the fit, and every declared thing a fit keeps out of. */
+/** What the stage's room was told and what it answered at its last pass (`window.__app.stageRoom`, src/app/boot.ts): the fit, and every declared thing a fit keeps out of. */
 const roomNow = (page: Page) =>
   page.evaluate(() => {
     type Told = { id: string; keeps: string; fit: string; gives: string[]; sizes: Array<{ height: number }> }
-    const last = (window.__arch3d as unknown as { stageRoom: { fit: Box; input: { things: Told[] } } | null }).stageRoom
+    const last = (window.__app as unknown as { stageRoom: { fit: Box; input: { things: Told[] } } | null }).stageRoom
     const out = (last?.input.things ?? []).filter((thing) => thing.fit === 'out')
     return { fit: last?.fit ?? null, out: out.map(({ id, keeps, gives, sizes }) => ({ id, keeps, gives, tall: sizes.map((size) => size.height) })) }
   })
 
 /** Waits, looking in every frame, until the fit of the room's last pass starts this far under the stage's top, or further. */
 const fitStartsUnder = (page: Page, y: number) =>
-  page.waitForFunction((under) => ((window.__arch3d as unknown as { stageRoom: { fit: Box | null } | null }).stageRoom?.fit?.y ?? -1) >= under, y)
+  page.waitForFunction((under) => ((window.__app as unknown as { stageRoom: { fit: Box | null } | null }).stageRoom?.fit?.y ?? -1) >= under, y)
 
 test('the view says the phases’ window to the stage’s room, once: each phase is framed under the window and over the band of a selection’s tools, a press changes neither the window’s box nor the fit; put away it is the same thing with no height and the fit is taller; Build says nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 820 })
@@ -532,7 +532,7 @@ test('the view says the phases’ window to the stage’s room, once: each phase
   // A press: the row of what is selected stands in the news' place: the window, the fit and every shape stand where they stood.
   const review = before.find((shape) => shape.id === 'n_review')!
   await page.mouse.click(review.x + review.width / 2, review.y + review.height / 2)
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual(['n_review'])
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual(['n_review'])
   await viewAtRest(page)
   expect(await bar(page).boundingBox()).toEqual(standing)
   expect((await roomNow(page)).fit).toEqual(fit)
@@ -576,11 +576,11 @@ for (const [mode, how, away] of [['2d', 'flat', false], ['3d', 'in 3D', false], 
     if (away) await putAway(page)
     // With the window away a phase is chosen by the table's rows, and every phase at once by its command.
     const phase = (name: string) => (away ? WAYS.table(page, name) : WAYS.bar(page, name))
-    const all = () => (away ? page.evaluate(() => void window.__arch3d.runCommand('phase.everything')) : page.getByTestId('phase-all').click())
+    const all = () => (away ? page.evaluate(() => void window.__app.runCommand('phase.everything')) : page.getByTestId('phase-all').click())
     const stands = async () => {
       await atRestForSeconds(page)
       const shapes = await shapesOnPage(page)
-      const pose = await page.evaluate(() => JSON.stringify(window.__arch3d.bridge.camera!.getPose(), (_key, value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
+      const pose = await page.evaluate(() => JSON.stringify(window.__app.bridge.camera!.getPose(), (_key, value) => (typeof value === 'number' ? Math.round(value * 100) / 100 : value)))
       const left = Math.min(...shapes.map((shape) => shape.x))
       const right = Math.max(...shapes.map((shape) => shape.x + shape.width))
       return { pose, places: shapes.map((shape) => `${shape.id} ${Math.round(shape.x)},${Math.round(shape.y)}`), wide: right - left }
@@ -610,7 +610,7 @@ test('opened in the view in 3D at 1920 x 1080, the drawing grows as the window i
     return (await shapesOnPage(page)).map((shape) => `${shape.id} ${Math.round(shape.x)},${Math.round(shape.y)} ${Math.round(shape.width)}`)
   }
   const byItself = await places()
-  await page.evaluate(() => void window.__arch3d.runCommand('view.fit'))
+  await page.evaluate(() => void window.__app.runCommand('view.fit'))
   expect(await places(), 'after the command Fit').toEqual(byItself)
 })
 
@@ -637,7 +637,7 @@ test('with Pilot in hand a shape of Today renamed by typing: the status line say
   await viewAtRest(page)
   const statusLine = page.locator('.chrome-status__hint')
   const ofEveryPhase = 'in every phase'
-  const shape = (id: string) => page.evaluate((nodeId) => window.__arch3d.useDoc.getState().doc.nodes[nodeId] as { label: string; size: { width: number }; position: { x: number } }, id)
+  const shape = (id: string) => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId] as { label: string; size: { width: number }; position: { x: number } }, id)
   /** A press on a shape, the key that opens its name, a name typed in the place of its own, Return. */
   const rename = async (id: string, name: string): Promise<void> => {
     const at = await shapeOnPage(page, id)

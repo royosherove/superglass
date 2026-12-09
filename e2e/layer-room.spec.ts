@@ -55,10 +55,10 @@ interface Drawn {
 type Watching = Window & { layerRoomSeen?: Reading[] }
 
 const idOf = (page: Page, label: string) =>
-  page.evaluate((label) => Object.values((window.__arch3d.useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!.id, label)
+  page.evaluate((label) => Object.values((window.__app.useDoc.getState().doc as Drawing).nodes).find((one) => one.label === label)!.id, label)
 const layerId = (page: Page, name: string) =>
-  page.evaluate((name) => (window.__arch3d.useDoc.getState().doc as Drawing).layers.find((one) => one.name === name)!.id, name)
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length) as Promise<number>
+  page.evaluate((name) => (window.__app.useDoc.getState().doc as Drawing).layers.find((one) => one.name === name)!.id, name)
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length) as Promise<number>
 /** The clear space the rule keeps over a tall shape, as the model has it. */
 const roomAir = (page: Page) => page.evaluate(async (file) => (await import(/* @vite-ignore */ file)).ROOM_AIR as number, RULE)
 
@@ -70,7 +70,7 @@ const watch = (page: Page, tall: string, rider: string, above: string) =>
   page.evaluate(
     async ([tall, rider, above, solid]) => {
       const { SHEET_DROP } = await import(/* @vite-ignore */ solid)
-      const { bridge, layerMotion } = window.__arch3d
+      const { bridge, layerMotion } = window.__app
       const scene: Drawn = bridge.root.scene
       const seen: Reading[] = []
       const upperFace = (body: Drawn): number => {
@@ -116,7 +116,7 @@ async function reading(page: Page): Promise<Reading> {
 /** Where a shape's top is on the page, read from the scene. */
 const topOnPage = (page: Page, id: string) =>
   page.evaluate((id) => {
-    const { camera, gl, scene } = window.__arch3d.bridge.root
+    const { camera, gl, scene } = window.__app.bridge.root
     const group: Drawn = scene.getObjectByName(`node:${id}`)
     const points = group.children.find((child) => child.isMesh)!.geometry.attributes.position
     let top = 0
@@ -132,7 +132,7 @@ async function selectIn3d(page: Page, id: string): Promise<OnPage> {
   const at = await topOnPage(page, id)
   await page.mouse.click(at.x, at.y)
   await expect.poll(() => handle(page, 'height')).not.toBeNull()
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds)).toEqual([id])
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([id])
   return (await handle(page, 'height'))!
 }
 

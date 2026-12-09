@@ -94,7 +94,7 @@ interface Stood {
 
 const shapes = (page: Page): Promise<Stood[]> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { width: number; depth: number; height: number } }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { id: string; kind: string; label: string; file?: string; size: { width: number; depth: number; height: number } }> } }).doc
     return Object.values(nodes).map((node) => ({ id: node.id, kind: node.kind, label: node.label, file: node.file, ...node.size }))
   })
 
@@ -106,8 +106,8 @@ async function listen(page: Page): Promise<void> {
   await page.evaluate(() => {
     type Said = { toasts: Array<{ message: string }> }
     const heard: string[] = ((window as unknown as { saidSoFar: string[] }).saidSoFar = [])
-    const before = new Set((window.__arch3d.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
-    window.__arch3d.useUI.subscribe((state: Said) => {
+    const before = new Set((window.__app.useUI.getState() as unknown as Said).toasts.map((toast) => toast.message))
+    window.__app.useUI.subscribe((state: Said) => {
       for (const { message } of state.toasts) if (!before.has(message) && !heard.includes(message)) heard.push(message)
     })
   })
@@ -122,14 +122,14 @@ const chosen = (name: string, buffer: Buffer): { name: string; mimeType: string;
 
 /** Chooses files together with Insert, From a file, Any file…, as a person does with the keys. */
 async function choose(page: Page, ...files: Array<[name: string, buffer: Buffer]>): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__arch3d.runCommand('insert.file'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])
   await chooser.setFiles(files.map(([name, buffer]) => chosen(name, buffer)))
 }
 
 /** A new drawing with nothing in it, where what the app says is kept from now on; the page's errors. */
 async function begin(page: Page): Promise<string[]> {
   const errors = await openApp(page, 'mode=2d&app=factory')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
   return errors
@@ -139,7 +139,7 @@ async function begin(page: Page): Promise<string[]> {
 const whereKept = (page: Page, file: string, model = false): Promise<string> =>
   page.evaluate(
     ({ hash, model }) => {
-      const inside = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { data?: string }> } }).doc.files[hash].data !== undefined
+      const inside = (window.__app.useDoc.getState() as { doc: { files: Record<string, { data?: string }> } }).doc.files[hash].data !== undefined
       if (model) return `, and a small form of it ${inside ? 'is kept inside this drawing' : 'was uploaded to the Superglass server'}`
       return inside ? ', kept inside this drawing' : ' and uploaded to the Superglass server'
     },
@@ -149,7 +149,7 @@ const whereKept = (page: Page, file: string, model = false): Promise<string> =>
 /** What a drawing keeps of a file: its name, its bytes, and what it says of the model in it. */
 const keptOf = (page: Page, file: string): Promise<{ name: string; bytes: number; triangles: number; plain: boolean }> =>
   page.evaluate((hash) => {
-    const entry = (window.__arch3d.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; solid: { triangles: number; plain?: boolean } }> } }).doc.files[hash]
+    const entry = (window.__app.useDoc.getState() as { doc: { files: Record<string, { name: string; bytes: number; solid: { triangles: number; plain?: boolean } }> } }).doc.files[hash]
     return { name: entry.name, bytes: entry.bytes, triangles: entry.solid.triangles, plain: entry.solid.plain === true }
   }, file)
 
@@ -158,7 +158,7 @@ const solidOf = (page: Page, id: string): Promise<{ triangles: number; height: n
   page.evaluate((nodeId) => {
     type Drawn = { geometry?: { getAttribute(name: string): { count: number } | undefined; boundingBox: { min: { y: number }; max: { y: number } } | null; computeBoundingBox(): void }; scale: { x: number } }
     let solid = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as Drawn
       const colours = mesh.geometry?.getAttribute('color')
       // The solid is the one mesh of the shape that holds a colour and a normal for each of its corners: the marks of a selection hold a few.
@@ -174,7 +174,7 @@ const solidOf = (page: Page, id: string): Promise<{ triangles: number; height: n
 const pointOf = (page: Page, id: string, right: number, up: number): Promise<{ x: number; y: number }> =>
   page.evaluate(
     ({ nodeId, right, up }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -204,7 +204,7 @@ async function colourAt(page: Page, at: { x: number; y: number }): Promise<{ red
 
 /** Holds that the two cubes stand in 3D as one shape: all 24 triangles of it, as tall as the shape says, the left cube red on the page and the right one blue. */
 async function standsInItsColours(page: Page, blocks: Stood): Promise<void> {
-  await page.evaluate(() => window.__arch3d.runCommand('view.3d'))
+  await page.evaluate(() => window.__app.runCommand('view.3d'))
   await expect.poll(async () => (await solidOf(page, blocks.id))?.triangles, { timeout: 20_000 }).toBe(24)
   expect((await solidOf(page, blocks.id))!.height).toBeCloseTo(blocks.height, 0)
   await page.keyboard.press('Escape')

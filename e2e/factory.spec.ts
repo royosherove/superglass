@@ -5,7 +5,7 @@ import { openApp, ui } from './helpers.ts'
 /** The run on the stage, as the runtime has it. */
 const run = (page: Page) =>
   page.evaluate(() => {
-    const f = window.__arch3d.factory
+    const f = window.__app.factory
     const s = f.useRun.getState()
     return {
       status: s.status as string,
@@ -23,8 +23,8 @@ const run = (page: Page) =>
 /** Waits until the AI factory side has loaded and, when asked, until a run is on the stage. */
 async function factoryReady(page: Page, withRun = false): Promise<void> {
   // The handle names the factory's side as soon as one part of it has loaded: the run's store comes with the runtime.
-  await page.waitForFunction(() => !!window.__arch3d.factory?.useRun)
-  if (withRun) await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().status === 'ready', null, { timeout: 30_000 })
+  await page.waitForFunction(() => !!window.__app.factory?.useRun)
+  if (withRun) await page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready', null, { timeout: 30_000 })
 }
 
 /**
@@ -60,8 +60,8 @@ test.describe('the AI factory interface', () => {
   test('Shift+1 to Shift+4 walk the four views and keep the selection and the scenario', async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
     await factoryReady(page)
-    const ids = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).slice(0, 2))
-    await page.evaluate((nodeIds) => window.__arch3d.useUI.getState().select({ nodeIds }), ids)
+    const ids = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).slice(0, 2))
+    await page.evaluate((nodeIds) => window.__app.useUI.getState().select({ nodeIds }), ids)
     const scenario = await page.locator('.app__strip').textContent()
     for (const [key, view] of [
       ['Shift+Digit2', 'story'],
@@ -104,7 +104,7 @@ test.describe('the AI factory interface', () => {
     await page.waitForTimeout(1200)
     expect((await run(page)).beat).toBe(two - 1)
     // Data flow is Basic's: nothing of it plays here.
-    expect(await page.evaluate(() => window.__arch3d.sim.useSim.getState().playing)).toBe(false)
+    expect(await page.evaluate(() => window.__app.sim.useSim.getState().playing)).toBe(false)
     expect(errors).toEqual([])
   })
 
@@ -117,23 +117,23 @@ test.describe('the AI factory interface', () => {
     const before = await run(page)
     expect(before.done).toBe(1)
     // Nothing was written into the document to make it run.
-    expect(await page.evaluate(() => window.__arch3d.useDoc.getState().doc.factory)).toBeUndefined()
+    expect(await page.evaluate(() => window.__app.useDoc.getState().doc.factory)).toBeUndefined()
 
     const id = await page.evaluate(() => {
-      const { doc } = window.__arch3d.useDoc.getState()
+      const { doc } = window.__app.useDoc.getState()
       const targets = new Set(Object.values(doc.edges).map((e) => (e as { target: { nodeId: string } }).target.nodeId))
       return Object.keys(doc.nodes).find((n) => targets.has(n)) as string
     })
-    await page.evaluate((nodeId) => window.__arch3d.useDoc.getState().updateNode(nodeId, { factory: { takes: 3600 } }), id)
+    await page.evaluate((nodeId) => window.__app.useDoc.getState().updateNode(nodeId, { factory: { takes: 3600 } }), id)
     await page.waitForFunction(() => {
-      const s = window.__arch3d.factory.useRun.getState()
+      const s = window.__app.factory.useRun.getState()
       return s.status === 'ready' && (s.run?.ended ?? 0) >= 3600
     }, null, { timeout: 15_000 })
     // Moving a shape changes nothing a run depends on.
-    const runId = await page.evaluate(() => window.__arch3d.factory.useRun.getState().run?.id)
-    await page.evaluate((nodeId) => window.__arch3d.useDoc.getState().updateNode(nodeId, { position: { x: 400 } }), id)
+    const runId = await page.evaluate(() => window.__app.factory.useRun.getState().run?.id)
+    await page.evaluate((nodeId) => window.__app.useDoc.getState().updateNode(nodeId, { position: { x: 400 } }), id)
     await page.waitForTimeout(800)
-    expect(await page.evaluate(() => window.__arch3d.factory.useRun.getState().run?.id)).toBe(runId)
+    expect(await page.evaluate(() => window.__app.factory.useRun.getState().run?.id)).toBe(runId)
     expect(errors).toEqual([])
   })
 
@@ -166,7 +166,7 @@ test.describe('the AI factory interface', () => {
     await factoryReady(page, true)
     await page.keyboard.press("'")
     await page.waitForTimeout(1500)
-    const caption = await page.evaluate(() => window.__arch3d.factory.useRun.getState().caption?.text ?? '')
+    const caption = await page.evaluate(() => window.__app.factory.useRun.getState().caption?.text ?? '')
     expect(caption.length).toBeGreaterThan(10)
     expect(errors).toEqual([])
   })

@@ -64,7 +64,7 @@ interface Read {
 
 const read = (page: Page, id: string): Promise<Read> =>
   page.evaluate((shape) => {
-    const { bridge, useDoc, useUI } = window.__arch3d
+    const { bridge, useDoc, useUI } = window.__app
     const scene = bridge.root!.scene
     const mesh = scene.getObjectByName('here-marker')
     const names = (scene.getObjectByName('shape-names')?.children ?? []).filter((child: { visible: boolean; userData: { box?: unknown } }) => child.visible && child.userData.box)
@@ -109,7 +109,7 @@ const CLEAR_OF_PICTURES = 32
 /** How many of the other shapes' pictures, as the room was handed them, lie under the place it gave the bar over the selection. */
 const picturesUnderTheBar = (page: Page): Promise<number> =>
   page.evaluate(() => {
-    const last = window.__arch3d.stageRoom
+    const last = window.__app.stageRoom
     const bar = last?.places.get('selection-bar')?.box
     if (!last?.input || !bar) return -1
     return last.input.drawing.shapes.filter((picture: Box) => bar.x < picture.x + picture.width && bar.x + bar.width > picture.x && bar.y < picture.y + picture.height && bar.y + bar.height > picture.y).length
@@ -123,7 +123,7 @@ async function clickShape(page: Page): Promise<void> {
 /** The ids of the shapes that bear these names. */
 const idsOf = (page: Page, labels: string[]): Promise<string[]> =>
   page.evaluate((asked) => {
-    const nodes = Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
+    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>
     return asked.map((label) => nodes.find((node) => node.label === label)?.id ?? `no shape "${label}"`)
   }, labels)
 
@@ -144,12 +144,12 @@ async function keepNever(page: Page): Promise<void> {
   await expect(page.locator('.k-dialog')).toHaveCount(0)
 }
 
-const run = (page: Page, id: string) => page.evaluate((command) => window.__arch3d.runCommand(command), id)
+const run = (page: Page, id: string) => page.evaluate((command) => window.__app.runCommand(command), id)
 
 /** Where the middle of the shape is on the page as the stage draws it: in 3D a shape stands on its layer, over the ground `shapeOnPage` measures on. */
 const shapeAsDrawn = (page: Page, id: string = SHAPE) =>
   page.evaluate((shape) => {
-    const root = window.__arch3d.bridge.root!
+    const root = window.__app.bridge.root!
     const object = root.scene.getObjectByName(`node:${shape}`)!
     const seen = object.getWorldPosition(root.camera.position.clone()).project(root.camera)
     const stage = root.gl.domElement.getBoundingClientRect()
@@ -235,7 +235,7 @@ async function barInEveryDrawing(page: Page): Promise<() => Promise<BarDrawn[]>>
   await page.evaluate((selector) => {
     const kept: { drawings: BarDrawn[]; on: boolean } = { drawings: [], on: true }
     Object.assign(window, { barDrawn: kept })
-    const stage = window.__arch3d.bridge.root!.gl.domElement
+    const stage = window.__app.bridge.root!.gl.domElement
     const drawn = new MessageChannel()
     drawn.port1.onmessage = () => {
       const bar = document.querySelector(selector)
@@ -373,7 +373,7 @@ test('Settings, by keys alone: "Never" turns the marker off, a large pink arrow 
   expect([large?.width, large?.height]).toEqual([LARGE.width, LARGE.height])
 
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   expect(JSON.parse((await kept()) ?? '{}')).toMatchObject({ shape: 'arrow', colour: '#cc79a7', pulses: 'off', size: 'large' })
 
   await toShown(page)

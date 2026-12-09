@@ -33,7 +33,7 @@ const shownLines = (page: Page): Promise<string[]> =>
   )
 const inHand = (page: Page): Promise<string | null> =>
   page.evaluate(() => {
-    const placing = window.__arch3d.useUI.getState().placing as { concept?: string; kind?: string } | null
+    const placing = window.__app.useUI.getState().placing as { concept?: string; kind?: string } | null
     return placing?.concept ?? placing?.kind ?? null
   })
 /** What the keyboard is on: the control's name, or null while it is on no control (the stage has it). */

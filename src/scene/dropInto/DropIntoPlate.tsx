@@ -225,9 +225,9 @@ function Words({ offer, node, standRef }: { offer: DropOffer; node: NodeItem; st
   )
 }
 
-/** For scripts and the browser tests, `window.__arch3d.dropInto.offer()`: what is offered now, null at rest (./offer.ts). */
+/** For scripts and the browser tests, `window.__app.dropInto.offer()`: what is offered now, null at rest (./offer.ts). */
 function answerScripts(): void {
-  const handle = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const handle = (globalThis as { __app?: Record<string, unknown> }).__app
   if (handle) handle.dropInto = { offer: () => useDropInto.getState().offer }
 }
 

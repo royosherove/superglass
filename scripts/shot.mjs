@@ -3,7 +3,7 @@
 //
 //   node scripts/shot.mjs --out /tmp/a.png
 //   node scripts/shot.mjs --out /tmp/b.png --query "sample=tiny&mode=3d" --size 1600x1000
-//   node scripts/shot.mjs --out /tmp/c.png --eval "window.__arch3d.runCommand('view.iso')" --wait 900
+//   node scripts/shot.mjs --out /tmp/c.png --eval "window.__app.runCommand('view.iso')" --wait 900
 //   node scripts/shot.mjs --out /tmp/d.png --stage          (only the 3D stage, no chrome)
 //
 // Options

@@ -37,18 +37,18 @@ interface Point {
 
 /** The command's one name, read from the command: the bar's tooltip and the list of commands say it. */
 const titleOf = (page: Page) =>
-  page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'style.reverse')!.title)
+  page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'style.reverse')!.title)
 
-const connectors = (page: Page) => page.evaluate(() => structuredClone(window.__arch3d.useDoc.getState().doc.edges)) as Promise<Record<string, Connector>>
-const shapes = (page: Page) => page.evaluate(() => structuredClone(window.__arch3d.useDoc.getState().doc.nodes)) as Promise<Record<string, unknown>>
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length as number)
-const selection = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection as { nodeIds: string[]; edgeIds: string[] })
+const connectors = (page: Page) => page.evaluate(() => structuredClone(window.__app.useDoc.getState().doc.edges)) as Promise<Record<string, Connector>>
+const shapes = (page: Page) => page.evaluate(() => structuredClone(window.__app.useDoc.getState().doc.nodes)) as Promise<Record<string, unknown>>
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length as number)
+const selection = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection as { nodeIds: string[]; edgeIds: string[] })
 
 /** The connector that leads from one shape to another, by the shapes' names. */
 const connectorId = (page: Page, from: string, to: string) =>
   page.evaluate(
     ([from, to]) => {
-      const { doc } = window.__arch3d.useDoc.getState()
+      const { doc } = window.__app.useDoc.getState()
       const named = (name: string) => (Object.values(doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!.id
       return (Object.values(doc.edges) as Connector[]).find((edge) => edge.source.nodeId === named(from) && edge.target.nodeId === named(to))!.id
     },
@@ -58,7 +58,7 @@ const connectorId = (page: Page, from: string, to: string) =>
 /** The box of a shape on the page, in the flat view. */
 const boxOf = (page: Page, name: string) =>
   page.evaluate((name) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = (Object.values(useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>).find((one) => one.label === name)!
     const { camera, gl } = bridge.root
     camera.updateMatrixWorld()
@@ -80,7 +80,7 @@ const drawn = (page: Page, id: string) =>
   page.evaluate(
     async ([id, router]) => {
       const { getRoutes } = await import(/* @vite-ignore */ router)
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const { camera, gl } = bridge.root
       camera.updateMatrixWorld()
       const rect = gl.domElement.getBoundingClientRect()

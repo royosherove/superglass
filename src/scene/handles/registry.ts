@@ -10,10 +10,10 @@ import { useHandleState } from './handleStore'
  * reachable from outside the scene: browser tests find a handle to drag by its id, and anything that floats
  * near the selection (a toolbar, say) can ask how much room the handles take up.
  *
- *   window.__arch3dHandles.list()   → [{ id: 'resize:se', x, y, reach }, …]   where to grab each visible handle,
+ *   window.__appHandles.list()   → [{ id: 'resize:se', x, y, reach }, …]   where to grab each visible handle,
  *                                      in client pixels
- *   window.__arch3dHandles.bounds() → { left, top, right, bottom } | null     the room they take up on screen
- *   window.__arch3dHandles.state()  → { hovered, pressed, dragging, inHand, givenBack }   which one the pointer is on /
+ *   window.__appHandles.bounds() → { left, top, right, bottom } | null     the room they take up on screen
+ *   window.__appHandles.state()  → { hovered, pressed, dragging, inHand, givenBack }   which one the pointer is on /
  *                                      dragging, the bend point in hand, whether a drag would give its points back
  */
 
@@ -108,5 +108,5 @@ if (typeof window !== 'undefined') {
       return { hovered, pressed, dragging, inHand, givenBack: givenBack !== null }
     },
   }
-  ;(window as unknown as { __arch3dHandles: typeof api }).__arch3dHandles = api
+  ;(window as unknown as { __appHandles: typeof api }).__appHandles = api
 }

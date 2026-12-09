@@ -26,7 +26,7 @@ interface Shape {
 
 /** The shape of the open diagram that goes by a name. */
 const shapeNamed = (page: Page, name: string) =>
-  page.evaluate((name) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[]).find((node) => node.label.replace(/\s+/g, ' ') === name)!.id, name)
+  page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[]).find((node) => node.label.replace(/\s+/g, ' ') === name)!.id, name)
 
 /** A real click in the middle of a shape of the open diagram. */
 async function click(page: Page, name: string): Promise<void> {
@@ -37,7 +37,7 @@ async function click(page: Page, name: string): Promise<void> {
 /** What the page shows: the names of what is highlighted, and the shapes the open diagram was entered through. */
 const stage = (page: Page) =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const { doc } = useDoc.getState()
     const { nodeIds } = useUI.getState().selection as { nodeIds: string[] }
     const names = nodeIds.map((id) => (doc.nodes[id] as Shape).label.replace(/\s+/g, ' '))
@@ -86,7 +86,7 @@ const goBack = (page: Page) => pressArrow(page, 0)
 const goForward = (page: Page) => pressArrow(page, 1)
 
 /** What going somewhere must never touch: the steps of Undo and the mark of work that is not kept. */
-const written = (page: Page) => page.evaluate(() => ({ undoSteps: window.__arch3d.useDoc.getState().past.length as number, changed: window.__arch3d.useDoc.getState().dirty as boolean }))
+const written = (page: Page) => page.evaluate(() => ({ undoSteps: window.__app.useDoc.getState().past.length as number, changed: window.__app.useDoc.getState().dirty as boolean }))
 
 test("a new session: both arrows greyed on a page loaded anew, the second item lights Go back, going back lights Go forward", async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
@@ -163,10 +163,10 @@ test('the pair stands still: the same box in the five views and across two scena
     ['build', 'Shift+1'],
   ]) {
     await page.keyboard.press(key)
-    await page.waitForFunction((view) => window.__arch3d.useUI.getState().factoryView === view, view)
+    await page.waitForFunction((view) => window.__app.useUI.getState().factoryView === view, view)
     expect(await boxes(), `in ${view}`).toEqual(first)
   }
-  const scenario = () => page.evaluate(() => window.__arch3d.useUI.getState().scenarioId as string | null)
+  const scenario = () => page.evaluate(() => window.__app.useUI.getState().scenarioId as string | null)
   const before = await scenario()
   await page.keyboard.press("Shift+'")
   await expect.poll(scenario).not.toBe(before)
@@ -212,7 +212,7 @@ test('ten places across two diagrams: back to the first and forward to the last,
   await page.evaluate(() => {
     const seen = window as unknown as { travels: number }
     seen.travels = 0
-    window.__arch3d.useUI.subscribe((state: { diagramTransition: unknown }, prev: { diagramTransition: unknown }) => {
+    window.__app.useUI.subscribe((state: { diagramTransition: unknown }, prev: { diagramTransition: unknown }) => {
       if (state.diagramTransition !== null && prev.diagramTransition === null) seen.travels++
     })
   })
@@ -237,14 +237,14 @@ test('the keys stay in the app: pressed while a name is typed they move nothing,
   const address = page.url()
 
   await page.keyboard.press('F2')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().editing !== null)
+  await page.waitForFunction(() => window.__app.useUI.getState().editing !== null)
   await page.keyboard.press('ControlOrMeta+BracketLeft')
   expect(page.url()).toBe(address)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().editing !== null), 'the name is still being typed').toBe(true)
+  expect(await page.evaluate(() => window.__app.useUI.getState().editing !== null), 'the name is still being typed').toBe(true)
   await page.keyboard.press('Escape')
   await shows(page, ['Staging'])
 
-  const title = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'visited.back')!.title)
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'visited.back')!.title)
   await page.keyboard.press('/')
   await page.keyboard.type('back')
   await expect(page.getByRole('option').first()).toContainText(title)
@@ -254,10 +254,10 @@ test('the keys stay in the app: pressed while a name is typed they move nothing,
 })
 
 /** The drawing on the stage, by its name, and whether it holds work that is in no file. */
-const drawing = (page: Page) => page.evaluate(() => ({ name: window.__arch3d.useDoc.getState().doc.name as string, unkept: window.__arch3d.useDoc.getState().dirty as boolean }))
+const drawing = (page: Page) => page.evaluate(() => ({ name: window.__app.useDoc.getState().doc.name as string, unkept: window.__app.useDoc.getState().dirty as boolean }))
 
 /** What the app has said, oldest first. */
-const messages = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+const messages = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
 
 /** The boxes of the two arrows, to the pixel. */
 /** Where the pair stands in the strip of views: with a second diagram open the strip of open diagrams stands above it, and that strip's row is no move of the pair. */
@@ -277,7 +277,7 @@ async function openExample(page: Page, name: string): Promise<void> {
   await page.getByRole('dialog').getByText(name).first().click()
   await expect.poll(async () => (await drawing(page)).name).toBe(name)
   await page.keyboard.press('2')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().viewMode === '2d')
+  await page.waitForFunction(() => window.__app.useUI.getState().viewMode === '2d')
   await viewAtRest(page)
 }
 

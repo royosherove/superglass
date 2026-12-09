@@ -23,7 +23,7 @@ const watchShape = (page: Page, id: string): Promise<void> =>
     const frames: Drawn[] = []
     ;(window as unknown as { framesOfShape: Drawn[] }).framesOfShape = frames
     const look = () => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[shape] as unknown as { position: { x: number; z: number }; size: { width: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -43,7 +43,7 @@ const watchShape = (page: Page, id: string): Promise<void> =>
 const framesOf = (page: Page) => page.evaluate(() => (window as unknown as { framesOfShape: Drawn[] }).framesOfShape)
 
 const titleOf = (page: Page, id: string) =>
-  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+  page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
 
 test('phases made by the list of commands open their view in one glide: the drawing is never drawn smaller than it comes to rest, and once at its place it stays', async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')

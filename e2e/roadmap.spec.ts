@@ -22,13 +22,13 @@ interface Window {
 
 const windowNow = (page: Page): Promise<Window> =>
   page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const ui = useUI.getState() as { dialog: string | null; phaseAt: string | null; factoryView: string }
     const store = useDoc.getState() as { doc: { factory?: { kept?: unknown[] } }; past: unknown[] }
     return { dialog: ui.dialog, phaseAt: ui.phaseAt, view: ui.factoryView, kept: store.doc.factory?.kept?.length ?? 0, steps: store.past.length }
   })
 
-const showPhase = (page: Page, phase: string | null) => page.evaluate((id) => (window.__arch3d.useUI.getState() as { showPhase: (id: string | null) => void }).showPhase(id), phase)
+const showPhase = (page: Page, phase: string | null) => page.evaluate((id) => (window.__app.useUI.getState() as { showPhase: (id: string | null) => void }).showPhase(id), phase)
 const number = (page: Page) => page.locator('[data-roadmap="number"]')
 const row = (page: Page, phase: string) => page.locator(`[data-roadmap="row"][data-phase="${phase}"]`)
 
@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 /** To Build by its tab, and there the sheet "Roadmap" by its command: the one road to it from a view with no bar. */
 async function sheetFromBuild(page: Page): Promise<void> {
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
-  await page.evaluate(() => window.__arch3d.runCommand('roadmap.show'))
+  await page.evaluate(() => window.__app.runCommand('roadmap.show'))
 }
 
 test('the one number beside the bar changes with the phase and says what it was', async ({ page }) => {
@@ -68,7 +68,7 @@ test('a press on the number chooses which one it is, and the choice outlasts a r
   await page.getByRole('option', { name: 'Lead time 6 h, was 1.5 days (better)' }).click()
   await expect(number(page)).toHaveText('Lead time 6 h, was 1.5 days (better)')
   await page.reload()
-  await page.waitForFunction(() => window.__arch3d?.useDoc !== undefined)
+  await page.waitForFunction(() => window.__app?.useDoc !== undefined)
   await showPhase(page, 'p_scale')
   await expect(number(page)).toHaveText('Lead time 6 h, was 1.5 days (better)')
 })
@@ -173,7 +173,7 @@ test('a file of a running view claims no phase in its name: it runs all phases a
 test('a drawing with no phases has no part of the roadmap, and the command says why', async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   await expect(page.locator('[data-roadmap]')).toHaveCount(0)
-  await page.evaluate(() => window.__arch3d.runCommand('roadmap.show'))
+  await page.evaluate(() => window.__app.runCommand('roadmap.show'))
   await expect(page.getByText('This drawing has no phases yet. Open the tab “Phases” to add them.')).toBeVisible()
   expect((await windowNow(page)).dialog).toBeNull()
 })

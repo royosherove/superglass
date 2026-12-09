@@ -1635,15 +1635,15 @@ describe('the view, as index.ts registers it', () => {
   })
 
   it('puts the view’s own handle where scripts find it: the store, the reading, the listing and the actions', () => {
-    const page = globalThis as { __arch3d?: { factory?: { observe?: Record<string, unknown> } } }
-    page.__arch3d = {}
+    const page = globalThis as { __app?: { factory?: { observe?: Record<string, unknown> } } }
+    page.__app = {}
     try {
       parts().enter?.()
       vi.advanceTimersByTime(10)
       // The app lays these over the view's pure half (src/app/boot.ts), which has `traceOf` and the rest.
-      expect(Object.keys(page.__arch3d.factory?.observe ?? {}).sort()).toEqual(['actions', 'listing', 'reading', 'useObserve'])
+      expect(Object.keys(page.__app.factory?.observe ?? {}).sort()).toEqual(['actions', 'listing', 'reading', 'useObserve'])
     } finally {
-      delete page.__arch3d
+      delete page.__app
     }
   })
 

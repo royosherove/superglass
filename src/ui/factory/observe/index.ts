@@ -40,12 +40,12 @@ const PICK_AMONG = 50
 /* ------------------------------------------------------------------ for scripts */
 
 /**
- * Puts the view's handle beside the runtime's, for tests and harness scripts: `window.__arch3d.factory.observe`.
+ * Puts the view's handle beside the runtime's, for tests and harness scripts: `window.__app.factory.observe`.
  * The app lays it over the view's pure half (src/app/boot.ts), which is under the same name: `traceOf`, `rowAt`,
  * `sayRow` and the rest of src/factory/observe are there beside these four.
  */
 function publish(): void {
-  const debug = (globalThis as { __arch3d?: Record<string, unknown> }).__arch3d
+  const debug = (globalThis as { __app?: Record<string, unknown> }).__app
   if (!debug) return
   debug.factory = { ...(debug.factory as object | undefined), observe: { useObserve, reading, listing, actions } }
 }

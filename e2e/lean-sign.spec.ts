@@ -35,7 +35,7 @@ async function opened(page: Page, query: string): Promise<string[]> {
 /** The drawing's layers, the lowest first, each by the name the house says it by; and which of them is in hand. */
 const stack = (page: Page) =>
   page.evaluate(() => {
-    const app = window.__arch3d
+    const app = window.__app
     const layers = app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>
     return { names: layers.map((layer) => layer.name.trim() || 'Unnamed layer'), inHand: layers.findIndex((layer) => layer.id === app.useUI.getState().activeLayerId) }
   })
@@ -87,11 +87,11 @@ for (const [where, query] of [['the flat stage', BUILD], ['a plain diagram', BAS
   test(`on ${where}, a box in the hand over a hidden layer and over a locked one: the button says so, and the drop says why in the line and adds nothing`, async ({ page }) => {
     const errors = await opened(page, query)
     const { names, inHand } = await stack(page)
-    const shapes = () => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+    const shapes = () => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
     const before = await shapes()
     const stage = (await page.locator('[data-testid="stage"]').boundingBox())!
 
-    await page.evaluate(() => window.__arch3d.runCommand('layer.toggleVisible'))
+    await page.evaluate(() => window.__app.runCommand('layer.toggleVisible'))
     await expect(page.locator(BUTTON)).toContainText(`${names[inHand]} (hidden)`)
     await page.keyboard.press('r')
     // By the pointer: a press on the drawing with the box in the hand.
@@ -99,12 +99,12 @@ for (const [where, query] of [['the flat stage', BUILD], ['a plain diagram', BAS
     await expect(page.locator(SAID)).toHaveText(new RegExp(`^${names[inHand]} is hidden\\. Show it( \\(.+\\))? to add shapes to it\\.$`))
 
     await page.evaluate(() => {
-      window.__arch3d.runCommand('layer.toggleVisible')
-      window.__arch3d.runCommand('layer.toggleLock')
+      window.__app.runCommand('layer.toggleVisible')
+      window.__app.runCommand('layer.toggleLock')
     })
     await expect(page.locator(BUTTON)).toContainText(`${names[inHand]} (locked)`)
     // By the keys: the box is still in the hand, and Return drops it in the middle of what is in sight.
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().tool)).toBe('place')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().tool)).toBe('place')
     await page.keyboard.press('Enter')
     await expect(page.locator(SAID)).toHaveText(new RegExp(`^${names[inHand]} is locked\\. Unlock it( \\(.+\\))? to add shapes to it\\.$`))
     expect(await shapes()).toBe(before)

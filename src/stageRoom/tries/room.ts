@@ -39,7 +39,7 @@ export interface Thing {
 
 /**
  * What the page says the stage's room gave a thing it placed (`data-room`, `data-room-at`, `data-room-gave`:
- * src/ui/stageRoom/useStagePlace.ts), beside what the room's last pass holds for it (`window.__arch3d.stageRoom`).
+ * src/ui/stageRoom/useStagePlace.ts), beside what the room's last pass holds for it (`window.__app.stageRoom`).
  */
 export interface Said {
   /** The thing's id, as the page says it. */

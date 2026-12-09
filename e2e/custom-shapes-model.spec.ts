@@ -27,7 +27,7 @@ async function drawing(page: Page, mode: '2d' | '3d', app = 'factory'): Promise<
   await openApp(page, `app=${app}&mode=${mode}`)
   await page.evaluate(
     ({ lego, bicycle }) => {
-      const { useDoc, runCommand } = window.__arch3d
+      const { useDoc, runCommand } = window.__app
       const store = () => useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string; addEdge(edge: unknown): void }
       store().newDocument('Custom shapes')
       const layerId = store().doc.layers[0].id
@@ -46,7 +46,7 @@ async function drawing(page: Page, mode: '2d' | '3d', app = 'factory'): Promise<
 /** The box of what is drawn of a shape's solid, measured in the scene: its mesh is the one that holds colours. */
 const drawnSolid = (page: Page, id: string): Promise<Box | null> =>
   page.evaluate((nodeId) => {
-    const scene = window.__arch3d.bridge.root!.scene
+    const scene = window.__app.bridge.root!.scene
     const group = scene.getObjectByName(`node:${nodeId}`)
     let found: Box | null = null
     group?.traverse((object: unknown) => {
@@ -61,16 +61,16 @@ const drawnSolid = (page: Page, id: string): Promise<Box | null> =>
   }, id)
 
 const selected = (page: Page): Promise<string[]> =>
-  page.evaluate(() => (window.__arch3d.useUI.getState() as unknown as { selection: { nodeIds: string[] } }).selection.nodeIds)
+  page.evaluate(() => (window.__app.useUI.getState() as unknown as { selection: { nodeIds: string[] } }).selection.nodeIds)
 
 const sizeOf = (page: Page, id: string): Promise<{ width: number; depth: number; height: number }> =>
-  page.evaluate((nodeId) => (window.__arch3d.useDoc.getState().doc.nodes[nodeId] as { size: { width: number; depth: number; height: number } }).size, id)
+  page.evaluate((nodeId) => (window.__app.useDoc.getState().doc.nodes[nodeId] as { size: { width: number; depth: number; height: number } }).size, id)
 
 /** Where a point of a shape's own box is on the page: across and along its base from its middle, and up from the sheet. */
 const pointOnPage = (page: Page, id: string, across: number, along: number, up: number) =>
   page.evaluate(
     ({ nodeId, across, along, up }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number } }
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
@@ -138,7 +138,7 @@ test('a figure is copied and pasted with its parts, and one undo takes the copy 
   await expect.poll(() => selected(page)).toEqual(['lego'])
   await page.keyboard.press('ControlOrMeta+d')
   const figures = () =>
-    page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes as Record<string, { parts?: { parts: unknown[] }; size: { height: number } }>).filter((node) => node.parts?.parts.length === 6).map((node) => node.size.height))
+    page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes as Record<string, { parts?: { parts: unknown[] }; size: { height: number } }>).filter((node) => node.parts?.parts.length === 6).map((node) => node.size.height))
   await expect.poll(figures).toEqual([147, 147])
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(figures).toEqual([147])
@@ -183,7 +183,7 @@ test('sized by a corner handle a figure keeps its proportions and grows whole; w
   // The height is not the handle's to change, but for one thing: a figure is never taller than its base is deep,
   // and the side of the base that is dragged lands on a line of the grid: the depth gives half a cell at the most.
   expect(freed.height).toBe(Math.min(grown.height, freed.depth))
-  const cell = await page.evaluate(() => (window.__arch3d.useDoc.getState() as { doc: { settings: { gridSize: number } } }).doc.settings.gridSize)
+  const cell = await page.evaluate(() => (window.__app.useDoc.getState() as { doc: { settings: { gridSize: number } } }).doc.settings.gridSize)
   expect(grown.height - freed.height).toBeLessThanOrEqual(cell / 2)
 })
 
@@ -191,7 +191,7 @@ test('sized by a corner handle a figure keeps its proportions and grows whole; w
 const frontOnBase = (page: Page, id: string): Promise<{ width: number; along: number } | null> =>
   page.evaluate((nodeId) => {
     let found: { width: number; along: number } | null = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as unknown as { material?: { map?: unknown }; geometry?: { type: string }; scale: { x: number; y: number } }
       if (mesh.material?.map && mesh.geometry?.type === 'PlaneGeometry') found = { width: mesh.scale.x, along: mesh.scale.y }
     })
@@ -221,7 +221,7 @@ test('a base freed with Shift and made shallow holds the picture whole, and the 
 const paintOf = (page: Page, id: string): Promise<{ opacity: number; glow: number } | null> =>
   page.evaluate((nodeId) => {
     let found: { opacity: number; glow: number } | null = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: unknown) => {
       const mesh = object as unknown as { geometry?: { getAttribute(name: string): unknown }; material: { opacity: number; emissiveIntensity: number } }
       if (mesh.geometry?.getAttribute('color')) found = { opacity: mesh.material.opacity, glow: mesh.material.emissiveIntensity }
     })
@@ -231,7 +231,7 @@ const paintOf = (page: Page, id: string): Promise<{ opacity: number; glow: numbe
 test('a figure that is see-through is drawn faint, as any shape is', async ({ page }) => {
   await drawing(page, '3d')
   expect((await paintOf(page, 'lego'))!.opacity).toBe(1)
-  await page.evaluate(() => (window.__arch3d.useDoc.getState() as unknown as { updateNode(id: string, patch: unknown): void }).updateNode('lego', { style: { opacity: 0.4 } }))
+  await page.evaluate(() => (window.__app.useDoc.getState() as unknown as { updateNode(id: string, patch: unknown): void }).updateNode('lego', { style: { opacity: 0.4 } }))
   await expect.poll(async () => (await paintOf(page, 'lego'))!.opacity).toBeCloseTo(0.4, 2)
 })
 
@@ -241,7 +241,7 @@ test('a figure flashes when the flow reaches it', async ({ page }) => {
   // Looked for in every frame: a flash lasts a moment.
   await page.waitForFunction(() => {
     let glow = 0
-    window.__arch3d.bridge.root!.scene.getObjectByName('node:lego')?.traverse((object: unknown) => {
+    window.__app.bridge.root!.scene.getObjectByName('node:lego')?.traverse((object: unknown) => {
       const mesh = object as unknown as { geometry?: { getAttribute(name: string): unknown }; material: { emissiveIntensity: number } }
       if (mesh.geometry?.getAttribute('color')) glow = mesh.material.emissiveIntensity
     })

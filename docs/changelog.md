@@ -82,6 +82,8 @@
   Extensions names both files, and the app reads neither until one is moved out or renamed. A copy of the app
   from before the name changed lists only `.arch3d-ext.json` files. Do not run such a copy on the same
   workspace: it can empty what "Put back" would bring back for an extension that it does not list.
+- A script drives the app in the browser through `window.__app`. `window.__arch3d` still works: it is the
+  same object.
 
 ## 0.1.0
 

@@ -153,7 +153,7 @@ function layReader({ rows, scenes, ids, saysItFloats }: { rows: readonly PageRow
   }
 
   const shapes = (scene: Drawn, stage: Box): Shape[] => {
-    const { useDoc, useUI, bridge } = window.__arch3d
+    const { useDoc, useUI, bridge } = window.__app
     const nodes = useDoc.getState().doc.nodes
     const selected: string[] = useUI.getState().selection.nodeIds
     const camera = bridge.root.camera
@@ -191,7 +191,7 @@ function layReader({ rows, scenes, ids, saysItFloats }: { rows: readonly PageRow
   /** What the page says the room gave each thing it placed, beside the room's last pass (both in px of the stage; answered in px of the window). */
   const roomSays = (stage: Box, drawn: readonly Thing[]): Said[] => {
     const onWindow = ({ x, y, width, height }: Box): Box => ({ x: stage.x + x, y: stage.y + y, width, height })
-    const places: ReadonlyMap<string, { box: Box; gave: string; hidden: boolean }> | undefined = window.__arch3d.stageRoom?.places
+    const places: ReadonlyMap<string, { box: Box; gave: string; hidden: boolean }> | undefined = window.__app.stageRoom?.places
     const placed = [...document.querySelectorAll<HTMLElement>('[data-room]')].filter((el) => ids.includes(el.dataset.room!))
     const doorOf = (key: string): Said['door'] => {
       const place = places?.get(key)
@@ -214,7 +214,7 @@ function layReader({ rows, scenes, ids, saysItFloats }: { rows: readonly PageRow
 
   /** The things that told the room a fit keeps no room for them, in the room's last pass. */
   const noRoomKept = (): string[] => {
-    const declared: readonly { id: string; room?: 'none' }[] = window.__arch3d.stageRoom?.input.things ?? []
+    const declared: readonly { id: string; room?: 'none' }[] = window.__app.stageRoom?.input.things ?? []
     return declared.filter((thing) => thing.room === 'none').map((thing) => thing.id)
   }
 
@@ -240,7 +240,7 @@ function layReader({ rows, scenes, ids, saysItFloats }: { rows: readonly PageRow
     watchPress,
     held: () => held,
     read(): Room {
-      const { bridge, useUI } = window.__arch3d
+      const { bridge, useUI } = window.__app
       const stage = boxOf(bridge.root.gl.domElement)
       const scene = bridge.root.scene as Drawn
       const drawn = sceneThings(scene, stage)

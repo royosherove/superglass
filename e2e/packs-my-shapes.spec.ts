@@ -89,7 +89,7 @@ async function markedForPacks(page: Page): Promise<void> {
 /** The ids of the copied packs' shapes that the list of commands holds, in the order they were laid. */
 function laidShapes(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    window.__arch3d
+    window.__app
       .allCommands()
       .map((one: { id: string }) => one.id)
       .filter((id: string) => id.startsWith('insert.concept.x-'))
@@ -100,7 +100,7 @@ function laidShapes(page: Page): Promise<string[]> {
 /** What the hand holds and what is open: the tool, how many shapes are selected, whether a name is being typed. */
 function atHand(page: Page): Promise<{ tool: string; selected: number; naming: boolean }> {
   return page.evaluate(() => {
-    const ui = window.__arch3d.useUI.getState()
+    const ui = window.__app.useUI.getState()
     return { tool: ui.tool, selected: ui.selection.nodeIds.length, naming: ui.editing !== null }
   })
 }
@@ -135,7 +135,7 @@ async function layCopied(page: Page, typed: string, concept: string, at: { x: nu
 /** Where the connection dot of a box's north side is drawn: 14 px outside the middle of that side. */
 function northDot(page: Page, id: string): Promise<{ x: number; y: number }> {
   return page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[nodeId] as { position: { x: number; z: number }; size: { depth: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -148,7 +148,7 @@ function northDot(page: Page, id: string): Promise<{ x: number; y: number }> {
 /** The connectors of the drawing, each as the two shapes it joins. */
 function joined(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    Object.values(window.__arch3d.useDoc.getState().doc.edges).map((edge) => {
+    Object.values(window.__app.useDoc.getState().doc.edges).map((edge) => {
       const { source, target } = edge as { source: { nodeId: string }; target: { nodeId: string } }
       return `${source.nodeId}>${target.nodeId}`
     }),
@@ -158,7 +158,7 @@ function joined(page: Page): Promise<string[]> {
 /** The shape of the drawing that was laid of a concept, as much as a file says of it. */
 function shapeOfConcept(page: Page, concept: string): Promise<{ kind: string; label: string; size: unknown; fill: string; picture: boolean; artSvg: string }> {
   return page.evaluate((id) => {
-    const node = Object.values(window.__arch3d.useDoc.getState().doc.nodes).find((one) => (one as { concept?: string }).concept === id) as
+    const node = Object.values(window.__app.useDoc.getState().doc.nodes).find((one) => (one as { concept?: string }).concept === id) as
       | { kind: string; label: string; size: unknown; style: { fill: string }; artSvg?: string }
       | undefined
     if (!node) throw new Error(`no shape of ${id} in the drawing`)
@@ -167,7 +167,7 @@ function shapeOfConcept(page: Page, concept: string): Promise<{ kind: string; la
 }
 
 async function openMyShapes(page: Page) {
-  const title = await page.evaluate(() => window.__arch3d.allCommands().find((one: { id: string }) => one.id === 'insert.myShapes')!.title as string)
+  const title = await page.evaluate(() => window.__app.allCommands().find((one: { id: string }) => one.id === 'insert.myShapes')!.title as string)
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type(title)
   await page.keyboard.press('Enter')
@@ -184,7 +184,7 @@ interface Placed {
 
 const lastShape = (page: Page): Promise<Placed> =>
   page.evaluate(() => {
-    const { nodes } = (window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { kind: string; label: string; artSvg?: string }> } }).doc
+    const { nodes } = (window.__app.useDoc.getState() as { doc: { nodes: Record<string, { kind: string; label: string; artSvg?: string }> } }).doc
     const node = Object.values(nodes).at(-1)!
     return { kind: node.kind, label: node.label, artSvg: node.artSvg ?? '' }
   })
@@ -234,7 +234,7 @@ for (const { where, query } of INTERFACES) {
       expect(outside).toEqual([])
 
       // The drawing holds the picture and names no pack: it opens the same with the pack gone.
-      const drawing = await page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
+      const drawing = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
       expect(drawing).toContain(JSON.stringify(placed.artSvg))
       expect(drawing).not.toMatch(/api\/packs|Hello pack/)
       expect(errors).toEqual([])
@@ -477,7 +477,7 @@ for (const { where, query } of INTERFACES) {
       expect(await joined(page)).toContain(`${crate}>${router}`)
       expect(await shapeOfConcept(page, 'x-hello.router')).toMatchObject({ label: 'Router', picture: true })
       // The word is taken back with the reading, and the simple interface's line no longer shows it then (the last case of this file holds the line).
-      await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((one: { message: string }) => one.message))).not.toContain('Reading the picture of "Router · Hello pack"…')
+      await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().toasts.map((one: { message: string }) => one.message))).not.toContain('Reading the picture of "Router · Hello pack"…')
       expect(errors).toEqual([])
     })
 

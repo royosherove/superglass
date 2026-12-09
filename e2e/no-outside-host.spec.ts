@@ -38,7 +38,7 @@ async function refuseOtherHosts(page: Page, baseURL: string | undefined): Promis
 
 const nameFirstLayer = (page: Page, name: string) =>
   page.evaluate((to) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const { doc, updateLayer } = useDoc.getState()
     updateLayer(doc.layers[0].id, { name: to })
     bridge.root.invalidate()
@@ -64,7 +64,7 @@ type Place = { tag: true } | { shape: string }
  */
 const wordsAt = (page: Page, place: Place) =>
   page.evaluate((at) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const layerId = useDoc.getState().doc.layers[0].id
     const drawn = { painted: false, laidOut: [] as string[], waiting: [] as string[] }
     bridge.root.scene.traverse((object: ScenePart) => {
@@ -101,7 +101,7 @@ test('the name of a file with such characters is drawn on the shape that shows i
 
   // A picture shape that names a file that is no picture says the file's name where its picture would be.
   const shape = await page.evaluate((fileName) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const doc = structuredClone(useDoc.getState().doc)
     const id = Object.keys(doc.nodes)[0]
     doc.files = { ...doc.files, report: { name: fileName, type: 'application/pdf', bytes: 1, hash: '0'.repeat(64) } }
@@ -134,7 +134,7 @@ interface MonoShape {
  */
 const fileWith = (page: Page, shape: MonoShape) =>
   page.evaluate(async (added) => {
-    const out = await window.__arch3d.exportApi.exportDiagram('json', {})
+    const out = await window.__app.exportApi.exportDiagram('json', {})
     const blob = out instanceof Blob ? out : ((out as { blob?: Blob; data?: Blob }).blob ?? (out as { data: Blob }).data)
     const file = JSON.parse(await blob.text()) as { nodes: Record<string, Record<string, unknown>> }
     const { layerId, position, size, style } = Object.values(file.nodes)[0]
@@ -162,7 +162,7 @@ const setIn = (page: Page, shape: string) =>
       traverse: (visit: (part: Words) => void) => void
     }
     let found: { font: string; size: number; wide: number; tall: number } | null = null
-    window.__arch3d.bridge.root.scene.traverse((object: Words) => {
+    window.__app.bridge.root.scene.traverse((object: Words) => {
       if (object.name !== `node:${id}`) return
       object.traverse((part) => {
         const laid = part.textRenderInfo?.blockBounds
@@ -187,7 +187,7 @@ test("a text whose file says the monospace font is drawn in it, from the app's o
 
   // The frame is text that is laid out, not a picture painted with the system's fonts, and its file's font is kept.
   await expect.poll(() => wordsAt(page, { shape })).toEqual({ painted: false, laidOut: [FRAME], waiting: [] })
-  expect(await page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].style.font, shape)).toBe('mono')
+  expect(await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].style.font, shape)).toBe('mono')
   // It is set in the monospace font's own file: four characters are four of its advances wide.
   const words = await setIn(page, shape)
   expect(words?.font).toMatch(MONO_FONT)
@@ -200,7 +200,7 @@ test("a text whose file says the monospace font is drawn in it, from the app's o
 test("a note's words in the monospace font are drawn at their full size where they fit by the font's own advance", async ({ page, baseURL }) => {
   await refuseOtherHosts(page, baseURL)
   await openApp(page, 'sample=layered-system&mode=2d')
-  const fontSize = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes)[0] as { style: { fontSize: number } }).style.fontSize)
+  const fontSize = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes)[0] as { style: { fontSize: number } }).style.fontSize)
 
   // One line of box characters, 240 wide in the font, on a note 300 wide. Measured by a whole em each, as such
   // characters are in the usual font, the line would not fit, and the words would be drawn smaller.
@@ -225,7 +225,7 @@ const TITLE = '┌──────────────┐\n│  AI factory
  */
 const frameInPicture = (page: Page) =>
   page.evaluate(async () => {
-    const { blob } = await window.__arch3d.exportApi.exportDiagram('png', { width: 1280, height: 720, scale: 1 })
+    const { blob } = await window.__app.exportApi.exportDiagram('png', { width: 1280, height: 720, scale: 1 })
     const bitmap = await createImageBitmap(blob as Blob)
     const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d') as OffscreenCanvasRenderingContext2D
     context.drawImage(bitmap, 0, 0)
@@ -279,7 +279,7 @@ test('an exported picture shows a title in the monospace font as the stage draws
   const shape = 'mono_title'
   await page.evaluate(
     ({ id, label }) => {
-      const { useDoc, runCommand } = window.__arch3d
+      const { useDoc, runCommand } = window.__app
       const store = () => useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string }
       store().newDocument('Title')
       store().addNode({ id, layerId: store().doc.layers[0].id, kind: 'text', label, size: { width: 420, depth: 130, height: 0 }, style: { fontSize: 30, font: 'mono' } })
@@ -351,7 +351,7 @@ test('a frame of box characters in the monospace font reads as one line at 50, 1
   const shape = 'mono_frame_alone'
   await page.evaluate(
     ({ id, label }) => {
-      const { useDoc, runCommand } = window.__arch3d
+      const { useDoc, runCommand } = window.__app
       const store = () => useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string; updateSettings(patch: unknown): void }
       store().newDocument('Frame')
       store().updateSettings({ showGrid: false })
@@ -371,17 +371,17 @@ test('a frame of box characters in the monospace font reads as one line at 50, 1
 
   for (const percent of [50, 100, 200]) {
     await page.evaluate((to) => {
-      const camera = window.__arch3d.bridge.camera
+      const camera = window.__app.bridge.camera
       camera.zoomBy(to / camera.getZoomPercent(), { animate: false })
     }, percent)
-    await expect.poll(() => page.evaluate(() => Math.round(window.__arch3d.bridge.camera.getZoomPercent()))).toBe(percent)
+    await expect.poll(() => page.evaluate(() => Math.round(window.__app.bridge.camera.getZoomPercent()))).toBe(percent)
     // The frame at five places of a pixel's width, across and down: where two characters meet falls differently on the pixels at each.
     let least = 1
     let wide = 0
     for (const part of [0, 0.2, 0.4, 0.6, 0.8]) {
       await page.evaluate(
         ({ id, by }) => {
-          const { useDoc, bridge } = window.__arch3d
+          const { useDoc, bridge } = window.__app
           ;(useDoc.getState() as unknown as { updateNode(id: string, patch: unknown): void }).updateNode(id, { position: { x: by, z: by } })
           bridge.root.invalidate()
         },
@@ -400,7 +400,7 @@ test('a frame of box characters in the monospace font reads as one line at 50, 1
   }
 })
 
-const titleOf = (page: Page, id: string) => page.evaluate((command) => window.__arch3d.allCommands().find((one: { id: string }) => one.id === command).title as string, id)
+const titleOf = (page: Page, id: string) => page.evaluate((command) => window.__app.allCommands().find((one: { id: string }) => one.id === command).title as string, id)
 
 /** Opens the list of commands, types the words, goes `down` rows from the one that leads and presses Enter on the row, which is the command's. */
 async function runByWords(page: Page, words: string, id: string, down = 0): Promise<void> {
@@ -412,7 +412,7 @@ async function runByWords(page: Page, words: string, id: string, down = 0): Prom
   await page.keyboard.press('Enter')
 }
 
-const fontOf = (page: Page, shape: string) => page.evaluate((id) => window.__arch3d.useDoc.getState().doc.nodes[id].style.font as string | undefined, shape)
+const fontOf = (page: Page, shape: string) => page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].style.font as string | undefined, shape)
 
 /** Where the laid-out words of a shape begin and end on the page, in pixels. */
 const wordsOnPage = (page: Page, shape: string) =>
@@ -424,7 +424,7 @@ const wordsOnPage = (page: Page, shape: string) =>
       traverse: (visit: (part: Laid) => void) => void
       localToWorld: (point: { project: (camera: unknown) => { x: number } }) => { project: (camera: unknown) => { x: number } }
     }
-    const { root } = window.__arch3d.bridge
+    const { root } = window.__app.bridge
     root.camera.updateMatrixWorld()
     const stage = root.gl.domElement.getBoundingClientRect()
     let found: { left: number; right: number } | null = null
@@ -477,15 +477,15 @@ test('"Monospace font" in the list of commands sets a selected text in the font,
   await openFile(page, JSON.stringify(file))
   await expect.poll(() => wordsAt(page, { shape })).toEqual({ painted: false, laidOut: ['Title'], waiting: [] })
   await page.evaluate((id) => {
-    window.__arch3d.useUI.getState().select({ nodeIds: [id] })
-    window.__arch3d.runCommand('view.fitSelection')
+    window.__app.useUI.getState().select({ nodeIds: [id] })
+    window.__app.runCommand('view.fitSelection')
   }, shape)
   await viewAtRest(page)
 
   // Typed "mono", the list leads with "Monospace font" and "Usual font" stands right under it. "Usual font" takes
   // the font the file gave and leaves no key; "Monospace font" sets it again, in one undo step.
   await runByWords(page, 'mono', 'look.font.usual', 1)
-  expect(await page.evaluate((id) => 'font' in window.__arch3d.useDoc.getState().doc.nodes[id].style, shape)).toBe(false)
+  expect(await page.evaluate((id) => 'font' in window.__app.useDoc.getState().doc.nodes[id].style, shape)).toBe(false)
   await expect.poll(async () => (await setIn(page, shape))?.font).not.toMatch(MONO_FONT)
   await runByWords(page, 'mono', 'look.font.mono')
   expect(await fontOf(page, shape)).toBe('mono')
@@ -549,7 +549,7 @@ test('"Monospace font" in the list of commands sets a selected text in the font,
 async function coloursAt(page: Page, shape: string, places: Array<[number, number]>): Promise<number[][]> {
   const points = await page.evaluate(
     ({ id, shares }) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const node = useDoc.getState().doc.nodes[id] as { position: { x: number; z: number }; size: { width: number; depth: number } }
       const camera = bridge.root.camera
       camera.updateMatrixWorld()
@@ -586,7 +586,7 @@ test('"Icons in one colour" in the list of commands draws the selected tiles in 
   // Three tiles: a figure whose head its picture draws in a colour of its own, a tile whose sign stands on a plate, and a maker's picture.
   const tiles = ['icon_figure', 'icon_plate', 'icon_maker']
   await page.evaluate(([figure, plate, maker]) => {
-    const { useDoc, runCommand } = window.__arch3d
+    const { useDoc, runCommand } = window.__app
     const store = () => useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string }
     store().newDocument('Icons')
     const layerId = store().doc.layers[0].id
@@ -596,9 +596,9 @@ test('"Icons in one colour" in the list of commands draws the selected tiles in 
     runCommand('view.fit')
   }, tiles)
   await viewAtRest(page)
-  const select = (ids: string[]) => page.evaluate((nodeIds) => window.__arch3d.useUI.getState().select({ nodeIds }), ids)
-  const modes = () => page.evaluate((ids) => ids.map((id) => (window.__arch3d.useDoc.getState().doc.nodes[id].style as { iconMode?: string }).iconMode ?? null), tiles)
-  const steps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+  const select = (ids: string[]) => page.evaluate((nodeIds) => window.__app.useUI.getState().select({ nodeIds }), ids)
+  const modes = () => page.evaluate((ids) => ids.map((id) => (window.__app.useDoc.getState().doc.nodes[id].style as { iconMode?: string }).iconMode ?? null), tiles)
+  const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
   /** The figure's head and a place of its body beside its sign, as the page draws them with nothing selected. */
   const headAndBody = async () => {
     await select([])
@@ -628,7 +628,7 @@ test('"Icons in one colour" in the list of commands draws the selected tiles in 
   await select(tiles)
   await runByWords(page, 'icons as', 'look.icons.made')
   expect(await modes()).toEqual([null, null, null])
-  expect(await page.evaluate((id) => 'iconMode' in window.__arch3d.useDoc.getState().doc.nodes[id].style, tiles[0])).toBe(false)
+  expect(await page.evaluate((id) => 'iconMode' in window.__app.useDoc.getState().doc.nodes[id].style, tiles[0])).toBe(false)
   const [backHead, backBody] = await headAndBody()
   expect(sameColour(backHead, madeHead)).toBe(true)
   expect(sameColour(backHead, backBody)).toBe(false)
@@ -665,7 +665,7 @@ function needsPolicy(answer: { headers(): Record<string, string> } | null): void
 
 async function openUnderPolicy(page: Page, query: string): Promise<void> {
   needsPolicy(await page.goto(`/?${query}`))
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
 }
 
 test("the app's own server sends the page with a policy that keeps it to its own address", async ({ page, baseURL }) => {
@@ -711,7 +711,7 @@ test('under the policy the design document still prints through a hidden frame o
   })
   await openUnderPolicy(page, 'sample=ai-software-factory')
 
-  await page.evaluate(() => window.__arch3d.runCommand('deliver.document'))
+  await page.evaluate(() => window.__app.runCommand('deliver.document'))
   await expect(page.locator('[data-deliver="holds"]')).toContainText('shapes')
   await page.keyboard.press('Control+p')
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed?: string[] }).printed)).toEqual(['AI software factory'])
@@ -732,7 +732,7 @@ test("a page of another address cannot show the app in a frame, and a page of th
   await page.route(`${app}/own-page`, (route) => route.fulfill({ contentType: 'text/html', body: holdsTheApp }))
   const frames = () => page.frames().filter((one) => one !== page.mainFrame())
   /** Whether the frame of the page that is open holds the running app. */
-  const appInFrame = async () => (await frames()[0]?.evaluate(() => !!window.__arch3d?.bridge?.root).catch(() => false)) ?? false
+  const appInFrame = async () => (await frames()[0]?.evaluate(() => !!window.__app?.bridge?.root).catch(() => false)) ?? false
 
   try {
     await page.goto(`${app}/own-page`)

@@ -16,7 +16,7 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const rings = (page: Page) =>
   page.evaluate(() => {
     const found: Array<{ id: string; wide: number }> = []
-    window.__arch3d.bridge.root.scene.traverse((o: { name: string; visible: boolean; parent?: { name: string }; material?: { uniforms: Record<string, { value: number }> } }) => {
+    window.__app.bridge.root.scene.traverse((o: { name: string; visible: boolean; parent?: { name: string }; material?: { uniforms: Record<string, { value: number }> } }) => {
       if (o.name !== 'node-work-ring' || !o.visible || !o.material) return
       const { inner, outer } = o.material.uniforms
       found.push({ id: (o.parent?.name ?? '').replace(/^node:/, ''), wide: outer.value - inner.value })
@@ -27,12 +27,12 @@ const rings = (page: Page) =>
 /** The shapes the engine of the run says are at work at the moment on the stage, by id. */
 const atWork = (page: Page) =>
   page.evaluate(() => {
-    const picture = window.__arch3d.factory.stage.stagePicture() as { stations: Map<string, { working: number }> } | null
+    const picture = window.__app.factory.stage.stagePicture() as { stations: Map<string, { working: number }> } | null
     return picture ? [...picture.stations].filter(([, now]) => now.working > 0).map(([id]) => id).sort() : []
   })
 
 /** The shapes that hold a dot of Basic's data flow now, by id. */
-const holdingADot = (page: Page) => page.evaluate(() => [...(window.__arch3d.sim.flowEngine.dwelling() as Map<string, number>).keys()].sort())
+const holdingADot = (page: Page) => page.evaluate(() => [...(window.__app.sim.flowEngine.dwelling() as Map<string, number>).keys()].sort())
 
 const ids = async (page: Page) => (await rings(page)).map((ring) => ring.id)
 
@@ -41,7 +41,7 @@ const untilRinged = (page: Page, wanted: readonly string[]) =>
   page.waitForFunction(
     (shapes) => {
       const worn: string[] = []
-      window.__arch3d.bridge.root.scene.traverse((o: { name: string; visible: boolean; parent?: { name: string } }) => {
+      window.__app.bridge.root.scene.traverse((o: { name: string; visible: boolean; parent?: { name: string } }) => {
         if (o.name === 'node-work-ring' && o.visible) worn.push((o.parent?.name ?? '').replace(/^node:/, ''))
       })
       return JSON.stringify(worn.sort()) === JSON.stringify(shapes)
@@ -73,7 +73,7 @@ test('in AI factory the shape that works on the piece of work wears the ring for
         const seen = new Set<number>()
         const from = performance.now()
         const look = () => {
-          window.__arch3d.bridge.root.scene.traverse((o: { name: string; material?: { uniforms: Record<string, { value: number }> } }) => {
+          window.__app.bridge.root.scene.traverse((o: { name: string; material?: { uniforms: Record<string, { value: number }> } }) => {
             if (o.name === 'node-work-ring' && o.material) seen.add(Math.round((o.material.uniforms.outer.value - o.material.uniforms.inner.value) * 100) / 100)
           })
           if (performance.now() - from > 1500) done([...seen])
@@ -107,18 +107,18 @@ test('in Basic a shape that holds a dot wears the ring: while the flow plays, pa
 
   // P: the flow plays. For three seconds, in every frame: each shape that holds a dot wears a whole ring.
   await page.keyboard.press('p')
-  await page.waitForFunction(() => window.__arch3d.sim.useSim.getState().playing)
-  await page.waitForFunction(() => window.__arch3d.sim.flowEngine.dwelling().size > 0, null, { polling: 'raf' })
+  await page.waitForFunction(() => window.__app.sim.useSim.getState().playing)
+  await page.waitForFunction(() => window.__app.sim.flowEngine.dwelling().size > 0, null, { polling: 'raf' })
   const seen = await page.evaluate(
     () =>
       new Promise<{ frames: number; withADot: number; bare: number; faintOnly: number }>((done) => {
-        const { flowEngine } = window.__arch3d.sim
+        const { flowEngine } = window.__app.sim
         const said = { frames: 0, withADot: 0, bare: 0, faintOnly: 0 }
         let before: string[] = []
         const from = performance.now()
         const look = () => {
           const worn = new Map<string, number>()
-          window.__arch3d.bridge.root.scene.traverse((o: { name: string; visible: boolean; parent?: { name: string }; material?: { uniforms: Record<string, { value: number }> } }) => {
+          window.__app.bridge.root.scene.traverse((o: { name: string; visible: boolean; parent?: { name: string }; material?: { uniforms: Record<string, { value: number }> } }) => {
             if (o.name === 'node-work-ring' && o.visible && o.material) worn.set((o.parent?.name ?? '').replace(/^node:/, ''), o.material.uniforms.opacity.value)
           })
           const holds = [...(flowEngine.dwelling() as Map<string, number>).keys()]
@@ -140,9 +140,9 @@ test('in Basic a shape that holds a dot wears the ring: while the flow plays, pa
   expect(seen.faintOnly).toBeGreaterThan(0)
 
   // P again, at a moment a shape holds a dot: the flow rests, and the ringed shapes are the shapes that hold a dot.
-  await page.waitForFunction(() => window.__arch3d.sim.flowEngine.dwelling().size > 0, null, { polling: 'raf' })
+  await page.waitForFunction(() => window.__app.sim.flowEngine.dwelling().size > 0, null, { polling: 'raf' })
   await page.keyboard.press('p')
-  await page.waitForFunction(() => !window.__arch3d.sim.useSim.getState().playing)
+  await page.waitForFunction(() => !window.__app.sim.useSim.getState().playing)
   await page.waitForTimeout(400)
   const held = await holdingADot(page)
   await untilRinged(page, held)
@@ -150,7 +150,7 @@ test('in Basic a shape that holds a dot wears the ring: while the flow plays, pa
 
   // Shift+P: stopped. No dot is in any shape, and no ring is left.
   await page.keyboard.press('Shift+P')
-  await page.waitForFunction(() => window.__arch3d.sim.flowEngine.dwelling().size === 0)
+  await page.waitForFunction(() => window.__app.sim.flowEngine.dwelling().size === 0)
   await untilRinged(page, [])
   expect(errors).toEqual([])
 })
@@ -166,10 +166,10 @@ test('in Basic the rings of every burst sent while the flow rests beat, not thos
     return page.evaluate(
       () =>
         new Promise<number>((done) => {
-          const { flowEngine } = window.__arch3d.sim
+          const { flowEngine } = window.__app.sim
           const seen = new Set<number>()
           const look = () => {
-            window.__arch3d.bridge.root.scene.traverse((o: { name: string; visible: boolean; material?: { uniforms: Record<string, { value: number }> } }) => {
+            window.__app.bridge.root.scene.traverse((o: { name: string; visible: boolean; material?: { uniforms: Record<string, { value: number }> } }) => {
               if (o.name !== 'node-work-ring' || !o.visible || !o.material) return
               const { inner, outer, opacity } = o.material.uniforms
               if (opacity.value >= 0.74) seen.add(Math.round((outer.value - inner.value) * 100) / 100)

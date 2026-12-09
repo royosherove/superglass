@@ -22,16 +22,16 @@ interface Item {
   explainedBy?: string
 }
 
-const shapes = (page: Page) => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes)) as Promise<Item[]>
+const shapes = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes)) as Promise<Item[]>
 const shapesNamed = async (page: Page, label: string) => (await shapes(page)).filter((shape) => shape.label === label)
-const selected = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
+const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
 /** The words of every explanation of the drawing, by its id. */
 const explanations = (page: Page) =>
   page.evaluate(() => {
-    const all = (window.__arch3d.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: unknown[] }>
+    const all = (window.__app.useDoc.getState().doc.explanations ?? {}) as Record<string, { blocks: unknown[] }>
     return Object.fromEntries(Object.entries(all).map(([id, one]) => [id, JSON.stringify(one.blocks)]))
   })
-const toasts = (page: Page) => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+const toasts = (page: Page) => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
 
 /** Every address the page asks for, from now on. */
 function requestsOf(page: Page): string[] {
@@ -117,7 +117,7 @@ test('an explanation written by keys alone shows on the shape after a rest, and 
 
   // The file the drawing is saved as opens with the words and with nothing to repair.
   const file = await page.evaluate(async () => {
-    const out = await window.__arch3d.exportApi.exportDiagram('json', {})
+    const out = await window.__app.exportApi.exportDiagram('json', {})
     const blob = out instanceof Blob ? out : ((out as { blob?: Blob; data?: Blob }).blob ?? (out as { data: Blob }).data)
     return blob.text()
   })

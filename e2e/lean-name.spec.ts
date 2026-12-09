@@ -42,20 +42,20 @@ interface Connector {
 }
 
 const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-const shapes = (page: Page) => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Shape[])
-const connectors = (page: Page) => page.evaluate(() => Object.values(window.__arch3d.useDoc.getState().doc.edges) as Connector[])
+const shapes = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[])
+const connectors = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.edges) as Connector[])
 const shapeCalled = async (page: Page, label: string) => (await shapes(page)).find((shape) => shape.label === label)!.id
 const labelOf = async (page: Page, id: string) => (await shapes(page)).find((shape) => shape.id === id)!.label
-const undoSteps = (page: Page) => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length)
 const pressed = (page: Page) => ui<{ nodeIds: string[]; edgeIds: string[] }>(page, 'selection')
-const runReady = (page: Page) => page.waitForFunction(() => window.__arch3d.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
+const runReady = (page: Page) => page.waitForFunction(() => window.__app.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
 /** What stands open: the thing whose name is open in place, and the dialog. */
 const open = async (page: Page) => ({ name: await ui<{ type: string; id: string } | null>(page, 'editing'), dialog: await ui<string | null>(page, 'dialog') })
 /** The name of that shape, open in place and nothing else. */
 const nameOf = (id: string) => ({ name: { type: 'node', id }, dialog: null })
 const THE_OPTIONS = { name: null, dialog: OPTIONS }
 
-const titleOf = (page: Page, command: string) => page.evaluate((id) => window.__arch3d.allCommands().find((one: { id: string }) => one.id === id).title as string, command)
+const titleOf = (page: Page, command: string) => page.evaluate((id) => window.__app.allCommands().find((one: { id: string }) => one.id === id).title as string, command)
 const oneLine = (words: string | null): string => (words ?? '').replace(/\s+/g, ' ').trim()
 /** Whether a row wears a key cap. */
 const wearsAKey = async (row: Locator): Promise<boolean> => (await row.locator('kbd').count()) > 0
@@ -64,7 +64,7 @@ const wearsAKey = async (row: Locator): Promise<boolean> => (await row.locator('
 async function opened(page: Page, query: string): Promise<string[]> {
   const errors = await openApp(page, query)
   await page.waitForFunction(() => {
-    const ids = (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
   })
   await viewAtRest(page)

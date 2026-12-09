@@ -25,14 +25,14 @@ const STORY_IS = 'A story is a scenario told step by step. The scenario says wha
 /** A new drawing with these shapes in a line, each joined to the one before it; the last stays selected. */
 async function drawLine(page: Page, shapes: readonly string[]): Promise<void> {
   await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
-  const nameIsOpen = () => page.evaluate(() => window.__arch3d.useUI.getState().editing !== null)
+  await page.evaluate(() => window.__app.runCommand('file.new'))
+  const nameIsOpen = () => page.evaluate(() => window.__app.useUI.getState().editing !== null)
   for (const [at, shape] of shapes.entries()) {
     await page.keyboard.press('/')
     await page.keyboard.type(shape)
     await page.keyboard.press('Enter')
     // With a shape selected the list's own Return has landed the next one, joined; the first waits in the hand for a second Return.
-    await page.waitForFunction((before) => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length === before + 1 || window.__arch3d.useUI.getState().tool === 'place', at)
+    await page.waitForFunction((before) => Object.keys(window.__app.useDoc.getState().doc.nodes).length === before + 1 || window.__app.useUI.getState().tool === 'place', at)
     if ((await nodeCount(page)) === at) await page.keyboard.press('Enter')
     await expect.poll(() => nodeCount(page)).toBe(at + 1)
     // The new shape's name is open, and one Return keeps it. A Return more would open the shape's options, which take the next "/" as text.
@@ -51,7 +51,7 @@ interface Link {
 /** The connectors of the drawing as a run reads them: where each leaves, where it arrives, and what it is. */
 const links = (page: Page): Promise<Link[]> =>
   page.evaluate(() => {
-    const graph = window.__arch3d.factory.factoryGraph()
+    const graph = window.__app.factory.factoryGraph()
     return [...graph.links.values()].map((link: { from: string; to: string; role: string }) => ({ from: graph.stations.get(link.from).label, to: graph.stations.get(link.to).label, role: link.role }))
   })
 
@@ -64,7 +64,7 @@ interface Step {
 /** The steps of the scenario in hand, as the document holds them. */
 const steps = (page: Page): Promise<Step[]> =>
   page.evaluate(() => {
-    const { factory } = window.__arch3d
+    const { factory } = window.__app
     const graph = factory.factoryGraph()
     const all = [...graph.links.values()] as Array<{ edgeId: string; from: string; to: string }>
     return factory.openScenario().steps.map((step: { hops: Array<{ edge: string }>; say: string }) => ({
@@ -85,8 +85,8 @@ const addLine = (page: Page) => page.getByTestId('add-step-line')
 const captionBox = (page: Page) => page.locator('[data-story-place="caption"]')
 const rowTitles = (page: Page) => page.locator('.story-steps__list [role="option"] .story-steps__title').allTextContents()
 /** The words under the drawing, as the stage is told to draw them. */
-const underDrawing = (page: Page) => page.evaluate(() => window.__arch3d.factory.useRun.getState().caption?.text ?? null)
-const sidePanel = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().sidePanel)
+const underDrawing = (page: Page) => page.evaluate(() => window.__app.factory.useRun.getState().caption?.text ?? null)
+const sidePanel = (page: Page) => page.evaluate(() => window.__app.useUI.getState().sidePanel)
 const undo = (page: Page) => page.keyboard.press('ControlOrMeta+z')
 /** A press on the tab of the view Story, in the strip over the drawing. */
 const openStory = (page: Page) => page.getByTestId('factory-strip').getByRole('tab', { name: 'Story' }).click()
@@ -234,9 +234,9 @@ test("a newcomer's questions: where the steps go, where they are explained, and 
   await page.keyboard.type('One change, from a developer to a pull request')
   // As typed, before Enter: the words stand under the drawing, and the document still holds the old ones.
   await expect.poll(() => underDrawing(page)).toBe('One change, from a developer to a pull request')
-  expect(await page.evaluate(() => window.__arch3d.factory.openScenario().about)).not.toBe('One change, from a developer to a pull request')
+  expect(await page.evaluate(() => window.__app.factory.openScenario().about)).not.toBe('One change, from a developer to a pull request')
   await page.keyboard.press('Enter')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.factory.openScenario().about)).toBe('One change, from a developer to a pull request')
+  await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().about)).toBe('One change, from a developer to a pull request')
   await expect.poll(() => underDrawing(page)).toBe('One change, from a developer to a pull request')
   // Escape drops what is typed: the document's words stand under the drawing again.
   await opening.locator('textarea').click()
@@ -245,11 +245,11 @@ test("a newcomer's questions: where the steps go, where they are explained, and 
   await expect.poll(() => underDrawing(page)).toBe('Words that are dropped')
   await page.keyboard.press('Escape')
   await expect.poll(() => underDrawing(page)).toBe('One change, from a developer to a pull request')
-  expect(await page.evaluate(() => window.__arch3d.factory.openScenario().about)).toBe('One change, from a developer to a pull request')
+  expect(await page.evaluate(() => window.__app.factory.openScenario().about)).toBe('One change, from a developer to a pull request')
   const told = (await steps(page)).map((step) => step.say)
   await page.evaluate(() => {
     const seen: string[] = []
-    const { useRun } = window.__arch3d.factory
+    const { useRun } = window.__app.factory
     const note = (): void => {
       const text = useRun.getState().caption?.text
       if (text && seen[seen.length - 1] !== text) seen.push(text)
@@ -263,9 +263,9 @@ test("a newcomer's questions: where the steps go, where they are explained, and 
 
   // Present, and out again.
   await page.locator('[data-command="factory.present"]').first().click()
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
   await page.keyboard.press('Escape')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(false)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(false)
   // And the page still says what a story is.
   await expect(tab(page).getByTestId('story-is')).toHaveText(STORY_IS)
 
@@ -290,7 +290,7 @@ test("a newcomer's questions: where the steps go, where they are explained, and 
   const stood = await listTop()
   const keys = { 'story.stepEarlier': 'Alt+Up', 'story.stepLater': 'Alt+Down', 'story.deleteStep': 'Delete' }
   for (const [command, key] of Object.entries(keys)) {
-    const title = await page.evaluate((id) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, command)
+    const title = await page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, command)
     await expect(deed(command)).toHaveAccessibleName(`${title} (${key} in the list)`)
   }
   await deed('story.stepLater').click()
@@ -304,15 +304,15 @@ test("a newcomer's questions: where the steps go, where they are explained, and 
   await row(2).click()
   await deed('story.deleteStep').click()
   await expect.poll(async () => (await steps(page)).map((step) => step.say)).toEqual([order[0], order[2], order[3]])
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((toast: { message: string }) => toast.message))).toContainEqual(expect.stringMatching(/^Deleted step 2\. .+ brings it back\.$/))
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message))).toContainEqual(expect.stringMatching(/^Deleted step 2\. .+ brings it back\.$/))
   await expect(tab(page).locator('.story-problems')).toBeVisible()
   expect(await listTop()).toBe(stood)
   await back()
 
   // A row that is clicked keeps the keyboard in the list: the key its tip names takes the ROW, never the shape
   // that is still selected in the drawing, and one Undo brings the step back.
-  const drawn = () => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.length)).toBe(1)
+  const drawn = () => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length)).toBe(1)
   await row(2).click()
   await expect(list).toBeFocused()
   await page.keyboard.press('Delete')
@@ -333,16 +333,16 @@ test('after a click on a row every key but the list\'s own is the app\'s, and a 
   await openApp(page, 'sample=ticket-to-pull-request&view=story&mode=2d')
   const list = tab(page).locator('.story-steps__list')
   const sixth = list.locator('[role="option"]:not([data-folded])').nth(5)
-  const view = () => page.evaluate(() => window.__arch3d.useUI.getState().viewMode)
-  const where = () => page.evaluate(() => JSON.stringify(Object.values(window.__arch3d.useDoc.getState().doc.nodes).map((node) => (node as { position: unknown }).position)))
-  const undoSteps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+  const view = () => page.evaluate(() => window.__app.useUI.getState().viewMode)
+  const where = () => page.evaluate(() => JSON.stringify(Object.values(window.__app.useDoc.getState().doc.nodes).map((node) => (node as { position: unknown }).position)))
+  const undoSteps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
   // A step before the sixth row is told with the one before it: the row's number is lower than its step's place.
   await expect(sixth.locator('.story-steps__number')).toHaveText('6')
   expect(await sixth.evaluate((row) => Number((row as HTMLElement).dataset.row))).toBeGreaterThan(5)
 
   // A shape selected on the stage, then a pointer's click on the row: the list holds the keyboard.
   await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const tools = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Tools')
     useUI.getState().select({ nodeIds: [tools!.id], edgeIds: [] })
   })
@@ -370,11 +370,11 @@ test('after a click on a row every key but the list\'s own is the app\'s, and a 
   await expect(tab(page).locator('.story-step .k-section__title')).toHaveText('Step 7 of 10')
   await page.keyboard.press('ArrowUp')
   await expect(tab(page).locator('.story-step .k-section__title')).toHaveText('Step 6 of 10')
-  const shapes = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+  const shapes = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
   await page.keyboard.press('Delete')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().toasts.map((toast: { message: string }) => toast.message))).toContainEqual(expect.stringMatching(/^Deleted step 6\. .+ brings it back\.$/))
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message))).toContainEqual(expect.stringMatching(/^Deleted step 6\. .+ brings it back\.$/))
   await expect(tab(page).locator('.story-step .k-section__title')).toHaveText('Step 6 of 9')
-  expect(await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)).toBe(shapes)
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(shapes)
 })
 
 test('a line that ends in a call: the press makes the call once, then adds words alone, and the call stays a row to choose', async ({ page }) => {
@@ -404,15 +404,15 @@ test('a line that ends in a call: the press makes the call once, then adds words
 test('what was there: the stories of "Ticket to merged pull request" open and tell as they are stored', async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&view=story&mode=2d')
   const stored = await page.evaluate(() =>
-    (window.__arch3d.useDoc.getState().doc.factory?.scenarios ?? [])
+    (window.__app.useDoc.getState().doc.factory?.scenarios ?? [])
       .filter((scenario: { steps: unknown[] }) => scenario.steps.length > 0)
       .map((scenario: { id: string; name: string; steps: Array<{ say: string; hops: unknown[] }> }) => ({ id: scenario.id, name: scenario.name, steps: scenario.steps.map((step) => ({ say: step.say, moves: step.hops.length > 0 })) })),
   )
   expect(stored.length).toBeGreaterThanOrEqual(2)
-  const before = await page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc.factory))
+  const before = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.factory))
   for (const story of stored) {
-    await page.evaluate((id) => window.__arch3d.factory.useRun.getState().pickScenario?.(id) ?? window.__arch3d.useUI.getState().setScenario?.(id), story.id)
-    await expect.poll(() => page.evaluate(() => window.__arch3d.factory.openScenario().id)).toBe(story.id)
+    await page.evaluate((id) => window.__app.factory.useRun.getState().pickScenario?.(id) ?? window.__app.useUI.getState().setScenario?.(id), story.id)
+    await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().id)).toBe(story.id)
     await expect(tab(page).getByTestId('story-is')).toHaveText(STORY_IS)
     // One numbered row for each step told by itself; a step with no caption of its own is told with the one before.
     const stops = story.steps.filter((step: { say: string; moves: boolean }) => !(step.moves && step.say.trim() === ''))
@@ -425,7 +425,7 @@ test('what was there: the stories of "Ticket to merged pull request" open and te
       await expect.poll(() => underDrawing(page)).toBe(stop.say)
     }
   }
-  expect(await page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc.factory))).toBe(before)
+  expect(await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.factory))).toBe(before)
 })
 
 test('the row that keeps the path shows its key only while nothing is selected, and one line under the doors starts the tutorial that builds a story', async ({ page, context }) => {
@@ -433,7 +433,7 @@ test('the row that keeps the path shows its key only while nothing is selected, 
   await openStory(page)
   const caps = (within: Locator) => within.locator('[data-command="scenario.fromHere"] .k-kbd__key').allTextContents()
   // The last shape drawn is still selected: pressed now, the key would make a scenario from that shape.
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.length)).toBe(1)
+  expect(await page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.length)).toBe(1)
   await expect(card(page).locator('[data-command="scenario.fromHere"]')).toBeVisible()
   expect(await caps(card(page))).toEqual([])
   expect(await caps(tab(page))).toEqual([])
@@ -450,11 +450,11 @@ test('the row that keeps the path shows its key only while nothing is selected, 
   const [beside] = await Promise.all([context.waitForEvent('page'), tab(page).locator(lesson).click()])
   // A page that loads anew gets the time a load may take, as `openApp` gives it: on a busy machine the app is not
   // up within the five seconds an expectation waits.
-  await beside.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await beside.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await expect(beside.locator('[data-tutorial-card="storyBuild"] [data-tutorial-count]')).toHaveText('1 of 6')
   await expect(beside.locator('[data-story-place="add"]')).toBeVisible()
   await expect(beside.locator(lesson)).toHaveCount(0)
-  expect(await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)).toBe(4)
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(4)
 })
 
 test('the tutorial that builds a story after an Undo at each task, the whole path kept and a step deleted: the card says what is gone and how it comes back, or the task goes on as it says', async ({ page }) => {
@@ -526,7 +526,7 @@ test('the tutorial that builds a story after an Undo at each task, the whole pat
   await redo()
   await expect(amiss).toHaveCount(0)
   expect((await steps(page)).map((step) => step.say)).toEqual(['An agent takes it'])
-  const marked = () => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds.map((id: string) => window.__arch3d.useDoc.getState().doc.nodes[id]?.label))
+  const marked = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds.map((id: string) => window.__app.useDoc.getState().doc.nodes[id]?.label))
   for (let presses = 0; presses < 6 && (await marked()).join() !== 'Review'; presses++) await page.keyboard.press('Tab')
   expect(await marked()).toEqual(['Review'])
   await page.keyboard.press('Shift+Digit6')
@@ -565,8 +565,8 @@ test('the tutorial that builds a story after an Undo at each task, the whole pat
   await expect(lesson).toHaveAttribute('data-phase', 'task')
   await expect(count).toHaveText('5 of 6')
   await page.keyboard.press('p')
-  await expect.poll(() => page.evaluate(() => window.__arch3d.factory.useRun.getState().playing)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__app.factory.useRun.getState().playing)).toBe(true)
   await page.keyboard.press('p')
   await expect(count).toHaveText('6 of 6')
-  expect(await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)).toBe(4)
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(4)
 })

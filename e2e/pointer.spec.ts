@@ -55,13 +55,13 @@ const MAINS_RIGHT_DRAG = {
   steps: { by: QUARTER_BY, position: [2930.63, 4595.59, 4785.69], target: [171.27, 1227.03, 844.91] },
 }
 
-const pose = (page: Page) => page.evaluate(() => window.__arch3d.bridge.camera.getPose() as Pose)
-const selected = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().selection.nodeIds as string[])
-const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch3d.useDoc.getState().doc))
-const gesture = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().gesture as string | null)
+const pose = (page: Page) => page.evaluate(() => window.__app.bridge.camera.getPose() as Pose)
+const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
+const drawing = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc))
+const gesture = (page: Page) => page.evaluate(() => window.__app.useUI.getState().gesture as string | null)
 const hint = (page: Page) => page.locator('.chrome-status__hint').innerText()
 const menuRows = (page: Page) => page.locator('[role="menu"] [role="menuitem"]')
-const boxDrawn = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().gesture === 'marquee')
+const boxDrawn = (page: Page) => page.evaluate(() => window.__app.useUI.getState().gesture === 'marquee')
 
 const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(...a.map((v, i) => v - b[i]))
 
@@ -145,7 +145,7 @@ async function openReference(page: Page, query = REFERENCE): Promise<Pose> {
 }
 
 async function backTo(page: Page, home: Pose): Promise<void> {
-  await page.evaluate((to) => window.__arch3d.bridge.camera.setPose(to, { animate: false }), home)
+  await page.evaluate((to) => window.__app.bridge.camera.setPose(to, { animate: false }), home)
   await page.waitForTimeout(300)
 }
 
@@ -398,7 +398,7 @@ test.describe('an arrangement kept in this browser under superglass.pointer is h
     const home = await openReference(page)
     await expectDoes(page, home, {}, 'pan')
     await expectDoes(page, home, { button: 'right' }, 'orbit')
-    expect(await page.evaluate(() => window.__arch3d.bridge.camera.leftDragMoves?.('pan') ?? null), 'the hand-over answers nothing').toBeNull()
+    expect(await page.evaluate(() => window.__app.bridge.camera.leftDragMoves?.('pan') ?? null), 'the hand-over answers nothing').toBeNull()
     await page.mouse.click(BARE.x, BARE.y)
   })
 })
@@ -408,7 +408,7 @@ test.describe('while presenting', () => {
   async function present(page: Page, query: string): Promise<void> {
     await openReference(page, query)
     await page.locator('.chrome-top button[data-command="factory.present"]').click()
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
     await page.waitForTimeout(1500)
   }
 
@@ -420,7 +420,7 @@ test.describe('while presenting', () => {
    */
   async function shapesUnderThePointer(page: Page, most: number): Promise<Array<{ x: number; y: number; id: string }>> {
     const found: Array<{ x: number; y: number; id: string }> = []
-    for (const shape of await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes))) {
+    for (const shape of await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))) {
       if (found.length === most) break
       const { x, y } = await shapeOnPage(page, shape)
       // Clear of the window's bars and cards, with room for the drag.
@@ -428,7 +428,7 @@ test.describe('while presenting', () => {
       await page.mouse.move(x, y)
       await page.waitForTimeout(25)
       const id = await page.evaluate(
-        ([px, py]) => (document.elementFromPoint(px, py) instanceof HTMLCanvasElement ? (window.__arch3d.useUI.getState().hoveredNodeId as string | null) : null),
+        ([px, py]) => (document.elementFromPoint(px, py) instanceof HTMLCanvasElement ? (window.__app.useUI.getState().hoveredNodeId as string | null) : null),
         [x, y],
       )
       if (id && !found.some((other) => other.id === id)) found.push({ x, y, id })
@@ -436,7 +436,7 @@ test.describe('while presenting', () => {
     return found
   }
 
-  const hovered = (page: Page) => page.evaluate(() => window.__arch3d.useUI.getState().hoveredNodeId as string | null)
+  const hovered = (page: Page) => page.evaluate(() => window.__app.useUI.getState().hoveredNodeId as string | null)
   /** Which slide the page says it shows ("2 of 12"), or nothing before the first. */
   const slide = (page: Page) => page.evaluate(() => (document.body.innerText.match(/\b\d+ of \d+\b/) ?? [''])[0])
 
@@ -474,7 +474,7 @@ test.describe('while presenting', () => {
       await page.mouse.click(shapes[0].x, shapes[0].y, { button: 'right' })
       await expect.poll(() => slide(page), 'a right click on the shape is the next slide').not.toBe(atFirst)
       await expect(menuRows(page)).toHaveCount(0)
-      expect(await page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+      expect(await page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
     })
   }
 
@@ -488,7 +488,7 @@ test.describe('while presenting', () => {
     const after = await dragFrom(page, BARE, { button: 'right' })
     expect(apart(direction(panned), direction(after)), 'the right drag turns').toBeGreaterThan(0.05)
     expect(await drawing(page), 'the drawing is as it was').toBe(before)
-    expect(await page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+    expect(await page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
   })
 })
 
@@ -617,7 +617,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
 
     expect(await keptTable(page)).toBe('{"pan":"rightDrag","orbit":"drag","box":"modDrag"}')
     expect(await drawing(page)).toBe(before)
-    const saved = await page.evaluate(async () => (await window.__arch3d.exportApi.exportDiagram('json', {})).blob.text())
+    const saved = await page.evaluate(async () => (await window.__app.exportApi.exportDiagram('json', {})).blob.text())
     expect(Object.keys(JSON.parse(saved).nodes), 'what is read is the saved file: every shape of the drawing is in it').toHaveLength(await nodeCount(page))
     expect(saved).not.toMatch(/rightDrag|modDrag/)
     expect(saved).not.toContain(`${TECH.browserPrefix.written}pointer`)
@@ -655,8 +655,8 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     await expect(dialog(page)).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
-    await expect.poll(() => page.evaluate(() => window.__arch3d.useUI.getState().presenting)).toBe(true)
+    await page.evaluate(() => window.__app.runCommand('factory.present'))
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting)).toBe(true)
     await page.keyboard.press('ControlOrMeta+,')
     await expect(dialog(page)).toHaveCount(0)
 
@@ -691,7 +691,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
 test('a shape that is itself locked is ground to a drag and a shape to a tap: a left drag from it pans and moves nothing, a tap selects it', async ({ page }) => {
   const home = await openReference(page)
   const id = await page.evaluate(() => {
-    const doc = window.__arch3d.useDoc.getState()
+    const doc = window.__app.useDoc.getState()
     const shape = (Object.values(doc.doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Task board')!
     doc.updateNode(shape.id, { locked: true })
     return shape.id

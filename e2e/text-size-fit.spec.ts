@@ -31,7 +31,7 @@ const step = (page: Page) => page.evaluate(() => document.documentElement.getAtt
 
 /** A command's title, read from the command and never typed. */
 const titleOf = (page: Page, id: string): Promise<string> =>
-  page.evaluate((command) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
+  page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === command)!.title, id)
 
 /** Opens the reference at a kept size of the interface text. */
 async function openAt(page: Page, app: Interface, kept: string): Promise<string[]> {
@@ -167,7 +167,7 @@ const insideWindow = (page: Page, selector: string): Promise<boolean> =>
 /** Selects one shape of the drawing as it is: the status line's sentence then names it, and its facts the layer it is on. */
 async function selectOne(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     useUI.getState().select({ nodeIds: [Object.keys(useDoc.getState().doc.nodes)[0]], edgeIds: [] })
   })
   await atRest(page)
@@ -176,7 +176,7 @@ async function selectOne(page: Page): Promise<void> {
 /** Gives that shape a long name and selects it: the status line's sentence is then a long one. */
 async function selectALongName(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     useDoc.getState().updateNode(Object.keys(useDoc.getState().doc.nodes)[0], { label: 'Orchestrator agent that plans the release, reviews every pull request and reports' })
   })
   await selectOne(page)
@@ -204,7 +204,7 @@ for (const app of INTERFACES) {
       await page.keyboard.press('Escape')
 
       // The stage's box is the usual one: the same page, put back to the usual size.
-      await page.evaluate(() => window.__arch3d.runCommand('settings.textUsual'))
+      await page.evaluate(() => window.__app.runCommand('settings.textUsual'))
       await atRest(page)
       expect(await step(page)).toBe('100')
       const usual = await bars(page)
@@ -259,11 +259,11 @@ for (const app of INTERFACES) {
     await atRest(page)
     expect(await step(page)).toBe('100')
 
-    await page.evaluate(() => window.__arch3d.runCommand('factory.present'))
-    await page.waitForFunction(() => window.__arch3d.useUI.getState().presenting)
+    await page.evaluate(() => window.__app.runCommand('factory.present'))
+    await page.waitForFunction(() => window.__app.useUI.getState().presenting)
     await expect(page.locator(PAIR)).toBeHidden()
     await page.keyboard.press('Escape')
-    await page.waitForFunction(() => !window.__arch3d.useUI.getState().presenting)
+    await page.waitForFunction(() => !window.__app.useUI.getState().presenting)
     await expect(page.locator(PAIR)).toBeVisible()
     expect(errors).toEqual([])
   })
@@ -334,12 +334,12 @@ for (const app of INTERFACES) {
 for (const { step: kept } of LARGER) {
   test(`at ${kept}% in the distraction-free build and on the whole screen the status line’s sentence is whole to its feet and its buttons answer`, async ({ page }) => {
     const errors = await openAt(page, 'factory', kept)
-    await page.evaluate(() => window.__arch3d.runCommand('view.buildOnly'))
+    await page.evaluate(() => window.__app.runCommand('view.buildOnly'))
     await atRest(page)
     const building = await bars(page)
     expect([building.sentence.toItsFeet, building.sentence.inItsBar, building.deaf], 'the distraction-free build').toEqual([true, true, []])
     expect(!building.pair || building.corner === 'long').toBe(true)
-    await page.evaluate(() => window.__arch3d.runCommand('view.buildOnly'))
+    await page.evaluate(() => window.__app.runCommand('view.buildOnly'))
     await page.keyboard.press('Alt+Enter')
     await page.waitForFunction(() => !!document.fullscreenElement)
     await atRest(page)
@@ -434,7 +434,7 @@ test('at 150% the list of commands and Settings stand inside the window, and a m
   expect(await insideWindow(page, '.k-dialog'), 'Settings').toBe(true)
   await page.keyboard.press('Escape')
 
-  await page.evaluate(() => window.__arch3d.useUI.getState().toast('The list of recent diagrams was full, so “Delivery workflow in layers” had to make way. To keep a diagram for good, save it to a file.'))
+  await page.evaluate(() => window.__app.useUI.getState().toast('The list of recent diagrams was full, so “Delivery workflow in layers” had to make way. To keep a diagram for good, save it to a file.'))
   const message = page.locator('.chrome-toast').last()
   await expect(message).toBeVisible()
   const lines = await message.evaluate((toast) => {
@@ -513,7 +513,7 @@ test('at the usual size every step of the top bar, the status line and the view 
     // By the number itself too, whatever a browser rounds to: the build once wrote these a hair under their px.
     for (const { px, under } of steps) expect(under, `${container} at ${px} px: the step as written is not under its px`).toBeLessThanOrEqual(0)
   }
-  await page.evaluate(() => window.__arch3d.useUI.getState().toast('A message.'))
+  await page.evaluate(() => window.__app.useUI.getState().toast('A message.'))
   expect([await laidLine(page.locator('.chrome-status')), await laidLine(page.locator('.chrome-status__hint'))], 'the status line’s line').toEqual([16, 16])
   // The second line of a row of the list of commands: one line of 20 px in a box of 20, as it always was.
   await page.keyboard.press('Control+k')

@@ -233,7 +233,7 @@ function askedByFrames(page: Page): string[] {
 const layIn = (page: Page, side: number, ...addresses: string[]): Promise<string[]> =>
   page.evaluate(
     ({ pictures, units }) => {
-      const state = window.__arch3d.useDoc.getState() as { doc: { layers: Array<{ id: string }> }; addNode: (input: object) => string }
+      const state = window.__app.useDoc.getState() as { doc: { layers: Array<{ id: string }> }; addNode: (input: object) => string }
       return pictures.map((imageSrc, at) => state.addNode({ kind: 'image', layerId: state.doc.layers[0].id, x: at * (units + 30), z: 220, size: { width: units, depth: units }, imageSrc, label: `Mark ${at + 1}` }))
     },
     { pictures: addresses, units: side },
@@ -249,7 +249,7 @@ const lay = (page: Page, ...addresses: string[]): Promise<string[]> => layIn(pag
 const onTheCard = (page: Page, id: string): Promise<{ width: number; height: number; middle: number[] } | null> =>
   page.evaluate((nodeId) => {
     let handed: { width: number; height: number; middle: number[] } | null = null
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((part: object) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((part: object) => {
       const material = (part as { material?: { isMeshStandardMaterial?: boolean; map?: { image?: HTMLCanvasElement } | null } }).material
       const drawn = material?.isMeshStandardMaterial ? material.map?.image : undefined
       if (!(drawn instanceof HTMLCanvasElement)) return
@@ -266,7 +266,7 @@ const THE_PICTURE = { width: 24, height: 24, middle: [0x1c, 0x7e, 0xd6] }
 const wordsOnSlab = (page: Page, id: string): Promise<string[]> =>
   page.evaluate((nodeId) => {
     const words: string[] = []
-    window.__arch3d.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((part: object) => {
+    window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((part: object) => {
       const text = (part as { text?: unknown }).text
       if (typeof text === 'string') words.push(text)
     })
@@ -274,10 +274,10 @@ const wordsOnSlab = (page: Page, id: string): Promise<string[]> =>
   }, id)
 
 /** Every sentence that the page says to the person just now. */
-const saidByThePage = (page: Page): Promise<string[]> => page.evaluate(() => (window.__arch3d.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
+const saidByThePage = (page: Page): Promise<string[]> => page.evaluate(() => (window.__app.useUI.getState() as { toasts: Array<{ message: string }> }).toasts.map((toast) => toast.message))
 
 /** The drawing as the app writes it to a file. */
-const written = (page: Page): Promise<string> => page.evaluate(async () => (await window.__arch3d.exportApi.exportDiagram('json', {})).blob.text())
+const written = (page: Page): Promise<string> => page.evaluate(async () => (await window.__app.exportApi.exportDiagram('json', {})).blob.text())
 
 test('an SVG picture is drawn in one hidden frame: the page makes no image of it, asks nothing for the frame and takes it out when nothing waits', async ({ page }) => {
   const said = saidInRed(page)
@@ -443,14 +443,14 @@ test('a picture whose room fails its proof is asked of the next room by itself: 
 
 /** Hands the text of an SVG picture to "Insert an image" as a file of that name, as a person who chose it in the file window. */
 async function chosenAtTheDoor(page: Page, name: string, text: string): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => void window.__arch3d.runCommand('insert.image'))])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => void window.__app.runCommand('insert.image'))])
   await chooser.setFiles({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) })
 }
 
 /** The image shapes of the open drawing: the name of each, the kind of picture that it holds and its size. */
 const imageShapes = (page: Page): Promise<Array<{ label: string; holds: string; width: number; depth: number }>> =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState() as { doc: { nodes: Record<string, { kind: string; label: string; imageSrc?: string; size: { width: number; depth: number } }> } }
+    const { doc } = window.__app.useDoc.getState() as { doc: { nodes: Record<string, { kind: string; label: string; imageSrc?: string; size: { width: number; depth: number } }> } }
     return Object.values(doc.nodes)
       .filter((node) => node.kind === 'image')
       .map((node) => ({ label: node.label, holds: (node.imageSrc ?? '').split(';')[0], width: node.size.width, depth: node.size.depth }))
@@ -613,7 +613,7 @@ test("under the policy that the app's own server sends with its page, a picture 
   const answer = await page.goto('/?sample=tiny&mode=2d')
   // A development or preview server sends no policy: the case runs where the app's own server serves the page.
   test.skip(answer?.headers()['content-security-policy'] === undefined, "This server sends the page with no policy: run the app's own server and name its port in SUPERGLASS_E2E_PORT.")
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
+  await page.waitForFunction(() => !!window.__app?.bridge?.root)
   const address = picture('one')
 
   const [shape] = await lay(page, address)
@@ -667,7 +667,7 @@ async function keepingSvgTexts(page: Page): Promise<void> {
 
 /** Opens the export window on the format SVG, whose preview is the text of the drawing's SVG, shown by the page. */
 async function exportAsked(page: Page): Promise<void> {
-  await page.evaluate(() => (window.__arch3d.useUI.getState() as { openDialog: (name: string) => void }).openDialog('export'))
+  await page.evaluate(() => (window.__app.useUI.getState() as { openDialog: (name: string) => void }).openDialog('export'))
   await page.locator('[data-format="svg"]').click()
 }
 
@@ -761,7 +761,7 @@ test('a kept drawing with a recording of noise is opened by a fresh page and its
 /** How many pictures a deck and a 3D file of the open drawing hold. */
 const heldByFiles = (page: Page): Promise<{ deck: number; model: number }> =>
   page.evaluate(async () => {
-    const times = async (format: string, word: string): Promise<number> => (await (await window.__arch3d.exportApi.exportDiagram(format, {})).blob.text()).split(word).length - 1
+    const times = async (format: string, word: string): Promise<number> => (await (await window.__app.exportApi.exportDiagram(format, {})).blob.text()).split(word).length - 1
     // A deck names each of its pictures twice, as every file of a packed folder is named.
     return { deck: (await times('pptx', 'ppt/media/')) / 2, model: await times('glb', '"mimeType":"image/') }
   })
@@ -801,12 +801,12 @@ test('a recording of noise that the stage shows is in a deck, a 3D file and the 
 /** A PDF of the open drawing: how many of its pictures it keeps as pixels, and how long it is. */
 const madeAsPdf = (page: Page): Promise<{ images: number; bytes: number }> =>
   page.evaluate(async () => {
-    const text = new TextDecoder('latin1').decode(await (await window.__arch3d.exportApi.exportDiagram('pdf', {})).blob.arrayBuffer())
+    const text = new TextDecoder('latin1').decode(await (await window.__app.exportApi.exportDiagram('pdf', {})).blob.arrayBuffer())
     return { images: text.split('/Subtype /Image').length - 1, bytes: text.length }
   })
 
 /** Takes down what the page has said, so that what it says next is read apart. */
-const nothingSaidYet = (page: Page): Promise<void> => page.evaluate(() => (window.__arch3d.useUI as unknown as { setState: (state: object) => void }).setState({ toasts: [] }))
+const nothingSaidYet = (page: Page): Promise<void> => page.evaluate(() => (window.__app.useUI as unknown as { setState: (state: object) => void }).setState({ toasts: [] }))
 
 test('an export says once, after its file is made, that it left out a picture that the frame gave up; a PDF leaves it out and says so as well', async ({ page }) => {
   const said = saidInRed(page)
@@ -820,7 +820,7 @@ test('an export says once, after its file is made, that it left out a picture th
   await nothingSaidYet(page)
   expect(await saidByThePage(page)).toEqual([])
 
-  await page.evaluate(async () => void (await window.__arch3d.exportApi.exportDiagram('pptx', {})))
+  await page.evaluate(async () => void (await window.__app.exportApi.exportDiagram('pptx', {})))
   expect(await saidByThePage(page)).toEqual([TOO_SLOW_FOR_THE_FILE])
 
   // A PDF is converted from a picture's own text, and asks the frame first all the same: the recording's 81,000
@@ -873,7 +873,7 @@ test('the export window’s preview, with SVG chosen, says in a line of its own 
 
   await page.keyboard.press('Escape')
   await expect(page.locator('.xd__preview')).toHaveCount(0)
-  const file = await page.evaluate(async () => (await window.__arch3d.exportApi.exportDiagram('svg', {})).blob.text())
+  const file = await page.evaluate(async () => (await window.__app.exportApi.exportDiagram('svg', {})).blob.text())
   expect(pictures.filter((address) => file.includes(address))).toEqual(pictures)
   // The file left nothing out: nothing is said.
   expect(await saidByThePage(page)).toEqual([])

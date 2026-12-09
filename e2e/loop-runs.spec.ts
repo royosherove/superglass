@@ -20,13 +20,13 @@ const QUERY = 'app=factory&view=build&mode=2d'
  */
 async function openTinyThatCanFail(page: Page): Promise<string[]> {
   await openApp(page, `${QUERY}&sample=tiny`)
-  const tiny = await page.evaluate(() => window.__arch3d.useDoc.getState().doc)
+  const tiny = await page.evaluate(() => window.__app.useDoc.getState().doc)
   const client = (Object.values(tiny.nodes) as { label: string; factory?: object }[]).find((node) => node.label === 'Client')!
   client.factory = { ...client.factory, outcomes: { passed: 0.8, failed: 0.2 } }
   const errors = await openApp(page, QUERY)
   await page.evaluate((doc) => {
-    window.__arch3d.useDoc.getState().setDocument(doc)
-    window.__arch3d.runCommand('view.fit')
+    window.__app.useDoc.getState().setDocument(doc)
+    window.__app.runCommand('view.fit')
   }, tiny)
   await viewAtRest(page)
   return errors
@@ -48,7 +48,7 @@ async function pullBackOntoClient(page: Page): Promise<void> {
 /** The loop on "Client" as the drawing holds it, and after how many laps "Client" gives up (nothing: no number is stored). */
 const loopOnClient = (page: Page) =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
+    const { doc } = window.__app.useDoc.getState()
     const client = (Object.values(doc.nodes) as { id: string; label: string; factory?: { laps?: number } }[]).find((node) => node.label === 'Client')!
     const loop = (
       Object.values(doc.edges) as {
@@ -72,7 +72,7 @@ const loopOnClient = (page: Page) =>
   })
 
 /** The title of a command, read from the command itself. */
-const titleOf = (page: Page, id: string) => page.evaluate((id) => window.__arch3d.allCommands().find((command: { id: string }) => command.id === id).title as string, id)
+const titleOf = (page: Page, id: string) => page.evaluate((id) => window.__app.allCommands().find((command: { id: string }) => command.id === id).title as string, id)
 
 const AS_PULLED = { says: null, is: null, when: null, text: '', line: 'dotted', head: 'none', laps: null }
 const GOES_ROUND = { says: 'while', is: 'flow', when: 'failed', text: 'failed', line: 'solid', head: 'arrow', laps: 3 }

@@ -44,7 +44,7 @@ const twoCubes = (second: number): string =>
 test('an AMF of two cubes, one red and one blue, becomes one shape that stands in its own colours, flat and in 3D', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await listen(page)
 
@@ -81,7 +81,7 @@ test('an AMF of two cubes, one red and one blue, becomes one shape that stands i
 
 test('the same AMF as the one file of a zip becomes the same shape', async ({ page }) => {
   const errors = await openApp(page, 'mode=2d')
-  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await page.evaluate(() => window.__app.runCommand('file.new'))
   await expect.poll(async () => (await shapes(page)).length).toBe(0)
   await choose(page, 'two cubes.amf', zipOf([['two cubes.amf', twoCubes(2)]]), AMF_TYPE)
   await expect.poll(async () => (await shapes(page)).length, { timeout: 30_000 }).toBe(1)

@@ -62,7 +62,7 @@ const box = async (locator: Locator): Promise<[number, number, number, number]> 
 /** Every view has said what it puts in its places: the views' files arrive after the page has started, later on the development server than on a built copy. */
 const viewsHaveSaid = (page: Page) =>
   page.waitForFunction(() => {
-    const app = window.__arch3d
+    const app = window.__app
     const ids = (app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view))) && app.movie !== undefined
   })
@@ -106,13 +106,13 @@ async function switchTo(page: Page, shell: 'simple' | 'classic'): Promise<void> 
 /** A shape of the drawing by its name: its id, and how many connectors go with it. */
 const shapeCalled = (page: Page, label: string) =>
   page.evaluate((name) => {
-    const { nodes, edges } = window.__arch3d.useDoc.getState().doc
+    const { nodes, edges } = window.__app.useDoc.getState().doc
     const shape = (Object.values(nodes) as Array<{ id: string; label: string }>).find((node) => node.label === name)!
     const lines = (Object.values(edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === shape.id || edge.target.nodeId === shape.id)
     return { id: shape.id, connectors: lines.length }
   }, label)
-const shapes = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
-const connectors = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.edges).length)
+const shapes = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
+const connectors = (page: Page): Promise<number> => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
 /** A shape pressed where it stands, as a person presses it. */
 async function pressShape(page: Page, label: string): Promise<void> {
   await viewAtRest(page)
@@ -122,22 +122,22 @@ async function pressShape(page: Page, label: string): Promise<void> {
   await page.mouse.down()
   await page.mouse.up()
   await page.waitForFunction((name) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const [id] = useUI.getState().selection.nodeIds
     return useUI.getState().selection.nodeIds.length === 1 && useDoc.getState().doc.nodes[id]?.label === name
   }, label)
 }
 /** A message said through the page's handle, as a sayer of the app says one. */
-const say = (page: Page, words: string, tone: 'info' | 'success' | 'error' = 'info') => page.evaluate(([message, as]) => window.__arch3d.useUI.getState().toast(message, as), [words, tone] as const)
+const say = (page: Page, words: string, tone: 'info' | 'success' | 'error' = 'info') => page.evaluate(([message, as]) => window.__app.useUI.getState().toast(message, as), [words, tone] as const)
 /** What the store holds as said, by its words. */
-const held = (page: Page): Promise<string[]> => page.evaluate(() => (window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).map((one) => one.message))
+const held = (page: Page): Promise<string[]> => page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((one) => one.message))
 /** Delete's sentence with Undo's key as this machine prints it: one of the two. */
-const selectShape = (page: Page, id: string) => page.evaluate((shape) => window.__arch3d.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
+const selectShape = (page: Page, id: string) => page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
 
 /** The shapes that stand on the layer of a name, and the drawing's counts. */
 const onLayer = (page: Page, name: string): Promise<{ on: { id: string; label: string }[]; shapes: number; connectors: number; layers: number }> =>
   page.evaluate((called) => {
-    const { doc } = window.__arch3d.useDoc.getState() as { doc: { layers: { id: string; name: string }[]; nodes: Record<string, { id: string; label: string; layerId: string }>; edges: object } }
+    const { doc } = window.__app.useDoc.getState() as { doc: { layers: { id: string; name: string }[]; nodes: Record<string, { id: string; label: string; layerId: string }>; edges: object } }
     const layer = doc.layers.find((one) => one.name === called)
     const on = Object.values(doc.nodes).filter((node) => node.layerId === layer?.id).map((node) => ({ id: node.id, label: node.label }))
     return { on, shapes: Object.keys(doc.nodes).length, connectors: Object.keys(doc.edges).length, layers: doc.layers.length }
@@ -186,7 +186,7 @@ const toldOf = async (page: Page, words: string | RegExp): Promise<string[]> => 
 const runIsReady = (page: Page) =>
   page.waitForFunction(
     () => {
-      const run = window.__arch3d?.factory?.useRun?.getState()
+      const run = window.__app?.factory?.useRun?.getState()
       return run?.status === 'ready' && run.run !== null
     },
     null,
@@ -194,11 +194,11 @@ const runIsReady = (page: Page) =>
   )
 /** A key that moves the playhead, and then the moment the run stands again somewhere else: looked for in every frame. */
 async function toNextStop(page: Page, key: string): Promise<void> {
-  const from = await page.evaluate(() => window.__arch3d.factory.useRun.getState().time as number)
+  const from = await page.evaluate(() => window.__app.factory.useRun.getState().time as number)
   await page.keyboard.press(key)
   await page.waitForFunction(
     (was) => {
-      const state = window.__arch3d.factory.useRun.getState()
+      const state = window.__app.factory.useRun.getState()
       return !state.playing && state.time !== was
     },
     from,
@@ -209,7 +209,7 @@ async function toNextStop(page: Page, key: string): Promise<void> {
 async function playToTheStop(page: Page): Promise<void> {
   await runIsReady(page)
   await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((one) => one.label === 'Review agent')!
     useUI.getState().select({ nodeIds: [shape.id], edgeIds: [] })
   })
@@ -258,7 +258,7 @@ test('Delete says what went, at the right of the place line, with the tick and �
 
   // Two shapes of one name, deleted one after the other: each is said, and each has its "Undo".
   const [first, second, alone] = await page.evaluate(() => {
-    const { useDoc } = window.__arch3d
+    const { useDoc } = window.__app
     const layerId = useDoc.getState().doc.layers[0].id
     const twins = [0, 1].map(() => useDoc.getState().addNode({ layerId, kind: 'box', label: 'Twin' }) as string)
     const own = useDoc.getState().addLayer({ name: 'Only one' }) as string
@@ -298,7 +298,7 @@ test('the last shape of a layer goes with its layer in one sentence and comes ba
   const was = await onLayer(page, LAYER)
   expect(was.on.length).toBeGreaterThan(1)
   const linesOf = (id: string) =>
-    page.evaluate((shape) => (Object.values(window.__arch3d.useDoc.getState().doc.edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === shape || edge.target.nodeId === shape).length, id)
+    page.evaluate((shape) => (Object.values(window.__app.useDoc.getState().doc.edges) as Array<{ source: { nodeId: string }; target: { nodeId: string } }>).filter((edge) => edge.source.nodeId === shape || edge.target.nodeId === shape).length, id)
   for (const shape of was.on.slice(0, -1)) {
     const lines = await linesOf(shape.id)
     await selectShape(page, shape.id)
@@ -448,7 +448,7 @@ test('what the page’s live regions were told holds each saying once for each t
   const refusal = 'No work arrives at a breakpoint after this moment.'
   await say(page, refusal, 'error')
   await expect.poll(() => toldOf(page, refusal)).toEqual(['lean-said-alert'])
-  await page.waitForFunction((words) => !(window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), refusal, { timeout: 20_000 })
+  await page.waitForFunction((words) => !(window.__app.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), refusal, { timeout: 20_000 })
   await say(page, refusal, 'error')
   await expect.poll(() => toldOf(page, refusal)).toEqual(['lean-said-alert', 'lean-said-alert'])
 
@@ -505,7 +505,7 @@ test('at a breakpoint a chip of the place line says the stop’s own sentence, w
   // The classic UI, in a browser that kept nothing: the stop is a message over the drawing, as it was.
   await page.evaluate((key) => window.localStorage.removeItem(key), KEY)
   await page.goto(`/?${OBSERVE}`)
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await viewsHaveSaid(page)
   await inClassicUI(page)
   await playToTheStop(page)
@@ -519,7 +519,7 @@ test('“show only” is said by a chip of the place line and not by a bar on th
   const total = await shapes(page)
   const keepThree = () =>
     page.evaluate(() => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       useUI.getState().select({ nodeIds: Object.keys(useDoc.getState().doc.nodes).slice(0, 3), edgeIds: [] })
     })
   await keepThree()
@@ -535,7 +535,7 @@ test('“show only” is said by a chip of the place line and not by a bar on th
   await expect(page.locator(WORDS)).toHaveText(said)
   await press(page, notShownChip.locator('button'))
   await expect(notShownChip).toHaveCount(0)
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().shownNodeIds)).toBeNull()
+  expect(await page.evaluate(() => window.__app.useUI.getState().shownNodeIds)).toBeNull()
   expect(errors).toEqual([])
 
   await switchTo(page, 'classic')
@@ -666,7 +666,7 @@ test('the classic UI’s messages are what they were, in a browser that kept not
   const pressAway = () => page.evaluate((selector) => document.querySelectorAll<HTMLElement>(selector).forEach((toast) => toast.click()), `${POPUP}[data-sticky]:not([data-leaving])`)
   const asItWas = async (when: string): Promise<void> => {
     await inClassicUI(page)
-    for (const one of await held(page)) await page.evaluate((words) => window.__arch3d.useUI.getState().toasts.filter((toast: { message: string }) => toast.message === words).forEach((toast: { id: number }) => window.__arch3d.useUI.getState().dismissToast(toast.id)), one)
+    for (const one of await held(page)) await page.evaluate((words) => window.__app.useUI.getState().toasts.filter((toast: { message: string }) => toast.message === words).forEach((toast: { id: number }) => window.__app.useUI.getState().dismissToast(toast.id)), one)
     await expect(page.locator(`${POPUP}:not([data-leaving])`), when).toHaveCount(0)
     await say(page, `A message of the classic UI, ${when}.`)
     const message = popup(page, `A message of the classic UI, ${when}.`)
@@ -680,7 +680,7 @@ test('the classic UI’s messages are what they were, in a browser that kept not
     await page.keyboard.press('Escape')
     await pressAway()
     await expect(page.locator(`${POPUP}:not([data-leaving])`), when).toHaveCount(0)
-    await page.evaluate(() => window.__arch3d.runCommand('help.messages'))
+    await page.evaluate(() => window.__app.runCommand('help.messages'))
     await expect(page.locator(`${POPUP}[data-sticky]:not([data-leaving])`), when).toHaveCount(4)
     await pressAway()
     // Delete says nothing in the classic UI.
@@ -700,7 +700,7 @@ test('the classic UI’s messages are what they were, in a browser that kept not
         return `${String(part.className).split(' ')[0]} | ${part.innerText.trim()} | ${[at.x, at.y, at.width, at.height].map((n) => Math.round(n * 10) / 10).join(' ')}`
       }),
     )
-  await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
   await page.mouse.move(640, 300, { steps: 3 })
   await viewAtRest(page)
   const stood = await bar()
@@ -797,7 +797,7 @@ test('a saying is new, then quiet: while new it wears a plate, the raised ground
   expect(await ground()).toBe('rgba(0, 0, 0, 0)')
   await expect(page.locator(WORDS)).toHaveText(refusal)
   // Said again once the store has let go of it: a plate again.
-  await page.waitForFunction((words) => !(window.__arch3d.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), refusal, { timeout: 20_000 })
+  await page.waitForFunction((words) => !(window.__app.useUI.getState().toasts as Array<{ message: string }>).some((one) => one.message === words), refusal, { timeout: 20_000 })
   await say(page, refusal)
   await expect(page.locator(SAID)).toHaveAttribute('data-new', '')
   expect(await ground()).toBe(plate)
@@ -808,7 +808,7 @@ test('a saying is new, then quiet: while new it wears a plate, the raised ground
   expect(await ground()).not.toBe('rgba(0, 0, 0, 0)')
   // Two sayings in one turn: the second stands, and the first, which never stood in sight, is counted.
   await page.evaluate(() => {
-    const { toast } = window.__arch3d.useUI.getState()
+    const { toast } = window.__app.useUI.getState()
     toast('The first of two.')
     toast('The second of two.')
   })
@@ -869,7 +869,7 @@ test('an agent at work is said by a chip of the place line, whatever stands in f
   await page.keyboard.press('Alt+\\')
   await expect.poll(sideAway).toBe(!was)
   await expect(working.locator('.lean-chip__words')).toHaveText(AGENT_AT_WORK)
-  const stop = await page.evaluate(() => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'agent.stop')!.title)
+  const stop = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'agent.stop')!.title)
   await expect(working.locator('button')).toHaveText(stop)
   await press(page, working.locator('button'))
   await expect(working.locator('button')).toHaveText(STOPPING)
@@ -886,7 +886,7 @@ test('Basic, by Shift+0: the place line says what Basic is for and the drawing�
   const errors = await opened(page, LEAN)
   await page.mouse.move(640, 360)
   await page.keyboard.press('Shift+0')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'basic')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await viewAtRest(page)
   await expect(page.locator(`${PLACE} .lean-place__says`)).toHaveText(BASIC_SAYS)
   await expect(page.locator(`${PLACE} .lean-place__counts`)).toHaveText(`${await shapes(page)} shapes, ${await connectors(page)} connectors.`)
@@ -912,8 +912,8 @@ test('Basic, by Shift+0: the place line says what Basic is for and the drawing�
 test('the foot line, control by control: “Fit” says the zoom, keeps its box from a zoom of one figure to one of three, and fits; “3D” turns the view, stands lit in both themes, and turns it back; “Find” opens the list of commands, where Enter on a shape’s row and Enter again land the shape; the example by its link is “Changes will not be kept” in words and no control; after one arrow key on a shape the badge “Not kept: save to a file” stands in the foot line, no warning in the top line, and “Build” where it stood; a locked shape’s sentence names “Menu, Edit”; with shapes not shown the sentence is the keys alone; and no run’s place stands in it in Observe after Play', async ({ page }) => {
   test.slow()
   const errors = await opened(page, LEAN)
-  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.useUI.getState().zoomPercent as number)
-  const run = (command: string) => page.evaluate((id) => window.__arch3d.runCommand(id), command)
+  const zoom = (): Promise<number> => page.evaluate(() => window.__app.useUI.getState().zoomPercent as number)
+  const run = (command: string) => page.evaluate((id) => window.__app.runCommand(id), command)
   const park = () => page.mouse.move(640, 360, { steps: 3 })
 
   // "Fit": the zoom as the scene publishes it; the button is as wide at 100 per cent as at a zoom of one figure.
@@ -944,13 +944,13 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
   const atRest = await ground()
   await press(page, threeD)
   await expect(threeD).toHaveAttribute('aria-pressed', 'true')
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().viewMode)).toBe('3d')
+  expect(await page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('3d')
   await viewAtRest(page)
   await park()
   await expect.poll(ground, 'the ground of “3D” while it is lit').not.toBe(atRest)
   await press(page, threeD)
   await expect(threeD).toHaveAttribute('aria-pressed', 'false')
-  expect(await page.evaluate(() => window.__arch3d.useUI.getState().viewMode)).toBe('2d')
+  expect(await page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('2d')
   await viewAtRest(page)
 
   // Where the work is kept: in words while nothing would be lost; a red button that saves a file once it would. The drawing is an example opened by its link: the simple UI's own words.
@@ -979,12 +979,12 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
 
   // With shapes not shown a chip of the place line says so, and the foot's sentence is the keys alone.
   await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     useUI.getState().select({ nodeIds: Object.keys(useDoc.getState().doc.nodes).slice(0, 3), edgeIds: [] })
   })
   await page.keyboard.press('Alt+q')
   await expect(page.locator(chip('not-shown'))).toBeVisible()
-  await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
   await expect(page.locator(HINT)).toHaveText(/^Press Esc or \S+ to show everything\.$/)
   await press(page, page.locator(`${chip('not-shown')} button`, { hasText: SEE_ALL }))
   await expect(page.locator(chip('not-shown'))).toHaveCount(0)
@@ -994,7 +994,7 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
   await page.keyboard.press('p')
   await expect(page.locator(`${PLACE} [data-testid="run-chip-headline"]`)).toHaveText(/^Done in /, { timeout: 60_000 })
   await page.keyboard.press('Shift+4')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().factoryView === 'observe')
+  await page.waitForFunction(() => window.__app.useUI.getState().factoryView === 'observe')
   await viewAtRest(page)
   await expect(page.locator(`${FOOT} .chrome-status__playhead`)).toHaveCount(0)
   await switchTo(page, 'classic')
@@ -1004,7 +1004,7 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
   await switchTo(page, 'simple')
   await park()
   await page.keyboard.press('Shift+0')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().appMode === 'basic')
+  await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
   await pressShape(page, 'Review agent')
   await run('edit.lock')
   await expect(page.locator(HINT)).toContainText('Unlock it from Menu, Edit')
@@ -1024,12 +1024,12 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
 
 test('a zoom to 100 per cent asked while a fit still glides rests at 100 per cent, and “Fit” says so: the keys 1 and 0 one after the other, and the two commands in one turn of the page', async ({ page }) => {
   const errors = await opened(page, LEAN)
-  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const zoom = (): Promise<number> => page.evaluate(() => window.__app.bridge.camera.getZoomPercent() as number)
   const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
   /** The view at rest at a quarter of the zoom it has: a fit asked from there glides a long way. Resolves with that zoom. */
   const farOut = async (): Promise<number> => {
     await viewAtRest(page)
-    await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+    await page.evaluate(() => window.__app.bridge.camera.zoomBy(0.25, { animate: false }))
     await viewAtRest(page)
     return zoom()
   }
@@ -1054,8 +1054,8 @@ test('a zoom to 100 per cent asked while a fit still glides rests at 100 per cen
   // The two commands in one turn of the page, as a script runs them.
   await farOut()
   await page.evaluate(() => {
-    window.__arch3d.runCommand('view.fit')
-    window.__arch3d.runCommand('view.zoomReset')
+    window.__app.runCommand('view.fit')
+    window.__app.runCommand('view.zoomReset')
   })
   await viewAtRest(page)
   expect(await zoom()).toBeCloseTo(100, 6)
@@ -1077,10 +1077,10 @@ async function framesComeLate(page: Page): Promise<void> {
 
 test('in 3D “Fit” says the zoom that the view rests at where frames come late: the keys 0 and = from far out, every frame held for a tenth of a second', async ({ page }) => {
   const errors = await opened(page, 'sample=ai-software-factory&mode=3d&shell=lean')
-  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const zoom = (): Promise<number> => page.evaluate(() => window.__app.bridge.camera.getZoomPercent() as number)
   const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
-  expect(await page.evaluate(() => window.__arch3d.bridge.camera.getPose().projection)).toBe('perspective')
-  await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+  expect(await page.evaluate(() => window.__app.bridge.camera.getPose().projection)).toBe('perspective')
+  await page.evaluate(() => window.__app.bridge.camera.zoomBy(0.25, { animate: false }))
   await viewAtRest(page)
   await framesComeLate(page)
 
@@ -1098,10 +1098,10 @@ test('in 3D “Fit” says the zoom that the view rests at where frames come lat
 
 test('in 3D “Fit” says the zoom that the view rests at where a pan or an orbit takes over a zoom that still glides: the keys = and → from far out, then the commands in one turn of the page, every frame held for a tenth of a second', async ({ page }) => {
   const errors = await opened(page, 'sample=ai-software-factory&mode=3d&shell=lean')
-  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const zoom = (): Promise<number> => page.evaluate(() => window.__app.bridge.camera.getZoomPercent() as number)
   const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
-  expect(await page.evaluate(() => window.__arch3d.bridge.camera.getPose().projection)).toBe('perspective')
-  await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+  expect(await page.evaluate(() => window.__app.bridge.camera.getPose().projection)).toBe('perspective')
+  await page.evaluate(() => window.__app.bridge.camera.zoomBy(0.25, { animate: false }))
   await viewAtRest(page)
   await framesComeLate(page)
   await page.keyboard.press('0')
@@ -1117,14 +1117,14 @@ test('in 3D “Fit” says the zoom that the view rests at where a pan or an orb
 
   // The two commands in one turn of the page, as a script runs them: a pan, then an orbit.
   await page.evaluate(() => {
-    window.__arch3d.runCommand('view.zoomOut')
-    window.__arch3d.runCommand('view.pan.left')
+    window.__app.runCommand('view.zoomOut')
+    window.__app.runCommand('view.pan.left')
   })
   await viewAtRest(page)
   expect(await zoom()).toBeCloseTo(100, 6)
   await page.evaluate(() => {
-    window.__arch3d.runCommand('view.zoomIn')
-    window.__arch3d.runCommand('view.orbit.right')
+    window.__app.runCommand('view.zoomIn')
+    window.__app.runCommand('view.orbit.right')
   })
   await viewAtRest(page)
   expect(await zoom()).toBeCloseTo(125, 6)
@@ -1231,7 +1231,7 @@ test('the other parts of the foot give way before its sentence loses the half th
   await walk('Build calm')
   // A change of the example opened by its link puts the work at risk: the kept words are the red button's.
   await page.evaluate(() => {
-    const app = window.__arch3d
+    const app = window.__app
     app.useUI.getState().select({ nodeIds: Object.keys(app.useDoc.getState().doc.nodes).slice(0, 1), edgeIds: [] })
     app.runCommand('edit.duplicate')
     app.useUI.getState().select({ nodeIds: [], edgeIds: [] })
@@ -1397,7 +1397,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
       await toSize(width, text)
       await press(page, page.locator(SWITCH))
       await inClassicUI(page)
-      await page.evaluate(() => window.__arch3d.runCommand('view.shell.lean'))
+      await page.evaluate(() => window.__app.runCommand('view.shell.lean'))
       await inSimpleUI(page)
       await expect(page.locator(FOOT), `${state}, ${width} px at ${text} per cent`).toBeVisible()
     }
@@ -1414,7 +1414,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await walk('Build at rest')
   await pressShape(page, 'Review agent')
   await walk('a shape selected')
-  await page.evaluate(() => window.__arch3d.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
   await inTheMode(true)
   await walk('the distraction-free build, calm')
   await inTheMode(false)
@@ -1423,7 +1423,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await pressShape(page, 'Review agent')
   const longSaying = async (): Promise<void> => {
     await page.evaluate((words) => {
-      const app = window.__arch3d
+      const app = window.__app
       app.runCommand('edit.duplicate')
       app.useUI.getState().toast(words, 'success')
     }, LONG)
@@ -1442,7 +1442,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await page.keyboard.press('p')
   await expect(page.locator(`${PLACE} [data-testid="run-chip-headline"]`)).toHaveText(/^Done in /, { timeout: 60_000 })
   await page.keyboard.press('Shift+4')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().factoryView === 'observe')
+  await page.waitForFunction(() => window.__app.useUI.getState().factoryView === 'observe')
   await viewAtRest(page)
   await walk('Observe after Play')
 
@@ -1468,11 +1468,11 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await switchTo(page, 'simple')
   await expect(page.locator(chip('agent'))).toBeVisible()
   await page.keyboard.press('Shift+4')
-  await page.waitForFunction(() => window.__arch3d.useUI.getState().factoryView === 'observe')
+  await page.waitForFunction(() => window.__app.useUI.getState().factoryView === 'observe')
   await runIsReady(page)
   // The run of a page that came from Build is the scenario's one piece of work, which passes “CI pipeline”: a breakpoint there stops it.
   await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     const shape = (Object.values(useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((one) => one.label === 'CI pipeline')!
     useUI.getState().select({ nodeIds: [shape.id], edgeIds: [] })
   })
@@ -1481,7 +1481,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await expect(page.locator(chip('stop'))).toBeVisible({ timeout: 100_000 })
   await viewAtRest(page)
   await page.evaluate(() => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     useUI.getState().select({ nodeIds: Object.keys(useDoc.getState().doc.nodes).slice(0, 3), edgeIds: [] })
   })
   await page.keyboard.press('Alt+q')
@@ -1518,7 +1518,7 @@ test('the news before the sentence that never changes, at 1280 px at the usual t
   const sayingWhole = () => page.locator(WORDS).evaluate((words) => words.scrollWidth <= words.clientWidth + 1 && words.scrollHeight <= words.clientHeight + 1)
   const showOnly = async (): Promise<void> => {
     await page.evaluate(() => {
-      const { useDoc, useUI } = window.__arch3d
+      const { useDoc, useUI } = window.__app
       useUI.getState().select({ nodeIds: Object.keys(useDoc.getState().doc.nodes).slice(0, 3), edgeIds: [] })
     })
     await page.keyboard.press('Alt+q')
@@ -1656,7 +1656,7 @@ test('the census of controls holds (a guard): each place as it opens in the simp
     await viewAtRest(page)
     const controls = await controlsInSight(page)
     const free = await freeDrawing(page)
-    const zoom = await page.evaluate(() => window.__arch3d.useUI.getState().zoomPercent as number)
+    const zoom = await page.evaluate(() => window.__app.useUI.getState().zoomPercent as number)
     figures.push(`${name}: ${controls} controls, free ${free} per cent, zoom ${zoom}`)
     expect(controls, `${name}: controls in sight as it opens`).toBeLessThanOrEqual(most)
     expect((await box(page.locator(STAGE))).slice(2), `${name}: the stage’s width and height`).toEqual([1280, 544])

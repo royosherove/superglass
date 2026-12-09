@@ -62,13 +62,13 @@ async function boxAtRest(panel: Locator): Promise<number[]> {
 }
 /** Whether two boxes share a place of the window. */
 const meet = (a: number[], b: number[]): boolean => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-const titleOf = (page: Page, command: string): Promise<string> => page.evaluate((id) => (window.__arch3d.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, command)
+const titleOf = (page: Page, command: string): Promise<string> => page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, command)
 
 /** The page as it starts, once every view has said what it puts in its places and the view is at rest. */
 async function opened(page: Page, query: string): Promise<string[]> {
   const errors = await openApp(page, query)
   await page.waitForFunction(() => {
-    const ids = (window.__arch3d.allCommands() as Array<{ id: string }>).map((command) => command.id)
+    const ids = (window.__app.allCommands() as Array<{ id: string }>).map((command) => command.id)
     return ['build.', 'story.', 'simulate.', 'observe.', 'bottleneck.'].every((view) => ids.some((id) => id.startsWith(view)))
   })
   await viewAtRest(page)
@@ -271,7 +271,7 @@ test('AWS’s door opens on “Shape…”, by the list’s last name and by Opt
   await page.setViewportSize({ width: 1024, height: 640 })
   await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '130' })), TEXT_KEY)
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator(SHAPE_BUTTON)).toBeVisible()
   await viewAtRest(page)
@@ -343,7 +343,7 @@ test('“Classic bars here” in Build brings the rail back with its buttons bes
 
   // After a reload still.
   await page.reload()
-  await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await expect(page.locator(SHAPE_BUTTON)).toBeVisible()
   await expect(page.locator(RAIL)).toBeVisible()
   await viewAtRest(page)

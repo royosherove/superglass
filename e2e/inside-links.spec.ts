@@ -20,13 +20,13 @@ test.use({ viewport: { width: 1280, height: 720 } })
 
 /** The id of a shape of the open diagram, by the first line of its name. */
 const idOf = (page: Page, name: string): Promise<string> =>
-  page.evaluate((label) => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === label)!.id, name)
+  page.evaluate((label) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label.split('\n')[0] === label)!.id, name)
 
 /** Which diagram inside is open (null at the top one), and the names of the shapes that are selected. */
 const stands = (page: Page): Promise<{ open: string | null; selected: string[] }> =>
   page.evaluate(() => {
-    const { doc } = window.__arch3d.useDoc.getState()
-    return { open: doc.openDiagramId ?? null, selected: window.__arch3d.useUI.getState().selection.nodeIds.map((id: string) => doc.nodes[id]?.label.split('\n')[0] ?? id) }
+    const { doc } = window.__app.useDoc.getState()
+    return { open: doc.openDiagramId ?? null, selected: window.__app.useUI.getState().selection.nodeIds.map((id: string) => doc.nodes[id]?.label.split('\n')[0] ?? id) }
   })
 
 /**
@@ -35,7 +35,7 @@ const stands = (page: Page): Promise<{ open: string | null; selected: string[] }
  */
 const written = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const { doc, past } = window.__arch3d.useDoc.getState()
+    const { doc, past } = window.__app.useDoc.getState()
     interface Content {
       nodes: unknown
       edges: unknown
@@ -74,7 +74,7 @@ async function platesAtRest(page: Page): Promise<void> {
       new Promise<void>((resolve) => {
         const places = (): string => {
           const found: string[] = []
-          window.__arch3d.bridge.root!.scene.traverse((object: { name: string; visible: boolean; userData: { box?: unknown } }) => {
+          window.__app.bridge.root!.scene.traverse((object: { name: string; visible: boolean; userData: { box?: unknown } }) => {
             if (object.name.startsWith('inside-rim-plate:') && object.visible) found.push(`${object.name} ${JSON.stringify(object.userData.box)}`)
           })
           return found.join('|')
@@ -98,7 +98,7 @@ async function platesAtRest(page: Page): Promise<void> {
 async function plateOnPage(page: Page, words: string): Promise<PlateOnPage> {
   await platesAtRest(page)
   const box = await page.evaluate((said) => {
-    const { bridge } = window.__arch3d
+    const { bridge } = window.__app
     const rect = bridge.root!.gl.domElement.getBoundingClientRect()
     let found: { x: number; y: number; width: number; height: number } | null = null
     bridge.root!.scene.traverse((object: { name: string; visible: boolean; userData: { words?: string; box?: unknown } }) => {
@@ -152,11 +152,11 @@ async function walkTo(page: Page, list: Locator, name: string): Promise<void> {
 async function insideOf(page: Page, shape: string, mode: '2d' | '3d'): Promise<void> {
   expect(await openApp(page, `sample=ai-software-factory&mode=${mode}`)).toEqual([])
   const outside = await idOf(page, shape)
-  await page.evaluate((id) => window.__arch3d.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), outside)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), outside)
   await page.keyboard.press('ControlOrMeta+Enter')
-  await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+  await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
   await viewAtRest(page)
-  await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
   await viewAtRest(page)
 }
 
@@ -179,7 +179,7 @@ async function goesBackInsideTo(page: Page, name: string, diagram = 'g_inside_ci
 /** A shape of the open diagram is selected as a program selects it, by the first line of its name. */
 async function select(page: Page, name: string): Promise<void> {
   const id = await idOf(page, name)
-  await page.evaluate((nodeId) => window.__arch3d.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
+  await page.evaluate((nodeId) => window.__app.useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] }), id)
 }
 
 /** A connector that reaches a shape of an inside from outside, as a person meets it in that inside's opening 3D view. */
@@ -207,7 +207,7 @@ const FROM_FAILED_CI: Link = { inside: 'Coding agent', diagram: 'g_inside_agent'
 /** Where the camera stands and what it looks at, as numbers. */
 const poseOf = (page: Page): Promise<number[]> =>
   page.evaluate(() => {
-    const pose = window.__arch3d.bridge.camera!.getPose()
+    const pose = window.__app.bridge.camera!.getPose()
     return [...pose.position, ...pose.target, pose.zoom]
   })
 
@@ -255,7 +255,7 @@ test('the ring’s square of a plate keeps the list: its first row is “Go to�
 
 test('a drag of the name onto a shape still says where the connector goes in: one Undo step, and nobody leaves', async ({ page }) => {
   await insideCi(page)
-  const steps = () => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+  const steps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
   const before = await steps()
   const from = (await plateOnPage(page, 'from Source control')).words
   const to = await shapeOnPage(page, await idOf(page, 'Lint'))
@@ -265,7 +265,7 @@ test('a drag of the name onto a shape still says where the connector goes in: on
   await page.mouse.up()
   const said = () =>
     page.evaluate(() => {
-      const { doc } = window.__arch3d.useDoc.getState()
+      const { doc } = window.__app.useDoc.getState()
       const above = doc.trail![doc.trail!.length - 1]
       const into = (Object.values(above.edges) as Array<{ target: { nodeId: string; inside?: string } }>).find((edge) => edge.target.nodeId === above.viaNodeId)
       return doc.nodes[into?.target.inside ?? '']?.label ?? null
@@ -316,7 +316,7 @@ test('a selection nobody visited (Undo left it) is still where “Go back” ret
   const tests = await idOf(page, 'Unit tests')
   // An edit and its Undo, during which the shape is selected: a step of history is no visit.
   await page.evaluate((id) => {
-    const { useDoc, useUI } = window.__arch3d
+    const { useDoc, useUI } = window.__app
     useDoc.getState().updateNode(id, { label: 'Unit tests, renamed' })
     const stop = useDoc.subscribe(() => useUI.getState().select({ nodeIds: [id], edgeIds: [] }))
     useDoc.getState().undo()
@@ -331,7 +331,7 @@ test('a selection nobody visited (Undo left it) is still where “Go back” ret
 
 test('by keys: the command lists the shapes outside where there are several, Enter goes; with one shape of the inside selected and one way it goes at once', async ({ page }) => {
   await insideCi(page)
-  const title = await page.evaluate(() => window.__arch3d.allCommands().find((command: { id: string }) => command.id === 'diagram.goOutside')!.title as string)
+  const title = await page.evaluate(() => window.__app.allCommands().find((command: { id: string }) => command.id === 'diagram.goOutside')!.title as string)
   // The list of commands, the command by the words a person would type.
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('go outside')
@@ -345,7 +345,7 @@ test('by keys: the command lists the shapes outside where there are several, Ent
   await goesBackInsideTo(page, 'PR event')
 
   // Another row of the list, by the arrow keys.
-  await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
   await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type('go outside')
   await expect(page.getByRole('option', { name: title }).first()).toBeVisible()
@@ -357,7 +357,7 @@ test('by keys: the command lists the shapes outside where there are several, Ent
   await goesBackInsideTo(page, 'Failed build')
 
   // One shape selected that one way leads from: no list, the going.
-  await page.evaluate(() => window.__arch3d.runCommand('diagram.goOutside'))
+  await page.evaluate(() => window.__app.runCommand('diagram.goOutside'))
   await standsOutsideAt(page, 'Coding agent')
   await goesBackInsideTo(page, 'Failed build')
 })
@@ -387,7 +387,7 @@ for (const mode of ['2d', '3d'] as const) {
     await page.keyboard.press('Shift+ControlOrMeta+Enter')
     await standsOutsideAt(page, 'CI pipeline')
     await page.keyboard.press('ControlOrMeta+Enter')
-    await page.waitForFunction(() => !!window.__arch3d.useDoc.getState().doc.openDiagramId)
+    await page.waitForFunction(() => !!window.__app.useDoc.getState().doc.openDiagramId)
     await viewAtRest(page)
     const opened = await poseOf(page)
     for (const [index, value] of fitted.entries()) expect(opened[index], `the pose's number ${index}`).toBeCloseTo(value, 2)
@@ -396,7 +396,7 @@ for (const mode of ['2d', '3d'] as const) {
 
 test('through a lens, a view nobody moved: after “Go back” the zoom reads what it read, and the eye stands where it stood', async ({ page }) => {
   await insideCi(page, '3d')
-  const readOut = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera!.getZoomPercent())
+  const readOut = (): Promise<number> => page.evaluate(() => window.__app.bridge.camera!.getZoomPercent())
   const [fitted, read] = [await poseOf(page), await readOut()]
   await select(page, 'PR event')
   await viewAtRest(page)
@@ -415,7 +415,7 @@ test('the menu: View, Diagram inside has the row with its chord, and it goes; at
   await insideCi(page)
   await select(page, 'PR event')
   const command = await page.evaluate(() => {
-    const found = window.__arch3d.allCommands().find((one: { id: string }) => one.id === 'diagram.goOutside')!
+    const found = window.__app.allCommands().find((one: { id: string }) => one.id === 'diagram.goOutside')!
     return { title: found.title as string }
   })
   const row = page.getByRole('menuitem', { name: new RegExp(`^${command.title}`) })
@@ -458,7 +458,7 @@ test('in 3D, further off by four turns of the wheel: the words on a plate go a s
   await goesBackInsideTo(page, shape, diagram)
   const cursorAt = async (at: { x: number; y: number }): Promise<string> => {
     await page.mouse.move(at.x, at.y)
-    return page.evaluate(() => getComputedStyle(window.__arch3d.bridge.root!.gl.domElement).cursor)
+    return page.evaluate(() => getComputedStyle(window.__app.bridge.root!.gl.domElement).cursor)
   }
   const arrow = await liftArrowAtRest(page)
   const shaftOnWords = stretchIn(arrow.foot, arrow.neck, await wordsOnPage(page, words))
@@ -479,7 +479,7 @@ test('in 3D, further off by four turns of the wheel: the words on a plate go a s
   expect(free, 'no part of the lift arrow is free of the plate').not.toBeNull()
   const liftOf = async (): Promise<number> => {
     const id = await idOf(page, shape)
-    return page.evaluate((nodeId) => (window.__arch3d.useDoc.getState().doc.nodes[nodeId] as { lift: number }).lift, id)
+    return page.evaluate((nodeId) => (window.__app.useDoc.getState().doc.nodes[nodeId] as { lift: number }).lift, id)
   }
   const before = await liftOf()
   await page.mouse.move(free!.x, free!.y)
@@ -517,7 +517,7 @@ for (const { mode, width, height } of WINDOWS) {
       }
       await expect(page.getByTestId('selection-toolbar')).toHaveAttribute('data-placed', 'true')
       await viewAtRest(page)
-      const steps = (): Promise<number> => page.evaluate(() => window.__arch3d.useDoc.getState().past.length)
+      const steps = (): Promise<number> => page.evaluate(() => window.__app.useDoc.getState().past.length)
       const before = await steps()
       const plate = await plateOnPage(page, link)
       for (const at of [plate.words, plate.square]) expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe('CANVAS')
@@ -544,7 +544,7 @@ const underThePage = (page: Page, plate: { left: number; top: number; right: num
 async function platesOnPage(page: Page): Promise<Array<{ words: string; left: number; top: number; right: number; bottom: number }>> {
   await platesAtRest(page)
   return page.evaluate(() => {
-    const { bridge } = window.__arch3d
+    const { bridge } = window.__app
     const rect = bridge.root!.gl.domElement.getBoundingClientRect()
     const found: Array<{ words: string; left: number; top: number; right: number; bottom: number }> = []
     bridge.root!.scene.traverse((object: { name: string; visible: boolean; userData: { words?: string; box?: { x: number; y: number; width: number; height: number } } }) => {
@@ -652,7 +652,7 @@ test('in 3D, a low view (the right button pulled 70 px): no plate stands under t
   // Its first word, where the eye of the sheet "Checks" stood (31 to 51 px from the plate's left end).
   await pressAt(page, { x: link.left + 40, y: (link.top + link.bottom) / 2 })
   await standsOutsideAt(page, 'Source control')
-  expect(await page.evaluate(() => window.__arch3d.useDoc.getState().past.length)).toBe(0)
+  expect(await page.evaluate(() => window.__app.useDoc.getState().past.length)).toBe(0)
 })
 
 test('in 3D with the marker a person has, seven shapes of the inside selected in turn by a plain click: the bar over the selection lies on no link and not on the selection’s own pin', async ({ page }) => {
@@ -662,14 +662,14 @@ test('in 3D with the marker a person has, seven shapes of the inside selected in
   type Sides = { left: number; top: number; right: number; bottom: number }
   const meet = (a: Sides, b: Sides): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
   for (const name of ['PR event', 'Lint', 'Unit tests', 'Integration', 'Security scan', 'All green?', 'Failed build']) {
-    await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+    await page.evaluate(() => window.__app.useUI.getState().clearSelection())
     await viewAtRest(page)
     await pressAt(page, await shapeOnPage(page, await idOf(page, name)))
     await expect.poll(() => stands(page)).toEqual({ open: 'g_inside_ci', selected: [name] })
     await expect(page.getByTestId('selection-toolbar')).toHaveAttribute('data-placed', 'true')
     await viewAtRest(page)
     const { bar, pin } = await page.evaluate(() => {
-      const { bridge } = window.__arch3d
+      const { bridge } = window.__app
       const stage = bridge.root!.gl.domElement.getBoundingClientRect()
       const at = document.querySelector('[data-testid="selection-toolbar"]')!.getBoundingClientRect()
       const box = bridge.root!.scene.getObjectByName('here-marker')?.userData.box as { x: number; y: number; width: number; height: number } | undefined
@@ -691,7 +691,7 @@ const movesOfBarAndPin = (page: Page): Promise<{ bar: number; pin: number }> =>
       new Promise<{ bar: number; pin: number }>((resolve) => {
         const places = (): { bar: string; pin: string } => {
           const at = document.querySelector('[data-testid="selection-toolbar"]')!.getBoundingClientRect()
-          const box = window.__arch3d.bridge.root!.scene.getObjectByName('here-marker')?.userData.box as { x: number; y: number } | undefined
+          const box = window.__app.bridge.root!.scene.getObjectByName('here-marker')?.userData.box as { x: number; y: number } | undefined
           return { bar: `${at.left},${at.top}`, pin: box ? `${box.x},${box.y}` : 'none' }
         }
         const moves = { bar: 0, pin: 0 }
@@ -713,7 +713,7 @@ const movesOfBarAndPin = (page: Page): Promise<{ bar: number; pin: number }> =>
 /** The middle of a shape's top face on the page, as high as its layer stands: where a person presses the shape in 3D. */
 const topOnPage = (page: Page, id: string): Promise<{ x: number; y: number }> =>
   page.evaluate((nodeId) => {
-    const { useDoc, bridge } = window.__arch3d
+    const { useDoc, bridge } = window.__app
     const node = useDoc.getState().doc.nodes[nodeId] as { size: { height: number } }
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
@@ -736,7 +736,7 @@ async function barAtRestTakesBold(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(1000)
   expect(await movesOfBarAndPin(page), `the moves of the bar and of the pin of ${name}`).toEqual({ bar: 0, pin: 0 })
   const id = await idOf(page, name)
-  const asWritten = (): Promise<string> => page.evaluate((nodeId) => JSON.stringify(window.__arch3d.useDoc.getState().doc.nodes[nodeId]), id)
+  const asWritten = (): Promise<string> => page.evaluate((nodeId) => JSON.stringify(window.__app.useDoc.getState().doc.nodes[nodeId]), id)
   const before = await asWritten()
   const bold = (await page.getByTestId('selection-toolbar').locator('button[aria-label^="Bold"]').boundingBox())!
   await pressAt(page, { x: bold.x + bold.width / 2, y: bold.y + bold.height / 2 })
@@ -750,10 +750,10 @@ test('in 3D inside “Coding agent” with the marker a person has, each of its 
   test.setTimeout(300_000)
   await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await insideOf(page, 'Coding agent', '3d')
-  const names = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ label: string }>).map((node) => node.label.split('\n')[0]))
+  const names = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string }>).map((node) => node.label.split('\n')[0]))
   expect(names).toHaveLength(17)
   for (const name of names) {
-    await page.evaluate(() => window.__arch3d.useUI.getState().clearSelection())
+    await page.evaluate(() => window.__app.useUI.getState().clearSelection())
     await viewAtRest(page)
     await pressAt(page, await topOnPage(page, await idOf(page, name)))
     await expect.poll(async () => (await stands(page)).selected).toEqual([name])
@@ -779,7 +779,7 @@ test('in 3D inside “Coding agent” with the marker a person has, by these ste
 /** What a press where the pointer stands would take, as the stage's cursor says it. */
 const cursorOfStage = (page: Page): Promise<string> =>
   page.evaluate(() => {
-    const canvas = window.__arch3d.bridge.root!.gl.domElement
+    const canvas = window.__app.bridge.root!.gl.domElement
     return canvas.style.cursor || getComputedStyle(canvas).cursor
   })
 
@@ -831,7 +831,7 @@ test('in 3D, the view turned so that the head of the arrow that lifts “Trigger
   const faint = (): Promise<number> =>
     page.evaluate(() => {
       let parts = 0
-      window.__arch3d.bridge.root!.scene.traverse((object: { material?: { transparent?: boolean; opacity?: number } }) => {
+      window.__app.bridge.root!.scene.traverse((object: { material?: { transparent?: boolean; opacity?: number } }) => {
         if (object.material?.transparent && Math.abs((object.material.opacity ?? 1) - 0.3) < 1e-6) parts++
       })
       return parts
@@ -866,7 +866,7 @@ test('flat at 1280 x 720, with the marker a person has, the first going of a pag
     type Frame = { t: number; there: boolean; meets: boolean; outside: boolean; still: boolean }
     const kept = window as unknown as { __arrival?: Promise<Frame[]> }
     kept.__arrival = new Promise<Frame[]>((resolve) => {
-      const { useDoc, bridge } = window.__arch3d
+      const { useDoc, bridge } = window.__app
       const meets = (): boolean => {
         // The shape outside is of the drawing in hand only once one stands outside: until then nothing can meet it.
         const node = (Object.values(useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number; z: number }; size: { width: number; depth: number } }>).find((one) => one.label.split('\n')[0] === name)

@@ -19,14 +19,14 @@ function physicalKeys(chord) {
 /** The chords that work now for a command, as the page gives them: the first is the one the card prints. */
 export async function keysFor(page, command) {
   try {
-    return await page.evaluate((id) => window.__arch3d.tutorials.keysFor(id), command)
+    return await page.evaluate((id) => window.__app.tutorials.keysFor(id), command)
   } catch {
     return []
   }
 }
 
 /** A command's title, as the palette lists it. Null where the page has no such command. */
-export const titleOf = (page, command) => page.evaluate((id) => window.__arch3d.allCommands().find((one) => one.id === id)?.title ?? null, command)
+export const titleOf = (page, command) => page.evaluate((id) => window.__app.allCommands().find((one) => one.id === id)?.title ?? null, command)
 
 /*
  * A PACE, the optional last parameter of `pressCommand`, `byPalette` and `carryOut`: how fast a hand goes that is
@@ -52,7 +52,7 @@ export async function byPalette(page, command, pace = null) {
   const palette = await keysFor(page, COMMANDS.palette)
   if (title === null || palette.length === 0) return null
   await page.keyboard.press(physicalKeys(palette[0]))
-  if (!(await holds(page, () => window.__arch3d.useUI.getState().dialog === 'palette'))) return null
+  if (!(await holds(page, () => window.__app.useUI.getState().dialog === 'palette'))) return null
   if (pace) await rest(pace.opened)
   await page.keyboard.type(title, typing(title, pace))
   // The row for it is the one in hand, or the arrows find it: a list of its own, read from the page.
@@ -80,13 +80,13 @@ export async function carryOut(page, act, pace = null) {
   if ('select' in act) {
     const names = [act.select].flat().map((name) => String(name).trim().toLowerCase())
     const selectionIs = (wanted) => {
-      const { useUI, useDoc } = window.__arch3d
+      const { useUI, useDoc } = window.__app
       const nodes = useDoc.getState().doc.nodes
       const { nodeIds, edgeIds } = useUI.getState().selection
       const marked = nodeIds.map((id) => (nodes[id]?.label ?? '').trim().toLowerCase())
       return edgeIds.length === 0 && marked.length === wanted.length && wanted.every((name) => marked.includes(name))
     }
-    const shapes = await page.evaluate(() => Object.keys(window.__arch3d.useDoc.getState().doc.nodes).length)
+    const shapes = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
     // Each by the key the page gives for it now (with single-key shortcuts off: the palette's way).
     let presses = 0
     let how = null
@@ -233,11 +233,11 @@ export async function toCardButton(page, button) {
       // The key opened the list instead (no task was in hand): closed again by the same key.
       if (after.dialog === 'tutorials') {
         await page.keyboard.press(physicalKeys(key))
-        await holds(page, () => window.__arch3d.useUI.getState().dialog === null, null, 2000)
+        await holds(page, () => window.__app.useUI.getState().dialog === null, null, 2000)
       }
       if (!after.nameOpen) return { there: false, byKey, key, after }
       await page.keyboard.press('Escape')
-      await holds(page, () => window.__arch3d.useUI.getState().editing === null, null, 2000)
+      await holds(page, () => window.__app.useUI.getState().editing === null, null, 2000)
       await page.keyboard.press(physicalKeys(key))
       if (!(await holds(page, inCard, HOOKS.card, 1500))) return { there: false, byKey, key, after }
     }
@@ -263,7 +263,7 @@ export function sayWay(way) {
  * held back). Answers the page that opens, or why none did.
  */
 export async function throughTheList(context, page, id, door, meanwhile = null) {
-  if (!(await holds(page, () => window.__arch3d.useUI.getState().dialog === 'tutorials', null, LIMITS.small))) return { opened: null, why: `the list did not open from ${door}` }
+  if (!(await holds(page, () => window.__app.useUI.getState().dialog === 'tutorials', null, LIMITS.small))) return { opened: null, why: `the list did not open from ${door}` }
   // The rows come a moment after the dialog is in the store (the list is a part of the app that loads at its
   // first opening), and the keyboard with them: both are waited for before a row is counted or a key pressed.
   const rowsOf = (rows) => [...document.querySelectorAll(rows)].map((row) => row.getAttribute('data-tutorial'))

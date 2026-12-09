@@ -100,7 +100,7 @@ export const BOOT_TIMEOUT = bootAsked > 0 ? bootAsked : 120_000
 export async function waitForApp(page, { settle = 600 } = {}) {
   // The app is ready when its scene has mounted; the UI kit gallery (?kit=1) when its root element exists.
   await page.waitForFunction(
-    () => !!window.__arch3d?.bridge?.root || !!document.querySelector('[data-kit-gallery]'),
+    () => !!window.__app?.bridge?.root || !!document.querySelector('[data-kit-gallery]'),
     null,
     { timeout: BOOT_TIMEOUT },
   )
@@ -186,7 +186,7 @@ export async function withApp(fn, opts = {}) {
 /**
  * Registers a shape theme in the page from a folder of artwork files (<concept id>.svg), for trying artwork that
  * is not built in yet (one folder for each theme that is being tried). Returns how many files it
- * registered. Afterwards `window.__arch3d.useDoc.getState().setShapeTheme(id)` draws the diagram in it.
+ * registered. Afterwards `window.__app.useDoc.getState().setShapeTheme(id)` draws the diagram in it.
  *
  *   await registerThemeFromFolder(page, 'my-themes/pictograms', { id: 'pictograms', name: 'Pictograms' })
  */
@@ -197,7 +197,7 @@ export async function registerThemeFromFolder(page, folder, theme) {
     if (file.endsWith('.svg')) artworks[file.slice(0, -4)] = fs.readFileSync(path.join(dir, file), 'utf8')
   }
   await page.evaluate(
-    ([t, a]) => window.__arch3d.art.registerShapeTheme({ id: t.id, name: t.name ?? t.id, description: t.description ?? '' }, a),
+    ([t, a]) => window.__app.art.registerShapeTheme({ id: t.id, name: t.name ?? t.id, description: t.description ?? '' }, a),
     [theme, artworks],
   )
   return Object.keys(artworks).length
