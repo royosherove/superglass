@@ -6,7 +6,7 @@ import { openApp, shapeOnPage, toSettingsTab } from './helpers.ts'
  * The marker on what is selected (src/scene/hereMarker), with a real pointer and real keys: where it stands at
  * three zooms, flat and in 3D; that it stands AT ITS OWN SHAPE and the bar over a selection over it, clear of its
  * hop; that no readable name lies under the bar or under a marker that hides it; that
- * a breakpoint's mark, the marker and the bar stand clear of each other; that "Never" leaves the stage and the
+ * a breakpoint's mark, the marker and the bar stand clear of each other; that a marker switched off leaves the stage and the
  * bar as they were; and its part of Settings by keys alone. Places are read from the scene: the object
  * `here-marker` and what it leaves in `userData`, in pixels of the stage.
  */
@@ -127,21 +127,27 @@ const idsOf = (page: Page, labels: string[]): Promise<string[]> =>
     return asked.map((label) => nodes.find((node) => node.label === label)?.id ?? `no shape "${label}"`)
   }, labels)
 
-/** Opens Settings and walks by Tab to the first row of the marker's part, known by its name: whatever rows stand before it. */
-async function toShown(page: Page): Promise<void> {
-  await page.keyboard.press('Control+Comma')
-  await toSettingsTab(page, 'Look')
+/** The marker's part of Settings: its heading, which opens and closes its rows, and the switch beside it, which shows or hides the marker. */
+function markerPart(page: Page) {
   const part = page.locator('section[data-settings-part="marker"]')
-  await expect(part.locator('.settings__part-head')).toHaveText('Marker on what is selected')
-  const shown = part.getByRole('combobox', { name: /^Shown\b/ })
-  for (let tabs = 0; tabs < 40 && !(await shown.evaluate((row) => row === document.activeElement)); tabs++) await page.keyboard.press('Tab')
-  await expect(shown).toBeFocused()
+  return { heading: part.getByRole('button', { name: 'Marker on what is selected', exact: true }), shown: part.getByRole('switch', { name: 'Marker on what is selected: shown' }) }
 }
 
-/** Settings, by keys alone: Shown "Never", and the dialog closed. */
+/** Opens Settings and walks by Tab to the heading of the marker's part, known by its name: whatever rows stand before it. */
+async function toMarker(page: Page): Promise<void> {
+  await page.keyboard.press('Control+Comma')
+  await toSettingsTab(page, 'Look')
+  const { heading } = markerPart(page)
+  for (let tabs = 0; tabs < 40 && !(await heading.evaluate((row) => row === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(heading).toBeFocused()
+}
+
+/** Settings, by keys alone: the switch beside the heading takes the marker off, and the dialog closed. */
 async function keepNever(page: Page): Promise<void> {
-  await toShown(page)
-  for (const key of ['Enter', 'ArrowDown', 'Enter', 'Escape']) await page.keyboard.press(key)
+  await toMarker(page)
+  for (const key of ['Tab', 'Space']) await page.keyboard.press(key)
+  await expect(markerPart(page).shown).not.toBeChecked()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.k-dialog')).toHaveCount(0)
 }
 
@@ -260,7 +266,7 @@ async function barInEveryDrawing(page: Page): Promise<() => Promise<BarDrawn[]>>
     })
 }
 
-test('the bar over the selection stands over the marker, clear of its hop and of its own shadow\'s reach; it does not move while the marker hops, its buttons can be pressed, and with "Never" it stands nearer its shape', async ({ page }) => {
+test('the bar over the selection stands over the marker, clear of its hop and of its own shadow\'s reach; it does not move while the marker hops, its buttons can be pressed, and with the marker switched off it stands nearer its shape', async ({ page }) => {
   await asANewPersonGetsIt(page)
   await openApp(page, EXAMPLE)
   const drawings = await barInEveryDrawing(page)
@@ -338,7 +344,7 @@ for (const [view, query, label] of [['flat', EXAMPLE, 'Swarm'], ['in 3D', `${EXA
   })
 }
 
-test('with "Never" kept no marker is drawn and the bar stands as on main, 28 px over the shape, but for what keeps it off the other shapes’ pictures', async ({ page }) => {
+test('with the marker kept switched off no marker is drawn and the bar stands as on main, 28 px over the shape, but for what keeps it off the other shapes’ pictures', async ({ page }) => {
   const errors = await openApp(page, EXAMPLE)
   await clickShape(page)
   const { marker, bar, stage, zoom, depth } = await atRest(page)
@@ -353,7 +359,7 @@ test('with "Never" kept no marker is drawn and the bar stands as on main, 28 px 
   expect(errors).toEqual([])
 })
 
-test('Settings, by keys alone: "Never" turns the marker off, a large pink arrow that never pulses is drawn at once and kept after a reload, "Reset the marker" brings the amber drop back', async ({ page }) => {
+test('Settings, by keys alone: the switch beside the heading turns the marker off, a large pink arrow that never pulses is drawn at once and kept after a reload, "Reset the marker" brings the amber drop back', async ({ page }) => {
   await asANewPersonGetsIt(page)
   await openApp(page, EXAMPLE)
   const kept = () => page.evaluate((key) => window.localStorage.getItem(key), KEY)
@@ -362,8 +368,9 @@ test('Settings, by keys alone: "Never" turns the marker off, a large pink arrow 
   expect((await atRest(page)).marker).toBeNull()
   expect(JSON.parse((await kept()) ?? '{}')).toMatchObject({ shown: 'never' })
 
-  await toShown(page)
-  for (const key of ['Enter', 'ArrowUp', 'Enter', 'Tab', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Tab', 'Enter', 'ArrowRight', 'Enter']) await page.keyboard.press(key)
+  await toMarker(page)
+  // Enter on the heading opens the rows and the switch shows the marker again; then "Shape" to "Arrow" and "Colour" to pink.
+  for (const key of ['Enter', 'Tab', 'Space', 'Tab', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Tab', 'Enter', 'ArrowRight', 'Enter']) await page.keyboard.press(key)
   await expect.poll(async () => JSON.parse((await kept()) ?? '{}')).toMatchObject({ shown: 'always', shape: 'arrow', colour: '#cc79a7' })
   // The two rows behind "Colour": "Pulses" to "Never", "Size" to "Large".
   for (const key of ['Tab', 'Enter', 'ArrowDown', 'Enter', 'Tab', 'Enter', 'ArrowDown', 'Enter']) await page.keyboard.press(key)
@@ -377,10 +384,12 @@ test('Settings, by keys alone: "Never" turns the marker off, a large pink arrow 
   await page.waitForFunction(() => !!window.__app?.bridge?.root)
   expect(JSON.parse((await kept()) ?? '{}')).toMatchObject({ shape: 'arrow', colour: '#cc79a7', pulses: 'off', size: 'large' })
 
-  await toShown(page)
-  for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab']) await page.keyboard.press(key)
+  await toMarker(page)
+  // Enter opens the rows; the reset is the sixth stop behind the heading: the switch, the four rows, then the reset.
+  for (const key of ['Enter', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab']) await page.keyboard.press(key)
   await expect(page.getByRole('button', { name: 'Reset the marker' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect.poll(kept).toBeNull()
-  await expect(page.locator('section[data-settings-part="marker"] .k-select__value')).toHaveText(['Whenever something is selected', 'Drop', 'When it arrives', 'Medium'])
+  await expect(markerPart(page).shown).toBeChecked()
+  await expect(page.locator('section[data-settings-part="marker"] .k-select__value')).toHaveText(['Drop', 'When it arrives', 'Medium'])
 })

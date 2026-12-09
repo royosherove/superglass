@@ -9,38 +9,62 @@ import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { chooseMarker, markerInUse, resetMarker } from './markerChoices'
+import { MARKER_PART } from './MarkerPart'
+import { openSettingsAt } from './openAt'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { RESET } from './words'
 
 /**
- * The part "Marker on what is selected" as Settings draws it: where it stands, its five rows in plain words,
- * that a choice holds at once and is kept, that "Never" greys the rows under it, and its own reset.
+ * The part "Marker on what is selected" as Settings draws it: one line as the dialog opens, its heading the
+ * button that opens its rows and beside it the switch that shows or hides the marker; behind the line its four
+ * rows in plain words, a choice that holds at once and is kept, the line that ends the rows, and the reset.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const KEY = 'superglass.marker'
 let page: { host: HTMLDivElement; root: Root }
+let browser: ReturnType<typeof memoryStorage>
 
 const part = () => document.querySelector<HTMLElement>(`section[aria-label="${MARKER_TITLE}"]`)!
+/** The heading's line: the button that opens and closes the part's rows. */
+const line = () => part().querySelector<HTMLButtonElement>('.settings__part-head button')!
+const rows = () => document.getElementById(line().getAttribute('aria-controls')!)!
+/** The switch beside the heading: whether the marker shows. */
+const shown = () => part().querySelector<HTMLInputElement>('[role="switch"]')!
 const rowNames = () => [...part().querySelectorAll('.settings__flag-row .k-field__label')].map((label) => label.textContent)
 const selects = () => [...part().querySelectorAll<HTMLButtonElement>('.k-select')]
 const chosen = () => selects().map((select) => select.querySelector('.k-select__value')?.textContent)
 const colour = () => part().querySelector<HTMLButtonElement>('.k-colorfield')!
+const hints = () => [...part().querySelectorAll('.k-field__hint')].map((hint) => hint.textContent)
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent === name)!
 const press = (el: HTMLElement): void => act(() => el.click())
 const offered = () => [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')]
 const kept = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown
 
-/** Picks a choice of a row that is a list: 0 is "Shown", 1 is "Shape", 2 is "Pulses", 3 is "Size". */
+/** Opens the part's rows where they are closed, as a person does before a row can be pressed. */
+function open(): void {
+  if (rows().hidden) press(line())
+}
+
+/** Picks a choice of a row that is a list: 0 is "Shape", 1 is "Pulses", 2 is "Size". */
 function pick(row: number, name: string): void {
+  open()
   press(selects()[row])
   press(offered().find((one) => one.textContent === name)!)
 }
 
+function key(name: string, on: HTMLElement): void {
+  act(() => {
+    on.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+    on.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true }))
+  })
+}
+
 beforeEach(() => {
-  vi.stubGlobal('localStorage', memoryStorage())
+  browser = memoryStorage()
+  vi.stubGlobal('localStorage', browser)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   // The page this test runs in has no 2D canvas for the pictures of the other parts.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -56,23 +80,51 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  takeOutOfPage(page)
+  // Closed while it is still in the page: the dialog then forgets the part it was asked to open at.
   act(() => useUI.getState().openDialog(null))
+  takeOutOfPage(page)
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 describe('the part "Marker on what is selected" of Settings', () => {
-  it('stands second, after the mouse\'s part, under its heading, and says what the marker is and where it never shows', () => {
+  it('stands second, after the mouse\'s part, and is one line as Settings opens: its heading is a button that says its rows are closed, the switch stands beside it, and the rows are in the page, hidden', () => {
     expect(SETTINGS_PARTS.map((one) => one.title).indexOf(MARKER_TITLE)).toBe(1)
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Marker on what is selected')
-    expect(part().querySelector('.settings__flag-whose')?.textContent).toBe(MARKER_WHOSE)
-    expect(MARKER_WHOSE).toMatch(/ It is in no picture, film or file of a drawing\.$/)
+    expect([line().type, line().getAttribute('aria-expanded')]).toEqual(['button', 'false'])
+    expect(part().querySelector('.settings__part-line')?.contains(shown())).toBe(true)
+    expect([rows().hidden, rows().contains(selects()[0]), rows().contains(colour()), rows().contains(button(RESET_MARKER)), rows().contains(shown())]).toEqual([true, true, true, true, false])
   })
 
-  it('has five rows, "Shown" first, and opens on a medium drop in the colour of the selection that shows whenever something is selected and pulses when it arrives', () => {
-    expect(rowNames()).toEqual(['Shown', 'Shape', 'Colour', 'Pulses', 'Size'])
-    expect(chosen()).toEqual(['Whenever something is selected', 'Drop', 'When it arrives', 'Medium'])
+  it('a press on the heading’s line opens its rows, and a second press closes them', () => {
+    press(line())
+    expect([line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['true', false])
+    press(line())
+    expect([line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['false', true])
+  })
+
+  it('opened at the part, Settings shows "Look" with the rows open and the keyboard on the heading’s line', () => {
+    act(() => useUI.getState().openDialog(null))
+    act(() => openSettingsAt(MARKER_PART.id))
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Look')
+    expect([line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['true', false])
+    expect(document.activeElement).toBe(line())
+  })
+
+  it('the switch is named "Marker on what is selected: shown" and keeps "never" or "always" under the marker’s own key and nothing else; a press and Enter turn it, and neither opens the rows', () => {
+    expect([shown().getAttribute('aria-label'), shown().checked]).toEqual(['Marker on what is selected: shown', true])
+    press(shown())
+    expect([shown().checked, markerInUse().shown]).toEqual([false, 'never'])
+    expect([...browser.items]).toEqual([[KEY, JSON.stringify({ ...DEFAULT_MARKER, shown: 'never' })]])
+    key('Enter', shown())
+    expect([shown().checked, markerInUse().shown]).toEqual([true, 'always'])
+    expect([...browser.items]).toEqual([])
+    expect([line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['false', true])
+  })
+
+  it('has four rows behind its heading, and opens on a medium drop in the colour of the selection that is shown and pulses when it arrives', () => {
+    expect(rowNames()).toEqual(['Shape', 'Colour', 'Pulses', 'Size'])
+    expect([shown().checked, ...chosen()]).toEqual([true, 'Drop', 'When it arrives', 'Medium'])
     expect(colour().getAttribute('aria-label')).toBe('Colour: Auto')
     expect(colour().querySelector('.k-colorfield__text')?.textContent).toBe('Auto')
   })
@@ -81,25 +133,20 @@ describe('the part "Marker on what is selected" of Settings', () => {
     expect(part().querySelectorAll('.settings__row')).toHaveLength(0)
   })
 
-  it('offers "Whenever something is selected" and "Never" under "Shown"', () => {
-    press(selects()[0])
-    expect(offered().map((one) => one.textContent)).toEqual(['Whenever something is selected', 'Never'])
-  })
-
-  it('turns the marker off with "Never", at once and kept: the rows under it are greyed and keep their values', () => {
-    pick(1, 'Arrow')
-    pick(0, 'Never')
+  it('turns the marker off by the switch, at once and kept: the rows behind the heading are greyed and keep their values', () => {
+    pick(0, 'Arrow')
+    press(shown())
     expect(markerInUse().shown).toBe('never')
     expect(kept()).toEqual({ ...DEFAULT_MARKER, shown: 'never', shape: 'arrow' })
-    expect(selects().map((list) => list.disabled)).toEqual([false, true, true, true])
-    expect(colour().disabled).toBe(true)
-    expect(chosen()).toEqual(['Never', 'Arrow', 'When it arrives', 'Medium'])
-    pick(0, 'Whenever something is selected')
-    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([false, false, false, false, false])
+    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([true, true, true, true])
+    expect(chosen()).toEqual(['Arrow', 'When it arrives', 'Medium'])
+    press(shown())
+    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([false, false, false, false])
   })
 
   it('offers a drop, a pin and an arrow under "Shape", each with its picture, and no "None"', () => {
-    press(selects()[1])
+    open()
+    press(selects()[0])
     expect(offered().map((one) => one.textContent)).toEqual(['Drop', 'Pin', 'Arrow'])
     for (const one of offered()) expect(one.querySelector('svg.settings__marker path')).not.toBeNull()
     const drawn = offered().map((one) => one.querySelector('svg.settings__marker')?.innerHTML)
@@ -107,14 +154,16 @@ describe('the part "Marker on what is selected" of Settings', () => {
   })
 
   it('holds a picked shape at once and keeps it', () => {
-    pick(1, 'Pin')
+    pick(0, 'Pin')
     expect(markerInUse().shape).toBe('pin')
     expect(kept()).toEqual({ ...DEFAULT_MARKER, shape: 'pin' })
-    expect(chosen()[1]).toBe('Pin')
+    expect(chosen()[0]).toBe('Pin')
   })
 
-  it('offers "Auto" and the four ready colours under "Colour", and says what Auto is and that every marker has two rims', () => {
-    expect([...part().querySelectorAll('.k-field__hint')].map((hint) => hint.textContent)).toEqual([COLOUR_SAYS])
+  it('offers "Auto" and the four ready colours under "Colour", and says in one sentence what Auto is', () => {
+    expect(hints()).toEqual([COLOUR_SAYS])
+    expect(COLOUR_SAYS).toBe('Auto is the colour of the selection.')
+    open()
     press(colour())
     const palette = document.querySelector('.k-colorpop__palette')!
     expect(palette.querySelector('.k-colorpop__auto > span:last-child')?.textContent).toBe('Auto')
@@ -122,6 +171,7 @@ describe('the part "Marker on what is selected" of Settings', () => {
   })
 
   it('holds a picked colour at once and keeps it', () => {
+    open()
     press(colour())
     press(document.querySelector<HTMLElement>('.k-colorpop__grid [role="radio"][aria-label="Pink"]')!)
     expect(markerInUse().colour).toBe('#cc79a7')
@@ -129,29 +179,39 @@ describe('the part "Marker on what is selected" of Settings', () => {
   })
 
   it('offers "When it arrives" and "Never" under "Pulses", and holds a pick at once and keeps it', () => {
-    press(selects()[2])
+    open()
+    press(selects()[1])
     expect(offered().map((one) => one.textContent)).toEqual(['When it arrives', 'Never'])
     press(offered()[1])
     expect(markerInUse().pulses).toBe('off')
     expect(kept()).toEqual({ ...DEFAULT_MARKER, pulses: 'off' })
-    expect(chosen()[2]).toBe('Never')
+    expect(chosen()[1]).toBe('Never')
   })
 
   it('says under "Pulses" that the marker stands still, only where the system asks for less motion', () => {
-    const hints = () => [...part().querySelectorAll('.k-field__hint')].map((hint) => hint.textContent)
     expect(hints()).not.toContain(STANDS_STILL)
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
     act(() => chooseMarker('shape', 'pin'))
     expect(hints()).toEqual([COLOUR_SAYS, STANDS_STILL])
+    expect(STANDS_STILL).toBe('Your system asks for less motion, so the marker stands still.')
   })
 
   it('offers "Small", "Medium" and "Large" under "Size", and holds a pick at once and keeps it', () => {
-    press(selects()[3])
+    open()
+    press(selects()[2])
     expect(offered().map((one) => one.textContent)).toEqual(['Small', 'Medium', 'Large'])
     press(offered()[2])
     expect(markerInUse().size).toBe('large')
     expect(kept()).toEqual({ ...DEFAULT_MARKER, size: 'large' })
-    expect(chosen()[3]).toBe('Large')
+    expect(chosen()[2]).toBe('Large')
+  })
+
+  it('ends its rows with one line: where the marker never shows at the left, the part’s reset at the right; no sentence stands over the rows', () => {
+    const end = rows().lastElementChild!
+    expect([...end.children].map((one) => `${one.tagName}: ${one.textContent}`)).toEqual([`P: ${MARKER_WHOSE}`, `BUTTON: ${RESET_MARKER}`])
+    expect(MARKER_WHOSE).toBe('Never in a picture, film or file of a drawing.')
+    expect(rows().firstElementChild?.matches('.settings__flag-rows')).toBe(true)
+    expect(part().querySelectorAll('.settings__flag-whose')).toHaveLength(1)
   })
 
   it('greys "Reset the marker" while every choice is its default, and the button keeps the keyboard', () => {
@@ -163,16 +223,18 @@ describe('the part "Marker on what is selected" of Settings', () => {
 
   it('brings the marker\'s defaults back with "Reset the marker", keeps nothing of it, and leaves a changed mouse gesture changed', () => {
     act(() => {
+      chooseMarker('shown', 'never')
       chooseMarker('shape', 'arrow')
       chooseMarker('colour', '#cc79a7')
       chooseMarker('pulses', 'off')
       chooseMarker('size', 'large')
       chooseGesture('pan', 'modDrag')
     })
+    open()
     press(button(RESET_MARKER))
     expect(markerInUse()).toEqual(DEFAULT_MARKER)
     expect(localStorage.getItem(KEY)).toBeNull()
-    expect(chosen()).toEqual(['Whenever something is selected', 'Drop', 'When it arrives', 'Medium'])
+    expect([shown().checked, ...chosen()]).toEqual([true, 'Drop', 'When it arrives', 'Medium'])
     expect(gesturesInUse().pan).toBe('modDrag')
   })
 

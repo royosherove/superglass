@@ -1,21 +1,28 @@
-import { areDefaults, PULSES, SHAPES, SHOWN, SIZES } from '../../hereMarker/choice'
+import { areDefaults, PULSES, SHAPES, SIZES } from '../../hereMarker/choice'
 import { colourOn, READY_COLOURS } from '../../hereMarker/colours'
-import { COLOUR_ROW, COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, PULSES_NAMES, PULSES_ROW, RESET_MARKER, SHAPE_NAMES, SHAPE_ROW, SHOWN_NAMES, SHOWN_ROW, SIZE_NAMES, SIZE_ROW, STANDS_STILL } from '../../hereMarker/words'
+import { COLOUR_ROW, COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, PULSES_NAMES, PULSES_ROW, RESET_MARKER, SHAPE_NAMES, SHAPE_ROW, SIZE_NAMES, SIZE_ROW, STANDS_STILL } from '../../hereMarker/words'
 import { useDoc } from '../../store/docStore'
 import { Button, ColorField, Field, Select } from '../kit'
 import { useLessMotionAsked } from './lessMotion'
 import { chooseMarker, markerInUse, onMarkerChange, resetMarker, useMarker } from './markerChoices'
 import { MarkerPicture } from './MarkerPicture'
 import type { SettingsPart } from './part'
+import { ShownSwitch } from './ShownSwitch'
 
 /** How high the picture of a form is drawn in the list of "Shape". */
 const IN_A_LIST = 28
 
+/** What stands beside the part's heading: the switch that shows or hides the marker, turned without opening the part's rows. */
+function MarkerShown() {
+  const { shown } = useMarker()
+  return <ShownSwitch of={MARKER_TITLE} shown={shown} onChange={(now) => chooseMarker('shown', now)} />
+}
+
 /**
- * The part "Marker on what is selected" of Settings (how the marker looks is a person's own to choose):
- * whether the marker shows, its form, its colour, when it pulses and how large it is. A choice holds at once.
- * "Shown" stands first and is the one way to turn the marker off: with "Never" the rows under it are greyed and
- * keep their values. Under the rows the part's own reset, greyed while every choice is its default.
+ * The rows of the part "Marker on what is selected" of Settings, behind its heading (how the marker looks is a
+ * person's own to choose): its form, its colour, when it pulses and how large it is. A choice holds at once.
+ * While the marker is not shown the rows are greyed and keep their values. The last line says where the marker
+ * never shows, and ends in the part's own reset, greyed while every choice is its default.
  */
 export function MarkerPart() {
   const marker = useMarker()
@@ -25,11 +32,7 @@ export function MarkerPart() {
   const off = marker.shown === 'never'
   return (
     <>
-      <p className="settings__flag-whose">{MARKER_WHOSE}</p>
-      <div className="settings__flag-rows">
-        <Field label={SHOWN_ROW} className="settings__flag-row">
-          <Select value={marker.shown} options={SHOWN.map((shown) => ({ value: shown, label: SHOWN_NAMES[shown] }))} onChange={(shown) => chooseMarker('shown', shown)} />
-        </Field>
+      <div className="settings__flag-rows settings__marker-rows">
         <Field label={SHAPE_ROW} className="settings__flag-row">
           <Select
             value={marker.shape}
@@ -57,18 +60,23 @@ export function MarkerPart() {
           <Select value={marker.size} disabled={off} options={SIZES.map((size) => ({ value: size, label: SIZE_NAMES[size] }))} onChange={(size) => chooseMarker('size', size)} />
         </Field>
       </div>
-      {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}
-      <Button size="sm" className="settings__flag-reset" aria-disabled={atDefaults || undefined} onClick={() => !atDefaults && resetMarker()}>
-        {RESET_MARKER}
-      </Button>
+      <div className="settings__part-end">
+        <p className="settings__flag-whose">{MARKER_WHOSE}</p>
+        {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}
+        <Button size="sm" aria-disabled={atDefaults || undefined} onClick={() => !atDefaults && resetMarker()}>
+          {RESET_MARKER}
+        </Button>
+      </div>
     </>
   )
 }
 
-/** The part's row of the list of Settings' parts (./parts.ts). */
+/** The part's row of the list of Settings' parts (./parts.ts): one line as Settings opens, the switch beside its heading and its rows behind it. */
 export const MARKER_PART: SettingsPart = {
   id: 'marker',
   title: MARKER_TITLE,
+  Beside: MarkerShown,
+  folds: true,
   Body: MarkerPart,
   atDefaults: () => areDefaults(markerInUse()),
   reset: resetMarker,

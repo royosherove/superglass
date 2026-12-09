@@ -74,7 +74,7 @@ describe('the dialog', () => {
 
   it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it or that its rows stand behind it: the four sizes stand on the line of "Interface text size"; the heading of "Zone walls" is the button that opens its rows, closed, with the switch on its line', () => {
     const headOf = (id: string) => document.querySelector(`[data-settings-part="${id}"]`)!.firstElementChild!
-    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Zone walls', 'Start and end flags', 'Interface text size'])
+    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Marker on what is selected', 'Zone walls', 'Start and end flags', 'Interface text size'])
     for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside && !part.folds)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
     const line = headOf('textSize')
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent, line.querySelectorAll('[role="radio"]').length]).toEqual(['settings__part-line', 'H3', 'Interface text size', 4])

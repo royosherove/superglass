@@ -221,6 +221,11 @@
   grid-column: 1;
 }
 
+/* The marker's rows have no picture beside them: one column, so that they end where the switch over them and the reset under them end. */
+.settings__marker-rows {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* The picture of a marker's form in the list of "Shape" keeps the size it is drawn at: the kit's icon is 16 px, too small for a room to tell a drop from a pin. */
 .k-icon:has(> .settings__marker) {
   width: auto;
