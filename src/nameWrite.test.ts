@@ -1017,6 +1017,24 @@ describe('the command that changes the name, on a made tree that spells the home
     expect(trackedFiles(folder)).toEqual(Object.keys({ ...renamed, ...KEEP_THEIR_NAMES }).sort())
   })
 
+  it('changes no byte of a person’s own drawing under diagrams/ and counts no place in it, whatever its text spells; the same text in a file outside that folder is failed by the guard and turned', () => {
+    // A link to a drawing of the earlier ending, and the name inside a longer word: no shape that the guard knows.
+    const drawing = `{ "nodes": [{ "label": "${NAME.display}s", "file": "billing${FORMS_BEFORE.drawing.written}" }] }\n`
+    const own = `diagrams/checkout${FORMS_BEFORE.drawing.written}`
+    const folder = planted({ ...spelledBefore(), [own]: drawing })
+    const { writes, said, stopped } = changeIn(folder, {})
+    expect({ written: [...writes.keys()].sort(), said, stopped }).toEqual({ written: HOME_FILES, said: [techSaid(3), ...closingSaidOfOneName('there is none')], stopped: false })
+    expect(readFileSync(join(folder, own), 'utf8')).toBe(drawing)
+    // The same text beside it, outside the folder: the command stops for the name, and with `though` it turns the ending and says that the guard fails.
+    const outside = planted({ ...spelledBefore(), [own]: drawing, 'docs/checkout.json': drawing })
+    expect(changeIn(outside, {})).toMatchObject({ stopped: true, said: [expect.stringMatching(/^This change would leave 1 place of the name /), `  docs/checkout.json:1  ${SHAPELESS}`, `Nothing is written. Go ${THOUGH_SAID}`] })
+    const though = changeIn(outside, { though: true })
+    expect([...though.writes.keys()].sort()).toEqual(['docs/checkout.json', ...HOME_FILES])
+    expect(though.guardFails).toBe(true)
+    expect(readFileSync(join(outside, 'docs/checkout.json'), 'utf8')).toBe(drawing.replace(FORMS_BEFORE.drawing.written, FORMS_TODAY.drawing.written))
+    expect(readFileSync(join(outside, own), 'utf8')).toBe(drawing)
+  })
+
   it('reads the technical words of the tree that it is given, not of this checkout', () => {
     // The tree declares this checkout's two words the other way round: what this checkout writes is an earlier spelling there.
     const other = withTechnicalWords(DECLARATION, { word: WORD_BEFORE, earlier: [TECH_WORDS.word], notYet: [] })

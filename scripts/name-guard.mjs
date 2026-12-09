@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Holds the product's name to its one declaration, src/name.mjs. `node scripts/name-guard.mjs` reads every text
-// file that git tracks, but those that are not published (a film, a font and a picture are no text: it
-// does not read them), and names each place where the name and the command stand, in any capitals: by the kind
-// of place (the declaration, code that runs, a copy, the allowed list) and by its shape (the name in a sentence,
-// the command in a line to type, a heading's anchor, a spelling that outlives a change of the name). It fails
+// file that git tracks, but those that are not published and a person's own diagrams under `diagrams/` (a film,
+// a font and a picture are no text: it does not read them), and names each place where the name and the command
+// stand, in any capitals: by the kind of place (the declaration, code that runs, a copy, the allowed list) and
+// by its shape (the name in a sentence, the command in a line to type, a heading's anchor, a spelling that
+// outlives a change of the name). It fails
 //   - where a place has no shape and no row of the allowed list;
 //   - where running code types the name or the command: no list allows such a place; where the small word
 //     stands by itself, in running code, in a comment of it, in a page or in a file that is neither, in a place
@@ -65,8 +66,11 @@ export const KEPT_WORD = 'arch3d'
 /** The names that the guard holds where none is given: today's first, then each earlier one, by its words alone: an earlier name is held as it was written. */
 const DECLARED = [NAME, ...EARLIER]
 
-/** The folder in which a person keeps their own diagrams in a checkout: git may track it, and its files keep the names that they have. */
+/** The folder in which a person keeps their own diagrams in a checkout: git may track it, and its files keep the names and the text that they have. */
 const OWN_DIAGRAMS = 'diagrams/'
+
+/** Whether the guard and the command that changes the name leave a file unread, its name and its text: one that is not published, and a person's own diagram. */
+export const isNotRead = (path) => isNotPublished(path) || path.startsWith(OWN_DIAGRAMS)
 
 const inPattern = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 
@@ -963,12 +967,12 @@ function lineOfNul(folder, path) {
 
 /**
  * Reads every tracked text file of a checkout (this one, where no folder is named) but those that are not
- * published, and names every place of the name in them. `unread` are the files of running code that the reader
- * of comments could not read to their end, each with the line where it lost its place; `notText` the files with
- * a source's ending that are there and are no text, each with the line of its first NUL; `halves` where running
- * code puts the name together from two halves, `lists` the checkout's list of bare words, and `links` what the
- * pages' links to headings find. A folder that is no git checkout is not walked. `tech` are the technical words
- * that the places are held to (the declaration's, where none are given).
+ * published and a person's own diagrams, and names every place of the name in them. `unread` are the files of
+ * running code that the reader of comments could not read to their end, each with the line where it lost its
+ * place; `notText` the files with a source's ending that are there and are no text, each with the line of its
+ * first NUL; `halves` where running code puts the name together from two halves, `lists` the checkout's list of
+ * bare words, and `links` what the pages' links to headings find. A folder that is no git checkout is not
+ * walked. `tech` are the technical words that the places are held to (the declaration's, where none are given).
  */
 export function walkNames(folder = ROOT, tech = TECH) {
   const tracked = trackedFiles(folder)
@@ -978,7 +982,7 @@ export function walkNames(folder = ROOT, tech = TECH) {
   const walked = { tracked, notPublished: tracked.filter(isNotPublished), read: [], bytes: 0, places: [], unread: [], notText: [], halves: [], lists, links: { sum: 0, broken: [] } }
   const pages = new Map()
   for (const path of tracked) {
-    const bytes = isNotPublished(path) ? null : textBytes(folder, path)
+    const bytes = isNotRead(path) ? null : textBytes(folder, path)
     if (!bytes) {
       const line = SOURCE.test(path) ? lineOfNul(folder, path) : undefined
       if (line !== undefined) walked.notText.push({ path, line })
@@ -1027,7 +1031,7 @@ const A_FILES_NAME = 'the name of a file'
 /** The files among these paths whose own names spell a form that follows the technical word with an earlier word, each with the form of its first such place and those places. A file that is not published and a person's own diagram are not read. */
 export function namesLeft(paths, names = DECLARED, tech = TECH) {
   return paths.flatMap((path) => {
-    if (isNotPublished(path) || path.startsWith(OWN_DIAGRAMS)) return []
+    if (isNotRead(path)) return []
     const places = placesOf(A_FILES_NAME, path, [], new Map(), names, tech).filter(spellingTurns)
     return places.length === 0 ? [] : [{ path, form: places[0].form, places }]
   })

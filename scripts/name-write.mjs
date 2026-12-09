@@ -14,7 +14,7 @@
 // own words, the page's handle for a script) it turns in the copies as it turns the name: an earlier word
 // becomes today's. A spelling that does not follow that word yet (the health's name, a header, a mark in a
 // page or in a file) it leaves and counts. It never turns a row of the guard's allowed list, code that runs,
-// a link, a file that has a second name, or a file that is not published.
+// a link, a file that has a second name, a file that is not published, or a person's own diagram (`diagrams/`).
 // A new name may be its own command, letter for letter. Its letters then tell no place of the name from one of
 // the command, so the command reads its own result as the guard will read it, and lays a row of the list of bare
 // words wherever the shape of a place that it turned would say otherwise than the place is; before it writes it
@@ -63,8 +63,8 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, writeFileSyn
 import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { nameForms } from '../src/name.mjs'
-import { anchorsOf, asDeclared, BARE_WORDS, besideTheDeclaration, besideWord, BETWEEN_WORDS, commandWords, DECLARATION, handTurns, isOneWord, KEPT_WORD, linksOf, listsOf, nameFailures, namesLeft, pageOfLink, placesOf, RULED_EITHER, RULED_THE_COMMAND, RULED_THE_NAME, spellingTurns, writerTurns } from './name-guard.mjs'
-import { isNotPublished, linesOf, NOT_PUBLISHED, textBytes, trackedFiles, withAnd } from './public-guard.mjs'
+import { anchorsOf, asDeclared, BARE_WORDS, besideTheDeclaration, besideWord, BETWEEN_WORDS, commandWords, DECLARATION, handTurns, isNotRead, isOneWord, KEPT_WORD, linksOf, listsOf, nameFailures, namesLeft, pageOfLink, placesOf, RULED_EITHER, RULED_THE_COMMAND, RULED_THE_NAME, spellingTurns, writerTurns } from './name-guard.mjs'
+import { linesOf, NOT_PUBLISHED, textBytes, trackedFiles, withAnd } from './public-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -199,11 +199,11 @@ function filesIn(folder, under = '') {
   })
 }
 
-/** The text files that the command reads in a folder, by their paths: those that git tracks, or every file where the folder is no checkout. Not those that are not published. */
+/** The text files that the command reads in a folder, by their paths: those that git tracks, or every file where the folder is no checkout. Not those that are not published, and not a person's own diagrams. */
 export function textsIn(folder) {
   const texts = new Map()
   for (const path of trackedFiles(folder) ?? filesIn(folder)) {
-    const bytes = isNotPublished(path) ? null : textBytes(folder, path)
+    const bytes = isNotRead(path) ? null : textBytes(folder, path)
     if (bytes) texts.set(path, bytes.toString('utf8'))
   }
   return texts

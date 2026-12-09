@@ -142,13 +142,16 @@ export function pageOfLink(from: string, page: string): string | undefined
 /** What the links of some pages to headings find: `pages` are the pages' texts by their paths. */
 export function linksToHeadings(pages: ReadonlyMap<string, string>): LinksFound
 
+/** Whether the guard and the command that changes the name leave a file unread, its name and its text: one that is not published, and a person's own diagram (the folder `diagrams/` of a checkout). */
+export function isNotRead(path: string): boolean
+
 /** What a walk of a checkout's tracked files read and found. */
 export interface NamesWalked {
   /** Every file that git tracks. */
   tracked: string[]
   /** The files that are not published and that git tracks here: not read. */
   notPublished: string[]
-  /** Those that were read: the text files, but for those that are not published. */
+  /** Those that were read: the text files, but for those that are not published and a person's own diagrams. */
   read: string[]
   /** The bytes of the files that were read. */
   bytes: number

@@ -1732,6 +1732,30 @@ describe('the guard on the files that git tracks', () => {
     }
   })
 
+  it('reads no file of a person’s own diagrams: in a made checkout a drawing under diagrams/ whose text holds an earlier spelling and the name in no shape is no place and fails nothing, and the same text in a file outside that folder fails', (context) => {
+    const folder = mkdtempSync(join(tmpdir(), 'name-guard-'))
+    try {
+      const madeUp = techForms({ word: 'zorb', earlier: ['quib'], notYet: [] })
+      const [, before] = madeUp.drawing.read
+      // A link to a drawing of an earlier ending, and the name inside a longer word.
+      const drawing = `{ "nodes": [{ "label": "${NAME.display}s", "file": "billing${before}" }] }\n`
+      for (const under of ['diagrams', 'docs']) mkdirSync(join(folder, under))
+      writeFileSync(join(folder, 'diagrams', `checkout${before}`), drawing)
+      writeFileSync(join(folder, 'docs', 'checkout.json'), drawing)
+      const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+      if (!git('init', '--quiet') || !git('add', '.')) context.skip('git made no checkout to walk')
+      const walked = walkNames(folder, madeUp) as NamesWalked
+      expect(walked).toMatchObject({ tracked: [`diagrams/checkout${before}`, 'docs/checkout.json'], read: ['docs/checkout.json'] })
+      expect([...new Set(walked.places.map((place) => place.path))]).toEqual(['docs/checkout.json'])
+      expect([...byHandFailures(walked, madeUp), ...nameFailures(walked).failures]).toEqual([
+        'docs/checkout.json:1  the name stands here in no shape that the guard knows: in running code take it from src/name.mjs; in a page or a test write it as a sentence or a line to type has it',
+        "docs/checkout.json:1  an earlier spelling of a drawing's ending: `npm run name` turns it",
+      ])
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
   it('reads every file of running code to its end, and every file of source as text', (context) => {
     const { unread, notText } = walkedOrSkip(context)
     expect([unread, notText]).toEqual([[], []])
