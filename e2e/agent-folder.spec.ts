@@ -800,6 +800,9 @@ test('in the simple UI the same folder button stands at the same field\'s right:
   await page.locator('button.chrome-status__shell').click()
   await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
   await runByWords(page, 'choose folder')
+  // The simple UI keeps the side panel away, so the field takes the keyboard a moment after the command, once the
+  // panel is drawn. Escape is pressed when the list is open: pressed sooner, it would go to the drawing.
+  await expect(recentRows(page)).toHaveText(['~/code/shop'])
   await page.keyboard.press('Escape')
   await expect(recentRows(page)).toHaveCount(0)
   await theButtonStandsBesideTheField(page)
