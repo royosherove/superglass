@@ -63,7 +63,8 @@ prints is written for the folder you typed the command in, and runs there as it 
 `Stop it with: npx superglass stop`, in the repository's folder; after `npm link`, in another folder,
 the same line says `superglass stop`).
 
-Tried on Linux with Node 26 only: not on a Mac, not on Windows, not with Node 22.
+Tried on Linux with Node 26 only: not on a Mac, not on Windows. With Node 22.22 and 24.22 it builds and its
+tests pass, but the app was not started there.
 
 ## A release: no install, no build
 
