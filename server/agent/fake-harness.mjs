@@ -32,9 +32,9 @@
 // tool set_style_guide would, for the chat it was told with --chat-id: the server's answer is the call's result,
 // and what the agent says. Words on both sides of " | " are two calls, one after the other.
 //
-// `leaks` says the value of the variable that ARCH3D_FAKE_LEAKS names, cut across two chunks, as a program does
-// that prints its own key. Where ARCH3D_FAKE_WRITES names a file, it writes there what it was started with: its
-// arguments, its folder, and for each variable ARCH3D_FAKE_SET names (with commas between) whether it is set.
+// `leaks` says the value of the variable that SUPERGLASS_FAKE_LEAKS names, cut across two chunks, as a program does
+// that prints its own key. Where SUPERGLASS_FAKE_WRITES names a file, it writes there what it was started with: its
+// arguments, its folder, and for each variable SUPERGLASS_FAKE_SET names (with commas between) whether it is set.
 // Never a variable's value.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -87,7 +87,7 @@ if (writes) {
   writeFileSync(writes, JSON.stringify({ args: argv, cwd: process.cwd(), set }))
 }
 
-/** The value of the variable ARCH3D_FAKE_LEAKS names, in two parts. */
+/** The value of the variable SUPERGLASS_FAKE_LEAKS names, in two parts. */
 const leaked = () => {
   const value = process.env[variableValue(process.env, 'FAKE_LEAKS') ?? ''] ?? ''
   const cut = Math.ceil(value.length / 2)

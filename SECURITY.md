@@ -20,7 +20,7 @@ program, or reach a network through Superglass.
 
 ## Where it listens
 
-- The server listens on `127.0.0.1:4317`. `--port` or `ARCH3D_PORT` names another port. The development
+- The server listens on `127.0.0.1:4317`. `--port` or `SUPERGLASS_PORT` names another port. The development
   server (`npm run dev`) listens on `127.0.0.1` too.
 - It answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`. Any other name gets `403`, so a
   web page cannot reach it through a name of its own (DNS rebinding).
@@ -120,13 +120,14 @@ None of the three has been tried with a whole message.
 ### An `agent.json` starts any program it names
 
 The chat's list of agents can be changed by a file: the one `--agent-config` names, else the one
-`ARCH3D_AGENT_CONFIG` names, else `agent.json` in the workspace folder. Such a file names a program and its
+`SUPERGLASS_AGENT_CONFIG` names, else `agent.json` in the workspace folder. Such a file names a program and its
 arguments. The server starts that program to ask its version and, where the file says how (`signedOut`), who
 is signed in, when the page asks which agents are installed, and again at each chat message. So whoever can
 write into your workspace folder can make Superglass start a
 program as you. Keep the workspace folder yours alone, and read the `agent.json` of a workspace that came
 from somebody else before you start Superglass on it. Superglass writes no such file itself, and its shelf of
-extensions never takes a file's name from a request.
+extensions never takes a file's name from a request. The variable's earlier name still works when the new
+one is not set: [docs/changelog.md](docs/changelog.md) gives that name.
 
 The workspace's own `agent.json` is not used at all when a recipe in it sets a variable named as a key is (a
 name that ends in `_API_KEY`, `_TOKEN` or `_SECRET`) or says where a key comes from; a secret under another
@@ -135,7 +136,7 @@ name, or written anywhere else in the file, is not found.
 ## What it writes, and where
 
 **The workspace folder.** With `superglass start` it is `superglass-diagrams` in your home folder. With
-`superglass serve` it is `diagrams` in the folder you run it in. `--dir` or `ARCH3D_DIR` names another. An MCP
+`superglass serve` it is `diagrams` in the folder you run it in. `--dir` or `SUPERGLASS_DIR` names another. An MCP
 session that starts a server of its own uses `diagrams` in the folder the agent program was started in, or
 `superglass-diagrams` in your home where that folder cannot be written. In it:
 
@@ -145,7 +146,7 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 | `.history/` | The last 50 states of each diagram. |
 | `.chats/` | What was said in each chat with the agent, as it was typed. The folder is your user's alone (mode `0700`, each file `0600`). A key pasted into a chat stays in its file until the chat is deleted. |
 | `.linked/` | The copies of the linked diagrams you downloaded: each a diagram as the validator understood it, under the SHA-256 of its address, and a small file with its host, the time, the body's weight and SHA-256, the copy's SHA-256 and what the host said of the file's version (its entity tag, a text of the host's choosing in a fixed shape, and its date of change), never the address. After a check found a change, the changed file lies beside the copy until you take it, and after an update the copy from before it; the small file says the same of each. While a file is written or moved it has a temporary name (`.<name>.<12 hex>.tmp`); one is left there only where a step failed and could not be undone, where the server was stopped in the middle of it, or where an update found a file in the place of the previous copy that the small file does not name: that file is moved aside, never removed. 200 addresses and 500 MB at the most. Where Superglass made the folder it is your user's alone (mode `0700`); one that came with the workspace keeps its own modes and is not kept out of git. Each file Superglass writes there is `0600`. An agent that works in the workspace folder can read it. |
-| `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `ARCH3D_MAX_FILES` says otherwise. |
+| `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `SUPERGLASS_MAX_FILES` says otherwise. |
 | `extensions/` | The views and icon sets you added, with their earlier states. |
 | `packs/` | The packs of icons and shapes you copy in, each a folder of its own. Superglass makes the empty folder when it starts and only reads what lies in it. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
 | `.arch3d-started.json` | The address of the app that `start` last started for this folder. |
@@ -182,7 +183,7 @@ computer), or to the path the agent names; the file always gets the extension of
 - **No font host.** The page's own fonts are bundled, and a character they lack (an arrow, Greek, Hebrew,
   Chinese, an emoji) is painted with your computer's own fonts.
 - **Speech.** When you dictate, the server sends the sound to a Whisper program of your own: at
-  `127.0.0.1:8080`, or at the address `ARCH3D_HEAR_URL` names. Whatever answers on that port gets the sound,
+  `127.0.0.1:8080`, or at the address `SUPERGLASS_HEAR_URL` names. Whatever answers on that port gets the sound,
   so set the variable if another program of yours uses 8080. The server starts no such program and keeps
   nothing it heard.
 - **The live feed.** The page opens a WebSocket to an address that you type.

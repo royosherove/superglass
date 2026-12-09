@@ -612,7 +612,7 @@ test("under the policy that the app's own server sends with its page, a picture 
   })
   const answer = await page.goto('/?sample=tiny&mode=2d')
   // A development or preview server sends no policy: the case runs where the app's own server serves the page.
-  test.skip(answer?.headers()['content-security-policy'] === undefined, "This server sends the page with no policy: run the app's own server and name its port in ARCH3D_E2E_PORT.")
+  test.skip(answer?.headers()['content-security-policy'] === undefined, "This server sends the page with no policy: run the app's own server and name its port in SUPERGLASS_E2E_PORT.")
   await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
   const address = picture('one')
 

@@ -44,7 +44,7 @@ afterAll(async () => {
 async function serving(dir: string, body: (server: RunningServer, env: NodeJS.ProcessEnv) => Promise<void>, startedBy?: string): Promise<void> {
   const server = await testServer(root, dir, { startedBy })
   try {
-    await body(server, { ARCH3D_PORT: String(server.port) })
+    await body(server, { SUPERGLASS_PORT: String(server.port) })
     // Whatever `start` said, the server that was there is the one that still answers: no second one took its place.
     expect((await new ArchClient(server.url).health())?.pid).toBe(process.pid)
   } finally {
@@ -60,7 +60,7 @@ describe('start where the app already runs on its workspace', () => {
       const ran = await arch3d(root, ['start'], { cwd: elsewhere, env })
       const lines = ran.out.split('\n')
       expect(lines.slice(0, 2)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${homeWorkspace}`])
-      // The tests run with ARCH3D_NO_BROWSER, and `start` says what that meant.
+      // The tests run with SUPERGLASS_NO_BROWSER, and `start` says what that meant.
       // The app was there before this command: how it is stopped is said here, as a first start says it.
       expect(lines[2]).toBe(startWords.stopIt())
       expect(lines[2]).toBe('  Stop it with: npx superglass stop')
@@ -75,16 +75,16 @@ describe('start where the app already runs on its workspace', () => {
     })
   })
 
-  it('takes --dir before ARCH3D_DIR, and ARCH3D_DIR before the folder in the home', async () => {
+  it('takes --dir before SUPERGLASS_DIR, and SUPERGLASS_DIR before the folder in the home', async () => {
     const named = path.join(root, 'named')
     const other = path.join(root, 'other')
     await serving(named, async (server, env) => {
       const already = `Superglass is already running at ${server.url}\n  Workspace  ${named}`
       expect((await arch3d(root, ['start', '--dir', named], { env })).out).toContain(already)
-      expect((await arch3d(root, ['start'], { env: { ...env, ARCH3D_DIR: named } })).out).toContain(already)
-      expect((await arch3d(root, ['start', '--dir', named], { env: { ...env, ARCH3D_DIR: other } })).out).toContain(already)
+      expect((await arch3d(root, ['start'], { env: { ...env, SUPERGLASS_DIR: named } })).out).toContain(already)
+      expect((await arch3d(root, ['start', '--dir', named], { env: { ...env, SUPERGLASS_DIR: other } })).out).toContain(already)
       // The other way round the app on the port shows another folder than the one asked for.
-      const refused = await arch3d(root, ['start', '--dir', other], { env: { ...env, ARCH3D_DIR: named } })
+      const refused = await arch3d(root, ['start', '--dir', other], { env: { ...env, SUPERGLASS_DIR: named } })
       expect(refused.code).toBe(EXIT.refused)
       expect((await arch3d(root, ['start'], { env })).code).toBe(EXIT.refused)
     })
@@ -143,7 +143,7 @@ describe('start where the home holds the workspace folder under the word before 
     const own = await rootWith({ [TODAYS]: 0, [EARLIER]: 2 })
     const named = path.join(own, 'named')
     await serving(named, async (_server, env) => {
-      for (const ran of [await arch3d(own, ['start', '--dir', named], { env }), await arch3d(own, ['start'], { env: { ...env, ARCH3D_DIR: named } })]) {
+      for (const ran of [await arch3d(own, ['start', '--dir', named], { env }), await arch3d(own, ['start'], { env: { ...env, SUPERGLASS_DIR: named } })]) {
         expect(ran.out).toContain(`  Workspace  ${named}`)
         expect(ran.out).not.toContain(OTHER_HOME)
       }
@@ -271,17 +271,17 @@ describe('"serve" where a server of an agent session answers', () => {
 })
 
 describe('a port that is taken by another program', () => {
-  it('is named in the server’s refusal as the port that was asked for, also where ARCH3D_PORT named it', async () => {
+  it('is named in the server’s refusal as the port that was asked for, also where SUPERGLASS_PORT named it', async () => {
     const other = createServer().listen(0, '127.0.0.1')
     await new Promise((resolve) => other.once('listening', resolve))
     const { port } = other.address() as AddressInfo
-    const before = process.env.ARCH3D_PORT
-    process.env.ARCH3D_PORT = String(port)
+    const before = process.env.SUPERGLASS_PORT
+    process.env.SUPERGLASS_PORT = String(port)
     try {
       await expect(startServer({ dir: path.join(root, 'taken'), watch: false })).rejects.toThrow(`Port ${port} is already in use on 127.0.0.1.`)
     } finally {
-      if (before === undefined) delete process.env.ARCH3D_PORT
-      else process.env.ARCH3D_PORT = before
+      if (before === undefined) delete process.env.SUPERGLASS_PORT
+      else process.env.SUPERGLASS_PORT = before
       await new Promise((resolve) => other.close(resolve))
     }
   })

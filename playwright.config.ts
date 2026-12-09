@@ -4,9 +4,9 @@ import { defineConfig } from '@playwright/test'
 import { variableSet, variableValue } from './src/api/variables.mjs'
 
 const port = Number(variableValue(process.env, 'E2E_PORT') ?? 5199)
-// The ANGLE backend that draws WebGL in headless Chromium: "metal", what a Mac has, unless ARCH3D_ANGLE names
+// The ANGLE backend that draws WebGL in headless Chromium: "metal", what a Mac has, unless SUPERGLASS_ANGLE names
 // another. Linux has no Metal, so with nothing set Chromium draws in software there (SwiftShader), which is all a
-// machine without a graphics card can do. On a Linux machine WITH one, ARCH3D_ANGLE=gl-egl draws on the card
+// machine without a graphics card can do. On a Linux machine WITH one, SUPERGLASS_ANGLE=gl-egl draws on the card
 // (`node scripts/probe-browser.mjs` prints the renderer each backend gives on the machine it runs on).
 const renderer = variableSet(process.env, 'ANGLE')
 const angle = renderer?.value || 'metal'
@@ -24,7 +24,7 @@ const serve = shared
   ? `node --input-type=module -e "import { createServer } from 'vite'; await (await createServer({ server: { port: ${port}, strictPort: true, hmr: false } })).listen(); setTimeout(() => process.exit(0), 7200000).unref()"`
   : `npx vite --port ${port} --strictPort`
 
-// Where Chromium draws in software (Linux with no ARCH3D_ANGLE: there is no Metal there) a drawing takes a tenth of a
+// Where Chromium draws in software (Linux with no SUPERGLASS_ANGLE: there is no Metal there) a drawing takes a tenth of a
 // second and more, and more again beside the pass's other browsers: a wait of five seconds and a test of ninety do not
 // hold there, so every wait's bound and every test's time are said by what draws. On a card nothing changes, and no
 // test is skipped.
@@ -42,7 +42,7 @@ export default defineConfig({
     viewport: { width: 1600, height: 1000 },
     acceptDownloads: true,
     launchOptions: {
-      // Hardware WebGL in headless Chromium (Metal via ANGLE on macOS; ARCH3D_ANGLE names another backend).
+      // Hardware WebGL in headless Chromium (Metal via ANGLE on macOS; SUPERGLASS_ANGLE names another backend).
       args: [`--use-angle=${angle}`, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars'],
     },
   },

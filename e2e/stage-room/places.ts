@@ -4,7 +4,7 @@ import type { Box, Room } from '../../src/stageRoom/tries/room.ts'
 
 /*
  * MAIN'S PLACES: every box of a row at rest as THE BASE'S BUILD has it (main-places.json, written by
- * `ARCH3D_ROOM_MAIN=write` with the table pointed at that build). A build under test stands where main stands,
+ * `SUPERGLASS_ROOM_MAIN=write` with the table pointed at that build). A build under test stands where main stands,
  * to half a px, in every row that is no known row: the proof that the one authority changed nothing on main
  * where main had no fault.
  */

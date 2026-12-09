@@ -234,7 +234,7 @@ async function said(args: string[], folder: string): Promise<Said> {
   await writeFile(path.join(folder, DIAGRAM_FILE), diagram)
   const out: string[] = []
   const err: string[] = []
-  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: folder, home: folder }
+  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: folder, home: folder }
   const exit = await run(args, io)
   return { exit, out: out.join('\n'), err: err.join('\n'), text: [...out, ...err].join('\n') }
 }

@@ -105,7 +105,7 @@ const stream = (id: string, more: Record<string, unknown> = {}): Record<string, 
   args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}', '--folder', '{workdir}'],
   stdin: 'prompt',
   output: 'claude-stream-json',
-  env: { ARCH3D_FAKE_WRITES: path.join(root, `written-${id}-{chatId}.json`), ARCH3D_FAKE_SET: WATCHED.join(','), ARCH3D_FAKE_LEAKS: 'FAKE_AGENT_KEY' },
+  env: { SUPERGLASS_FAKE_WRITES: path.join(root, `written-${id}-{chatId}.json`), SUPERGLASS_FAKE_SET: WATCHED.join(','), SUPERGLASS_FAKE_LEAKS: 'FAKE_AGENT_KEY' },
   ...more,
 })
 
@@ -303,11 +303,11 @@ describe('the list of that server, on a person\'s own machine', () => {
   })
 })
 
-describe('a server that somebody set up for others (ARCH3D_HOSTED)', () => {
+describe('a server that somebody set up for others (SUPERGLASS_HOSTED)', () => {
   let hosted: RunningServer
 
   beforeAll(async () => {
-    hosted = await serveNamed('hosted', { ARCH3D_HOSTED: 'Team server' }, { default: 'fake', harnesses: [stream('fake'), ...always()] })
+    hosted = await serveNamed('hosted', { SUPERGLASS_HOSTED: 'Team server' }, { default: 'fake', harnesses: [stream('fake'), ...always()] })
   })
 
   afterAll(async () => {
@@ -343,11 +343,11 @@ describe('a server that somebody set up for others, with a mistake in its config
     folder = path.join(root, 'hosted-mistake')
     await mkdir(folder, { recursive: true })
     await writeFile(path.join(folder, 'named-agent.json'), `{ "harnesses": [{ "id": "fake", "program": "mine", "args": ["{prompt}"], "keyEnv": ${WRITTEN} }] }`)
-    process.env.ARCH3D_HOSTED = 'Team server'
+    process.env.SUPERGLASS_HOSTED = 'Team server'
     try {
       mistaken = await serveScratch(folder, { agentConfig: path.join(folder, 'named-agent.json') })
     } finally {
-      delete process.env.ARCH3D_HOSTED
+      delete process.env.SUPERGLASS_HOSTED
     }
   })
 
@@ -403,7 +403,7 @@ describe('a server that other computers reach, and that nobody said was set up f
   }
 
   it('hands no line to copy and no variable\'s name: those are said to this computer alone', async () => {
-    vi.stubEnv('ARCH3D_HOSTED', '')
+    vi.stubEnv('SUPERGLASS_HOSTED', '')
     const file = path.join(root, 'reached.json')
     await writeFile(file, JSON.stringify({ harnesses: [{ id: 'mine', program: 'mine', args: ['{prompt}'], keyEnv: 'MY_PLAIN_NAME' }] }))
     const settings = await loadConfig(file, '--agent-config')
@@ -418,7 +418,7 @@ describe('a server that other computers reach, and that nobody said was set up f
   })
 
   it('names a refused config file by its last part, as a server set up for others does; this computer alone reads its path', async () => {
-    vi.stubEnv('ARCH3D_HOSTED', '')
+    vi.stubEnv('SUPERGLASS_HOSTED', '')
     const file = path.join(root, 'reached-refused.json')
     await writeFile(file, '{ "shell": true }')
     const settings = await loadConfig(file, '--agent-config')
@@ -433,12 +433,12 @@ describe('a server that other computers reach, and that nobody said was set up f
   })
 })
 
-describe('the two texts of whoever set a server up for others (ARCH3D_HOSTED, ARCH3D_HOSTED_ADD)', () => {
+describe('the two texts of whoever set a server up for others (SUPERGLASS_HOSTED, SUPERGLASS_HOSTED_ADD)', () => {
   it('are said without a mark that a terminal obeys or that no person sees, and are cut by whole characters', () => {
-    const where = whereFrom({ ARCH3D_HOSTED: 'Te\u202eam\u200b ser\u2028ver\u001b[31m', ARCH3D_HOSTED_ADD: `Ask\u0085 Dana\u00ad.${'\u{1f600}'.repeat(200)}` })
+    const where = whereFrom({ SUPERGLASS_HOSTED: 'Te\u202eam\u200b ser\u2028ver\u001b[31m', SUPERGLASS_HOSTED_ADD: `Ask\u0085 Dana\u00ad.${'\u{1f600}'.repeat(200)}` })
     expect(where).toEqual({ place: 'hosted', placeName: 'Team server [31m', add: `Ask Dana.${'\u{1f600}'.repeat(191)}` })
     // Forty characters, the last a whole one: never half of a pair.
-    expect(whereFrom({ ARCH3D_HOSTED: `${'n'.repeat(39)}\u{1f600}\u{1f600}` })).toMatchObject({ placeName: `${'n'.repeat(39)}\u{1f600}` })
+    expect(whereFrom({ SUPERGLASS_HOSTED: `${'n'.repeat(39)}\u{1f600}\u{1f600}` })).toMatchObject({ placeName: `${'n'.repeat(39)}\u{1f600}` })
   })
 })
 
@@ -488,7 +488,7 @@ describe('what the list says of the built-in agents', () => {
 
   it('is, for Claude Code, its three ways of signing in and the lines to copy, and for the others their own login alone', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '')
-    vi.stubEnv('ARCH3D_AGENT_THROUGH', '')
+    vi.stubEnv('SUPERGLASS_AGENT_THROUGH', '')
     const rows = await builtinRows()
     expect(rows.claude).toMatchObject({ signIn: ['login', 'key', 'bedrock'], signInBy: 'login', how: { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude', key: keyLine('ANTHROPIC_API_KEY') } })
     expect(rows.claude.untested).toBeUndefined()
@@ -504,7 +504,7 @@ describe('what the list says of the built-in agents', () => {
 
   it('is, for Claude Code, a key where its variable is set and Bedrock where the server was started through it; Kiro CLI keeps its login', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '')
-    vi.stubEnv('ARCH3D_AGENT_THROUGH', 'bedrock')
+    vi.stubEnv('SUPERGLASS_AGENT_THROUGH', 'bedrock')
     expect(await builtinRows()).toMatchObject({ claude: { signInBy: 'bedrock' }, kiro: { signInBy: 'login' } })
     vi.stubEnv('ANTHROPIC_API_KEY', LOCKED_KEY)
     expect((await builtinRows()).claude.signInBy).toBe('key')

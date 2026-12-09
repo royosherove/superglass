@@ -3,7 +3,7 @@ import type { Room } from '../../src/stageRoom/tries/room.ts'
 
 /*
  * WHAT IS IN SIGHT IN A ROW: the ids of the things the one reader read at rest in each fault row ON THE TREE'S
- * APP (in-sight.json, written by `ARCH3D_ROOM_SIGHT=write` with the table pointed at it: what is read is added to
+ * APP (in-sight.json, written by `SUPERGLASS_ROOM_SIGHT=write` with the table pointed at it: what is read is added to
  * what stands). A case's title names them, so that `-g <id>` runs every row in which the thing is in sight and
  * not only the rows whose cell brings it up; a row that shows a thing its title does not name fails until the
  * file is written again. A pure case cannot see what is in sight: so the list is kept from a run.

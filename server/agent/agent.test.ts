@@ -1467,16 +1467,16 @@ describe('the config file', () => {
       ids: [],
       configError: `${missing} is not used: there is no such file. It was named with --agent-config when the server started, so this server offers no agent until that is put right.`,
     })
-    const before = process.env.ARCH3D_AGENT_CONFIG
+    const before = process.env.SUPERGLASS_AGENT_CONFIG
     try {
-      process.env.ARCH3D_AGENT_CONFIG = missing
-      expect((await harnessesOf(folder, {})).configError).toBe(`${missing} is not used: there is no such file. It was named with ARCH3D_AGENT_CONFIG when the server started, so this server offers no agent until that is put right.`)
+      process.env.SUPERGLASS_AGENT_CONFIG = missing
+      expect((await harnessesOf(folder, {})).configError).toBe(`${missing} is not used: there is no such file. It was named with SUPERGLASS_AGENT_CONFIG when the server started, so this server offers no agent until that is put right.`)
       // Set but empty names no file: the workspace's own is used.
-      process.env.ARCH3D_AGENT_CONFIG = ''
+      process.env.SUPERGLASS_AGENT_CONFIG = ''
       expect(await harnessesOf(folder, {})).toEqual({ default: 'from-workspace', ids: ['from-workspace', 'claude', 'kiro', 'codex', 'gemini'] })
     } finally {
-      if (before === undefined) delete process.env.ARCH3D_AGENT_CONFIG
-      else process.env.ARCH3D_AGENT_CONFIG = before
+      if (before === undefined) delete process.env.SUPERGLASS_AGENT_CONFIG
+      else process.env.SUPERGLASS_AGENT_CONFIG = before
     }
     await rm(folder, { recursive: true, force: true })
   })
@@ -1513,17 +1513,17 @@ describe('the config file', () => {
     // The file as someone would write it from their home folder. (Where the temporary folder is on another
     // drive than the home folder there is no such way to write it, and nothing to check.)
     const fromHome = path.relative(homedir(), named)
-    const before = process.env.ARCH3D_AGENT_CONFIG
+    const before = process.env.SUPERGLASS_AGENT_CONFIG
     try {
       if (!path.isAbsolute(fromHome)) {
-        process.env.ARCH3D_AGENT_CONFIG = `~/${fromHome}`
+        process.env.SUPERGLASS_AGENT_CONFIG = `~/${fromHome}`
         expect(await harnessesOf(folder, {})).toEqual({ default: 'from-variable', ids: ['from-variable', 'claude', 'kiro', 'codex', 'gemini'] })
-        process.env.ARCH3D_AGENT_CONFIG = `~/${path.relative(homedir(), path.join(folder, 'no-such.json'))}`
-        expect((await harnessesOf(folder, {})).configError).toBe(`${path.join(folder, 'no-such.json')} is not used: there is no such file. It was named with ARCH3D_AGENT_CONFIG when the server started, so this server offers no agent until that is put right.`)
+        process.env.SUPERGLASS_AGENT_CONFIG = `~/${path.relative(homedir(), path.join(folder, 'no-such.json'))}`
+        expect((await harnessesOf(folder, {})).configError).toBe(`${path.join(folder, 'no-such.json')} is not used: there is no such file. It was named with SUPERGLASS_AGENT_CONFIG when the server started, so this server offers no agent until that is put right.`)
       }
     } finally {
-      if (before === undefined) delete process.env.ARCH3D_AGENT_CONFIG
-      else process.env.ARCH3D_AGENT_CONFIG = before
+      if (before === undefined) delete process.env.SUPERGLASS_AGENT_CONFIG
+      else process.env.SUPERGLASS_AGENT_CONFIG = before
     }
     await rm(folder, { recursive: true, force: true })
   })

@@ -9,7 +9,7 @@
 //   node scripts/walk-tutor-agent.mjs --only A15,A16  the steps whose names begin so, and no other (A2 to A7 are one sitting)
 //
 // Exits 1 unless every expectation passed, and 2 where the agent that answers is not the stand-in: nothing is
-// sent to an agent then. On a machine with a graphics card: ARCH3D_ANGLE=gl-egl.
+// sent to an agent then. On a machine with a graphics card: SUPERGLASS_ANGLE=gl-egl.
 //
 // WHAT IT STANDS ON. Its own build of the app and of the server, its own server on a free port with `timeout` in
 // front where the machine has one, an EMPTY workspace folder of its own, and an agent config that names ONE
@@ -79,7 +79,7 @@ function expectAt(step) {
 
 function run(program, args, log) {
   return new Promise((resolve, reject) => {
-    execFile(program, args, { cwd: ROOT, env: { ...process.env, ARCH3D_SERVER: '' }, timeout: 600_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(program, args, { cwd: ROOT, env: { ...process.env, SUPERGLASS_SERVER: '' }, timeout: 600_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       fs.writeFileSync(log, `${stdout}\n${stderr}`)
       if (error) reject(new Error(`It did not build: see ${log}`))
       else resolve()

@@ -42,7 +42,7 @@ const WALKS = [
 ]
 
 const steps = variableValue(process.env, 'WALK_ONLY')
-// Both walks whole, unless ARCH3D_WALK_ONLY names steps as `--only` does (a,b · views · 27 · bottleneck), for a
+// Both walks whole, unless SUPERGLASS_WALK_ONLY names steps as `--only` does (a,b · views · 27 · bottleneck), for a
 // quick look at one: then one test a theme walks what it names.
 const only = steps ? steps.split(',') : null
 const walks = only ? [{ title: `the walk (${only.join(', ')})`, steps: only }] : WALKS

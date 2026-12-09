@@ -32,11 +32,11 @@ sees the diagram change while an agent works on it.
 | `superglass serve --background` | start it as a process of its own, return when it answers; prints the pid to stop it with |
 | `superglass serve --dir <folder> --port <n>` | another workspace folder; another port (0 picks a free one) |
 
-Environment: `ARCH3D_SERVER` (the server to talk to), `ARCH3D_DIR` (the workspace folder), `ARCH3D_PORT` (the
-port, default 4317), `ARCH3D_NO_BROWSER=1` (never open a browser).
+Environment: `SUPERGLASS_SERVER` (the server to talk to), `SUPERGLASS_DIR` (the workspace folder),
+`SUPERGLASS_PORT` (the port, default 4317), `SUPERGLASS_NO_BROWSER=1` (never open a browser).
 
 **Where a command works**, in this order: `--server <url>`; `--dir <folder>` (the folder itself, no server);
-`ARCH3D_SERVER`; the server on `http://127.0.0.1:4317` when it answers; else the folder `ARCH3D_DIR` or
+`SUPERGLASS_SERVER`; the server on `http://127.0.0.1:4317` when it answers; else the folder `SUPERGLASS_DIR` or
 `./diagrams`. A diagram argument that is a path (`./x.superglass.json`) always means that file, with no server involved.
 With an app that a person has open, put `--server <its address>` on every command: an app on another port than
 4317 is found no other way (`connect.md`).

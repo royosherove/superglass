@@ -40,7 +40,7 @@ afterAll(async () => {
 const ELSEWHERE = { Location: 'https://sign-in.example.com/login?client_id=placeholder' }
 
 /** The whole sentence: it names the port forward and no page (the page that says how to open one is not written yet). */
-const said = (address: string): string => `${address} asks for a sign-in in a browser, which a program cannot give. Programs reach this app through the port forward: ARCH3D_SERVER=http://127.0.0.1:4417`
+const said = (address: string): string => `${address} asks for a sign-in in a browser, which a program cannot give. Programs reach this app through the port forward: SUPERGLASS_SERVER=http://127.0.0.1:4417`
 
 describe('a program pointed at an address that asks for a sign-in', () => {
   it('knows a sign-in by a redirect to another site or by 401, and nothing else by it', async () => {
@@ -64,7 +64,7 @@ describe('a program pointed at an address that asks for a sign-in', () => {
     expect(ran.err).toContain(said(address))
     expect(ran.err).not.toContain('docs/')
     expect(ran.err).not.toContain(`No ${NAME.display} server is answering`)
-    const fromTheVariable = await arch3d(root, ['list'], { env: { ARCH3D_SERVER: address } })
+    const fromTheVariable = await arch3d(root, ['list'], { env: { SUPERGLASS_SERVER: address } })
     expect(fromTheVariable.err).toContain('asks for a sign-in in a browser')
   })
 

@@ -203,11 +203,11 @@ describe('whether the launcher is used: on macOS and Linux, with a Node of which
 })
 
 describe('the environment of the launcher and of the program it becomes', () => {
-  const TURN = { PATH: '/usr/bin', ARCH3D_SERVER: 'http://127.0.0.1:5199', NODE_OPTIONS: '--require ./x.js' }
+  const TURN = { PATH: '/usr/bin', SUPERGLASS_SERVER: 'http://127.0.0.1:5199', NODE_OPTIONS: '--require ./x.js' }
 
   it('the launcher is started without NODE_OPTIONS: its text goes under the carrying name, and nothing else changes', () => {
-    expect(launcherEnvironment(TURN)).toEqual({ PATH: '/usr/bin', ARCH3D_SERVER: 'http://127.0.0.1:5199', [NODE_OPTIONS_CARRIED]: '--require ./x.js' })
-    expect(NODE_OPTIONS_CARRIED).toBe('ARCH3D_LAUNCHER_NODE_OPTIONS')
+    expect(launcherEnvironment(TURN)).toEqual({ PATH: '/usr/bin', SUPERGLASS_SERVER: 'http://127.0.0.1:5199', [NODE_OPTIONS_CARRIED]: '--require ./x.js' })
+    expect(NODE_OPTIONS_CARRIED).toBe('SUPERGLASS_LAUNCHER_NODE_OPTIONS')
     // What it was handed is not written in.
     expect(TURN.NODE_OPTIONS).toBe('--require ./x.js')
   })

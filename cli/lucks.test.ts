@@ -38,7 +38,7 @@ const io = (): Io => ({
   err: () => {},
   outBytes: () => {},
   readStdin: async () => '',
-  env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' },
+  env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
   cwd: root,
   home: path.join(root, 'home'),
 })

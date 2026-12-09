@@ -90,7 +90,7 @@ describe('a made-up name in the declaration’s place', () => {
   })
 
   it('is told from today’s name by the guard’s own reading: a kept spelling stands, the name and the command do not', () => {
-    expect(todayIn([`Set ARCH3D_PORT, then start ${NAME.display} with ${NAME.npx} serve.`])).toEqual([expect.stringContaining(NAME.display), expect.stringContaining(`${NAME.npx} serve`)])
+    expect(todayIn([`Set SUPERGLASS_PORT, then start ${NAME.display} with ${NAME.npx} serve.`])).toEqual([expect.stringContaining(NAME.display), expect.stringContaining(`${NAME.npx} serve`)])
   })
 
   describe.each<[what: string, words: NameWords]>([

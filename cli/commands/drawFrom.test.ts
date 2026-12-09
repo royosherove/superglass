@@ -59,7 +59,7 @@ async function arch3d(args: string[], options: { cwd?: string; stdin?: string } 
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => options.stdin ?? '',
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: options.cwd ?? root,
     home: path.join(root, 'home'),
   }

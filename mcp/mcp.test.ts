@@ -556,10 +556,10 @@ describe('the pure parts', () => {
     expect(exportPath(dir, '/repo/notes.txt', 'x.json', 'json')).toBe(`/repo/notes.txt${TECH.drawing.written}`)
   })
 
-  it('workspaceFolder: --dir, ARCH3D_DIR, ./diagrams, and home when the current folder cannot be written to', () => {
+  it('workspaceFolder: --dir, SUPERGLASS_DIR, ./diagrams, and home when the current folder cannot be written to', () => {
     expect(workspaceFolder({ dir: 'mine', env: {}, cwd: '/work', home: '/home/ada' })).toBe('/work/mine')
-    expect(workspaceFolder({ dir: '~/d', env: { ARCH3D_DIR: '/other' }, cwd: '/work', home: '/home/ada' })).toBe('/home/ada/d')
-    expect(workspaceFolder({ env: { ARCH3D_DIR: '/other' }, cwd: '/work', home: '/home/ada' })).toBe('/other')
+    expect(workspaceFolder({ dir: '~/d', env: { SUPERGLASS_DIR: '/other' }, cwd: '/work', home: '/home/ada' })).toBe('/home/ada/d')
+    expect(workspaceFolder({ env: { SUPERGLASS_DIR: '/other' }, cwd: '/work', home: '/home/ada' })).toBe('/other')
     expect(workspaceFolder({ env: {}, cwd: dir, home: '/home/ada' })).toBe(path.join(dir, 'diagrams'))
     expect(workspaceFolder({ env: {}, cwd: '/', home: '/home/ada' })).toBe(path.join('/home/ada', TECH.homeFolder.written))
     expect(workspaceFolder({ env: {}, cwd: '/no/such/folder', home: '/home/ada' })).toBe(path.join('/home/ada', TECH.homeFolder.written))
@@ -613,7 +613,7 @@ describe('finding or starting the Superglass server', () => {
   it('uses the server a person runs, whatever folder it serves, unless given a folder of its own', async () => {
     const served = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-served-'))
     const person = await startServer({ dir: served, port: 0, watch: false })
-    const env = { ARCH3D_PORT: String(person.port) }
+    const env = { SUPERGLASS_PORT: String(person.port) }
     expect(await new ArchClient(person.url).health()).not.toHaveProperty('startedBy')
     const session = new Backend({ env, cwd: tmpdir() })
     expect(await session.connect()).toMatchObject({ mode: 'running', workspace: served })
@@ -648,21 +648,21 @@ describe('finding or starting the Superglass server', () => {
     const running = await backend.connect()
     const port = new URL(running.client.url).port
     // The same folder: the running server is used, and nothing is started.
-    const same = new Backend({ dir, env: { ARCH3D_PORT: port } })
+    const same = new Backend({ dir, env: { SUPERGLASS_PORT: port } })
     expect(await same.connect()).toMatchObject({ mode: 'running', workspace: dir })
     await same.close()
     // The server here is one an MCP process started for itself (this test's own), and says so.
     expect(await running.client.health()).toMatchObject({ startedBy: 'mcp', workspace: dir })
     // A session in another folder leaves it alone, even with no folder asked for: it starts its own.
     const elsewhere = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-elsewhere-'))
-    const session = new Backend({ env: { ARCH3D_PORT: port }, cwd: elsewhere })
+    const session = new Backend({ env: { SUPERGLASS_PORT: port }, cwd: elsewhere })
     const separate = await session.connect()
     expect(separate).toMatchObject({ mode: 'embedded', workspace: path.join(elsewhere, 'diagrams') })
     await session.close()
     await rm(elsewhere, { recursive: true, force: true })
     // Another folder: its own server, on a free port because the usual one is taken.
     const other = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-other-'))
-    const own = new Backend({ dir: other, env: { ARCH3D_PORT: port } })
+    const own = new Backend({ dir: other, env: { SUPERGLASS_PORT: port } })
     const connection = await own.connect()
     expect(connection.mode).toBe('embedded')
     expect(connection.client.url).not.toBe(running.client.url)

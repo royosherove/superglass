@@ -23,7 +23,7 @@ import { TECH } from '../src/name.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const named = variableValue(process.env, 'SMOKE_BUNDLE')
-// The built command line. ARCH3D_SMOKE_BUNDLE names another build of it (a cli.js made with
+// The built command line. SUPERGLASS_SMOKE_BUNDLE names another build of it (a cli.js made with
 // `vite build --config server/vite.config.ts --outDir <folder>`), to try a change without rebuilding dist-server/.
 const bundle = named ? path.resolve(named) : null
 const bin = bundle ?? path.join(root, 'cli', 'bin.js')
@@ -85,7 +85,7 @@ async function main() {
     command: process.execPath,
     // Its own workspace and a free port: the test never touches a server someone has running.
     args: [bin, 'mcp', '--dir', workspace, '--port', '0'],
-    env: { ...getDefaultEnvironment(), ARCH3D_NO_BROWSER: '1' },
+    env: { ...getDefaultEnvironment(), SUPERGLASS_NO_BROWSER: '1' },
     stderr: 'pipe',
   })
   let serverLog = ''

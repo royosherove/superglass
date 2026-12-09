@@ -9,7 +9,7 @@ import { variableValue } from '../src/api/variables.mjs'
  * The system's opener is handed the environment without the keys in it (`withoutKeys`): where no browser
  * runs yet, the browser it starts would keep whatever it was handed, and a browser needs no agent's key.
  *
- * `ARCH3D_NO_BROWSER=1` turns it off everywhere (tests, CI, remote sessions). `start` is what starts the
+ * `SUPERGLASS_NO_BROWSER=1` turns it off everywhere (tests, CI, remote sessions). `start` is what starts the
  * opener: a case hands its own, so that no case opens a browser.
  */
 export function openInBrowser(url: string, env: NodeJS.ProcessEnv = process.env, start: typeof spawn = spawn): boolean {

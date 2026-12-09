@@ -75,7 +75,7 @@ describe('doctor with no server', () => {
 })
 
 describe('doctor with a server of this computer', () => {
-  const here = (): NodeJS.ProcessEnv => ({ ARCH3D_PORT: String(server.port) })
+  const here = (): NodeJS.ProcessEnv => ({ SUPERGLASS_PORT: String(server.port) })
 
   it('says one line a thing, each beginning ok, no or ?, always in one order, and last who can reach the app', async () => {
     const ran = await doctor([], here())
@@ -131,7 +131,7 @@ describe('doctor with a server of this computer', () => {
       expect(ran.out).toContain(`ok   The server answers at ${second.url}`)
       expect(ran.out).toContain(`ok   Workspace: ${secondFolder} (0 diagrams)`)
       expect(ran.out).not.toContain(workspace)
-      expect((await doctor([], { ARCH3D_SERVER: second.url })).out).toContain(`ok   Workspace: ${secondFolder} (0 diagrams)`)
+      expect((await doctor([], { SUPERGLASS_SERVER: second.url })).out).toContain(`ok   Workspace: ${secondFolder} (0 diagrams)`)
     } finally {
       await second.close()
     }

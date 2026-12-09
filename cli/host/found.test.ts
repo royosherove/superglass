@@ -35,7 +35,7 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-const io = (env: NodeJS.ProcessEnv = { ARCH3D_PORT: '1' }): Io => ({ out: () => {}, err: () => {}, outBytes: () => {}, readStdin: async () => '', env, cwd: root, home: homeOf(root) })
+const io = (env: NodeJS.ProcessEnv = { SUPERGLASS_PORT: '1' }): Io => ({ out: () => {}, err: () => {}, outBytes: () => {}, readStdin: async () => '', env, cwd: root, home: homeOf(root) })
 
 /** The exit code of `doctor` pointed at the app by its address: 0 where this checkout is built, 1 where a part is not. */
 const doctorSays = async (): Promise<number> => (await arch3d(root, ['doctor', '--server', server.url])).code
@@ -43,13 +43,13 @@ const doctorSays = async (): Promise<number> => (await arch3d(root, ['doctor', '
 describe('the line that stops an app', () => {
   it('is the bare command where "stop" looks at that address by itself', () => {
     expect(stopLine('http://127.0.0.1:4317', {})).toBe('npx superglass stop')
-    expect(stopLine('http://127.0.0.1:5000', { ARCH3D_PORT: '5000' })).toBe('npx superglass stop')
-    expect(stopLine('http://127.0.0.1:5000', { ARCH3D_SERVER: 'http://127.0.0.1:5000' })).toBe('npx superglass stop')
+    expect(stopLine('http://127.0.0.1:5000', { SUPERGLASS_PORT: '5000' })).toBe('npx superglass stop')
+    expect(stopLine('http://127.0.0.1:5000', { SUPERGLASS_SERVER: 'http://127.0.0.1:5000' })).toBe('npx superglass stop')
   })
 
   it('names the address of an app on another port, so that it stops that app as it is typed', () => {
     expect(stopLine('http://127.0.0.1:5000', {})).toBe('npx superglass stop --server http://127.0.0.1:5000')
-    expect(stopLine('http://127.0.0.1:4317', { ARCH3D_PORT: '5000' })).toBe('npx superglass stop --server http://127.0.0.1:4317')
+    expect(stopLine('http://127.0.0.1:4317', { SUPERGLASS_PORT: '5000' })).toBe('npx superglass stop --server http://127.0.0.1:4317')
     expect(startWords.stopIt(stopLine('http://127.0.0.1:5000', {}))).toBe('  Stop it with: npx superglass stop --server http://127.0.0.1:5000')
   })
 
@@ -80,7 +80,7 @@ describe('an app that "start" put on another port and noted', () => {
 
   it('gives way to an address that was named', async () => {
     expect((await serverLookedAt({ server: 'http://127.0.0.1:1' }, io())).url).toBe('http://127.0.0.1:1')
-    expect((await serverLookedAt({}, io({ ARCH3D_SERVER: 'http://127.0.0.1:1' }))).url).toBe('http://127.0.0.1:1')
+    expect((await serverLookedAt({}, io({ SUPERGLASS_SERVER: 'http://127.0.0.1:1' }))).url).toBe('http://127.0.0.1:1')
   })
 
   it('is not taken for the app of another folder', async () => {
@@ -171,10 +171,10 @@ describe('the one resolver: a command that is given no address finds the app "st
     expect((await arch3d(root, ['open', 'of-the-project', '--print', '--dir', './diagrams'], { cwd: project })).out).toBe(address)
   })
 
-  it('gives way to an app that answers on the usual port (ARCH3D_PORT) and to an address that was named', async () => {
-    expect((await arch3d(root, ['list', '--json'], { env: { ARCH3D_PORT: String(own.port) } })).json()).toMatchObject({ server: own.url })
+  it('gives way to an app that answers on the usual port (SUPERGLASS_PORT) and to an address that was named', async () => {
+    expect((await arch3d(root, ['list', '--json'], { env: { SUPERGLASS_PORT: String(own.port) } })).json()).toMatchObject({ server: own.url })
     expect((await arch3d(root, ['list', '--json', '--server', own.url])).json()).toMatchObject({ server: own.url })
-    expect((await arch3d(root, ['status', '--json'], { cwd: project, env: { ARCH3D_SERVER: server.url } })).json()).toMatchObject({ url: server.url })
+    expect((await arch3d(root, ['status', '--json'], { cwd: project, env: { SUPERGLASS_SERVER: server.url } })).json()).toMatchObject({ url: server.url })
   })
 
   it('is harmed by no stale note: the commands say what they say where there is none', async () => {
@@ -204,14 +204,14 @@ describe('the line that starts an app again where it stood', () => {
 
   it('is the bare command of an app on the port "start" takes by itself', () => {
     expect(portAgain('http://127.0.0.1:4317', {})).toBe('')
-    expect(portAgain('http://127.0.0.1:5000', { ARCH3D_PORT: '5000' })).toBe('')
+    expect(portAgain('http://127.0.0.1:5000', { SUPERGLASS_PORT: '5000' })).toBe('')
     expect(startWords.ownDiagrams(2, false, 'npx superglass stop', portAgain('http://127.0.0.1:4317', {}))).toBe(startWords.ownDiagrams(2))
   })
 
   it('names the port of an app on another one, in every sentence that says "stop, then start"', () => {
     const port = portAgain('http://127.0.0.1:5000', {})
     expect(port).toBe(' --port 5000')
-    expect(portAgain('http://127.0.0.1:5000', { ARCH3D_SERVER: 'http://127.0.0.1:5000' })).toBe(port)
+    expect(portAgain('http://127.0.0.1:5000', { SUPERGLASS_SERVER: 'http://127.0.0.1:5000' })).toBe(port)
     expect(startWords.ownDiagrams(2, false, stop, port)).toBe(
       `This folder has 2 diagrams of its own in ./diagrams. To run the app on those: ${stop}, then npx superglass start --dir ./diagrams --port 5000. Then a diagram is shown by: npx superglass open <diagram>`,
     )
@@ -228,7 +228,7 @@ describe('the note is said where a person looks', () => {
   })
 
   it.each(['stop', 'status'])('the help of "%s" says where it looks, in order', async (command) => {
-    expect((await arch3d(root, [command, '--help'])).out).toContain('(at --server, else ARCH3D_SERVER, else the usual address, else\nwhere "superglass start" noted the app of this folder: see --server below)')
+    expect((await arch3d(root, [command, '--help'])).out).toContain('(at --server, else SUPERGLASS_SERVER, else the usual address, else\nwhere "superglass start" noted the app of this folder: see --server below)')
   })
 
   it('the page "What is kept where" has its row', () => {

@@ -14,7 +14,7 @@ import type { RunningServer } from './app'
  */
 
 const named = variableValue(process.env, 'TEST_APP')
-// The built web app: dist/, or a private build of it that ARCH3D_TEST_APP names (a folder made with
+// The built web app: dist/, or a private build of it that SUPERGLASS_TEST_APP names (a folder made with
 // `npx vite build --outDir <folder>`), so that these run where the shared dist/ is not built or is not to be rebuilt.
 const APP = named ? path.resolve(named) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 

@@ -301,7 +301,7 @@ describe('the bytes of a file that is stored', () => {
 async function arch3d(args: string[]): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = []
   const err: string[] = []
-  const code = await run(args, { ...io(), out: (text) => out.push(text), err: (text) => err.push(text), env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' } })
+  const code = await run(args, { ...io(), out: (text) => out.push(text), err: (text) => err.push(text), env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' } })
   return { code, out: out.join('\n'), err: err.join('\n') }
 }
 

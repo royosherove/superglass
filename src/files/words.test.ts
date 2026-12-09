@@ -63,7 +63,7 @@ describe('the sentences over a limit, to the letter', () => {
       "This workspace's files are full (2 GB). Whoever runs the server can start it with more room: --max-files <MB>.",
     )
     expect(fileWords.storeFull(FILE_LIMITS.store, 'commandLine')).toBe(
-      "This workspace's files are full (2 GB). More room: ARCH3D_MAX_FILES or the server's --max-files, in MB.",
+      "This workspace's files are full (2 GB). More room: SUPERGLASS_MAX_FILES or the server's --max-files, in MB.",
     )
   })
 

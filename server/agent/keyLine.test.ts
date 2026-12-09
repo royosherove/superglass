@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe('the line to copy that sets a key', () => {
   it('is made for a name of letters, digits and "_" that begins with no digit, and for no other name: not for "_" alone, not for a longer name than 200', () => {
-    vi.stubEnv('ARCH3D_HOSTED', '')
+    vi.stubEnv('SUPERGLASS_HOSTED', '')
     const made = NAMES.filter((name) => keyLineOf(name) !== undefined)
     expect(made).toEqual([...ASCII.filter((one) => isLetter(one) || isDigit(one)).map((one) => `A${one}`), ...ASCII.filter(isLetter).map((one) => `${one}A`), NAMES.at(-2)])
     // 63 after a letter (52 letters, "_", ten digits), 53 before one, and the longest name.
@@ -47,7 +47,7 @@ describe('the line to copy that sets a key', () => {
   })
 
   it.skipIf(BASH === undefined || process.platform === 'win32')('sets that one variable and does nothing else, in a real shell, with one letter in the key\'s place (passed over where the machine has no bash)', async () => {
-    vi.stubEnv('ARCH3D_HOSTED', '')
+    vi.stubEnv('SUPERGLASS_HOSTED', '')
     const folder = await mkdtemp(path.join(tmpdir(), 'arch3d-key-line-'))
     try {
       // The shell finds no program: its PATH is an empty folder of this case, and it stands in another.
@@ -85,7 +85,7 @@ describe('the lines to copy of a program', () => {
   }
 
   it('are said of the app\'s own recipe, and not of one that a config file wrote under its id: also where that one starts a program of the same name', async () => {
-    vi.stubEnv('ARCH3D_HOSTED', '')
+    vi.stubEnv('SUPERGLASS_HOSTED', '')
     const how = await named([{ id: 'kiro', program: 'kiro-cli', args: ['{prompt}'] }, { id: 'codex', program: 'codex', args: ['{prompt}'], keyEnv: 'MY_CODEX_KEY' }])
     expect(how.kiro).toEqual({})
     // What the file itself says stays: the line that sets the variable it names.

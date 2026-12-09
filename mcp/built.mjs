@@ -12,7 +12,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
-import { variableValue } from '../src/api/variables.mjs'
+import { variableNames, variableValue } from '../src/api/variables.mjs'
 import { builtImports } from './builtFiles.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -50,8 +50,9 @@ async function askAfterBuild(scratch) {
   const workspace = path.join(scratch, 'diagrams')
   cpSync(built, copy, { recursive: true })
   const named = variableValue(process.env, 'AGENT_CONFIG')
-  // The caller's own agent config goes with it, so that the server this starts offers the agents the caller allows.
-  const agents = named ? { ARCH3D_AGENT_CONFIG: named } : {}
+  // The caller's own agent config goes with it, so that the server this starts offers the agents the caller allows,
+  // under every name of its variable: a build of any day reads one of them.
+  const agents = named ? Object.fromEntries(variableNames('AGENT_CONFIG').map((name) => [name, named])) : {}
   const client = new Client({ name: 'arch3d-built', version: '1.0.0' })
   const call = (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout: 120_000 })
   const answers = async (what, name, args) => {
@@ -63,7 +64,7 @@ async function askAfterBuild(scratch) {
       new StdioClientTransport({
         command: process.execPath,
         args: [path.join(copy, 'mcp.js'), '--dir', workspace, '--port', '0'],
-        env: { ...getDefaultEnvironment(), ...agents, ARCH3D_NO_BROWSER: '1' },
+        env: { ...getDefaultEnvironment(), ...agents, SUPERGLASS_NO_BROWSER: '1' },
         stderr: 'ignore',
       }),
     )

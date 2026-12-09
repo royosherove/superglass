@@ -251,9 +251,9 @@ describe('the forms of the technical word', () => {
     const read = ['KIT_', 'QUIB2_', 'ZED_']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['variable'] }).variable).toEqual({ written: 'QUIB2_', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).variable).toEqual({ written: 'KIT_', read })
-    // Today's declaration: the form waits, so a variable is said with the word before today's, and both are read.
+    // Today's declaration: a variable is said with today's word, and every word is read.
     const head = (word: string): string => `${word.toUpperCase()}_`
-    expect(TECH.variable).toEqual({ written: head(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(head) })
+    expect(TECH.variable).toEqual({ written: head(TECH.word), read: [TECH.word, ...TECH.earlier].map(head) })
   })
 
   it('spells the name of a starter’s mark file as a dot, the word and -starter.json: written with the earlier word while notYet names it, read with every word, today’s first', () => {

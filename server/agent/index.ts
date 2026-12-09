@@ -83,7 +83,7 @@ export interface AgentContext {
   fail: (status: number, message: string) => never
   /**
    * The config file with more harnesses, as named when the server started (`--agent-config`). Default: the
-   * file `ARCH3D_AGENT_CONFIG` names, else `agent.json` in the workspace folder. A file that was named and
+   * file `SUPERGLASS_AGENT_CONFIG` names, else `agent.json` in the workspace folder. A file that was named and
    * is not there is reported (`configError`); the workspace's own may be absent.
    */
   configFile?: string

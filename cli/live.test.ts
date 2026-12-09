@@ -64,7 +64,7 @@ async function live(stdin: string, args: string[] = ['line']): Promise<{ code: n
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => stdin,
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: '/',
     home: '/',
   }

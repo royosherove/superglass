@@ -66,7 +66,7 @@ const LAUNCHER = path.join(HERE, 'startInFolder.ts')
 const NO_LAUNCHER_HERE = !becomesProgram(process, LAUNCHER)
 const WHERE_USED = '(skipped where the launcher is not used: on Windows, with a Node older than 26.1, and with a Node that does not run a .ts file)'
 /** A program of this file's own, by this `node`: it answers with four variables of its environment, each null where it has none. */
-const SAYS_ENVIRONMENT = `process.stdout.write(JSON.stringify([process.env.NODE_OPTIONS, process.env.${NODE_OPTIONS_CARRIED}, process.env.SET_BY_THE_RECIPE, process.env.ARCH3D_SERVER].map((value) => value ?? null)))`
+const SAYS_ENVIRONMENT = `process.stdout.write(JSON.stringify([process.env.NODE_OPTIONS, process.env.${NODE_OPTIONS_CARRIED}, process.env.SET_BY_THE_RECIPE, process.env.SUPERGLASS_SERVER].map((value) => value ?? null)))`
 /** A file a case lays in a folder of its own, which the turn's NODE_OPTIONS names by a relative path. */
 const WHO_LOADS = 'who-loads.cjs'
 const TEXT = { program: process.execPath, args: [FAKE, '--text', '{prompt}'], output: 'text' }

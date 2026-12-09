@@ -19,15 +19,15 @@ describe('the workspace of "superglass start"', () => {
     expect(startWorkspace({ env: {}, cwd: path.resolve('/elsewhere'), home: HOME })).toBe(WRITTEN)
   })
 
-  it('is ARCH3D_DIR where that is set, and --dir before both', () => {
-    const env = { ARCH3D_DIR: '~/drawings' }
+  it('is SUPERGLASS_DIR where that is set, and --dir before both', () => {
+    const env = { SUPERGLASS_DIR: '~/drawings' }
     expect(startWorkspace({ env, cwd: CWD, home: HOME })).toBe(path.join(HOME, 'drawings'))
     expect(startWorkspace({ dir: './diagrams', env, cwd: CWD, home: HOME })).toBe(path.join(CWD, 'diagrams'))
     expect(startWorkspace({ dir: '/srv/factory', env, cwd: CWD, home: HOME })).toBe(path.resolve('/srv/factory'))
   })
 
-  it('takes an empty ARCH3D_DIR as none', () => {
-    expect(startWorkspace({ env: { ARCH3D_DIR: '' }, cwd: CWD, home: HOME })).toBe(WRITTEN)
+  it('takes an empty SUPERGLASS_DIR as none', () => {
+    expect(startWorkspace({ env: { SUPERGLASS_DIR: '' }, cwd: CWD, home: HOME })).toBe(WRITTEN)
   })
 
   it('is the folder that the variable names under today’s word where both names are set, and takes that one, set to nothing, as none', () => {

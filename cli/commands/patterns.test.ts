@@ -27,7 +27,7 @@ afterAll(async () => {
 async function pattern(...args: string[]): Promise<{ code: number; out: string; err: string; json: () => any }> {
   const out: string[] = []
   const err: string[] = []
-  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: root, home: root }
+  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: root, home: root }
   const code = await run(['pattern', ...args, '--dir', dir], io)
   return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }
 }

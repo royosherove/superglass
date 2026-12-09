@@ -74,7 +74,7 @@ async function atTheTool(search: string): Promise<{ refused: boolean; text: stri
 /** What a terminal gets from the command line: nothing listens on port 1, so the catalogue is the app's own. */
 async function atTheCommandLine(search: string): Promise<{ code: number; err: string }> {
   const err: string[] = []
-  const io: Io = { out: () => {}, err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: process.cwd(), home: process.cwd() }
+  const io: Io = { out: () => {}, err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: process.cwd(), home: process.cwd() }
   return { code: await run(['catalogue', '--search', search], io), err: err.join('\n') }
 }
 

@@ -19,7 +19,7 @@ const folders: string[] = []
 /** What a command line prints on standard output, in a folder of its own with no server to ask. */
 async function printed(args: string[], folder: string): Promise<string> {
   const out: string[] = []
-  const io: Io = { out: (text) => out.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: folder, home: folder }
+  const io: Io = { out: (text) => out.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: folder, home: folder }
   expect(await run(args, io)).toBe(EXIT.ok)
   return out.join('\n')
 }

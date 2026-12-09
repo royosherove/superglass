@@ -1027,7 +1027,7 @@ function withModels(recipe: HarnessRecipe, more: ChoiceOption[]): HarnessRecipe 
 
 /**
  * A path as written where no shell reads it (an environment variable set by a quoted export, a `.env` file or
- * a service unit): a leading `~` is the home folder, as the CLI takes `ARCH3D_DIR`. `~someone/…` stays as written.
+ * a service unit): a leading `~` is the home folder, as the CLI takes `SUPERGLASS_DIR`. `~someone/…` stays as written.
  */
 export function expandHome(written: string, home: string = homedir()): string {
   return written === '~' ? home : /^~[\\/]/.test(written) ? path.join(home, written.slice(2)) : written
@@ -1053,7 +1053,7 @@ const SEEN_IN_THE_LOG = 'Whoever keeps this server sees the rest in its log.'
 /**
  * The recipes and limits in force: the built-in ones, with the config file's on top when it is there and sound.
  *
- * `namedWith` is how the file was named when somebody named it (`--agent-config`, `ARCH3D_AGENT_CONFIG`). The
+ * `namedWith` is how the file was named when somebody named it (`--agent-config`, `SUPERGLASS_AGENT_CONFIG`). The
  * workspace's own `agent.json` is simply optional: absent it is nothing to say, and with a mistake it is not
  * used and the built-in recipes still work. A file somebody NAMED is meant: sound, it offers the built-in
  * recipes with its own on top, as the workspace's does, and a file that is to offer its own alone gives a

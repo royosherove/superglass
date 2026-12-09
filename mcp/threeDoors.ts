@@ -128,7 +128,7 @@ export async function byCli(dir: string, asked: Asked['cli']): Promise<Answered>
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => asked.stdin ?? '',
     // No server is looked for: the command line works on the folder itself.
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: path.join(dir, '..'),
     home,
   }

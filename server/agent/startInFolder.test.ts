@@ -153,11 +153,11 @@ describe.skipIf(NOT_USED_HERE)(`the launcher, standing in the folder the check t
   })
 
   it('hands the program the turn\'s environment by name: what the server and a recipe set arrives, in a program of the system and in one the shell reads', async () => {
-    const turn = { ...process.env, ARCH3D_SERVER: 'http://127.0.0.1:5199', SET_BY_A_RECIPE: 'as the recipe says' }
-    const says = node("process.stdout.write(JSON.stringify([process.env.ARCH3D_SERVER, process.env.SET_BY_A_RECIPE, typeof process.env.PATH]))")
+    const turn = { ...process.env, SUPERGLASS_SERVER: 'http://127.0.0.1:5199', SET_BY_A_RECIPE: 'as the recipe says' }
+    const says = node("process.stdout.write(JSON.stringify([process.env.SUPERGLASS_SERVER, process.env.SET_BY_A_RECIPE, typeof process.env.PATH]))")
     expect(await launch(checkout, checkedAsText(await checked(checkout)), says, { turn })).toMatchObject({ code: 0, out: '["http://127.0.0.1:5199","as the recipe says","string"]', err: '' })
     const plain = path.join(root, 'plain-says')
-    await writeFile(plain, 'echo "$ARCH3D_SERVER $SET_BY_A_RECIPE"\n')
+    await writeFile(plain, 'echo "$SUPERGLASS_SERVER $SET_BY_A_RECIPE"\n')
     await chmod(plain, 0o755)
     expect(await launch(checkout, checkedAsText(await checked(checkout)), [plain], { turn })).toMatchObject({ code: 0, out: 'http://127.0.0.1:5199 as the recipe says\n', err: '' })
   })

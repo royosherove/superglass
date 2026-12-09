@@ -31,12 +31,12 @@ describe('the credential for a recipe, for a run', () => {
   })
 
   it('is Bedrock where the server was started through Bedrock and the recipe has it: the recipe\'s variables and no key', () => {
-    expect(credentialFor(claude, { ARCH3D_AGENT_THROUGH: 'bedrock' })).toEqual({ by: 'bedrock', env: { CLAUDE_CODE_USE_BEDROCK: '1' } })
-    expect(credentialFor(kiro, { ARCH3D_AGENT_THROUGH: 'bedrock' }).by).toBe('login')
+    expect(credentialFor(claude, { SUPERGLASS_AGENT_THROUGH: 'bedrock' })).toEqual({ by: 'bedrock', env: { CLAUDE_CODE_USE_BEDROCK: '1' } })
+    expect(credentialFor(kiro, { SUPERGLASS_AGENT_THROUGH: 'bedrock' }).by).toBe('login')
   })
 
   it('lets a key win over Bedrock', () => {
-    expect(credentialFor(claude, { ARCH3D_AGENT_THROUGH: 'bedrock', ANTHROPIC_API_KEY: MARKER }).by).toBe('key')
+    expect(credentialFor(claude, { SUPERGLASS_AGENT_THROUGH: 'bedrock', ANTHROPIC_API_KEY: MARKER }).by).toBe('key')
   })
 
   it('takes no key for a recipe that names no variable for one, whatever the environment holds', () => {

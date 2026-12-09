@@ -51,7 +51,7 @@ export async function startedApp(workspace: string, label?: string): Promise<Fou
 
 /**
  * The folders whose note may name the app a command means, nearest first: the one the command works on where
- * no server answers (`--dir`, else `ARCH3D_DIR`, else `./diagrams` of the folder it is typed in), then the one
+ * no server answers (`--dir`, else `SUPERGLASS_DIR`, else `./diagrams` of the folder it is typed in), then the one
  * `start` serves.
  */
 function foldersInHand(globals: Globals, io: Io): string[] {
@@ -72,7 +72,7 @@ export async function startedInHand(globals: Globals, io: Io, label?: string): P
 }
 
 /**
- * The server `stop`, `doctor` and `status` look at: the one that was named (`--server`, else ARCH3D_SERVER),
+ * The server `stop`, `doctor` and `status` look at: the one that was named (`--server`, else SUPERGLASS_SERVER),
  * else the usual address; and where nothing answers there, the app `start` noted (`startedInHand`).
  * An address that is none throws what `ArchClient` throws.
  */

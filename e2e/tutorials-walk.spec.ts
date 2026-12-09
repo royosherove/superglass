@@ -32,7 +32,7 @@ test.afterAll(async () => {
 })
 
 const steps = variableValue(process.env, 'TUTORIALS_ONLY')
-// Everything, unless ARCH3D_TUTORIALS_ONLY names tutorials and steps as `--only` does, for a quick look at one.
+// Everything, unless SUPERGLASS_TUTORIALS_ONLY names tutorials and steps as `--only` does, for a quick look at one.
 const only = steps ? steps.split(',') : null
 
 for (const theme of TUTORIALS_THEMES) {
@@ -44,7 +44,7 @@ for (const theme of TUTORIALS_THEMES) {
     await testInfo.attach(`tutorials-${theme}.json`, { body: JSON.stringify(result, null, 2), contentType: 'application/json' })
     const failed = [
       ...result.rows.filter((row) => row.result === 'fail').map((row) => `FAILED  ${row.name}: ${row.expectation}\n    expected: ${row.expected}\n    seen:     ${row.seen}`),
-      ...result.unknown.map((word) => `${word}: no tutorial of the list and no step has this name (ARCH3D_TUTORIALS_ONLY)`),
+      ...result.unknown.map((word) => `${word}: no tutorial of the list and no step has this name (SUPERGLASS_TUTORIALS_ONLY)`),
     ]
     expect(result.ok, `${sayCounts(result)}\n${failed.join('\n')}\n`).toBe(true)
     // A tutorial cannot leave the list, or stop short, unseen: what was walked is what the list holds.

@@ -16,7 +16,7 @@ import { variableValue } from '../src/api/variables.mjs'
  *
  * One `superglass mcp` entry in an MCP client's configuration has to be enough, so this finds or makes a server:
  *
- *  1. a server it was pointed at (`--server`, `ARCH3D_SERVER`), which must be running;
+ *  1. a server it was pointed at (`--server`, `SUPERGLASS_SERVER`), which must be running;
  *  2. else the server a person has running on the default address (`superglass serve`), so the agent draws into
  *     the workspace that person has open in the app;
  *  3. else a server started inside this process, on the default port when it is free (so the person can open
@@ -62,7 +62,7 @@ function isWritableFolder(dir: string): boolean {
 }
 
 /**
- * The workspace folder for a server this process starts: `--dir`, else `ARCH3D_DIR`, else `./diagrams`.
+ * The workspace folder for a server this process starts: `--dir`, else `SUPERGLASS_DIR`, else `./diagrams`.
  *
  * Some MCP clients start their servers in a folder nobody can write to (the file system root, for desktop
  * apps). Diagrams then go to the folder in the person's home that `start` uses, instead of failing on the first one.

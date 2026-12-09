@@ -71,9 +71,9 @@ export const DEFAULT_MAX_BODY = 64 * 1024 * 1024
 export const API_VERSION = 1
 
 export interface ServerOptions {
-  /** Workspace folder. Default: `ARCH3D_DIR`, else `./diagrams`. */
+  /** Workspace folder. Default: `SUPERGLASS_DIR`, else `./diagrams`. */
   dir?: string
-  /** Default 4317 (`ARCH3D_PORT`); 0 picks a free port. */
+  /** Default 4317 (`SUPERGLASS_PORT`); 0 picks a free port. */
   port?: number
   /** Default 127.0.0.1. */
   host?: string
@@ -81,12 +81,12 @@ export interface ServerOptions {
   appDir?: string
   /** Largest request body in bytes. */
   maxBody?: number
-  /** How many bytes the workspace's store of files may hold (default: ARCH3D_MAX_FILES megabytes, or 2 GB). */
+  /** How many bytes the workspace's store of files may hold (default: SUPERGLASS_MAX_FILES megabytes, or 2 GB). */
   maxFiles?: number
   /** Watch the workspace folder for changes made by other programs (default true). A server that watches also makes the workspace's empty folder `packs` when it starts. */
   watch?: boolean
   /**
-   * The file that defines more agent harnesses for the chat (docs/agent.md). Default: `ARCH3D_AGENT_CONFIG`,
+   * The file that defines more agent harnesses for the chat (docs/agent.md). Default: `SUPERGLASS_AGENT_CONFIG`,
    * else `agent.json` in the workspace folder.
    */
   agentConfig?: string

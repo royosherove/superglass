@@ -62,7 +62,7 @@ export interface FileRouteAsk {
   fail: (status: number, message: string, details?: Record<string, unknown>) => never
 }
 
-/** How many bytes a workspace's store may hold: `ARCH3D_MAX_FILES` megabytes, or 2 GB. */
+/** How many bytes a workspace's store may hold: `SUPERGLASS_MAX_FILES` megabytes, or 2 GB. */
 export function storeLimit(env: NodeJS.ProcessEnv = process.env): number {
   const megabytes = Number(variableValue(env, 'MAX_FILES'))
   return Number.isFinite(megabytes) && megabytes > 0 ? Math.floor(megabytes * MB) : FILE_LIMITS.store

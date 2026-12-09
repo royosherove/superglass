@@ -14,7 +14,7 @@ import { builtinHarnesses, builtinKeyVariables, CONFIG_FILE, loadConfig, ownKeyV
 const MARKER = 'placeholder-marker-not-a-key-0006-abcdef'
 const mine = (more: Record<string, unknown> = {}) => ({ id: 'mine', name: 'Mine', program: 'mine', args: ['{prompt}'], ...more })
 const BUILTIN = builtinHarnesses().map((recipe) => recipe.id)
-const NAMED_FILE = 'a file named with --agent-config or ARCH3D_AGENT_CONFIG when the server starts (the server then reads that file in place of this one)'
+const NAMED_FILE = 'a file named with --agent-config or SUPERGLASS_AGENT_CONFIG when the server starts (the server then reads that file in place of this one)'
 /** Which variable, said once and by its first sixty characters, and why it stops the file. */
 const isAKey = (variable: string, id: string): string =>
   `The harness "${id}" sets the variable "${variable.length > 60 ? `${variable.slice(0, 60)}…` : variable}". A variable whose name ends in _API_KEY, _TOKEN or _SECRET is taken for a key, and the workspace's own agent.json holds none: it travels with the diagrams. `
@@ -108,7 +108,7 @@ describe('the workspace\'s own agent.json', () => {
   ])('is not used where a recipe carries "%s", and names the field', async (field, more) => {
     const config = await loadConfig(await written([mine(more)]))
     expect(config.harnesses.map((recipe) => recipe.id)).toEqual(BUILTIN)
-    expect(config.error).toContain(`The harness "mine": "${field}" says where a key comes from, and is read only from a file named with --agent-config or ARCH3D_AGENT_CONFIG when the server starts, never from the workspace's own agent.json.`)
+    expect(config.error).toContain(`The harness "mine": "${field}" says where a key comes from, and is read only from a file named with --agent-config or SUPERGLASS_AGENT_CONFIG when the server starts, never from the workspace's own agent.json.`)
   })
 
   it('still takes a recipe that sets variables named otherwise, and one that says "signedOut" and "untested"', async () => {
@@ -167,7 +167,7 @@ describe('the workspace\'s own agent.json', () => {
 })
 
 describe('a config file somebody named', () => {
-  it.each(['--agent-config', 'ARCH3D_AGENT_CONFIG'])('may say where a key comes from, and may set a variable named as a key is (%s)', async (namedWith) => {
+  it.each(['--agent-config', 'SUPERGLASS_AGENT_CONFIG'])('may say where a key comes from, and may set a variable named as a key is (%s)', async (namedWith) => {
     const config = await loadConfig(await written([mine({ keyEnv: 'MINE_KEY', bedrock: { MINE_USE_BEDROCK: '1' }, signIn: ['key', 'bedrock'], env: { SOME_API_KEY: MARKER } })]), namedWith)
     expect(config.error).toBeUndefined()
     expect(config.harnesses.at(-1)).toMatchObject({ id: 'mine', keyEnv: 'MINE_KEY', bedrock: { MINE_USE_BEDROCK: '1' }, signIn: ['key', 'bedrock'] })

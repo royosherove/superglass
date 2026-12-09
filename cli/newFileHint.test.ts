@@ -19,7 +19,7 @@ async function made(file: string): Promise<string[]> {
   const folder = await mkdtemp(path.join(tmpdir(), 'arch3d-new-hint-'))
   folders.push(folder)
   const out: string[] = []
-  const io: Io = { out: (text) => out.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: folder, home: folder }
+  const io: Io = { out: (text) => out.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: folder, home: folder }
   expect(await run(['new', 'Probe', '--file', file], io)).toBe(EXIT.ok)
   return out.join('\n').split('\n')
 }

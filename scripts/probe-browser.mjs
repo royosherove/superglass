@@ -13,7 +13,7 @@ const variants = {
   'default-headless': { args: [] },
   'angle-metal': { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] },
   // The backends of a Linux machine with a graphics card: where one of them names the card as its renderer, set
-  // ARCH3D_ANGLE to it (gl-egl, vulkan) and the browser tests and the harness draw on the card.
+  // SUPERGLASS_ANGLE to it (gl-egl, vulkan) and the browser tests and the harness draw on the card.
   'angle-gl-egl': { args: ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'] },
   'angle-vulkan': { args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] },
   'swiftshader': { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },

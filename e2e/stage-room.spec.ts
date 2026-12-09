@@ -17,14 +17,14 @@ import { inSightIn, inSightUnnamed, keepInSight } from './stage-room/sight.ts'
  * selection on, at a screen factor of 1 and of 2 (a screen of double density), every pressed shape pressed twice, and
  * read at rest for two seconds. A row is green when it is clear, or when what it finds is written in
  * `KNOWN_ON_MAIN` and is no further, in px, than main has it; a known row that is clear fails until it is taken
- * out of that list. `ARCH3D_ROOM_MAIN=write`, the table pointed at the base's build, writes
+ * out of that list. `SUPERGLASS_ROOM_MAIN=write`, the table pointed at the base's build, writes
  * e2e/stage-room/main-places.json; every other run holds each row that is no known row
  * against it (a case's annotation "main's places" says which was done; "sent by the room" names what the room
  * sent elsewhere or hid, which is not held). SINCE THE SEAM the names of a selected shape no longer step aside
  * for the bar over it. THE FILE IS WRITTEN WHOLE, emptied first (`{}`), from main's
  * build at the first line after every landing that moves a placed thing by design.
  *
- * IT RUNS WHERE IT IS ASKED FOR: `ARCH3D_ROOM=short npx --no-install playwright test e2e/stage-room.spec.ts` (the
+ * IT RUNS WHERE IT IS ASKED FOR: `SUPERGLASS_ROOM=short npx --no-install playwright test e2e/stage-room.spec.ts` (the
  * sizes: src/stageRoom/tries/sizes.ts; the fault rows are the one size walked today), and `-g <id>` with it runs
  * the rows in which a thing is in sight, by its id of src/stageRoom/ranks.ts: a title names what the row's cell
  * brings up and what was read in sight in it on the tree's app (./stage-room/sight.ts). In a run of the whole suite
@@ -42,7 +42,7 @@ const grown = (found: Finding, known: Known): boolean => known.px !== undefined 
 for (const factor of SCREEN_FACTORS) {
   test.describe(`the fault rows at a screen factor of ${factor}`, () => {
     test.use({ deviceScaleFactor: Number(factor) })
-    test.skip(!ASKED, 'the table of tries runs by ARCH3D_ROOM=short until its minutes are in the suite’s passes')
+    test.skip(!ASKED, 'the table of tries runs by SUPERGLASS_ROOM=short until its minutes are in the suite’s passes')
 
     for (const fault of WALKED_ROWS) {
       // The title names the things in sight in the row: `-g <id>` runs the rows of a thing.
@@ -69,11 +69,11 @@ for (const factor of SCREEN_FACTORS) {
         expect(news.map((found) => `rule ${found.rule}: ${found.says}${known.some((entry) => same(found, entry)) ? ' (KNOWN_ON_MAIN has it, and not so far: it has grown)' : ''}`), row).toEqual([])
         const clear = known.filter((entry) => !walked.findings.some((found) => same(found, entry)))
         expect(clear.map((entry) => `rule ${entry.rule}: ${entry.a} and ${entry.b} (${entry.why})`), `${row}: KNOWN_ON_MAIN says this and the page is clear of it: take the row out of src/stageRoom/tries/known.ts`).toEqual([])
-        expect(sight ? [] : inSightUnnamed(walked.room, named), `${row}: in sight and not named by the case's title, so \`-g <id>\` would not run this row: walk it on the tree's app with ARCH3D_ROOM_SIGHT=write (e2e/stage-room/in-sight.json)`).toEqual([])
+        expect(sight ? [] : inSightUnnamed(walked.room, named), `${row}: in sight and not named by the case's title, so \`-g <id>\` would not run this row: walk it on the tree's app with SUPERGLASS_ROOM_SIGHT=write (e2e/stage-room/in-sight.json)`).toEqual([])
         if (mains !== 'held') return
         // A row that presses several shapes in turn does not hold the drawing's own words (./stage-room/places.ts says why).
         const held = apartFromMains(at, walked.room, !(fault.road.press && 'each' in fault.road.press))
-        expect(held, `${row}: e2e/stage-room/main-places.json has no such row: walk it on the base's build with ARCH3D_ROOM_MAIN=write`).not.toBeNull()
+        expect(held, `${row}: e2e/stage-room/main-places.json has no such row: walk it on the base's build with SUPERGLASS_ROOM_MAIN=write`).not.toBeNull()
         if (held!.sent.length > 0) test.info().annotations.push({ type: 'sent by the room', description: held!.sent.join('; ') })
         if (held!.wordsApart > 0) test.info().annotations.push({ type: 'the drawing’s words, not held', description: `${held!.wordsApart} names or icons stand apart from main’s` })
         expect(held!.apart, `${row}: not where the base's build has it (e2e/stage-room/main-places.json)`).toEqual([])

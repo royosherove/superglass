@@ -29,9 +29,9 @@ import { exportLocally } from './render'
  * the ID of a diagram in a workspace: on the running server when there is one, otherwise in the workspace
  * folder directly (the folder `superglass serve` would serve), so the CLI works the same with the server down.
  *
- * Which workspace, in order: `--server`, `--dir`, `ARCH3D_SERVER`, the server on the default address when it
+ * Which workspace, in order: `--server`, `--dir`, `SUPERGLASS_SERVER`, the server on the default address when it
  * answers (and is someone's to share: see `resolveWhere`), the app `start` noted for a folder in hand where it
- * answers (`startedInHand` of host/found.ts: an app on another port), `ARCH3D_DIR`, `./diagrams`.
+ * answers (`startedInHand` of host/found.ts: an app on another port), `SUPERGLASS_DIR`, `./diagrams`.
  *
  * The last of these depends on the folder the shell happens to be in, which an agent's shell may change
  * between two commands. So falling back to it is never silent: the command says on standard error which

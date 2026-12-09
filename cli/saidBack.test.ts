@@ -24,7 +24,7 @@ const LONGEST = 'm'.repeat(LONGEST_ARGUMENT - 2)
 /** What a wrong command line prints on standard error. */
 async function refused(args: string[]): Promise<string> {
   const err: string[] = []
-  const io: Io = { out: () => {}, err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: process.cwd(), home: process.cwd() }
+  const io: Io = { out: () => {}, err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: process.cwd(), home: process.cwd() }
   expect(await run(args, io)).toBe(EXIT.usage)
   return err.join('\n')
 }

@@ -86,7 +86,7 @@ interface Ran {
 async function arch3d(args: string[], env: NodeJS.ProcessEnv = {}, stdin = ''): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
-  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => stdin, env: { ARCH3D_PORT: '1', ...env }, cwd: '/work', home: '/people/ada' }
+  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => stdin, env: { SUPERGLASS_PORT: '1', ...env }, cwd: '/work', home: '/people/ada' }
   const code = await run(args, io)
   return { code, out: out.join('\n'), err: err.join('\n'), lines: out.join('\n').split('\n') }
 }
@@ -325,7 +325,7 @@ describe('superglass connect-agent', () => {
     serverSays([CHECKOUT])
     const planted = 'sk-test-never-shown'
     for (const line of [[], ['--prompt'], ['--json'], ['--kind', 'agents']]) {
-      const ran = await arch3d(['connect-agent', ...line, '--server', address], { ARCH3D_AGENT_CONFIG: `/people/ada/${planted}.json`, ANTHROPIC_API_KEY: planted })
+      const ran = await arch3d(['connect-agent', ...line, '--server', address], { SUPERGLASS_AGENT_CONFIG: `/people/ada/${planted}.json`, ANTHROPIC_API_KEY: planted })
       expect(ran.code).toBe(EXIT.ok)
       expect(ran.out + ran.err).not.toContain(planted)
     }
@@ -411,7 +411,7 @@ describe("superglass connect-agent, asked of the app's own server", () => {
     })
 
     it('names, for the address, a variable that every command reads', async () => {
-      const variable = /`(ARCH3D_[A-Z_]+)=<address>`/.exec(skill)?.[1] ?? ''
+      const variable = /`(SUPERGLASS_[A-Z_]+)=<address>`/.exec(skill)?.[1] ?? ''
       const found = await arch3d(['list'], { [variable]: running.url })
       expect(found.code).toBe(EXIT.ok)
       expect(found.out).toContain('Seen by nobody')

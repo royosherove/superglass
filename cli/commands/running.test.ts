@@ -45,7 +45,7 @@ function serving(folder: string[] = ['--dir', path.join(root, 'diagrams')], env:
     },
     outBytes: () => undefined,
     readStdin: async () => '',
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...env },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...env },
     cwd: root,
     home: homeOf(root),
   }

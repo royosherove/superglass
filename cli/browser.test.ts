@@ -26,7 +26,7 @@ describe("the system's opener of the browser", () => {
   it('is not started for what is no web address, and not where the variable that switches it off is set', () => {
     const { calls, start } = started()
     expect(openInBrowser('file:///etc/passwd', {}, start)).toBe(false)
-    expect(openInBrowser('http://127.0.0.1:4317/', { ARCH3D_NO_BROWSER: '1' }, start)).toBe(false)
+    expect(openInBrowser('http://127.0.0.1:4317/', { SUPERGLASS_NO_BROWSER: '1' }, start)).toBe(false)
     expect(calls).toEqual([])
   })
 })

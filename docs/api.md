@@ -59,12 +59,12 @@ One address serves both: the app for people at `/`, the API for programs under `
 
 | Option | Environment | Default | |
 | --- | --- | --- | --- |
-| `-p`, `--port <n>` | `ARCH3D_PORT` | `4317` | `0` picks a free port |
+| `-p`, `--port <n>` | `SUPERGLASS_PORT` | `4317` | `0` picks a free port |
 | `--host <address>` | | `127.0.0.1` | only this machine can reach it |
-| `-d`, `--dir <folder>` | `ARCH3D_DIR` | `./diagrams` | the workspace |
+| `-d`, `--dir <folder>` | `SUPERGLASS_DIR` | `./diagrams` | the workspace |
 | `--app <folder>` | | `dist/` next to the server | the built web app |
 | `--max-body <MB>` | | `64` | largest request body |
-| `--agent-config <file>` | `ARCH3D_AGENT_CONFIG` | `agent.json` in the workspace | more harnesses for the agent chat ([agent.md](agent.md)) |
+| `--agent-config <file>` | `SUPERGLASS_AGENT_CONFIG` | `agent.json` in the workspace | more harnesses for the agent chat ([agent.md](agent.md)) |
 
 Pass options after `--` with npm: `npm run serve -- --port 5000 --dir ~/diagrams`.
 

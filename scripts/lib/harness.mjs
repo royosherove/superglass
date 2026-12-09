@@ -6,7 +6,7 @@
 // Starts a private Vite dev server on a free port, opens headless Chromium with real GPU WebGL,
 // waits until the app's scene is ready, runs your callback, then shuts everything down.
 //
-// Set ARCH3D_AGENT=<name> to get a private dependency cache (safe when several of these run at once).
+// Set SUPERGLASS_AGENT=<name> to get a private dependency cache (safe when several of these run at once).
 import { chromium } from '@playwright/test'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -19,15 +19,15 @@ import { takeSlot } from './slots.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
-// The ANGLE backend that draws WebGL: "metal", what a Mac has, unless ARCH3D_ANGLE names another (the same rule as
+// The ANGLE backend that draws WebGL: "metal", what a Mac has, unless SUPERGLASS_ANGLE names another (the same rule as
 // playwright.config.ts). Linux has no Metal, so with nothing set Chromium draws in software there, which is all a
-// machine without a graphics card can do; on a Linux machine WITH one, ARCH3D_ANGLE=gl-egl draws on the card
+// machine without a graphics card can do; on a Linux machine WITH one, SUPERGLASS_ANGLE=gl-egl draws on the card
 // (`node scripts/probe-browser.mjs` prints the renderer each backend gives).
 const renderer = variableSet(process.env, 'ANGLE')
 const ANGLE = renderer?.value || 'metal'
 if (!/^[a-z0-9-]+$/.test(ANGLE)) throw new Error(`${renderer?.setAs} is "${ANGLE}": name an ANGLE backend, such as metal, gl-egl or vulkan.`)
 
-/** Chromium flags that give headless runs hardware WebGL (Metal via ANGLE on macOS; ARCH3D_ANGLE names another backend). */
+/** Chromium flags that give headless runs hardware WebGL (Metal via ANGLE on macOS; SUPERGLASS_ANGLE names another backend). */
 export const CHROMIUM_ARGS = [`--use-angle=${ANGLE}`, '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars']
 
 function freePort() {
@@ -92,7 +92,7 @@ const bootAsked = Number(variableValue(process.env, 'BOOT_TIMEOUT'))
 /**
  * How long a fresh app may take to come up, in milliseconds. A private dev server compiles the app at its first
  * page, and when sixty of them start on one machine that takes far longer than on a quiet one: two minutes by
- * default, or ARCH3D_BOOT_TIMEOUT.
+ * default, or SUPERGLASS_BOOT_TIMEOUT.
  */
 export const BOOT_TIMEOUT = bootAsked > 0 ? bootAsked : 120_000
 

@@ -659,7 +659,7 @@ async function refusedByPolicy(page: Page): Promise<() => Promise<string[]>> {
  */
 function needsPolicy(answer: { headers(): Record<string, string> } | null): void {
   const sent = answer?.headers()['content-security-policy'] !== undefined
-  if (!sent) console.warn(`NOT TRIED: "${test.info().title}". This server sends the page with no policy: run the app's own server (node dist-server/server.js) and name its port in ARCH3D_E2E_PORT.`)
+  if (!sent) console.warn(`NOT TRIED: "${test.info().title}". This server sends the page with no policy: run the app's own server (node dist-server/server.js) and name its port in SUPERGLASS_E2E_PORT.`)
   test.skip(!sent, "A development or preview server sends no policy: it is the app's own server's.")
 }
 

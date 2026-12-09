@@ -52,11 +52,11 @@ A `<diagram>` argument is one of two things.
    refused by every command. So is a text after `--server` that is empty, blank or no address at all, also by
    a command that asks no server.
 2. `--dir <folder>`: that folder of `.superglass.json` files, directly, with no server.
-3. `ARCH3D_SERVER`: that server. It must answer.
-4. The server on `http://127.0.0.1:4317` (`ARCH3D_PORT` moves the port), when one answers. A server that an
+3. `SUPERGLASS_SERVER`: that server. It must answer.
+4. The server on `http://127.0.0.1:4317` (`SUPERGLASS_PORT` moves the port), when one answers. A server that an
    agent session started for itself (the [MCP server](mcp.md#which-superglass-server-it-uses) does, when none is
    running) counts only when it serves the folder of step 5: it belongs to that session, not to every shell.
-5. The folder `ARCH3D_DIR`, else `./diagrams`, directly.
+5. The folder `SUPERGLASS_DIR`, else `./diagrams`, directly.
 
 So with a server running (`superglass serve`) the commands talk to it, and anyone who has the diagram open in the
 app sees each change as it is made. Without one they do the same work on the files: the same folder the server
@@ -96,8 +96,8 @@ place.
 
 ## Commands
 
-A command that falls back to `./diagrams` of the current folder (no `--dir`, no `ARCH3D_DIR`, no server) says so
-on standard error, with the folder: an agent whose shell moves between calls should set `ARCH3D_DIR` once.
+A command that falls back to `./diagrams` of the current folder (no `--dir`, no `SUPERGLASS_DIR`, no server) says so
+on standard error, with the folder: an agent whose shell moves between calls should set `SUPERGLASS_DIR` once.
 
 `superglass <command> --help` prints the full help of each. Every command takes `--server`, `--dir`, `--json` and
 `--help`.
@@ -115,7 +115,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass check <diagram> [--in <diagram>]` | what is wrong with the picture, in words: overlaps, a connector through a shape, along another or round on itself (with the operation that straightens it), a label on a shape, an empty zone, a label the app cannot fit; then which diagrams were checked (`Checked 3 diagrams:`, the main one and each diagram inside a shape with what was found in it). `--in g2` (or `main`, or a diagram's name) checks one diagram alone, says which were not checked and leaves the factory's list out (`The factory's findings are of the whole drawing: superglass factory <d>.`). Without `--in`: then, when there is any, what is left to fix as a factory ("As a factory, to fix (1 worth fixing):"), numbered, each finding with its fixes by name. Exit 0 when nothing is wrong with the picture, 4 when something is (what it says about the factory does not change the exit code) |
 | `superglass undo <diagram>` | take back the last change (a layout, a batch, an edit saved from the app); again for the one before. A run kept with `run --keep` is a record, not a change: it stays, also when it was kept after the change that is taken back |
 | `superglass delete <diagram> [--if-revision <n>]` | delete it |
-| `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `ARCH3D_NO_BROWSER=1`) only prints |
+| `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `SUPERGLASS_NO_BROWSER=1`) only prints |
 
 ### Drawing
 
@@ -520,7 +520,7 @@ on and the server takes it while that view is added and on, and says why not oth
 
 | Command | |
 | --- | --- |
-| `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `ARCH3D_DIR`, else `~/superglass-diagrams`), then the report of `doctor`. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
+| `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then the report of `doctor`. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
 | `superglass doctor [--try-agent] [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app; with `--try-agent`, and never without it, ask the agent one short question and say whether it answers. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>]` | start the [server](api.md#start-the-server). `--open` opens the app. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
@@ -543,10 +543,10 @@ you pass `--keep`.
 To use the app, read [running.md](running.md).
 
 `superglass start` is `superglass serve` with the sure choices, never a second server. It runs `serve` in the
-background, opens the app in the browser (`--no-open`, or `ARCH3D_NO_BROWSER=1`: it prints the address
+background, opens the app in the browser (`--no-open`, or `SUPERGLASS_NO_BROWSER=1`: it prints the address
 instead) and prints the report of `doctor`. Every option of `serve` passes through. What differs is the
 workspace: `serve` keeps `./diagrams` of the folder it was run in; `start` keeps ONE folder whichever folder it
-was run in: `--dir`, else `ARCH3D_DIR`, else `~/superglass-diagrams`. So the diagrams of a `serve` stay where they
+was run in: `--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`. So the diagrams of a `serve` stay where they
 are, and `start` shows a new, empty workspace unless it is given that folder.
 
 - Run in a folder that has diagrams in `./diagrams`, it says how many and gives the line that runs the app on them
@@ -561,7 +561,7 @@ are, and `start` shows a new, empty workspace unless it is given that folder.
   in it (`npx superglass stop --server http://127.0.0.1:5000`) and notes the address in the workspace (the file
   `.arch3d-started.json`, written at every start): every command that is given no address finds that app where
   nothing answers on the usual port, by the note in `./diagrams` of the folder it is typed in (or `--dir`, or
-  `ARCH3D_DIR`), then by the one in the workspace `start` uses. The line of a folder with diagrams of its own
+  `SUPERGLASS_DIR`), then by the one in the workspace `start` uses. The line of a folder with diagrams of its own
   names the port too (`… then npx superglass start --dir ./diagrams --port 5000`). A workspace folder
   that `start` made is said to be new and empty.
 - Where the server on the port shows ANOTHER folder (a plain `superglass serve`, say), it starts nothing: it says
@@ -597,7 +597,7 @@ ok   Pictures (PNG, PDF): Chromium is here
 Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.
 ```
 
-It speaks to the server it was pointed at (`--server`, `ARCH3D_SERVER`, else `http://127.0.0.1:4317`). A
+It speaks to the server it was pointed at (`--server`, `SUPERGLASS_SERVER`, else `http://127.0.0.1:4317`). A
 server whose workspace is no folder of this computer (an app on another computer of yours, reached
 through a forwarded port) is described by its own answers alone: the workspace's rights, the agent's
 tools and Chromium are then three `?` lines that say "cannot be seen from here", and the last line no
@@ -639,7 +639,7 @@ superglass connect-agent checkout --prompt   # the same for that open diagram, b
 superglass connect-agent --json              # what the server answers at GET /api/connect (api.md)
 ```
 
-- It asks the server at `--server`, `ARCH3D_SERVER` or `http://127.0.0.1:4317`, as `superglass status` does. With
+- It asks the server at `--server`, `SUPERGLASS_SERVER` or `http://127.0.0.1:4317`, as `superglass status` does. With
   none running it says what `superglass status` says and exits with 5.
 - It prints whether agents can connect and where the app runs, what an agent outside the app gets (held
   against the chat inside it), each diagram that a tab has open by its name and id, the steps that set one kind
@@ -821,10 +821,10 @@ you connect to it like to any other. Exports hold the photo whole.
 | `superglass files add <path> --diagram <diagram> [--label <text>]` | stores it and adds a picture shape that shows it; `--label` names the shape (default: the file's name) |
 
 The bounds: a file is at most 32 MB, a picture at most 4096 px on a side and 8 MB, a workspace's store 2 GB
-(`superglass serve --max-files <MB>`, or `ARCH3D_MAX_FILES`), and a server takes 60 uploads a minute from one client.
-A diagram that is a file of its own (`--diagram ./drawing.superglass.json`, no workspace) keeps the bytes inside
-itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card would carry: what follows
-the last slash, without control characters, at most 120 characters.
+(`superglass serve --max-files <MB>`, or `SUPERGLASS_MAX_FILES`), and a server takes 60 uploads a minute from
+one client. A diagram that is a file of its own (`--diagram ./drawing.superglass.json`, no workspace) keeps the
+bytes inside itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card would carry:
+what follows the last slash, without control characters, at most 120 characters.
 
 A shape whose file is not in the store says "File not here" on the stage, over its small picture where it has one,
 and an export names it under its `Wrote …` line (`1 file is not here: "photo.png". …`; `said` with `--json`). Store

@@ -40,10 +40,10 @@ add no second one.
 
 | Option | Environment | |
 | --- | --- | --- |
-| `--dir <folder>` | `ARCH3D_DIR` | the workspace folder of the Superglass server it starts when none is running. Default `./diagrams` in the folder the client starts it in; `~/superglass-diagrams` when that folder cannot be written to (desktop apps start servers in `/`). |
-| `--server <url>` | `ARCH3D_SERVER` | use this Superglass server, which must be running |
+| `--dir <folder>` | `SUPERGLASS_DIR` | the workspace folder of the Superglass server it starts when none is running. Default `./diagrams` in the folder the client starts it in; `~/superglass-diagrams` when that folder cannot be written to (desktop apps start servers in `/`). |
+| `--server <url>` | `SUPERGLASS_SERVER` | use this Superglass server, which must be running |
 | `--port <n>` | | the port of the server it starts (default: 4317 when free, else any free port) |
-| | `ARCH3D_NO_BROWSER=1` | `open_in_browser` never opens a browser |
+| | `SUPERGLASS_NO_BROWSER=1` | `open_in_browser` never opens a browser |
 
 `node dist-server/mcp.js` is the same server without the rest of the command line.
 
@@ -54,10 +54,10 @@ using) goes to standard error, where MCP clients keep their server logs.
 
 ## Which Superglass server it uses
 
-1. The one it was pointed at with `--server` or `ARCH3D_SERVER`. It must answer; nothing else is tried.
-2. Otherwise the server someone has running on `http://127.0.0.1:4317` with `superglass serve` (`ARCH3D_PORT`
+1. The one it was pointed at with `--server` or `SUPERGLASS_SERVER`. It must answer; nothing else is tried.
+2. Otherwise the server someone has running on `http://127.0.0.1:4317` with `superglass serve` (`SUPERGLASS_PORT`
    moves the port): the agent then draws into the workspace that person has open in the app. (When `--dir` or
-   `ARCH3D_DIR` names another folder than the one that server serves, the running server is left alone and
+   `SUPERGLASS_DIR` names another folder than the one that server serves, the running server is left alone and
    step 3 applies.)
 3. Otherwise it starts one inside its own process: on port 4317 when it is free, so the app is at the usual
    address and the `superglass` command finds it, and on a free port when it is not. It stops when the MCP client
@@ -347,7 +347,7 @@ Notes on a few of them:
   and should leave `layout_diagram` of a shared diagram to one agent at the end
   ([several agents at once](api.md#several-agents-at-once)).
 - **The agent chat in the app** ([agent.md](agent.md)) runs the person's own harness with these tools against
-  the server the app is served by: `node dist-server/mcp.js --server <url>` (or `ARCH3D_SERVER=<url>`), which pins
+  the server the app is served by: `node dist-server/mcp.js --server <url>` (or `SUPERGLASS_SERVER=<url>`), which pins
   the MCP server to that Superglass server instead of looking for one or starting its own.
 - **`export_diagram`** writes into `exports/` in the workspace folder unless `path` says otherwise (a relative
   path is taken from the workspace folder). The path comes from a model, so the tool only ever writes a file of

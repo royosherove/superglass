@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { placesOf } from '../scripts/name-guard.mjs'
-import { CHECKS_VARIABLES, variableNames, VARIABLES } from './api/variables.mjs'
+import { CHECKS_VARIABLES, variableDefault, variableNames, VARIABLES, variableWritten } from './api/variables.mjs'
 import { TECH } from './name.mjs'
 
 /**
@@ -91,6 +91,25 @@ describe('who reads a variable of the product', () => {
     const said = text.indexOf('setTwiceSaid(process.env)')
     expect(said).toBeGreaterThan(-1)
     expect(text.indexOf('startServer(')).toBeGreaterThan(said)
+  })
+
+  it('a variable is said, and a default is laid, under today’s word: the name that is written is the first of the names that are read, and no default is laid where an earlier name is set', () => {
+    for (const name of [...VARIABLES, ...CHECKS_VARIABLES]) expect(variableWritten(name), name).toBe(variableNames(name)[0])
+    // A default in objects of the row's own: this process sets no name.
+    const [todays, earlier] = variableNames('AGENT')
+    const none: Record<string, string> = {}
+    variableDefault(none, 'AGENT', 'a-session')
+    expect(none).toEqual({ [todays]: 'a-session' })
+    const held = { [earlier]: 'theirs' }
+    variableDefault(held, 'AGENT', 'a-session')
+    expect(held).toEqual({ [earlier]: 'theirs' })
+  })
+
+  it('the check of the built tools hands the caller’s file of agents on, to the server that it starts, under every name of its variable, and types no name of it: held by the text of its file, which starts the built tools where it is loaded', () => {
+    const text = readFileSync(join(ROOT, 'mcp/built.mjs'), 'utf8')
+    expect(text).toMatch(/Object\.fromEntries\(variableNames\('AGENT_CONFIG'\)\.map\(/)
+    // A name that is typed there is one word's alone: a built copy that reads another word would start without the caller's file.
+    expect(variableNames('AGENT_CONFIG').filter((name) => text.includes(name))).toEqual([])
   })
 
   it('the scripts’ shared harness, started by itself, takes the renderer from its variable under today’s name before the earlier one and under the earlier one where it alone is set, and refuses a word under the name that was set', () => {

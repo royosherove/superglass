@@ -12,7 +12,7 @@ import type { Io } from './io'
 import { expandHome, forgivingId, openDiagram, parseDiagramRef, resolveWhere, shown } from './where'
 
 function io(cwd: string, env: NodeJS.ProcessEnv = {}): Io {
-  return { out: () => undefined, err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: { ARCH3D_PORT: '1', ...env }, cwd, home: '/home/ada' }
+  return { out: () => undefined, err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: { SUPERGLASS_PORT: '1', ...env }, cwd, home: '/home/ada' }
 }
 
 describe('parseDiagramRef', () => {
@@ -122,12 +122,12 @@ describe('where a command works', () => {
     const where = await resolveWhere({}, io(dir))
     expect(where).toMatchObject({ kind: 'folder' })
     expect(where.kind === 'folder' && where.workspace.dir).toBe(path.join(dir, 'diagrams'))
-    const fromEnv = await resolveWhere({}, io(dir, { ARCH3D_DIR: '~/shared' }))
+    const fromEnv = await resolveWhere({}, io(dir, { SUPERGLASS_DIR: '~/shared' }))
     expect(fromEnv.kind === 'folder' && fromEnv.workspace.dir).toBe('/home/ada/shared')
   })
 
   it('--dir wins over the environment; --server wins over --dir', async () => {
-    const where = await resolveWhere({ dir: 'mine' }, io(dir, { ARCH3D_SERVER: 'http://127.0.0.1:1' }))
+    const where = await resolveWhere({ dir: 'mine' }, io(dir, { SUPERGLASS_SERVER: 'http://127.0.0.1:1' }))
     expect(where.kind === 'folder' && where.workspace.dir).toBe(path.join(dir, 'mine'))
     await expect(resolveWhere({ server: 'http://127.0.0.1:1', dir: 'mine' }, io(dir))).rejects.toMatchObject({ exit: EXIT.unavailable })
   })
@@ -135,18 +135,18 @@ describe('where a command works', () => {
   it('uses the server a person runs; one that an agent session started only for that session\'s folder', async () => {
     const served = path.join(dir, 'served', 'diagrams')
     const person = await startServer({ dir: served, port: 0, watch: false })
-    const env = { ARCH3D_PORT: String(person.port) }
+    const env = { SUPERGLASS_PORT: String(person.port) }
     expect(await resolveWhere({}, io(dir, env))).toMatchObject({ kind: 'server', health: { workspace: served } })
     await person.close()
 
     const agent = await startServer({ dir: served, port: 0, watch: false, startedBy: 'mcp' })
-    const agentEnv = { ARCH3D_PORT: String(agent.port) }
+    const agentEnv = { SUPERGLASS_PORT: String(agent.port) }
     // From another folder the command works on its own files...
     const other = await resolveWhere({}, io(dir, agentEnv))
     expect(other.kind === 'folder' && other.workspace.dir).toBe(path.join(dir, 'diagrams'))
     // ...from the folder that server serves, it goes through the server, so the app shows the change.
     expect((await resolveWhere({}, io(path.join(dir, 'served'), agentEnv))).kind).toBe('server')
-    expect((await resolveWhere({}, io(dir, { ...agentEnv, ARCH3D_DIR: served }))).kind).toBe('server')
+    expect((await resolveWhere({}, io(dir, { ...agentEnv, SUPERGLASS_DIR: served }))).kind).toBe('server')
     // Asked for by address, it is used from anywhere.
     expect((await resolveWhere({ server: agent.url }, io(dir))).kind).toBe('server')
     await agent.close()
@@ -210,10 +210,10 @@ describe('the server address', () => {
     expect(() => normalizeServerUrl('http://')).toThrow(/is not a server address/)
   })
 
-  it('defaultServerUrl follows ARCH3D_PORT', () => {
+  it('defaultServerUrl follows SUPERGLASS_PORT', () => {
     expect(defaultServerUrl({})).toBe('http://127.0.0.1:4317')
-    expect(defaultServerUrl({ ARCH3D_PORT: '5000' })).toBe('http://127.0.0.1:5000')
-    expect(defaultServerUrl({ ARCH3D_PORT: 'nope' })).toBe('http://127.0.0.1:4317')
+    expect(defaultServerUrl({ SUPERGLASS_PORT: '5000' })).toBe('http://127.0.0.1:5000')
+    expect(defaultServerUrl({ SUPERGLASS_PORT: 'nope' })).toBe('http://127.0.0.1:4317')
   })
 
   it('defaultServerUrl follows the port\'s variable under today\'s word before the earlier one', () => {

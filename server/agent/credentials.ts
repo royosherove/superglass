@@ -8,7 +8,7 @@ import type { HarnessRecipe } from './harnesses'
  * Amazon Bedrock by the server's own role.
  *
  * Which one is in use needs no stored choice: a key where the server's own environment holds one in the
- * variable the recipe names, else Bedrock where the server was started with `ARCH3D_AGENT_THROUGH=bedrock` and
+ * variable the recipe names, else Bedrock where the server was started with `SUPERGLASS_AGENT_THROUGH=bedrock` and
  * the recipe has it, else the login.
  */
 

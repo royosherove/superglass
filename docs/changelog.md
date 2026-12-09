@@ -18,6 +18,10 @@
   under its own name. Where a workspace holds one diagram under both endings, the app names both files and
   changes neither until you rename one. A copy of the app made before the name changed lists `.arch3d.json`
   files alone.
+- Environment variables are now named `SUPERGLASS_PORT`, `SUPERGLASS_AGENT_CONFIG` and so on. The earlier
+  names (`ARCH3D_PORT`, `ARCH3D_AGENT_CONFIG` and so on) still work when the new name is not set. If both are
+  set to different values, the new one is used, and `serve` and `start` say so in one line. A copy of the app
+  from before the name change reads only the earlier names.
 - The workspace of `npx superglass start` is `superglass-diagrams` in your home. Where `arch3d-diagrams` is
   there and the new folder is not, `start` opens that one and makes no folder beside it; where both are
   there, it opens the new one and says how many diagrams the other holds. To rename the folder yourself:

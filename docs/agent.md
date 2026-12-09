@@ -516,7 +516,7 @@ sees the diagram and no files.
   device and inode, as the server does.) No process of the server's stands between the server and the agent: what the agent writes comes
   into the chat as it is written, the turn ends as the agent ended, and Stop, the turn's limits and the
   server's close reach the agent and whatever it started as they do in a turn with no folder. The agent gets
-  the turn's environment whole, but for a variable of your own named `ARCH3D_LAUNCHER_NODE_OPTIONS`, which
+  the turn's environment whole, but for a variable of your own named `SUPERGLASS_LAUNCHER_NODE_OPTIONS`, which
   does not reach it through the launcher; the launcher's own `node` is started without `NODE_OPTIONS`, so that it loads
   nothing by it from your folder, and the agent gets `NODE_OPTIONS` as it was. A program file that has no
   `#!` line (a recipe of your own may name one) is run by `/bin/sh` where the launcher is used. A turn with
@@ -839,7 +839,7 @@ one file, the first of these that is given:
 
 1. the file named when the server starts: `superglass serve --agent-config <file>` (the same flag on
    `node dist-server/server.js`);
-2. the file named by the `ARCH3D_AGENT_CONFIG` environment variable when the server starts;
+2. the file named by the `SUPERGLASS_AGENT_CONFIG` environment variable when the server starts;
 3. `agent.json` in the workspace folder.
 
 ```json
@@ -875,7 +875,7 @@ one file, the first of these that is given:
 | `signedOut` | How to tell that nobody is signed in to it: `{ "args", "says", "note" }`: the arguments that ask it who is signed in, words of its answer when nobody is (compared without regard to capitals), and the note to show then. The server runs the program with these arguments when the list of agents is read and before a message (it remembers the answer for 30 seconds). |
 | `untested` | `true`, or one sentence on how far it was tried: a whole turn with this recipe is not tried. Where the program is installed, its note in the list says so. |
 | `keyEnv` | The variable its key travels in: where it is set in the terminal that starts the server, this recipe's program is handed it, and no other agent's (below). Only in a file you name. |
-| `bedrock` | The variables that make it ask Amazon Bedrock with your own AWS credentials, and no key: its program is handed them where the server was started with `ARCH3D_AGENT_THROUGH=bedrock` and the recipe's key is not set. Only in a file you name. |
+| `bedrock` | The variables that make it ask Amazon Bedrock with your own AWS credentials, and no key: its program is handed them where the server was started with `SUPERGLASS_AGENT_THROUGH=bedrock` and the recipe's key is not set. Only in a file you name. |
 | `signIn` | The ways it can get its credential, of `"login"`, `"key"`, `"bedrock"`. Left out: its own login, and a key or Bedrock where `keyEnv` or `bedrock` is there. A recipe that names a `keyEnv` and lists its ways lists `"key"` among them: a file that says one without the other is not used, and says so. Only in a file you name. |
 | `model`, `effort` | The models and the efforts a person may choose for it, and how the chosen one reaches the program: see [Choosing the agent, the model and the effort](#choosing-the-agent-the-model-and-the-effort), which also has the file's `models` (more models for a built-in harness). |
 
@@ -910,7 +910,7 @@ agents and no others gives a recipe to each built-in id (`claude`, `kiro`, `code
 the id of a built-in one takes its place. A file that is no JSON is said without its own text ("… is not
 used: It is not valid JSON: the mistake is at line 3, column 20."), so a value written without its quotation
 marks is not said back. A path that is not absolute is taken from the folder the server was started in. A `~` at
-the start of the variable is your home folder (`ARCH3D_AGENT_CONFIG=~/superglass/agent.json` works from a `.env`
+the start of the variable is your home folder (`SUPERGLASS_AGENT_CONFIG=~/superglass/agent.json` works from a `.env`
 file or a service unit, where no shell expands it; in the option your shell does, and so does `superglass serve`).
 Only `agent.json` in the workspace may be absent without a word: it is optional. `limits` can set
 `messageChars`, `turnSeconds`, `maxRunning` and `outputBytes`.
@@ -923,7 +923,7 @@ stops the file from being used. The built-in agents still work, and `configError
 variable, never a value: "… sets the variable "GITHUB_TOKEN". A variable whose name ends in _API_KEY, _TOKEN
 or _SECRET is taken for a key, and the workspace's own agent.json holds none: it travels with the diagrams.
 Take the variable out of this file, and move what this file says to a file named with --agent-config or
-ARCH3D_AGENT_CONFIG when the server starts (the server then reads that file in place of this one). There a
+SUPERGLASS_AGENT_CONFIG when the server starts (the server then reads that file in place of this one). There a
 recipe may set it, or name it as its "keyEnv" and find it set where the server is started: either way it
 reaches the program of a recipe that names it, and no other agent's." The variable's name is said once, by
 its first sixty characters. Where the recipe has the id of a built-in agent whose own list (below) has the
@@ -1046,7 +1046,7 @@ again, unless the last look ended less than two seconds ago and no turn of that 
 
 `signIn` lists the ways a harness can get its credential (`login`, `key`, `bedrock`), and `signInBy` the one
 this server would use now: a key where the variable that its recipe names as `keyEnv` is set where the server
-was started, else Amazon Bedrock where the server was started with `ARCH3D_AGENT_THROUGH=bedrock` and the
+was started, else Amazon Bedrock where the server was started with `SUPERGLASS_AGENT_THROUGH=bedrock` and the
 recipe has it, else the program's own login. Kiro CLI, Codex CLI and Gemini CLI have no `keyEnv`: the list
 says `login` of them also where a variable of their own list (the table above) is set, which their program
 is handed and reads by itself. Where a key or Bedrock is what would be used, or a variable of the recipe's
@@ -1868,7 +1868,7 @@ that are not served from this machine. On top of that:
 - **"The server was shut down, so the agent was stopped."**: the server was closed while the agent was
   working. What the agent had changed by then is saved; start the server again and send the message again.
 - **"… is not used: …" above the chat** (`configError`): the config file for harnesses has a mistake, or what
-  was named with `--agent-config` or `ARCH3D_AGENT_CONFIG` is not there or is a folder. The sentence says
+  was named with `--agent-config` or `SUPERGLASS_AGENT_CONFIG` is not there or is a folder. The sentence says
   which. Correct the file and reload the tab: the server reads it again every time the harnesses are asked
   for, so it need not be started again (a wrong path in the option or the variable does need a new start).
   Where the file was named with the option or the variable, the chat has no agent to choose until then: such

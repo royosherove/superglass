@@ -49,7 +49,7 @@ async function arch3d(args: string[], options: { cwd?: string; stdin?: string; e
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => options.stdin ?? '',
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...options.env },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: path.join(root, 'home'),
   }
@@ -380,9 +380,9 @@ describe('on a workspace folder, with no server', () => {
     expect(listed.out).toMatch(/checkout-flow\s+Checkout flow\s+1\s+2\s+1/)
     expect((await arch3d(['list', '--json'], { cwd: dir })).json().diagrams).toHaveLength(1)
 
-    // --dir and ARCH3D_DIR name the folder from anywhere.
+    // --dir and SUPERGLASS_DIR name the folder from anywhere.
     expect((await arch3d(['outline', 'checkout-flow', '--dir', path.join(dir, 'diagrams')])).out).toContain('"Orders"')
-    expect((await arch3d(['outline', 'checkout-flow'], { env: { ARCH3D_DIR: path.join(dir, 'diagrams') } })).out).toContain('"Orders"')
+    expect((await arch3d(['outline', 'checkout-flow'], { env: { SUPERGLASS_DIR: path.join(dir, 'diagrams') } })).out).toContain('"Orders"')
 
     expect((await arch3d(['new', 'Other', '--id', 'checkout-flow'], { cwd: dir })).code).toBe(EXIT.refused)
     expect((await arch3d(['outline', 'no-such'], { cwd: dir })).code).toBe(EXIT.notFound)
@@ -411,7 +411,7 @@ describe('on a workspace folder, with no server', () => {
     const ran = await arch3d(['list', '--server', 'http://127.0.0.1:1'])
     expect(ran.code).toBe(EXIT.unavailable)
     expect(ran.err).toContain('No Superglass server is answering at http://127.0.0.1:1 (given with --server)')
-    expect((await arch3d(['list'], { env: { ARCH3D_SERVER: '127.0.0.1:1' } })).err).toContain('from ARCH3D_SERVER')
+    expect((await arch3d(['list'], { env: { SUPERGLASS_SERVER: '127.0.0.1:1' } })).err).toContain('from SUPERGLASS_SERVER')
     expect((await arch3d(['list', '--server', 'ftp://nope'])).code).toBe(EXIT.usage)
   })
 
@@ -483,7 +483,7 @@ describe('against a running server', () => {
     expect((await arch3d(['open', 'checkout', '--print', ...server, '--json'])).json()).toMatchObject({ url: `${running.url}/?doc=checkout`, opened: false })
     expect((await arch3d(['open', 'no-such', ...server])).code).toBe(EXIT.notFound)
     // A file in the folder the server serves has an address too.
-    const viaFile = await arch3d(['open', path.join(running.workspace.dir, 'checkout.superglass.json'), '--print'], { env: { ARCH3D_SERVER: running.url } })
+    const viaFile = await arch3d(['open', path.join(running.workspace.dir, 'checkout.superglass.json'), '--print'], { env: { SUPERGLASS_SERVER: running.url } })
     expect(viaFile.out).toBe(`${running.url}/?doc=checkout`)
   })
 

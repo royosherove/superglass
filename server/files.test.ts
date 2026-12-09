@@ -131,13 +131,13 @@ describe('an upload', () => {
 
   it('refuses a new file when the store is full, with the sentence that names the way out', async () => {
     const before = await stored()
-    process.env.ARCH3D_MAX_FILES = '0.00001'
+    process.env.SUPERGLASS_MAX_FILES = '0.00001'
     try {
       const { status, error } = await upload(unlike(4), 'one too many.bin')
       expect(status).toBe(507)
       expect(error).toBe("This workspace's files are full (10 bytes). Whoever runs the server can start it with more room: --max-files <MB>.")
     } finally {
-      delete process.env.ARCH3D_MAX_FILES
+      delete process.env.SUPERGLASS_MAX_FILES
     }
     expect(await stored()).toEqual(before)
   })

@@ -39,7 +39,7 @@ async function arch3d(args: string[], options: { cwd?: string; stdin?: string; e
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => options.stdin ?? '',
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...options.env },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: path.join(root, 'home'),
   }
@@ -145,15 +145,15 @@ describe('which workspace a command uses', () => {
     const made = await arch3d(['new', 'Checkout'], { cwd: here })
     expect(made.code).toBe(EXIT.ok)
     expect(made.err).toContain(`Note: no Superglass server is running, so this command works on the folder ${path.join(here, 'diagrams')}`)
-    expect(made.err).toContain('--dir <folder>, set ARCH3D_DIR')
+    expect(made.err).toContain('--dir <folder>, set SUPERGLASS_DIR')
     // The result itself is unchanged, and JSON output stays JSON.
     expect((await arch3d(['list', '--json'], { cwd: here })).json().diagrams).toHaveLength(1)
   })
 
-  it('stays quiet when the folder was chosen: --dir, ARCH3D_DIR or a file', async () => {
+  it('stays quiet when the folder was chosen: --dir, SUPERGLASS_DIR or a file', async () => {
     const chosen = await folder('chosen')
     expect((await arch3d(['new', 'A', '--dir', chosen])).err).toBe('')
-    expect((await arch3d(['list'], { env: { ARCH3D_DIR: chosen } })).err).toBe('')
+    expect((await arch3d(['list'], { env: { SUPERGLASS_DIR: chosen } })).err).toBe('')
     expect((await arch3d(['outline', path.join(chosen, 'a.superglass.json')])).err).toBe('')
   })
 
@@ -161,7 +161,7 @@ describe('which workspace a command uses', () => {
     const theirs = await folder('agent-session')
     const session = await startServer({ dir: theirs, port: 0, watch: false, startedBy: 'mcp' })
     try {
-      const env = { ARCH3D_PORT: String(session.port) }
+      const env = { SUPERGLASS_PORT: String(session.port) }
       const mine = await folder('mine')
       const listed = await arch3d(['list'], { cwd: mine, env })
       expect(listed.err).toContain(`belongs to an agent session and serves ${theirs}`)

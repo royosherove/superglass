@@ -47,7 +47,7 @@ function checkAsked(diagram?: string): Asked {
 async function arch3d(dir: string, args: string[], stdin = ''): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = []
   const err: string[] = []
-  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')), readStdin: async () => stdin, env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: path.join(dir, '..'), home: path.join(dir, '..', 'home') }
+  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')), readStdin: async () => stdin, env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: path.join(dir, '..'), home: path.join(dir, '..', 'home') }
   const code = await run([...args, '--dir', dir], io)
   return { code, out: out.join('\n'), err: err.join('\n') }
 }

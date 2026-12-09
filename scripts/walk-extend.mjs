@@ -8,8 +8,8 @@
 //   node scripts/walk-extend.mjs --built         walk on the build that folder holds from the run before
 //
 // Exits 1 unless every expectation passed, and 2 where the agent that answers is not the stand-in: nothing is
-// sent to an agent then. On a machine with a graphics card: ARCH3D_ANGLE=gl-egl for the walk, and
-// ARCH3D_PICTURES_ANGLE=vulkan for its two pairs of pictures (both pictures of a pair are drawn by one backend).
+// sent to an agent then. On a machine with a graphics card: SUPERGLASS_ANGLE=gl-egl for the walk, and
+// SUPERGLASS_PICTURES_ANGLE=vulkan for its two pairs of pictures (both pictures of a pair are drawn by one backend).
 //
 // WHAT IT STANDS ON. Its own build of the app and of the server (nothing another engineer serves), its own
 // server on a free port with `timeout` in front where the machine has one, its own workspace folder with
@@ -81,7 +81,7 @@ function timeAt(step, what, ms, bound) {
 
 function run(program, args, log) {
   return new Promise((resolve, reject) => {
-    execFile(program, args, { cwd: ROOT, env: { ...process.env, ARCH3D_SERVER: '' }, timeout: 600_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile(program, args, { cwd: ROOT, env: { ...process.env, SUPERGLASS_SERVER: '' }, timeout: 600_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (log) fs.writeFileSync(log, `${stdout}\n${stderr}`)
       if (error && log) reject(new Error(`It did not build (${log}): ${firstFault(`${stderr}\n${stdout}`) ?? error.message}`))
       else resolve({ exit: error ? (error.code ?? 1) : 0, out: stdout.trim(), err: stderr.trim() })

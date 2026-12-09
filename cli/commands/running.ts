@@ -190,7 +190,7 @@ Examples
       appDir: appFolder === undefined ? appDir() : path.resolve(ctx.io.cwd, expandHome(appFolder, ctx.io.home)),
       maxBody: megabytes === undefined ? undefined : megabytes * 1024 * 1024,
       maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,
-      // An empty value (`--agent-config=$UNSET`) names nothing, exactly as an empty ARCH3D_AGENT_CONFIG does.
+      // An empty value (`--agent-config=$UNSET`) names nothing, exactly as an empty SUPERGLASS_AGENT_CONFIG does.
       agentConfig: text(args, 'agent-config') ? path.resolve(ctx.io.cwd, expandHome(text(args, 'agent-config') as string, ctx.io.home)) : undefined,
     })
     const health = await new ArchClient(running.url).health()

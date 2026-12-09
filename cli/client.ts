@@ -22,7 +22,7 @@ import { commandName } from './host/installed'
 
 export const DEFAULT_SERVER_PORT = 4317
 
-/** The address the server listens on unless told otherwise (`ARCH3D_PORT` moves the port). */
+/** The address the server listens on unless told otherwise (`SUPERGLASS_PORT` moves the port). */
 export function defaultServerUrl(env: NodeJS.ProcessEnv = process.env): string {
   const port = Number(variableValue(env, 'PORT'))
   return `http://127.0.0.1:${Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_SERVER_PORT}`

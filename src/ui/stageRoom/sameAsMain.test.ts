@@ -18,7 +18,7 @@ import type { Placement } from '../inspector/placement'
  * where main's first wish kept NEVER and lay across one are a third heap. There the room's place is clear of
  * every picture, or is main's wish where no place of any size is clear.
  *
- * `ARCH3D_ROOM_HEAPS=<file>` writes every room of the two heaps with both places, one line each: the cut's note
+ * `SUPERGLASS_ROOM_HEAPS=<file>` writes every room of the two heaps with both places, one line each: the cut's note
  * names them from there.
  */
 

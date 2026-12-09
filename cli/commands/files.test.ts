@@ -36,7 +36,7 @@ afterAll(async () => {
 
 /** An Io that says nothing, for the commands that only set a case up. */
 function quiet(): Io {
-  return { out: () => undefined, err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' }, cwd: root, home: root }
+  return { out: () => undefined, err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: root, home: root }
 }
 
 async function files(...args: string[]): Promise<{ code: number; out: string; err: string; json: () => any }> {
@@ -47,7 +47,7 @@ async function files(...args: string[]): Promise<{ code: number; out: string; er
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => '',
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1' },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' },
     cwd: root,
     home: root,
   }
@@ -81,13 +81,13 @@ describe.each([
   it('refuses a new file when the store is full, and names where the store\'s bound is set', async () => {
     const other = path.join(root, 'other.bin')
     await writeFile(other, new Uint8Array([1, 2, 3, 4]))
-    process.env.ARCH3D_MAX_FILES = '0.00001'
+    process.env.SUPERGLASS_MAX_FILES = '0.00001'
     try {
       const ran = await files('add', other, ...where())
       expect(ran.code).toBe(EXIT.refused)
-      expect(ran.err).toContain("This workspace's files are full (10 bytes). More room: ARCH3D_MAX_FILES or the server's --max-files, in MB.")
+      expect(ran.err).toContain("This workspace's files are full (10 bytes). More room: SUPERGLASS_MAX_FILES or the server's --max-files, in MB.")
     } finally {
-      delete process.env.ARCH3D_MAX_FILES
+      delete process.env.SUPERGLASS_MAX_FILES
     }
   })
 })

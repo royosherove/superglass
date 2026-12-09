@@ -3,7 +3,7 @@ import type { Cell } from './axes.ts'
 import { AXES } from './axes.ts'
 
 /*
- * THE TABLE'S SIZES, chosen by the one variable `ARCH3D_ROOM`: `short`: the fault rows
+ * THE TABLE'S SIZES, chosen by the one variable `SUPERGLASS_ROOM`: `short`: the fault rows
  * alone; `pairs`: with the lot of pairs; `long`: with every row. Apart from ./rows.ts, so that the browser file
  * learns its size without drawing the lot (eight seconds in the runner and again in each worker).
  */

@@ -37,7 +37,7 @@ superglass stop                   # stop it; the diagrams stay in the workspace 
 ```
 
 The address is `http://127.0.0.1:4317`; a diagram opens at `/?doc=<id>`. **Fix the workspace folder once**: pass
-`--dir <folder>` on every command, or `export ARCH3D_DIR=<folder>`, or run a server on it. Without any of these a
+`--dir <folder>` on every command, or `export SUPERGLASS_DIR=<folder>`, or run a server on it. Without any of these a
 command works on `./diagrams` of the *current* folder (and says so on standard error), which moves when your shell
 does. A **diagram argument** is an id (`checkout`), a name (`"Checkout flow"`), or a path ending in `.json`.
 

@@ -24,7 +24,7 @@ export async function arch3d(root: string, args: string[], options: { cwd?: stri
     err: (text) => err.push(text),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => '',
-    env: { ARCH3D_NO_BROWSER: '1', ARCH3D_PORT: '1', ...options.env },
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: homeOf(root),
   }
@@ -49,7 +49,7 @@ const FAKE = fileURLToPath(new URL('../../server/agent/fake-harness.mjs', import
  * unless it is told another face).
  */
 async function standInAgents(root: string, face: string | undefined): Promise<string> {
-  const standIn = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json', ...(face === undefined ? {} : { env: { ARCH3D_FAKE_TRIAL: face } }) }
+  const standIn = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json', ...(face === undefined ? {} : { env: { SUPERGLASS_FAKE_TRIAL: face } }) }
   const config = {
     default: STAND_IN.id,
     harnesses: [

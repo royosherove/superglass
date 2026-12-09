@@ -40,7 +40,7 @@ Opening http://127.0.0.1:4317 in your browser. If no window comes, open that add
 
 and under it the report of [`doctor`](#does-it-work). The workspace is the folder your diagrams are kept in:
 `superglass-diagrams` in your home, whichever folder you ran `start` from. With `--no-open` (or the variable
-`ARCH3D_NO_BROWSER=1`) no browser is opened and `start` prints the address to open; on a computer with no
+`SUPERGLASS_NO_BROWSER=1`) no browser is opened and `start` prints the address to open; on a computer with no
 desktop no window comes, and that line says what to do.
 
 Open the app in a browser tab: it cannot be shown inside another page, so an editor's preview pane that
@@ -162,8 +162,8 @@ no   No server answers at http://127.0.0.1:4317. To start the app on this comput
 
 | Command | Workspace | For |
 | --- | --- | --- |
-| `superglass start` | `--dir <folder>`, else the variable `ARCH3D_DIR`, else `superglass-diagrams` in your home: the same folder wherever you run it | using the app |
-| `superglass serve` | `--dir <folder>`, else `ARCH3D_DIR`, else `./diagrams` of the folder you run it in | a project that keeps its diagrams beside its code, scripts, agents |
+| `superglass start` | `--dir <folder>`, else the variable `SUPERGLASS_DIR`, else `superglass-diagrams` in your home: the same folder wherever you run it | using the app |
+| `superglass serve` | `--dir <folder>`, else `SUPERGLASS_DIR`, else `./diagrams` of the folder you run it in | a project that keeps its diagrams beside its code, scripts, agents |
 
 `serve` is for a project's own folder. There the command is typed `superglass …` after `npm link`, or
 `node <the repository's folder>/cli/bin.js …` without the link; `npx superglass …` is for the repository's
@@ -191,7 +191,7 @@ Two things `start` does for a person who has used `serve`:
   To run /home/ada/superglass-diagrams instead: superglass stop, then superglass start
   ```
 
-To always use a folder of your own, set `ARCH3D_DIR` to it once (in your shell's profile); `start`, `serve`
+To always use a folder of your own, set `SUPERGLASS_DIR` to it once (in your shell's profile); `start`, `serve`
 and every other command then use that folder.
 
 ## Stop it, start it again
@@ -211,17 +211,17 @@ Another program on port 4317? `npx superglass start --port 5000` (or any free po
 (`npx superglass stop --server http://127.0.0.1:5000`). At every start, `start` notes the address
 in the workspace (the file `.arch3d-started.json`), and every command that is given no address finds the app by
 it when nothing answers on the usual port: `stop`, `doctor`, `status`, `open`, `list` and the rest, and a
-second `start`. Which app a command means, in order: `--server`; `ARCH3D_SERVER`; the usual port (4317, or the
-one `ARCH3D_PORT` names) when an app answers there; then the note in `./diagrams` of the folder you are in (or
-in the folder `--dir` or `ARCH3D_DIR` names); then the note in the workspace `start` uses (`superglass-diagrams` in
-your home). A note whose app no longer answers is passed over. Set `ARCH3D_PORT` to make yours the port every
+second `start`. Which app a command means, in order: `--server`; `SUPERGLASS_SERVER`; the usual port (4317, or the
+one `SUPERGLASS_PORT` names) when an app answers there; then the note in `./diagrams` of the folder you are in (or
+in the folder `--dir` or `SUPERGLASS_DIR` names); then the note in the workspace `start` uses (`superglass-diagrams` in
+your home). A note whose app no longer answers is passed over. Set `SUPERGLASS_PORT` to make yours the port every
 command looks at first. If the app of the same workspace is already
 running, on the usual port or where an earlier `start` put it, `start --port 5000` starts nothing: it says
 where that app is, opens it and exits with 4, because one folder is never given a second server.
 
 Known:
 
-- `start` sees the app on the usual port (4317, or the one `ARCH3D_PORT` names), on the port you name, and
+- `start` sees the app on the usual port (4317, or the one `SUPERGLASS_PORT` names), on the port you name, and
   where an earlier `start` put the app of the same workspace. An app that `serve` started on a third port
   is not seen: do not start two on one folder that way.
 - Ctrl+C while `start` is still starting can leave the app running with nothing said: the server is a
@@ -334,8 +334,8 @@ line says its words. `doctor --try-agent` exits with 1 when the agent did not an
 such trial says `?    This server cannot try an agent yet.`
 
 Speech: the app's server passes what a person says to a Whisper server you run beside it; it starts none.
-Set ARCH3D_HEAR_URL to its address: whisper.cpp's `whisper-server` (…/inference) or a server with OpenAI's
-route (…/v1/audio/transcriptions, with ARCH3D_HEAR_MODEL for its model, as speaches takes). Unset, it is
+Set SUPERGLASS_HEAR_URL to its address: whisper.cpp's `whisper-server` (…/inference) or a server with OpenAI's
+route (…/v1/audio/transcriptions, with SUPERGLASS_HEAR_MODEL for its model, as speaches takes). Unset, it is
 http://127.0.0.1:8080/inference; a server started with `--host` on another address then hears nothing. A
 large Whisper wants a graphics card (speaches' real-time needs CUDA).
 

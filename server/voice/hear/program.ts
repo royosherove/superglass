@@ -3,12 +3,12 @@ import type { HearingAbout, Where } from '../../../src/voice/about'
 
 /**
  * The Whisper program this server passes speech to. Its address is THE SERVER'S SETTING, never a request's: the
- * variable `ARCH3D_HEAR_URL`. Unset on a server that listens on loopback alone it is whisper.cpp's own
+ * variable `SUPERGLASS_HEAR_URL`. Unset on a server that listens on loopback alone it is whisper.cpp's own
  * (`whisper-server` answers on 127.0.0.1:8080 at `/inference`); unset on a server that listens wider, nothing
  * hears. The server starts no program.
  *
  * Two doors, by the address's path: `/v1/audio/transcriptions` (speaches, and what follows OpenAI's API:
- * multipart `file` and `model`, the model from `ARCH3D_HEAR_MODEL`) and whisper.cpp's (multipart `file` and
+ * multipart `file` and `model`, the model from `SUPERGLASS_HEAR_MODEL`) and whisper.cpp's (multipart `file` and
  * `response_format=json`), whose path a person may have changed with `--inference-path`. Both answer a JSON
  * object with a `text`; whisper.cpp refuses with `{"error": …}`.
  */

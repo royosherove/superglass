@@ -6,7 +6,7 @@ import { variableValue } from '../../src/api/variables.mjs'
  * Where this server runs, and the sentences that depend on it.
  *
  * On a person's own machine the server says what it always said: "is not installed on this machine", "run …
- * in a terminal". A server somebody set up for others (started with `ARCH3D_HOSTED=<a short name>`) has no
+ * in a terminal". A server somebody set up for others (started with `SUPERGLASS_HOSTED=<a short name>`) has no
  * terminal a person could go to and is not "this machine" to them, so there the same two things are said
  * without either, and one sentence says what does put an agent on such a server.
  */

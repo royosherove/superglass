@@ -30,7 +30,7 @@ person reads both to you from their browser's address bar: `http://127.0.0.1:431
 
 Then, in this order:
 
-1. **Use that address on every command**: write `--server <address>` on each one. (`ARCH3D_SERVER=<address>` in
+1. **Use that address on every command**: write `--server <address>` on each one. (`SUPERGLASS_SERVER=<address>` in
    the environment does the same, but only where your shell keeps a variable from one command to the next, and
    many agents' shells do not.) An app on another port than 4317 is found no other way: a command without the
    address works on another server, or on a folder of files, and the person sees nothing happen.

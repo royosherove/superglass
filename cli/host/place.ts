@@ -37,7 +37,7 @@ interface Asked {
   home: string
 }
 
-/** The workspace `start` serves: `--dir`, else `ARCH3D_DIR`, else the folder in the person's home. Always a whole path. */
+/** The workspace `start` serves: `--dir`, else `SUPERGLASS_DIR`, else the folder in the person's home. Always a whole path. */
 export function startWorkspace(asked: Asked): string {
   const chosen = asked.dir ?? variableValue(asked.env, 'DIR')
   return chosen ? path.resolve(asked.cwd, expandHome(chosen, asked.home)) : homeWorkspace(asked.home)
