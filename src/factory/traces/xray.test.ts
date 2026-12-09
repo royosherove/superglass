@@ -252,11 +252,14 @@ describe('AWS X-Ray, what a segment may hold', () => {
   })
 
   it('walks subsegments 5,000 deep with no recursion, and shows them 64 deep', () => {
-    let inner: Record<string, unknown> | undefined
-    for (let depth = 5000; depth >= 1; depth--) {
-      inner = { id: `s${depth}`, name: depth % 2 === 0 ? 'search_orders' : 'send_reply', start_time: START + depth / 1000, end_time: START + 10 - depth / 1000, ...(inner ? { subsegments: [inner] } : {}) }
+    // The subsegments are written as text: JSON.stringify recurses, and so deep a value is past the stack of Node.js 22 and 24.
+    let inner = ''
+    for (let depth = 1; depth <= 5000; depth++) {
+      const one = JSON.stringify({ id: `s${depth}`, name: depth % 2 === 0 ? 'search_orders' : 'send_reply', start_time: START + depth / 1000, end_time: START + 10 - depth / 1000 })
+      inner += depth < 5000 ? `${one.slice(0, -1)},"subsegments":[` : one
     }
-    const whole = JSON.stringify({ Traces: [{ Id: '1-6b01a458-000000000000000000000002', Segments: [{ Id: 'a000000000000001', Document: agent({ subsegments: [inner] }) }] }] })
+    inner += ']}'.repeat(4999)
+    const whole = JSON.stringify({ Traces: [{ Id: '1-6b01a458-000000000000000000000002', Segments: [{ Id: 'a000000000000001', Document: agent({ subsegments: ['INNER'] }) }] }] }).replace('"INNER"', inner)
     const { file, reading } = recorded(whole, 'deep.json')
     expect(file.spans).toHaveLength(5001)
     expect(reading.run.items).toHaveLength(65)
