@@ -43,7 +43,7 @@ import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/i
  * - Everything that needs the 3D scene or a real browser (PNG, JPEG, WebP, MP4, WebM, GIF, GLB, PDF, and a
  *   PowerPoint that opens with a picture of the 3D view) is produced by the app itself: the server opens the
  *   built web app in headless Chromium, hands it the document and calls its exporter
- *   (`window.__arch3d.exportApi.exportDiagram`), so an agent gets exactly what a person would get from the
+ *   (`window.__app.exportApi.exportDiagram`), so an agent gets exactly what a person would get from the
  *   export dialog. One browser is kept for all requests and closed with the server.
  */
 
@@ -456,7 +456,7 @@ function firstLine(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).split('\n')[0].trim()
 }
 
-/** The slice of `window.__arch3d` the export page uses. */
+/** The slice of `window.__app` the export page uses. */
 interface PageApp {
   useDoc: { getState: () => { setDocument: (doc: unknown) => void; doc: { views: Array<{ id: string; name: string; pose: CameraPose }> } } }
   useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void } }
@@ -516,7 +516,9 @@ interface PageJob {
  * it can use nothing from this module.
  */
 async function exportInPage(job: PageJob): Promise<{ base64: string; filename: string }> {
-  const app = (window as unknown as { __arch3d: PageApp }).__arch3d
+  // The app's handle: a page of an older build has it under its earlier name only.
+  const held = window as unknown as Record<string, PageApp | undefined>
+  const app = (held.__app ?? held.__arch3d)!
   const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
   // Before the document is laid: the readable names are on in every new browser, and no name may be drawn with them first.
   if (job.names === 'document') app.useUI?.getState().setNames?.(false)
@@ -863,7 +865,8 @@ export class Exporter {
       try {
         await page.waitForFunction(
           () => {
-            const app = (window as unknown as { __arch3d?: PageApp }).__arch3d
+            const held = window as unknown as Record<string, PageApp | undefined>
+            const app = held.__app ?? held.__arch3d
             return !!app?.bridge.root && !!app.bridge.camera
           },
           null,

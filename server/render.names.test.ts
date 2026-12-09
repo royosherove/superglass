@@ -5,6 +5,9 @@ import { cameraStandsNamesUp, namesShownLying } from './pictureNames'
 import { Exporter } from './render'
 import type { ExportRequestOptions } from './render'
 
+/** The name that the app's handle had before: a page of an older build hangs the app under it alone. */
+const EARLIER = '__arch3d'
+
 /**
  * A picture asked with "shapes" and labels "document" drew some names lying and some facing the camera. On a
  * drawing whose labels lie, the names that faced the camera were the readable names: a switch of the page that is on in every
@@ -13,7 +16,10 @@ import type { ExportRequestOptions } from './render'
  * which order it was called.
  */
 
-const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, calls: [] as string[] }))
+// `handle`: the name under which the stand-in window holds the app. `ready`: what the exporter waits for before it takes a page for started.
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, calls: [] as string[], handle: '__app', ready: [] as Array<() => boolean> }))
+/** The handle's own name: the stand-in app lies under it unless a row says another. */
+const OWN = page.handle
 
 vi.mock('playwright-core', () => {
   // The slice of the app's window the function reaches first. It has no stage, so the function ends at the camera, after the document is laid.
@@ -24,12 +30,12 @@ vi.mock('playwright-core', () => {
   const standIn = {
     on: () => undefined,
     goto: async () => undefined,
-    waitForFunction: async () => undefined,
+    waitForFunction: async (ready: () => boolean) => void page.ready.push(ready),
     // A page is asked twice: for its fonts, and then, with the job, for the picture.
     evaluate: async (inPage: (job: unknown) => Promise<unknown>, job?: Record<string, unknown>) => {
       if (job === undefined) return undefined
       page.jobs.push(job)
-      vi.stubGlobal('window', { __arch3d: app })
+      vi.stubGlobal('window', { [page.handle]: app })
       await inPage(job).catch(() => undefined)
       vi.unstubAllGlobals()
       return { base64: '', filename: 'picture' }
@@ -80,6 +86,8 @@ const AS_BEFORE: Array<[string, ArchDocument, ExportRequestOptions]> = [
 beforeEach(() => {
   page.jobs.length = 0
   page.calls.length = 0
+  page.handle = OWN
+  page.ready.length = 0
 })
 
 describe('a 3D picture whose labels lie, because the caller wrote so, has every name as the document has it', () => {
@@ -126,6 +134,34 @@ describe('the answer says that names lie only where the picture shows them lying
     const shown = (asked: 'flat' | 'billboard' | 'document', camera?: string): boolean => namesShownLying(asked, { mode: '3d', camera, views }, drawing())
     expect([shown('flat'), shown('flat', 'top'), shown('document', 'High')]).toEqual([true, true, true])
     expect([shown('flat', 'front'), shown('document', 'Low'), shown('billboard', 'top')]).toEqual([false, false, false])
+  })
+})
+
+describe('the export finds the app on the page by its handle', () => {
+  it('pictures the app that the page hangs under either name of its handle: its own, or the one that an older build hangs it by', async () => {
+    const calls: Record<string, string[]> = {}
+    for (const name of [OWN, EARLIER]) {
+      page.jobs.length = 0
+      page.calls.length = 0
+      page.handle = name
+      calls[name] = (await pictured(drawing(), {})).calls
+    }
+    expect(calls).toEqual({ [OWN]: ['setDocument'], [EARLIER]: ['setDocument'] })
+  })
+
+  it('takes a page for started under either name of the handle, and for not started while the window holds no handle', async () => {
+    await pictured(drawing(), {})
+    const [ready] = page.ready
+    const started = (held: Record<string, unknown>): boolean => {
+      vi.stubGlobal('window', held)
+      try {
+        return ready()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    }
+    const app = { bridge: { root: {}, camera: {} } }
+    expect([started({ [OWN]: app }), started({ [EARLIER]: app }), started({})]).toEqual([true, true, false])
   })
 })
 

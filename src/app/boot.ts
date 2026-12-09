@@ -29,7 +29,7 @@ import { factoryViewParts, onFactoryViewsChanged } from '../ui/factory/slots'
 import { viewName } from '../ui/factory/views'
 
 /**
- * The pure halves of the AI factory, by the names they have on `window.__arch3d.factory`
+ * The pure halves of the AI factory, by the names they have on `window.__app.factory`
  * (docs/design/ai-factory-spec.md, 14.1, item 15): no React, no store, the same code the server runs. `words` is
  * how every time, sum, count and name on screen is said (`chipWords`, `runHeadline`, `setupLine` and the rest).
  * `waits` is the one reader of what work waits for, with the rule that names the bottleneck and the sentences
@@ -173,11 +173,13 @@ export function boot(): void {
   // Handle for the browser console, the e2e tests and the screenshot harness.
   // `stageRoom`: the last pass of the stage's room (what it was told, every place it gave, the fit, the fixed boxes); null while nothing is declared; with a link's plates alone declared it holds their places and no thing.
   const debug: Record<string, unknown> = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, get stageRoom() { return room.last() } }
-  ;(window as unknown as { __arch3d: typeof debug }).__arch3d = debug
+  ;(window as unknown as { __app: typeof debug }).__app = debug
+  // The same object under the name that the handle had before, so that a script written for that name still reaches the app.
+  ;(window as unknown as Record<string, unknown>).__arch3d = debug
   // `factory` is the AI factory side: the run on the stage and its playback, the engine that works a run out, and
   // what the scene reads each frame; and beside them the pure halves (advice, findings, lenses, story, simulate,
   // observe, words, waits, bottleneck), each a plain object under its name. A view may put a handle of its own there too
-  // (window.__arch3d.factory.build), and one that takes a pure half's name (factory.observe) is laid over that
+  // (window.__app.factory.build), and one that takes a pure half's name (factory.observe) is laid over that
   // half, never put in its place: whatever is written to `factory`, the halves that have loaded are in it.
   const halves: Record<string, object> = {}
   const laid: Record<string, object> = {}

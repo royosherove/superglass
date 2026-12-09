@@ -4,6 +4,9 @@ import { createDocument } from '../model/defaults'
 import { serializeDocument } from '../model/validate'
 import { AUTOSAVE_KEY, AUTOSAVE_META_KEY } from '../persistence/storage'
 
+/** The name that the handle for scripts had before: the app still hangs the same object under it. */
+const EARLIER = '__arch3d'
+
 /**
  * The app's start, through the real `boot()`: which diagram a page comes up on and in which view mode
  * (docs/design/ai-factory-spec.md, 2.11). The app's own start is the flat view; an example says how it opens,
@@ -117,7 +120,7 @@ describe('a browser that has never run the app (2.11)', () => {
 describe('the handle for scripts (ai-factory-toc.md, T3.7 and T10, row 12)', () => {
   type Half = Record<string, unknown>
   const factory = (): Record<string, Half | undefined> | undefined =>
-    (window as unknown as { __arch3d?: { factory?: Record<string, Half | undefined> } }).__arch3d?.factory
+    (window as unknown as { __app?: { factory?: Record<string, Half | undefined> } }).__app?.factory
 
   it('has what work waits for and the playbook under factory.waits and factory.bottleneck, each name the pure folder’s own', async () => {
     await load('/?sample=review-bottleneck')
@@ -161,13 +164,20 @@ describe('the handle for scripts (ai-factory-toc.md, T3.7 and T10, row 12)', () 
   it('a handle a view puts under a half’s name is laid over the half, never in its place', async () => {
     await load('/?sample=review-bottleneck')
     await vi.waitFor(() => expect(typeof factory()?.bottleneck?.playsFor).toBe('function'), { timeout: 20_000, interval: 20 })
-    const handle = window as unknown as { __arch3d: { factory: Record<string, Half | undefined> } }
+    const handle = window as unknown as { __app: { factory: Record<string, Half | undefined> } }
     const useBottleneck = () => 'the view’s own'
-    handle.__arch3d.factory = { ...handle.__arch3d.factory, bottleneck: { useBottleneck } }
+    handle.__app.factory = { ...handle.__app.factory, bottleneck: { useBottleneck } }
     expect(factory()?.bottleneck?.useBottleneck).toBe(useBottleneck)
     expect(typeof factory()?.bottleneck?.playsFor).toBe('function')
     expect(typeof factory()?.waits?.signs).toBe('function')
     expect(typeof factory()?.waits?.waitingAt).toBe('function')
+  })
+
+  it('is one object on the window under two names: its own, and the one that it had before', async () => {
+    const page = await load('/')
+    const held = window as unknown as Record<string, { useDoc?: unknown } | undefined>
+    expect(held.__app?.useDoc).toBe(page.useDoc)
+    expect(held[EARLIER]).toBe(held.__app)
   })
 })
 
@@ -190,7 +200,7 @@ describe('the fifth view’s id in the address (ai-factory-toc.md, T3.1)', () =>
 
   it('carries out what the address asked for beside the view when Build opened in its place: the view’s folder failed to load, last of all', async () => {
     const FOLDER = '../ui/factory/bottleneck/index.ts'
-    const handle = (): { useRun?: unknown } | undefined => (window as unknown as { __arch3d?: { factory?: { useRun?: unknown } } }).__arch3d?.factory
+    const handle = (): { useRun?: unknown } | undefined => (window as unknown as { __app?: { factory?: { useRun?: unknown } } }).__app?.factory
     // The folder fails once everything else has happened: the runtime is up and waits for the view the address
     // asked for, and the four other views have registered, so nobody registers after Build has opened.
     vi.doMock(FOLDER, async () => {
