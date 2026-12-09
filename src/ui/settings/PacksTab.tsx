@@ -77,15 +77,23 @@ function Step({ says, children }: { says: string; children: ReactNode }) {
   )
 }
 
+/** A group's folder as a line to copy: drawn from the home folder's sign, copied whole. */
+function FolderLine({ folder }: { folder: string }) {
+  const home = useConnect((s) => s.facts?.home ?? '')
+  return <CopyLine text={folder} shown={shownPath(folder, home)} label={COPY_FOLDER} />
+}
+
 /**
  * What comes with the app, read from the lists that are compiled into the page: the icon sets in the order the
- * chooser of icon sets offers them, and behind a fold the packs of shapes, each with how many it holds.
+ * chooser of icon sets offers them, and behind a fold the packs of shapes, each with how many it holds. Over
+ * them stands the folder that they lie in, where a server says it: `folder`.
  */
-function ComesWith() {
+function ComesWith({ folder }: { folder?: string }) {
   const sets = useId()
   const shapes = PACKS_OF_SHAPES.reduce((sum, pack) => sum + pack.shapes.length, 0)
   return (
     <Block title={COMES_WITH}>
+      {folder && <FolderLine folder={folder} />}
       <h4 id={sets} className="settings-packs__group">
         {ICON_SETS}
       </h4>
@@ -167,21 +175,19 @@ function PackRow({ pack }: { pack: Pack }) {
 }
 
 /**
- * The packs a person copied into the workspace: their folder as a line to copy, drawn from the home folder's sign
- * and copied whole, then a row a pack, or in the rows' place why the server reads none; under them what the
- * server says lies loose in the folder. "My shapes…", where their icons are placed from, is offered only while a
- * pack is listed.
+ * The packs a person copied into the workspace: their folder as a line to copy, then a row a pack, or in the
+ * rows' place why the server reads none; under them what the server says lies loose in the folder. "My shapes…",
+ * where their icons are placed from, is offered only while a pack is listed.
  */
 function YourPacks({ list }: Pick<Looked, 'list'>) {
   const head = useId()
-  const home = useConnect((s) => s.facts?.home ?? '')
   const packs = list && list.unread === null ? list.packs : []
   return (
     <Block title={YOUR_PACKS} id={head}>
       {list === null && <Says>{NOT_ANSWERED}</Says>}
       {list && (
         <>
-          <CopyLine text={list.folder} shown={shownPath(list.folder, home)} label={COPY_FOLDER} />
+          <FolderLine folder={list.folder} />
           {packs.length > 0 ? (
             <ul className="settings-packs__rows" aria-labelledby={head}>
               {packs.map((pack) => (
@@ -231,11 +237,12 @@ function AddMore({ packs }: { packs?: Pick<Looked, 'looking' | 'look'> }) {
   )
 }
 
-/** The workspace's packs and both ways to add, on a page that a server which reads packs handed out. */
+/** The tab on a page that a server which reads packs handed out: what comes with the app under the folder that server says, the workspace's packs, and both ways to add. */
 function OfWorkspace({ shown }: { shown: boolean }) {
   const { list, looking, look } = usePacks(shown)
   return (
     <>
+      <ComesWith folder={list?.shipped} />
       <YourPacks list={list} />
       <AddMore packs={{ looking, look }} />
     </>
@@ -250,11 +257,11 @@ function OfWorkspace({ shown }: { shown: boolean }) {
 export function PacksTab({ shown }: { shown: boolean }) {
   return (
     <section className="settings-packs" aria-label={TAB_PACKS} data-settings-part={PACKS_TAB}>
-      <ComesWith />
       {packsAreMarked() ? (
         <OfWorkspace shown={shown} />
       ) : (
         <>
+          <ComesWith />
           <Block title={YOUR_PACKS}>
             <Says>{NO_SERVER}</Says>
           </Block>

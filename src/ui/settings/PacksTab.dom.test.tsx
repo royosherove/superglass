@@ -54,6 +54,8 @@ const steps = () => [...packs().querySelectorAll('.settings-packs__step')].map((
 const button = (name: string) => [...packs().querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent === name)!
 /** The folder's line: what is drawn, and the name of the button that copies it. */
 const folderLine = () => [packs().querySelector('.k-copyline__text')?.textContent, packs().querySelector('.k-copyline button')?.getAttribute('aria-label')]
+/** Every folder's line of the tab, in the tab's order: what each draws. */
+const folderLines = () => [...packs().querySelectorAll('.k-copyline__text')].map((line) => line.textContent)
 /** Lets what the page asked be answered and drawn. */
 const answered = (): Promise<void> => act(async () => void (await new Promise((turn) => setTimeout(turn))))
 
@@ -131,6 +133,35 @@ describe('what comes with the app', () => {
 
     press(fold())
     expect(folded().hidden).toBe(true)
+  })
+
+  it('stands under the folder that it lies in where the server says it: a line to copy right under the heading, drawn from the home folder’s sign and copied whole; a folder outside the home folder is drawn whole', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (written: string) => void copied.push(written) } })
+    await shownWith({ ...listOf([HELLO]), shipped: '/home/me/app/builtin' })
+    const comesWith = packs().querySelector('.settings-packs__block')!
+    expect([...comesWith.children].slice(0, 3).map((part) => part.querySelector('.k-copyline__text')?.textContent ?? part.textContent)).toEqual([`Comes with ${NAME.display}`, '~/app/builtin', 'Icon sets'])
+    expect(comesWith.querySelector('.k-copyline button')?.getAttribute('aria-label')).toBe('Copy this folder’s path')
+    expect(folderLines()).toEqual(['~/app/builtin', '~/diagrams/packs'])
+    await act(async () => comesWith.querySelector<HTMLButtonElement>('.k-copyline button')!.click())
+    expect(copied).toEqual(['/home/me/app/builtin'])
+
+    answer = answers({ ...listOf([HELLO]), shipped: '/opt/app/builtin' })
+    press(button('Look again'))
+    await answered()
+    expect(folderLines()).toEqual(['/opt/app/builtin', '~/diagrams/packs'])
+  })
+
+  it('has no such line where the server says no folder for it: an older server’s answer, and one that says the folder is not on the disk', async () => {
+    await shownWith({ ...listOf([HELLO]), shipped: '/home/me/app/builtin' })
+    expect(folderLines()).toHaveLength(2)
+
+    for (const says of [listOf([HELLO]), { ...listOf([HELLO]), shipped: null }]) {
+      answer = answers(says)
+      press(button('Look again'))
+      await answered()
+      expect(folderLines()).toEqual(['~/diagrams/packs'])
+    }
   })
 })
 

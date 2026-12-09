@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { pageMarkNames } from '../src/api/wire.mjs'
+import { mcpEntry } from '../src/api/connect.ts'
+import type { ConnectFacts } from '../src/api/connect.ts'
+import { healthNameWritten, pageMarkNames } from '../src/api/wire.mjs'
+import type { PageMark } from '../src/api/wire.mjs'
 import { NAME } from '../src/name.mjs'
 import { openApp, toSettingsTab } from './helpers.ts'
 
@@ -8,7 +11,8 @@ import { openApp, toSettingsTab } from './helpers.ts'
  * The tab "Icon packs" of the dialog "Settings": what comes with the app, the packs of the workspace, each by
  * name and folder, and how to add more. A person opens the dialog with its key in a window of 1280 x 720, in the
  * classic and in the simple interface, and reaches, reads and uses the tab by real keys alone. The server that
- * reads packs is stood in: the page's mark and the list it answers.
+ * reads packs is stood in: the page's mark and the list it answers, and its own facts where a case reads the
+ * home folder.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -21,6 +25,10 @@ const dialog = (page: Page): Locator => page.locator('.k-dialog.settings')
 const list = (page: Page): Locator => dialog(page).locator('[role="tabpanel"]:visible')
 /** The line that folds the packs of shapes. */
 const fold = (page: Page): Locator => list(page).getByRole('button', { name: /shapes? in \d+ packs?$/ })
+/** The folders' lines of the tab, in its order: what each draws. */
+const folderLines = (page: Page): Locator => list(page).locator('.k-copyline__text')
+/** The group of what comes with the app: the tab's first. */
+const comesWith = (page: Page): Locator => list(page).locator('.settings-packs__block').first()
 /** The rows of a list as they read: the words of each, one space between them. */
 const rowsOf = (rows: Locator): Promise<string[]> => rows.locator('.settings-packs__row').evaluateAll((all) => all.map((row) => [...row.children].map((cell) => cell.textContent).join(' ')))
 const scrolled = (page: Page): Promise<number> => list(page).evaluate((panel) => panel.scrollTop)
@@ -36,11 +44,20 @@ function packRequests(page: Page): string[] {
 }
 
 const FOLDER = '/home/me/diagrams/packs'
+/** The two other folders that a server of today names: the app's own, and the workspace's extensions. */
+const FOLDERS = { shipped: '/home/me/app/builtin', extensions: '/home/me/diagrams/extensions' }
+const SCRIPT = '/home/me/app/cli/bin.js'
+/** What the stood-in server says of itself: these cases read the home folder of it. */
+const FACTS: ConnectFacts = { address: 'http://127.0.0.1:4317', reach: 'this-computer', workspace: '/home/me/diagrams', home: '/home/me', command: { script: SCRIPT, built: true }, entry: mcpEntry(SCRIPT), skill: { folder: '/home/me/app/skills' }, open: [] }
 const HELLO = { id: 'hello', name: 'Hello pack', about: '', release: '1.0.0', from: null, mark: '1', icons: ['router', 'trap', 'gate'], shapes: [], left: [], faults: [] }
 
-/** The page as a server that reads packs hands it out, with that server's mark (server/static.ts), or as plain files give it: without. */
-async function pageMarked(page: Page, marked: boolean): Promise<void> {
-  const marks = pageMarkNames('packs').map((name) => `<meta name="${name}" content="1">`)
+/**
+ * The page as a server that reads packs hands it out, with that server's mark (server/static.ts), or as plain
+ * files give it: without. `of` names the marks: the packs', and the server's own too where a case has the
+ * server say its facts, which a page asks for by itself only where it is marked.
+ */
+async function pageMarked(page: Page, marked: boolean, of: PageMark[] = ['packs']): Promise<void> {
+  const marks = of.flatMap((mark) => pageMarkNames(mark)).map((name) => `<meta name="${name}" content="1">`)
   await page.route(
     (url) => url.pathname === '/',
     async (route) => {
@@ -54,6 +71,8 @@ async function pageMarked(page: Page, marked: boolean): Promise<void> {
 /** What the stood-in server lists at this moment, and what it waits for before it answers. */
 interface Listed {
   packs: unknown[]
+  /** The two other folders, where the server is one that names them. */
+  folders?: typeof FOLDERS
   wait?: Promise<void>
 }
 
@@ -63,7 +82,23 @@ async function packsAnswered(page: Page, listed: Listed): Promise<void> {
     (url) => url.pathname === '/api/packs',
     async (route) => {
       await listed.wait
-      await route.fulfill({ json: { folder: FOLDER, packs: listed.packs, left: [], unread: null } })
+      await route.fulfill({ json: { folder: FOLDER, ...listed.folders, packs: listed.packs, left: [], unread: null } })
+    },
+  )
+}
+
+/**
+ * The server's facts stood in, so that the page knows the home folder: every address under /api/ is answered,
+ * the health, the facts, and nothing for the rest. Laid before `packsAnswered`, whose route then answers for the packs.
+ */
+async function factsAnswered(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname === '/api/health') return route.fulfill({ json: { ok: true, name: healthNameWritten(), api: 1 } })
+      if (pathname === '/api/connect') return route.fulfill({ json: FACTS })
+      return route.fulfill({ status: 204, body: '' })
     },
   )
 }
@@ -171,6 +206,34 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.keyboard.press('Enter')
       await expect(page.getByRole('dialog', { name: 'My shapes' })).toBeVisible()
       await expect(dialog(page)).toBeHidden()
+    })
+
+    test('a server that says where the app’s own folder lies: the folder stands under the heading of what comes with the app, drawn from the home folder’s sign, and “Copy” puts its whole path on the clipboard', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await pageMarked(page, true, ['packs', 'server'])
+      await factsAnswered(page)
+      await packsAnswered(page, { packs: [HELLO], folders: FOLDERS })
+      await openSettings(page, query)
+      await toSettingsTab(page, PACKS)
+
+      await expect(comesWith(page).getByRole('heading', { name: `Comes with ${NAME.display}`, exact: true })).toBeVisible()
+      await expect(comesWith(page).locator('.k-copyline__text')).toHaveText('~/app/builtin')
+      await expect(folderLines(page)).toHaveText(['~/app/builtin', '~/diagrams/packs'])
+
+      // Tab: the list, then the button that copies the app's own folder; the fold comes after it.
+      for (let stop = 0; stop < 2; stop++) await page.keyboard.press('Tab')
+      await expect(comesWith(page).getByRole('button', { name: 'Copy this folder’s path', exact: true })).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(FOLDERS.shipped)
+      await page.keyboard.press('Tab')
+      await expect(fold(page)).toBeFocused()
+    })
+
+    test('a server that says no such folder: no line stands under the heading of what comes with the app', async ({ page }) => {
+      await openPacksOf(page, query, { packs: [HELLO] })
+      await expect(comesWith(page).getByRole('heading', { name: `Comes with ${NAME.display}`, exact: true })).toBeVisible()
+      await expect(comesWith(page).locator('.k-copyline')).toHaveCount(0)
+      await expect(folderLines(page)).toHaveText([FOLDER])
     })
 
     test('a pack laid into the folder is listed after “Look again”: “None yet.” before it; the button reads “Looking”, greyed, and keeps the keyboard while the server is asked, and a press meanwhile asks nothing more', async ({ page }) => {

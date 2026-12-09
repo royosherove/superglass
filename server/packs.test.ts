@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackShapes } from '../src/extend/packs/manifest'
 import { readTree } from '../src/extend/packs/tree'
@@ -19,13 +19,24 @@ import { makePacksFolder } from './packs'
  * person copies one, and the two routes asked as the page asks them.
  */
 
+/** The folder the app is installed in, as the server of these cases finds it: the one a case lays here, else this checkout. */
+const app = vi.hoisted(() => ({ root: null as string | null }))
+vi.mock('../cli/paths', async (original) => {
+  const paths = await original<typeof import('../cli/paths')>()
+  return { ...paths, packageRoot: () => app.root ?? paths.packageRoot() }
+})
+
 const HELLO = fileURLToPath(new URL('../examples/packs/hello', import.meta.url))
+/** Where the packs and icon sets that come with the app lie in this checkout. */
+const BUILTIN = fileURLToPath(new URL('../builtin', import.meta.url))
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#2f6fde"/></svg>'
 const SMALL_FILE = JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Mine', brings: { icons: { contract: 1 } } })
 
 let root: string
 let dir: string
 let packs: string
+/** The folder that the workspace keeps extensions in. */
+let extensions: string
 let running: RunningServer
 let base: string
 
@@ -33,6 +44,7 @@ beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'arch3d-packs-'))
   dir = path.join(root, 'diagrams')
   packs = path.join(dir, 'packs')
+  extensions = path.join(dir, 'extensions')
   const appDir = path.join(root, 'app')
   await mkdir(appDir, { recursive: true })
   await writeFile(path.join(appDir, 'index.html'), '<!doctype html><title>Superglass test app</title>')
@@ -154,7 +166,7 @@ describe('the folder "packs" of a workspace', () => {
     await writeFile(packs, 'a file of that name')
     makePacksFolder(dir)
     expect(await readFile(packs, 'utf8')).toBe('a file of that name')
-    expect(await listing()).toEqual({ folder: packs, packs: [], left: [], unread: '"packs" of this workspace is a file, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.' })
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace is a file, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.' })
   })
 
   it('is not made where the workspace itself is not there', async () => {
@@ -165,12 +177,37 @@ describe('the folder "packs" of a workspace', () => {
 
 describe('GET /api/packs', () => {
   it('names the folder to copy a pack into, and no pack while it is not there', async () => {
-    expect(await listing()).toEqual({ folder: packs, packs: [], left: [], unread: null })
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: null })
+  })
+
+  it('says where the packs and icon sets that come with the app lie: the whole path of the folder "builtin" of the installation, and null where no folder of its own stands there under that name', async () => {
+    expect((await listing()).shipped).toBe(BUILTIN)
+
+    app.root = path.join(root, 'installed')
+    const builtin = path.join(app.root, 'builtin')
+    try {
+      await mkdir(app.root)
+      expect((await listing()).shipped).toBeNull()
+      await writeFile(builtin, 'a file of that name')
+      expect((await listing()).shipped).toBeNull()
+      await rm(builtin)
+      await symlink(BUILTIN, builtin)
+      expect((await listing()).shipped).toBeNull()
+      await rm(builtin)
+      await mkdir(builtin)
+      expect((await listing()).shipped).toBe(builtin)
+    } finally {
+      app.root = null
+    }
+  })
+
+  it('says the whole path of the folder that the workspace keeps extensions in', async () => {
+    expect((await listing()).extensions).toBe(extensions)
   })
 
   it('counts the pictures that lie loose in "packs" in one sentence, and reads none of them as a pack', async () => {
     await lay('star.svg')
-    expect(await listing()).toEqual({ folder: packs, packs: [], left: ['1 picture lies loose in "packs". Put it in a folder of its own: the folder\'s name is the pack\'s name.'], unread: null })
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: ['1 picture lies loose in "packs". Put it in a folder of its own: the folder\'s name is the pack\'s name.'], unread: null })
 
     await lay('moon.SVG')
     await lay('sun.svg')
@@ -410,7 +447,7 @@ describe('GET /api/packs', () => {
     await mkdir(path.join(root, 'shared', 'theirs'), { recursive: true })
     await writeFile(path.join(root, 'shared', 'theirs', 'router.svg'), SVG)
     await symlink(path.join(root, 'shared'), packs)
-    expect(await listing()).toEqual({ folder: packs, packs: [], left: [], unread: '"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.' })
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.' })
     expect((await fetch(iconsAddress('theirs', ['router']))).status).toBe(404)
   })
 
@@ -418,7 +455,7 @@ describe('GET /api/packs', () => {
     await lay('mine/router.svg')
     await chmod(packs, 0o000)
     try {
-      expect(await listing()).toEqual({ folder: packs, packs: [], left: [], unread: '"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.' })
+      expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace cannot be listed: no pack is read. Give yourself the right to read that folder, then open this list again.' })
     } finally {
       await chmod(packs, 0o755)
     }

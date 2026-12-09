@@ -119,6 +119,10 @@ export interface PackRow {
 export interface PackListing {
   /** The full path of the folder a pack is copied into. */
   folder: string
+  /** The full path of the folder that holds the packs and icon sets the app comes with; null where the installation has none. */
+  shipped: string | null
+  /** The full path of the folder that the workspace keeps extensions in: an icon set that a person added lies there. */
+  extensions: string
   packs: PackRow[]
   /** What of the folder itself is no pack, a sentence each: pictures that lie loose in it, names past the bound. */
   left: string[]

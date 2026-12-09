@@ -44,6 +44,10 @@ export interface Pack {
 export interface PackList {
   /** The full path of the folder a pack is copied into. */
   folder: string
+  /** The full path of the folder that holds what comes with the app; left out where the server says none: an older server, or an installation without that folder. */
+  shipped?: string
+  /** The full path of the folder that the workspace keeps extensions in; left out where the server says none: an older server. */
+  extensions?: string
   packs: Pack[]
   /** What of that folder itself is no pack, in the server's sentences: pictures that lie loose in it. */
   left: string[]
@@ -85,9 +89,13 @@ function readPack(value: unknown): Pack | null {
   return { id: value.id, name: value.name, byHand: value.from === null, icons: texts(value.icons).slice(0, PACK_LIMITS.icons), shapes: texts(value.shapes).slice(0, PACK_LIMITS.shapes), mark, left: sentences(value.left), faults: sentences(value.faults) }
 }
 
+/** A folder's path where the server says one; nothing for anything else. */
+const pathSaid = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
+
 function readPackList(answer: unknown): PackList | null {
   if (!isRaw(answer) || typeof answer.folder !== 'string' || !Array.isArray(answer.packs)) return null
-  return { folder: answer.folder, packs: answer.packs.slice(0, PACK_ROWS_MOST).map(readPack).filter((pack) => pack !== null), left: sentences(answer.left), unread: sentences([answer.unread])[0] || null }
+  const packs = answer.packs.slice(0, PACK_ROWS_MOST).map(readPack).filter((pack) => pack !== null)
+  return { folder: answer.folder, shipped: pathSaid(answer.shipped), extensions: pathSaid(answer.extensions), packs, left: sentences(answer.left), unread: sentences([answer.unread])[0] || null }
 }
 
 function readIcon(value: unknown): PackIcon | null {

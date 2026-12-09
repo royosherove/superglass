@@ -3,6 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, opendirSync, ope
 import type { Dirent, Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
+import { packageRoot } from '../cli/paths'
 import { breaksALine, capProblems, describe } from '../src/extend/format'
 import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
@@ -15,6 +16,7 @@ import { conceptById, SHIPPED_PACKS } from '../src/model/defaults'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
+import { EXTENSIONS_FOLDER } from './extensions'
 import { fromOwnPage } from './ownPage'
 
 /**
@@ -44,13 +46,15 @@ import { fromOwnPage } from './ownPage'
  *   them, of any kind, is said as an apostrophe): a file's name too, so that no name reads as a sentence of
  *   the app's.
  * - THE ANSWERS ARE FOR PROGRAMS AND FOR THIS SERVER'S OWN PAGE: they name a folder of the person's home and
- *   what lies in it, so a page of another site or of another local port is refused before the folder is looked
- *   at (`fromOwnPage`).
+ *   what lies in it, and the list names where the app is installed, so a page of another site or of another
+ *   local port is refused before the folder is looked at (`fromOwnPage`).
  *
  * The folder is looked at again at every question, so a pack copied in is there at the next one, with no restart.
  */
 
 const PACKS_FOLDER = 'packs'
+/** The folder of an installation that holds the packs and icon sets the app comes with. */
+const SHIPPED_FOLDER = 'builtin'
 const SVG = /\.svg$/i
 const SHAPE_FILE = /\.json$/i
 
@@ -437,11 +441,17 @@ function readStanding(packsFolder: string, { id, fault }: Standing): ReadPack {
   return fault === null ? readPack(folder, id) : leftWhole(id, folder, null, fault)
 }
 
-/** Every pack of a workspace, read anew. */
+/** Where the packs and icon sets that come with the app lie; null where the installation has no such folder of its own. */
+function shippedFolder(): string | null {
+  const folder = path.join(packageRoot(), SHIPPED_FOLDER)
+  return standingAt(folder)?.isDirectory() ? folder : null
+}
+
+/** Every pack of a workspace, read anew, with the two other folders that the app's page names: the app's own, and the workspace's extensions. */
 function listPacks(dir: string): PackListing {
   const folder = path.join(dir, PACKS_FOLDER)
   const { packs, left, unread } = standingIn(folder)
-  return { folder, packs: packs.map((standing) => readStanding(folder, standing).row), left, unread }
+  return { folder, shipped: shippedFolder(), extensions: path.join(dir, EXTENSIONS_FOLDER), packs: packs.map((standing) => readStanding(folder, standing).row), left, unread }
 }
 
 /** The pack of this id, read anew; null where the workspace has no such pack. The id is looked up among the names this server listed. */

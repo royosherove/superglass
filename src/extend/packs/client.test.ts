@@ -86,6 +86,18 @@ describe('the list of packs', () => {
     }
   })
 
+  it('holds where the app\'s own folder and the workspace\'s extensions lie where the server says so; an answer that says neither (an older server), or no text for them, is read as before', async () => {
+    markThePage()
+    serverAnswers({ folder: '/w/packs', shipped: '/app/builtin', extensions: '/w/extensions', packs: [] })
+    expect(await askPacks()).toEqual({ folder: '/w/packs', shipped: '/app/builtin', extensions: '/w/extensions', packs: [], left: [], unread: null })
+    for (const none of [undefined, null, 7, '']) {
+      serverAnswers({ folder: '/w/packs', shipped: none, extensions: none, packs: [] })
+      const list = await askPacks()
+      expect(list, String(none)).toEqual({ folder: '/w/packs', packs: [], left: [], unread: null })
+      expect([list?.shipped, list?.extensions], String(none)).toEqual([undefined, undefined])
+    }
+  })
+
   it.each([['an answer that is no list', { packs: [HELLO] }, true], ['a refusal', { folder: '/w/packs', packs: [HELLO] }, false]])('is null for %s', async (_, answer, ok) => {
     markThePage()
     serverAnswers(answer, ok)

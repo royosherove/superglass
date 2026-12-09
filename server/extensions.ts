@@ -43,7 +43,7 @@ import { HISTORY_FOLDER } from './history'
  *   interleave a read and a write of one extension.
  */
 
-const EXTENSIONS_FOLDER = 'extensions'
+export const EXTENSIONS_FOLDER = 'extensions'
 
 /** The names in a folder; none where it is not there. */
 function namesIn(folder: string): string[] {
