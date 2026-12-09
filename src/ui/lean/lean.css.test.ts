@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { usualPx } from '../chrome/testing/usualSize'
 import { FOOT_FORMS, PLACE_FORMS } from './lineFit'
 
 /*
@@ -12,6 +13,8 @@ import { FOOT_FORMS, PLACE_FORMS } from './lineFit'
 /** A sheet's text without its comments. */
 const sheetAt = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const text = sheetAt('./lean.css')
+/** The page's letter at the usual text size, in px: the steps of a line are written in it (../chrome/chromeGivesWay.css.test.ts holds the letter). */
+const USUAL_LETTER = 13
 /** Every selector of the sheet, a rule inside a container's step among them. */
 const selectors = [...text.matchAll(/(?:^|[{}])\s*([^{}@]+?)\s*\{/g)].flatMap((rule) => rule[1].split(',').map((one) => one.trim()))
 /** What the sheet declares for one selector, over all its rules: the property's last value. `sheet`: another sheet's text, where the folder's is held against it. */
@@ -164,7 +167,7 @@ describe('the sheet of the simple UI’s two lines', () => {
     for (const form of ['whole', 'no-waits', 'no-counts']) expect(declared(`.lean-place[data-form='${form}'] ${PICKER}`), form).toEqual({})
   })
 
-  it('draws every form of the foot line’s list but the first, and each gives up what the forms before it gave up; no rule of the sheet takes the layer’s button, “Classic UI”, the pair, “Fit”, “3D” or the kept words off the line: what a rule of the foot line hides is the dimmed layers’ words, the rest of the layer’s name after its first letters, the key printed on “Find”, the mode’s name and, from the form in which the sentence may be cut on, the key printed on the mode’s button; then, so that the sentence keeps its first clause, the layer’s name with its colon and, a form later, the figure after “Fit”; in those three forms the sentence’s claim is drawn unseen and of no height and its words count for nothing in the measure; in the last form alone the sentence counts for nothing; and a step of a container, where the sheet writes one, is under the classic bar’s name and in the line’s letters', () => {
+  it('draws every form of the foot line’s list but the first, and each gives up what the forms before it gave up; no rule of the sheet takes the layer’s button, “Classic UI”, the pair, “Fit”, “3D” or the kept words off the line: what a rule of the foot line hides is the dimmed layers’ words, the rest of the layer’s name after its first letters, the key printed on “Find”, the mode’s name and, from the form in which the sentence may be cut on, the key printed on the mode’s button; then, so that the sentence keeps its first clause, the layer’s name with its colon and, a form later, the figure after “Fit”; in those three forms the sentence’s claim is drawn unseen and of no height and its words count for nothing in the measure; in the last form alone the sentence counts for nothing; and a step of a container, where the foot line has one, is under the classic bar’s name, the top line’s two are under the line’s own, and each is in the line’s letters', () => {
     for (const form of FOOT_FORMS.slice(1)) expect(selectors.filter((selector) => selector.startsWith('.lean-foot') && selector.includes(`[data-form='${form}']`)).length, form).toBeGreaterThan(0)
     // The closing brace is looked at and not taken: of two rules that hide and follow each other the second is read too.
     const hiding = [...text.matchAll(/(?:^|})\s*([^{}@]+?)\s*\{([^{}]*display:\s*none[^{}]*)(?=\})/g)].flatMap((rule) => rule[1].split(',').map((one) => one.trim()))
@@ -190,9 +193,10 @@ describe('the sheet of the simple UI’s two lines', () => {
     // Only in the last form the sentence counts for nothing in the row's own width, and the row may be narrower than its parts.
     expect(FOOT_FORMS.filter((form) => declared(`.lean-foot[data-form='${form}'] .lean-foot__says`).width === '0')).toEqual(['least'])
     expect(FOOT_FORMS.filter((form) => declared(`.lean-foot[data-form='${form}'] > .lean-foot__row`)['min-width'] === '0')).toEqual(['least'])
+    // The top line's own two steps are held by the row of the app's name; every other step is the foot line's.
     for (const step of text.matchAll(/@container\s+([\w-]+)[^{]*/g)) {
-      expect(step[1], step[0]).toBe('chrome-status')
       expect(step[0], step[0]).toMatch(/\dem\)/)
+      if (step[1] !== 'lean-top') expect(step[1], step[0]).toBe('chrome-status')
     }
   })
 
@@ -208,6 +212,17 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect([body.display, body['flex-direction'], body.gap]).toEqual(['flex', 'column', 'var(--sp-2)'])
     expect([section.display, section['flex-direction'], section.gap]).toEqual([body.display, body['flex-direction'], body.gap])
     expect(declared('.lean-part__body > [data-part] > *')).toEqual({ flex: 'none' })
+  })
+
+  it('takes the app’s mark and name off the top line together, as the first thing to go where the line is short: the line is a container of its own, and its two steps hide the holder whole, in AI factory in a line of 1016 px or less at the usual text and in Basic of 692 px or less; no other rule of the sheet hides the holder', () => {
+    expect([declared('.lean-top').container, declared('.lean-top__app').flex]).toEqual(['lean-top / inline-size', 'none'])
+    const steps = [...text.matchAll(/@container lean-top \(max-width: ([\d.]+)em\)\s*\{\s*([^{}]+?)\s*\{\s*([^{}]*?)\s*\}\s*\}/g)].map(([, letters, selector, body]) => [usualPx(letters, USUAL_LETTER), selector, body])
+    expect(steps).toEqual([
+      [1016, ".lean-top[data-interface='factory'] .lean-top__app", 'display: none;'],
+      [692, '.lean-top__app', 'display: none;'],
+    ])
+    expect([...text.matchAll(/@container lean-top /g)].length).toBe(steps.length)
+    expect(selectors.filter((selector) => selector.includes('.lean-top__app'))).toEqual(['.lean-top__app', ...steps.map(([, selector]) => selector)])
   })
 
   it('gives the tool line its own height, the shell’s `--toolline-h`, and nothing to the foot line under it: the cell lays its two rows itself, and the sheet writes no height of the cell', () => {

@@ -8,10 +8,13 @@
 /* ------------------------------------------------------------ the top line */
 
 /*
- * Four parts in one row: "Menu"; the name's zone, which takes the room the others leave; the row of places;
- * "Present" and "Agent". Only the name gives way, so the places stand at one spot whatever the zone holds.
+ * The app's mark and name, then four parts in one row: "Menu"; the name's zone, which takes the room the others
+ * leave; the row of places; "Present" and "Agent". Of the four only the name gives way, so the places stand at
+ * one spot whatever the zone holds. The line is a container, so that the app's name can go by the line's own
+ * width, in the line's own letters (the two steps below).
  */
 .lean-top {
+  container: lean-top / inline-size;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -19,6 +22,33 @@
   height: 100%;
   min-width: 0;
   padding: 0 var(--sp-3);
+}
+
+/*
+ * THE APP's MARK AND NAME ARE THE FIRST THING OF THE LINE TO GIVE WAY, and they go together: without them "Menu"
+ * stands where the line begins, so a short line is the line it was before it had them. Each step is set where a
+ * drawing's name of about thirty letters (200 px) would otherwise start to be cut; a longer name is cut a little
+ * sooner. The sums, in px of the line's own width at the usual text (the window's, less the line's padding of
+ * 24): the mark, the word and the gap after them take 115; "Menu", the places, "Present", "Agent" and the gaps
+ * between them 701 in AI factory and 377 in Basic, whose row of places is the shorter. Written as the classic
+ * bar writes its steps: the px over the usual letter of 13, in em of the line, as one number of six digits
+ * rounded up, so that a larger text is a shorter line.
+ */
+.lean-top__app {
+  display: flex;
+  flex: none;
+}
+
+@container lean-top (max-width: 78.1539em) {
+  .lean-top[data-interface='factory'] .lean-top__app {
+    display: none;
+  }
+}
+
+@container lean-top (max-width: 53.2308em) {
+  .lean-top__app {
+    display: none;
+  }
 }
 
 .lean-top__menu {

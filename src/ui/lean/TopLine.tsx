@@ -4,6 +4,7 @@ import { agentReach } from '../../api/connect'
 import { AGENT, AGENT_NAME, AGENT_SAYS, AI_FACTORY, BASIC, BASIC_SAYS, MENU, MENU_SAYS, NAME_SAYS, ROW_OF_INTERFACES, ROW_OF_PLACES } from '../../factory/words/leanLines'
 import { useUI } from '../../store/uiStore'
 import type { AnyView, AppMode } from '../../store/uiStore'
+import { AppMark } from '../chrome/AppMark'
 import { allMenus, beforeMenuOpens, menuBarKey } from '../chrome/AppMenus'
 import { CommandButton } from '../chrome/CommandButton'
 import { DiagramNameField, useDiagramName } from '../chrome/DocumentTitle'
@@ -23,8 +24,8 @@ import { gravestBehind, nameInFront, nameList, useOpenDrawings } from './nameLis
 import { usePlaces } from './places'
 
 /*
- * The top line of the simple UI (UI-v2): where a person can go, each control a word. "Menu" (the menus as one
- * list), the drawing's name with its list, "Basic" and the seven places (in Basic the two interfaces of the
+ * The top line of the simple UI (UI-v2): where a person can go, each control a word. After the app's mark and
+ * name, which are no control: "Menu" (the menus as one list), the drawing's name with its list, "Basic" and the seven places (in Basic the two interfaces of the
  * app), "Present" and "Agent". It stands in the top bar's cell, in that bar's place. Every part of it runs a command
  * of the classic UI, and nothing here is a second way: the menus, the name's field and the plug's pictures are
  * the classic UI's own, read from where they stand.
@@ -265,8 +266,14 @@ function Agent() {
 }
 
 export function TopLine() {
+  // The line says which interface it is in, as the classic top bar does: its row of places is wider in AI factory, so the app's name gives way sooner there (./lean.css).
+  const appMode = useUI((s) => s.appMode)
   return (
-    <div className="lean-top" data-testid="lean-top">
+    <div className="lean-top" data-testid="lean-top" data-interface={appMode}>
+      {/* Which app this is: the mark and the name, no control, and the first thing of the line to give way. */}
+      <span className="lean-top__app">
+        <AppMark />
+      </span>
       <MenuOfMenus />
       <NameZone />
       <PlacesRow />

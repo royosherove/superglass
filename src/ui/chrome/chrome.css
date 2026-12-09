@@ -82,7 +82,24 @@
   height: 18px;
 }
 
-/* App mark */
+/*
+ * App mark and name. The two say which app this is and are no control: nothing here answers the pointer. The
+ * word is the bar's own letter and colour, heavier than a menu's word, and stands further from the first menu
+ * than two menus stand from each other, so it reads as the app's name and not as one more menu.
+ */
+
+.chrome-app {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.chrome-app__name {
+  margin-inline: var(--sp-1) var(--sp-3);
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 .chrome-mark {
   display: grid;
@@ -108,6 +125,29 @@
 
 .chrome-mark__edge--far {
   stroke: var(--text-faint);
+}
+
+/*
+ * THE WORD IS THE FIRST THING OF THE BAR TO GIVE WAY: it stands only in a bar so wide that it costs no control
+ * anything, but for the status in the room the bar leaves free, which is its plug alone where the word has
+ * taken that room. In a narrower bar the mark stands alone, and the bar is the bar it is without the word.
+ *
+ * Each interface has its own step, where its own bar runs out, as for the menus. The sums, in px of the bar's
+ * own width: the mark, the word and the nine menus take 554 in AI factory and 536 in Basic; the right side with
+ * every word 899 in AI factory, which has a button more, and 757 in Basic; a name of about twenty letters with
+ * where it is kept in words 309; the gaps beside the name 24. That is 1786 and 1626, and each step stands 4
+ * above it. With a longer name the words beside it go to their picture a little sooner.
+ */
+@container chrome-top (max-width: 137.693em) {
+  .chrome-top[data-interface='factory'] .chrome-app__name {
+    display: none;
+  }
+}
+
+@container chrome-top (max-width: 125.385em) {
+  .chrome-app__name {
+    display: none;
+  }
 }
 
 /* Menus: the full bar, or one folded menu when the top bar is narrow */

@@ -9,6 +9,7 @@ import type { Command } from '../../commands/registry'
 import { KEPT } from '../../docTabs/words'
 import { AGENT_SAYS, BASIC_SAYS, MENU_SAYS, NAME_LIST, NAME_SAYS, PLACE_SAYS, THE_NAME } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
+import { NAME } from '../../name.mjs'
 import { useKeeping } from '../../persistence/status'
 import { diagram } from '../../persistence/testing/app'
 import { useRemote } from '../../remote/status'
@@ -148,6 +149,18 @@ describe('the top line of the simple UI', () => {
     press(place('AI factory'))
     expect(ran).toEqual([TO_AI_FACTORY])
     expect(controls().map((one) => one.textContent)).toEqual(['Menu', 'Payments', 'Basic', ...SEVEN, 'Present', 'Agent'])
+  })
+
+  it('begins with the app’s mark and name, before “Menu”: one picture named by the app’s name, which holds no control; and the line says which interface it is in', () => {
+    draw()
+    const [first, second] = [...top().children]
+    const picture = first.querySelector('[role="img"]')
+    expect([first.className, second.className]).toEqual(['lean-top__app', 'lean-top__menu'])
+    expect([first.children.length, picture?.getAttribute('aria-label'), picture?.querySelector('.chrome-app__name')?.textContent]).toEqual([1, NAME.display, NAME.display])
+    expect(first.querySelectorAll('button, a, [tabindex], [title]').length).toBe(0)
+    expect(top().dataset.interface).toBe('factory')
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(top().dataset.interface).toBe('basic')
   })
 
   it('“Basic” leads the row in AI factory, unlit, in a row of its own: at a rest it says what Basic is and has its key; the arrows of the places never reach it; a press runs its command, and Basic’s two stand with “Basic” lit', () => {

@@ -1,7 +1,7 @@
 import { transform } from 'lightningcss'
 import { describe, expect, it } from 'vitest'
 import { blocks, declarations, rules, sheet } from '../../styles/testing/sheet'
-import { usualPx } from './testing/usualSize'
+import { lettersFor, usualPx } from './testing/usualSize'
 
 /*
  * A larger interface text is a narrower bar: the top bar and the view bar give way by
@@ -52,8 +52,16 @@ describe('the bars give way by their own letters, and at the usual size as they 
     expect(px(BODY)).toBe(13)
   })
 
-  it('the top bar’s eight steps stand at 1360, 1250, 1110 and 1094 px, with a warning at 1380, 1210 and 1194, and at 600', () => {
-    expect(stepsOf('chrome-top', px(BODY))).toEqual([1360, 1250, 1110, 1094, 1380, 1210, 1194, 600])
+  it('the top bar’s ten steps stand at 1790 and 1630 px, where the word of the app’s name goes, at 1360, 1250, 1110 and 1094 px, with a warning at 1380, 1210 and 1194, and at 600', () => {
+    expect(stepsOf('chrome-top', px(BODY))).toEqual([1790, 1630, 1360, 1250, 1110, 1094, 1380, 1210, 1194, 600])
+  })
+
+  it('the first two steps take the word of the app’s name away, in AI factory in the wider bar, and leave the mark: no rule of the sheet hides the mark, and no other hides the word', () => {
+    const hidden = (letters: string) => rules(blocks(SHEET).find(({ head }) => head === `@container chrome-top (max-width: ${letters}em)`)?.body ?? '').map(({ head, body }) => [head, body.trim()])
+    expect(hidden(lettersFor(1790, px(BODY)))).toEqual([[".chrome-top[data-interface='factory'] .chrome-app__name", 'display: none;']])
+    expect(hidden(lettersFor(1630, px(BODY)))).toEqual([['.chrome-app__name', 'display: none;']])
+    const hiding = rules(SHEET).filter(({ body }) => /display:\s*none/.test(body)).map(({ head }) => head)
+    expect(hiding.filter((selector) => /\.chrome-(app|mark)/.test(selector))).toEqual([".chrome-top[data-interface='factory'] .chrome-app__name", '.chrome-app__name'])
   })
 
   it('the view bar’s two steps stand at 500 and 420 px', () => {
