@@ -11,7 +11,7 @@ import { AgentHeader } from '../agent/AgentHeader'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import type { AgentService } from '../agent/store'
 import { AGENT_STYLE_PART_ID } from './agentStyleWords'
-import { CONNECTIONS_TITLE, CONNECTIONS_WHOSE, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, NOT_LOOKED_YET } from './connectionsWords'
+import { CONNECTIONS_TITLE, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE } from './connectionsWords'
 import { allAtDefaults, resetAll, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 
@@ -47,8 +47,10 @@ const rowNames = () => [...part().querySelectorAll('.settings__flag-row .k-field
 const lists = () => [...part().querySelectorAll<HTMLButtonElement>('.k-select')]
 const chosen = () => lists().map((list) => list.querySelector('.k-select__value')?.textContent)
 const hints = () => [...part().querySelectorAll('.k-field__hint')].map((hint) => hint.textContent)
-/** The lines of the part under its first: what a look found, then the server's note of the agent in use. */
+/** The lines of the part under its first: what a look found where the lists do not say it, then the server's note of the agent in use. */
 const lines = () => [...part().querySelectorAll('.settings__flag-whose')].slice(1).map((line) => line.textContent)
+/** Every piece of words that the part shows, top to bottom. */
+const words = () => [...part().querySelectorAll('*')].filter((one) => one.childElementCount === 0 && one.textContent !== '').map((one) => one.textContent)
 const button = () => part().querySelector<HTMLButtonElement>('button.settings__flag-reset')!
 const press = (el: HTMLElement): void => act(() => el.click())
 const offered = () => [...document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')]
@@ -104,26 +106,38 @@ afterEach(() => {
 })
 
 describe('the part "Connections" of Settings', () => {
-  it('stands seventh, right before the agent\'s style guide, under its heading, and says what it holds and where else it stands', () => {
+  it('stands seventh, right before the agent\'s style guide, under its heading and the one line "What answers in the chat."', () => {
     expect(SETTINGS_PARTS.map((one) => one.title).indexOf(CONNECTIONS_TITLE)).toBe(6)
     expect(SETTINGS_PARTS.map((one) => one.id).slice(6)).toEqual(['connections', AGENT_STYLE_PART_ID])
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Connections')
-    expect(part().querySelector('.settings__flag-whose')?.textContent).toBe(CONNECTIONS_WHOSE)
+    expect(part().querySelector('.settings__flag-whose')?.textContent).toBe('What answers in the chat.')
   })
 
-  it('asks the server nothing as Settings opens: it says that the app has not looked yet, and offers the look as its one button', () => {
+  it('asks the server nothing as Settings opens, and offers the look as its one button', () => {
     const { there, asked } = server()
     expect(there).not.toHaveBeenCalled()
     expect(asked).not.toHaveBeenCalled()
     expect(agent.store.getState().service).toBe('unknown')
-    expect(lines()).toEqual([NOT_LOOKED_YET])
     expect(rowNames()).toEqual([])
     expect([...part().querySelectorAll('button')].map((one) => one.textContent)).toEqual([LOOK])
   })
 
-  it('before the first look it says one sentence, "The app has not looked for agents yet.": how to look is the button\'s own word', () => {
-    expect(lines()).toEqual(['The app has not looked for agents yet.'])
-    expect(button().textContent).toBe('Look for agents')
+  it('before the first look the part is its heading, its one line and the button "Look for agents"', () => {
+    expect(words()).toEqual(['Connections', 'What answers in the chat.', 'Look for agents'])
+  })
+
+  it.each<[string, () => void, string[]]>([
+    ['before a look', () => found('unknown'), []],
+    ['while it looks for the first time', () => found('checking'), ['Looking for agents…']],
+    ['with no server behind the page', () => found('absent'), [NO_SERVER_HERE]],
+    ['with a server that gave no list', () => found('failed'), ['The server did not list its agents. The chat says why.']],
+    ['with a server that lists no agent', () => found('ready'), ['The server lists no agent.']],
+    ['with an agent that cannot answer yet', () => found('ready', { default: 'kiro', harnesses: [KIRO] }), ['Kiro CLI cannot answer yet', 'Install it from kiro.dev, then look again.']],
+    ['with an agent that answers', () => found('ready', SEVERAL), []],
+    ['with an agent that answers and a note of the server about it', () => found('ready', { default: 'mine', harnesses: [{ ...MINE, note: 'It reads files and changes none.' }] }), ['It reads files and changes none.']],
+  ])('says a line under its first only where the lists do not say it: %s', (_when, look, said) => {
+    look()
+    expect(lines()).toEqual(said)
   })
 
   it('makes the look of the chat\'s own door at a press: the button stays the element it was, greyed and saying "Looking", and then the three rows stand', async () => {
@@ -138,8 +152,19 @@ describe('the part "Connections" of Settings', () => {
     expect(asked.mock.calls).toEqual([[false]])
     expect(rowNames()).toEqual(['Agent', 'Model', 'Effort'])
     expect(chosen()).toEqual(['Claude Code', 'As it is set up', 'As it is set up'])
-    expect(lines()).toEqual(['Claude Code, as it is set up'])
+    expect(lines()).toEqual([])
     expect([button(), button().textContent, button().getAttribute('aria-disabled')]).toEqual([pressed, LOOK_AGAIN, null])
+  })
+
+  it('says what will answer to a screen reader as a look ends with an agent that answers, in a line of the page that is not drawn', async () => {
+    server()
+    const heard = () => part().querySelector('[role="status"]')
+    const line = heard()
+    press(button())
+    expect([heard(), line?.textContent, line?.className]).toEqual([line, 'Looking for agents…', 'settings__flag-whose'])
+    await looked()
+    expect([heard(), line?.textContent, line?.className]).toEqual([line, 'Claude Code, as it is set up', 'chrome-sr-only'])
+    expect(lines()).toEqual([])
   })
 
   it('looks again as the chat\'s "Check again" does: the server is asked to look and not to answer from memory', async () => {
@@ -171,12 +196,12 @@ describe('the part "Connections" of Settings', () => {
     pick(2, 'High')
     expect(agent.store.getState().modelChoices).toEqual({ claude: 'opus' })
     expect([inHeader('agent'), inHeader('model'), inHeader('effort')]).toEqual(['Claude Code', 'Opus', 'High'])
-    expect(lines()).toEqual(['Claude Code · Opus · high effort'])
+    expect(lines()).toEqual([])
     expect(document.querySelector('[data-agent-answers]')?.textContent).toBe('What will answer: Claude Code · Opus · high effort')
     pick(0, 'My agent')
     expect(inHeader('agent')).toBe('My agent')
     expect(chosen()).toEqual(['My agent', 'As it is set up', 'Its own'])
-    expect(lines()).toEqual(['My agent, as it is set up'])
+    expect(lines()).toEqual([])
   })
 
   it('greys the list of an agent that offers no such choice, and says why under it in the header\'s sentence', () => {
@@ -195,11 +220,11 @@ describe('the part "Connections" of Settings', () => {
   })
 
   it('lays the server\'s words in as text: a tag in an agent\'s name and note makes no element, and the two lines say them to the letter', () => {
-    const tagged: AgentHarness = { id: 'tagged', name: 'Agent <img src=x>', installed: true, note: 'See <img src=x> for <u>how</u>.' }
+    const tagged: AgentHarness = { id: 'tagged', name: 'Agent <img src=x>', installed: false, note: 'See <img src=x> for <u>how</u>.' }
     found('ready', { default: 'tagged', harnesses: [tagged] })
     expect(part().querySelector('img, u')).toBeNull()
     expect(chosen()[0]).toBe('Agent <img src=x>')
-    expect(lines()).toEqual(['Agent <img src=x>, as it is set up', 'See <img src=x> for <u>how</u>.'])
+    expect(lines()).toEqual(['Agent <img src=x> cannot answer yet', 'See <img src=x> for <u>how</u>.'])
   })
 
   it('shows one agent as it shows several: the three rows, its list of one', () => {

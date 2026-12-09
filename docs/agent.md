@@ -266,10 +266,10 @@ chosen. The same three selects are reached from:
   command a few rows under it; "agent" leads with the chat's own three commands, and these three
   follow the shapes named Agent;
 - the **Agent** menu of the menu bar: **Choose the agent, model and effort**;
-- **Settings** (Cmd/Ctrl+,), the part **Connections**: the same three lists as one choice with the header's (what
-  is picked in either place shows in the other); until the app has looked for agents, as it does when the chat is
-  first shown, the part asks the server for none: it says so and has one button, **Look for agents**, and looks
-  when a person presses it;
+- **Settings** (Cmd/Ctrl+,), under **Agent**, the part **Connections**: the same three lists as one choice with
+  the header's (what is picked in either place shows in the other); until the app has looked for agents, as it
+  does when the chat is first shown, the part asks the server for none: it has one button, **Look for agents**,
+  and looks when a person presses it;
 - an empty chat while the agent in use cannot answer, which says so and that the agent is changed above.
 
 **Choosing moves nothing.** Whatever agent, model or effort is chosen, everything in the chat stands where it
@@ -652,10 +652,10 @@ Where it makes sense to show an inner process or an algorithm, give the shape a 
 Draw deployment diagrams by default: services, integrations and what is deployed where, not blocks of code.
 ```
 
-**Make it yours.** In **Settings** (Cmd+, or Ctrl+,), the part **Agent's style guide** holds the text in a field
-of several lines; the chat's "…" menu leads there with **Style guide…**. Write what you want the agent to draw
-by; the text is kept when you leave the field or close the dialog. **Put back the app's own** takes yours away
-again. "Reset to defaults" does not touch it.
+**Make it yours.** In **Settings** (Cmd+, or Ctrl+,), under **Agent**, the part **Agent's style guide** holds the
+text in a field of several lines; the chat's "…" menu leads there with **Style guide…**. Write what you want the
+agent to draw by; the text is kept when you leave the field or close the dialog. **Put back the app's own** takes
+yours away again. "Reset to defaults" does not touch it.
 
 **Tell the agent to change it.** Ask in the chat: "Change the style guide: purple for every store", "From now on
 draw one layer for each team, add that to your style", "Update your system prompt: short labels". The agent

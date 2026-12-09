@@ -90,8 +90,8 @@ function AgentStylePart() {
       <TextArea
         ref={field}
         aria-label={AGENT_STYLE_TITLE}
-        rows={8}
-        maxRows={16}
+        rows={6}
+        maxRows={9}
         maxLength={held.most}
         value={draft}
         onChange={(text) => {

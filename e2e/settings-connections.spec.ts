@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
-import { LOOK, LOOK_AGAIN, NO_SERVER_HERE, NOT_LOOKED_YET } from '../src/ui/settings/connectionsWords.ts'
+import { CONNECTIONS_WHOSE, LOOK, LOOK_AGAIN, NO_SERVER_HERE } from '../src/ui/settings/connectionsWords.ts'
 import { openApp, sideTab, toSettingsTab } from './helpers.ts'
 
 /*
@@ -109,7 +109,7 @@ const part = (page: Page): Locator => page.locator('section[data-settings-part="
 const row = (page: Page, name: string): Locator => part(page).getByRole('combobox', { name: new RegExp(`^${name}\\b`) })
 /** What the part's three lists show, top to bottom. */
 const shown = (page: Page): Promise<string[]> => part(page).locator('.k-select__value').allTextContents()
-/** The lines of the part under its first: what a look found, then the server's note of the agent in use. */
+/** The lines of the part under its first: what a look found where the lists do not say it, then the server's note of the agent in use. */
 const lines = async (page: Page): Promise<string[]> => (await part(page).locator('.settings__flag-whose').allTextContents()).slice(1)
 /** What the chat's header shows in one of its three lists. */
 const inHeader = (page: Page, which: string): Locator => page.locator(`[data-agent-setting="${which}"] .k-select__value`)
@@ -143,7 +143,7 @@ test('Settings opens without asking the server for its agents; one press of the 
   const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d&theme=dark')
 
   await openSettings(page)
-  await expect.poll(() => lines(page)).toEqual([NOT_LOOKED_YET])
+  await expect(part(page).locator('.settings__flag-whose')).toHaveText([CONNECTIONS_WHOSE])
   await expect(part(page).getByRole('combobox')).toHaveCount(0)
   await expect(part(page).getByRole('button')).toHaveText([LOOK])
   expect(server.asks, 'asks for the list of agents with Settings open and nothing pressed').toBe(0)
@@ -152,13 +152,13 @@ test('Settings opens without asking the server for its agents; one press of the 
   await part(page).getByRole('button', { name: LOOK }).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => shown(page)).toEqual(['Stand-in agent', 'As it is set up', 'As it is set up'])
-  await expect.poll(() => lines(page)).toEqual(['Stand-in agent, as it is set up'])
+  await expect.poll(() => lines(page), { message: 'lines under the lists while an agent answers' }).toEqual([])
   await expect(part(page).getByRole('button', { name: LOOK_AGAIN })).toBeFocused()
   expect([server.asks, server.anew], 'the first look is the chat\'s own door\'s: one ask, and not for a look anew').toEqual([1, 0])
 
   await pick(page, 'Model', 'Careful')
   await pick(page, 'Effort', 'High')
-  await expect.poll(() => lines(page)).toEqual(['Stand-in agent · Careful · high effort'])
+  await expect.poll(() => shown(page)).toEqual(['Stand-in agent', 'Careful', 'High'])
   await page.keyboard.press('Escape')
   await expect(page.locator('.k-dialog')).toHaveCount(0)
 
@@ -178,7 +178,7 @@ test('Settings opens without asking the server for its agents; one press of the 
   const before = server.asks
   await openSettings(page)
   await expect.poll(() => shown(page)).toEqual(['Second stand-in', 'Its own', 'Its own'])
-  await expect.poll(() => lines(page)).toEqual(['Second stand-in, as it is set up'])
+  await expect.poll(() => lines(page)).toEqual([])
   expect(server.asks, 'asks for the list of agents as Settings opens again').toBe(before)
 
   // An agent that is not on the computer is said not to answer, with the server's own note of it.
@@ -200,7 +200,7 @@ test('where no server answers the part says so, and "Look again" finds the serve
   server.there = true
   await part(page).getByRole('button', { name: LOOK_AGAIN }).click()
   await expect.poll(() => shown(page), { timeout: 30_000 }).toEqual(['Second stand-in', 'Its own', 'Its own'])
-  await expect.poll(() => lines(page)).toEqual(['Second stand-in, as it is set up'])
+  await expect.poll(() => lines(page)).toEqual([])
   expect([server.asks, server.anew], 'the second look is the person\'s own: the server is asked to look anew').toEqual([1, 1])
 })
 
@@ -231,12 +231,12 @@ test('an agent whose name, note and model hold one long unbroken word leaves Set
 
   await part(page).getByRole('button', { name: LOOK }).focus()
   await page.keyboard.press('Enter')
-  await expect.poll(() => lines(page)).toEqual([`${wordy.name}, as it is set up`, wordy.note])
+  await expect.poll(() => lines(page)).toEqual([wordy.note])
   await expect(part(page).locator('.k-field__hint')).toHaveText([new RegExp(`^${wordy.name} offers no choice of effort`)])
   await expect.poll(() => dialogStands(page)).toEqual(IN_ITS_PLACE)
 
-  // With the long model chosen, the line of what answers holds two such words.
+  // With the long model chosen, the list of models holds such a word too.
   await pick(page, 'Model', 'Model')
-  await expect.poll(() => lines(page)).toEqual([`${wordy.name} · ${wordy.models![0].name}`, wordy.note])
+  await expect.poll(() => shown(page)).toEqual([wordy.name, wordy.models![0].name, 'Its own'])
   await expect.poll(() => dialogStands(page)).toEqual(IN_ITS_PLACE)
 })

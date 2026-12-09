@@ -13,8 +13,8 @@ export const AGENT_STYLE_TITLE = 'Agent’s style guide'
 /** The row of the chat's menu that opens Settings at this part: a row that opens a dialog ends in an ellipsis. */
 export const STYLE_GUIDE_ROW = 'Style guide…'
 
-/** What the text is for, and where it is kept: a file of the workspace, where every other part of Settings is kept in this browser. */
-export const STYLE_WHOSE = 'What the agent in the chat is told about drawing, with every message you send it. Kept as a text file in your workspace folder, not in this browser: change it here or in any editor.'
+/** What the text is for. Where it is kept, a file of the workspace, is said under the field. */
+export const STYLE_WHOSE = 'What the agent in the chat is told about drawing.'
 
 /** The part's own way back: the file goes, and the app's own text is told again. */
 export const PUT_BACK_OWN = 'Put back the app’s own'

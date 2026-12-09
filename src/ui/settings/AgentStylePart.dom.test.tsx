@@ -7,7 +7,7 @@ import type { AgentStyleGuide } from '../../remote/agent'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
-import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_WHOSE } from './agentStyleWords'
+import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN } from './agentStyleWords'
 import { chooseGesture, resetGestures } from './choices'
 import { forgetAskedPart, openSettingsAt } from './openAt'
 import { SETTINGS_PARTS } from './parts'
@@ -79,11 +79,11 @@ afterEach(() => {
 })
 
 describe('the part "Agent\'s style guide" of Settings', () => {
-  it('stands last, under its heading, and says whose the text is and where it is kept', async () => {
+  it('stands last, under its heading and the one sentence "What the agent in the chat is told about drawing."', async () => {
     await draw()
     expect(SETTINGS_PARTS.at(-1)?.title).toBe(AGENT_STYLE_TITLE)
     expect(part().querySelector('h3')?.textContent).toBe(AGENT_STYLE_TITLE)
-    expect(said()[0]).toBe(STYLE_WHOSE)
+    expect(said()[0]).toBe('What the agent in the chat is told about drawing.')
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
@@ -95,6 +95,24 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     expect(field().maxLength).toBe(4000)
     expect(said()).toContain(`This is the app’s own text. Change it, and yours is kept as the file ${FILE}.`)
     expect(greyed(PUT_BACK_OWN)).toBe(true)
+  })
+
+  it('the field is six lines high and grows with its text to nine, then it scrolls inside', async () => {
+    // No layout here: the words stand as tall as the browser would answer, in lines of 18 px.
+    let wordsHeight = 0
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => wordsHeight)
+    await draw()
+    expect(field().rows).toBe(6)
+    field().style.lineHeight = '18px'
+    wordsHeight = 7 * 18
+    type('A text of seven lines.')
+    expect([field().style.height, field().style.overflowY]).toEqual(['126px', 'hidden'])
+    wordsHeight = 9 * 18
+    type('A text of nine lines.')
+    expect([field().style.height, field().style.overflowY]).toEqual(['162px', 'hidden'])
+    wordsHeight = 30 * 18
+    type('A text of thirty lines.')
+    expect([field().style.height, field().style.overflowY]).toEqual(['162px', 'auto'])
   })
 
   it('a person\'s own text is shown as theirs, with where its file lies', async () => {

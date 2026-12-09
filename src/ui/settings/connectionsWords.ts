@@ -8,11 +8,8 @@ export const CONNECTIONS_PART_ID = 'connections'
 /** The part's heading. */
 export const CONNECTIONS_TITLE = 'Connections'
 
-/** What the part holds and where else it stands, under the heading. */
-export const CONNECTIONS_WHOSE = 'What answers in the chat: the agent, its model and its effort. The same choices stand in the chat’s header: a change in one place shows in the other.'
-
-/** Said until the app has asked its server for the agents: the part never asks by itself. */
-export const NOT_LOOKED_YET = 'The app has not looked for agents yet.'
+/** What the part holds, under the heading. */
+export const CONNECTIONS_WHOSE = 'What answers in the chat.'
 
 /** Said while the server is asked for the first time. */
 export const LOOKING_FOR_AGENTS = 'Looking for agents…'
