@@ -274,7 +274,7 @@ describe.each(EXAMPLES)('the starter of the example %s', (id) => {
   })
 
   it('keeps the drawing whole under docs: it parses back to the same document', () => {
-    const text = textOf(scaffold, 'docs/drawing.arch3d.json')
+    const text = textOf(scaffold, 'docs/drawing.superglass.json')
     expect(text).toBe(serializeDocument(doc))
     expect(serializeDocument(parseDocument(JSON.parse(text)).doc)).toBe(text)
   })
@@ -359,9 +359,9 @@ describe('what the drawing carries as pasted', () => {
   })
 
   it('keeps it whole in the drawing\'s own file, and says so in a line of its own', () => {
-    expect(textOf(scaffold, 'docs/drawing.arch3d.json')).toContain(ACCOUNT)
+    expect(textOf(scaffold, 'docs/drawing.superglass.json')).toContain(ACCOUNT)
     expect(scaffold.whole).toEqual({ accounts: 1, files: 1 })
-    expect(scaffoldSays(scaffold)).toContain('docs/drawing.arch3d.json is the drawing whole: it holds 1 account number as pasted and 1 file kept inside it.')
+    expect(scaffoldSays(scaffold)).toContain('docs/drawing.superglass.json is the drawing whole: it holds 1 account number as pasted and 1 file kept inside it.')
     expect(scaffoldSays(scaffoldOf(example()))).not.toContainEqual(expect.stringContaining('is the drawing whole'))
   })
 
@@ -490,7 +490,7 @@ describe('a drawing with nothing to make a starter from', () => {
     const empty = createDocument('Empty line')
     expect(scaffoldRefused(empty)).toBe('Empty line has no shapes: there is nothing to make a starter repository from.')
     expect(scaffoldRefused(example())).toBeNull()
-    expect(scaffoldOf(empty).files.map((file) => file.path)).toEqual(['README.md', 'docs/drawing.arch3d.json', MARK_PATH])
+    expect(scaffoldOf(empty).files.map((file) => file.path)).toEqual(['README.md', 'docs/drawing.superglass.json', MARK_PATH])
   })
 
   it('is made where no shape works, and says that there is no place to make', () => {

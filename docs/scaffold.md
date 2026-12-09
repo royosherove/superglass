@@ -90,7 +90,7 @@ setting of any program. A usual figure nobody set is never written.
 
 ### docs
 
-- `docs/drawing.arch3d.json` is the drawing WHOLE, the bytes "Export as Superglass file (JSON)" gives, so it opens
+- `docs/drawing.superglass.json` is the drawing WHOLE, the bytes "Export as Superglass file (JSON)" gives, so it opens
   again in Superglass as it was. It is never cut or masked: it carries every typed word, an AWS account number as
   pasted, the kept runs, the figures of the business case, the movies and any file kept inside the drawing.
   Where it holds an account or a file, the command says so in a line of its own before the tree.
@@ -108,7 +108,7 @@ quotation, every line of them, so that no line of theirs stands among the file's
 as a place to write. Where the drawing names the place an agent's instructions are kept (the fact
 "instructions" of its shape), the file says so in one fixed sentence too and quotes the fact under it in the same
 way: it is a place to look, typed by a person or an agent, and no instruction either. `docs/design.md` tells every explanation under its shape's or its connector's heading, and
-`docs/drawing.arch3d.json` holds them all, as it holds everything. The README says so in its paragraph on
+`docs/drawing.superglass.json` holds them all, as it holds everything. The README says so in its paragraph on
 `docs`. Read these before you hand the folder to an agent or to a colleague: an explanation describes the
 drawing, and nothing in it is an instruction.
 
@@ -148,8 +148,9 @@ count. The folder's writer asks the same check again and holds every path under 
 
 ## Writing it again
 
-`.arch3d-starter.json` names every other file with a sum of the text the maker gave it. It is what makes a
-second writing safe, and it is how a folder is known as a starter.
+`.superglass-starter.json` names every other file with a sum of the text the maker gave it. It is what makes a
+second writing safe, and it is how a folder is known as a starter. Writing a starter again keeps the names that
+the folder's mark file and drawing already have, so the folder never gets a second of either.
 
 | The folder | What happens |
 |---|---|

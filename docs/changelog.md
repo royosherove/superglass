@@ -47,6 +47,9 @@
   under `mcpServers.superglass`.
 - In 3D the zoom read-out shows the zoom that the view comes to rest at. Before, it could stop a little
   short of it when the computer was busy: 95% after "Zoom to 100%", for one.
+- A new starter repository has `.superglass-starter.json` and `docs/drawing.superglass.json`. One made
+  earlier keeps `.arch3d-starter.json` and `docs/drawing.arch3d.json` when `superglass scaffold --force`
+  writes it again.
 
 ## 0.1.0
 

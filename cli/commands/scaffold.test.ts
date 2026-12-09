@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { scaffoldOf, scaffoldSays } from '../../src/api/scaffold'
-import { readMark } from '../../src/api/scaffold/mark'
+import { NAMES_READ, readMark } from '../../src/api/scaffold/mark'
 import { example, OTHER_NAMES } from '../../src/api/scaffold/testkit'
 import { createDocument } from '../../src/model/defaults'
 import type { ArchDocument } from '../../src/model/types'
@@ -50,7 +50,21 @@ describe('superglass scaffold', () => {
     expect(ran.out).toBe([...scaffoldSays(scaffoldOf(doc)), '', `Written to ${out}. The README's first paragraph says how to list the places.`].join('\n'))
     expect(ran.out.split('\n')[0]).toBe('46 files, made from 78 shapes that work. 128 places are left for a person to write.')
     expect(await readFile(path.join(out, 'agents/coding-agent/instructions.md'), 'utf8')).toContain('TO WRITE: what this agent is told to do.')
-    expect(await readFile(path.join(out, 'docs/drawing.arch3d.json'), 'utf8')).toBe(serializeDocument(doc))
+    expect(await readFile(path.join(out, 'docs/drawing.superglass.json'), 'utf8')).toBe(serializeDocument(doc))
+  })
+
+  it('a new starter has the mark file and the drawing of today’s word: in its folder, in the tree that the command says, in the README’s row of the mark file and in its paragraph on docs', async () => {
+    const [today] = NAMES_READ
+    const underAnyWord = NAMES_READ.flatMap((names) => [names.markFile, names.drawingFile])
+    const out = path.join(root, 'of-today')
+    const ran = await scaffold(await saved(example(), 'of today'), '--out', out)
+    expect(ran.code).toBe(EXIT.ok)
+    const lies = await readdir(out, { recursive: true })
+    expect(lies.filter((file) => underAnyWord.includes(file)).sort()).toEqual([today.markFile, today.drawingFile].sort())
+    expect(ran.out.split('\n')).toEqual(expect.arrayContaining([today.markFile, `  ${path.basename(today.drawingFile)}`]))
+    const readme = await readFile(path.join(out, 'README.md'), 'utf8')
+    expect(readme).toContain(`| \`${today.markFile}\` |`)
+    expect(readme).toContain(`\`${today.drawingFile}\` is the drawing whole`)
   })
 
   it('writes nothing on a dry run: the folder is not made', async () => {

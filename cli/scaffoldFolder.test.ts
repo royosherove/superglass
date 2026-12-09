@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { scaffoldOf } from '../src/api/scaffold'
 import type { ScaffoldFile } from '../src/api/scaffold'
-import { NAMES_READ, NAMES_WRITTEN, readMark } from '../src/api/scaffold/mark'
+import { markOf, markText, NAMES_READ, NAMES_WRITTEN, readMark } from '../src/api/scaffold/mark'
 import type { StarterNames } from '../src/api/scaffold/mark'
 import { textSum } from '../src/api/scaffold/sum'
 import { example, OTHER_NAMES, shapeNamed } from '../src/api/scaffold/testkit'
@@ -240,6 +240,16 @@ describe('a starter written again with --force', () => {
     expect(await refusal(writeStarter(folder, renamed('Plan'), true))).toEqual({ message: `${path.join(folder, MARK_PATH)} is a link, so the folder is left alone. Nothing was written.`, exit: EXIT.refused })
     expect(await readFile(elsewhere, 'utf8')).toBe(mark)
     expect(await read(folder, 'README.md')).toBe(first[0].text)
+  })
+
+  it('takes a list that holds no drawing for the folder’s starter where its mark file has the starter’s name: the drawing that lies there is left', async () => {
+    const folder = fresh()
+    const first = filesOf()
+    await writeStarter(folder, first, false)
+    const rest = first.filter((file) => !Object.values(NAMES_WRITTEN).includes(file.path))
+    const list = [...rest, { path: NAMES_WRITTEN.markFile, text: markText(markOf('A', rest)), toWrite: 0 }]
+    expect(await writeStarter(folder, list, true)).toMatchObject({ kept: [], left: [NAMES_WRITTEN.drawingFile] })
+    expect(await read(folder, NAMES_WRITTEN.drawingFile)).toBe(textIn(first, NAMES_WRITTEN.drawingFile))
   })
 })
 

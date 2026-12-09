@@ -18,8 +18,8 @@ describe('what every door says of a starter', () => {
   })
 
   it('draws the tree of paths after an empty line: a folder once, its files under it, each with its count where it has places', () => {
-    const files = [file('README.md'), file('agents/a/README.md', 6), file('agents/a/instructions.md', 1), file('people.md', 3), file('agents/b/README.md'), file('.arch3d-starter.json')]
-    expect(scaffoldSays(scaffold({ files, toWrite: 10 })).slice(1)).toEqual(['', 'README.md', 'people.md  (3 places)', '.arch3d-starter.json', 'agents/', '  a/', '    README.md  (6 places)', '    instructions.md  (1 place)', '  b/', '    README.md'])
+    const files = [file('README.md'), file('agents/a/README.md', 6), file('agents/a/instructions.md', 1), file('people.md', 3), file('agents/b/README.md'), file('.superglass-starter.json')]
+    expect(scaffoldSays(scaffold({ files, toWrite: 10 })).slice(1)).toEqual(['', 'README.md', 'people.md  (3 places)', '.superglass-starter.json', 'agents/', '  a/', '    README.md  (6 places)', '    instructions.md  (1 place)', '  b/', '    README.md'])
   })
 
   it('says each thing that holds in a line of its own, before the tree', () => {
@@ -28,7 +28,7 @@ describe('what every door says of a starter', () => {
       'No shape of this drawing does work, so there is no place to make.',
       'This drawing is marked as not meant to run: it is a picture of the factory, and no figure of a run is written here.',
       '1 diagram that no working shape opens is not in it.',
-      'docs/drawing.arch3d.json is the drawing whole: it holds 2 account numbers as pasted.',
+      'docs/drawing.superglass.json is the drawing whole: it holds 2 account numbers as pasted.',
       '',
     ])
   })

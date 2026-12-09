@@ -5,7 +5,7 @@ const refused = (...paths: string[]): string | null => pathsRefused(paths.map((p
 
 describe('the check of a list of paths', () => {
   it('lets a list through whose every path stays in the folder', () => {
-    expect(refused('README.md', 'agents/coding-agent/README.md', '.arch3d-starter.json', 'docs/drawing.arch3d.json')).toBeNull()
+    expect(refused('README.md', 'agents/coding-agent/README.md', '.superglass-starter.json', 'docs/drawing.superglass.json')).toBeNull()
   })
 
   it.each([
