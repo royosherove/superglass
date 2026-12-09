@@ -219,14 +219,19 @@ function askedWhole({ command, is, by }: Known, typed: string): How | undefined 
   return { match, everyday: false, typedWhole: true, alsoSaid: asked !== undefined, is, also: titleShows(command.title, wording) ? undefined : wording }
 }
 
+/** The words of a text as a resource icon is found by them, cut at every mark: “AWS IoT: Sensor” and “aws iot: sen” are cut alike. */
+const cutAtMarks = (text: string): string[] => fold(text).split(/[^a-z0-9]+/).filter(Boolean)
+
 /**
  * True when every word typed begins a word of the row's title, second line or keywords. A resource icon of AWS is
  * found so and no other way: not by initials, not by letters inside a word or scattered through its name. So a
  * typing that listed nothing, or five rows, lists what it listed before the 417 came, and they cost a search little.
+ * What was typed is cut as the row is, so an icon's name typed with its colon finds it.
  */
 function beginsItsWords(by: FoundBy, typed: string): boolean {
-  const words = fold(`${by.own[TITLE].text} ${by.own[HINT].text} ${by.own[KEYWORDS].text}`).split(/[^a-z0-9]+/)
-  return typedWords(fold(typed)).every((said) => words.some((word) => word.startsWith(said)))
+  const words = cutAtMarks(`${by.own[TITLE].text} ${by.own[HINT].text} ${by.own[KEYWORDS].text}`)
+  const said = cutAtMarks(typed)
+  return said.length > 0 && said.every((begun) => words.some((word) => word.startsWith(begun)))
 }
 
 /**

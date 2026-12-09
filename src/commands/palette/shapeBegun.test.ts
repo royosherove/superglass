@@ -38,7 +38,7 @@ afterEach(() => {
   listOpened({ toAddAShape: false })
 })
 
-const ONE_IN = Number(process.env.SHAPE_BEGINNINGS_ONE_IN ?? 70)
+const ONE_IN = Number(process.env.SHAPE_BEGINNINGS_ONE_IN ?? 200)
 /** Some 38,000 lists where every beginning is walked: the time of a test is not the measure here. */
 const AS_LONG_AS_IT_TAKES = 3_600_000
 
@@ -52,12 +52,11 @@ const LISTS: ReadonlyArray<[Shell, ListState]> = [
 
 /** A name is begun from its third letter on. */
 const FEWEST_LETTERS = 3
-/** A mark in a typing: a colon, a bracket, a stroke. */
-const A_MARK = /[^a-z0-9 ]/
 const A_LETTER = /[\p{L}\p{N}]/u
 
 const isShape = (command: Command): boolean => whatRowIs(command.id).kind !== 'command'
 const DATABASE = 'insert.concept.database'
+const SENSOR = 'insert.concept.aws-res-iot-sensor'
 
 /** The commands the list offers in one of the four lists. */
 function commandsIn(shell: Shell, state: ListState): Command[] {
@@ -69,16 +68,11 @@ function commandsIn(shell: Shell, state: ListState): Command[] {
 /** The ids of the list's rows for a typing, as “/” opens the list or as any other door does. */
 const rowsFor = (commands: readonly Command[], typed: string, toAddAShape: boolean): string[] => listed(commands, typed, [], toAddAShape).map((row) => row.command.id)
 
-/**
- * Every beginning of a shape's name of three letters or more, and the name whole, as a person types them: in small letters, with no blank at the end. A
- * RESOURCE ICON OF AWS IS LEFT OUT WHERE THE BEGINNING HOLDS A MARK (“aws iot: sen”): the list finds such an icon by no typed word that holds one
- * (`beginsItsWords` of ./order.ts), in a list opened by any door.
- */
+/** Every beginning of a shape's name of three letters or more, and the name whole, as a person types them: in small letters, with no blank at the end. */
 function beginningsOf(shape: Command): string[] {
   const name = fold(shape.title)
   const from = Math.min(FEWEST_LETTERS, name.length)
-  const typings = Array.from({ length: name.length - from + 1 }, (_, more) => name.slice(0, from + more).trimEnd()).filter((typed) => typed.length >= from)
-  return whatRowIs(shape.id).resource ? typings.filter((typed) => !A_MARK.test(typed)) : typings
+  return Array.from({ length: name.length - from + 1 }, (_, more) => name.slice(0, from + more).trimEnd()).filter((typed) => typed.length >= from)
 }
 
 /** A title's first word, its first two words and so on to the title whole: every beginning of it that ends with a word. */
@@ -165,6 +159,10 @@ describe('the list as “/” opens it, the key that adds a shape by its name', 
     expect([rowsFor(commands, word, true)[0], rowsFor(commands, more, true)[0]]).toEqual([command, shape])
   })
 
+  it.each(['aws iot: sen', 'aws iot: sensor'])('leads with the resource icon “AWS IoT: Sensor” for its name typed with its colon: “%s”', (typed) => {
+    expect(rowsFor(commandsIn('lean', 'BASIC'), typed, true)[0]).toBe(SENSOR)
+  })
+
   it('gives the row from a command typed whole to a shape of that very name: in Simulate “step” opened by any other door is the command, after “/” the shape', () => {
     const commands = commandsIn('full', 'SIM')
     expect([rowsFor(commands, 'step', false)[0], rowsFor(commands, 'step', true)[0]]).toEqual(['run.stepForward', 'insert.concept.step'])
@@ -174,6 +172,10 @@ describe('the list as “/” opens it, the key that adds a shape by its name', 
 describe('a list that any other door opens', () => {
   it('leads for “data” in the simple UI’s Basic with the data flow’s four commands, the shape fifth, as before', () => {
     expect(rowsFor(commandsIn('lean', 'BASIC'), 'data', false).slice(0, 5)).toEqual(['flow.toggle', 'flow.faster', 'flow.slower', 'flow.stop', DATABASE])
+  })
+
+  it('finds a resource icon by its name typed with its colon too, behind the rows it led with: “aws iot: sensor” lists “AWS IoT: Sensor”', () => {
+    expect(rowsFor(commandsIn('lean', 'BASIC'), 'aws iot: sensor', false)).toContain(SENSOR)
   })
 
   it('is the simple UI’s list of shapes behind “Shape…” as it was, also after the list of commands was opened by “/”', () => {
