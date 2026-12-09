@@ -1,4 +1,5 @@
 import { AWS_ROWS, AWS_TODAY, awsWording } from '../../model/aws'
+import { traceWordsRead } from '../../model/traceWords'
 import { FACTORY_LIMITS } from '../../model/validate'
 import type { FactoryRun, StationId } from '../../model/types'
 import type { FactoryGraph, Station } from '../engine'
@@ -36,8 +37,10 @@ import type { NamesToKeep, PlaceOptions, PlacedHow, Placing, PlacingRow, SpanWha
 /** The fact of a shape that keeps the names of a trace that are its own, separated by commas. */
 export const TRACE_NAMES_FACT = 'Trace names'
 
-/** The trace's own word for a span that stands on no shape: what several shapes claim alike goes to none of them. */
-export const NO_SHAPE_WORD = 'arch3d:none'
+/** Every spelling of the trace's own word for a span that stands on no shape, today's first: what several shapes claim alike goes to none of them. */
+const NO_SHAPE_READ = traceWordsRead('noShape')
+/** The one spelling of it that a row carries, whatever the file wrote: the earliest, so that a row's key, which a browser remembers, is the same under every word. */
+export const NO_SHAPE_WORD = NO_SHAPE_READ[NO_SHAPE_READ.length - 1]
 
 /** A word as an AWS service is looked up by it: folded as a name is, and its spaces taken out ("StepFunctions" is "AWS Step Functions"). */
 const squeeze = (word: string): string => foldName(word).replace(/ /g, '')
@@ -221,12 +224,13 @@ export function placeTrace(file: TraceFile, graph: FactoryGraph, opts?: PlaceOpt
   file.spans.forEach((span, at) => {
     const cut = span.cut ?? ''
     const aws = span.aws === '' ? '' : awsWordOf(span.aws)
-    const key = cut !== '' ? `${span.what}\n${span.name}\n${span.shape}\n${cut}` : span.shape === '' ? `${span.what}\n${span.name}` : `${span.what}\n${span.name}\n${span.shape}`
+    const word = NO_SHAPE_READ.includes(span.shape) ? NO_SHAPE_WORD : span.shape
+    const key = cut !== '' ? `${span.what}\n${span.name}\n${word}\n${cut}` : word === '' ? `${span.what}\n${span.name}` : `${span.what}\n${span.name}\n${word}`
     let index = rowAt.get(key)
     if (index === undefined) {
       index = rows.length
       rowAt.set(key, index)
-      rows.push({ key, what: span.what, name: span.name, fold: span.fold, spans: 0, service: span.serviceFold, aws: aws === '' ? null : aws, provider: span.provider, word: span.shape, why: '', first: span.start })
+      rows.push({ key, what: span.what, name: span.name, fold: span.fold, spans: 0, service: span.serviceFold, aws: aws === '' ? null : aws, provider: span.provider, word, why: '', first: span.start })
     }
     const row = rows[index]
     row.spans++

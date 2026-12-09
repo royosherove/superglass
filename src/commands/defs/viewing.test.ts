@@ -5,6 +5,7 @@ import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { LIMITS } from '../../model/validate'
 import * as persistence from '../../persistence'
 import { bridge } from '../../scene/bridge'
+import { HANDLE } from '../../sim/handle'
 import { useLiveFeed } from '../../sim/liveFeed'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -351,6 +352,17 @@ describe('flow', () => {
     expect(sim.toggleLiveFeed).toHaveBeenCalledTimes(1)
     expect(ui().showUI).toBe(true)
     expect(commandHint('flow.liveFeed')).toBe('Show real events as packets')
+  })
+
+  it('says how a script feeds the data flow, with the handle that the declaration writes, where the store has no door to the controls of the live feed', () => {
+    const door = sim.toggleLiveFeed
+    Object.assign(sim, { toggleLiveFeed: undefined })
+    try {
+      runCommand('flow.liveFeed')
+      expect(toasts()).toEqual([`Drive the data flow from real events in the browser console: ${HANDLE}.flow.connect("ws://localhost:8787") for a WebSocket, or ${HANDLE}.flow.emit({ from: "A", to: "B" }).`])
+    } finally {
+      sim.toggleLiveFeed = door
+    }
   })
 
   it('turns the live feed on and off in AI factory too, where it is the one data flow command that runs (the specification’s 2.10)', () => {

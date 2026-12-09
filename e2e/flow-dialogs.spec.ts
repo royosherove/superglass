@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { TECH } from '../src/name.mjs'
 import { openApp, ui } from './helpers.ts'
 
 test.describe('data flow and dialogs', () => {
@@ -40,5 +41,26 @@ test.describe('data flow and dialogs', () => {
     await page.keyboard.press('ControlOrMeta+e')
     await page.waitForTimeout(400)
     expect(await ui(page, 'dialog')).toBe('export')
+  })
+
+  test('a script reaches the data flow through the page’s handle under every name that the declaration reads, and the line that the panel gives to copy runs as it stands', async ({ page }) => {
+    const errors = await openApp(page, 'app=basic&sample=kitchen&mode=3d')
+    const names = [...TECH.pageHandle.read]
+    // One object under every name: what a script does under the last of them shows under the first.
+    const reached = await page.evaluate((handles) => {
+      const host = window as unknown as Record<string, { flow: { play(): void; status(): { playing: boolean } } } | undefined>
+      const one = handles.every((name) => typeof host[name] === 'object' && host[name] === host[handles[0]])
+      host[handles[handles.length - 1]]?.flow.play()
+      return { one, playing: host[handles[0]]?.flow.status().playing }
+    }, names)
+    expect(reached).toEqual({ one: true, playing: true })
+
+    await page.evaluate(() => window.__arch3d.runCommand('flow.liveFeed'))
+    const line = page.locator('.k-copyline', { has: page.getByRole('button', { name: 'Copy this line' }) }).locator('code')
+    const script = (await line.textContent()) ?? ''
+    expect(script.startsWith(`window.${TECH.pageHandle.written}.flow.emit(`)).toBe(true)
+    // The line as it stands, as a person pastes it into the console: one event, shown.
+    expect(await page.evaluate(script)).toBe(1)
+    expect(errors).toEqual([])
   })
 })

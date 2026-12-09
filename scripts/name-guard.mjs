@@ -402,6 +402,9 @@ const beforeADotAndALetter = (after) => /^\.[A-Za-z]/.test(after) && !/^\.(?:cmd
  */
 const NO_KEY_AFTER_THE_DOT = /^\.(?:(?:shape|why|added|cost|made[_-]up)(?![\w.-])|flow[.(])/
 
+/** What stands behind the word in a trace's word: a dot and one of five names, whole, or a colon and the word of no shape. */
+const ENDS_A_TRACES_WORD = /^(?:\.(?:shape|why|added|cost|made[_-]up)(?![\w.-])|:none(?![\w-]))/
+
 /**
  * Whether the word stands as a key of the browser's storage does. Right after a quotation mark or a backtick,
  * or in a sentence (after a letter or a colon, and one space), with a dot and a letter behind it; or between
@@ -468,17 +471,21 @@ const KEPT_SHAPES = [
   // The name in the head of the skill's first page: right behind `name: ` where a line begins, as a page has it,
   // as a string writes a line's end and as a pattern anchors a line.
   { form: "the skill's name", tech: 'skill', is: ({ word, before, after }, tech) => isTechWord(word, tech) && /(?:^|\n|\\n|\^)name: $/.test(before) && !/^[\w.-]/.test(after) },
-  { form: 'window.arch3d', is: ({ word, before }) => word === KEPT_WORD && before.endsWith('window.') },
+  // The page's handle for a person's script: the word behind `window.`, and where a line of script begins with it, before `.flow` and a dot or a bracket.
+  { form: "the page's handle", tech: 'pageHandle', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (before.endsWith('window.') || (!/[\w.-]$/.test(before) && /^\.flow[.(]/.test(after))) },
   // The key as an entry spells it: behind `mcpServers.` and `mcp_servers.`, behind Gemini's option and `mcp add `, and
   // where `mcpServers` opens its entry, on one line or over a line's end, in JSON and in code.
   { form: "the MCP server's key", tech: 'mcpKey', is: ({ word, before }, tech) => isTechWord(word, tech) && /(?:\bmcp_?[sS]ervers\.|--allowed-mcp-server-names |\bmcp add |\bmcpServers["']?:\s*\{\s*["']?)$/.test(before) },
   // The profile that hands an agent's program the server: its file, and its name behind `--agent `.
   { form: "an agent's profile", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && ((before.endsWith('agents/') && /^\.json(?!\w)/.test(after)) || before.endsWith('--agent ')) },
   { form: 'a key of the browser', tech: 'browserPrefix', is: ({ word, before, after }, tech) => isTechWord(word, tech) && standsAsAKeyOfTheBrowser(before, after) },
-  // What else stands as the word, a dot and a letter: a word of a trace, the page's handle in a line of script, a
-  // field of a name in code, and a key where no mark and no sentence shows it.
+  // The app's own words in a trace.
+  { form: "a trace's word", tech: 'traceWord', is: ({ word, before, after }, tech) => isTechWord(word, tech) && !/[\w.-]$/.test(before) && ENDS_A_TRACES_WORD.test(after) },
+  // What else stands as the word, a dot and a letter: a field of a name in code, and a key where no mark and no
+  // sentence shows it.
   { form: 'arch3d.<key>', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && beforeADotAndALetter(after) },
-  { form: 'a word of a trace', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && /^:[a-z]/.test(after) },
+  // What else stands as the word, a colon and a small letter: the window's event, and the key of a made-up tag.
+  { form: 'the word before a colon', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && /^:[a-z]/.test(after) },
   // The word after a dot in code: a field of a file, of a settings file, of `window`. No change of the name can turn it by its letters.
   { form: A_PROPERTY, is: ({ word, before, after }) => word === KEPT_WORD && /(?<![/\\])\b[A-Za-z_$][\w$]*\.$/.test(before) && !/^[\w$-]/.test(after) },
 ]

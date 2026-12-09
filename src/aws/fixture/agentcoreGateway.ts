@@ -1,3 +1,4 @@
+import { traceWordWritten } from '../../model/traceWords'
 import { DEMO_STACK, MADE_UP } from '../words'
 
 /**
@@ -51,14 +52,17 @@ interface Made {
   status?: { code: number; message: string }
 }
 
+/** The name by which a resource says that no system wrote it. */
+const SAYS_MADE_UP = traceWordWritten('madeUp')
+
 /** The three that write spans. */
 const WRITERS = {
   // AgentCore Runtime's own span of an invocation.
-  runtime: { 'cloud.resource_id': RUNTIME_ARN, 'arch3d.made_up': true },
+  runtime: { 'cloud.resource_id': RUNTIME_ARN, [SAYS_MADE_UP]: true },
   // The agent's code, under OpenTelemetry.
-  agent: { 'service.name': AGENT, 'arch3d.made_up': true },
+  agent: { 'service.name': AGENT, [SAYS_MADE_UP]: true },
   // The gateway's own spans: its tracing is on.
-  gateway: { 'arch3d.made_up': true },
+  gateway: { [SAYS_MADE_UP]: true },
 } as const satisfies Record<string, Said>
 
 const hex = (value: number, digits: number): string => value.toString(16).padStart(digits, '0')

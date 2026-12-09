@@ -290,7 +290,7 @@ describe('the folder itself', () => {
     for (const name of sources) {
       const text = readFileSync(join(here, name), 'utf8')
       for (const { from } of importsOf(`src/factory/traces/${name}`)) {
-        expect(from, `${name} imports ${from}`).toMatch(/^(\.\/[A-Za-z]+|\.\.\/engine|\.\.\/words|\.\.\/\.\.\/model\/(types|validate|factory|diagrams|aws|line|formatMarks)|\.\.\/\.\.\/name\.mjs)$/)
+        expect(from, `${name} imports ${from}`).toMatch(/^(\.\/[A-Za-z]+|\.\.\/engine|\.\.\/words|\.\.\/\.\.\/model\/(types|validate|factory|diagrams|aws|line|formatMarks|traceWords)|\.\.\/\.\.\/name\.mjs)$/)
       }
       // Every import is one of the few above; and no hook is called, no global of a browser is asked.
       expect(text, name).not.toMatch(/\buse[A-Z]\w*\(|\b(?:window|document|navigator|localStorage|sessionStorage|indexedDB)(?:\.[A-Za-z_$]|\[)/)

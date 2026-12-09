@@ -174,6 +174,10 @@ const TECH_SPELLINGS = {
   startNote: (word) => `.${word}-started.json`,
   /** The ending of the file of one extension. */
   extension: (word) => `.${word}-ext.json`,
+  /** The word in the app's own names in a trace: a name on a span begins with it and a dot, and the word of a span that stands on no shape with it and a colon. */
+  traceWord: (word) => word,
+  /** The name of the page's handle for a person's script: a property of the window. */
+  pageHandle: (word) => word,
 }
 
 /** Why three words may not be the technical words, or nothing. */
@@ -211,5 +215,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'extension'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'extension', 'traceWord', 'pageHandle'],
 })

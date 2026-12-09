@@ -1,3 +1,5 @@
+import { traceWordWritten } from '../../model/traceWords'
+
 /**
  * The one trace that ships (docs/traces.md): MADE UP, so that the door can be tried without a file of one's own.
  * No system wrote it. It says so of itself (`arch3d.made_up` on every resource), its model is no real model, its
@@ -69,12 +71,12 @@ export function madeUpTrace(): { name: string; text: string } {
     resource: {
       attributes: [
         { key: 'service.name', value: value(service) },
-        { key: 'arch3d.made_up', value: value(true) },
+        { key: traceWordWritten('madeUp'), value: value(true) },
       ],
     },
     scopeSpans: [
       {
-        scope: { name: 'arch3d.made-up' },
+        scope: { name: traceWordWritten('scope') },
         spans: TABLE.flatMap((row, at) =>
           row.service !== service
             ? []

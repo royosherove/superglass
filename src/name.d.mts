@@ -85,6 +85,10 @@ export interface TechForms extends TechWords {
   startNote: Readonly<TechForm>
   /** The ending of the file of one extension. */
   extension: Readonly<TechForm>
+  /** The word in the app's own names in a trace: a name on a span begins with it and a dot, and the word of a span that stands on no shape with it and a colon. */
+  traceWord: Readonly<TechForm>
+  /** The name of the page's handle for a person's script: a property of the window. */
+  pageHandle: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

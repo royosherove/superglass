@@ -55,9 +55,6 @@ src/model/types.ts	kept: a format id or mark	format: 'arch3d'
 src/model/validate.ts	kept: a format id or mark	T_FORMAT = 'arch3d'
 src/patterns/reference.ts	kept: a format id or mark	not begin {"arch3d": "${MARK}"
 src/patterns/reference.ts	kept: a format id or mark	trusted: `{"arch3d":"reference
-src/sim/simStore.ts	kept: window.arch3d	= { ...host.arch3d, flow: flow
-src/sim/simStore.ts	kept: window.arch3d	host.arch3d = { ...host
-src/sim/simStore.ts	kept: window.arch3d	nknown as { arch3d?: Record<st
 src/solid/parts.ts	kept: a format id or mark	*   { "arch3d": "shape/1"
 src/solid/parts.ts	kept: a format id or mark	=== '' ? { arch3d: 'shape/1',
 src/solid/parts.ts	kept: a format id or mark	arch3d: 'shape/1'

@@ -4,6 +4,7 @@ import { LIVE_STOPPED } from '../../api/liveMessage'
 import { resolveEdgeFlow } from '../../model/defaults'
 import { visibleEdges } from '../../model/layers'
 import type { ArchDocument, NodeItem } from '../../model/types'
+import { HANDLE } from '../handle'
 import type { FlowEvent, LiveFeedStatus } from '../liveFeed'
 
 /**
@@ -136,7 +137,7 @@ export function feedExample(doc: ArchDocument): FeedExample {
     event: { from, to },
     real: edge !== undefined,
     json: `{ "from": ${JSON.stringify(from)}, "to": ${JSON.stringify(to)} }`,
-    script: `window.arch3d.flow.emit({ from: ${JSON.stringify(from)}, to: ${JSON.stringify(to)} })`,
+    script: `window.${HANDLE}.flow.emit({ from: ${JSON.stringify(from)}, to: ${JSON.stringify(to)} })`,
   }
 }
 

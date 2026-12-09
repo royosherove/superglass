@@ -6,6 +6,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { FlowSnapshot, FlowStats } from './engine'
 import { shapesNamed } from './flowEvents'
+import { layHandle } from './handle'
 import {
   connectLiveFeed,
   DEFAULT_FEED_URL,
@@ -596,7 +597,4 @@ export const flowApi = {
 
 export type FlowApi = typeof flowApi
 
-if (typeof window !== 'undefined') {
-  const host = window as unknown as { arch3d?: Record<string, unknown> }
-  host.arch3d = { ...host.arch3d, flow: flowApi }
-}
+if (typeof window !== 'undefined') layHandle(window as unknown as Record<string, unknown>, { flow: flowApi })

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { traceWordsRead } from '../../model/traceWords'
 import { own } from '../fields'
 import { MADE_UP } from '../words'
 import { FIXTURE_PATH, recordedRequest, recordedRequestText, socketStillOpen } from '.'
@@ -33,7 +34,8 @@ describe('the recorded request', () => {
   it('HOLDS NO SPAN OF A CLIENT: each request begins at the runtime\'s own span, and nothing in it is stamped or added', () => {
     const first = spans.filter((span) => span.parentSpanId === '')
     expect(first.map((span) => [span.name, said(span, 'aws.xray.origin')])).toEqual(Array(2).fill(['AgentCore.Runtime.Invoke', 'AWS::BedrockAgentCore::Runtime']))
-    expect(recordedRequestText).not.toMatch(/client's call|arch3d\.shape|arch3d\.added|arch3d\.why/)
+    const ofAStamp = ["client's call", ...(['shape', 'added', 'why'] as const).flatMap((kind) => traceWordsRead(kind))]
+    expect(ofAStamp.filter((words) => recordedRequestText.includes(words))).toEqual([])
   })
 
   it('has one call of the API in the form of an endpoint tied to it, and one in the plain form', () => {

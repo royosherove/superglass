@@ -1,3 +1,4 @@
+import { traceWordsRead } from '../../model/traceWords'
 import type { TraceLimits } from './limits'
 import { cutMark, cutTo, foldName, hashText, isObject, keepName, oneLine, own } from './names'
 import type { Left, ReadSpan, SpanWhat } from './types'
@@ -14,7 +15,7 @@ import type { Left, ReadSpan, SpanWhat } from './types'
  * answers, a tool's arguments and results) is never read: those keys are not among the ones looked for.
  */
 
-/** The attributes that are read, and nothing else. A place in this list is a place in the slots of one span. */
+/** The attributes that are read by a name of their own, and nothing else but the app's own names (below). A place in this list is a place in the slots of one span. */
 const WANTED = [
   'gen_ai.operation.name',
   'gen_ai.agent.name',
@@ -29,21 +30,24 @@ const WANTED = [
   'gen_ai.usage.completion_tokens',
   'gen_ai.usage.total_tokens',
   'gen_ai.usage.cost',
-  'arch3d.cost',
-  'arch3d.shape',
-  'arch3d.why',
-  'arch3d.added',
   'rpc.system',
   'rpc.service',
 ] as const
 type Wanted = (typeof WANTED)[number]
-const SLOT: ReadonlyMap<string, number> = new Map(WANTED.map((key, at) => [key, at]))
-const slotOf = (key: Wanted): number => SLOT.get(key) as number
 
-const RESOURCE_WANTED: ReadonlyMap<string, number> = new Map([
-  ['service.name', 0],
-  ['arch3d.made_up', 1],
-])
+/** The app's own names on a span. Each is read under every spelling of it, today's first. */
+type OwnName = 'cost' | 'shape' | 'why' | 'added'
+const OWN_READ: Readonly<Record<OwnName, readonly string[]>> = { cost: traceWordsRead('cost'), shape: traceWordsRead('shape'), why: traceWordsRead('why'), added: traceWordsRead('added') }
+
+/** The slot of every attribute that is read of a span: the typed names, and behind them each spelling of the app's own. */
+const SLOT: ReadonlyMap<string, number> = new Map([...WANTED, ...Object.values(OWN_READ).flat()].map((key, at) => [key, at]))
+const slotOf = (key: Wanted): number => SLOT.get(key) as number
+const slotsOf = (keys: readonly string[]): number[] => keys.map((key) => SLOT.get(key) as number)
+const OWN_SLOTS: Readonly<Record<OwnName, readonly number[]>> = { cost: slotsOf(OWN_READ.cost), shape: slotsOf(OWN_READ.shape), why: slotsOf(OWN_READ.why), added: slotsOf(OWN_READ.added) }
+
+/** What is read of a resource: its service's name, and behind it each spelling of the name by which a file says that no system wrote it. */
+const RESOURCE_WANTED: ReadonlyMap<string, number> = new Map(['service.name', ...traceWordsRead('madeUp')].map((key, at) => [key, at]))
+const MADE_UP_SLOTS: readonly number[] = traceWordsRead('madeUp').map((key) => RESOURCE_WANTED.get(key) as number)
 const EXCEPTION_WANTED: ReadonlyMap<string, number> = new Map([['exception.message', 0]])
 
 /** The operations a span's name may begin with when it has no `gen_ai.operation.name`. */
@@ -84,6 +88,12 @@ function collect(attributes: unknown, wanted: ReadonlyMap<string, number>, slots
   }
   if (isObject(attributes)) for (const [key, slot] of wanted) slots[slot] = own(attributes, key)
   return false
+}
+
+/** The value of the first of the slots that holds one: where a name is there under several spellings, today's counts. */
+function firstHeld(slots: readonly unknown[], among: readonly number[]): unknown {
+  for (const slot of among) if (slots[slot] !== undefined) return slots[slot]
+  return undefined
 }
 
 /** A value as text: text itself, or an `AnyValue` that holds text. */
@@ -184,7 +194,7 @@ const secondsFrom = (zero: bigint, at: bigint): number => Number((at - zero) / 1
 /** Reads the spans of OTLP values. Never throws on what a file holds; nothing is left out in silence. */
 export function readOtlp(docs: readonly unknown[], limits: TraceLimits): OtlpRead {
   const pending: Pending[] = []
-  const slots: unknown[] = new Array(WANTED.length)
+  const slots: unknown[] = new Array(SLOT.size)
   const resourceSlots: unknown[] = new Array(RESOURCE_WANTED.size)
   const eventSlots: unknown[] = new Array(EXCEPTION_WANTED.size)
   let found = 0
@@ -201,7 +211,7 @@ export function readOtlp(docs: readonly unknown[], limits: TraceLimits): OtlpRea
       const serviceRaw = textOf(resourceSlots[0]) ?? ''
       const service = keepName(serviceRaw, limits.name)
       const serviceFold = foldName(oneLine(serviceRaw))
-      if (flagOf(resourceSlots[1])) madeUp = true
+      if (flagOf(firstHeld(resourceSlots, MADE_UP_SLOTS))) madeUp = true
       const scopes = own(resource, 'scopeSpans') ?? own(resource, 'instrumentationLibrarySpans')
       if (!Array.isArray(scopes)) continue
       for (const scope of scopes) {
@@ -228,6 +238,7 @@ export function readOtlp(docs: readonly unknown[], limits: TraceLimits): OtlpRea
           if (collect(own(raw, 'attributes'), SLOT, slots, limits.attributes)) tooMany++
           const text = (key: Wanted): string | null => textOf(slots[slotOf(key)])
           const count = (key: Wanted): number | null => countOf(slots[slotOf(key)])
+          const says = (name: OwnName): unknown => firstHeld(slots, OWN_SLOTS[name])
 
           const nameRaw = textOf(own(raw, 'name')) ?? ''
           const ownName = oneLine(nameRaw)
@@ -263,12 +274,12 @@ export function readOtlp(docs: readonly unknown[], limits: TraceLimits): OtlpRea
 
           const tokensIn = count('gen_ai.usage.input_tokens') ?? count('gen_ai.usage.prompt_tokens')
           const tokensOut = count('gen_ai.usage.output_tokens') ?? count('gen_ai.usage.completion_tokens')
-          const cost = moneyOf(slots[slotOf('gen_ai.usage.cost')]) ?? moneyOf(slots[slotOf('arch3d.cost')])
+          const cost = moneyOf(slots[slotOf('gen_ai.usage.cost')]) ?? moneyOf(says('cost'))
           // Who serves it: the file's own word; where it says none, a call of Bedrock's runtime is served by Bedrock.
           const provider = (text('gen_ai.provider.name') ?? text('gen_ai.system') ?? '').trim().toLowerCase() || (bedrock ? 'aws.bedrock' : '')
-          const shape = keepName(text('arch3d.shape') ?? '', limits.name)
-          const why = cutTo(oneLine(text('arch3d.why') ?? ''), SHAPE_WHY)
-          const added = flagOf(slots[slotOf('arch3d.added')])
+          const shape = keepName(textOf(says('shape')) ?? '', limits.name)
+          const why = cutTo(oneLine(textOf(says('why')) ?? ''), SHAPE_WHY)
+          const added = flagOf(says('added'))
           // The attributes are done with: the slots are used again for the next span.
           const total = tokensIn === null && tokensOut === null ? count('gen_ai.usage.total_tokens') : null
 

@@ -1,4 +1,5 @@
 import { markKey } from '../model/formatMarks'
+import { traceWordsRead, traceWordWritten } from '../model/traceWords'
 import type { ArchDocument } from '../model/types'
 import { own, recordOfFlat, recordOfOtlp, ATTRIBUTES, SPAN_FIELDS, STATUS_FIELDS } from './fields'
 import type { AttributeKey, SpanRecord } from './fields'
@@ -19,13 +20,13 @@ import { CLIENTS_CALL, CLIENT_NOT_TRACED, partOf } from './words'
  */
 
 /** The trace reader's own word for a span's shape: a station's id. */
-const SHAPE = 'arch3d.shape'
+const SHAPE = traceWordWritten('shape')
 /** Why a span stands where it does, where that needs saying: a sentence of words.ts. */
-const WHY = 'arch3d.why'
+const WHY = traceWordWritten('why')
 /** On the one span that is ever added: the client's call. */
-const ADDED = 'arch3d.added'
+const ADDED = traceWordWritten('added')
 /** The word of a span that several shapes claim alike: it stands on none. */
-export const NO_SHAPE = 'arch3d:none'
+export const NO_SHAPE = traceWordWritten('noShape')
 
 type Json = Record<string, unknown>
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -104,7 +105,7 @@ function stamp(text: string, doc: ArchDocument): Stamped {
       const added: Json[] = []
       for (const span of spans) {
         // A span that says its own shape keeps the file's word.
-        if (!isObject(span) || hasAttribute(span, SHAPE)) continue
+        if (!isObject(span) || traceWordsRead('shape').some((key) => hasAttribute(span, key))) continue
         const routed = route(seenOfSpan(recordOfOtlp(span, resource), names), map)
         if (routed.to === 'shape') mark(span, stationOf(map, routed.shape), routed.how === 'part' ? partOf(map.labels.get(routed.shape) ?? '') : undefined)
         else if (routed.to === 'off' && routed.why !== undefined) mark(span, NO_SHAPE, routed.why)

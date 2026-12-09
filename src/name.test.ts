@@ -212,6 +212,8 @@ describe('the forms of the technical word', () => {
       run: { written: '.kit-run.json', read: ['.kit-run.json'] },
       startNote: { written: '.kit-started.json', read: ['.kit-started.json'] },
       extension: { written: '.kit-ext.json', read: ['.kit-ext.json'] },
+      traceWord: { written: 'kit', read: ['kit'] },
+      pageHandle: { written: 'kit', read: ['kit'] },
     })
   })
 
@@ -248,6 +250,22 @@ describe('the forms of the technical word', () => {
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).skill).toEqual({ written: 'kit', read })
     // Today's declaration: the skill's folder and the name in its head say today's word, and every word is read.
     expect(TECH.skill).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
+  })
+
+  it('spells the word of a trace’s own names as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
+    const read = ['kit', 'quib2', 'zed']
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['traceWord'] }).traceWord).toEqual({ written: 'quib2', read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).traceWord).toEqual({ written: 'kit', read })
+    // Today's declaration: the form waits, so the app writes its own names in a trace with the word before today's, and every word is read.
+    expect(TECH.traceWord).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+  })
+
+  it('spells the name of the page’s handle as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
+    const read = ['kit', 'quib2', 'zed']
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['pageHandle'] }).pageHandle).toEqual({ written: 'quib2', read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).pageHandle).toEqual({ written: 'kit', read })
+    // Today's declaration: the form waits, so the app says the handle with the word before today's, and the page answers under every word.
+    expect(TECH.pageHandle).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the head of a variable as the word in capitals and an underscore: written with the earlier word while notYet names it, read with every word, today’s first', () => {
@@ -302,7 +320,7 @@ describe('the forms of the technical word', () => {
     expect(made({ word: '3kit' })).toThrow(`"3kit" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'Zed'] })).toThrow(`"Zed" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
-    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote and extension.')
+    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote, extension, traceWord and pageHandle.')
     expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
   })
 

@@ -27,6 +27,7 @@ import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useConnect } from '../../ui/connect/store'
+import { HANDLE } from '../handle'
 import { DEFAULT_FEED_URL, receiveFeedMessage, resetLiveFeed, useLiveFeed } from '../liveFeed'
 import { docOf } from '../testkit'
 import { LiveFeedPanel } from './LiveFeedPanel'
@@ -126,6 +127,10 @@ describe('the panel, one component in both places and both interfaces', () => {
     show(<LiveFeedPanel />)
     expect(host.querySelector('h2')).toBeNull()
     expect(addressField().hasAttribute('data-autofocus')).toBe(false)
+  })
+
+  it('gives the line to copy for the console with the handle that the declaration writes', () => {
+    expect([...host.querySelectorAll('code')].map((line) => line.textContent)).toContain(`window.${HANDLE}.flow.emit({ from: "Planner", to: "Orders" })`)
   })
 
   it('says that events arrive and from whom, with the counts, while no WebSocket is on', () => {

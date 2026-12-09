@@ -636,7 +636,8 @@ dotted line that is whole again shares every dotted line's program.
   does not blink). The global speed multiplier is `doc.settings.sim.speed`.
 - `pulse.ts`: `nodePulse(id)`, `flowIsAnimating()`.
 - `liveFeed.ts`: `connectLiveFeed(url)`, `disconnectLiveFeed()` and `emitFlowEvent(event)`; `simStore.ts` puts
-  them on `window.arch3d.flow` (`flowApi`), so that a page or script can drive packets from real events.
+  them on `window.arch3d.flow` (`flowApi`; `handle.ts` names the handle and lays it as one object under every
+  word that `src/name.mjs` reads), so that a page or script can drive packets from real events.
   What an event does depends on the interface. In Basic it travels the diagram as packets. While AI
   factory is up the connection is kept and an event lights the drawing: the shapes it names pulse and the
   connector between them glows (`liveStir` in `src/factory/stage.ts`); no packet is made, no work is drawn,
@@ -2866,7 +2867,9 @@ read from a file a person has, placed on the shapes of the drawing and played li
   for); `readTrace` does the three, and opens a recorded run that was saved from Superglass as it was written
   (`readSavedRun`: there is nothing to place). Two kinds of file are read, OpenTelemetry's traces as JSON
   (`otlp.ts`) and AWS X-Ray's `BatchGetTraces` (`xray.ts`); what a file is, is told by what is in it and never by
-  its name (`tell.ts`); `TRACE_LIMITS` (`limits.ts`) says how much of a file is read.
+  its name (`tell.ts`); `TRACE_LIMITS` (`limits.ts`) says how much of a file is read. `src/model/traceWords.ts`
+  spells the app's own names in a trace from the word that `src/name.mjs` declares: it reads each under today's
+  word and under every earlier one, and writes it as the declaration says.
 - **The rules a maintainer keeps.** A name of a trace is data: compared whole, kept as one line and cut, never
   markup and never a key of a plain object (`names.ts`). A recorded run is a run like any other: no field of a
   simulated run is changed for it. And every sample in the tree is made up and says so (`madeUp.ts`,

@@ -1,4 +1,5 @@
 import { liveMark } from '../../sim/bar/feedText'
+import { HANDLE } from '../../sim/handle'
 import { useLiveFeed } from '../../sim/liveFeed'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
@@ -53,7 +54,7 @@ function openLiveFeed(): void {
   }
   toast(
     'Drive the data flow from real events in the browser console: ' +
-      'arch3d.flow.connect("ws://localhost:8787") for a WebSocket, or arch3d.flow.emit({ from: "A", to: "B" }).',
+      `${HANDLE}.flow.connect("ws://localhost:8787") for a WebSocket, or ${HANDLE}.flow.emit({ from: "A", to: "B" }).`,
   )
 }
 

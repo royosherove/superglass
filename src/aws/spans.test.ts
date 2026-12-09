@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../model/formatMarks'
+import { traceWordsRead, traceWordWritten } from '../model/traceWords'
 import { loadSample } from '../samples'
 import { placesOf, STANDS_FOR_FACT } from './binding'
 import { recordOfFlat, recordOfOtlp } from './fields'
@@ -7,7 +8,7 @@ import { firstRequestFlat, recordedRequestText } from './fixture'
 import { seenOfSpan } from './seen'
 import { NO_SHAPE, otlpOfFlat, stampedOtlp, stampWords } from './spans'
 import { drawing, id } from './testkit'
-import { CLIENTS_CALL } from './words'
+import { CLIENTS_CALL, DEMO_STACK } from './words'
 
 interface Stamped {
   traceId: string
@@ -128,6 +129,26 @@ describe('the recorded request, stamped on the example', () => {
     const kept = spansOf(stampedOtlp(own, example)).filter((span) => said(span, 'arch3d.shape') === 'Somewhere else')
     expect(kept).toHaveLength(1)
     expect(kept[0].attributes.filter(({ key }) => key === 'arch3d.shape')).toHaveLength(1)
+  })
+
+  it('keeps the word of a span that says its own shape under every word that is read: no second word is laid on it', () => {
+    const spellings = traceWordsRead('shape')
+    for (const spelling of spellings) {
+      const own = recordedRequestText.replace('"key": "gateway.id"', `"key": "${spelling}", "value": { "stringValue": "Somewhere else" } }, { "key": "gateway.id"`)
+      const kept = spansOf(stampedOtlp(own, example)).filter((span) => said(span, spelling) === 'Somewhere else')
+      expect(kept, spelling).toHaveLength(1)
+      expect(kept[0].attributes.map(({ key }) => key).filter((key) => spellings.includes(key)), spelling).toEqual([spelling])
+    }
+  })
+
+  it('stamps with the words that the declaration writes: a shape, a why, the added call and the word of no shape', () => {
+    const [shape, why, added] = (['shape', 'why', 'added'] as const).map(traceWordWritten)
+    expect(first.map((span) => typeof said(span, shape))).toEqual(first.map(() => 'string'))
+    expect(first.filter((span) => said(span, added) === true).map((span) => span.name)).toEqual([CLIENTS_CALL])
+    const twice = bound(`stack:${DEMO_STACK}/OrdersApi`)
+    const clashed = spansOf(stampedOtlp(recordedRequestText, twice)).filter((span) => span.name === 'GET /orders/{id}')
+    expect(clashed.map((span) => [said(span, shape), said(span, why)])).toEqual(Array(2).fill([traceWordWritten('noShape'), '2 shapes stand for it']))
+    expect(NO_SHAPE).toBe(traceWordWritten('noShape'))
   })
 
   it('stamps a file of one value a line, line by line', () => {

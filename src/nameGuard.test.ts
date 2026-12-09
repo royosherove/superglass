@@ -159,7 +159,8 @@ describe('the shape of a place', () => {
     ["'arch3d-pack-origin'", 'a format id or mark'],
     ['arch3d-model:abc', 'a format id or mark'],
     ["'arch3d.names'", 'a key of the browser'],
-    ["'arch3d.shape'", 'arch3d.<key>'],
+    ["'arch3d.shape'", "a trace's word"],
+    ['Object.entries(arch3d.names)', 'arch3d.<key>'],
     ['ARCH3D_PORT', "a variable's name"],
     ['process.env.ARCH3D_DIR', "a variable's name"],
     ['X-Arch3D-Client', 'X-Arch3D-<Word>'],
@@ -171,8 +172,9 @@ describe('the shape of a place', () => {
     ['skills/arch3d/SKILL.md', "the skill's folder"],
     ['name: arch3d', "the skill's name"],
     ['~/superglass-diagrams', 'the home folder'],
-    ['window.arch3d.run()', 'window.arch3d'],
-    ["'arch3d:none'", 'a word of a trace'],
+    ['window.arch3d.run()', "the page's handle"],
+    ["'arch3d:none'", "a trace's word"],
+    ["'arch3d:views'", 'the word before a colon'],
     ['window.__arch3d.useDoc', 'the debug handle'],
     ['__arch3dHandles', 'the debug handle'],
     ['/(\\.arch3d)?\\.json$/i', "a drawing's ending"],
@@ -457,6 +459,9 @@ describe('a spelling that follows the technical word', () => {
   const KEYS_OF_THE_KEPT_WORD = techForms({ word: 'zorb', earlier: [KEPT_WORD], notYet: ['browserPrefix'] })
   const A_KEY = { shape: 'a kept shape', form: 'a key of the browser', tech: 'browserPrefix' }
   const TYPED_KEY = 'a key of the browser typed in running code, and no list allows it: take it from src/name.mjs (`TECH.browserPrefix`)'
+  const A_TRACES_WORD = { shape: 'a kept shape', form: "a trace's word", tech: 'traceWord' }
+  const TYPED_TRACES_WORD = "a trace's word typed in running code, and no list allows it: take it from src/name.mjs (`TECH.traceWord`)"
+  const THE_PAGES_HANDLE = { shape: 'a kept shape', form: "the page's handle", tech: 'pageHandle' }
   const shaped = (text: string, tech = KEYS_WAIT, path?: string) => read(text, path, tech).map(({ shape, form, tech: key }) => ({ shape, form, tech: key }))
 
   it('reads a key of the browser of today’s word and of an earlier one as one shape: after a quotation mark or a backtick, in a sentence, and the prefix by itself between two marks', () => {
@@ -477,12 +482,6 @@ describe('a spelling that follows the technical word', () => {
   })
 
   it.each<[what: string, text: string]>([
-    ['a word of a trace', `attributes['${KEPT_WORD}.shape']`],
-    ['a word of a trace', `/** Why the trace says that it stands there (\`${KEPT_WORD}.why\`). */`],
-    ['a word of a trace', `const COST = '${KEPT_WORD}.cost'`],
-    ['a word of a trace', `{ key: "${KEPT_WORD}.made_up", value: true }`],
-    ['a word of a trace', `scope: { name: '${KEPT_WORD}.made-up' }`],
-    ['the page’s handle', `'${KEPT_WORD}.flow.connect("ws://localhost:8787") for a WebSocket, or ${KEPT_WORD}.flow.emit({ from: "A" })'`],
     ['a field of a name in code', `const resolved = new Map(Object.entries(${KEPT_WORD}.names))`],
   ])('tells a key of the browser from %s: %s', (_what, text) => {
     expect(new Set(shaped(text, KEYS_OF_THE_KEPT_WORD, 'src/part.ts').map(({ form, tech }) => `${form}, ${tech}`))).toEqual(new Set(['arch3d.<key>, undefined']))
@@ -533,8 +532,98 @@ describe('a spelling that follows the technical word', () => {
 
   it('reads the one string that is a key and a trace’s word as the trace’s word', () => {
     const line = `const KEY = '${KEPT_WORD}.added'\n`
-    expect(shaped(line, KEYS_OF_THE_KEPT_WORD, 'src/part.ts')).toEqual([{ shape: 'a kept shape', form: 'arch3d.<key>', tech: undefined }])
-    expect(failed(line, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([])
+    expect(shaped(line, KEYS_OF_THE_KEPT_WORD, 'src/part.ts')).toEqual([A_TRACES_WORD])
+    expect(failed(line, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([`src/part.ts:1  ${TYPED_TRACES_WORD}`])
+  })
+
+  /** A made-up declaration in which a trace's word and the page's handle still wait: each is written with the earlier word. */
+  const TRACE_AND_HANDLE_WAIT = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['traceWord', 'pageHandle'] })
+  /** What the guard says of a place, with whether its word is left behind the declaration or ahead of it. */
+  const readAs = (text: string, tech = FOLLOWS) => read(text, 'docs/page.md', tech).map(({ shape, form, tech: key, left, ahead }) => ({ shape, form, tech: key, left, ahead }))
+  /** A line as a page, a comment of running code and a test hold it: three copies. */
+  const asCopies = (line: (word: string) => string): [path: string, text: (word: string) => string][] => [
+    ['docs/page.md', (word) => `${line(word)}\n`],
+    ['src/part.ts', (word) => `// ${line(word)}\nexport const one = 1\n`],
+    ['src/part.test.ts', (word) => `expect(said).toBe('${line(word)}')\n`],
+  ]
+  /** What a form that waits or follows says of its copies and of running code, by the form's name and its key. */
+  const saysOf = (form: string, key: string) => ({
+    typed: `${form} typed in running code, and no list allows it: take it from src/name.mjs (\`TECH.${key}\`)`,
+    left: `an earlier spelling of ${form}: \`npm run name\` turns it`,
+    ahead: `${form} spelled with today's word, which src/name.mjs does not write that form with yet (\`notYet\` of \`TECH\` names it): a copy holds the word that is written`,
+  })
+
+  it('reads a trace’s word of today’s word and of an earlier one as one shape: one of the five names behind a dot, whole, and the word of no shape behind a colon; a longer name behind the dot is a key of the browser, and another word behind the colon is none', () => {
+    const lines = (word: string) => [
+      `attributes['${word}.shape']`,
+      `Why the trace says that it stands there (\`${word}.why\`).`,
+      `const COST = '${word}.cost'`,
+      `{ key: "${word}.added", value: true }`,
+      `{ key: "${word}.made_up", value: true }`,
+      `scope: { name: '${word}.made-up' }`,
+      `The word \`${word}:none\` says that a span stands on no shape.`,
+    ]
+    const each = (word: string, tech = FOLLOWS) => lines(word).map((line) => readAs(line, tech))
+    expect(each('zorb')).toEqual(lines('zorb').map(() => [{ ...A_TRACES_WORD, left: false, ahead: false }]))
+    expect(each('quib')).toEqual(lines('quib').map(() => [{ ...A_TRACES_WORD, left: true, ahead: false }]))
+    expect(each('quib', TRACE_AND_HANDLE_WAIT)).toEqual(lines('quib').map(() => [{ ...A_TRACES_WORD, left: false, ahead: false }]))
+    expect(each('zorb', TRACE_AND_HANDLE_WAIT)).toEqual(lines('zorb').map(() => [{ ...A_TRACES_WORD, left: false, ahead: true }]))
+    // A name that goes on behind one of the five is a key of the browser, and so is any other name.
+    const keys = ['shape.v1', 'shapes', 'added-calls', 'costs', 'made_up_runs']
+    expect(keys.map((key) => shaped(`const KEY = 'zorb.${key}'`, FOLLOWS))).toEqual(keys.map(() => [A_KEY]))
+    // Another word behind the colon: the window's event keeps the kept word, and with any other word it is no shape.
+    expect(shaped(`new Event('${KEPT_WORD}:views')`, KEYS_OF_THE_KEPT_WORD)).toEqual([{ shape: 'a kept shape', form: 'the word before a colon', tech: undefined }])
+    expect(shaped("new Event('quib:nonesuch')", FOLLOWS)).toEqual([{ shape: 'no shape', form: '', tech: undefined }])
+    // The declaration's own words, each as a span's name and as the word of no shape are spelled with it.
+    expect(TECH.traceWord.read.flatMap((word) => [`'${word}.shape'`, `'${word}:none'`]).map((text) => shapes(text))).toEqual(TECH.traceWord.read.flatMap(() => Array(2).fill([['a kept shape', "a trace's word"]])))
+  })
+
+  it('fails a trace’s word that running code types, with either word, and an earlier one in a page, a comment and a test; holds a copy to the earlier word while the form waits in notYet', () => {
+    const says = saysOf("a trace's word", 'traceWord')
+    const code = "const SHAPE = 'zorb.shape'\nconst BEFORE = 'quib.shape'\nconst NONE = 'zorb:none'\nconst NONE_BEFORE = 'quib:none'\n"
+    for (const tech of [FOLLOWS, TRACE_AND_HANDLE_WAIT]) expect(failed(code, 'src/part.ts', tech), `${tech.notYet.length} waiting`).toEqual([1, 2, 3, 4].map((line) => `src/part.ts:${line}  ${says.typed}`))
+    for (const line of [(word: string) => `A span says its shape with \`${word}.shape\`.`, (word: string) => `The word \`${word}:none\` says no shape.`]) {
+      const copies = asCopies(line)
+      const failedIn = (word: string, tech = FOLLOWS) => copies.map(([path, text]) => failed(text(word), path, tech))
+      expect(failedIn('quib')).toEqual(copies.map(([path]) => [`${path}:1  ${says.left}`]))
+      expect(failedIn('zorb')).toEqual(copies.map(() => []))
+      expect(failedIn('quib', TRACE_AND_HANDLE_WAIT)).toEqual(copies.map(() => []))
+      expect(failedIn('zorb', TRACE_AND_HANDLE_WAIT)).toEqual(copies.map(([path]) => [`${path}:1  ${says.ahead}`]))
+    }
+  })
+
+  it('reads the page’s handle of today’s word and of an earlier one as one shape: behind window. and where a line of script begins with it before .flow; the debug handle is none', () => {
+    const lines = (word: string) => [
+      `window.${word}.flow.emit({ from: "A", to: "B" })`,
+      `const host = window.${word}`,
+      `'${word}.flow.connect("ws://localhost:8787") for a WebSocket'`,
+      `or ${word}.flow.emit({ from: "A" })`,
+      `await page.evaluate(() => ${word}.flow.status())`,
+    ]
+    const each = (word: string, tech = FOLLOWS) => lines(word).map((line) => readAs(line, tech))
+    expect(each('zorb')).toEqual(lines('zorb').map(() => [{ ...THE_PAGES_HANDLE, left: false, ahead: false }]))
+    expect(each('quib')).toEqual(lines('quib').map(() => [{ ...THE_PAGES_HANDLE, left: true, ahead: false }]))
+    expect(each('quib', TRACE_AND_HANDLE_WAIT)).toEqual(lines('quib').map(() => [{ ...THE_PAGES_HANDLE, left: false, ahead: false }]))
+    expect(each('zorb', TRACE_AND_HANDLE_WAIT)).toEqual(lines('zorb').map(() => [{ ...THE_PAGES_HANDLE, left: false, ahead: true }]))
+    // The debug handle stays what it is, and a key of the browser that begins as the controls' name does is a key.
+    expect(shaped(`window.__${KEPT_WORD}.runCommand('flow.liveFeed')`, KEYS_OF_THE_KEPT_WORD)).toEqual([{ shape: 'a kept shape', form: 'the debug handle', tech: undefined }])
+    expect(shaped("const KEY = 'zorb.flowSpeed'", FOLLOWS)).toEqual([A_KEY])
+    // The declaration's own words, each as a script calls the handle with it.
+    expect(TECH.pageHandle.read.map((word) => shapes(`window.${word}.flow.play()`))).toEqual(TECH.pageHandle.read.map(() => [['a kept shape', "the page's handle"]]))
+  })
+
+  it('fails the page’s handle that running code types, with either word, and an earlier one in a page, a comment and a test; holds a copy to the earlier word while the form waits in notYet', () => {
+    const says = saysOf("the page's handle", 'pageHandle')
+    const code = "const line = 'window.zorb.flow.play()'\nconst before = 'window.quib.flow.play()'\nconst bare = 'zorb.flow.stop()'\nconst bareBefore = 'quib.flow.stop()'\n"
+    for (const tech of [FOLLOWS, TRACE_AND_HANDLE_WAIT]) expect(failed(code, 'src/part.ts', tech), `${tech.notYet.length} waiting`).toEqual([1, 2, 3, 4].map((line) => `src/part.ts:${line}  ${says.typed}`))
+    for (const line of [(word: string) => `A script calls \`window.${word}.flow.emit(event)\`.`, (word: string) => `In the console: ${word}.flow.status()`]) {
+      const copies = asCopies(line)
+      const failedIn = (word: string, tech = FOLLOWS) => copies.map(([path, text]) => failed(text(word), path, tech))
+      expect(failedIn('quib')).toEqual(copies.map(([path]) => [`${path}:1  ${says.left}`]))
+      expect(failedIn('zorb')).toEqual(copies.map(() => []))
+      expect(failedIn('quib', TRACE_AND_HANDLE_WAIT)).toEqual(copies.map(() => []))
+      expect(failedIn('zorb', TRACE_AND_HANDLE_WAIT)).toEqual(copies.map(([path]) => [`${path}:1  ${says.ahead}`]))
+    }
   })
 
   /** A made-up declaration in which a drawing's ending still waits: it is written with the earlier word. */
@@ -1372,6 +1461,18 @@ describe('the guard on the files that git tracks', () => {
       expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine), form).toEqual([])
     }
     expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds a trace’s word and the page’s handle in the copies of this checkout, each with the word that its form is written with, and none that running code types', (context) => {
+    const walked = walkedOrSkip(context).places
+    for (const [key, form] of [['traceWord', "a trace's word"], ['pageHandle', "the page's handle"]] as const) {
+      const places = walked.filter((place) => place.tech === key)
+      const written = TECH.notYet.includes(key) ? TECH.earlier[0] : TECH.word
+      const copies = places.filter((place) => place.kind === 'a copy')
+      expect(copies.filter((place) => place.form === form).length, form).toBeGreaterThan(0)
+      expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine), form).toEqual([])
+      expect(places.filter((place) => place.kind === 'code that runs').map(placeLine), form).toEqual([])
+    }
   })
 
   it('finds a run’s ending in the copies of this checkout, each with the word that the form is written with, and none that running code types', (context) => {
