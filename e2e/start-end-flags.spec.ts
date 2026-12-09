@@ -161,7 +161,11 @@ test('Settings, by keys alone: "Start and end flags" is reached with Tab, "Shown
   await page.waitForTimeout(1500)
   expect(await flags(page)).toEqual([])
   await page.keyboard.press('ControlOrMeta+,')
-  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  // The reset is the tab's own: where Settings opens nothing differs, so it is greyed there; the flags' tab has them to bring back.
+  const reset = page.getByRole('button', { name: 'Reset to defaults' })
+  await expect(reset).toHaveAttribute('aria-disabled', 'true')
+  await toSettingsTab(page, 'Look')
+  await reset.click()
   await expect.poll(async () => (await flags(page)).length).toBe(2)
   expect(await page.evaluate((key) => window.localStorage.getItem(key), KEY)).toBeNull()
 })

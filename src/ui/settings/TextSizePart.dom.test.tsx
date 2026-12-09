@@ -135,14 +135,14 @@ describe('the part "Interface text size" of Settings', () => {
     expect(gesturesInUse().pan).toBe('modDrag')
   })
 
-  it('goes back to the usual size with every other part by the foot’s "Reset to defaults"', () => {
+  it('goes back to the usual size by the foot’s "Reset to defaults" on its own tab, and a choice of the mouse stays', () => {
     act(() => {
       chooseTextSize('130')
       chooseGesture('pan', 'modDrag')
     })
     press(button(RESET))
     expect(textSizeInUse()).toEqual(USUAL)
-    expect(gesturesInUse().pan).not.toBe('modDrag')
+    expect(gesturesInUse().pan).toBe('modDrag')
     expect(document.querySelector('.settings__defaults')?.textContent).toBe('The defaults are back.')
   })
 })

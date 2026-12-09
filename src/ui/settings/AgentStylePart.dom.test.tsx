@@ -39,10 +39,12 @@ const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement
 const greyed = (name: string) => button(name).getAttribute('aria-disabled') === 'true'
 /** Lets the stand-in's answers arrive. */
 const settle = (): Promise<void> => act(async () => void (await Promise.resolve()))
+/** Shows a tab by a press on its word. */
+const show = (name: string): void => act(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === name)!.click())
 /** Draws the dialog and shows the tab that the part stands on. */
 const draw = async (): Promise<void> => {
   act(() => page.root.render(<SettingsDialog />))
-  act(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Agent')!.click())
+  show('Agent')
   await settle()
 }
 const type = (text: string): void =>
@@ -164,12 +166,13 @@ describe('the part "Agent\'s style guide" of Settings', () => {
     expect(set).toHaveBeenCalledTimes(1)
   })
 
-  it('the dialog\'s "Reset to defaults" leaves a person\'s text alone, and the part says so', async () => {
+  it('says nothing of the dialog\'s "Reset to defaults" under a person\'s text: its tab has no such button, and the reset of the tab "Mouse" leaves the text alone', async () => {
     server = MINE
     await draw()
-    expect(greyed(RESET)).toBe(true)
-    expect(said()).toContain(`“${RESET}” leaves this text as it is.`)
+    expect(said().join(' ')).not.toContain(RESET)
+    expect(button(RESET)).toBeUndefined()
     act(() => void chooseGesture('pan', 'modDrag'))
+    show('Mouse')
     expect(greyed(RESET)).toBe(false)
     act(() => button(RESET).click())
     await settle()

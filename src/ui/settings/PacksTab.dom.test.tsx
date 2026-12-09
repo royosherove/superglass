@@ -350,7 +350,7 @@ describe('the tab', () => {
     expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
     press(tab('Icon packs'))
     expect(foot()).toEqual(['Done'])
-    press(tab('Agent'))
+    press(tab('Look'))
     expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
   })
 

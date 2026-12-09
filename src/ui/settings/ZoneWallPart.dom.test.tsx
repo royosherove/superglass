@@ -109,6 +109,7 @@ describe('the part "Zone walls" of Settings', () => {
     expect(zoneWalls()).toEqual(DEFAULT_WALLS)
     expect(localStorage.getItem(KEY)).toBeNull()
     act(() => chooseZoneWalls('shown', 'never'))
+    press([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Look')!)
     press(button('Reset to defaults'))
     expect(zoneWalls()).toEqual(DEFAULT_WALLS)
   })

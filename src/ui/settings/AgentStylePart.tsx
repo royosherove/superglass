@@ -7,16 +7,12 @@ import { Button, TextArea } from '../kit'
 import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK_OWN, STYLE_WHOSE } from './agentStyleWords'
 import { askedPart } from './openAt'
 import type { SettingsPart } from './part'
-import { RESET } from './words'
 
 /** Said while the server is asked. */
 const READING = 'Reading the style guide…'
 
 /** Said on a page of plain hosting, which asks for no server (a request would only put an error in the console). */
 const NO_SERVER_HERE = 'The style guide is kept by the app’s server, and this page has none behind it.'
-
-/** Why the dialog's own reset is greyed over a text that is not the app's: a person's writing is not taken away by a press that has no way back. */
-const RESET_LEAVES_IT = `“${RESET}” leaves this text as it is.`
 
 /** Whose text the field shows and where its file lies, or what the agent is told of a file that cannot be told whole. */
 function styleSays(held: AgentStyleGuide): string {
@@ -105,7 +101,6 @@ function AgentStylePart() {
       <p className="settings__flag-whose" role="status">
         {failed ?? styleSays(held)}
       </p>
-      {!held.own && <p className="settings__flag-whose">{RESET_LEAVES_IT}</p>}
       {/* Greyed and not switched off, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}
       <Button size="sm" className="settings__flag-reset" aria-disabled={atOwn || undefined} onClick={() => !atOwn && set(null)}>
         {PUT_BACK_OWN}

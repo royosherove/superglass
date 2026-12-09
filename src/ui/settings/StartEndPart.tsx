@@ -37,7 +37,7 @@ function Row<Key extends keyof FlagChoice>({ field, label, offered, chosen, hint
  * cloth's colour. A choice holds at once and the
  * stage follows; beside the two pictures' rows stands the flag as it is drawn with the choice. Under the rows
  * the part's own reset, greyed while every choice is its default: the dialog's "Reset to defaults" brings
- * the other parts' defaults back too.
+ * the defaults of the other parts of its tab back too.
  */
 export function StartEndPart() {
   const chosen = useFlagChoice()

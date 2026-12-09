@@ -136,6 +136,7 @@ describe('the part "Start and end flags" of Settings', () => {
 
   it('"Reset to defaults" brings the part’s defaults back and keeps nothing', () => {
     open()
+    press([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Look')!)
     pick(0, 'Never')
     expect(foot('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
     press(foot('Reset to defaults'))

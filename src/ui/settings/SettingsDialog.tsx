@@ -1,36 +1,38 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
 import { Button, Dialog, TabPanel, Tabs } from '../kit'
 import { tabbables } from '../kit/focus'
 import { askedPart, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
-import { allAtDefaults, onAnyChange, resetAll, SETTINGS_PARTS } from './parts'
-import { holdsParts, PACKS_TAB, SETTINGS_TABS, tabOf } from './tabs'
+import { onPartsChange, partsAtDefaults, resetParts, SETTINGS_PARTS } from './parts'
+import { PACKS_TAB, resetReaches, SETTINGS_TABS, tabOf } from './tabs'
 import type { SettingsTabId } from './tabs'
 import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, RESET, SETTINGS } from './words'
 import './settings.css'
 
 /**
- * The dialog's foot: the reset of every part, greyed while nothing differs from the defaults, and the way out.
- * The reset and its line are drawn only where `resets` says that the tab that shows holds a part. The line is
- * empty until a press on the reset has brought the defaults back.
+ * The dialog's foot: the reset of the tab that shows, greyed while none of that tab's parts differs from its
+ * defaults, and the way out. `resets` names the parts that the reset brings back (./tabs.ts): where it names
+ * none, the reset and its line are not drawn. The line is empty until a press on the reset has brought the
+ * defaults back. The dialog draws a foot anew for each tab, so what one tab's foot says never stands on another.
  */
-function Foot({ resets, onDone }: { resets: boolean; onDone: () => void }) {
-  const atDefaults = useSyncExternalStore(onAnyChange, allAtDefaults)
+function Foot({ resets, onDone }: { resets: readonly string[]; onDone: () => void }) {
+  const onChange = useCallback((reader: () => void) => onPartsChange(resets, reader), [resets])
+  const atDefaults = useSyncExternalStore(onChange, () => partsAtDefaults(resets))
   /** True from a press on the reset until the next choice: what the greyed button's line says to who cannot see it. */
   const [wasReset, setWasReset] = useState(false)
   // A choice made after the reset ends its sentence: defaults a person then picks by hand were not brought back by it.
-  useEffect(() => onAnyChange(() => setWasReset(false)), [])
+  useEffect(() => onChange(() => setWasReset(false)), [onChange])
   const reset = (): void => {
     if (atDefaults) return
     // In this order: the reset is itself a change, and its sentence is said after that change is told.
-    resetAll()
+    resetParts(resets)
     setWasReset(true)
   }
   return (
     <>
-      {resets && (
+      {resets.length > 0 && (
         <>
           <span className="settings__defaults" role="status" aria-live="polite">
             {atDefaults && wasReset && DEFAULTS_ARE_BACK}
@@ -57,14 +59,15 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
  * open at shows (./openAt.ts), else the first. Every part stays in the page while another tab shows, so that it
  * keeps what was typed into it and what it has read; a tab that does not show takes no room and no key. The tab
  * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
- * the keys that scroll have somewhere to work. The foot follows the tab that shows. No sentence stands under
- * the title: the one line that is no part's own ends a tab, in the words of the interface in use.
+ * the keys that scroll have somewhere to work. The foot is the tab's own: its reset reaches the parts of the tab
+ * that shows and no other. No sentence stands under the title: the one line that is no part's own ends a tab, in
+ * the words of the interface in use.
  */
 function Opened({ onClose }: { onClose: () => void }) {
   const strip = useId()
   const [shown, setShown] = useState(() => tabOf(askedPart() ?? '') ?? SETTINGS_TABS[0].id)
   return (
-    <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot resets={holdsParts(shown)} onDone={onClose} />}>
+    <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot key={shown} resets={resetReaches(shown)} onDone={onClose} />}>
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
       {SETTINGS_TABS.map((tab) => (
         <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel" tabIndex={tab.id === PACKS_TAB ? 0 : undefined}>
@@ -88,7 +91,8 @@ function Opened({ onClose }: { onClose: () => void }) {
  * The dialog "Settings" (opened by Cmd+, as in other apps): the app's one place for a
  * person's own choices, which this browser keeps and no drawing carries. Its parts (./parts.ts) stand on three
  * tabs and a fourth shows the icon packs; the dialog is as tall on each. A choice holds at once, so the foot has
- * no "Save": "Reset to defaults" brings every part's defaults back, and "Done" closes.
+ * no "Save": "Reset to defaults" brings back the defaults of the tab that shows, where that tab has choices to
+ * bring back, and "Done" closes.
  */
 export function SettingsDialog() {
   const open = useUI((s) => s.dialog === 'settings')

@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { memoryStorage } from '../../store/testkit'
+import { useUI } from '../../store/uiStore'
+import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { chooseGesture, gesturesInUse, resetGestures } from './choices'
+import { SettingsDialog } from './SettingsDialog'
+import { DEFAULTS_ARE_BACK, DONE, RESET } from './words'
+import { DEFAULT_WALLS } from './zoneWallChoice'
+import { chooseZoneWalls, resetZoneWalls, zoneWalls } from './zoneWallChoices'
+
+/**
+ * The foot of Settings on each of its tabs: "Reset to defaults" brings back the parts of the tab that shows and
+ * no other, is greyed while that tab is at its defaults, and is not drawn on a tab that has nothing to bring back.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let page: { host: HTMLDivElement; root: Root }
+
+/** What stands in the foot, left to right: the line beside the reset where there is one, then the buttons. */
+const foot = () => [...document.querySelectorAll('.k-dialog__foot > *')].map((one) => one.textContent)
+const reset = () => [...document.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')].find((one) => one.textContent === RESET)!
+const greyed = () => reset().getAttribute('aria-disabled') === 'true'
+const press = (el: HTMLElement): void => act(() => el.click())
+/** Shows a tab by a press on its word. */
+const show = (name: string): void => press([...document.querySelectorAll<HTMLElement>('.k-dialog [role="tab"]')].find((tab) => tab.textContent === name)!)
+
+beforeEach(() => {
+  vi.stubGlobal('localStorage', memoryStorage())
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  // The page this test runs in has no 2D canvas for the pictures of the parts.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  Element.prototype.scrollIntoView ??= () => {}
+  countWhatIsInThePageAsOnScreen()
+  act(() => {
+    resetGestures()
+    resetZoneWalls()
+  })
+  page = placeInPage()
+  act(() => useUI.getState().openDialog('settings'))
+  act(() => page.root.render(<SettingsDialog />))
+})
+
+afterEach(() => {
+  takeOutOfPage(page)
+  act(() => useUI.getState().openDialog(null))
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('the reset in the foot of Settings', () => {
+  it('stays greyed on "Mouse" after a choice on "Look", and a press on it there changes nothing', () => {
+    act(() => chooseZoneWalls('size', 'small'))
+    expect(greyed()).toBe(true)
+    press(reset())
+    expect(zoneWalls().size).toBe('small')
+    expect(foot()).toEqual(['', RESET, DONE])
+  })
+
+  it('on "Look" brings back the parts of "Look" and leaves a choice of "Mouse" as it is', () => {
+    act(() => {
+      chooseZoneWalls('size', 'small')
+      chooseGesture('pan', 'modDrag')
+    })
+    show('Look')
+    expect(greyed()).toBe(false)
+    press(reset())
+    expect(zoneWalls()).toEqual(DEFAULT_WALLS)
+    expect(gesturesInUse().pan).toBe('modDrag')
+    expect(greyed()).toBe(true)
+    show('Mouse')
+    expect(greyed()).toBe(false)
+  })
+
+  it('says "The defaults are back." on the tab whose reset was pressed and on no other, and not again when that tab comes back', () => {
+    act(() => chooseZoneWalls('size', 'small'))
+    show('Look')
+    press(reset())
+    expect(foot()).toEqual([DEFAULTS_ARE_BACK, RESET, DONE])
+    show('Mouse')
+    expect(foot()).toEqual(['', RESET, DONE])
+    show('Look')
+    expect(foot()).toEqual(['', RESET, DONE])
+  })
+
+  it('is not in the foot on "Agent" and on "Icon packs", whatever the other tabs hold: "Done" stands alone', () => {
+    act(() => chooseGesture('pan', 'modDrag'))
+    for (const tab of ['Agent', 'Icon packs']) {
+      show(tab)
+      expect(foot(), tab).toEqual([DONE])
+    }
+  })
+})

@@ -4,7 +4,6 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MARKER } from '../../hereMarker/choice'
 import { COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, RESET_MARKER, STANDS_STILL } from '../../hereMarker/words'
-import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -177,13 +176,14 @@ describe('the part "Marker on what is selected" of Settings', () => {
     expect(gesturesInUse().pan).toBe('modDrag')
   })
 
-  it('goes back to its defaults with every other part by the foot\'s "Reset to defaults"', () => {
+  it('goes back to its defaults by the foot\'s "Reset to defaults" on its own tab, and a choice of the mouse stays', () => {
     act(() => {
       chooseMarker('shown', 'never')
       chooseGesture('pan', 'modDrag')
     })
+    press([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Look')!)
     press(button(RESET))
     expect(markerInUse()).toEqual(DEFAULT_MARKER)
-    expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
+    expect(gesturesInUse().pan).toBe('modDrag')
   })
 })

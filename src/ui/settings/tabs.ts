@@ -30,9 +30,20 @@ export const SETTINGS_TABS: readonly SettingsTab[] = TABS
 /** The tab of the icon packs, which the dialog draws as one section of its own (./PacksTab.tsx). */
 export const PACKS_TAB: SettingsTabId = 'packs'
 
-/** Whether a tab holds a part of the list: where it holds none, the dialog's foot has nothing to reset. */
-export function holdsParts(tab: SettingsTabId): boolean {
-  return SETTINGS_TABS.some(({ id, parts }) => id === tab && parts.length > 0)
+/**
+ * The tabs whose foot has "Reset to defaults": those whose parts are choices, each one press to make again. The
+ * tab of the agent has none: a reset does not change which agent answers, and it never takes a person's text
+ * away. The tab of the icon packs sets nothing.
+ */
+const WITH_RESET: readonly SettingsTabId[] = ['mouse', 'look']
+
+/** What the reset reaches where a foot has none: one list, the same each time it is asked for. */
+const NO_PARTS: readonly string[] = []
+
+/** The parts that the reset in a tab's foot brings back: the parts of that tab and no other, and none where its foot has no reset. */
+export function resetReaches(tab: SettingsTabId): readonly string[] {
+  if (!WITH_RESET.includes(tab)) return NO_PARTS
+  return SETTINGS_TABS.find(({ id }) => id === tab)?.parts ?? NO_PARTS
 }
 
 /** The tab that holds a part of the list; none for an id that is no part's. */

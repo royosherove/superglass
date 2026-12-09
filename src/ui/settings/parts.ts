@@ -68,8 +68,23 @@ export function resetAll(): void {
   for (const part of SETTINGS_PARTS) part.reset()
 }
 
-/** Tells a reader whenever a choice of any part changes; the answer ends the telling. */
-export function onAnyChange(reader: () => void): () => void {
-  const ends = SETTINGS_PARTS.map((part) => part.onChange(reader))
+/** The parts of the list that these ids name: those that stand together on one tab (./tabs.ts). */
+function partsNamed(ids: readonly string[]): SettingsPart[] {
+  return SETTINGS_PARTS.filter((part) => ids.includes(part.id))
+}
+
+/** Whether none of these parts differs from its defaults, whatever another part holds. */
+export function partsAtDefaults(ids: readonly string[]): boolean {
+  return partsNamed(ids).every((part) => part.atDefaults())
+}
+
+/** Brings the defaults of these parts back, and of no other part. */
+export function resetParts(ids: readonly string[]): void {
+  for (const part of partsNamed(ids)) part.reset()
+}
+
+/** Tells a reader whenever a choice of one of these parts changes; the answer ends the telling. */
+export function onPartsChange(ids: readonly string[], reader: () => void): () => void {
+  const ends = partsNamed(ids).map((part) => part.onChange(reader))
   return () => ends.forEach((end) => end())
 }
