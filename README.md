@@ -5,6 +5,10 @@ browser, flip the diagram from 2D to 3D, and simulate load to find bottlenecks. 
 [edit the same diagrams](#use-it-from-the-command-line) through the command line, MCP or HTTP, and the app
 shows each change live.
 
+Superglass was built for designing software factories: systems where people and AI agents work together to
+turn ideas into shipped software. Many of its built-in shapes are parts of such a factory, like AI agents,
+decision models and LLM gateways, next to basics like services, databases and queues.
+
 ![Three shapes are drawn and connected, the view turns to 3D, two shapes move to another layer, and data flows along the connectors](docs/drawn-flat-then-3d-layers-and-flow.gif)
 
 > Early software: tested on Linux with Node 26 only, and the commands, API and file format may still change.
