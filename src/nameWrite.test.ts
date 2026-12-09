@@ -1240,8 +1240,8 @@ describe('the command that changes the name, on this checkout', () => {
   })
 
   it('a dry run with a new word ends well on this checkout: it would rename every pack’s small file, every example of an extension and the skill’s folder, and names the two globs and the two imports', (context) => {
-    // The word is put together here, so that no file of the checkout holds its letters.
-    const next = techForms({ word: ['vit', 'ra'].join(''), earlier: [], notYet: [] })
+    // The word is made here of today's own, each letter thirteen letters on: no file of the checkout holds its letters, and it is never today's word.
+    const next = techForms({ word: TECH.word.replace(/[a-z]/g, (letter) => String.fromCharCode(((letter.charCodeAt(0) - 84) % 26) + 97)), earlier: [], notYet: [] })
     const named = (trackedFiles(ROOT) ?? context.skip('this folder is no checkout')).filter((path) => !path.startsWith('diagrams/'))
     const { status, stdout } = writer('--word', next.word, '--dry')
     expect(status).toBe(0)

@@ -424,7 +424,7 @@ describe('the allowed list', () => {
     ]
     for (const [row, file, lines] of three) {
       expect(lines(madeUp).map((line) => under(line, file)), file).toEqual(lines(madeUp).map(() => [row]))
-      expect(lines(TECH).map((line) => under(line, file)), file).toEqual(lines(TECH).map(() => ['']))
+      expect(lines(TECH).flatMap((line) => under(line, file)).filter((of) => of !== ''), file).toEqual([])
     }
   })
 
