@@ -88,6 +88,22 @@ export function writerTurns(place: NamePlace): boolean
 /** Whether the command that changes the name turns a place of a shape that follows the technical word: an earlier spelling in a copy, outside the allowed list. */
 export function spellingTurns(place: NamePlace): boolean
 
+/** Whether a hand turns a place once the technical word has changed: a line that the allowed list lets name a file by its letters, and that spells an earlier word. */
+export function handTurns(place: NamePlace): boolean
+
+/** A file whose own name spells a form that follows the technical word with an earlier word: the form of the first such place of its path, and those places, each with its `index` in the path. */
+export interface NameLeft {
+  path: string
+  form: string
+  places: NamePlace[]
+}
+
+/** The files among these paths whose own names spell such a form with an earlier word (the declaration's names and technical words, where none are given). A file that is not published and a person's own diagram are not read. */
+export function namesLeft(paths: readonly string[], names?: readonly Pick<NameWords, 'display' | 'command'>[], tech?: TechWords): NameLeft[]
+
+/** What a change of the technical word left to a hand in a walk, one line each: the tracked files that are named with an earlier word, then the lines that name such a file by its letters. */
+export function byHandFailures(walked: Pick<NamesWalked, 'tracked' | 'places'>, tech?: TechWords): string[]
+
 /** The lines of a file's text where running code puts one of the `names` together from two halves (the declaration's, where none are given). */
 export function putTogetherIn(path: string, text: string, names?: readonly Pick<NameWords, 'display' | 'command'>[]): number[]
 

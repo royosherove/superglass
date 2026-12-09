@@ -3,10 +3,11 @@ import { chmodSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, type TestContext } from 'vitest'
 import { changeIn, declarationWith, declaredIn, textsIn, TYPED_ROWS, typedRowsIn, WHOLE_TABLE_ROW, WRAP } from '../scripts/name-write.mjs'
+import { trackedFiles } from '../scripts/public-guard.mjs'
 import { FIRST_ROWS } from './commands/palette/firstRows'
-import { EARLIER, NAME, nameForms, TECH, type NameWords } from './name.mjs'
+import { EARLIER, NAME, nameForms, TECH, techForms, type NameWords, type TechForms } from './name.mjs'
 import { KEPT_WORD, madeTree, withTechnicalWords } from './testing/nameTree'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -55,6 +56,13 @@ function planted(tree: Record<string, string>): string {
     writeFileSync(join(folder, path), text)
   }
   return folder
+}
+
+/** A tree planted as a checkout of its own, which the command reads in git's order of the paths; nothing, where git makes none. */
+function checkedOut(tree: Record<string, string>): string | undefined {
+  const folder = planted(tree)
+  const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+  return git('init', '--quiet') && git('add', '.') ? folder : undefined
 }
 
 /** A folder's text files by their paths. */
@@ -139,6 +147,28 @@ const HOME_FILES = ['docs/home.md', 'src/home.test.ts', 'src/home.ts']
 
 /** The made tree with its three files of the home folder spelled with the earlier technical word, under a declaration. */
 const spelledBefore = (declaration = DECLARATION) => madeTree(NAME, NAME, declaration, WORD_BEFORE)
+
+/** The forms of the technical word as the word before today's spells them, and as today's does. */
+const [FORMS_BEFORE, FORMS_TODAY] = [WORD_BEFORE, TECH_WORDS.word].map((word) => techForms({ word, earlier: [], notYet: [] }))
+
+/**
+ * The files of a made tree that are named with a technical word, and its two lines of running code that name
+ * such a file by its letters: the small files of two packs, one in a folder of two words; the skill's first
+ * page, whose head says the skill's name, and a page in a folder under it; an example of an extension; the glob
+ * of the packs and the import of a shipped example. None holds a spelling that stays.
+ */
+const namedWith = ({ packFile, skill, extension }: TechForms): Record<string, string> => ({
+  [`builtin/hello/${packFile.written}`]: '{ "title": "Hello" }\n',
+  [`builtin/two words/${packFile.written}`]: '{ "title": "Two words" }\n',
+  [`skills/${skill.written}/SKILL.md`]: `---\nname: ${skill.written}\n---\n\n# What an agent can do\n`,
+  [`skills/${skill.written}/references/more.md`]: '# More\n',
+  [`src/extend/view/examples/costs${extension.written}`]: '{}\n',
+  'src/art/shippedSets.ts': `const SMALL_FILES = import.meta.glob('../../builtin/*/${packFile.written}', { import: 'default', eager: true })\n`,
+  'src/extend/icons/contract.ts': `import grammarAlone from './examples/blueprint-grammar${extension.written}'\n`,
+})
+
+/** Two files of a made tree that keep the names that they have: a drawing of an older build, and a person's own drawing. */
+const KEEP_THEIR_NAMES = { [`src/persistence/testing/old/tiny.${KEPT_WORD}.json`]: '{}\n', [`diagrams/checkout${FORMS_BEFORE.drawing.written}`]: '{}\n' }
 
 /** Where the table of what is typed into the list of commands stands in a tree, and a small one for a made tree: TypeScript that imports nothing, some of its rows made by a helper, as the real table's are. */
 const TABLE = 'src/commands/palette/firstRows.ts'
@@ -924,6 +954,67 @@ describe('the command that changes the name, on a made tree that spells the home
     const again = ['No copy says an earlier name in a shape that this command turns: nothing is changed.', ...closingSaidOfOneName('this run turned none; the run that changed the name named them')]
     expect(changeIn(folder, {})).toEqual({ writes: new Map(), said: again, stopped: false })
     expect(treeIn(folder)).toEqual(today())
+  })
+
+  /** The made tree with files that are named with the word before today's, or another tree, as a checkout of its own. */
+  const namedBefore = (context: TestContext, tree: Record<string, string> = { ...spelledBefore(), ...namedWith(FORMS_BEFORE), ...KEEP_THEIR_NAMES }) => checkedOut(tree) ?? context.skip('git made no checkout to read')
+
+  /** What the command says from the first line of its list on. */
+  const listOf = (said: string[]) => said.slice(said.indexOf('By hand, after this, in this order:'))
+
+  /** The lines to type that give each of those files the name that today's word spells: the skill's folder once, for both of its pages. */
+  const RENAMES = [
+    `git mv builtin/hello/${FORMS_BEFORE.packFile.written} builtin/hello/${FORMS_TODAY.packFile.written}`,
+    `git mv 'builtin/two words/${FORMS_BEFORE.packFile.written}' 'builtin/two words/${FORMS_TODAY.packFile.written}'`,
+    `git mv skills/${FORMS_BEFORE.skill.written} skills/${FORMS_TODAY.skill.written}`,
+    `git mv src/extend/view/examples/costs${FORMS_BEFORE.extension.written} src/extend/view/examples/costs${FORMS_TODAY.extension.written}`,
+  ]
+  const BUILD_AGAIN = '  - Build again (`npm run build`): until then the app and the command say the old name.'
+
+  it('lists, first among the things by hand, a `git mv` line for each file that is named with an earlier technical word: a folder once for every file under it, a path with a space between quotation marks, and no line for a drawing of an older build or for a person’s drawing under diagrams/', (context) => {
+    expect(listOf(changeIn(namedBefore(context), {}).said).slice(0, RENAMES.length + 3)).toEqual([
+      'By hand, after this, in this order:',
+      '  - Rename what is named with an earlier technical word. Run each line as it stands (4 lines):',
+      ...RENAMES.map((line) => `    ${line}`),
+      expect.stringMatching(/^ {2}- Change the word in /),
+    ])
+    // One file alone, and a name that holds an apostrophe: the line is one that a shell reads.
+    const one = { ...today(), [`builtin/ada's/${FORMS_BEFORE.packFile.written}`]: '{}\n' }
+    expect(listOf(changeIn(namedBefore(context, one), {}).said).slice(0, 4)).toEqual([
+      'By hand, after this, in this order:',
+      '  - Rename what is named with an earlier technical word. Run each line as it stands (1 line):',
+      `    git mv 'builtin/ada'\\''s/${FORMS_BEFORE.packFile.written}' 'builtin/ada'\\''s/${FORMS_TODAY.packFile.written}'`,
+      BUILD_AGAIN,
+    ])
+  })
+
+  it('names, under those lines, each line of running code that names such a file by its letters, by its path and its line', (context) => {
+    expect(listOf(changeIn(namedBefore(context), {}).said)).toEqual([
+      'By hand, after this, in this order:',
+      expect.stringMatching(/^ {2}- Rename what is named /),
+      ...RENAMES.map((line) => `    ${line}`),
+      '  - Change the word in the 2 lines of code that name such a file by its letters: src/art/shippedSets.ts:1, src/extend/icons/contract.ts:1.',
+      ...byHandSaid(NAME.command, 'there is none', []).slice(1),
+    ])
+    // One line alone, in a tree that names no file with an earlier word: the item stands first.
+    const one = { ...today(), 'src/art/shippedSets.ts': namedWith(FORMS_BEFORE)['src/art/shippedSets.ts'] }
+    expect(listOf(changeIn(namedBefore(context, one), {}).said).slice(0, 3)).toEqual([
+      'By hand, after this, in this order:',
+      '  - Change the word in the 1 line of code that names such a file by its letters: src/art/shippedSets.ts:1.',
+      BUILD_AGAIN,
+    ])
+  })
+
+  it('lists neither once the files are renamed as its lines say and the word is turned in the lines that it names: a second run says the list of a tree that never held them, and nothing fails', (context) => {
+    const folder = namedBefore(context)
+    // Each line is run in a shell as the command printed it.
+    for (const line of changeIn(folder, {}).said.filter((line) => line.startsWith('    git mv '))) expect(spawnSync(line, { cwd: folder, shell: true }).status, line).toBe(0)
+    const renamed = { ...today(), ...namedWith(FORMS_TODAY) }
+    for (const path of ['src/art/shippedSets.ts', 'src/extend/icons/contract.ts']) writeFileSync(join(folder, path), renamed[path])
+    const again = ['No copy says an earlier name in a shape that this command turns: nothing is changed.', ...closingSaidOfOneName('this run turned none; the run that changed the name named them')]
+    expect(changeIn(folder, {})).toEqual({ writes: new Map(), said: again, stopped: false })
+    expect(treeIn(folder)).toMatchObject(renamed)
+    expect(trackedFiles(folder)).toEqual(Object.keys({ ...renamed, ...KEEP_THEIR_NAMES }).sort())
   })
 
   it('reads the technical words of the tree that it is given, not of this checkout', () => {

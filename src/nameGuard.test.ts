@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, type TestContext } from 'vitest'
 import { COMMANDS } from '../cli/run'
-import { anchorsOf, besideWord, commandWords, commentsOf, copyFailures, idleAllowed, KEPT_WORD, linksToHeadings, listsOf, nameFailures, placeLine, placesOf, putTogetherIn, recounted, spellingTurns, totals, walkNames, writerTurns, type NamesWalked } from '../scripts/name-guard.mjs'
+import { anchorsOf, besideWord, byHandFailures, commandWords, commentsOf, copyFailures, handTurns, idleAllowed, KEPT_WORD, linksToHeadings, listsOf, nameFailures, namesLeft, placeLine, placesOf, putTogetherIn, recounted, spellingTurns, totals, walkNames, writerTurns, type NamesWalked } from '../scripts/name-guard.mjs'
 import { isNotPublished, type NotWalked } from '../scripts/public-guard.mjs'
 import { EARLIER, NAME, nameForms, TECH, techForms } from './name.mjs'
 
@@ -288,6 +288,16 @@ const rows = (text: string, path: string) => placesOf(path, text).map(({ kind, o
 /** The row of the allowed list that lets the debug handle's earlier name stand. */
 const HANDLES_EARLIER_NAME = "the debug handle's earlier name"
 
+/** The two rows of the allowed list that let a line of running code name a tracked file by its letters. */
+const GLOB_OF_THE_PACKS = 'a glob of the packs that come with the app'
+const IMPORT_OF_AN_EXAMPLE = 'an import of a shipped example'
+
+/** A glob that brings the small file of each pack of a folder (builtin/, where none is named), with a name of that file. */
+const globOf = (name: string, folder = '../../builtin') => `const SMALL_FILES = import.meta.glob('${folder}/*/${name}', { import: 'default', eager: true })\n`
+
+/** The import that brings a shipped example into its kind's contract, with an ending of an extension's file. */
+const importOf = (name: string, end: string) => `import example from './examples/${name}${end}'\n`
+
 describe('the allowed list', () => {
   it.each<[row: string, text: string, path: string]>([
     ['an inner name', 'if (isArch3dRoot(dir)) return dir', 'cli/paths.ts'],
@@ -364,17 +374,23 @@ describe('the allowed list', () => {
     expect(elsewhere.map((line) => failures(line, 'scripts/lib/part.mjs'))).toEqual(elsewhere.map(() => ["scripts/lib/part.mjs:1  a drawing's ending typed in running code, and no list allows it: take it from src/name.mjs (`TECH.drawing`)"]))
   })
 
-  it('lets the glob of the packs that come with the app stand, in running code and in a test, where it spells the word that the form is written with: with another word, and in any other line that types a small file, the guard says what it says of every place', () => {
+  it('lets the glob of the packs that come with the app stand in running code, with every word of the declaration: one that spells an earlier word is a line that a hand turns; in a test the glob is a copy, and any other line that types a small file fails as every place does', () => {
     const failures = (text: string, file: string) => nameFailures({ places: placesOf(file, text), halves: [], lists: listsOf(() => null) }).failures
-    const glob = (name: string, folder = '../../builtin') => `const SMALL_FILES = import.meta.glob('${folder}/*/${name}', { import: 'default', eager: true })\n`
-    const written = glob(TECH.packFile.written)
-    for (const file of ['src/art/shippedSets.ts', 'src/packs/shipped.ts', 'src/art/check.test.ts']) {
-      expect(rows(written, file), file).toEqual(['a glob of the packs that come with the app'])
+    const written = globOf(TECH.packFile.written)
+    for (const file of ['src/art/shippedSets.ts', 'src/packs/shipped.ts']) {
+      expect(rows(written, file), file).toEqual([GLOB_OF_THE_PACKS])
       expect(failures(written, file), file).toEqual([])
     }
-    // The glob with a word that the form is not written with, a glob of another folder, and a path that code puts together.
-    const otherWords = TECH.packFile.read.filter((name) => name !== TECH.packFile.written).map((name) => glob(name))
-    const elsewhere = [...otherWords, glob(TECH.packFile.written, '../builtin'), `const file = join(folder, '${TECH.packFile.written}')\n`]
+    // A test's own file: the row is passed over, and the glob with the written word is a copy that fails nothing.
+    expect(rows(written, 'src/art/check.test.ts')).toEqual([''])
+    expect(failures(written, 'src/art/check.test.ts')).toEqual([])
+    // The glob with each earlier word: the row lets it stand, nothing fails, and a hand turns it.
+    const otherWords = TECH.packFile.read.filter((name) => name !== TECH.packFile.written).map((name) => globOf(name))
+    expect(otherWords.map((line) => rows(line, 'src/part.ts'))).toEqual(otherWords.map(() => [GLOB_OF_THE_PACKS]))
+    expect(otherWords.flatMap((line) => failures(line, 'src/part.ts'))).toEqual([])
+    expect(otherWords.flatMap((line) => placesOf('src/part.ts', line).map(handTurns))).toEqual(otherWords.map(() => true))
+    // A glob of another folder, and a path that code puts together.
+    const elsewhere = [globOf(TECH.packFile.written, '../builtin'), `const file = join(folder, '${TECH.packFile.written}')\n`]
     expect(elsewhere.map((line) => rows(line, 'src/part.test.ts'))).toEqual(elsewhere.map(() => ['']))
     expect(elsewhere.map((line) => failures(line, 'src/part.ts'))).toEqual(elsewhere.map(() => ["src/part.ts:1  a pack's small file typed in running code, and no list allows it: take it from src/name.mjs (`TECH.packFile`)"]))
   })
@@ -396,6 +412,38 @@ describe('the allowed list', () => {
     const elsewhere = words.flatMap((word) => [imported('../extend/icons/examples/blueprint-grammar', word), imported('./examples/blueprint', word)])
     expect(elsewhere.map((line) => rows(line, 'src/extend/icons/part.test.ts'))).toEqual(elsewhere.map(() => ['']))
     expect(elsewhere.map((line) => failures(line, 'src/extend/icons/part.ts'))).toEqual(elsewhere.map(() => ["src/extend/icons/part.ts:1  an extension's ending typed in running code, and no list allows it: take it from src/name.mjs (`TECH.extension`)"]))
+  })
+
+  it('judges a spelling of the allowed list by the technical words that it is handed: under a made-up declaration the two imports and the glob stand with each of its words, and with no word of this checkout', () => {
+    const madeUp = techForms({ word: 'zorb', earlier: ['quib'], notYet: [] })
+    const under = (text: string, path: string) => placesOf(path, text, [], new Map(), undefined, madeUp).map(({ kind, of }) => (kind === 'the allowed list' ? of : ''))
+    const three: [row: string, file: string, lines: (tech: typeof TECH) => string[]][] = [
+      [IMPORT_OF_AN_EXAMPLE, 'src/extend/icons/contract.ts', (tech) => tech.extension.read.map((end) => importOf('blueprint-grammar', end))],
+      [IMPORT_OF_AN_EXAMPLE, 'src/extend/rule/contract.ts', (tech) => tech.extension.read.map((end) => importOf('gate-before-production', end))],
+      [GLOB_OF_THE_PACKS, 'src/art/shippedSets.ts', (tech) => tech.packFile.read.map((name) => globOf(name))],
+    ]
+    for (const [row, file, lines] of three) {
+      expect(lines(madeUp).map((line) => under(line, file)), file).toEqual(lines(madeUp).map(() => [row]))
+      expect(lines(TECH).map((line) => under(line, file)), file).toEqual(lines(TECH).map(() => ['']))
+    }
+  })
+
+  it('names a line that a hand turns: the glob of the packs and an import of a shipped example that spell an earlier word; none that spells today’s word, none in a test, none in the changelog and none under another row of the allowed list', () => {
+    // The kept word is an earlier word of this declaration, so that a path to a drawing of an older build spells one too.
+    const madeUp = techForms({ word: 'zorb', earlier: ['quib', KEPT_WORD], notYet: [] })
+    const turned = (text: string, path: string) => placesOf(path, text, [], new Map(), undefined, madeUp).map((place) => ({ byHand: handTurns(place), byTheCommand: spellingTurns(place) }))
+    const [todaysFile, earlierFile] = madeUp.packFile.read
+    const [todaysEnd, earlierEnd] = madeUp.extension.read
+    const [BY_HAND, BY_THE_COMMAND, BY_NEITHER] = [[{ byHand: true, byTheCommand: false }], [{ byHand: false, byTheCommand: true }], [{ byHand: false, byTheCommand: false }]]
+    expect(turned(globOf(earlierFile), 'src/art/shippedSets.ts')).toEqual(BY_HAND)
+    expect(turned(importOf('blueprint-grammar', earlierEnd), 'src/extend/icons/contract.ts')).toEqual(BY_HAND)
+    expect(turned(globOf(todaysFile), 'src/art/shippedSets.ts')).toEqual(BY_NEITHER)
+    expect(turned(importOf('blueprint-grammar', todaysEnd), 'src/extend/icons/contract.ts')).toEqual(BY_NEITHER)
+    // In a test's own file the line is a copy: the command turns it.
+    expect(turned(globOf(earlierFile), 'src/art/check.test.ts')).toEqual(BY_THE_COMMAND)
+    // An earlier spelling that the changelog's row lets stand, and one that a path to a drawing of an older build spells.
+    expect(turned(`A pack's small file was named \`${earlierFile}\`.\n`, 'docs/changelog.md')).toEqual(BY_NEITHER)
+    expect(turned(`const FILE = 'src/persistence/testing/old/tiny${madeUp.drawing.read[2]}'\n`, 'scripts/lib/part.mjs')).toEqual(BY_NEITHER)
   })
 })
 
@@ -1585,10 +1633,52 @@ describe('the guard on the files that git tracks', () => {
     expect(names.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
-  it('names every tracked file of an extension with the ending that the declaration writes', (context) => {
-    const files = walkedOrSkip(context).tracked.filter((path) => TECH.extension.read.some((end) => path.endsWith(end)))
+  it('names every tracked file of an extension with the ending that the declaration writes, a person’s own diagrams apart', (context) => {
+    const files = walkedOrSkip(context).tracked.filter((path) => !path.startsWith('diagrams/') && TECH.extension.read.some((end) => path.endsWith(end)))
     expect(files.length).toBeGreaterThan(0)
     expect(files.filter((path) => !path.endsWith(TECH.extension.written))).toEqual([])
+  })
+
+  it('reads a file’s own name as a copy’s text: a pack’s small file, an example of an extension and a file under the skill’s folder that are named with an earlier word are named, each with its form; one named with today’s word, a drawing of an older build, a file named after the product and a file that is not published are not', () => {
+    // The kept word is an earlier word of this declaration, so that a drawing of an older build is named with one.
+    const madeUp = techForms({ word: 'zorb', earlier: ['quib', KEPT_WORD], notYet: [] })
+    const [today, before] = [0, 1].map((nth) => ({ pack: madeUp.packFile.read[nth], end: madeUp.extension.read[nth], skill: madeUp.skill.read[nth] }))
+    const named = (paths: string[]) => namesLeft(paths, undefined, madeUp).map(({ path, form, places }) => [path, form, places.map(({ word }) => word)])
+    expect(named([`builtin/kiro/${before.pack}`, `src/extend/view/examples/costs${before.end}`, `skills/${before.skill}/references/cli.md`, `skills/${before.skill}/${before.pack}`])).toEqual([
+      [`builtin/kiro/${before.pack}`, "a pack's small file", ['quib']],
+      [`src/extend/view/examples/costs${before.end}`, "an extension's ending", ['quib']],
+      [`skills/${before.skill}/references/cli.md`, "the skill's folder", ['quib']],
+      [`skills/${before.skill}/${before.pack}`, "the skill's folder", ['quib', 'quib']],
+    ])
+    const notNamed = [
+      `builtin/kiro/${today.pack}`,
+      `src/extend/view/examples/costs${today.end}`,
+      `skills/${today.skill}/SKILL.md`,
+      `src/persistence/testing/old/tiny${madeUp.drawing.read[2]}`,
+      'src/samples/factory/howArch3dIsBuilt.ts',
+      `docs/how-${NAME.command}-is-built.md`,
+      `docs/design/${before.pack}`,
+    ]
+    expect(named(notNamed)).toEqual([])
+    // The same drawing in a folder that no row of the allowed list names.
+    expect(named([`src/samples/tiny${madeUp.drawing.read[2]}`])).toEqual([[`src/samples/tiny${madeUp.drawing.read[2]}`, "a drawing's ending", [KEPT_WORD]]])
+  })
+
+  it('names no tracked file of this checkout with an earlier word, and no line that a hand turns', (context) => {
+    const walked = walkedOrSkip(context)
+    expect(namesLeft(walked.tracked)).toEqual([])
+    expect(walked.places.filter(handTurns).map(placeLine)).toEqual([])
+  })
+
+  it('names no file of a person’s own diagrams: a drawing, a run, an extension, the note of start and a pack’s small file under diagrams/ that are named with an earlier word are not named, and the guard says nothing of them', () => {
+    const madeUp = techForms({ word: 'zorb', earlier: ['quib'], notYet: [] })
+    const [drawing, run, extension, startNote, packFile] = [madeUp.drawing, madeUp.run, madeUp.extension, madeUp.startNote, madeUp.packFile].map((form) => form.read[1])
+    const own = [`diagrams/checkout${drawing}`, `diagrams/checkout${run}`, `diagrams/extensions/costs${extension}`, `diagrams/${startNote}`, `diagrams/packs/mine/${packFile}`]
+    expect(namesLeft(own, undefined, madeUp)).toEqual([])
+    expect(byHandFailures({ tracked: own, places: [] }, madeUp)).toEqual([])
+    // The folder alone leaves them out: the same names under another folder are named.
+    const elsewhere = own.map((path) => `docs/${path}`)
+    expect(namesLeft(elsewhere, undefined, madeUp).map(({ path }) => path)).toEqual(elsewhere)
   })
 
   it('finds the heading of each link of this checkout’s pages', (context) => {
@@ -1614,6 +1704,29 @@ describe('the guard on the files that git tracks', () => {
       const walked = walkNames(folder) as NamesWalked
       expect(walked).toMatchObject({ read: ['page.md'], notPublished: ['HANDOVER.md', 'docs/design/paper.md'] })
       expect([...new Set(walked.places.map((place) => place.path))]).toEqual(['page.md'])
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('says of a made checkout a file that is named with an earlier word and a line that names one by its letters, each in one line with what to do, the names first', (context) => {
+    const folder = mkdtempSync(join(tmpdir(), 'name-guard-'))
+    try {
+      const madeUp = techForms({ word: 'zorb', earlier: ['quib'], notYet: [] })
+      const [, small] = madeUp.packFile.read
+      mkdirSync(join(folder, 'builtin', 'kiro'), { recursive: true })
+      mkdirSync(join(folder, 'src', 'art'), { recursive: true })
+      writeFileSync(join(folder, 'src', 'art', 'shippedSets.ts'), globOf(small))
+      writeFileSync(join(folder, 'builtin', 'kiro', small), '{}\n')
+      const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+      if (!git('init', '--quiet') || !git('add', '.')) context.skip('git made no checkout to walk')
+      const walked = walkNames(folder, madeUp) as NamesWalked
+      expect(byHandFailures(walked, madeUp)).toEqual([
+        `builtin/kiro/${small}  a file named with an earlier spelling of a pack's small file: rename it (\`npm run name\` lists the line to type)`,
+        "src/art/shippedSets.ts:1  an earlier spelling of a pack's small file in a line that names a file by its letters: change the word in this line when you rename the file",
+      ])
+      // What the guard says of a place it says of none of the two: the glob stands by its row, and the small file's text holds no word.
+      expect(nameFailures(walked).failures).toEqual([])
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }

@@ -18,6 +18,8 @@
 //     earlier one, a sentence may name an earlier ending after today's, a path may name a drawing of an older
 //     build as that build named it, an import may name a shipped example by its file, and a glob may spell the
 //     small file of the packs that come with the app;
+//   - where a tracked file's own name spells such a form with an earlier word, and where a line that the
+//     allowed list lets name a file by its letters does: `npm run name` lists both;
 //   - where a copy that no build writes says something else than the declaration (package.json,
 //     package-lock.json, index.html, the skill's first page), where the declaration imports anything, and
 //     where its own files spell the name beside the declaration itself and the list of the earlier names.
@@ -62,6 +64,9 @@ export const KEPT_WORD = 'arch3d'
 
 /** The names that the guard holds where none is given: today's first, then each earlier one, by its words alone: an earlier name is held as it was written. */
 const DECLARED = [NAME, ...EARLIER]
+
+/** The folder in which a person keeps their own diagrams in a checkout: git may track it, and its files keep the names that they have. */
+const OWN_DIAGRAMS = 'diagrams/'
 
 const inPattern = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 
@@ -606,6 +611,8 @@ function whole(name) {
  * (`left`); the first row that fits a place excuses it, after the kept shapes and before every other shape.
  * The spellings of a row that says `beforeKept` are read before the kept shapes: they excuse a place that a
  * kept shape takes, in running code too.
+ * A row that says `byHand` lets a line of running code name a tracked file by its letters, with every technical
+ * word: a hand changes the word there when the file is renamed, and in a test's own file the row is passed over.
  * A row that holds no place, and a spelling that excuses none, fail: the list only holds what is there.
  */
 const ALLOWED = [
@@ -623,9 +630,10 @@ const ALLOWED = [
     row: 'an import of a shipped example',
     why: "An import names its file by its letters, which no code can make. These two lines of running code bring a shipped example into its kind's contract, and a hand turns them with the file.",
     beforeKept: true,
-    spellings: ['blueprint-grammar', 'gate-before-production'].map((name) => ({ said: `from './examples/${name}.<word>-ext.json'`, tests: false, is: ({ word, before, after }) => isTechWord(word, TECH) && before.endsWith(` from './examples/${name}.`) && after.startsWith("-ext.json'") })),
+    byHand: true,
+    spellings: ['blueprint-grammar', 'gate-before-production'].map((name) => ({ said: `from './examples/${name}.<word>-ext.json'`, tests: false, is: ({ word, before, after }, tech) => isTechWord(word, tech) && before.endsWith(` from './examples/${name}.`) && after.startsWith("-ext.json'") })),
   },
-  // A spelling is not handed the technical words: the ending that stands first is any word between two dots.
+  // The ending that stands first is any word between two dots.
   {
     row: "an earlier ending named after today's",
     why: "A sentence that says every ending under which a diagram's file is read names an earlier one after today's.",
@@ -634,9 +642,10 @@ const ALLOWED = [
   },
   {
     row: 'a glob of the packs that come with the app',
-    why: 'The bundler reads the pattern of a glob as it is typed, so these lines spell the small file of each pack of builtin/, with the word that it is written with.',
+    why: 'The bundler reads the pattern of a glob as it is typed, so these lines spell the small file of each pack of builtin/, and a hand turns them with the files.',
     beforeKept: true,
-    spellings: [spelled("import.meta.glob('../../builtin/*/<the small file>'", { word: TECH.notYet.includes('packFile') ? TECH.earlier[0] : TECH.word, before: /import\.meta\.glob\('\.\.\/\.\.\/builtin\/\*\/$/, after: /^-pack\.json'/ })],
+    byHand: true,
+    spellings: [{ said: "import.meta.glob('../../builtin/*/<the small file>'", tests: false, is: ({ word, before, after }, tech) => isTechWord(word, tech) && /import\.meta\.glob\('\.\.\/\.\.\/builtin\/\*\/$/.test(before) && /^-pack\.json'/.test(after) }],
   },
   {
     row: "the entry of a server's answer",
@@ -687,10 +696,10 @@ const ALLOWED = [
   },
 ]
 
-/** The row and the spelling of the allowed list that excuse a place, if any, among the rows that are read before the kept shapes (`beforeKept`) or among the others; `test` says that its file is a test's own. */
-function excusedBy(place, test, beforeKept = false) {
-  for (const { row, spellings = [], beforeKept: readFirst = false } of ALLOWED) {
-    const spelling = readFirst === beforeKept ? spellings.find(({ tests, is }) => (test || !tests) && is(place)) : undefined
+/** The row and the spelling of the allowed list that excuse a place, if any, among the rows that are read before the kept shapes (`beforeKept`) or among the others; `test` says that its file is a test's own, where a row of `byHand` is passed over: there the line is a copy. A spelling is handed the technical words, `tech`. */
+function excusedBy(place, test, beforeKept, tech) {
+  for (const { row, spellings = [], beforeKept: readFirst = false, byHand = false } of ALLOWED) {
+    const spelling = readFirst === beforeKept && !(byHand && test) ? spellings.find(({ tests, is }) => (test || !tests) && is(place, tech)) : undefined
     if (spelling) return { row, spelling: spelling.said }
   }
   return undefined
@@ -866,7 +875,7 @@ function placesAndEnd(path, text, words, ruled, names, tech) {
     if (leftRow && place.left) return { ...place, kind: 'the allowed list', of: leftRow.row }
     const excusedAs = ({ row, spelling }) => ({ ...place, kind: 'the allowed list', of: row, spelling })
     // A row that is read before the kept shapes excuses its place whatever shape and kind the place has.
-    const reached = excusedBy(around, test, true)
+    const reached = excusedBy(around, test, true, tech)
     if (reached) return excusedAs(reached)
     // A row rules a place that needs a ruling, and any place of a name that is its own command: there it is read before the shape.
     const asRuled = () => {
@@ -877,7 +886,7 @@ function placesAndEnd(path, text, words, ruled, names, tech) {
     }
     if (place.shape === 'a kept shape') return asRuled()
     // The stack of an example is read before the allowed list: in a test a made-up prefix would take it, and the test would keep the old word.
-    const excused = place.form === IN_THE_STACK ? undefined : excusedBy(around, test)
+    const excused = place.form === IN_THE_STACK ? undefined : excusedBy(around, test, false, tech)
     if (excused) return excusedAs(excused)
     const settled = asRuled()
     return isTodaysCommand(settled, names) ? { ...settled, earlier: false } : settled
@@ -1008,6 +1017,29 @@ export const writerTurns = (place) => Boolean(place.earlier) && place.kind === '
 
 /** Whether the command that changes the name turns a place of a shape that follows the technical word: an earlier spelling in a copy, outside the allowed list. */
 export const spellingTurns = (place) => Boolean(place.tech && place.left) && place.kind === 'a copy' && !place.held
+
+/** Whether a hand turns a place once the technical word has changed: a line that a row of `byHand` lets name a file by its letters, and that spells an earlier word. */
+export const handTurns = (place) => Boolean(place.left) && place.kind === 'the allowed list' && ALLOWED.some(({ row, byHand }) => byHand && row === place.of)
+
+/** What a file's own name is read as: the text of a copy that is no page, no source and no test, under a path that no row of the allowed list names. */
+const A_FILES_NAME = 'the name of a file'
+
+/** The files among these paths whose own names spell a form that follows the technical word with an earlier word, each with the form of its first such place and those places. A file that is not published and a person's own diagram are not read. */
+export function namesLeft(paths, names = DECLARED, tech = TECH) {
+  return paths.flatMap((path) => {
+    if (isNotPublished(path) || path.startsWith(OWN_DIAGRAMS)) return []
+    const places = placesOf(A_FILES_NAME, path, [], new Map(), names, tech).filter(spellingTurns)
+    return places.length === 0 ? [] : [{ path, form: places[0].form, places }]
+  })
+}
+
+/** What a change of the technical word left to a hand in a walk, one line each: the tracked files that are named with an earlier word, then the lines that name such a file by its letters. */
+export function byHandFailures({ tracked, places }, tech = TECH) {
+  return [
+    ...namesLeft(tracked, DECLARED, tech).map(({ path, form }) => `${path}  a file named with an earlier spelling of ${form}: rename it (\`npm run name\` lists the line to type)`),
+    ...places.filter(handTurns).map(({ path, line, form }) => `${path}:${line}  an earlier spelling of ${form} in a line that names a file by its letters: change the word in this line when you rename the file`),
+  ]
+}
 
 /** What the declaration gives in place of letters. */
 const TAKE_IT = `take it from ${DECLARATION[0]}`
@@ -1289,7 +1321,7 @@ function main([mode, word]) {
   if (copies.length > 0) return fails(copies, `say something else than the declaration of the name, ${DECLARATION[0]}. No build writes these files, so they are held to it.`)
   if (mode === '--places') for (const place of walked.places) console.log(placeLine(place))
   const { failures: places, said } = nameFailures(walked)
-  const failures = [...places, ...idleAllowed(walked.places), ...walked.links.broken]
+  const failures = [...byHandFailures(walked), ...places, ...idleAllowed(walked.places), ...walked.links.broken]
   if (failures.length > 0) return fails(failures, `do not hold to the declaration of the name, ${DECLARATION[0]}.`)
   const files = new Set(walked.places.map((place) => place.path)).size
   console.log(`name-guard: the name is declared in ${DECLARATION[0]}, and every place where it stands holds to it. It stands in ${count(walked.places.length)} places of ${count(files)} files. ${whatWasRead(walked)}`)

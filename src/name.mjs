@@ -10,7 +10,8 @@
  * the letters.
  *
  * `npm run guard` reads the tracked text files, the builders' two notes apart, and holds what they spell of
- * the name to this file; a file's own name it does not read. A change of the name is made by one command:
+ * the name to this file; of a file's own name it holds the spellings that follow the technical word. A change of
+ * the name is made by one command:
  * `npm run name -- --to "<the name>" --command <word> --article <a|an>` writes the three words here, keeps
  * the old three in `EARLIER`, and turns the name and the command in the pages, the comments, the tests and the
  * files of data, where a place spells one of them in a shape that says which of the two it is. It lists what

@@ -42,8 +42,10 @@
 // with every row of the tests that types it: such a row turns red where a command whose title says the name
 // comes among its first rows. The same name with
 // another article turns the article alone. Before its first write it sees that each file it would turn can be
-// written. It ends with what a person does by hand, in the order of the day: the build first, then the link,
-// the pages whose files are named with the old word, the spellings that are kept by design, and the rest.
+// written. It ends with what a person does by hand, in the order of the day: first the files and folders that
+// are named with an earlier technical word, each with its `git mv` line, and the lines of code that name one by
+// its letters; then the build, the link, the pages whose files are named with the old word, the spellings that
+// are kept by design, and the rest.
 // The old command keeps working: the command puts the new one first among the keys of `bin` in the two package
 // files and keeps the keys that stood there. The list by hand says what npm then asks where the command was
 // linked (the package's old name is taken away before the new link is laid), also after a change that kept the
@@ -61,7 +63,7 @@ import { accessSync, constants, existsSync, lstatSync, readdirSync, writeFileSyn
 import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { nameForms } from '../src/name.mjs'
-import { anchorsOf, asDeclared, BARE_WORDS, besideTheDeclaration, besideWord, BETWEEN_WORDS, commandWords, DECLARATION, isOneWord, KEPT_WORD, linksOf, listsOf, nameFailures, pageOfLink, placesOf, RULED_EITHER, RULED_THE_COMMAND, RULED_THE_NAME, spellingTurns, writerTurns } from './name-guard.mjs'
+import { anchorsOf, asDeclared, BARE_WORDS, besideTheDeclaration, besideWord, BETWEEN_WORDS, commandWords, DECLARATION, handTurns, isOneWord, KEPT_WORD, linksOf, listsOf, nameFailures, namesLeft, pageOfLink, placesOf, RULED_EITHER, RULED_THE_COMMAND, RULED_THE_NAME, spellingTurns, writerTurns } from './name-guard.mjs'
 import { isNotPublished, linesOf, NOT_PUBLISHED, textBytes, trackedFiles, withAnd } from './public-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -412,6 +414,26 @@ const capitalsOf = (as, word) => (as === as.toUpperCase() && as.length > 1 ? wor
 /** A text with each of its `edits` made: `{ index, word, text }` puts `text` where `word` stands at `index`. */
 const edited = (text, edits) => [...edits].sort((one, other) => other.index - one.index).reduce((all, edit) => `${all.slice(0, edit.index)}${edit.text}${all.slice(edit.index + edit.word.length)}`, text)
 
+/** A path as a line to type has it: between single quotation marks where it holds anything but letters, digits, `.`, `_`, `-` and `/`, and an apostrophe of its own as a shell reads one there. */
+const typedPath = (path) => (/^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`)
+
+/**
+ * The lines to type that give each file that is named with an earlier technical word (`left`, as the guard's
+ * `namesLeft` gives them) the name that `word` spells. From the left, each part of a path that changes is one
+ * `git mv` line, under the folders as they are named by then, and no line is said twice: a folder is one line
+ * for every file under it.
+ */
+function renamesOf(left, word) {
+  const lines = new Set()
+  for (const { path, places } of left) {
+    const [from, to] = [path, edited(path, places.map((place) => ({ index: place.index, word: place.word, text: capitalsOf(place.word, word) })))].map((whole) => whole.split('/'))
+    from.forEach((part, nth) => {
+      if (part !== to[nth]) lines.add(`git mv ${typedPath([...to.slice(0, nth), part].join('/'))} ${typedPath(to.slice(0, nth + 1).join('/'))}`)
+    })
+  }
+  return [...lines]
+}
+
 /** The widest line that a page's hand wraps its sentences to. */
 export const WRAP = 120
 
@@ -554,19 +576,29 @@ const CHANGELOG = 'docs/changelog.md'
 const changelogSaid = (spellings) =>
   spellings === 0 ? [] : [`  - ${CHANGELOG} says ${count(spellings)} earlier ${spellings === 1 ? 'spelling' : 'spellings'} of the technical word, which this command leaves: the page tells which spellings are still read. After a change of the technical word, add there the row of the word that was left.`]
 
+/** What the list says first: the lines to type that rename the files and folders that are named with an earlier technical word. Nothing, where there is none. */
+const renamesSaid = (renames) => (renames.length === 0 ? [] : [`  - Rename what is named with an earlier technical word. Run each line as it stands (${count(renames.length)} ${renames.length === 1 ? 'line' : 'lines'}):`, ...renames.map((line) => `    ${line}`)])
+
+/** What the list says of the lines of code that name such a file by its letters, each as `path:line`. Nothing, where there is none. */
+const byLettersSaid = (lines) => (lines.length === 0 ? [] : [`  - Change the word in the ${lines.length === 1 ? '1 line of code that names' : `${count(lines.length)} lines of code that name`} such a file by its letters: ${lines.join(', ')}.`])
+
 /**
  * What a person still does by hand after the name has changed, in the order of the day, said with the new
- * command. `carried` are the pages whose files are named with the old word, `kept` the families of the
+ * command. `renames` are the lines to type for the files and folders that are named with an earlier technical
+ * word, `lines` the lines of code that name such a file by its letters, each as `path:line`,
+ * `carried` the pages whose files are named with the old word, `kept` the families of the
  * spellings that stay, `logged` how many earlier spellings of the technical word the changelog holds,
  * `regretted` the names that were left for one that the product had before, `was` the
  * command of the name that was left last, which is the name that the package had, `old` the commands of earlier
  * names that `bin` still holds, and `tooLong` the lines of pages that this run pushed past the wrap: a run that
  * turned nothing gives none, and says who named them.
  */
-function byHand({ command }, { carried, kept, logged, regretted, tooLong, was, old }) {
+function byHand({ command }, { renames, lines, carried, kept, logged, regretted, tooLong, was, old }) {
   const keptSum = kept.reduce((all, [, sum]) => all + sum, 0)
   return [
     'By hand, after this, in this order:',
+    ...renamesSaid(renames),
+    ...byLettersSaid(lines),
     '  - Build again (`npm run build`): until then the app and the command say the old name.',
     ...linkSaid(command, was, old),
     ...old.map(endingSaid),
@@ -865,7 +897,10 @@ export function nameChange(texts, { to, though = false, words = [], links = [], 
   // Where the new name is one that the product had before, the names that the declaration lists after it were left for it: their rows may go.
   const returnedTo = renamed ? declared.earlier.findIndex((name) => oneName(name, to)) : -1
   const logged = (placed.get(CHANGELOG) ?? []).filter((place) => place.left && place.kind === 'the allowed list').length
-  const hand = { carried: pagesCarrying(texts, earlier), kept: keptForms(placed, tech), logged, regretted: returnedTo === -1 ? [] : [...declared.earlier.slice(returnedTo + 1), declared.now], was: earlier.at(-1)?.command, old: oldCommands(next.get(MANIFESTS[0]) ?? texts.get(MANIFESTS[0]), now.command) }
+  // What a change of the technical word leaves to a hand: the files that are named with an earlier word, and the lines of code that name one by its letters.
+  const renames = renamesOf(namesLeft([...texts.keys()], names, tech), tech.word)
+  const lines = [...placed.values()].flatMap((places) => places.filter(handTurns).map(({ path, line }) => `${path}:${line}`))
+  const hand = { renames, lines, carried: pagesCarrying(texts, earlier), kept: keptForms(placed, tech), logged, regretted: returnedTo === -1 ? [] : [...declared.earlier.slice(returnedTo + 1), declared.now], was: earlier.at(-1)?.command, old: oldCommands(next.get(MANIFESTS[0]) ?? texts.get(MANIFESTS[0]), now.command) }
   const linksSaid =
     linksLeft.length === 0 ? [] : [`Not written, because this command writes through no link and into no file that has a second name: ${linksLeft.join(', ')}. What a link names, and what such a file holds, still says an earlier name: make the link anew, or turn the file, by hand.`]
   // What the guard would fail once the change is written: a change that writes anything stops there, before it writes.
