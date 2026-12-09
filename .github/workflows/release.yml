@@ -233,6 +233,9 @@ jobs:
           npm pkg delete private
           # And the copy that is packed takes its name on npm. The keys of "bin" stay, so the command is typed as before.
           npm pkg set name="$PACKAGE"
+          # And it says which commit it was built from, as npm does for a folder it publishes: the job that
+          # publishes holds no repository to read it from.
+          npm pkg set gitHead="$GITHUB_SHA"
           # The build of the Node side lays a .gitignore of one star in dist-server/, and npm reads it as "ship
           # nothing of this folder": the command would be packed without its code. And a release carries no
           # source maps (docs/running.md, "A release").
