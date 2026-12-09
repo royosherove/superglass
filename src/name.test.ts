@@ -224,6 +224,19 @@ describe('the forms of the technical word', () => {
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).homeFolder).toEqual({ written: 'kit-diagrams', read })
   })
 
+  it('writes a form that waits with the word that notYetWord names, and with the newest earlier word where it names none: one more earlier word in front leaves a waiting form as it was written, and a form that follows is written with today’s word whatever it names', () => {
+    const notYet = ['healthName', 'fileMark']
+    const written = ({ notYetWord, healthName, fileMark, homeFolder }: ReturnType<typeof techForms>) => [notYetWord, healthName.written, fileMark.written, homeFolder.written]
+    expect(written(techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }))).toEqual(['quib', 'quib', 'quib', 'kit-diagrams'])
+    // The word changes once more, and the declaration names the word that its waiting forms have: they are written as they were.
+    const renamed = techForms({ word: 'nib', earlier: ['kit', 'quib', 'zed'], notYet, notYetWord: 'quib' })
+    expect(written(renamed)).toEqual(['quib', 'quib', 'quib', 'nib-diagrams'])
+    expect(renamed.healthName.read).toEqual(['nib', 'kit', 'quib', 'zed'])
+    // Where it names none, a waiting form takes the newest earlier word; it may name an older one too.
+    expect(written(techForms({ word: 'nib', earlier: ['kit', 'quib', 'zed'], notYet }))).toEqual(['kit', 'kit', 'kit', 'nib-diagrams'])
+    expect(written(techForms({ word: 'nib', earlier: ['kit', 'quib', 'zed'], notYet, notYetWord: 'zed' }))).toEqual(['zed', 'zed', 'zed', 'nib-diagrams'])
+  })
+
   it('keeps the first technical word as an earlier word of today’s declaration', () => {
     expect(TECH.earlier).toContain('arch3d')
   })
@@ -243,7 +256,7 @@ describe('the forms of the technical word', () => {
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['fileMark'] }).fileMark).toEqual({ written: 'quib2', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).fileMark).toEqual({ written: 'kit', read })
     // Today's declaration: the form waits, so a file says the word before today's inside, and both are read.
-    expect(TECH.fileMark).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+    expect(TECH.fileMark).toEqual({ written: TECH.notYetWord, read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the MCP server’s key as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
@@ -332,7 +345,7 @@ describe('the forms of the technical word', () => {
     expect(TECH.packFile).toEqual({ written: name(TECH.word), read: [TECH.word, ...TECH.earlier].map(name) })
   })
 
-  it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, and a form that waits while there is no earlier word', () => {
+  it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, a form that waits while there is no earlier word, and a word of the waiting forms that is none of the earlier ones', () => {
     const made = (words: Partial<TechWords>) => () => techForms({ word: 'kit', earlier: ['quib'], notYet: [], ...words })
     const NO_WORD = 'is no technical word: such a word is small letters and digits, with a letter first, so that a variable, a scheme and a property can hold it.'
     expect(made({ word: 'kit-two' })).toThrow(`"kit-two" ${NO_WORD}`)
@@ -341,6 +354,7 @@ describe('the forms of the technical word', () => {
     expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
     expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote, extension, traceWord, pageHandle and packFile.')
     expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
+    expect(made({ earlier: ['quib', 'zed'], notYet: ['homeFolder'], notYetWord: 'nib' })).toThrow('`notYetWord` is "nib", which is not one of the earlier words: the forms that `notYet` names are written with an earlier technical word.')
   })
 
   it('lets no form of the technical word be changed', () => {

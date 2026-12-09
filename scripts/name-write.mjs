@@ -77,20 +77,21 @@ const inPattern = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 const DECLARED_NAME = /(export const NAME = nameForms\(\{\n\s*display: ')([^'\n]*)(',\n\s*article: ')([^'\n]*)(',\n\s*command: ')([^'\n]*)(',\n\}\))/
 const DECLARED_EARLIER = /(export const EARLIER = Object\.freeze\(\[)([^\]]*)(\]\))/
 const EARLIER_NAME = /\{ display: '([^'\n]*)', article: '([^'\n]*)', command: '([^'\n]*)' \}/g
-const DECLARED_TECH = /export const TECH = techForms\(\{\s*word: '([^'\n]*)',\s*earlier: \[([^\]]*)\],\s*notYet: \[([^\]]*)\],?\s*\}\)/
+const DECLARED_TECH = /export const TECH = techForms\(\{\s*word: '([^'\n]*)',\s*earlier: \[([^\]]*)\],\s*notYet: \[([^\]]*)\](?:,\s*notYetWord: '([^'\n]*)')?,?\s*\}\)/
 const QUOTED_WORD = /'([^'\n]*)'/g
 
 /** The words of a list, as the declaration's text holds them between its brackets. */
 const wordsIn = (list) => [...list.matchAll(QUOTED_WORD)].map(([, word]) => word)
 
-/** Today's three words, the earlier names and the technical words, as the declaration's text holds them. */
+/** Today's three words, the earlier names and the technical words, as the declaration's text holds them: the word that the forms of `notYet` are written with is the one that it names, or else the newest earlier one. */
 export function declaredIn(text) {
   const [now, earlier, tech] = [DECLARED_NAME, DECLARED_EARLIER, DECLARED_TECH].map((declared) => declared.exec(text ?? ''))
   if (!now || !earlier || !tech) throw new Error(`${DECLARATION[0]} does not declare the name as this command reads it: \`NAME = nameForms({ display, article, command })\`, \`EARLIER = Object.freeze([ … ])\` and \`TECH = techForms({ word, earlier, notYet })\`.`)
+  const wordsBefore = wordsIn(tech[2])
   return {
     now: { display: now[2], article: now[4], command: now[6] },
     earlier: [...earlier[2].matchAll(EARLIER_NAME)].map(([, display, article, command]) => ({ display, article, command })),
-    tech: { word: tech[1], earlier: wordsIn(tech[2]), notYet: wordsIn(tech[3]) },
+    tech: { word: tech[1], earlier: wordsBefore, notYet: wordsIn(tech[3]), notYetWord: tech[4] ?? wordsBefore[0] },
   }
 }
 
@@ -100,6 +101,15 @@ export function declarationWith(text, { display, article, command }, earlier) {
   return text
     .replace(DECLARED_NAME, (_all, toDisplay, _display, toArticle, _article, toCommand, _command, end) => `${toDisplay}${display}${toArticle}${article}${toCommand}${command}${end}`)
     .replace(DECLARED_EARLIER, (_all, open, _rows, close) => `${open}${rows}${rows === '' ? '' : '\n'}${close}`)
+}
+
+/** Words as a list of the declaration's text has them between its brackets. */
+const quoted = (words) => words.map((word) => `'${word}'`).join(', ')
+
+/** The declaration's text with these technical words, each on its line; the word that the forms of `notYet` are written with stands on a fourth, only where `notYet` names a form and a word is given. */
+export function declarationWithTech(text, { word, earlier, notYet, notYetWord }) {
+  const fourth = notYet.length > 0 && notYetWord !== undefined ? `\n  notYetWord: '${notYetWord}',` : ''
+  return text.replace(DECLARED_TECH, () => `export const TECH = techForms({\n  word: '${word}',\n  earlier: [${quoted(earlier)}],\n  notYet: [${quoted(notYet)}],${fourth}\n})`)
 }
 
 /** Whether two names are one name but for the article: the same display name and the same command. */

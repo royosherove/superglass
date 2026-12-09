@@ -6,6 +6,9 @@ export function declaredIn(text: string | undefined): { now: NameWords; earlier:
 /** The declaration's text with these three words for today's name, and these earlier names. */
 export function declarationWith(text: string, now: NameWords, earlier: readonly NameWords[]): string
 
+/** The declaration's text with these technical words, each on its line; the word that the forms of `notYet` are written with stands on a fourth, only where `notYet` names a form and a word is given. */
+export function declarationWithTech(text: string, tech: TechWords): string
+
 /** The text files that the command reads in a folder, by their paths: those that git tracks, or every file where the folder is no checkout; not those that are not published, and not a person's own diagrams (the folder `diagrams/`). */
 export function textsIn(folder: string): Map<string, string>
 

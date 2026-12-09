@@ -1,16 +1,12 @@
 import { besideWord } from '../../scripts/name-guard.mjs'
-import { declaredIn, WRAP } from '../../scripts/name-write.mjs'
+import { declarationWithTech, declaredIn, WRAP } from '../../scripts/name-write.mjs'
 import { techForms, type NameForms, type TechWords } from '../name.mjs'
 
 /** The small word that outlives a name. While it is the command too, the command that changes the name cannot tell the two in a test, and says that it left the word. */
 export const KEPT_WORD = 'arch3d'
 
-/** What stands between the brackets of a list of words in a declaration's text. */
-const quoted = (words: readonly string[]) => words.map((word) => `'${word}'`).join(', ')
-
-/** A declaration's text with other technical words: a made tree declares them so, since the command that changes the name reads them there and writes none. */
-export const withTechnicalWords = (declaration: string, { word, earlier, notYet }: TechWords) =>
-  declaration.replace(/\bTECH = techForms\(\{[^}]*\}\)/, `TECH = techForms({\n  word: '${word}',\n  earlier: [${quoted(earlier)}],\n  notYet: [${quoted(notYet)}],\n})`)
+/** A declaration's text with other technical words: a made tree declares them so. The command that changes the name writes them, so that the words have one writer. */
+export const withTechnicalWords = (declaration: string, words: TechWords) => declarationWithTech(declaration, words)
 
 /** What one line of the made page says after the name, before it is filled up to the wrap. */
 const FILLS = ' fills this line up to the place where a page is wrapped'

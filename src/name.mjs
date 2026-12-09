@@ -183,33 +183,35 @@ const TECH_SPELLINGS = {
   packFile: (word) => `${word}-pack.json`,
 }
 
-/** Why three words may not be the technical words, or nothing. */
-function techRefused({ word, earlier, notYet }) {
+/** Why words may not be the technical words, or nothing. */
+function techRefused({ word, earlier, notYet, notYetWord }) {
   const noWord = [word, ...earlier].find((one) => typeof one !== 'string' || !TECH_WORD.test(one))
   if (noWord !== undefined) return `"${noWord}" is no technical word: such a word is small letters and digits, with a letter first, so that a variable, a scheme and a property can hold it.`
   if (earlier.includes(word)) return `"${word}" is today's technical word, so it is no earlier one.`
   const noForm = notYet.find((key) => !Object.hasOwn(TECH_SPELLINGS, key))
   if (noForm !== undefined) return `\`notYet\` names "${noForm}", and the technical word has no such form: its forms are ${inWords(Object.keys(TECH_SPELLINGS))}.`
   if (notYet.length > 0 && earlier.length === 0) return "`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's."
+  if (notYetWord !== undefined && !earlier.includes(notYetWord)) return `\`notYetWord\` is "${notYetWord}", which is not one of the earlier words: the forms that \`notYet\` names are written with an earlier technical word.`
   return undefined
 }
 
 /**
  * The technical words, and every form of them: `word`, the word inside the spellings that files and programs
  * know; `earlier`, the words that it was before, the newest first; `notYet`, the keys of the forms that are
- * still written with the newest earlier word. A form is `written` with today's word, or with the newest earlier
- * one while `notYet` names it, and `read` is its spelling with every word, today's first, whatever `notYet`
- * says: what was made under an earlier word is still found. It throws, saying why, where the words may not be
- * held.
+ * still written with an earlier word; `notYetWord`, that earlier word, which is the newest where none is named.
+ * A form is `written` with today's word, or with that earlier one while `notYet` names it, and `read` is its
+ * spelling with every word, today's first, whatever `notYet` says: what was made under an earlier word is still
+ * found. It throws, saying why, where the words may not be held.
  */
-export function techForms({ word, earlier, notYet }) {
-  const why = techRefused({ word, earlier, notYet })
+export function techForms({ word, earlier, notYet, notYetWord = earlier[0] }) {
+  const why = techRefused({ word, earlier, notYet, notYetWord })
   if (why) throw new Error(why)
-  const form = (key, spelled) => Object.freeze({ written: spelled(notYet.includes(key) ? earlier[0] : word), read: Object.freeze([word, ...earlier].map(spelled)) })
+  const form = (key, spelled) => Object.freeze({ written: spelled(notYet.includes(key) ? notYetWord : word), read: Object.freeze([word, ...earlier].map(spelled)) })
   return Object.freeze({
     word,
     earlier: Object.freeze([...earlier]),
     notYet: Object.freeze([...notYet]),
+    notYetWord,
     ...Object.fromEntries(Object.entries(TECH_SPELLINGS).map(([key, spelled]) => [key, form(key, spelled)])),
   })
 }

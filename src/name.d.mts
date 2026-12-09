@@ -37,14 +37,16 @@ export const EARLIER: readonly NameWords[]
 /** The name: its three words, and every form of them. */
 export const NAME: Readonly<NameForms>
 
-/** The three technical words: see ./name.mjs. */
+/** The technical words: see ./name.mjs. */
 export interface TechWords {
   /** The word inside the spellings that files and programs know: small letters and digits, with a letter first. */
   word: string
   /** The words that it was before, the newest first. */
   earlier: readonly string[]
-  /** The keys of the forms that are still written with the newest earlier word. */
+  /** The keys of the forms that are still written with an earlier word. */
   notYet: readonly string[]
+  /** The earlier word that the forms of `notYet` are written with; left out: the newest. */
+  notYetWord?: string
 }
 
 /** One form of the technical word. */

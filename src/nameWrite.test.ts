@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it, type TestContext } from 'vitest'
-import { changeIn, declarationWith, declaredIn, textsIn, TYPED_ROWS, typedRowsIn, WHOLE_TABLE_ROW, WRAP } from '../scripts/name-write.mjs'
+import { changeIn, declarationWith, declarationWithTech, declaredIn, textsIn, TYPED_ROWS, typedRowsIn, WHOLE_TABLE_ROW, WRAP } from '../scripts/name-write.mjs'
 import { trackedFiles } from '../scripts/public-guard.mjs'
 import { FIRST_ROWS } from './commands/palette/firstRows'
 import { EARLIER, NAME, nameForms, TECH, techForms, type NameWords, type TechForms } from './name.mjs'
@@ -20,7 +20,7 @@ const DECLARED = readFileSync(join(ROOT, 'src', 'name.mjs'), 'utf8')
 const DECLARATION = declarationWith(DECLARED, TODAY, [])
 
 /** The technical words that both declare, and the newest of the earlier ones: the made tree spells its home folder with either. */
-const TECH_WORDS = { word: TECH.word, earlier: [...TECH.earlier], notYet: [...TECH.notYet] }
+const TECH_WORDS = { word: TECH.word, earlier: [...TECH.earlier], notYet: [...TECH.notYet], notYetWord: TECH.notYetWord }
 const [WORD_BEFORE] = TECH_WORDS.earlier
 
 /** Two made-up names: a short one with the article "an", and a long one with spaces and the article "a", which is longer than today's name whatever today's is. */
@@ -190,13 +190,28 @@ describe('the command that changes the name, on a small made tree', () => {
     expect(declaredIn(DECLARED)).toEqual({ now: TODAY, earlier: [...EARLIER], tech: TECH_WORDS })
     expect(declaredIn(DECLARATION)).toEqual({ now: TODAY, earlier: [], tech: TECH_WORDS })
     expect(declaredIn(declarationWith(DECLARATION, LONG, [TODAY, SHORT]))).toEqual({ now: LONG, earlier: [TODAY, SHORT], tech: TECH_WORDS })
-    const other = { word: 'kit', earlier: ['quib', 'zed'], notYet: ['homeFolder'] }
+    const other = { word: 'kit', earlier: ['quib', 'zed'], notYet: ['homeFolder'], notYetWord: 'quib' }
     expect(declaredIn(withTechnicalWords(DECLARATION, other)).tech).toEqual(other)
     expect(() => declaredIn('export const NAME = other')).toThrow('src/name.mjs does not declare the name as this command reads it')
     // A text that declares the name and no technical word is refused in the same sentence, which names all three.
     expect(() => declaredIn(DECLARATION.replace('TECH = techForms(', 'TECH = other('))).toThrow(
       'src/name.mjs does not declare the name as this command reads it: `NAME = nameForms({ display, article, command })`, `EARLIER = Object.freeze([ … ])` and `TECH = techForms({ word, earlier, notYet })`.',
     )
+  })
+
+  it('writes the technical words into a declaration’s text: the three on their lines, and the word of the waiting forms on a fourth where notYet names a form; it reads back what it wrote', () => {
+    const block = (text: string) => /\bTECH = techForms\(\{[^}]*\}\)/.exec(text)?.[0]
+    const waiting = { word: 'kit', earlier: ['quib', 'zed'], notYet: ['healthName', 'fileMark'], notYetWord: 'zed' }
+    const written = declarationWithTech(DECLARATION, waiting)
+    expect(block(written)).toBe("TECH = techForms({\n  word: 'kit',\n  earlier: ['quib', 'zed'],\n  notYet: ['healthName', 'fileMark'],\n  notYetWord: 'zed',\n})")
+    expect(declaredIn(written)).toEqual({ ...declaredIn(DECLARATION), tech: waiting })
+    // No form waits, or no word is named: three lines, and the word of the waiting forms is read as the newest earlier one.
+    const three = "TECH = techForms({\n  word: 'kit',\n  earlier: ['quib', 'zed'],\n  notYet: [],\n})"
+    expect(block(declarationWithTech(DECLARATION, { ...waiting, notYet: [] }))).toBe(three)
+    expect(block(declarationWithTech(written, { word: 'kit', earlier: ['quib', 'zed'], notYet: ['fileMark'] }))).toBe(three.replace('[]', "['fileMark']"))
+    expect(declaredIn(declarationWithTech(written, { word: 'kit', earlier: ['quib', 'zed'], notYet: ['fileMark'] })).tech).toEqual({ word: 'kit', earlier: ['quib', 'zed'], notYet: ['fileMark'], notYetWord: 'quib' })
+    // Nothing but the block is written.
+    expect(written.replace(block(written) ?? '', block(DECLARATION) ?? '')).toBe(DECLARATION)
   })
 
   it.each<[what: string, to: NameWords]>([
