@@ -46,6 +46,7 @@ test.describe('data flow and dialogs', () => {
   test('a script reaches the data flow through the page’s handle under every name that the declaration reads, and the line that the panel gives to copy runs as it stands', async ({ page }) => {
     const errors = await openApp(page, 'app=basic&sample=kitchen&mode=3d')
     const names = [...TECH.pageHandle.read]
+    expect(names.length).toBeGreaterThan(1)
     // One object under every name: what a script does under the last of them shows under the first.
     const reached = await page.evaluate((handles) => {
       const host = window as unknown as Record<string, { flow: { play(): void; status(): { playing: boolean } } } | undefined>

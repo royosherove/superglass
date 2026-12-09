@@ -289,7 +289,8 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
    * What the first wave's app kept of the docks, under a key of its own, without a person choosing anything
    * (read from that app at 1280 x 720 on 23 November): all four views the moment it loaded, and each view's own
    * start of then once every view had been opened. Neither is a choice, and this build keeps its docks under
-   * `superglass.dock.2`.
+   * `superglass.dock.2`. That app spelled its key with the word before today's; here the record lies under
+   * today's word, and the door treats every word alike (src/store/wordInUse.test.ts).
    */
   it.each([
     [

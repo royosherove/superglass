@@ -20,7 +20,7 @@ letters; several are separated by a comma and a space; 200 characters in all.
 |---|---|---|
 | an ARN, `*` allowed at its end | `arn:aws:bedrock-agentcore:eu-west-1:111122223333:runtime/support_agent-AbC123` | what you paste, and what discovery of a live account writes |
 | a stack's logical id | `stack:superglass-demo-agent/AgentRuntime` | the templates and the examples: no account, no region, no id |
-| a tag | `tag:arch3d:shape=agent` | a resource you tagged |
+| a tag | `tag:team=support` | a resource you tagged |
 | a service's name | `service:support-agent` | a program that writes OpenTelemetry and is no AWS resource |
 | a host | `host:orders.internal.example` | a private API behind a name of your own, or called by its endpoint's name |
 | a log group | `logs:/aws/lambda/orders` | a thing that only logs |

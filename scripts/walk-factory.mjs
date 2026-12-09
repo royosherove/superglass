@@ -951,7 +951,8 @@ function seedBrowser({ key, text, theme, firstWave }) {
 }
 
 /**
- * What an earlier build of the app wrote into a browser at every load, as a browser that ran that build holds it: the
+ * What an earlier build of the app wrote into a browser at every load, here under today's word (that build spelled
+ * its keys with the word before today's, and the app's door treats every word alike: src/store/wordInUse.test.ts): the
  * docks of all four views, closed, and a mark of Build's. A person's browser may have run that build, so the browser
  * of (a) holds them too. This build keeps its docks under a key of its own, `superglass.dock.2`, and does not read
  * the earlier record: step (f) holds that Observe's dock has its rows all the same, and that

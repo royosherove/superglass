@@ -2687,8 +2687,9 @@ In the app, "My shapes" in the Insert menu shows the icons of each pack.
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
   pictures are the `.svg` files of its folder `icons/`, and a picture's name is its file's without `.svg`. The
   file holds no path and no id: **the folder's name is the pack's id**. `name` (40 characters), `about` (120) and
-  `release` (20) are one line each and may be left out; `brings` may not. A small file that still carries the
-  app's earlier name works the same. If a pack has both files, `superglass-pack.json` is the one that is read.
+  `release` (20) are one line each and may be left out; `brings` may not. A small file that is still named
+  with the app's earlier name ([changelog.md](changelog.md) gives that file name) is read the same way. If a
+  pack has both files, `superglass-pack.json` is the one that is read.
 - **Shapes** are the `.json` files of the folder `shapes/` of a pack whose small file says `"brings": { "shapes":
   { "contract": 1 } }`: one file a shape, and the file's name without `.json` is the shape's id (lower-case
   letters, digits and hyphens). `builtin/README.md`, "A pack of shapes", says what a file may hold, key by key.

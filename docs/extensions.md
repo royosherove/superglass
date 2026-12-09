@@ -29,10 +29,11 @@ The server adds five stamps of its own and takes none of them from what a caller
 ## Where it is kept
 
 In the workspace, beside the diagrams: `<workspace>/extensions/<id>.superglass-ext.json`, written by the server under
-a name it makes from the checked id. An extension whose file still ends with the app's earlier name keeps that
-file: it is read, changed and taken out under that name. If `extensions/` holds two files for one id, the app reads
-neither: File, Extensions names both under "Files that could not be read". An extension is the workspace's: it
-shows for every diagram of that folder and travels with it when the folder is copied or put under version control.
+a name it makes from the checked id. A file whose ending still has the app's earlier name in it keeps its file
+name: the app reads it, changes it and takes it out under that name. If `extensions/` holds one id under both
+endings, the app reads neither file until one is moved out or renamed: File, Extensions names both under
+"Files that could not be read". An extension is the workspace's: it shows for every diagram of that folder and
+travels with it when the folder is copied or put under version control.
 The earlier states of each extension are kept under `extensions/.history/` (the last 10 of a view), so that a
 change can be put back; that folder need not go under version control.
 

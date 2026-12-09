@@ -8,10 +8,9 @@
   changed, lay the link again: `npm uninstall -g` with the old command's name, then `npm link`. Until then
   the new command is found in the repository's folder alone (`npx superglass start`).
 - A release made before the name changed has the old launcher. Unpack a new one, and in the new folder type
-  `./superglass stop`, then `./superglass start`. A copy of the agent's skill says the old name until it is
-  installed again: `npx superglass skill install --force`.
-- Nothing of yours is renamed: a diagram's file (`.arch3d.json`), the workspace (`arch3d-diagrams`), the
-  variables (`ARCH3D_PORT` and its like) and an agent's tools (`mcp__arch3d__<tool>`) stay as they are.
+  `./superglass stop`, then `./superglass start`.
+- Nothing of yours is renamed: a diagram's file (`.arch3d.json`), the workspace (`arch3d-diagrams`) and the
+  variables (`ARCH3D_PORT` and its like) stay as they are.
 - Files, folders and settings made under the earlier name are still read, and stay where they lie.
 - A new diagram's file ends `.superglass.json`. A file that ends `.arch3d.json` is listed, opened and saved
   under its own name. Where a workspace holds one diagram under both endings, the app names both files and
@@ -42,22 +41,23 @@
 - "Zoom to 100%" (the keys 0 and Cmd+0) ends at 100% also when it is pressed while the view still moves,
   right after "Zoom to fit" for one. So does a zoom to a percent that a script or an agent asks for. Before,
   such a zoom ended beside the percent asked.
+- In 3D the zoom read-out shows the zoom that the view comes to rest at. Before, it could stop a little
+  short of it when the computer was busy: 95% after "Zoom to 100%", for one.
 - `superglass mcp --config`, the skill's `LOCAL.md` and the dialog "Connect your own agent" give the MCP entry
   under `mcpServers.superglass`. An entry under `mcpServers.arch3d` is this same server and works as it is:
   add no second one. The chat in the app names its tools `mcp__superglass__<tool>`: where your agent's own
   settings hold a rule or a hook for the chat's tools, write it for these names. A recipe of yours in
   `agent.json` that names tools `mcp__arch3d__<tool>` goes on working; one that names no tool gets its file
   under `mcpServers.superglass`.
-- In 3D the zoom read-out shows the zoom that the view comes to rest at. Before, it could stop a little
-  short of it when the computer was busy: 95% after "Zoom to 100%", for one.
 - A new starter repository has `.superglass-starter.json` and `docs/drawing.superglass.json`. One made
   earlier keeps `.arch3d-starter.json` and `docs/drawing.arch3d.json` when `superglass scaffold --force`
   writes it again.
 - The agent skill is now in `skills/superglass`, and `npx superglass skill install` puts it in
   `~/.claude/skills/superglass`. If you have a copy in `~/.claude/skills/arch3d`, the command stops and
   names that folder; with `--force` it renames the folder, overwrites the skill's files in it and deletes
-  nothing. A link that you made to `skills/arch3d` in the repository stops working after `git pull`: make it
-  again (`npx superglass skill path` prints the folder).
+  nothing. A copy of the agent's skill says the old name until it is installed again:
+  `npx superglass skill install --force`. A link that you made to `skills/arch3d` in the repository stops
+  working after `git pull`: make it again (`npx superglass skill path` prints the folder).
 - `superglass start` now writes the app's address to `.superglass-started.json` in the workspace, and also to
   `.arch3d-started.json`, where an older copy of the app looks for it. The app reads either file.
 - A saved run file now ends in `.superglass-run.json`. The app treats files that end in `.arch3d-run.json` the
@@ -67,8 +67,8 @@
   stays where it is. A browser whose local storage already holds keys that begin `arch3d.` keeps using them,
   and a browser that kept nothing gets keys that begin `superglass.`. If one browser holds both, the app uses
   the new keys and lists the drawings kept under the earlier keys among the recent diagrams (File, Recent
-  diagrams). Do not run an older development copy of the app in a browser that a newer copy has used: it can
-  say that a drawing's pictures are missing and then keep the drawing without them.
+  diagrams). Do not run an older copy of the app that already has the new name in a browser that a newer
+  copy has used: it can say that a drawing's pictures are missing and then keep the drawing without them.
 - A trace says where a span belongs with `superglass.shape` now (and `superglass.why`, `superglass.cost`,
   `superglass:none`), and a script reaches the page through `window.superglass.flow`. The earlier spellings
   (`arch3d.shape` and its like, `window.arch3d.flow`) still work: a collector or a bookmarklet of yours needs

@@ -24,7 +24,11 @@ import type { FactoryViewParts } from './slots'
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** Where this build keeps the docks, and where the first wave's app kept them: that one is never read. */
+/**
+ * Where this build keeps the docks, and the record that the first wave's app kept of them, which is never read.
+ * That app spelled its key with the word before today's; here the record lies under today's word, and the door
+ * treats every word alike (src/store/wordInUse.test.ts).
+ */
 const DOCK_KEY = 'superglass.dock.2'
 const FIRST_WAVE_DOCK_KEY = 'superglass.dock'
 const closed: DockState = { open: false, height: 240 }

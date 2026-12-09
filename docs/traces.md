@@ -80,8 +80,8 @@ or `execute_tool`); `gen_ai.agent.name`; `gen_ai.tool.name`; `gen_ai.request.mod
 `gen_ai.usage.cost` and the app's own `superglass.cost` (dollars); `superglass.shape` (a shape's id or its text: how a
 system of your own lands exactly) and `superglass.why` (one line, 120 characters: why the trace puts it there); `superglass.made_up` on the resource (the file says of itself that no system wrote
 it); the status and its message; of the events only `exception`, and of it `exception.message`. The app's own names
-also work with its earlier name before the dot, so a system that already sets them needs no change. If a span has
-both, the new name counts.
+are also read with the app's earlier name before the dot, so a system that already sets them needs no change. If a
+span has both, the new one counts.
 
 One name that is **not sure** is read, leniently: `gen_ai.usage.total_tokens`, only where a span has neither count
 of its own. It is kept as a third sum (a total alone), never added to tokens in or out.

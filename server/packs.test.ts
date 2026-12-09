@@ -247,6 +247,7 @@ describe('GET /api/packs', () => {
 
   describe('a pack\'s small file under each name that it is read under', () => {
     it('reads a pack whose small file has an earlier name and one whose small file has today\'s as the same pack', async () => {
+      expect(PACK_FILES_READ.length).toBeGreaterThan(1)
       for (const [at, name] of PACK_FILES_READ.entries()) {
         await lay(`named-${at}/${name}`, SMALL_FILE)
         await lay(`named-${at}/icons/router.svg`)

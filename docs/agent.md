@@ -326,8 +326,10 @@ Superglass never writes to an agent's own settings. It is kept in this browser, 
 (`superglass.agent.harness`), and for each agent by itself (`superglass.agent.model`, `superglass.agent.effort`): going
 from Claude Code to another agent and back brings Claude Code's model back. The folder the agent works in goes
 with each message too, and is kept in this browser for each diagram by itself (`superglass.agent.folder`):
-[The folder the agent works in](#the-folder-the-agent-works-in). An option that is gone from an
-agent's list (it was taken out of `agent.json`) falls back to "As it is set up", and the chat says so once.
+[The folder the agent works in](#the-folder-the-agent-works-in). In a browser that already holds the app's keys
+under its earlier name, every key begins with that name instead ([changelog.md](changelog.md) gives it). An
+option that is gone from an agent's list (it was taken out of `agent.json`) falls back to "As it is set up",
+and the chat says so once.
 
 **What answered** is said on every answer of the conversation, above it ("Claude Code · Opus · high effort",
 "Claude Code, as it is set up"), and by **Copy the conversation** ("Agent (Claude Code · Opus · high effort):

@@ -224,6 +224,10 @@ describe('the forms of the technical word', () => {
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).homeFolder).toEqual({ written: 'kit-diagrams', read })
   })
 
+  it('keeps the first technical word as an earlier word of today’s declaration', () => {
+    expect(TECH.earlier).toContain('arch3d')
+  })
+
   it('writes the ending of a drawing’s file with today’s word, and reads it under every word, today’s first', () => {
     const ending = (word: string): string => `.${word}.json`
     expect(TECH.drawing).toEqual({ written: ending(TECH.word), read: [TECH.word, ...TECH.earlier].map(ending) })

@@ -111,7 +111,7 @@ picture is drawn with that picture in every theme here, whatever the set holds. 
 maker publishes for its own services (today AWS's: `src/art/official/`, with a notice of whose they are): a
 product's mark is not restyled, so they are no theme and do not live in this folder. The shape still names its
 picture in its own theme, and in `classic` it is its basic shape. So no theme draws a picture for such a concept,
-and `node scripts/art-check.mjs <set>/iconSet` refuses one. Four such concepts do have files here
+and `node scripts/art-check.mjs builtin/<set>/iconSet` refuses one. Four such concepts do have files here
 (`aws-context`, `bedrock`, `codepipeline`, `sagemaker-endpoint`): their 28 files are kept in the seven sets and
 are never shown.
 
@@ -140,8 +140,8 @@ by hand.
 
 ## Adding a set
 
-1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with an `superglass-pack.json` like the one above,
-   and give `order` the place the set takes in the list.
+1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
+   one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 193 files: `slate/iconSet/`
    shows which (`tiles/iconSet/` holds thirteen more, of shapes that wear another's picture in the other sets).
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
