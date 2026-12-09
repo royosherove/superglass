@@ -208,3 +208,30 @@ describe('the word that a browser is on', () => {
     for (const call of calls) expect(call).not.toHaveBeenCalled()
   })
 })
+
+/*
+ * The same door over the declaration itself, with no made-up one in its place: what today's declaration means
+ * for a browser that holds keys of the word before today's. The row takes both prefixes from the declaration,
+ * so it holds while the form of a key's prefix waits and once it has turned.
+ */
+describe('the word that a browser is on, by the declaration itself', () => {
+  /** What a key begins with under today's word and under the word before it, as the declaration reads them. */
+  const [NEWEST, ONE_BEFORE] = declared.TECH.browserPrefix.read
+
+  it('by today’s declaration a browser that holds keys of the word before today’s and none of today’s goes on with that word: between visits and for a tab it reads what it has and lays what it has not beside it, a stored key of that word is the app’s, and no key of today’s word comes to lie', async () => {
+    vi.resetModules()
+    const door: Door = await import('./browserMemory')
+    const { local, tab } = browser({ [THEIRS]: 'theirs', [`${ONE_BEFORE}theme`]: 'light' }, { [`${ONE_BEFORE}tab`]: 'd_1' })
+    const theme = door.browserKey('theme')
+
+    expect(door.readItem(theme)).toBe('light')
+    expect(door.writeItem(door.browserKey('names'), 'on')).toBe('ok')
+    expect(door.readTabItem(door.browserKey('tab'))).toBe('d_1')
+    door.writeTabItem(door.browserKey('file'), 'kept')
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${ONE_BEFORE}theme`]: 'light', [`${ONE_BEFORE}names`]: 'on' })
+    expect(Object.fromEntries(tab.items)).toEqual({ [`${ONE_BEFORE}tab`]: 'd_1', [`${ONE_BEFORE}file`]: 'kept' })
+
+    expect(door.declaredKey(`${ONE_BEFORE}theme`)).toBe(theme)
+    expect([...local.items.keys(), ...tab.items.keys()].filter((name) => name.startsWith(NEWEST))).toEqual([])
+  })
+})

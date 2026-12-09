@@ -347,8 +347,8 @@ describe('how a view\'s dock starts', () => {
   })
 
   /*
-   * A browser that ran the first wave's app. That app wrote `arch3d.dock` for all four views by itself: all
-   * closed the moment it loaded, and each view's own start of then once the view had been opened. This build
+   * A browser that ran the first wave's app. That app kept a record of the docks for all four views by itself:
+   * all closed the moment it loaded, and each view's own start of then once the view had been opened. This build
    * took any entry there for the person's choice, so Observe opened with no rows.
    */
   it.each([
@@ -360,7 +360,7 @@ describe('how a view\'s dock starts', () => {
       'once every view had been opened',
       { build: { open: false, height: 200 }, story: { open: true, height: 132 }, simulate: { open: false, height: 160 }, observe: { open: true, height: 200 } },
     ],
-  ])('takes nothing of what the first wave’s app wrote under `arch3d.dock` %s for a choice: every dock starts as its view says', async (_when, record) => {
+  ])('takes nothing of what the first wave’s app kept of the docks %s for a choice: every dock starts as its view says', async (_when, record) => {
     const firstWave = JSON.stringify(record)
     window.localStorage.setItem(FIRST_WAVE_DOCK_KEY, firstWave)
     await pageLoads()

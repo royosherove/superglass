@@ -7,7 +7,7 @@ import { isAddedView } from '../../../store/uiStore'
 /**
  * What a person chose in the views that were added: ONE store for every described view (the plan of "extend",
  * section 3; the brief's "one store for every described view"). For each view, by its id: how each of its
- * tables is sorted, and which of its rows are unfolded. Kept in this browser under `arch3d.added`.
+ * tables is sorted, and which of its rows are unfolded. Kept in this browser under its own key (`KEY`).
  *
  * Nothing here is in the document, and nothing here is undone. What is read back from the browser is not ours
  * to trust: every value is checked and capped, and what this build does not know starts as new.

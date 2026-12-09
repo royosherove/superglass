@@ -137,6 +137,24 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     }
   })
 
+  it('hands the foot line the word of pressed connectors that opens what a connector is in a run, as it hands a shape’s: the foot’s sentence of one connector is then the label’s alone; a message keeps the key; and with no such word on the line the foot’s sentence is whole', () => {
+    const CONNECTOR_SAYS = 'Enter opens its options. Shift+Q edits what it does in a run. ⇧⏎ labels it.'
+    const WHOLE = 'Return opens its label. Shift+Q edits what it does in a run.'
+    const place = useUI.getState()
+    try {
+      startShell('lean')
+      const selection = { nodeIds: [], edgeIds: ['ab'] }
+      useUI.setState({ appMode: 'factory', factoryView: 'build', selection })
+      onLine.words = ['delete', 'more']
+      expect(footInSimpleWords(CONNECTOR_SAYS), 'no such word on the line').toBe(WHOLE)
+      expect(onLine.asked.at(-1)).toEqual(['build', selection])
+      onLine.words = ['is', 'look', 'delete', 'more']
+      expect([footInSimpleWords(CONNECTOR_SAYS), inSimpleWords(CONNECTOR_SAYS)], 'the word on the line').toEqual(['Return opens its label.', WHOLE])
+    } finally {
+      useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
+    }
+  })
+
   it('names the Hand by whatever title its command has, and leaves the Hand’s sentence as it is where that command is not registered', () => {
     startShell('lean')
     expect(inSimpleWords(HAND_SAYS)).toBe(HAND_SAYS)

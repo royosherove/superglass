@@ -95,9 +95,12 @@ function inBrowser(key: string): string | null {
   return browsers.getItem.call(localStorage, key)
 }
 
+/** The own parts of the keys under which persistence keeps the diagrams for the browser. */
+const DIAGRAM_PARTS = ['autosave', 'recent', 'previous', 'tab', 'view', 'file']
+
 /** What the browser remembers beside the diagrams persistence keeps for it: every switch, to the byte. */
 function switchesHeld(): Record<string, string | null> {
-  return Object.fromEntries(Object.entries(browserHolds()).filter(([name]) => !/: arch3d\.(autosave|recent|previous|tab|view|file)\./.test(name)))
+  return Object.fromEntries(Object.entries(browserHolds()).filter(([name]) => !DIAGRAM_PARTS.some((part) => name.includes(`: ${WRITTEN}${part}.`))))
 }
 
 /** Another tab writes a key: straight into the browser, as that tab's own page would. */

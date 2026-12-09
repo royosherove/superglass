@@ -296,8 +296,6 @@ describe('the table of rewordings of the simple UI', () => {
     const table: [string, string][] = [
       // One shape that takes part in a run and that the next joins: Build's sentence ends before the key.
       ['/ adds the next shape, joined to this one. Enter opens its options. Shift+Q edits what it does in a run.', 'Return opens its name. “Shape…” or / adds the next shape, joined to this one.'],
-      // A connector's sentence does not end with the key: it is as it was (the word does not stand for a connector; a guard).
-      ['Enter opens its options. Shift+Q edits what it does in a run. ⇧⏎ labels it.', 'Return opens its label. Shift+Q edits what it does in a run.'],
       // The key alone is the foot's whole sentence, of a shape that the next does not join: it stays, or the foot would say nothing.
       ['Shift+Q edits what it does in a run.', 'Shift+Q edits what it does in a run.'],
     ]
@@ -305,5 +303,14 @@ describe('the table of rewordings of the simple UI', () => {
     const WHOLE = 'Return opens its name. “Shape…” or / adds the next shape, joined to this one. Shift+Q edits what it does in a run.'
     // The line holds no such word: the sentence is whole. And a message is not the foot's sentence: it keeps the key.
     expect([rewordedFoot(table[0][0], { ...BY_THE_WORD, does: '' }), reworded(table[0][0], BY_THE_WORD)]).toEqual([WHOLE, WHOLE])
+  })
+
+  it('does not say that key in the foot line’s sentence of one connector either, where the tool line holds the word that opens what the connector is in a run: the sentence is the label’s alone, with the key that labels it and without; where the line holds no such word, and in a message, it is whole', () => {
+    const BY_THE_WORD = { ...BY_TOOL_LINE, enter: 'Return', does: 'What it is' }
+    // The key stands before the key that labels the connector, which Return stands for; a command with no key leaves its sentence out, and the key ends the foot's.
+    const [LABELLED, PLAIN] = ['Enter opens its options. Shift+Q edits what it does in a run. ⇧⏎ labels it.', 'Enter opens its options. Shift+Q edits what it does in a run.']
+    expect([rewordedFoot(LABELLED, BY_THE_WORD), rewordedFoot(PLAIN, BY_THE_WORD)]).toEqual(['Return opens its label.', 'Return opens its name.'])
+    const WHOLE = 'Return opens its label. Shift+Q edits what it does in a run.'
+    expect([rewordedFoot(LABELLED, { ...BY_THE_WORD, does: '' }), reworded(LABELLED, BY_THE_WORD)]).toEqual([WHOLE, WHOLE])
   })
 })

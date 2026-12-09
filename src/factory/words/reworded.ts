@@ -37,7 +37,7 @@ export interface HandedWords {
   hand: string
   /** `$enter`: the key Enter as the simple UI's own sentences write it, where it opens the name of the one pressed thing in place; empty where it opens the options, as in the classic UI. */
   enter: string
-  /** The word of the tool line that opens what the one pressed shape does in a run; empty where the line holds no such word. No row says it: the foot line's row of that deed's key waits for it. */
+  /** The word of the tool line that opens what is pressed does in a run: what the one pressed shape does, or what pressed connectors are; empty where the line holds no such word. No row says it: the foot line's row of that deed's key waits for it. */
   does: string
 }
 
@@ -150,8 +150,8 @@ export const FOOT_REWORDINGS: readonly Rewording[] = [
   { id: 'F1', holds: /^Showing only \d+ of \d+ shapes?\. /, says: '' },
   // F2: "Inside Review agent. " before how to go back: the chip of the diagram inside says it.
   { id: 'F2', holds: /^Inside\b.*?[.!?…] (?=(?:Press Esc|Double-click anywhere to add a box, or press Esc) to go back\.$)/i, says: '' },
-  // F3: " Shift+Q edits what it does in a run." after another sentence: where the tool line holds the word that opens what the pressed shape does in a run, the word says it. Alone it is the foot's whole sentence, and stays.
-  { id: 'F3', holds: /(?<=[.!?…]) \S+ edits what it does in a run\.$/, says: '', needs: 'does' },
+  // F3: " Shift+Q edits what it does in a run." after another sentence, at the foot's end or before the key that labels a connector: where the tool line holds the word that opens what the pressed thing does in a run, the word says it. Alone it is the foot's whole sentence, and stays.
+  { id: 'F3', holds: /(?<=[.!?…]) \S+ edits what it does in a run\.(?=$| \S+ labels it\.$)/, says: '', needs: 'does' },
 ]
 
 /** The foot line's sentence, and what its facts say at a rest of the pointer, as the simple UI says them. */

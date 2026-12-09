@@ -19,7 +19,7 @@ import type { SmallName } from './index'
 
 /*
  * The switch of the readable names and its command.
- * `useUI.names` is the one reader of the browser's key `arch3d.names`, the key a person may have
+ * `useUI.names` is the one reader of the browser's key of this switch, the key a person may have
  * set by hand before there was a command; `view.names`, "Readable names", flips it in both interfaces. It is
  * this browser's switch: not in a document, so not undone, and kept over a reload.
  */
@@ -41,7 +41,7 @@ async function load(storage: unknown) {
   return () => fresh.getState()
 }
 
-/** The key a person could set by hand before there was a command (`localStorage.setItem('arch3d.names', 'off')`): the store's own, held here by its words. */
+/** The key of the switch, which a person could set by hand before there was a command: the store's own, held here by its words. */
 const NAMES_KEY = 'arch3d.names'
 
 function memoryStorage(initial: Record<string, string> = {}) {

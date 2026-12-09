@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { MORE, SHAPE, WHAT_IT_DOES } from '../src/factory/words/leanLines.ts'
+import { MORE, SHAPE, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
@@ -268,9 +268,9 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
   expect(inBuild.foot).toMatch(/ adds the next shape, joined to this one\./)
   expect(inBuild.stage).toMatch(STAGE_SAYS_RETURN)
 
-  // The key of what a shape does in a run: with one shape pressed the tool line holds the word “What it does”, and the foot's sentence ends before the key;
-  // with a connector pressed, and with two shapes, the line holds no such word, and the foot says the key.
-  const ofTheRun = async () => ({ word: (await page.locator(PRESSED_WORDS).getByRole('button', { name: WHAT_IT_DOES, exact: true }).count()) > 0, key: / edits what it does in a run\./.test(oneLine(await page.locator(FOOT_SAYS).first().innerText())) })
+  // The key of what a thing does in a run: with one shape pressed the tool line holds the word “What it does”, with one connector “What it is”, and the foot's sentence
+  // does not say the key; with two shapes the line holds no such word, and the foot says the key.
+  const ofTheRun = async (word = WHAT_IT_DOES) => ({ word: (await page.locator(PRESSED_WORDS).getByRole('button', { name: word, exact: true }).count()) > 0, key: / edits what it does in a run\./.test(oneLine(await page.locator(FOOT_SAYS).first().innerText())) })
   await pressShape(page, await shapeCalled(page, SECOND))
   expect([await ofTheRun(), oneLine(await page.locator(FOOT_SAYS).first().innerText()).endsWith(' adds the next shape, joined to this one.')], 'one shape').toEqual([{ word: true, key: false }, true])
   let line: Connector | undefined
@@ -280,7 +280,7 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
     break
   }
   await expect.poll(() => pressed(page)).toEqual({ nodeIds: [], edgeIds: [line?.id] })
-  expect(await ofTheRun(), 'one connector').toEqual({ word: false, key: true })
+  expect(await ofTheRun(WHAT_IT_IS), 'one connector').toEqual({ word: true, key: false })
   await pressShape(page, await shapeCalled(page, FIRST))
   await pressAt(page, await shapeOnPage(page, await shapeCalled(page, SECOND)), ['Shift'])
   await expect.poll(async () => (await pressed(page)).nodeIds.length).toBe(2)

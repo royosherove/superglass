@@ -286,9 +286,10 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
   })
 
   /*
-   * What the first wave's app left under `arch3d.dock` without a person choosing anything (read from that app
-   * at 1280 x 720 on 23 November): all four views the moment it loaded, and each view's own start of then once
-   * every view had been opened. Neither is a choice, and this build keeps its docks under `arch3d.dock.2`.
+   * What the first wave's app kept of the docks, under a key of its own, without a person choosing anything
+   * (read from that app at 1280 x 720 on 23 November): all four views the moment it loaded, and each view's own
+   * start of then once every view had been opened. Neither is a choice, and this build keeps its docks under
+   * `arch3d.dock.2`.
    */
   it.each([
     [
@@ -299,7 +300,7 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
       'once every view had been opened',
       { build: { open: false, height: 200 }, story: { open: true, height: 132 }, simulate: { open: false, height: 160 }, observe: { open: true, height: 200 } },
     ],
-  ])('takes nothing of what the first wave’s app wrote under `arch3d.dock` %s, and leaves it as it was found', async (_when, record) => {
+  ])('takes nothing of what the first wave’s app kept of the docks %s, and leaves it as it was found', async (_when, record) => {
     const firstWave = JSON.stringify(record)
     const storage = memoryStorage({ 'arch3d.dock': firstWave })
     const ui = await load(storage)

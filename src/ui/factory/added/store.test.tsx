@@ -5,6 +5,7 @@ import { registerBuiltInKinds } from '../../../extend/builtInKinds'
 import { add, forgetExtensions, offer, setOn, takeOut } from '../../../extend/client'
 import { forgetTaking, registerTaker } from '../../../extend/taking'
 import { costsExtension } from '../../../extend/view/testing'
+import { browserKey } from '../../../store/browserMemory'
 import { viewRow } from '../viewList'
 import { take } from './index'
 import { rememberedChoices, useAdded } from './store'
@@ -52,7 +53,7 @@ describe('what a person chose in an added view', () => {
 
   it('is read back from the browser with every value checked: what is not a choice of this build is left out', () => {
     localStorage.setItem(
-      'arch3d.added',
+      browserKey('added'),
       JSON.stringify({
         views: {
           'x-costs': { sorts: { 'dock.0': { by: 'cost', descending: true }, 'dock.9x': { by: 'cost', descending: true }, 'panel.1': { by: 7, descending: 'yes' } }, open: { 'dock.0': ['agent', 5, '', 'agent'], evil: ['x'] } },
@@ -63,7 +64,7 @@ describe('what a person chose in an added view', () => {
       }),
     )
     expect(rememberedChoices()).toEqual({ 'x-costs': { sorts: { 'dock.0': { by: 'cost', descending: true } }, open: { 'dock.0': ['agent'] } } })
-    localStorage.setItem('arch3d.added', 'not json')
+    localStorage.setItem(browserKey('added'), 'not json')
     expect(rememberedChoices()).toEqual({})
   })
 })

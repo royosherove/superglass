@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { TECH } from '../src/name.mjs'
 import { nodeCount, openApp, shapeOnPage } from './helpers.ts'
 
 /**
@@ -618,7 +619,8 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     expect(await drawing(page)).toBe(before)
     const saved = await page.evaluate(async () => (await window.__arch3d.exportApi.exportDiagram('json', {})).blob.text())
     expect(Object.keys(JSON.parse(saved).nodes), 'what is read is the saved file: every shape of the drawing is in it').toHaveLength(await nodeCount(page))
-    expect(saved).not.toMatch(/rightDrag|modDrag|arch3d\.pointer/)
+    expect(saved).not.toMatch(/rightDrag|modDrag/)
+    expect(saved).not.toContain(`${TECH.browserPrefix.written}pointer`)
   })
 
   test('the chord is the app’s wherever it is pressed: on the stage, in a name being typed, over the shortcuts sheet; pressed again it closes; under another dialog and while presenting nothing opens', async ({ page }) => {

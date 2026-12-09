@@ -1,5 +1,5 @@
 import { getCommand, shortcutLabel } from '../../commands/registry'
-import { bringsItBack, dragsAtRest, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, WHAT_IT_DOES } from '../../factory/words/leanLines'
+import { bringsItBack, dragsAtRest, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { reworded, rewordedFoot } from '../../factory/words/reworded'
 import type { HandedWords } from '../../factory/words/reworded'
 import type { Gestures } from '../../pointer/gestures'
@@ -23,6 +23,12 @@ const HAND_TOOL = 'tool.hand'
 /** The key Enter, as the simple UI's own sentences write it. */
 const RETURN = 'Return'
 
+/** The word of the tool line that opens what is pressed does in a run, where the line holds one: over a shape what it does, over connectors what they are. */
+function runWordOnLine(): string {
+  const words = pressedWords(placeNow(), useUI.getState().selection)
+  return words.includes('does') ? WHAT_IT_DOES : words.includes('is') ? WHAT_IT_IS : ''
+}
+
 function handed(): HandedWords {
   const key = shortcutLabel(REOPEN_PREVIOUS)
   // Where no tool line stands neither word is handed in: after a line's fault the rail is back at the left, the way to the shapes, and lights the Hand; with the interface hidden neither that line nor the rail is drawn.
@@ -39,8 +45,8 @@ function handed(): HandedWords {
     hand: byToolLine ? (getCommand(HAND_TOOL)?.title ?? '') : '',
     // Where names lead the key opens the name of the one pressed thing; everywhere else its options, and the classic sentence is the true one.
     enter: nameLeadsHere() ? RETURN : '',
-    // Where the tool line holds the word that opens what the pressed shape does in a run, the foot line does not say that deed's key under it.
-    does: pressedWords(placeNow(), useUI.getState().selection).includes('does') ? WHAT_IT_DOES : '',
+    // Where the tool line holds the word that opens what the pressed thing does in a run, the foot line does not say that deed's key under it.
+    does: runWordOnLine(),
   }
 }
 

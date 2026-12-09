@@ -37,8 +37,8 @@
 // "The camera follows it across the layers" (d) is read as 6.7 has it: at
 // every stop the camera's hold is on and no shape of the step in hand stands outside the part of the stage that
 // Story's card and the bars leave free; how many poses the camera stood at is a line of the log. The browser of
-// (a) also holds what an earlier build of the app left in it, `arch3d.dock` with every dock closed: in (f)
-// a dock the store keeps closed is a failure of every row that needs it, not a part that is "not yet" there.
+// (a) also holds what an earlier build of the app left in it, its record of the docks with every dock closed:
+// in (f) a dock the store keeps closed is a failure of every row that needs it, not a part that is "not yet" there.
 //
 // THE SHAPE OF A STEP (both walk scripts write to it)
 //
@@ -523,7 +523,7 @@ function readPage(what, arg) {
     }
 
     case 'docks': {
-      // What this browser keeps of the docks: an earlier build's record (`arch3d.dock`) and this build's own. And
+      // What this browser keeps of the docks: an earlier build's record and this build's own. And
       // what the store holds for the dock of a view (`arg`: its id; else the open view), open or closed, which
       // the page writes nowhere (a closed dock is nothing at all): null when the store keeps no dock for it.
       const kept = {}
@@ -954,7 +954,7 @@ function seedBrowser({ key, text, theme, firstWave }) {
  * What an earlier build of the app wrote into a browser at every load, as a browser that ran that build holds it: the
  * docks of all four views, closed, and a mark of Build's. A person's browser may have run that build, so the browser
  * of (a) holds them too. This build keeps its docks under a key of its own, `arch3d.dock.2`, and does not read
- * `arch3d.dock`: step (f) holds that Observe's dock has its rows all the same, and that
+ * the earlier record: step (f) holds that Observe's dock has its rows all the same, and that
  * the older record is left where it is.
  */
 const FIRST_WAVE_KEYS = {
@@ -1773,7 +1773,7 @@ function checkOneSteps(kept = newMemory()) {
           `${cases ? cases.count : 'no'} pieces of work in the run; ${!dock ? absent : dock.count === null ? 'the dock counts no rows' : `the dock counts ${dock.count} rows (${dock.where ?? ''}${dock.says ? `, "${dock.says}"` : ''})`}`,
           !dock ? noDock : dock.count === null ? 'not yet' : cases?.count === 40 && dock.count === 40,
         )
-        // The browser of (a) ran an earlier build of the app, which left every dock closed under `arch3d.dock`:
+        // The browser of (a) ran an earlier build of the app, which left a record of every dock closed:
         // this build does not read that record, and leaves it where it is. A build that reads
         // it takes "closed" for a person's choice, and Observe has no rows: that is a failure, said as one.
         const stored = docks?.kept ?? {}
@@ -1792,10 +1792,10 @@ function checkOneSteps(kept = newMemory()) {
               ? "is not on the page, though the store says Observe's dock is open (useUI.dock.observe.open): Observe has put no dock there (FactoryViewParts.Dock)"
               : 'is not on the page, and the store keeps no dock for Observe (useUI.dock)'
         expect(
-          { expectation: "(f) the dock has its rows in a browser that ran the first wave's app", expected: "the first wave's record of the docks (arch3d.dock: all four closed) still in the browser as it was left, not read: Observe's dock open, with its rows" },
+          { expectation: "(f) the dock has its rows in a browser that ran the first wave's app", expected: "the first wave's record of the docks (all four closed) still in the browser as it was left, not read: Observe's dock open, with its rows" },
           !docks
             ? "the browser's storage could not be read"
-            : `arch3d.dock ${stored['arch3d.dock'] === undefined ? 'is not in the browser' : stored['arch3d.dock'] === FIRST_WAVE_KEYS['arch3d.dock'] ? 'is as the first wave left it' : `was written over: ${stored['arch3d.dock']}`}; this build keeps ${own.length > 0 ? own.join(', ') : 'no record of its own yet'}; the dock ${dockSays}`,
+            : `the earlier record ${stored['arch3d.dock'] === undefined ? 'is not in the browser' : stored['arch3d.dock'] === FIRST_WAVE_KEYS['arch3d.dock'] ? 'is as the first wave left it' : `was written over: ${stored['arch3d.dock']}`}; this build keeps ${own.length > 0 ? own.join(', ') : 'no record of its own yet'}; the dock ${dockSays}`,
           !docks ? 'not yet' : !dock ? noDock : stored['arch3d.dock'] === FIRST_WAVE_KEYS['arch3d.dock'] && dock.inPage > 0 && dock.count === 40,
         )
 
