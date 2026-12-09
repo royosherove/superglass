@@ -12,6 +12,7 @@ import { interaction } from '../../interaction'
 import { displayText, needsSystemFont } from '../../nodes/labelText'
 import { isTurned, labelHeading, textFacing } from '../../nodes/labelView'
 import { SystemText } from '../../nodes/systemText'
+import { WordsWhenRead } from '../../nodes/WordsWhenRead'
 import { stageView } from '../viewState'
 import { followLayerPress } from './layerCut'
 import { noRaycast } from './noRaycast'
@@ -168,9 +169,7 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  * fainter plate and with its eye struck through (LayerSheet.tsx); a click on that name shows the layer again
  * (`showAndActivate`).
  */
-export function NameTab({ layerId, name, rect, offset, run, fill, hoverFill, textColor, showing, renderOrder, onWidth }: NameTabProps) {
-  const label = tabLabel(displayText(name))
-  const painted = needsSystemFont(label)
+function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textColor, showing, renderOrder, onWidth }: NameTabProps & { label: string; font: string | null }) {
   const [textWidth, setTextWidth] = useState(() => roughTabWidth(label) - PAD * 2)
   const width = Math.ceil(textWidth) + PAD * 2
   const tab = useRef<THREE.Group>(null)
@@ -343,7 +342,7 @@ export function NameTab({ layerId, name, rect, offset, run, fill, hoverFill, tex
       <mesh geometry={geometry} raycast={noRaycast} renderOrder={renderOrder}>
         <meshBasicMaterial ref={plate} color={hovered ? hoverFill : fill} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
-      {painted ? (
+      {font === null ? (
         // A name the label font cannot draw (an arrow, Hebrew, Chinese) is painted with the system's fonts, as the
         // shapes' names are: the text renderer would fetch a font for it from a public server, and where it cannot,
         // the tab would show no name again.
@@ -353,7 +352,7 @@ export function NameTab({ layerId, name, rect, offset, run, fill, hoverFill, tex
       ) : (
         <Text
           ref={text}
-          font={labelFont(true, false)}
+          font={font}
           fontSize={FONT_SIZE}
           color={textColor}
           anchorX="left"
@@ -382,5 +381,16 @@ export function NameTab({ layerId, name, rect, offset, run, fill, hoverFill, tex
         onPointerOut={() => setHovered(false)}
       />
     </group>
+  )
+}
+
+/** The tab on the stage: all of it comes with its name, so no plate stands without one (WordsWhenRead.tsx). A painted name waits for no font. */
+export function NameTab(props: NameTabProps) {
+  const label = tabLabel(displayText(props.name))
+  const font = needsSystemFont(label) ? null : labelFont(true, false)
+  return (
+    <WordsWhenRead font={font} asksAtOnce>
+      <Tab {...props} label={label} font={font} />
+    </WordsWhenRead>
   )
 }

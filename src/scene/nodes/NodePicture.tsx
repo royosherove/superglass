@@ -1,5 +1,5 @@
 import { Text } from '@react-three/drei'
-import { memo, Suspense, useRef } from 'react'
+import { memo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { MeshBasicMaterial, MeshStandardMaterial } from 'three'
 import { NOT_DRAWN_BECAUSE } from '../../art/drawn'
@@ -14,6 +14,7 @@ import { usePicture } from './imageTextures'
 import { displayText, needsSystemFont } from './labelText'
 import { paintOpacity, usePresencePaint } from './presence'
 import { SystemText } from './systemText'
+import { WordsWhenRead } from './WordsWhenRead'
 
 const UNIT_PLANE = new PlaneGeometry(1, 1)
 /** Lying on the slab with the top of the picture toward north (−Z), so it is upright seen from above. */
@@ -66,6 +67,11 @@ interface MissingWordsProps {
   strength?: number
 }
 
+/** The font's file that draws these words; null where the label font cannot, and they are painted with the system's fonts. */
+function wordsFont(text: string): string | null {
+  return needsSystemFont(displayText(text)) ? null : labelFont(false, false)
+}
+
 /**
  * The words of the mark. The text renderer suspends while the label font loads, so the words are there later
  * than the frame above them, and they set their own strength when they are: painted by the mark around them,
@@ -81,7 +87,8 @@ function MissingWords({ text, fontSize, color, opacity, maxWidth, position, stre
     if (words.current) words.current.fillOpacity = opacity * presence * strength
   })
   const shown = displayText(text)
-  if (needsSystemFont(shown)) {
+  const font = wordsFont(text)
+  if (font === null) {
     return (
       <group position={position} rotation={FACE_UP}>
         <SystemText text={shown} fontSize={fontSize} bold={false} italic={false} color={color} opacity={opacity * strength} maxWidth={maxWidth} anchorX="center" anchorY="top" pickable={false} />
@@ -91,7 +98,7 @@ function MissingWords({ text, fontSize, color, opacity, maxWidth, position, stre
   return (
     <Text
       ref={words}
-      font={labelFont(false, false)}
+      font={font}
       fontSize={fontSize}
       color={color}
       maxWidth={maxWidth}
@@ -136,9 +143,9 @@ export function PictureNote({ text, fontSize, opacity, width, depth, y }: Pictur
         <meshBasicMaterial ref={band} color={NOTE.band} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} />
       </mesh>
       {/* The words wait for the label font; the picture must not wait with them. */}
-      <Suspense fallback={null}>
+      <WordsWhenRead font={wordsFont(text)} asksAtOnce>
         <MissingWords text={text} fontSize={fontSize} color={NOTE.ink} opacity={opacity} maxWidth={width - 8} position={[0, y + LIFT, z - fontSize * 0.62]} strength={1} />
-      </Suspense>
+      </WordsWhenRead>
     </>
   )
 }
@@ -161,6 +168,7 @@ function MissingPicture({ size, fill, opacity, status, says }: { size: Size3; fi
   // The words go under the frame when the slab has room for both; a small slab gets the frame alone.
   const worded = fontSize >= 5 && size.depth >= side + fontSize * 3.2
   const y = size.height + LIFT
+  const words = status === 'missing' ? (says ?? MISSING_TEXT.missing) : MISSING_TEXT[status]
   return (
     <>
       {glyph && (
@@ -170,16 +178,16 @@ function MissingPicture({ size, fill, opacity, status, says }: { size: Size3; fi
       )}
       {worded && (
         // The words wait for the label font; the frame, and the rest of the shape, must not wait with them.
-        <Suspense fallback={null}>
+        <WordsWhenRead font={wordsFont(words)} asksAtOnce>
           <MissingWords
-            text={status === 'missing' ? (says ?? MISSING_TEXT.missing) : MISSING_TEXT[status]}
+            text={words}
             fontSize={fontSize}
             color={ink}
             opacity={opacity}
             maxWidth={size.width - 16}
             position={[0, y, side / 2 - fontSize * 0.4]}
           />
-        </Suspense>
+        </WordsWhenRead>
       )}
     </>
   )

@@ -1,12 +1,13 @@
 import { Text } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Color as ThreeColor, Quaternion, Shape, Vector3 } from 'three'
 import type { BufferGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import type { Color, Vec3 } from '../../model/types'
 import { labelFont } from '../fonts'
 import { needsSystemFont } from '../nodes/labelText'
 import { SystemText } from '../nodes/systemText'
+import { WordsWhenRead } from '../nodes/WordsWhenRead'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from './fade'
 import type { EdgeFade } from './fade'
 import { EDGE_LABEL } from './look'
@@ -187,7 +188,7 @@ export function EdgeLabel({
       )}
       {/* The text renderer suspends while its font loads; the rest of the connector must not wait for it. */}
       {!system && (
-        <Suspense fallback={null}>
+        <WordsWhenRead font={labelFont(false, false)} asksAtOnce>
           <Text
             ref={glyphs}
             font={labelFont(false, false)}
@@ -205,7 +206,7 @@ export function EdgeLabel({
           >
             {text}
           </Text>
-        </Suspense>
+        </WordsWhenRead>
       )}
     </group>
   )
