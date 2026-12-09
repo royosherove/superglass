@@ -56,7 +56,7 @@ describe('what the store keeps', () => {
 })
 
 describe('"Show ideas"', () => {
-  it('is remembered in this browser under arch3d.build.ideas', async () => {
+  it('is remembered in this browser under superglass.build.ideas', async () => {
     const kept = new Map<string, string>()
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => kept.get(key) ?? null,
@@ -64,13 +64,13 @@ describe('"Show ideas"', () => {
     })
     useBuild.getState().setShowIdeas(true)
     expect(useBuild.getState().showIdeas).toBe(true)
-    expect(kept.get('arch3d.build.ideas')).toBe('1')
+    expect(kept.get('superglass.build.ideas')).toBe('1')
     // The next time the app is loaded.
     vi.resetModules()
     const again = await import('./store')
     expect(again.useBuild.getState().showIdeas).toBe(true)
     again.useBuild.getState().setShowIdeas(false)
-    expect(kept.get('arch3d.build.ideas')).toBe('0')
+    expect(kept.get('superglass.build.ideas')).toBe('0')
   })
 })
 

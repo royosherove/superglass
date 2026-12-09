@@ -17,7 +17,7 @@ import { RESET_WALLS, SIZE_OF_WALLS, WALLS_NOT_SHOWN, ZONE_WALLS_WHOSE } from '.
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const KEY = 'arch3d.zoneWalls'
+const KEY = 'superglass.zoneWalls'
 let page: { host: HTMLDivElement; root: Root }
 
 const part = () => document.querySelector<HTMLElement>('section[aria-label="Zone walls"]')!

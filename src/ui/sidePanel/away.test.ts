@@ -287,7 +287,7 @@ describe('in the distraction-free build, which takes the panel for as long as it
 
 describe('what the distraction-free build took, for a page that is loaded again in that mode', () => {
   /** Where the tab keeps it (src/store/browserMemory.ts). */
-  const TAKEN_KEY = 'arch3d.buildOnly.sidePanel'
+  const TAKEN_KEY = 'superglass.buildOnly.sidePanel'
   const keptForTab = (): unknown => JSON.parse(sessionStorage.getItem(TAKEN_KEY) ?? 'null')
 
   it('is kept for the tab while the mode lasts, as the window leaves it meanwhile, and no longer than that', () => {

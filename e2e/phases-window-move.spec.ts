@@ -13,7 +13,7 @@ import { readRoom, withReader } from './stage-room/read.ts'
  */
 
 const EXAMPLE = 'sample=ticket-in-three-phases&mode=2d&view=phases'
-const KEY = 'arch3d.phasesWindow.v1'
+const KEY = 'superglass.phasesWindow.v1'
 const kept = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null') as { away: boolean; at: { x: number; y: number } | null } | null, KEY)
 
 /** The window's top left corner, in whole px from the stage's: what the key holds of a moved window. */

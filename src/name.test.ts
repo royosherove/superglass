@@ -229,6 +229,11 @@ describe('the forms of the technical word', () => {
     expect(TECH.drawing).toEqual({ written: ending(TECH.word), read: [TECH.word, ...TECH.earlier].map(ending) })
   })
 
+  it('writes what a key of the browser begins with with today’s word, and reads it under every word, today’s first', () => {
+    const prefix = (word: string): string => `${word}.`
+    expect(TECH.browserPrefix).toEqual({ written: prefix(TECH.word), read: [TECH.word, ...TECH.earlier].map(prefix) })
+  })
+
   it('spells the mark inside a file as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['fileMark'] }).fileMark).toEqual({ written: 'quib2', read })

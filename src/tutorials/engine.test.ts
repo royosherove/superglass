@@ -570,7 +570,7 @@ describe('opening at a task, and the card\'s controls', () => {
   })
 
   it('opens at the task it was left at; a task asked for has the last word', async () => {
-    kept.set('arch3d.tutorials', JSON.stringify({ v: 1, offered: false, done: [], left: { firstSteps: 3 }, last: 'firstSteps' }))
+    kept.set('superglass.tutorials', JSON.stringify({ v: 1, offered: false, done: [], left: { firstSteps: 3 }, last: 'firstSteps' }))
     expect(await start('firstSteps')).toBe(true)
     expect(task()).toBe('join')
     expect(shapes()).toEqual(['Order', 'Pack'])
@@ -581,7 +581,7 @@ describe('opening at a task, and the card\'s controls', () => {
     expect(useUI.getState().selection.nodeIds).toEqual([])
     end()
     // A finished tutorial was left at no task: it opens at its first.
-    kept.set('arch3d.tutorials', JSON.stringify({ v: 1, offered: false, done: ['firstSteps'], left: {}, last: 'firstSteps' }))
+    kept.set('superglass.tutorials', JSON.stringify({ v: 1, offered: false, done: ['firstSteps'], left: {}, last: 'firstSteps' }))
     expect(await start('firstSteps')).toBe(true)
     expect(task()).toBe('zoom')
   })

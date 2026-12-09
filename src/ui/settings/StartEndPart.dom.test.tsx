@@ -93,13 +93,13 @@ describe('the part "Start and end flags" of Settings', () => {
     expect(offeredBy(3).map((one) => one.textContent)).toEqual(['Chequered', 'Stop square'])
   })
 
-  it('a pick holds at once and is kept in this browser under arch3d.startEnd', () => {
+  it('a pick holds at once and is kept in this browser under superglass.startEnd', () => {
     open()
     pick(1, 'Keeps waving')
     pick(3, 'Stop square')
     expect(rows()).toEqual(['Shown: Always', 'Motion: Keeps waving', 'Start flag: Flag with a play sign', 'End flag: Stop square', 'Size: Large', 'Colour: Green'])
     expect(flagChoice()).toEqual({ ...DEFAULT_CHOICE, motion: 'always', end: 'square' })
-    expect(JSON.parse(localStorage.getItem('arch3d.startEnd')!)).toEqual({ ...DEFAULT_CHOICE, motion: 'always', end: 'square' })
+    expect(JSON.parse(localStorage.getItem('superglass.startEnd')!)).toEqual({ ...DEFAULT_CHOICE, motion: 'always', end: 'square' })
   })
 
   it('shows each flag as it is drawn with the choice, beside the row that chooses it, and says nothing of it to a screen reader', () => {
@@ -140,7 +140,7 @@ describe('the part "Start and end flags" of Settings', () => {
     expect(foot('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
     press(foot('Reset to defaults'))
     expect(rows()).toEqual(DEFAULT_ROWS)
-    expect(localStorage.getItem('arch3d.startEnd')).toBeNull()
+    expect(localStorage.getItem('superglass.startEnd')).toBeNull()
     expect(foot('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
   })
 
@@ -155,7 +155,7 @@ describe('the part "Start and end flags" of Settings', () => {
     expect(own().getAttribute('aria-disabled')).toBeNull()
     press(own())
     expect(rows()).toEqual(DEFAULT_ROWS)
-    expect(localStorage.getItem('arch3d.startEnd')).toBeNull()
+    expect(localStorage.getItem('superglass.startEnd')).toBeNull()
     expect(gesturesInUse()).toEqual(mouse)
     expect(mouse.pan).toBe('rightDrag')
     expect(own().getAttribute('aria-disabled')).toBe('true')

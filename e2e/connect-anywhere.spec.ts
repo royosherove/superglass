@@ -295,7 +295,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
 
   /** An example (the software factory unless another is named) with the dock open and the marker of a selection on, as a new person's browser has it. */
   async function openDelivery(page: Page, mode: '2d' | '3d' = '2d', sample = 'ai-software-factory'): Promise<string[]> {
-    await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+    await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
     const errors = await openApp(page, `sample=${sample}&mode=${mode}&theme=dark`)
     await viewAtRest(page)
     await page.keyboard.press('y')
@@ -897,7 +897,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
     })
 
     test('in Simulate, while a run plays, the status line keeps Simulate’s own sentence with the pointer at rest on "Deploy pipeline"', async ({ page }) => {
-      await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+      await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
       const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&theme=dark&view=simulate')
       await viewAtRest(page)
       await page.keyboard.press('p')
@@ -1021,7 +1021,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
     })
 
     test('Basic says it too: over "LLM gateway" while a dot of it is held back, and its bar is to the letter what it was once the wheel has brought every dot', async ({ page }) => {
-      await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+      await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
       const errors = await openApp(page, 'app=basic&sample=ai-software-factory&mode=2d&theme=dark')
       await viewAtRest(page)
       const gateway = await shapeNamed(page, 'LLM gateway')
@@ -1041,12 +1041,12 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       const DRAG = 'Drag a dot to another shape to connect them.'
       const BUILD_RESTS = 'Press / to add a shape by its name, or double-click the stage and type.'
       const SWITCH = 'button.chrome-status__shell'
-      const pulls = (page: Page) => page.evaluate(() => window.localStorage.getItem('arch3d.dotsPulled'))
+      const pulls = (page: Page) => page.evaluate(() => window.localStorage.getItem('superglass.dotsPulled'))
 
       /** Before the app opens: a person who has pulled no dot yet in this browser, also over a reload. */
       const asANewPerson = (page: Page) =>
         page.addInitScript(() => {
-          if (window.localStorage.getItem('arch3d.dotsPulled') === null) window.localStorage.setItem('arch3d.dotsPulled', '0')
+          if (window.localStorage.getItem('superglass.dotsPulled') === null) window.localStorage.setItem('superglass.dotsPulled', '0')
         })
 
       /** A connector pulled out of the north dot of one shape and let go on the middle of another, by a real drag. */

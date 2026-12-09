@@ -504,7 +504,7 @@ for (const { mode, width, height } of WINDOWS) {
     test(`${mode === '2d' ? 'flat' : 'in 3D'} at ${width} x ${height}, with the marker a person has, “Failed build” ${road}: the bar over it lies on no link, so the name beside it goes and the drawing gains no step of Undo`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       // The marker over a selection lifts the bar by its own height: only with it is the bar's usual place on this plate.
-      await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+      await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
       await insideCi(page, mode)
       const link = 'to Coding agent · failed'
       if (road === 'after “Go back”') {
@@ -583,7 +583,7 @@ for (const [dx, dy] of [[160, 0], [-200, 0], [0, 70], [300, 40], [-300, 50], [0,
 
 for (const [dx, dy] of [[160, 0], [250, 60]] as const) {
   test(`in 3D, the view turned by ${dx},${dy} px: after “Go back” into the diagram a press one second on, where a link stood, goes, and two seconds on the view is the view that was left, to the digit`, async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+    await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
     await insideCi(page, '3d')
     await turnView(page, dx, dy)
     const left = await poseOf(page)
@@ -609,7 +609,7 @@ for (const [dx, dy] of [[160, 0], [250, 60]] as const) {
 
 for (const how of ['five notches of the wheel over “Integration”', 'six presses on “Zoom in”'] as const) {
   test(`in 3D, nearer by ${how}: every plate of the rim stands under nothing of the page, the camera’s bar least of all, and the name “to Unit tests” goes`, async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+    await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
     await insideCi(page, '3d')
     if (how.startsWith('five')) {
       const at = await shapeOnPage(page, await idOf(page, 'Integration'))
@@ -636,7 +636,7 @@ for (const how of ['five notches of the wheel over “Integration”', 'six pres
 }
 
 test('in 3D, a low view (the right button pulled 70 px): no plate stands under the eye of a sheet, a press on the first word of “from Source control” goes and hides no layer', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await insideCi(page, '3d')
   const { width, height } = page.viewportSize()!
   const from = { x: Math.round(width * 0.55), y: Math.round(height * 0.69) }
@@ -657,7 +657,7 @@ test('in 3D, a low view (the right button pulled 70 px): no plate stands under t
 
 test('in 3D with the marker a person has, seven shapes of the inside selected in turn by a plain click: the bar over the selection lies on no link and not on the selection’s own pin', async ({ page }) => {
   test.slow()
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await insideCi(page, '3d')
   type Sides = { left: number; top: number; right: number; bottom: number }
   const meet = (a: Sides, b: Sides): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
@@ -748,7 +748,7 @@ async function barAtRestTakesBold(page: Page, name: string): Promise<void> {
 
 test('in 3D inside “Coding agent” with the marker a person has, each of its seventeen shapes selected by a plain click: the bar over the selection and its pin come to rest and stay, and “Bold” is taken', async ({ page }) => {
   test.setTimeout(300_000)
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await insideOf(page, 'Coding agent', '3d')
   const names = await page.evaluate(() => (Object.values(window.__arch3d.useDoc.getState().doc.nodes) as Array<{ label: string }>).map((node) => node.label.split('\n')[0]))
   expect(names).toHaveLength(17)
@@ -763,7 +763,7 @@ test('in 3D inside “Coding agent” with the marker a person has, each of its 
 
 test('in 3D inside “Coding agent” with the marker a person has, by these steps: a link out of “Artifact”, then “Go back”: with “Artifact” selected again the bar and its pin stand still, and “Bold” is taken', async ({ page }) => {
   test.setTimeout(120_000)
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await insideOf(page, 'Coding agent', '3d')
   for (const link of ['to Pull request', 'to RAG DB']) {
     await pressAt(page, (await plateOnPage(page, link)).words)
@@ -851,7 +851,7 @@ test('in 3D, the view turned so that the head of the arrow that lifts “Trigger
 })
 
 test('flat at 1280 x 720, with the marker a person has, the first going of a page: the message that says where one is and the shape arrived at do not meet (the messages’ own rule, held here)', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await insideCi(page)
   /**
    * THE LOOKING IS DONE IN THE PAGE, in every frame it draws, AND IT BEGINS BEFORE THE PRESS: for each frame, when it

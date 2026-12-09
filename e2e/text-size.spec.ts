@@ -10,7 +10,7 @@ import { openApp } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const KEY = 'arch3d.textSize'
+const KEY = 'superglass.textSize'
 
 /** The page's five text sizes at each step, in px: xs, sm, md, lg, xl. */
 const TABLE: Record<string, number[]> = {

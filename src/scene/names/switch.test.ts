@@ -42,7 +42,7 @@ async function load(storage: unknown) {
 }
 
 /** The key of the switch, which a person could set by hand before there was a command: the store's own, held here by its words. */
-const NAMES_KEY = 'arch3d.names'
+const NAMES_KEY = 'superglass.names'
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial))

@@ -20,13 +20,13 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Where this browser keeps the choice (src/store/shellChoice.ts). */
-const KEY = 'arch3d.shell'
+const KEY = 'superglass.shell'
 const BUILD = 'sample=ai-software-factory&mode=2d'
 const OBSERVE = 'sample=ai-software-factory&view=observe&mode=2d'
 /** The example whose drawing has phases: the roadmap has something to show. */
 const PHASED = 'sample=ticket-in-three-phases&mode=2d'
 /** Where the store keeps the panels under the drawing that a person chose (src/store/uiStore.ts). */
-const DOCK_KEY = 'arch3d.dock.2'
+const DOCK_KEY = 'superglass.dock.2'
 /** A view's panel under the drawing, while it is in the page. */
 const DOCK = '[data-testid="factory-dock"]'
 const HINT = '.chrome-status__hint'
@@ -169,7 +169,7 @@ const inView = (page: Page, view: string) => page.waitForFunction((name) => wind
 const room = (page: Page) =>
   page.evaluate(() => {
     const { panels, sidePanel, dock } = window.__arch3d.useUI.getState()
-    return { panels, sidePanel, dock, kept: window.localStorage.getItem('arch3d.dock.2') }
+    return { panels, sidePanel, dock, kept: window.localStorage.getItem('superglass.dock.2') }
   })
 
 /** A box of the page on whole px, read with the view at rest. */

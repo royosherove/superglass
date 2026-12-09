@@ -75,7 +75,7 @@ describe('"Larger interface text"', () => {
     runCommand(TEXT_LARGER)
     runCommand(TEXT_LARGER)
     expect([textSizeInUse().step, messages().at(-1)]).toEqual(['150', 'Interface text: 150%. The drawing keeps its own zoom.'])
-    expect(localStorage.getItem('arch3d.textSize')).toBe('{"step":"150"}')
+    expect(localStorage.getItem('superglass.textSize')).toBe('{"step":"150"}')
   })
 
   it('is greyed at the largest size, says where more is found, and does nothing', () => {
@@ -110,7 +110,7 @@ describe('"Usual interface text size"', () => {
     chooseTextSize('150')
     expect(greyed(TEXT_USUAL)).toBeNull()
     runCommand(TEXT_USUAL)
-    expect([textSizeInUse(), localStorage.getItem('arch3d.textSize'), messages().at(-1)]).toEqual([USUAL, null, 'Interface text: the usual size.'])
+    expect([textSizeInUse(), localStorage.getItem('superglass.textSize'), messages().at(-1)]).toEqual([USUAL, null, 'Interface text: the usual size.'])
     expect([document.documentElement.getAttribute('data-text-size'), document.documentElement.getAttribute('style')]).toEqual([null, null])
     expect(greyed(TEXT_USUAL)).not.toBeNull()
   })

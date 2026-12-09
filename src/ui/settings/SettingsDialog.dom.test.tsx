@@ -93,7 +93,7 @@ describe('the three rows', () => {
     pick(2, 'Left-drag on empty space (now: Pan the view)')
     expect(rows()).toEqual(['Pan the view: Ctrl + left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Left-drag on empty space'])
     expect(gesturesInUse()).toEqual({ pan: 'modDrag', orbit: 'rightDrag', box: 'drag' })
-    expect(JSON.parse(localStorage.getItem('arch3d.pointer')!)).toEqual({ pan: 'modDrag', orbit: 'rightDrag', box: 'drag' })
+    expect(JSON.parse(localStorage.getItem('superglass.pointer')!)).toEqual({ pan: 'modDrag', orbit: 'rightDrag', box: 'drag' })
     expect(line()).toBe('“Pan the view” now has Ctrl + left-drag on empty space.')
     expect(document.querySelector('.settings__moved')?.getAttribute('aria-live')).toBe('polite')
   })
@@ -145,7 +145,7 @@ describe('the foot', () => {
     press(button('Reset to defaults'))
     expect(rows()).toEqual(['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space'])
     expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
-    expect(localStorage.getItem('arch3d.pointer')).toBeNull()
+    expect(localStorage.getItem('superglass.pointer')).toBeNull()
     expect(beside()).toBe('The defaults are back.')
     expect(line()).toBe('')
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
@@ -161,7 +161,7 @@ describe('the foot', () => {
     expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
     expect(beside()).toBe('These are the defaults.')
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
-    expect(localStorage.getItem('arch3d.pointer')).toBeNull()
+    expect(localStorage.getItem('superglass.pointer')).toBeNull()
   })
 
   it('"Done" closes the dialog', () => {

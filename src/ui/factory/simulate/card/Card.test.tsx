@@ -199,7 +199,7 @@ beforeEach(() => {
   useUI.setState({ appMode: 'factory', factoryView: 'build', scenarioId: null, toasts: [], selection: { nodeIds: [], edgeIds: [] } })
   docs().setDocument(line())
   // A browser that remembers nothing of the view: the card opens in its short form.
-  localStorage.removeItem('arch3d.simulate')
+  localStorage.removeItem('superglass.simulate')
   useSimulate.setState(initialSimulate())
   act(() => {
     // As the shell opens the view (`lifecycle.ts`): it says which part the view plays and asks for its first run.

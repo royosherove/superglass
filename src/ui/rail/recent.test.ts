@@ -81,7 +81,7 @@ describe('what was picked lately', () => {
 
 describe('what the tab keeps of the picks, so that a reload does not lose them', () => {
   /** Under what a tab keeps the list: a tab that is open hangs on this text. */
-  const KEY = 'arch3d.recentConcepts'
+  const KEY = 'superglass.recentConcepts'
 
   /** The list as a reload of the tab makes it, over what the tab kept (its text, or nothing). */
   async function reloaded(kept?: string) {

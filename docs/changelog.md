@@ -63,6 +63,12 @@
 - A saved run file now ends in `.superglass-run.json`. The app treats files that end in `.arch3d-run.json` the
   same way: it goes by what is in the file, not by its name. If you save a run again that you saved before
   this change, the app offers the new name, so you get a second file next to the earlier one.
+- What the app keeps in your browser (the drawing you are working on, the recent diagrams, your settings)
+  stays where it is. A browser whose local storage already holds keys that begin `arch3d.` keeps using them,
+  and a browser that kept nothing gets keys that begin `superglass.`. If one browser holds both, the app uses
+  the new keys and lists the drawings kept under the earlier keys among the recent diagrams (File, Recent
+  diagrams). Do not run an older development copy of the app in a browser that a newer copy has used: it can
+  say that a drawing's pictures are missing and then keep the drawing without them.
 
 ## 0.1.0
 

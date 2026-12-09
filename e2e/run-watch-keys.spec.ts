@@ -98,7 +98,7 @@ test('IT KEEPS ITS KEYS: after a press on a row the arrow keys and their chords,
 })
 
 test('AT A LARGER TEXT ITS ROWS SCROLL BY KEYS, AND Tab LEAVES IT: at 130 per cent, after a press on a row, Arrow Down scrolls 40 px a press to the foot and Arrow Up back; the Page keys and Option with an arrow a page; End, Home and Cmd with an arrow the foot and the top; two fingers scroll it; Tab from its x is the rows, and Tab from the rows leaves the window and selects no shape', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.textSize', '{"step":"130"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.textSize', '{"step":"130"}'))
   const errors = await toTheStop(page, '2d')
   await watchThisStop(page)
   const [drawn, chosen] = [await drawingAsText(page), await selectedIds(page)]
@@ -328,8 +328,8 @@ test('INSIDE A DIAGRAM IN 3D, IN A BROWSER WINDOW MADE SHORTER SO THAT ITS BODY 
 
 test('AT A LARGER TEXT AND IN THE LIGHT THEME THE RING NEVER MEETS A LETTER ON THE ROAD: at 130 per cent, with the rows at the top, after one Arrow Down and at the foot, what is on top along the ring is the rows’ own box; the bands are the ring’s line and the window’s ground; no box changes for them', async ({ page }) => {
   await page.addInitScript(() => {
-    window.localStorage.setItem('arch3d.textSize', '{"step":"130"}')
-    window.localStorage.setItem('arch3d.theme', 'light')
+    window.localStorage.setItem('superglass.textSize', '{"step":"130"}')
+    window.localStorage.setItem('superglass.theme', 'light')
   })
   const errors = await toTheStop(page, '2d')
   await watchThisStop(page)
@@ -460,7 +460,7 @@ const lineOfTheWindow = (page: Page) =>
 
 for (const text of ['usual', '130'] as const) {
   test(`${text === 'usual' ? 'AT THE USUAL TEXT' : 'AT 130 PER CENT'}, WHILE ITS ROWS HOLD THE KEYBOARD THE WINDOW SAYS SO ON ITS FIRST LINE, AND NO BOX OF IT CHANGES; FOLDED IT SAYS IT IN THE STATUS BAR ALONE: the first name carries the words, shown in the ring’s colour; Escape takes them away; the head’s buttons are the grip, the fold and the x`, async ({ page }) => {
-    if (text === '130') await page.addInitScript(() => window.localStorage.setItem('arch3d.textSize', '{"step":"130"}'))
+    if (text === '130') await page.addInitScript(() => window.localStorage.setItem('superglass.textSize', '{"step":"130"}'))
     const errors = await toTheStop(page, '2d')
     await watchThisStop(page)
     const bar = page.locator('.chrome-status__hint')

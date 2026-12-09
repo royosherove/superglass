@@ -1673,7 +1673,7 @@ describe('what the address chooses is for this load only', () => {
 
   it('is kept out of what this browser remembers, each thing until the person chooses it themselves', async () => {
     // A page loaded with ?look=memory&bars=cost in a browser that remembers the order "slowest first".
-    const kept = new Map<string, string>([['arch3d.observe', JSON.stringify({ order: 'slowest', look: 'people', dockShown: true })]])
+    const kept = new Map<string, string>([['superglass.observe', JSON.stringify({ order: 'slowest', look: 'people', dockShown: true })]])
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => kept.get(key) ?? null,
       setItem: (key: string, value: string) => void kept.set(key, value),
@@ -1685,7 +1685,7 @@ describe('what the address chooses is for this load only', () => {
     await import('./index')
     const store = await import('./store')
     const fresh = await import('./actions')
-    const remembered = () => JSON.parse(kept.get('arch3d.observe') ?? 'null') as Record<string, unknown>
+    const remembered = () => JSON.parse(kept.get('superglass.observe') ?? 'null') as Record<string, unknown>
 
     slots.factoryViewParts('observe').enter?.()
     try {

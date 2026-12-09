@@ -217,5 +217,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'extension', 'traceWord', 'pageHandle', 'packFile'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'extension', 'traceWord', 'pageHandle', 'packFile'],
 })

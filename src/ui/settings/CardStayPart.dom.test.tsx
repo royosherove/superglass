@@ -16,7 +16,7 @@ import { SettingsDialog } from './SettingsDialog'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const KEY = 'arch3d.card'
+const KEY = 'superglass.card'
 let page: { host: HTMLDivElement; root: Root }
 
 const part = () => document.querySelector<HTMLElement>(`section[aria-label="${CARD_STAY_TITLE}"]`)!

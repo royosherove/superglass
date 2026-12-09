@@ -677,7 +677,7 @@ describe('what is published about the browser copy', () => {
     await saveDocumentToFile()
     leavePage()
     shutdownPersistence()
-    const remembered = sessionStorage.getItem('arch3d.file.v1')!
+    const remembered = sessionStorage.getItem('superglass.file.v1')!
     expect(JSON.parse(remembered)).toEqual({ id: openDocument().id, name: 'Welcome example.superglass.json' })
 
     // Another tab opens with the same diagram (every tab shares the browser's copy), not with this tab's memory.
@@ -689,14 +689,14 @@ describe('what is published about the browser copy', () => {
 
     // What the tab remembers is about another diagram, or is not what this module wrote.
     for (const memory of [JSON.stringify({ id: 'd_other', name: 'Other.superglass.json' }), '{"id":', '"text"', JSON.stringify({ id: openDocument().id, name: 7 })]) {
-      sessionStorage.setItem('arch3d.file.v1', memory)
+      sessionStorage.setItem('superglass.file.v1', memory)
       initPersistence()
       expect(useKeeping.getState().fileName).toBeNull()
       shutdownPersistence()
     }
 
     // An example opened from a link is not the diagram the file was about.
-    sessionStorage.setItem('arch3d.file.v1', remembered)
+    sessionStorage.setItem('superglass.file.v1', remembered)
     visit('?sample=tiny')
     initPersistence()
     expect(useKeeping.getState().fileName).toBeNull()

@@ -690,9 +690,9 @@ describe('receiveFeedMessage, the one door for what comes from outside the page'
     })
     try {
       connectLiveFeed('ws://feed.test', fake)
-      expect(kept.get('arch3d.liveFeedOn')).toBe('on')
+      expect(kept.get('superglass.liveFeedOn')).toBe('on')
       disconnectLiveFeed()
-      expect(kept.has('arch3d.liveFeedOn')).toBe(false)
+      expect(kept.has('superglass.liveFeedOn')).toBe(false)
     } finally {
       vi.unstubAllGlobals()
     }

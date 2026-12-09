@@ -328,9 +328,9 @@ describe('choosing the model and the effort', () => {
     // It has no list of efforts, so there is nothing to choose and nothing is kept.
     first.agent.chooseEffort('low')
     expect(first.state().effortChoices).toEqual({ claude: 'low' })
-    expect(JSON.parse(local.data.get('arch3d.agent.model') ?? '')).toEqual({ claude: 'sonnet', mine: 'opus' })
-    expect(JSON.parse(local.data.get('arch3d.agent.effort') ?? '')).toEqual({ claude: 'low' })
-    expect(local.data.get('arch3d.agent.harness')).toBe('mine')
+    expect(JSON.parse(local.data.get('superglass.agent.model') ?? '')).toEqual({ claude: 'sonnet', mine: 'opus' })
+    expect(JSON.parse(local.data.get('superglass.agent.effort') ?? '')).toEqual({ claude: 'low' })
+    expect(local.data.get('superglass.agent.harness')).toBe('mine')
 
     // After a reload: the agent, and each agent's own model and effort.
     const again = setup(local)
@@ -345,11 +345,11 @@ describe('choosing the model and the effort', () => {
 
     // "As it is set up" for both forgets the entry, and the last entry takes the key with it.
     again.agent.chooseEffort(null)
-    expect(local.data.has('arch3d.agent.effort')).toBe(false)
+    expect(local.data.has('superglass.agent.effort')).toBe(false)
   })
 
   it('an option that is gone from the list falls back to "as it is set up" and says so once', async () => {
-    const local = memory({ 'arch3d.agent.model': JSON.stringify({ claude: 'claude-opus-4-7', mine: 'small', gone: 'x' }), 'arch3d.agent.effort': JSON.stringify({ claude: 'max' }) })
+    const local = memory({ 'superglass.agent.model': JSON.stringify({ claude: 'claude-opus-4-7', mine: 'small', gone: 'x' }), 'superglass.agent.effort': JSON.stringify({ claude: 'max' }) })
     const { agent, fake, said, state } = setup(local)
     await agent.check()
     expect(said).toEqual([
@@ -360,8 +360,8 @@ describe('choosing the model and the effort', () => {
     expect(answering(state())).toMatchObject({ harness: { id: 'claude' }, model: null, effort: null })
     // What is still on a list stays, and so does the choice for an agent that is not on the server's list now.
     expect(state().modelChoices).toEqual({ mine: 'small', gone: 'x' })
-    expect(JSON.parse(local.data.get('arch3d.agent.model') ?? '')).toEqual({ mine: 'small', gone: 'x' })
-    expect(local.data.has('arch3d.agent.effort')).toBe(false)
+    expect(JSON.parse(local.data.get('superglass.agent.model') ?? '')).toEqual({ mine: 'small', gone: 'x' })
+    expect(local.data.has('superglass.agent.effort')).toBe(false)
     await agent.send('Hello')
     expect(fake.turns[0]).toEqual({ diagram: 'checkout', message: 'Hello', harness: 'claude', ui: UI })
 
@@ -405,17 +405,17 @@ describe('choosing the model and the effort', () => {
     agent.chooseModel('small')
     agent.chooseEffort('low')
     expect(answering(state())).toMatchObject({ model: { id: 'small' }, effort: { id: 'low' } })
-    expect(JSON.parse(local.data.get('arch3d.agent.model') ?? '')).toEqual({ constructor: 'small' })
+    expect(JSON.parse(local.data.get('superglass.agent.model') ?? '')).toEqual({ constructor: 'small' })
     fake.list = { default: 'constructor', harnesses: [{ ...list.harnesses[0], models: [{ id: 'large', name: 'Large' }] }] }
     await agent.check(true)
     await agent.check(true)
     expect(said).toEqual(['Builder no longer has the model "small" on its list, so its model is as it is set up again.'])
     expect(answering(state())).toMatchObject({ model: null, effort: { id: 'low' } })
-    expect(local.data.has('arch3d.agent.model')).toBe(false)
+    expect(local.data.has('superglass.agent.model')).toBe(false)
   })
 
   it('saved choices that are not what they should be are dropped', async () => {
-    const { agent, state } = setup(memory({ 'arch3d.agent.model': '["opus"]', 'arch3d.agent.effort': '{"claude": 7, "mine": "", "kiro": "low"}' }))
+    const { agent, state } = setup(memory({ 'superglass.agent.model': '["opus"]', 'superglass.agent.effort': '{"claude": 7, "mine": "", "kiro": "low"}' }))
     await agent.check()
     expect(state().modelChoices).toEqual({})
     // Kiro CLI is on the list and offers no effort: its choice is gone, and said.

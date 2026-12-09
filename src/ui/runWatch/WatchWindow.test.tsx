@@ -38,7 +38,7 @@ const stops = arrivalsThere(made, 'agent')
 const factsOf = (nth: number): WatchFacts => factsAt(made, stopOf(made, stops[nth]))
 const facts = factsOf(3)
 const list = watchRows(facts)
-const KEY = 'arch3d.watchWindow.v1'
+const KEY = 'superglass.watchWindow.v1'
 
 const seat = () => document.querySelector<HTMLElement>('.watch-seat')
 const shown = () => document.querySelector<HTMLElement>('.watch-window')

@@ -12,7 +12,7 @@ import { chooseShell, leanInUse, startShell, useLeanInUse } from './shellChoice'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const KEY = 'arch3d.shell'
+const KEY = 'superglass.shell'
 const kept = () => localStorage.getItem(KEY)
 
 beforeEach(() => {
@@ -71,7 +71,7 @@ describe('a choice of the interface', () => {
     return { says: () => host.textContent, draws: () => draws }
   }
 
-  it('is kept under `arch3d.shell` and told to a reader once; the same choice again tells nobody', () => {
+  it('is kept under `superglass.shell` and told to a reader once; the same choice again tells nobody', () => {
     const reader = drawn()
     expect(reader.draws()).toBe(1)
     act(() => chooseShell('lean'))

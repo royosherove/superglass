@@ -303,9 +303,9 @@ describe('a diagram that says which view it opens with (its start view)', () => 
 })
 
 describe('the room of the simple UI (UI-v2) as a page starts', () => {
-  const KEY = 'arch3d.shell'
+  const KEY = 'superglass.shell'
   /** Where the store keeps the docks a person chose (src/store/uiStore.ts). */
-  const DOCK_KEY = 'arch3d.dock.2'
+  const DOCK_KEY = 'superglass.dock.2'
   /** The side panel and the messages once `boot()` has returned. */
   async function startedWith(address: string) {
     const { useUI } = await load(address, { lifecycle: true })
@@ -348,7 +348,7 @@ describe('the room of the simple UI (UI-v2) as a page starts', () => {
 })
 
 describe('the interface a page starts in: the classic UI, or the simple one (UI-v2)', () => {
-  const KEY = 'arch3d.shell'
+  const KEY = 'superglass.shell'
   /** Whether UI-v2 is in use once the page has started, and what the browser keeps. */
   async function started(address: string): Promise<[lean: boolean, kept: string | null]> {
     await load(address)
@@ -378,7 +378,7 @@ describe('the interface a page starts in: the classic UI, or the simple one (UI-
 })
 
 describe('the two lines of the simple UI (UI-v2) as a page starts', () => {
-  const KEY = 'arch3d.shell'
+  const KEY = 'superglass.shell'
   // The case before this one may have been a practice page, which answers its own keys of the browser's storage for the page's life.
   beforeEach(async () => (await import('../persistence/practice')).leavePracticePage())
   /**
@@ -417,7 +417,7 @@ describe('the two lines of the simple UI (UI-v2) as a page starts', () => {
 })
 
 describe('the app’s interface a page of the simple UI (UI-v2) starts in: a plain diagram until AI factory is asked for', () => {
-  const KEY = 'arch3d.lean.interface'
+  const KEY = 'superglass.lean.interface'
   /** Where the page is once it has started, and what the browser keeps of the simple UI's interface. */
   async function startedIn(address: string): Promise<[app: string, view: string, kept: string | null]> {
     const { where } = await load(address)

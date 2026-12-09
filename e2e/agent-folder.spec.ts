@@ -601,7 +601,7 @@ test('two tabs of one browser: a folder set in one stands in the other\'s field,
   await page.reload()
   await sideTab(page, 'Agent').click()
   await expect(field(page)).toHaveValue('')
-  expect(await page.evaluate(() => window.localStorage.getItem('arch3d.agent.folder'))).toBeNull()
+  expect(await page.evaluate(() => window.localStorage.getItem('superglass.agent.folder'))).toBeNull()
   expect([...errors, ...otherErrors]).toEqual([])
 })
 

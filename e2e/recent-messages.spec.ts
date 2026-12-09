@@ -14,7 +14,7 @@ import { openApp } from './helpers.ts'
 /** The recent diagrams the browser keeps, newest first, a star on each that has changes never saved to a file. */
 const listed = (page: Page) =>
   page.evaluate(() =>
-    (JSON.parse(localStorage.getItem('arch3d.recent.v1') ?? '[]') as Array<{ name: string; unsaved: boolean }>).map((entry) => `${entry.name}${entry.unsaved ? '*' : ''}`),
+    (JSON.parse(localStorage.getItem('superglass.recent.v1') ?? '[]') as Array<{ name: string; unsaved: boolean }>).map((entry) => `${entry.name}${entry.unsaved ? '*' : ''}`),
   )
 
 const run = (page: Page, id: string) => page.evaluate((command) => window.__arch3d.runCommand(command), id)

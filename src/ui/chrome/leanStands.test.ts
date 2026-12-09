@@ -176,7 +176,7 @@ describe('who has the voice in the simple UI', () => {
   })
 
   it('never takes the rail away in the classic UI: not with the interface hidden, not in Basic, and not where the browser keeps classic bars for the open place (a guard)', () => {
-    localStorage.setItem('arch3d.lean.bars', '{"build":true}')
+    localStorage.setItem('superglass.lean.bars', '{"build":true}')
     useUI.setState({ ...SHOWN, factoryView: 'build' })
     expect(railAway()).toBe(false)
     useUI.setState({ showUI: false })

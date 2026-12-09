@@ -14,23 +14,23 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
   // The examples wear start and end flags by themselves (src/scene/startEnd): they are kept off, so that no test's stage
   // changes by them, unless the test kept a choice of its own under the key before it opened the app.
   await page.addInitScript(() => {
-    if (window === window.top && window.localStorage.getItem('arch3d.startEnd') === null) window.localStorage.setItem('arch3d.startEnd', '{"shown":"never"}')
+    if (window === window.top && window.localStorage.getItem('superglass.startEnd') === null) window.localStorage.setItem('superglass.startEnd', '{"shown":"never"}')
   })
   // The marker on what is selected (src/scene/hereMarker) is kept off, so that every other test's stage stays as it is,
   // unless the test kept a choice of its own under the key before it opened the app.
   await page.addInitScript(() => {
-    if (window === window.top && window.localStorage.getItem('arch3d.marker') === null) window.localStorage.setItem('arch3d.marker', '{"shown":"never"}')
+    if (window === window.top && window.localStorage.getItem('superglass.marker') === null) window.localStorage.setItem('superglass.marker', '{"shown":"never"}')
   })
   // The person of every test has pulled a connection dot twice (src/scene/interaction/view/dotsLearned.ts), so that a
   // shape's card and the status line are what they were, unless the test kept a count of its own before it opened the app.
   await page.addInitScript(() => {
-    if (window === window.top && window.localStorage.getItem('arch3d.dotsPulled') === null) window.localStorage.setItem('arch3d.dotsPulled', '2')
+    if (window === window.top && window.localStorage.getItem('superglass.dotsPulled') === null) window.localStorage.setItem('superglass.dotsPulled', '2')
   })
   // The person of every test was in AI factory when they last used the simple UI (src/store/leanOpensIn.ts), so that a
   // page of the simple UI opens in the factory and a switch to it keeps the place, unless the test kept its own before
   // it opened the app. A test of the first coming to the simple UI, which is to Basic, opens its page without this.
   await page.addInitScript(() => {
-    if (window === window.top && window.localStorage.getItem('arch3d.lean.interface') === null) window.localStorage.setItem('arch3d.lean.interface', 'factory')
+    if (window === window.top && window.localStorage.getItem('superglass.lean.interface') === null) window.localStorage.setItem('superglass.lean.interface', 'factory')
   })
   await page.goto(`/?${query}`)
   // A test that only runs out of time names nothing to put right: when the scene never mounts, the failure says
@@ -46,7 +46,7 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
 
 /** Before `openApp`: the marker of a selection as a new person's browser has it. */
 export async function markerOn(page: Page): Promise<void> {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
 }
 
 /** How many frames in a row the view has stood as it stood before it is said to be at rest. */

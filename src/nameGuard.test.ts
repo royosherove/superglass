@@ -1463,9 +1463,11 @@ describe('the guard on the files that git tracks', () => {
     expect(idleAllowed(walked.places)).toEqual([])
   })
 
-  it('finds keys of the browser in the copies of this checkout, and none that running code types', (context) => {
+  it('finds keys of the browser in the copies of this checkout, each with today’s word, and none that running code types', (context) => {
     const keys = walkedOrSkip(context).places.filter((place) => place.tech === 'browserPrefix')
-    expect(keys.filter((place) => place.kind === 'a copy').length).toBeGreaterThan(0)
+    const copies = keys.filter((place) => place.kind === 'a copy')
+    expect(copies.length).toBeGreaterThan(0)
+    expect(copies.filter((place) => place.word.toLowerCase() !== TECH.word).map(placeLine)).toEqual([])
     expect(keys.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 

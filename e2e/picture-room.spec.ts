@@ -558,7 +558,7 @@ test('a recording of noise that is inserted as a file and that the room does not
 })
 
 /** The key under which the app keeps the open drawing by itself, and opens it again (`AUTOSAVE_KEY` of src/persistence/storage.ts). */
-const KEPT_UNDER = 'arch3d.autosave.v1'
+const KEPT_UNDER = 'superglass.autosave.v1'
 
 /** The examples that a kept drawing is made of, each with the pictures that are laid on it before it is kept. */
 const KEPT_DRAWINGS = [

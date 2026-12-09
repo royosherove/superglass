@@ -25,7 +25,7 @@ async function keeping(overrides: Parameters<typeof setup>[0] = {}) {
 }
 
 /** The ids the tab remembers for a reload. */
-const remembered = (session: ReturnType<typeof memory>): unknown => JSON.parse(session.getItem('arch3d.agent.chats') ?? '{}')
+const remembered = (session: ReturnType<typeof memory>): unknown => JSON.parse(session.getItem('superglass.agent.chats') ?? '{}')
 
 const done = (turn: string) => ({ type: 'done' as const, turn, ok: true, stopped: false })
 
@@ -208,7 +208,7 @@ describe('"New chat" where nothing keeps the chat', () => {
 
   it('says only "New chat." on a page that has not looked for its server: it cannot know whether chats are kept', () => {
     const before = setup()
-    before.session.setItem('arch3d.agent.chats', JSON.stringify({ checkout: 'c1' }))
+    before.session.setItem('superglass.agent.chats', JSON.stringify({ checkout: 'c1' }))
     const { agent, fake } = setup({ session: before.session })
     agent.newChat()
     expect(fake.said).toEqual(['New chat.'])
@@ -275,7 +275,7 @@ describe('"Go on with this chat"', () => {
 describe('a chat that comes back by itself when the page is loaded again', () => {
   /** A page loaded again in the tab that had the chat `c1` of one finished turn. */
   async function reloaded(record: AgentChatRecord, keeps = true) {
-    const session = memory({ 'arch3d.agent.chats': JSON.stringify({ checkout: 'c1' }) })
+    const session = memory({ 'superglass.agent.chats': JSON.stringify({ checkout: 'c1' }) })
     const all = setup({ session })
     if (keeps) all.fake.harnessAnswer = () => KEEPING
     all.fake.records.set('c1', record)
@@ -342,7 +342,7 @@ describe('chats that were deleted', () => {
 
   it('with "all" lets go of every chat about a diagram, also one the tab only remembers, and never of the tutor’s', async () => {
     const tutorial = (): Told => ({ title: 'First steps', task: { number: 1, of: 9, say: 'Zoom in.', byPerson: false }, finished: false, left: false, lines: () => ['Tutorial “First steps”.'] })
-    const session = memory({ 'arch3d.agent.chats': JSON.stringify({ orders: 'c-orders' }) })
+    const session = memory({ 'superglass.agent.chats': JSON.stringify({ orders: 'c-orders' }) })
     const { agent, fake, world, state } = await keeping({ tutorial, session })
     await agent.send('About checkout')
     fake.emit(agent.currentChat()!.chatId, done('1'))
@@ -367,7 +367,7 @@ describe('what the browser keeps of a chat', () => {
     fake.records.set(first, kept(first, { turns: [{ turn: '1', message: 'A secret question', parts: [{ type: 'text', text: 'A secret answer' }], error: null, done: true, ok: true, stopped: false }] }))
     await agent.takeUp(first)
     expect(chat().turns[0].message).toBe('A secret question')
-    expect(Object.fromEntries(session.data)).toEqual({ 'arch3d.agent.chats': JSON.stringify({ checkout: first }) })
-    expect(Object.fromEntries(local.data)).toEqual({ 'arch3d.agent.harness': 'kiro' })
+    expect(Object.fromEntries(session.data)).toEqual({ 'superglass.agent.chats': JSON.stringify({ checkout: first }) })
+    expect(Object.fromEntries(local.data)).toEqual({ 'superglass.agent.harness': 'kiro' })
   })
 })

@@ -8,7 +8,7 @@ import { openApp } from './helpers.ts'
  * Which shapes are a start or an end is held by `start-end.spec.ts`: here a shape is set through the document.
  */
 
-const KEY = 'arch3d.startEnd'
+const KEY = 'superglass.startEnd'
 
 /** The flags show as a person's browser shows them: `openApp` keeps them off where nothing is kept under the key. */
 const withFlags = (page: Page) =>

@@ -129,7 +129,7 @@ test('while presenting, a message stands under the presenting bar and never on i
 })
 
 test('a message stands above the shape the marker stands on, with the marker on', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await openApp(page, 'sample=ai-software-factory&mode=2d')
   const patient = await patience(page)
   await viewAtRest(page)

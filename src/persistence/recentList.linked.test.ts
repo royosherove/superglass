@@ -321,7 +321,7 @@ describe('File, Recent diagrams in a tab that is linked to the workspace', () =>
     clearRecentList()
     expect(said()).toEqual(['alpha line / workspace · open now'])
     expect(useRemote.getState().documentId).toBe('alpha')
-    expect(JSON.parse(localStorage.getItem('arch3d.opened.workspace.v1')!)).toMatchObject([{ place: 'alpha' }])
+    expect(JSON.parse(localStorage.getItem('superglass.opened.workspace.v1')!)).toMatchObject([{ place: 'alpha' }])
   })
 
   it('takes a row off when its diagram is gone from the workspace, and leaves it when the server does not answer for a moment', async () => {
@@ -823,7 +823,7 @@ describe('one drawing takes one place of the five the browser keeps besides the 
       minutePasses()
     }
     await choose('alpha line', /^workspace/)
-    expect(JSON.parse(localStorage.getItem('arch3d.recent.v1')!)).toHaveLength(5)
+    expect(JSON.parse(localStorage.getItem('superglass.recent.v1')!)).toHaveLength(5)
     reopenPrevious()
     expect(labels()).toEqual(['Six'])
     expect(said().filter((row) => row.startsWith('Untitled diagram'))).toHaveLength(6)

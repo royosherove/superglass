@@ -154,7 +154,7 @@ describe('a breakpoint is the tab’s, never the drawing’s', () => {
   it('is found again after a reload of the tab, for the last eight drawings', async () => {
     const drawings = Array.from({ length: 9 }, () => drawing())
     for (const one of drawings) setBreakpoints(one, ['a'], true)
-    expect(tab.items.get('arch3d.breakpoints')).toBeDefined()
+    expect(tab.items.get('superglass.breakpoints')).toBeDefined()
     // A reload: the module is read anew, and with it what the tab kept.
     vi.resetModules()
     const reloaded = await import('./runDebug')
@@ -165,7 +165,7 @@ describe('a breakpoint is the tab’s, never the drawing’s', () => {
   })
 
   it('reads what the tab kept as carefully as anything a browser hands back', async () => {
-    tab.items.set('arch3d.breakpoints', JSON.stringify([['d1', ['a']], 'nonsense', ['d2', 'a'], [3, ['a']], ['d3', ['b', 4]]]))
+    tab.items.set('superglass.breakpoints', JSON.stringify([['d1', ['a']], 'nonsense', ['d2', 'a'], [3, ['a']], ['d3', ['b', 4]]]))
     vi.resetModules()
     const reloaded = await import('./runDebug')
     expect(reloaded.useRunDebug.getState().kept).toEqual([['d1', ['a']]])
@@ -243,12 +243,12 @@ describe('what “clear all” took can be put back, until a breakpoint is next 
 
   it('is never in the tab’s storage: the tab holds the breakpoints that stand, and after a reload nothing is put back', async () => {
     setBreakpoints(doc(), ['a', 'b'], true)
-    const held = tab.items.get('arch3d.breakpoints')
+    const held = tab.items.get('superglass.breakpoints')
     clearAllBreakpoints(doc())
-    expect(JSON.parse(tab.items.get('arch3d.breakpoints') ?? 'null')).toEqual([])
-    expect([...tab.items.keys()]).toEqual(['arch3d.breakpoints'])
+    expect(JSON.parse(tab.items.get('superglass.breakpoints') ?? 'null')).toEqual([])
+    expect([...tab.items.keys()]).toEqual(['superglass.breakpoints'])
     putBackBreakpoints(doc())
-    expect(tab.items.get('arch3d.breakpoints')).toBe(held)
+    expect(tab.items.get('superglass.breakpoints')).toBe(held)
     clearAllBreakpoints(doc())
     vi.resetModules()
     const reloaded = await import('./runDebug')
@@ -326,12 +326,12 @@ describe('the card that steps a piece of work, put away', () => {
     expect(useRunDebug.getState().cardAway).toBe(false)
     putCardAway(true)
     expect(useRunDebug.getState().cardAway).toBe(true)
-    expect(tab.getItem('arch3d.stepCardAway')).toBe('true')
+    expect(tab.getItem('superglass.stepCardAway')).toBe('true')
     useDoc.getState().setDocument(drawing())
     expect(useRunDebug.getState().cardAway).toBe(true)
     putCardAway(false)
     expect(useRunDebug.getState().cardAway).toBe(false)
-    expect(tab.getItem('arch3d.stepCardAway')).toBe('false')
+    expect(tab.getItem('superglass.stepCardAway')).toBe('false')
   })
 
   it('is no breakpoint’s: setting and clearing breakpoints leaves it as it is', () => {

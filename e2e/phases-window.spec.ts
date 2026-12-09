@@ -93,7 +93,7 @@ const poseNow = (page: Page) => page.evaluate(() => JSON.stringify(window.__arch
 
 /** A large drawing (“AI software factory”, 42 shapes) with its phases added from Build: the view opens with its window and its dock. The marker of a selection on, the table’s reader laid. */
 async function largeDrawing(page: Page, width: number, height: number, mode: '2d' | '3d'): Promise<string[]> {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await withReader(page)
   await page.setViewportSize({ width, height })
   const errors = await openApp(page, `sample=ai-software-factory&mode=${mode}`)
@@ -300,7 +300,7 @@ test('put away stays put away: after Build and back, after a reload, and on the 
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, EXAMPLE)
   await putAway(page)
-  expect(JSON.parse((await page.evaluate(() => window.localStorage.getItem('arch3d.phasesWindow.v1')))!)).toEqual({ away: true, at: null })
+  expect(JSON.parse((await page.evaluate(() => window.localStorage.getItem('superglass.phasesWindow.v1')))!)).toEqual({ away: true, at: null })
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Build$/ }).click()
   await expect(chip(page)).toHaveCount(0)
   await page.locator('.factory-tabs [role="tab"]', { hasText: /^Phases$/ }).click()

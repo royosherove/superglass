@@ -213,8 +213,9 @@ describe('the word that a browser is on', () => {
 
 /*
  * The same door over the declaration itself, with no made-up one in its place: what today's declaration means
- * for a browser that holds keys of the word before today's. The row takes both prefixes from the declaration,
- * so it holds while the form of a key's prefix waits and once it has turned.
+ * for a browser that holds keys of the word before today's, and for one that holds no key of the app. Each row
+ * takes its prefixes from the declaration: the first holds while the form of a key's prefix waits and once it
+ * has turned, the second once it has turned.
  */
 describe('the word that a browser is on, by the declaration itself', () => {
   /** What a key begins with under today's word and under the word before it, as the declaration reads them. */
@@ -235,6 +236,34 @@ describe('the word that a browser is on, by the declaration itself', () => {
 
     expect(door.declaredKey(`${ONE_BEFORE}theme`)).toBe(theme)
     expect([...local.items.keys(), ...tab.items.keys()].filter((name) => name.startsWith(NEWEST))).toEqual([])
+  })
+
+  it('by today’s declaration a browser that holds no key of the app lays its first key under today’s word, and every asking after it answers today’s word: a tab’s key that was laid before the first key between visits, a key between visits and whose key a stored key is; nothing is left behind for asking whether anything can be stored, and no word is named as not in use', async () => {
+    vi.resetModules()
+    const door: Door = await import('./browserMemory')
+    // Another page of the same site keeps a key of its own in each storage.
+    const { local, tab } = browser({ [THEIRS]: 'theirs' }, { [THEIRS]: 'theirs' })
+    const theme = door.browserKey('theme')
+
+    // Before the first key between visits: the tab keeps a key, and the app asks whether anything can be stored.
+    expect(door.storedKey(theme)).toBe(`${NEWEST}theme`)
+    door.writeTabItem(door.browserKey('tab'), 'd_1')
+    expect(door.canStoreAnything()).toBe(true)
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs' })
+
+    // Two keys between visits, and one of them goes again.
+    expect(door.writeItem(theme, 'light')).toBe('ok')
+    expect(door.writeItem(door.browserKey('names'), 'on')).toBe('ok')
+    door.removeItem(door.browserKey('names'))
+
+    expect(door.wordInUse()).toBe(declared.TECH.word)
+    expect(door.storedKey(theme)).toBe(`${NEWEST}theme`)
+    expect(door.readTabItem(door.browserKey('tab'))).toBe('d_1')
+    expect(door.readItem(theme)).toBe('light')
+    expect(door.declaredKey(`${NEWEST}theme`)).toBe(theme)
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${NEWEST}theme`]: 'light' })
+    expect(Object.fromEntries(tab.items)).toEqual({ [THEIRS]: 'theirs', [`${NEWEST}tab`]: 'd_1' })
+    expect(door.wordsNotInUse()).toEqual([])
   })
 })
 

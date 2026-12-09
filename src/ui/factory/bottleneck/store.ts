@@ -13,7 +13,7 @@ import { browserKey, saveJson, savedFields } from '../../../store/browserMemory'
  * Read it with `useBottleneck`. A component folds the card and asks for a heading; everything else in it is
  * kept by `session.ts`, the one code path by which this view changes anything.
  *
- * Remembered in this browser, under `arch3d.bottleneck`: what was put aside ("Not now" holds for this browser
+ * Remembered in this browser, under `superglass.bottleneck`: what was put aside ("Not now" holds for this browser
  * and this scenario), what was kept, and the card's fold. The cursor, what was made the drawing's own, what was
  * asked and how the card stands while it is short by itself are the session's.
  */

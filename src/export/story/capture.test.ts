@@ -208,7 +208,7 @@ beforeEach(async () => {
   vi.stubGlobal('localStorage', {
     getItem: () => null,
     setItem: (key: string, value: string) => {
-      if (key === 'arch3d.factoryView') remembered.push(value)
+      if (key === 'superglass.factoryView') remembered.push(value)
     },
     removeItem: () => undefined,
   })

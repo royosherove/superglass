@@ -42,8 +42,8 @@ describe('the list of recent folders', () => {
 })
 
 describe('the recent folders a browser remembers', () => {
-  it('are kept under arch3d.agent.recentFolders as one list of texts, and nothing is kept with none left', () => {
-    expect(RECENT_FOLDERS_KEY).toBe('arch3d.agent.recentFolders')
+  it('are kept under superglass.agent.recentFolders as one list of texts, and nothing is kept with none left', () => {
+    expect(RECENT_FOLDERS_KEY).toBe('superglass.agent.recentFolders')
     expect(recentFolders()).toEqual([])
     rememberFolder('~/code/shop')
     rememberFolder('/Volumes/work/flow')

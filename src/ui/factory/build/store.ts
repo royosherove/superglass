@@ -19,7 +19,7 @@ import { useDoc } from '../../../store/docStore'
  */
 
 export interface BuildState {
-  /** Ideas are listed and stepped through. Remembered in this browser (`arch3d.build.ideas`). */
+  /** Ideas are listed and stepped through. Remembered in this browser (`superglass.build.ideas`). */
   showIdeas: boolean
   /** The finding that is open (a `Finding.id` of the list), or null. */
   openFinding: string | null

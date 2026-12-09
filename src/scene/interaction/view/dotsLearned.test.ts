@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * Whether this person has learned the connection dots: two pulls, counted in this browser. Each case opens the
  * module anew, as a page that is loaded does: what it knows it has read from the browser's memory.
  */
-const KEY = 'arch3d.dotsPulled'
+const KEY = 'superglass.dotsPulled'
 
 async function pageOpened(): Promise<typeof import('./dotsLearned')> {
   vi.resetModules()

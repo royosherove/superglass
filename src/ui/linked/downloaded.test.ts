@@ -25,7 +25,7 @@ describe('whether a kept copy is the person’s own download', () => {
   it('is so once the person had that very copy downloaded, under the browser’s key for it, by folder and address', async () => {
     await noteOwnDownload(ADDRESS, FOUND)
     expect(await isOwnDownload(ADDRESS, FOUND)).toBe(true)
-    expect(JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!)).toEqual({ '/home/me/diagrams': { [ADDRESS]: FOUND.fetched } })
+    expect(JSON.parse(localStorage.getItem('superglass.linked.yes.v1')!)).toEqual({ '/home/me/diagrams': { [ADDRESS]: FOUND.fetched } })
   })
 
   it('is not so of another copy of the same address, of another address, or in another workspace folder', async () => {
@@ -41,7 +41,7 @@ describe('whether a kept copy is the person’s own download', () => {
     await noteOwnDownload('https://diagrams.example/team/other.superglass.json', FOUND)
     vi.mocked(workspaceFolder).mockResolvedValue('/home/me/second')
     await noteOwnDownload(ADDRESS, { ...FOUND, fetched: 5 })
-    expect(JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!)).toEqual({
+    expect(JSON.parse(localStorage.getItem('superglass.linked.yes.v1')!)).toEqual({
       '/home/me/diagrams': { [ADDRESS]: FOUND.fetched, 'https://diagrams.example/team/other.superglass.json': FOUND.fetched },
       '/home/me/second': { [ADDRESS]: 5 },
     })
@@ -50,14 +50,14 @@ describe('whether a kept copy is the person’s own download', () => {
   it('remembers nothing, and takes nothing for the person’s own, where no server names a workspace folder', async () => {
     vi.mocked(workspaceFolder).mockResolvedValue(null)
     await noteOwnDownload(ADDRESS, FOUND)
-    expect(localStorage.getItem('arch3d.linked.yes.v1')).toBeNull()
+    expect(localStorage.getItem('superglass.linked.yes.v1')).toBeNull()
     expect(await isOwnDownload(ADDRESS, FOUND)).toBe(false)
   })
 })
 
 describe('how much the browser remembers of the person’s downloads', () => {
   const address = (n: number): string => `https://diagrams.example/team/d${n}.superglass.json`
-  const remembered = (): Record<string, Record<string, number>> => JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!) as Record<string, Record<string, number>>
+  const remembered = (): Record<string, Record<string, number>> => JSON.parse(localStorage.getItem('superglass.linked.yes.v1')!) as Record<string, Record<string, number>>
 
   it('is the 200 newest addresses of a workspace folder: the one that was written longest ago goes', async () => {
     for (let n = 0; n <= 200; n++) await noteOwnDownload(address(n), FOUND)
@@ -101,7 +101,7 @@ describe('how much the browser remembers of the person’s downloads', () => {
 
   it('holds a stored value that is longer than its bound to the bound at the next download', async () => {
     const many = Object.fromEntries(Array.from({ length: 2001 }, (_, n) => [address(n), 1]))
-    localStorage.setItem('arch3d.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': many }))
+    localStorage.setItem('superglass.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': many }))
     await noteOwnDownload(ADDRESS, FOUND)
     const addresses = Object.keys(remembered()['/home/me/diagrams'])
     expect(addresses).toHaveLength(200)

@@ -425,7 +425,7 @@ describe('the folder with two tabs of one browser open', () => {
     const { state } = await taking()
     storage.items.set(FOLDER_KEY, '{"checkout":{"folder":"~/code/other"}}')
     // Another key's change is not this memory's.
-    told('arch3d.agent.harness')
+    told('superglass.agent.harness')
     expect(folderInUse(state(), 'checkout')).toBeNull()
     told(FOLDER_KEY)
     expect(folderInUse(state(), 'checkout')).toBe('~/code/other')

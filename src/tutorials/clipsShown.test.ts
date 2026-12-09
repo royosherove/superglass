@@ -15,7 +15,7 @@ describe('the switch for the clips', () => {
   it('keeps one key while the clips are hidden, and none once they are shown again', () => {
     showClips(false)
     expect(clipsShown()).toBe(false)
-    expect({ ...window.localStorage }).toEqual({ 'arch3d.tutorial.clips': 'off' })
+    expect({ ...window.localStorage }).toEqual({ 'superglass.tutorial.clips': 'off' })
     showClips(true)
     expect(clipsShown()).toBe(true)
     expect(window.localStorage.length).toBe(0)

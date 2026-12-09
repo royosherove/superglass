@@ -187,7 +187,7 @@ describe('asking for the fifth view', () => {
     viewLoadEnded('bottleneck')
     expect(useUI.getState().factoryView).toBe('bottleneck')
     expect(enteredView()).toBe('bottleneck')
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('bottleneck')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('bottleneck')
   })
 })
 
@@ -260,13 +260,13 @@ describe('asking for a view that waits for its card (T9.8, item 4; the test make
     // Still loading: it has not said, and what this browser keeps is what was asked for.
     expect(useUI.getState().factoryView).toBe('bottleneck')
     expect(enteredView()).toBe('bottleneck')
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('bottleneck')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('bottleneck')
     viewLoadEnded('bottleneck')
     expect(useUI.getState().factoryView).toBe('build')
     expect(enteredView()).toBe('build')
     expect(useRun.getState().motion).toBe('beats')
     // The next start of this browser opens Build too.
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('build')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('build')
     // And from then on whoever asks gets Build: the store, the address.
     useUI.getState().setFactoryView('story')
     useUI.getState().setFactoryView('bottleneck')

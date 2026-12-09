@@ -20,8 +20,8 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Where this browser keeps the choice (src/store/shellChoice.ts), and the size of the interface's text (src/ui/settings). */
-const KEY = 'arch3d.shell'
-const TEXT_KEY = 'arch3d.textSize'
+const KEY = 'superglass.shell'
+const TEXT_KEY = 'superglass.textSize'
 const BUILD = 'sample=ai-software-factory&mode=2d'
 const TOP = '[data-testid="lean-top"]'
 const PLACE = '[data-testid="lean-place"]'

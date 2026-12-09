@@ -73,7 +73,7 @@ const browsers = {
 
 /**
  * Every key of `localStorage` and of `sessionStorage` as the BROWSER holds it, read with the browser's own
- * function, but the tutorials' own (`arch3d.tutorials`, `arch3d.tutorial.*`), which a tutorial is meant to change.
+ * function, but the tutorials' own (`superglass.tutorials`, `superglass.tutorial.*`), which a tutorial is meant to change.
  */
 function browserHolds(): Record<string, string | null> {
   const all: Record<string, string | null> = {}
@@ -83,7 +83,7 @@ function browserHolds(): Record<string, string | null> {
   ] as const) {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      if (key === null || key === 'arch3d.tutorials' || key.startsWith('arch3d.tutorial.')) continue
+      if (key === null || key === 'superglass.tutorials' || key.startsWith('superglass.tutorial.')) continue
       all[`${name}: ${key}`] = browsers.getItem.call(storage, key)
     }
   }
@@ -230,7 +230,7 @@ describe('what the address asks to practise (P1)', () => {
 
   it('does nothing as it is loaded, at an address that asks for a practice session: no storage is touched and no listener is added', async () => {
     visit('?tutorial=first-steps')
-    localStorage.setItem('arch3d.interface', 'basic')
+    localStorage.setItem('superglass.interface', 'basic')
     vi.resetModules()
     // Everything it imports is loaded first, so that only its own lines run under the watch.
     await Promise.all([
@@ -560,7 +560,7 @@ describe('nothing of the browser\'s is written while it lasts, and how it ends (
   })
 
   it('no session lasts over a drawing that is not its own: whoever listened to the document BEFORE persistence did hears of an example with the session over already', () => {
-    otherTabSets('arch3d.interface', 'basic')
+    otherTabSets('superglass.interface', 'basic')
     // A store that listens to the document since its module loaded, so it is told of a change before persistence is.
     const heard: Array<{ name: string; inPractice: boolean; put: boolean | null; reads: string | null }> = []
     const stopListening = useDoc.subscribe((state, before) => {
@@ -570,9 +570,9 @@ describe('nothing of the browser\'s is written while it lasts, and how it ends (
         name: state.doc.name,
         inPractice: inPractice(),
         put: example ? putPractice(practiceDrawing('Too late')) : null,
-        reads: localStorage.getItem('arch3d.interface'),
+        reads: localStorage.getItem('superglass.interface'),
       })
-      localStorage.setItem('arch3d.story', `written as "${state.doc.name}" arrived`)
+      localStorage.setItem('superglass.story', `written as "${state.doc.name}" arrived`)
     })
     try {
       open('?tutorial=first-steps')
@@ -582,7 +582,7 @@ describe('nothing of the browser\'s is written while it lasts, and how it ends (
         { name: PRACTICE_NAME, inPractice: true, put: null, reads: null },
         { name: 'Practice: first steps', inPractice: true, put: null, reads: null },
       ])
-      expect(inBrowser('arch3d.story')).toBeNull()
+      expect(inBrowser('superglass.story')).toBeNull()
 
       // The examples browser puts its example in the store itself.
       const example = diagram('Another example')
@@ -593,8 +593,8 @@ describe('nothing of the browser\'s is written while it lasts, and how it ends (
       expect(inPractice()).toBe(false)
       expect(useKeeping.getState().browserCopy).toBe('kept')
       // The switches stay the page's own for its life: what that listener wrote is not in the browser.
-      expect(inBrowser('arch3d.story')).toBeNull()
-      expect(localStorage.getItem('arch3d.story')).toBe('written as "Another example" arrived')
+      expect(inBrowser('superglass.story')).toBeNull()
+      expect(localStorage.getItem('superglass.story')).toBe('written as "Another example" arrived')
     } finally {
       stopListening()
     }
@@ -781,14 +781,14 @@ describe('the welcome card takes a practice session for an example (P6)', () => 
 describe('the switches this browser remembers are neither read nor changed (P7)', () => {
   /** A browser that remembers Basic, Story with its dock open, the signs off, a scenario in hand and a recent command. */
   function rememberedSwitches(): void {
-    localStorage.setItem('arch3d.interface', 'basic')
-    localStorage.setItem('arch3d.factoryView', 'story')
-    localStorage.setItem('arch3d.dock.2', '{"story":{"open":true,"height":300}}')
-    localStorage.setItem('arch3d.waits', 'off')
-    localStorage.setItem('arch3d.scenarios', '{"d_mine":"s_told"}')
-    localStorage.setItem('arch3d.palette.recent', '["view.fit"]')
-    localStorage.setItem('arch3d.story', '{"speed":2}')
-    localStorage.setItem('arch3d.theme', 'dark')
+    localStorage.setItem('superglass.interface', 'basic')
+    localStorage.setItem('superglass.factoryView', 'story')
+    localStorage.setItem('superglass.dock.2', '{"story":{"open":true,"height":300}}')
+    localStorage.setItem('superglass.waits', 'off')
+    localStorage.setItem('superglass.scenarios', '{"d_mine":"s_told"}')
+    localStorage.setItem('superglass.palette.recent', '["view.fit"]')
+    localStorage.setItem('superglass.story', '{"speed":2}')
+    localStorage.setItem('superglass.theme', 'dark')
   }
 
   it('a session that changes every switch: no key of the browser differs, and the session reads back what it wrote', () => {
@@ -803,7 +803,7 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     expect(Storage.prototype.removeItem).not.toBe(browsers.removeItem)
 
     // What the browser holds reads as not there: the session starts as a browser that remembers nothing.
-    for (const key of ['arch3d.interface', 'arch3d.factoryView', 'arch3d.dock.2', 'arch3d.waits', 'arch3d.scenarios', 'arch3d.palette.recent', 'arch3d.story']) {
+    for (const key of ['superglass.interface', 'superglass.factoryView', 'superglass.dock.2', 'superglass.waits', 'superglass.scenarios', 'superglass.palette.recent', 'superglass.story']) {
       expect(localStorage.getItem(key), key).toBeNull()
       expect(inBrowser(key), key).not.toBeNull()
     }
@@ -817,25 +817,25 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     ui.setWaits(!ui.waits)
     pickScenario('s_practice')
     noteRecentCommand('edit.undo')
-    localStorage.removeItem('arch3d.story')
-    localStorage.setItem('arch3d.bottleneck', '{"signs":true}')
+    localStorage.removeItem('superglass.story')
+    localStorage.setItem('superglass.bottleneck', '{"signs":true}')
     vi.advanceTimersByTime(60_000)
 
     expect(browserHolds()).toEqual(before)
     // And the session reads back what it wrote.
-    expect(localStorage.getItem('arch3d.interface')).toBe(useUI.getState().appMode)
-    expect(localStorage.getItem('arch3d.factoryView')).toBe(view)
-    expect(JSON.parse(localStorage.getItem('arch3d.dock.2')!)).toEqual({ [view]: { open: useUI.getState().dock[view].open, height: 333 } })
-    expect(localStorage.getItem('arch3d.waits')).toBe(useUI.getState().waits ? 'on' : 'off')
-    expect(JSON.parse(localStorage.getItem('arch3d.scenarios')!)).toEqual({ [drawing.id]: 's_practice' })
+    expect(localStorage.getItem('superglass.interface')).toBe(useUI.getState().appMode)
+    expect(localStorage.getItem('superglass.factoryView')).toBe(view)
+    expect(JSON.parse(localStorage.getItem('superglass.dock.2')!)).toEqual({ [view]: { open: useUI.getState().dock[view].open, height: 333 } })
+    expect(localStorage.getItem('superglass.waits')).toBe(useUI.getState().waits ? 'on' : 'off')
+    expect(JSON.parse(localStorage.getItem('superglass.scenarios')!)).toEqual({ [drawing.id]: 's_practice' })
     expect(recentCommandIds()[0]).toBe('edit.undo')
-    expect(JSON.parse(localStorage.getItem('arch3d.palette.recent')!)[0]).toBe('edit.undo')
-    expect(localStorage.getItem('arch3d.story')).toBeNull()
-    expect(localStorage.getItem('arch3d.bottleneck')).toBe('{"signs":true}')
+    expect(JSON.parse(localStorage.getItem('superglass.palette.recent')!)[0]).toBe('edit.undo')
+    expect(localStorage.getItem('superglass.story')).toBeNull()
+    expect(localStorage.getItem('superglass.bottleneck')).toBe('{"signs":true}')
 
     // A reload in the middle starts the session's map empty again.
     reload('?tutorial=first-steps')
-    for (const key of ['arch3d.interface', 'arch3d.factoryView', 'arch3d.dock.2', 'arch3d.waits', 'arch3d.scenarios', 'arch3d.palette.recent', 'arch3d.bottleneck']) {
+    for (const key of ['superglass.interface', 'superglass.factoryView', 'superglass.dock.2', 'superglass.waits', 'superglass.scenarios', 'superglass.palette.recent', 'superglass.bottleneck']) {
       expect(localStorage.getItem(key), key).toBeNull()
     }
     expect(browserHolds()).toEqual(before)
@@ -890,38 +890,38 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     open('?tutorial=first-steps')
     // The theme through its setter.
     useUI.getState().setTheme('light')
-    expect(inBrowser('arch3d.theme')).toBe('light')
-    expect(localStorage.getItem('arch3d.theme')).toBe('light')
+    expect(inBrowser('superglass.theme')).toBe('light')
+    expect(localStorage.getItem('superglass.theme')).toBe('light')
 
     const through = [
-      'arch3d.singleKeys',
-      'arch3d.keyboardLayout',
-      'arch3d.pointer',
-      'arch3d.scroll',
-      'arch3d.scrollSaid',
-      'arch3d.scrollPanSaid',
-      'arch3d.scrollWheelSaid',
-      'arch3d.marker',
-      'arch3d.textSize',
-      'arch3d.startEnd',
-      'arch3d.names',
-      'arch3d.roomLight',
-      'arch3d.sidePanelWidth',
-      'arch3d.sheetSliders',
-      'arch3d.liveFeedUrl',
-      'arch3d.agent.model',
-      'arch3d.agent.chats',
-      'arch3d.tutorials',
-      'arch3d.tutorial.anything',
-      'arch3d.factoryWelcome',
-      'arch3d.probe',
+      'superglass.singleKeys',
+      'superglass.keyboardLayout',
+      'superglass.pointer',
+      'superglass.scroll',
+      'superglass.scrollSaid',
+      'superglass.scrollPanSaid',
+      'superglass.scrollWheelSaid',
+      'superglass.marker',
+      'superglass.textSize',
+      'superglass.startEnd',
+      'superglass.names',
+      'superglass.roomLight',
+      'superglass.sidePanelWidth',
+      'superglass.sheetSliders',
+      'superglass.liveFeedUrl',
+      'superglass.agent.model',
+      'superglass.agent.chats',
+      'superglass.tutorials',
+      'superglass.tutorial.anything',
+      'superglass.factoryWelcome',
+      'superglass.probe',
       AUTOSAVE_KEY,
       AUTOSAVE_META_KEY,
       RECENT_KEY,
       recentKey('d_some_diagram'),
-      'arch3d.previous.v1',
-      'arch3d.opened.v1',
-      'arch3d.opened.workspace.v1',
+      'superglass.previous.v1',
+      'superglass.opened.v1',
+      'superglass.opened.workspace.v1',
       'somebody.elses.key',
       'arch3dnot.ours',
     ]
@@ -934,7 +934,7 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     }
 
     // The tab's own storage is the browser's, but the one key that says which file the tab's diagram is in.
-    for (const key of ['arch3d.tutorial.from', TAB_KEY, VIEW_KEY, 'arch3d.interface', 'anything']) {
+    for (const key of ['superglass.tutorial.from', TAB_KEY, VIEW_KEY, 'superglass.interface', 'anything']) {
       sessionStorage.setItem(key, 'in the tab')
       expect(browsers.getItem.call(sessionStorage, key), key).toBe('in the tab')
       sessionStorage.removeItem(key)
@@ -952,26 +952,26 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     const mine = useUI.getState().factoryView
 
     // The person opens another view in their own tab, and turns the signs on there.
-    otherTabSets('arch3d.factoryView', 'bottleneck')
-    otherTabSets('arch3d.waits', 'on')
+    otherTabSets('superglass.factoryView', 'bottleneck')
+    otherTabSets('superglass.waits', 'on')
     // The practice tab goes on reading its own.
-    expect(localStorage.getItem('arch3d.factoryView')).toBe(mine)
+    expect(localStorage.getItem('superglass.factoryView')).toBe(mine)
     useUI.getState().setWaits(!useUI.getState().waits)
     useUI.getState().setAppMode(useUI.getState().appMode === 'basic' ? 'factory' : 'basic')
 
     // However the practice tab goes away: closed (its page is gone), or ended.
     leavePage()
-    expect(inBrowser('arch3d.factoryView')).toBe('bottleneck')
-    expect(inBrowser('arch3d.waits')).toBe('on')
-    expect(inBrowser('arch3d.interface')).toBe('basic')
-    expect(inBrowser('arch3d.dock.2')).toBe('{"story":{"open":true,"height":300}}')
+    expect(inBrowser('superglass.factoryView')).toBe('bottleneck')
+    expect(inBrowser('superglass.waits')).toBe('on')
+    expect(inBrowser('superglass.interface')).toBe('basic')
+    expect(inBrowser('superglass.dock.2')).toBe('{"story":{"open":true,"height":300}}')
     shutdownPersistence()
     // Ended, the tab still reads its own; the page that is loaded next reads the browser's.
-    expect(localStorage.getItem('arch3d.factoryView')).toBe(mine)
+    expect(localStorage.getItem('superglass.factoryView')).toBe(mine)
     leavePracticePage()
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('bottleneck')
-    expect(localStorage.getItem('arch3d.waits')).toBe('on')
-    expect(localStorage.getItem('arch3d.interface')).toBe('basic')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('bottleneck')
+    expect(localStorage.getItem('superglass.waits')).toBe('on')
+    expect(localStorage.getItem('superglass.interface')).toBe('basic')
   })
 
   it('after the session has ended the tab keeps its switches to itself for the page\'s life: every switch turned, File, New, ONE switch turned, and the browser remembers what it did, to the byte', () => {
@@ -987,8 +987,8 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     leavePage()
     shutdownPersistence()
     const before = switchesHeld()
-    expect(before['local: arch3d.palette.recent']).toBe('["view.zoomIn","view.fit"]')
-    expect(before['local: arch3d.railLastUsed']).toBe(`{"${BASIC_SHAPES}":"diamond"}`)
+    expect(before['local: superglass.palette.recent']).toBe('["view.zoomIn","view.fit"]')
+    expect(before['local: superglass.railLastUsed']).toBe(`{"${BASIC_SHAPES}":"diamond"}`)
 
     open('?tutorial=first-steps')
     putPractice(practiceDrawing())
@@ -1006,7 +1006,7 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     pickScenario('s_practice')
     noteRecentCommand('edit.undo')
     rememberUse(BASIC_SHAPES, 'ellipse')
-    localStorage.setItem('arch3d.story', '{"closeIn":false,"dim":true}')
+    localStorage.setItem('superglass.story', '{"closeIn":false,"dim":true}')
     expect(switchesHeld()).toEqual(before)
 
     // File, New in the practice tab: the session is over, and the person works on there.
@@ -1024,18 +1024,18 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     useUI.getState().setWaits(!useUI.getState().waits)
     noteRecentCommand('edit.redo')
     rememberUse(BASIC_SHAPES, 'roundedBox')
-    localStorage.setItem('arch3d.story', '{"closeIn":false,"dim":false}')
+    localStorage.setItem('superglass.story', '{"closeIn":false,"dim":false}')
     edit('A shape of my own')
     pause()
     // The diagram is kept as any, and of the switches the browser remembers what it did, to the byte.
     expect(autosaved()!.nodes).not.toEqual({})
     expect(switchesHeld()).toEqual(before)
     // The tab reads back its own.
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('observe')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('observe')
     expect(recentCommandIds()[0]).toBe('edit.redo')
     // A choice of the person's own goes through, as it did all along.
     useUI.getState().setTheme('light')
-    expect(inBrowser('arch3d.theme')).toBe('light')
+    expect(inBrowser('superglass.theme')).toBe('light')
 
     // The page loaded again is a page like any other: it reads what the browser remembers, and a switch
     // changed there is written for real.
@@ -1043,13 +1043,13 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     expect(Storage.prototype.getItem).toBe(browsers.getItem)
     expect(Storage.prototype.setItem).toBe(browsers.setItem)
     expect(Storage.prototype.removeItem).toBe(browsers.removeItem)
-    expect(localStorage.getItem('arch3d.interface')).toBe('basic')
-    expect(localStorage.getItem('arch3d.story')).toBe('{"speed":2}')
+    expect(localStorage.getItem('superglass.interface')).toBe('basic')
+    expect(localStorage.getItem('superglass.story')).toBe('{"speed":2}')
     useUI.getState().setWaits(true)
     useUI.getState().setWaits(false)
-    expect(inBrowser('arch3d.waits')).toBe('off')
+    expect(inBrowser('superglass.waits')).toBe('off')
     useUI.getState().setWaits(true)
-    expect(inBrowser('arch3d.waits')).toBe('on')
+    expect(inBrowser('superglass.waits')).toBe('on')
   })
 
   it('is laid over whatever stands on the three functions as it starts, and gives exactly that back', () => {
@@ -1061,8 +1061,8 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
     useUI.getState().setWaits(!useUI.getState().waits)
     useUI.getState().setTheme(useUI.getState().theme === 'light' ? 'dark' : 'light')
     // A session's key never reaches the browser's function; a key that goes through does.
-    expect(writes('arch3d.waits')).toBe(0)
-    expect(writes('arch3d.theme')).toBe(1)
+    expect(writes('superglass.waits')).toBe(0)
+    expect(writes('superglass.theme')).toBe(1)
     // It stays for the page's life, and goes with the page.
     shutdownPersistence()
     expect(Storage.prototype.setItem).not.toBe(spied)
@@ -1072,8 +1072,8 @@ describe('the switches this browser remembers are neither read nor changed (P7)'
 
   it('answers nothing where storage is not this page\'s own: a call on another object is the browser\'s to refuse', () => {
     open('?tutorial=first-steps')
-    expect(() => Storage.prototype.getItem.call({}, 'arch3d.interface')).toThrow()
-    expect(() => Storage.prototype.setItem.call({}, 'arch3d.interface', 'basic')).toThrow()
+    expect(() => Storage.prototype.getItem.call({}, 'superglass.interface')).toThrow()
+    expect(() => Storage.prototype.setItem.call({}, 'superglass.interface', 'basic')).toThrow()
   })
 })
 
@@ -1146,7 +1146,7 @@ describe('with the local server (P8)', () => {
   })
 
   it('ends when the person links the tab themselves: the chat\'s "Save to the workspace and continue"', async () => {
-    localStorage.setItem('arch3d.waits', 'on')
+    localStorage.setItem('superglass.waits', 'on')
     const server = fakeServer(diagram('Checkout'))
     open('?tutorial=first-steps&task=3')
     await connectToWorkspace()
@@ -1154,7 +1154,7 @@ describe('with the local server (P8)', () => {
     putPractice(drawing)
     edit('A task done')
     useUI.getState().setWaits(false)
-    expect(inBrowser('arch3d.waits')).toBe('on')
+    expect(inBrowser('superglass.waits')).toBe('on')
     expect(server.asked).toEqual(['GET /api/health'])
 
     // What the button runs (src/ui/agent/workspace.ts): the drawing on the stage is given a file in the
@@ -1175,13 +1175,13 @@ describe('with the local server (P8)', () => {
     expect(Storage.prototype.setItem).not.toBe(browsers.setItem)
     useUI.getState().setWaits(true)
     useUI.getState().setWaits(false)
-    expect(inBrowser('arch3d.waits')).toBe('on')
+    expect(inBrowser('superglass.waits')).toBe('on')
     // The page that is loaded next writes it for real.
     leavePracticePage()
     expect(Storage.prototype.setItem).toBe(browsers.setItem)
     useUI.getState().setWaits(true)
     useUI.getState().setWaits(false)
-    expect(inBrowser('arch3d.waits')).toBe('off')
+    expect(inBrowser('superglass.waits')).toBe('off')
   })
 
   it('ends with shutdownPersistence, and says no longer that it is a practice drawing', () => {

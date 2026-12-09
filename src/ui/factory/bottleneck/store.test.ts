@@ -5,10 +5,10 @@ import { asideFor, initialBottleneck, keptFor, useBottleneck } from './store'
 /*
  * What only the Bottleneck view knows (ai-factory-toc.md, T3.7): the cursor, what was put aside, what was kept,
  * what was made the drawing's own, the card's fold, and what of it this browser remembers under
- * `arch3d.bottleneck`.
+ * `superglass.bottleneck`.
  */
 
-const KEY = 'arch3d.bottleneck'
+const KEY = 'superglass.bottleneck'
 const kept = (): unknown => JSON.parse(localStorage.getItem(KEY) ?? 'null')
 
 beforeEach(() => {

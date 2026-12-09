@@ -4,12 +4,12 @@ import { memoryStorage } from '../../store/testkit'
 import { DEFAULT_WALLS, WALL_SIZES, wallsOf } from './zoneWallChoice'
 
 /**
- * A person's choice of a zone's walls as this browser keeps it: one object under `arch3d.zoneWalls`, read once a
+ * A person's choice of a zone's walls as this browser keeps it: one object under `superglass.zoneWalls`, read once a
  * page, kept while it differs from the defaults and removed when it does not; and what each size is to the
  * geometry.
  */
 
-const KEY = 'arch3d.zoneWalls'
+const KEY = 'superglass.zoneWalls'
 const STORED_ZONE = { width: 440, depth: 300, height: 2 }
 
 /** The module as a page that loads with `kept` in the browser's memory has it. */
@@ -57,7 +57,7 @@ describe('the kept choice of a zone’s walls', () => {
     expect(page.zoneWallsInUse()).toBe(1)
   })
 
-  it('is what the browser keeps under arch3d.zoneWalls, field by field; what is no choice of a field is its default', async () => {
+  it('is what the browser keeps under superglass.zoneWalls, field by field; what is no choice of a field is its default', async () => {
     expect((await pageWith('{"size":"medium"}')).zoneWalls()).toEqual({ shown: 'always', size: 'medium' })
     expect((await pageWith('{"shown":"sometimes","size":"huge","colour":"red"}')).zoneWalls()).toEqual(DEFAULT_WALLS)
     expect((await pageWith('not json')).zoneWalls()).toEqual(DEFAULT_WALLS)
@@ -88,7 +88,7 @@ describe('the kept choice of a zone’s walls', () => {
     const changedElsewhere = (key: string | null) => thisWindow.dispatchEvent(Object.assign(new Event('storage'), { key }))
 
     localStorage.setItem(KEY, '{"size":"small"}')
-    changedElsewhere('arch3d.another')
+    changedElsewhere('superglass.another')
     expect([told.mock.calls.length, page.zoneWallsInUse()]).toEqual([0, 1])
     changedElsewhere(KEY)
     expect([told.mock.calls.length, page.zoneWallsInUse()]).toEqual([1, 0.25])

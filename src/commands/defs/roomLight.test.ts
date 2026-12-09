@@ -22,7 +22,7 @@ vi.mock('../../persistence', async () => (await import('./standIns')).persistenc
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
 
 const SPOTLIGHT = 'factory.present.spotlight'
-const KEY = 'arch3d.roomLight'
+const KEY = 'superglass.roomLight'
 
 /** A fresh copy of the interface's store, as a page load makes it, over the given storage. */
 async function load(storage: unknown) {

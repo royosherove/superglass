@@ -74,7 +74,7 @@ describe('the roadmap on the phases’ bar', () => {
   })
 
   it('shows done a day until a person chooses another number', async () => {
-    localStorage.removeItem('arch3d.phaseNumber')
+    localStorage.removeItem('superglass.phaseNumber')
     vi.resetModules()
     const fresh = await import('./choice')
     expect(fresh.useRoadmapChoice.getState().which).toBe('done')
@@ -103,7 +103,7 @@ describe('the roadmap on the phases’ bar', () => {
     await draw(part('roadmap.number').render())
     act(() => useRoadmapChoice.getState().choose('done'))
     expect(number()!.textContent).toBe('Done 42 a day, was 16 a day (better)')
-    expect(localStorage.getItem('arch3d.phaseNumber')).toBe('done')
+    expect(localStorage.getItem('superglass.phaseNumber')).toBe('done')
   })
 
   it('tells the same sentence as the fact of a phase, with what the number is from', () => {

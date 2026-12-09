@@ -106,7 +106,7 @@ beforeEach(() => {
   toasts = recordToasts()
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
-  localStorage.removeItem('arch3d.linked.yes.v1')
+  localStorage.removeItem('superglass.linked.yes.v1')
   sent = []
   answer = undefined
   waiting = []
@@ -304,7 +304,7 @@ describe('a diagram that came', () => {
     expect(useDoc.getState().doc.id).not.toBe('linked.d_trusted1')
     expect(toasts.messages()).toEqual(['Kept in this workspace, your download of 14:02, from diagrams.example: “Payments”.'])
     // The browser remembers the yes to this very copy, by the workspace's folder and the address.
-    expect(JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!)).toEqual({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } })
+    expect(JSON.parse(localStorage.getItem('superglass.linked.yes.v1')!)).toEqual({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } })
     expect(isOpen()).toBe(false)
     expect(sent).toHaveLength(1)
   })
@@ -319,7 +319,7 @@ describe('a diagram that came', () => {
     wait()
     press(yes()!)
     await settle()
-    expect(localStorage.getItem('arch3d.linked.yes.v1')).toBeNull()
+    expect(localStorage.getItem('superglass.linked.yes.v1')).toBeNull()
     expect(toasts.messages()).toEqual([line])
   })
 
@@ -390,7 +390,7 @@ describe('a diagram that came', () => {
     expect(no().textContent).toBe('Close')
     expect(toasts.messages()).toEqual([])
     // The download was the person's own, so the next going inside says so.
-    expect(JSON.parse(localStorage.getItem('arch3d.linked.yes.v1')!)).toEqual({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } })
+    expect(JSON.parse(localStorage.getItem('superglass.linked.yes.v1')!)).toEqual({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } })
   })
 })
 
@@ -519,7 +519,7 @@ describe('any other answer', () => {
     expect(isOpen()).toBe(false)
     expect(tabNames()).toEqual([cameFrom, 'Payments*'])
     expect(toasts.messages()).toEqual(['Kept in this workspace, not checked against the address, from raw.example: “Payments”.'])
-    expect(localStorage.getItem('arch3d.linked.yes.v1')).toBeNull()
+    expect(localStorage.getItem('superglass.linked.yes.v1')).toBeNull()
   })
 
   it.each<[string, () => void]>([

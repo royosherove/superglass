@@ -566,7 +566,7 @@ test('a lesson: the lesson of drawing in a browser that keeps the simple UI is t
   const errors = await opened(page, 'shell=lean&sample=tiny&mode=2d')
   await expect(page.locator('.app')).toHaveClass(SIMPLE)
   expect(asked.length, 'the simple UI’s own page asks for its folder').toBeGreaterThan(0)
-  await page.evaluate(() => window.localStorage.setItem('arch3d.shell', 'lean'))
+  await page.evaluate(() => window.localStorage.setItem('superglass.shell', 'lean'))
 
   asked.length = 0
   await page.goto('/?tutorial=drawing')

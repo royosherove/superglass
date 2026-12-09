@@ -79,7 +79,7 @@ export const WALK_THEMES = ['dark', 'light']
 /* -------------------------------------------------------------- the names of 7.4, A */
 
 const SEED_FILE = path.join(ROOT, 'src/persistence/testing/old/dev-workflow.arch3d.json')
-const AUTOSAVE_KEY = 'arch3d.autosave.v1'
+const AUTOSAVE_KEY = 'superglass.autosave.v1'
 const SECOND_SEED = 'ticket-to-pull-request'
 const REFERENCE = 'Agent platform 2027'
 const REFERENCE_ID = 'agent-platform-2027'
@@ -530,7 +530,7 @@ function readPage(what, arg) {
       try {
         for (let i = 0; i < window.localStorage.length; i++) {
           const name = window.localStorage.key(i)
-          if (name && name.startsWith('arch3d.dock')) kept[name] = window.localStorage.getItem(name)
+          if (name && name.startsWith('superglass.dock')) kept[name] = window.localStorage.getItem(name)
         }
       } catch {
         return null
@@ -942,7 +942,7 @@ function seedBrowser({ key, text, theme, firstWave }) {
     if (window.location.search !== '') return
     if (window.localStorage.getItem(key) !== null) return
     window.localStorage.setItem(key, window.sessionStorage.getItem('walk.seed') ?? text)
-    window.localStorage.setItem('arch3d.theme', theme)
+    window.localStorage.setItem('superglass.theme', theme)
     // And what the app it ran before left beside the diagram.
     for (const [name, value] of Object.entries(firstWave ?? {})) window.localStorage.setItem(name, value)
   } catch {
@@ -953,13 +953,13 @@ function seedBrowser({ key, text, theme, firstWave }) {
 /**
  * What an earlier build of the app wrote into a browser at every load, as a browser that ran that build holds it: the
  * docks of all four views, closed, and a mark of Build's. A person's browser may have run that build, so the browser
- * of (a) holds them too. This build keeps its docks under a key of its own, `arch3d.dock.2`, and does not read
+ * of (a) holds them too. This build keeps its docks under a key of its own, `superglass.dock.2`, and does not read
  * the earlier record: step (f) holds that Observe's dock has its rows all the same, and that
  * the older record is left where it is.
  */
 const FIRST_WAVE_KEYS = {
-  'arch3d.dock': JSON.stringify({ build: { open: false, height: 200 }, story: { open: false, height: 240 }, simulate: { open: false, height: 240 }, observe: { open: false, height: 240 } }),
-  'arch3d.build.dockStarted': 'started',
+  'superglass.dock': JSON.stringify({ build: { open: false, height: 200 }, story: { open: false, height: 240 }, simulate: { open: false, height: 240 }, observe: { open: false, height: 240 } }),
+  'superglass.build.dockStarted': 'started',
 }
 
 /* ------------------------------------------------------- check 25, at every switch */
@@ -1777,14 +1777,14 @@ function checkOneSteps(kept = newMemory()) {
         // this build does not read that record, and leaves it where it is. A build that reads
         // it takes "closed" for a person's choice, and Observe has no rows: that is a failure, said as one.
         const stored = docks?.kept ?? {}
-        const own = Object.keys(stored).filter((name) => name !== 'arch3d.dock')
+        const own = Object.keys(stored).filter((name) => name !== 'superglass.dock')
         const dockSays = dock
           ? `shows ${dock.inPage} of its ${dock.count ?? 'uncounted'} rows`
           : docks?.open === false
             ? `is not on the page: Observe's dock is closed (useUI.dock.observe.open is false) and no key of the walk closes it. ${
                 own.length > 0
                   ? `This build's own record says: ${own.map((name) => `${name} ${stored[name]}`).join('; ')}`
-                  : stored['arch3d.dock'] !== undefined
+                  : stored['superglass.dock'] !== undefined
                     ? "This build took the first wave's record for a person's choice, which it must not read, unless Observe's dock does not start open (11.2)"
                     : "Nothing in the browser says so: Observe's dock does not start open (11.2)"
               }`
@@ -1795,8 +1795,8 @@ function checkOneSteps(kept = newMemory()) {
           { expectation: "(f) the dock has its rows in a browser that ran the first wave's app", expected: "the first wave's record of the docks (all four closed) still in the browser as it was left, not read: Observe's dock open, with its rows" },
           !docks
             ? "the browser's storage could not be read"
-            : `the earlier record ${stored['arch3d.dock'] === undefined ? 'is not in the browser' : stored['arch3d.dock'] === FIRST_WAVE_KEYS['arch3d.dock'] ? 'is as the first wave left it' : `was written over: ${stored['arch3d.dock']}`}; this build keeps ${own.length > 0 ? own.join(', ') : 'no record of its own yet'}; the dock ${dockSays}`,
-          !docks ? 'not yet' : !dock ? noDock : stored['arch3d.dock'] === FIRST_WAVE_KEYS['arch3d.dock'] && dock.inPage > 0 && dock.count === 40,
+            : `the earlier record ${stored['superglass.dock'] === undefined ? 'is not in the browser' : stored['superglass.dock'] === FIRST_WAVE_KEYS['superglass.dock'] ? 'is as the first wave left it' : `was written over: ${stored['superglass.dock']}`}; this build keeps ${own.length > 0 ? own.join(', ') : 'no record of its own yet'}; the dock ${dockSays}`,
+          !docks ? 'not yet' : !dock ? noDock : stored['superglass.dock'] === FIRST_WAVE_KEYS['superglass.dock'] && dock.inPage > 0 && dock.count === 40,
         )
 
         // The second pass (14.2): the forty are the engine's forty, as it is now, each with its own figures.

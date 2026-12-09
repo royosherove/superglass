@@ -547,7 +547,7 @@ describe('chats per diagram', () => {
     await before.agent.check()
     await before.agent.send('Explain this diagram')
     const id = before.chat().chatId
-    expect(JSON.parse(before.session.getItem('arch3d.agent.chats')!)).toEqual({ checkout: id })
+    expect(JSON.parse(before.session.getItem('superglass.agent.chats')!)).toEqual({ checkout: id })
 
     // The page is loaded again: a new store, the same session storage, and the server remembers.
     const after = setup({ session: before.session })
@@ -585,10 +585,10 @@ describe('chats per diagram', () => {
     expect(fake.forgotten).toEqual([old])
     expect(fake.streams.get(old)?.closed).toBe(true)
     // The chat that was forgotten is not asked for after a reload; the new one is remembered from its first turn.
-    expect(JSON.parse(session.getItem('arch3d.agent.chats')!)).toEqual({})
+    expect(JSON.parse(session.getItem('superglass.agent.chats')!)).toEqual({})
     expect(agent.isWorking()).toBe(false)
     await agent.send('Start again')
-    expect(JSON.parse(session.getItem('arch3d.agent.chats')!)).toEqual({ checkout: chat().chatId })
+    expect(JSON.parse(session.getItem('superglass.agent.chats')!)).toEqual({ checkout: chat().chatId })
   })
 
   it('never asks the server for a chat it cannot know: one without a turn, or one it has forgotten', async () => {
@@ -726,22 +726,22 @@ describe('the harness', () => {
     const { agent, fake, local, state, chat } = setup()
     await agent.check()
     agent.chooseHarness('kiro')
-    expect(local.getItem('arch3d.agent.harness')).toBe('kiro')
+    expect(local.getItem('superglass.agent.harness')).toBe('kiro')
     expect(harnessInUse(state())?.id).toBe('kiro')
     await agent.send('Explain this diagram')
     expect(fake.turns[0].request.harness).toBe('kiro')
     expect(chat().turns[0].harness).toBe('Kiro CLI')
 
     agent.chooseHarness('claude')
-    expect(local.getItem('arch3d.agent.harness')).toBeNull()
+    expect(local.getItem('superglass.agent.harness')).toBeNull()
     agent.chooseHarness('no-such-harness')
     expect(harnessInUse(state())?.id).toBe('claude')
 
     // The next visit starts with the remembered one; one that is no longer listed falls back to the default.
-    const again = setup({ local: memory({ 'arch3d.agent.harness': 'codex' }) })
+    const again = setup({ local: memory({ 'superglass.agent.harness': 'codex' }) })
     await again.agent.check()
     expect(harnessInUse(again.state())).toMatchObject({ id: 'codex', installed: false })
-    const stale = setup({ local: memory({ 'arch3d.agent.harness': 'gone' }) })
+    const stale = setup({ local: memory({ 'superglass.agent.harness': 'gone' }) })
     await stale.agent.check()
     expect(harnessInUse(stale.state())?.id).toBe('claude')
   })

@@ -46,7 +46,7 @@ async function open(page: Page, where: WheelWhere, scroll: Scroll = 'zoom', quer
       if (mac) Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })
       if (safari) (window as unknown as { GestureEvent: unknown }).GestureEvent = class {}
       // Once: a reload keeps what the page kept since.
-      if (scroll !== 'zoom' && window.localStorage.getItem('e2e.seeded') === null) window.localStorage.setItem('arch3d.scroll', scroll)
+      if (scroll !== 'zoom' && window.localStorage.getItem('e2e.seeded') === null) window.localStorage.setItem('superglass.scroll', scroll)
       window.localStorage.setItem('e2e.seeded', '1')
     },
     { mac: where.mac, safari: where.safari, scroll },
@@ -153,7 +153,7 @@ async function holds(page: Page, at: Point, name: string, act: () => Promise<unk
 }
 
 const choose = (page: Page, scroll: Scroll) => page.evaluate((id) => window.__arch3d.runCommand(id), COMMANDS[scroll])
-const keptChoice = (page: Page) => page.evaluate(() => window.localStorage.getItem('arch3d.scroll'))
+const keptChoice = (page: Page) => page.evaluate(() => window.localStorage.getItem('superglass.scroll'))
 const messages = async (page: Page): Promise<string[]> => (await ui<Array<{ message: string }>>(page, 'toasts')).map((toast) => toast.message)
 const titleOf = (page: Page, scroll: Scroll): Promise<string> =>
   page.evaluate((id) => window.__arch3d.allCommands().find((command: { id: string }) => command.id === id)!.title, COMMANDS[scroll])
@@ -326,7 +326,7 @@ test('the first smooth scroll that zooms is told the way back once, to the lette
   await send(page, at, T.C1)
   expect(await messages(page)).toEqual([s1])
   // Kept only when the message has lived its life.
-  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('arch3d.scrollSaid')), { timeout: 60_000 }).not.toBeNull()
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('superglass.scrollSaid')), { timeout: 60_000 }).not.toBeNull()
   await page.reload()
   await page.waitForFunction(() => !!window.__arch3d?.bridge?.root)
   await viewAtRest(page)

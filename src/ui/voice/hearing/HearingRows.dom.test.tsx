@@ -132,7 +132,7 @@ describe('"How the app hears"', () => {
     const say_ = [...row().querySelectorAll<HTMLElement>('[role="radio"], button')].find((option) => option.textContent === say.SEND_OPTIONS.say)!
     act(() => say_.click())
     expect(sendWay.getState().way).toBe('say')
-    expect(localStorage.getItem('arch3d.voice.send')).toBe('say')
+    expect(localStorage.getItem('superglass.voice.send')).toBe('say')
     expect(row().textContent).toContain('Nothing goes by itself')
   })
 

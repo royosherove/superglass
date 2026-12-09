@@ -126,7 +126,7 @@ test('a zone’s walls are 16 high; Settings changes them by keys alone, the sta
 })
 
 test('with the walls never shown a zone is the flat frame it was', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.zoneWalls', '{"shown":"never"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.zoneWalls', '{"shown":"never"}'))
   await openApp(page, REFERENCE)
   expect(await drawnTop(page, RUNTIME)).toBe((await sizeOf(page, RUNTIME)).height)
 })

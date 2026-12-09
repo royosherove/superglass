@@ -23,7 +23,7 @@ import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/s
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const KEY = 'arch3d.shell'
+const KEY = 'superglass.shell'
 const BUILD = 'sample=ai-software-factory&mode=2d'
 const LEAN = `${BUILD}&shell=lean`
 const OBSERVE = 'sample=ai-software-factory&view=observe&mode=2d'
@@ -740,7 +740,7 @@ test('a load that has something to say: with a kept drawing that cannot be read,
   const SAYS = /^The diagram kept in this browser is damaged and could not be opened, so it was set aside\./
   await page.addInitScript(watchWhatIsSaid)
   await page.addInitScript(() => {
-    window.localStorage.setItem('arch3d.autosave.v1', '{ this is no drawing')
+    window.localStorage.setItem('superglass.autosave.v1', '{ this is no drawing')
     // The first frame that holds the place line: what stands at its right then.
     const first = { right: null as string | null }
     ;(window as unknown as { __first: typeof first }).__first = first
@@ -776,7 +776,7 @@ test('a load that has something to say: with a kept drawing that cannot be read,
     }
     return response ? route.fulfill({ response }) : route.continue()
   })
-  await page.evaluate(() => window.localStorage.setItem('arch3d.autosave.v1', '{ this is no drawing'))
+  await page.evaluate(() => window.localStorage.setItem('superglass.autosave.v1', '{ this is no drawing'))
   await loaded('with the folder’s script held back')
   expect(heldBack).toBeGreaterThan(0)
 })
@@ -1162,7 +1162,7 @@ test('with a shape on the drawing the foot names the drag that selects several, 
   await parkOnTheFoot(page)
   await expect(page.locator(HINT)).toHaveText(DRAGS)
   // As Settings keeps another arrangement: the box on the plain drag, the pan on the drag with the key.
-  await page.addInitScript(() => localStorage.setItem('arch3d.pointer', '{"pan":"modDrag","orbit":"rightDrag","box":"drag"}'))
+  await page.addInitScript(() => localStorage.setItem('superglass.pointer', '{"pan":"modDrag","orbit":"rightDrag","box":"drag"}'))
   errors.push(...(await opened(page, LEAN)))
   await parkOnTheFoot(page)
   await expect(page.locator(HINT)).toHaveText(DRAGS_WITH_THE_BOX_ON_THE_DRAG)

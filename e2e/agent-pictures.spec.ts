@@ -39,7 +39,7 @@ const NOTE = 'Gemini CLI may answer without seeing a picture: nobody has tried i
 
 /** The same page loaded again, at a text size where one is named: the chat's tab in front and the box ready. */
 async function loadAgain(page: Page, step?: TextStep): Promise<void> {
-  if (step) await page.evaluate((step) => window.localStorage.setItem('arch3d.textSize', JSON.stringify({ step })), step)
+  if (step) await page.evaluate((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), step)
   await page.reload()
   await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
   await page.evaluate(() => document.fonts.ready)

@@ -135,7 +135,7 @@ describe('how the dock starts', () => {
         localStorage.clear()
         open()
         expect(dock(), `${height}: ${JSON.stringify(before)}`).toEqual(before)
-        expect(Object.keys(localStorage).filter((key) => key.startsWith('arch3d.build')), `${height}`).toEqual([])
+        expect(Object.keys(localStorage).filter((key) => key.startsWith('superglass.build')), `${height}`).toEqual([])
       }
     }
   })

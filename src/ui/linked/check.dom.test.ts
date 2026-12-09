@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetched)
   vi.mocked(mayAskServer).mockReturnValue(true)
   useMetCopies.setState({ met: {} })
-  localStorage.removeItem('arch3d.linked.yes.v1')
+  localStorage.removeItem('superglass.linked.yes.v1')
   cameFrom = useDoc.getState().doc.name
 })
 
@@ -122,7 +122,7 @@ describe('checking a linked diagram for changes', () => {
 
   it('says "Not reached today" and when the copy is from, where the page met the person’s own copy; nothing is lost', async () => {
     // This browser remembers the person's yes to the copy of 14:02.
-    localStorage.setItem('arch3d.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': { [ASKED.address]: Date.parse(AT_1402) } }))
+    localStorage.setItem('superglass.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': { [ASKED.address]: Date.parse(AT_1402) } }))
     fetched.mockResolvedValueOnce(copy('Payments'))
     await goKept(ASKED)
     const before = met()
@@ -215,7 +215,7 @@ describe('taking the changed diagram', () => {
     fetched.mockResolvedValueOnce(copy('Payments, changed', UPDATED))
     await takeUpdate(ASKED)
     expect(met()).toEqual({ name: 'Payments, changed', fetched: Date.parse(AT_1420), own: false, here: true, changed: false, previous: true, other: Date.parse(AT_1402) })
-    expect(localStorage.getItem('arch3d.linked.yes.v1')).toBeNull()
+    expect(localStorage.getItem('superglass.linked.yes.v1')).toBeNull()
   })
 
   it('knows the copy that stands in front by its address, for the commands that speak of it', async () => {

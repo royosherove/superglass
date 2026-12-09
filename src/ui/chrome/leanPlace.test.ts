@@ -68,7 +68,7 @@ describe('Escape’s door of the simple UI', () => {
 })
 
 describe('the classic bars of the simple UI, by place', () => {
-  const KEY = 'arch3d.lean.bars'
+  const KEY = 'superglass.lean.bars'
   /** How often the browser was asked for the key, or told it, by a spy's calls. */
   const ofKey = (calls: unknown[][]): number => calls.filter(([key]) => key === KEY).length
 

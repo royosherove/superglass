@@ -35,7 +35,7 @@ import { memoryStorage } from './testkit'
  * each typed reader answers its fallback for everything that is not what it was asked for.
  */
 
-const KEY = 'arch3d.test'
+const KEY = 'superglass.test'
 
 /** A storage that refuses every call, with the error a browser would throw. */
 function refusing(error: unknown = new Error('refused')) {

@@ -20,7 +20,7 @@ import { RESET } from './words'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const KEY = 'arch3d.textSize'
+const KEY = 'superglass.textSize'
 let page: { host: HTMLDivElement; root: Root }
 
 const part = () => document.querySelector<HTMLElement>(`section[aria-label="${TEXT_SIZE_TITLE}"]`)!

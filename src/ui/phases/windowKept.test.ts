@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const KEY = 'arch3d.phasesWindow.v1'
+const KEY = 'superglass.phasesWindow.v1'
 
 /** The store as a page that has just loaded reads it. */
 async function loaded() {

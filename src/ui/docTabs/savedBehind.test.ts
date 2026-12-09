@@ -335,6 +335,6 @@ describe('a drawing that the chat’s key saved and that was left before the wor
   it('and the row of the open tabs that this browser keeps names that place for the tab', async () => {
     await savedAndLeft('Mine')
     const saved = useDocTabs.getState().kept[useDocTabs.getState().strip.tabs[0].key].doc.id
-    expect(JSON.parse(localStorage.getItem('arch3d.docTabs')!)).toMatchObject({ workspace: { [saved]: EXAMPLE } })
+    expect(JSON.parse(localStorage.getItem('superglass.docTabs')!)).toMatchObject({ workspace: { [saved]: EXAMPLE } })
   })
 })

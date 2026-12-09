@@ -3,11 +3,11 @@ import { DEFAULT_MARKER } from '../../hereMarker/choice'
 import { memoryStorage } from '../../store/testkit'
 
 /**
- * A person's choice of the marker as this browser keeps it: one object under `arch3d.marker`, read once a
+ * A person's choice of the marker as this browser keeps it: one object under `superglass.marker`, read once a
  * page, kept while it differs from the defaults and removed when it does not.
  */
 
-const KEY = 'arch3d.marker'
+const KEY = 'superglass.marker'
 
 /** The module as a page that loads with `kept` in the browser's memory has it. */
 async function pageWith(kept: string | null): Promise<typeof import('./markerChoices')> {

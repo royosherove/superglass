@@ -15,7 +15,7 @@ import { openApp } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const KEY = 'arch3d.textSize'
+const KEY = 'superglass.textSize'
 const REFERENCE = 'sample=agent-platform-2027&theme=dark'
 const INTERFACES = ['factory', 'basic'] as const
 type Interface = (typeof INTERFACES)[number]

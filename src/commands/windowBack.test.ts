@@ -47,7 +47,7 @@ function leaveADemo(): void {
     dock: { ...state.dock, build: { open: true, height: 300 }, simulate: { open: true, height: 180 } },
   })
   // Simulate's dock was opened by the person: the browser keeps it.
-  localStorage.setItem('arch3d.dock.2', JSON.stringify({ simulate: { open: true, height: 180 } }))
+  localStorage.setItem('superglass.dock.2', JSON.stringify({ simulate: { open: true, height: 180 } }))
   useRun.getState().holdCamera(true)
 }
 
@@ -104,8 +104,8 @@ describe('"Put the window back as it opens"', () => {
     runCommand(WINDOW_BACK)
     expect(ui().dock).toEqual(windowAsItOpens().dock)
     expect([ui().dock.build.open, ui().dock.simulate.open]).toEqual([false, false])
-    expect(JSON.parse(localStorage.getItem('arch3d.dock.2') ?? 'null')).toEqual({})
-    expect(localStorage.getItem('arch3d.waits')).toBe('on')
+    expect(JSON.parse(localStorage.getItem('superglass.dock.2') ?? 'null')).toEqual({})
+    expect(localStorage.getItem('superglass.waits')).toBe('on')
   })
 
   it('leaves the drawing, the selection, the theme, the readable names and the view mode alone: no undo step', () => {
@@ -145,12 +145,12 @@ describe('"Put the window back as it opens" in the simple UI (UI-v2)', () => {
   const CLOSED = { layers: false, inspector: false }
   const side = () => ({ panels: ui().panels, sidePanel: ui().sidePanel })
   const openDocks = () => Object.entries(ui().dock).flatMap(([view, dock]) => (dock.open ? [view] : []))
-  const keptDocks = () => localStorage.getItem('arch3d.dock.2')
+  const keptDocks = () => localStorage.getItem('superglass.dock.2')
 
   beforeEach(() => {
     localStorage.clear()
     // The person of these cases was in AI factory in the simple UI before: the switch keeps the place they are in (../store/leanOpensIn.ts).
-    localStorage.setItem('arch3d.lean.interface', 'factory')
+    localStorage.setItem('superglass.lean.interface', 'factory')
   })
   afterEach(() => {
     // The classic UI in use and nothing held, whatever a case left.

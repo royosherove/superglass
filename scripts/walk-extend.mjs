@@ -206,7 +206,7 @@ async function newContext(browser) {
   const context = await browser.newContext({ viewport: VIEWPORT })
   await keepFlagsOff(context)
   await context.addInitScript(() => {
-    localStorage.setItem('arch3d.tutorials', JSON.stringify({ v: 1, offered: true, done: [], left: {}, last: null }))
+    localStorage.setItem('superglass.tutorials', JSON.stringify({ v: 1, offered: true, done: [], left: {}, last: null }))
     window.__views = []
     const watch = () => {
       const store = window.__arch3d?.useUI

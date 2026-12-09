@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetched)
   vi.mocked(mayAskServer).mockReturnValue(true)
   useMetCopies.setState({ met: {} })
-  localStorage.removeItem('arch3d.linked.yes.v1')
+  localStorage.removeItem('superglass.linked.yes.v1')
   cameFrom = useDoc.getState().doc.name
 })
 
@@ -87,7 +87,7 @@ describe('going inside a Diagram shape whose address has a kept copy', () => {
   })
 
   it('says "your download" of a copy the server found in the folder where this browser remembers the person’s yes to that very copy', async () => {
-    localStorage.setItem('arch3d.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } }))
+    localStorage.setItem('superglass.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } }))
     fetched.mockResolvedValue(kept('Payments', { ...CARD, fetchedHere: false }))
     await goKept(ASKED)
     expect(toasts.messages()).toEqual(['Kept in this workspace, your download of 14:02, from diagrams.example: “Payments”.'])

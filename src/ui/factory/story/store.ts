@@ -29,7 +29,7 @@ import type { NextStep } from './nextStep'
  * Nothing about a story lives here: a story is a scenario of the document.
  */
 
-/** How a story is told. Remembered in this browser (`arch3d.story`). */
+/** How a story is told. Remembered in this browser (`superglass.story`). */
 export interface StorySettings {
   /**
    * Zoom in on each step: the directed camera. Off at first: the camera that follows the work is the

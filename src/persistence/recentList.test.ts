@@ -88,7 +88,7 @@ async function openFromDisk(doc: ArchDocument, fileName = `${doc.name}.superglas
   const disk = diskFile(fileName, serializeDocument(doc))
   await showPicked({ file: await disk.handle.getFile(), handle: disk.handle })
   // The handle is on its shelf a moment later, and the reference says so.
-  await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('arch3d.opened.v1') ?? '[]')[0]).toMatchObject({ place: disk.name, handle: true }))
+  await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('superglass.opened.v1') ?? '[]')[0]).toMatchObject({ place: disk.name, handle: true }))
   return disk
 }
 
@@ -223,7 +223,7 @@ describe('a tutorial’s practice session', () => {
     expect(putPractice(diagram('Practice drawing'))).toBe(true)
     expect(recentRows()).toEqual([])
     // And it leaves what the browser lists as it was, for the next session.
-    expect(JSON.parse(localStorage.getItem('arch3d.opened.v1')!)).toMatchObject([{ place: 'Alpha.superglass.json' }])
+    expect(JSON.parse(localStorage.getItem('superglass.opened.v1')!)).toMatchObject([{ place: 'Alpha.superglass.json' }])
   })
 })
 
@@ -344,7 +344,7 @@ describe('on the local server', () => {
       [3, 'alpha line', 'workspace · 12:01'],
       [4, 'Welcome example', 'in this browser · 12:00'],
     ])
-    expect(JSON.parse(localStorage.getItem('arch3d.opened.workspace.v1')!).map((entry: { place: string }) => entry.place)).toEqual(['gamma', 'beta', 'alpha'])
+    expect(JSON.parse(localStorage.getItem('superglass.opened.workspace.v1')!).map((entry: { place: string }) => entry.place)).toEqual(['gamma', 'beta', 'alpha'])
   })
 
   /** The link as a row asks for it: it puts the workspace's diagram on the stage by its own road. */

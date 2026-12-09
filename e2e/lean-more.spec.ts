@@ -86,8 +86,8 @@ const PRESSED_WORDS = '[data-testid="lean-tools"] [data-testid="lean-pressed"] b
 const FOOT = '[data-testid="lean-foot"]'
 const CRUMBS = '[data-testid="diagram-breadcrumb"]'
 /** The two keys under which this browser keeps what a place of the simple UI keeps open, and its classic bars. */
-const OPEN_KEY = 'arch3d.lean.open'
-const BARS_KEY = 'arch3d.lean.bars'
+const OPEN_KEY = 'superglass.lean.open'
+const BARS_KEY = 'superglass.lean.bars'
 /** The classic UI's button at the drawing's corner, which brings the side panel back there. */
 const CORNER = '[data-side-panel="show"]'
 const STAGE = '[data-testid="stage"]'
@@ -309,7 +309,7 @@ test('the chat’s head at each size of the text: its button is laid in the room
   const errors = await opened(page, LEAN)
   for (const { step } of TEXT_STEPS) {
     const where = `at ${step} per cent`
-    await page.evaluate(([key, kept]) => (kept === null ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, kept)), ['arch3d.textSize', step === USUAL.step ? null : JSON.stringify({ step })] as const)
+    await page.evaluate(([key, kept]) => (kept === null ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, kept)), ['superglass.textSize', step === USUAL.step ? null : JSON.stringify({ step })] as const)
     await reloaded(page)
     if (!(await page.locator(CHAT).isVisible())) await press(page, agent(page))
     await expect(page.locator(`${SHEET} ${HEAD}`), where).toBeVisible()
@@ -683,7 +683,7 @@ test('no door: the place line ends in “More” alone in each of the seven plac
     await expect(page.locator(UNDER), words).toHaveCount(0)
   }
   // At the largest text, where the line has the least room, and with something long said: still no door, and "More" whole.
-  await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '150' })), 'arch3d.textSize')
+  await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '150' })), 'superglass.textSize')
   errors.push(...(await opened(page, `${LEAN}&view=observe`)))
   await page.evaluate(() => window.__arch3d.useUI.getState().toast('A saying that is long enough to take the room that the place line has to spare, so that the line cannot hold all of its parts whole.'))
   await settled(page)
@@ -1524,7 +1524,7 @@ test('the fits: at 1280 x 720 at the four sizes of the text and at 1024 x 640 at
   for (const [width, height, text] of SIZES) {
     const where = `${width} px at ${text} per cent`
     await page.setViewportSize({ width, height })
-    await page.evaluate(([key, size]) => (size === '100' ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, JSON.stringify({ step: size }))), ['arch3d.textSize', text] as const)
+    await page.evaluate(([key, size]) => (size === '100' ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, JSON.stringify({ step: size }))), ['superglass.textSize', text] as const)
     await reloaded(page)
     if ((await page.evaluate(() => window.__arch3d.useUI.getState().factoryView as string)) !== 'build') await goTo(page, 'build')
 
@@ -1584,7 +1584,7 @@ test('a lesson, and the first download (a guard): a tutorial’s page in a brows
   const seen = await folderAsked(page)
   const errors = await opened(page, BUILD)
   expect(seen, 'a page in the classic UI').toEqual([])
-  const KEPT = { 'arch3d.shell': 'lean', [OPEN_KEY]: '{"build":{"side":"layers","under":true}}', [BARS_KEY]: '{"story":true}' }
+  const KEPT = { 'superglass.shell': 'lean', [OPEN_KEY]: '{"build":{"side":"layers","under":true}}', [BARS_KEY]: '{"story":true}' }
   await page.evaluate((kept) => {
     for (const [key, value] of Object.entries(kept)) window.localStorage.setItem(key, value)
   }, KEPT)
@@ -1599,7 +1599,7 @@ test('a lesson, and the first download (a guard): a tutorial’s page in a brows
   await expect(page.locator(ZOOMS)).toHaveCount(7)
   expect(seen, 'a tutorial’s page').toEqual([])
   expect((await commandIds(page)).filter((id) => id.startsWith('view.shell.')), 'the simple UI’s own commands in a lesson’s list').toEqual(['view.shell.full', 'view.shell.lean'])
-  // A lesson's page serves the keys that begin "arch3d." from a map of its own: what the browser itself keeps is read in the page that starts after it.
+  // A lesson's page serves the keys that begin "superglass." from a map of its own: what the browser itself keeps is read in the page that starts after it.
   await page.goto(`/?${BUILD}`)
   await page.waitForFunction(() => !!window.__arch3d?.bridge?.root, null, { timeout: 75_000 })
   expect(await page.evaluate((keys) => keys.map((key) => window.localStorage.getItem(key)), Object.keys(KEPT)), 'what the browser keeps for the simple UI, after the lesson').toEqual(Object.values(KEPT))
@@ -1749,12 +1749,12 @@ test('the layers’ page says “Layers” once: under the sheet’s head the la
   expect(await saysLayers(), 'the simple UI, in 3D').toBe(1)
   expect(await firstRow(), 'in 3D').toEqual({ inside: [true, true], holds: ['input', 'sheet-sliders', 'add-above', 'add-below'] })
   // At the largest text the three do not stand whole in one row: the two take a second line of that row, and lie on no layer's row.
-  await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '150' })), 'arch3d.textSize')
+  await page.evaluate((key) => window.localStorage.setItem(key, JSON.stringify({ step: '150' })), 'superglass.textSize')
   errors.push(...(await opened(page, LEAN.replace('mode=2d', 'mode=3d'))))
   await byMore(page, MORE_ROWS.layers)
   await onePage(page, SHEET_NAMES.layers)
   expect((await firstRow()).inside, 'in 3D at the largest text').toEqual([true, true])
-  await page.evaluate((key) => window.localStorage.removeItem(key), 'arch3d.textSize')
+  await page.evaluate((key) => window.localStorage.removeItem(key), 'superglass.textSize')
 
   // The classic UI, as it opens: the title row stands, the two buttons in it and none in the list's first row.
   errors.push(...(await opened(page, BUILD)))

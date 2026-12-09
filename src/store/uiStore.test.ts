@@ -87,7 +87,7 @@ describe('viewing switches remembered across reloads', () => {
   })
 
   it('ignores a saved value it does not understand', async () => {
-    const ui = await load(memoryStorage({ 'arch3d.dive': 'maybe', 'arch3d.reveal': '' }))
+    const ui = await load(memoryStorage({ 'superglass.dive': 'maybe', 'superglass.reveal': '' }))
     expect(ui().dive).toBe(true)
     expect(ui().reveal).toBe(false)
   })
@@ -189,7 +189,7 @@ describe('the lens (docs/design/ai-factory-spec.md, 2.7 and 5.1)', () => {
     const ui = await load(storage)
     ui().setFactoryView('simulate')
     ui().setLens('cost')
-    expect([...storage.items.keys()]).toEqual(['arch3d.factoryView'])
+    expect([...storage.items.keys()]).toEqual(['superglass.factoryView'])
     const again = await load(storage)
     expect(again().lens.simulate).toBe('waiting')
   })
@@ -245,7 +245,7 @@ describe('who holds "show only" (5.1, 6.6)', () => {
 })
 
 describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
-  const kept = (storage: ReturnType<typeof memoryStorage>) => JSON.parse(storage.items.get('arch3d.dock.2') ?? 'null')
+  const kept = (storage: ReturnType<typeof memoryStorage>) => JSON.parse(storage.items.get('superglass.dock.2') ?? 'null')
   const closed = { open: false, height: 240 }
 
   it('keeps only the dock that was changed: the other views have had nothing chosen for them', async () => {
@@ -265,7 +265,7 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
   })
 
   it('goes on keeping what it kept when the page loaded, and reads it back the same way', async () => {
-    const storage = memoryStorage({ 'arch3d.dock.2': JSON.stringify({ story: { open: true, height: 180 }, build: 'nonsense' }) })
+    const storage = memoryStorage({ 'superglass.dock.2': JSON.stringify({ story: { open: true, height: 180 }, build: 'nonsense' }) })
     const ui = await load(storage)
     expect(ui().dock.story).toEqual({ open: true, height: 180 })
     // No entry, or one that is not a dock: closed, at the standard height, until its view says how it starts.
@@ -289,7 +289,7 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
    * What the first wave's app kept of the docks, under a key of its own, without a person choosing anything
    * (read from that app at 1280 x 720 on 23 November): all four views the moment it loaded, and each view's own
    * start of then once every view had been opened. Neither is a choice, and this build keeps its docks under
-   * `arch3d.dock.2`.
+   * `superglass.dock.2`.
    */
   it.each([
     [
@@ -302,7 +302,7 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
     ],
   ])('takes nothing of what the first wave’s app kept of the docks %s, and leaves it as it was found', async (_when, record) => {
     const firstWave = JSON.stringify(record)
-    const storage = memoryStorage({ 'arch3d.dock': firstWave })
+    const storage = memoryStorage({ 'superglass.dock': firstWave })
     const ui = await load(storage)
     // Nothing is kept for any view: closed, at the standard height, until its view says how it starts.
     expect(ui().dock).toEqual({ build: closed, story: closed, simulate: closed, observe: closed, bottleneck: closed, movie: closed, phases: closed })
@@ -317,12 +317,12 @@ describe('each view’s dock, and what the browser keeps of it (2.9)', () => {
     again().setDock({ open: false })
     expect(kept(storage)).toEqual({ observe: { open: false, height: 300 } })
     // The first wave's record is where it was and as it was: that app may still be opened in this browser.
-    expect(storage.items.get('arch3d.dock')).toBe(firstWave)
-    expect([...storage.items.keys()].sort()).toEqual(['arch3d.dock', 'arch3d.dock.2', 'arch3d.factoryView'])
+    expect(storage.items.get('superglass.dock')).toBe(firstWave)
+    expect([...storage.items.keys()].sort()).toEqual(['superglass.dock', 'superglass.dock.2', 'superglass.factoryView'])
   })
 
   it('puts every view’s dock back as a fresh window has it and keeps none of them: a reload starts them the same way', async () => {
-    const storage = memoryStorage({ 'arch3d.dock.2': JSON.stringify({ build: { open: true, height: 180 }, simulate: { open: true, height: 300 } }) })
+    const storage = memoryStorage({ 'superglass.dock.2': JSON.stringify({ build: { open: true, height: 180 }, simulate: { open: true, height: 300 } }) })
     const ui = await load(storage)
     const starts = { build: closed, story: closed, simulate: closed, observe: { open: true, height: 200 }, bottleneck: closed, movie: closed, phases: closed }
     ui().putDocksBack(starts)
@@ -365,7 +365,7 @@ describe('the views of the AI factory', () => {
     expect(FACTORY_VIEWS).toEqual(['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases'])
     // The store keeps what it was told. Whether that view can be the open one is the shell's to say: while
     // Bottleneck has no card, Build opens in its place (src/ui/factory/lifecycle.ts).
-    const ui = await load(memoryStorage({ 'arch3d.factoryView': 'bottleneck' }))
+    const ui = await load(memoryStorage({ 'superglass.factoryView': 'bottleneck' }))
     expect(ui().factoryView).toBe('bottleneck')
     expect(ui().lens.bottleneck).toBe('waiting')
     expect(ui().dock.bottleneck).toEqual({ open: false, height: 240 })
@@ -373,23 +373,23 @@ describe('the views of the AI factory', () => {
 })
 
 describe('what work waits for: the switch, and what the card of a wait shows for', () => {
-  it('is on at first, and what a person chose is kept in this browser under arch3d.waits', async () => {
+  it('is on at first, and what a person chose is kept in this browser under superglass.waits', async () => {
     const storage = memoryStorage()
     const ui = await load(storage)
     expect(ui().waits).toBe(true)
-    expect(storage.items.has('arch3d.waits')).toBe(false)
+    expect(storage.items.has('superglass.waits')).toBe(false)
     ui().setWaits(false)
     expect(ui().waits).toBe(false)
-    expect(storage.items.get('arch3d.waits')).toBe('off')
+    expect(storage.items.get('superglass.waits')).toBe('off')
     const again = await load(storage)
     expect(again().waits).toBe(false)
     again().setWaits(true)
-    expect(storage.items.get('arch3d.waits')).toBe('on')
+    expect(storage.items.get('superglass.waits')).toBe('on')
     expect((await load(storage))().waits).toBe(true)
   })
 
   it('takes anything else that is kept there as never chosen, and works when storage refuses', async () => {
-    expect((await load(memoryStorage({ 'arch3d.waits': 'nonsense' })))().waits).toBe(true)
+    expect((await load(memoryStorage({ 'superglass.waits': 'nonsense' })))().waits).toBe(true)
     const ui = await load({
       getItem: () => {
         throw new Error('denied')
@@ -444,31 +444,31 @@ describe('each view’s dock while the simple UI (UI-v2) is in use: nothing of i
 
   it('a dock that is changed changes in the store, and what the browser keeps stays to the letter, also where it kept nothing', async () => {
     for (const before of [KEPT, undefined]) {
-      const storage = memoryStorage(before === undefined ? {} : { 'arch3d.dock.2': before })
+      const storage = memoryStorage(before === undefined ? {} : { 'superglass.dock.2': before })
       const { ui } = await loadIn('lean', storage)
       ui().setFactoryView('simulate')
       ui().setDock({ open: true, height: 300 })
       expect(ui().dock.simulate).toEqual({ open: true, height: 300 })
-      expect(storage.items.get('arch3d.dock.2')).toBe(before)
+      expect(storage.items.get('superglass.dock.2')).toBe(before)
     }
   })
 
   it('“putDocksBack” lays the starts and empties nothing of what the browser keeps', async () => {
-    const storage = memoryStorage({ 'arch3d.dock.2': KEPT })
+    const storage = memoryStorage({ 'superglass.dock.2': KEPT })
     const { ui } = await loadIn('lean', storage)
     ui().putDocksBack(starts)
     expect(ui().dock).toEqual(starts)
-    expect(storage.items.get('arch3d.dock.2')).toBe(KEPT)
+    expect(storage.items.get('superglass.dock.2')).toBe(KEPT)
   })
 
   it('with the classic UI in use again both keep as they always did (a guard)', async () => {
-    const storage = memoryStorage({ 'arch3d.dock.2': KEPT })
+    const storage = memoryStorage({ 'superglass.dock.2': KEPT })
     const { ui, startShell } = await loadIn('lean', storage)
     startShell(null)
     ui().setFactoryView('simulate')
     ui().setDock({ open: true })
-    expect(JSON.parse(storage.items.get('arch3d.dock.2')!)).toEqual({ build: { open: true, height: 180 }, simulate: { open: true, height: 240 } })
+    expect(JSON.parse(storage.items.get('superglass.dock.2')!)).toEqual({ build: { open: true, height: 180 }, simulate: { open: true, height: 240 } })
     ui().putDocksBack(starts)
-    expect(storage.items.get('arch3d.dock.2')).toBe('{}')
+    expect(storage.items.get('superglass.dock.2')).toBe('{}')
   })
 })

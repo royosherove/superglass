@@ -323,9 +323,9 @@ pushes nothing:
 
 A choice goes with each message, on the command line or in the environment of that one run of the program:
 Superglass never writes to an agent's own settings. It is kept in this browser, as the agent is
-(`arch3d.agent.harness`), and for each agent by itself (`arch3d.agent.model`, `arch3d.agent.effort`): going
+(`superglass.agent.harness`), and for each agent by itself (`superglass.agent.model`, `superglass.agent.effort`): going
 from Claude Code to another agent and back brings Claude Code's model back. The folder the agent works in goes
-with each message too, and is kept in this browser for each diagram by itself (`arch3d.agent.folder`):
+with each message too, and is kept in this browser for each diagram by itself (`superglass.agent.folder`):
 [The folder the agent works in](#the-folder-the-agent-works-in). An option that is gone from an
 agent's list (it was taken out of `agent.json`) falls back to "As it is set up", and the chat says so once.
 
@@ -434,11 +434,11 @@ sees the diagram and no files.
   keyboard in the field, and Down brings it back. A path can be typed or pasted: Enter with no row
   chosen hands the text over. The list hangs over what stands under the field and pushes nothing, in the
   classic and in the simple UI alike. It is one list for all diagrams, kept in this browser alone
-  (`arch3d.agent.recentFolders`): the server keeps no such list and is told a folder with a message.
+  (`superglass.agent.recentFolders`): the server keeps no such list and is told a folder with a message.
   A folder joins the list when it is chosen, before anything has checked it, and leaves it when the server
   refuses a message for the folder itself (no whole path, not there, or one it never takes); a mistyped path
   that was never sent stays until newer folders push it out.
-- **It is each diagram's, kept in this browser** (`arch3d.agent.folder`: one entry for each workspace diagram,
+- **It is each diagram's, kept in this browser** (`superglass.agent.folder`: one entry for each workspace diagram,
   by its id). Another diagram has its own folder or none, and the next day the field holds it again. Every tab
   of this browser reads what is kept anew at each change, changes one diagram's entry and hears what another
   tab changed: a folder you emptied in one tab is not brought back by another. Where the browser cannot write

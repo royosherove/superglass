@@ -336,7 +336,7 @@ describe('the example "Costs" on the stage', () => {
       expect(useUI.getState().dock[COSTS]).toEqual(dockStart(parts.dock, window.innerHeight))
       expect(useUI.getState().dock[COSTS].open).toBe(true)
       // Nothing is kept in the browser as a choice: the start is the description's, not the person's.
-      expect(localStorage.getItem('arch3d.dock.2')).toBeNull()
+      expect(localStorage.getItem('superglass.dock.2')).toBeNull()
       // The person closes it; a change of the view in place does not open it again.
       await act(async () => {
         useUI.getState().setFactoryView(COSTS)

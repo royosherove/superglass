@@ -19,7 +19,7 @@ export const PAUSES = [
   { piece: 'Pull request 12', rows: [['1 working, none in line, 1 inside. Last: done, 13:34.'], ['First visit here.', '6.7 min so far, $0.72, 60k tokens'], NEXT, ['13 started, 11 done, 0 failed, 2 inside. $14.94 so far.']] },
 ]
 /** Where the window is kept in this browser (src/ui/runWatch/windowKept.ts). */
-export const KEY = 'arch3d.watchWindow.v1'
+export const KEY = 'superglass.watchWindow.v1'
 
 interface Box {
   x: number

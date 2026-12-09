@@ -21,7 +21,7 @@ import { openApp, viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Where this browser keeps the choice (src/store/shellChoice.ts). */
-const KEY = 'arch3d.shell'
+const KEY = 'superglass.shell'
 const TO_SIMPLE_UI = 'view.shell.lean'
 const TO_CLASSIC_UI = 'view.shell.full'
 const BUILD = 'sample=ai-software-factory&mode=2d'

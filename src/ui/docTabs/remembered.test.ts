@@ -19,7 +19,7 @@ import { freshPage, keyOf, open, openChanged, settled, tabNames } from './testki
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 
-const ROW = 'arch3d.docTabs'
+const ROW = 'superglass.docTabs'
 let toasts: ReturnType<typeof recordToasts>
 
 /** The page is loaded anew: what the browser keeps stays, and the page's own memory of the tabs is gone. */

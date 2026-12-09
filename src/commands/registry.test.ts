@@ -270,20 +270,20 @@ describe('the chord a command shows', () => {
 
 describe('the keyboard layout of the last visit', () => {
   afterEach(() => {
-    localStorage.removeItem('arch3d.keyboardLayout')
+    localStorage.removeItem('superglass.keyboardLayout')
     vi.resetModules()
   })
 
   it('is where a page starts from, before any letter is pressed', async () => {
     chordsFromEvent(key({ key: 'ש', code: 'KeyA' }))
-    expect(localStorage.getItem('arch3d.keyboardLayout')).toBe('other')
+    expect(localStorage.getItem('superglass.keyboardLayout')).toBe('other')
     vi.resetModules()
     const reopened = await import('./registry')
     // a Hebrew keyboard again: the slash key types "." and the Q key types "/"
     expect(reopened.chordsFromEvent(key({ key: '.', code: 'Slash' }))).toEqual(['/'])
     expect(reopened.chordsFromEvent(key({ key: '/', code: 'KeyQ' }))).toEqual(['Q'])
     reopened.chordsFromEvent(key({ key: 'e', code: 'KeyE' }))
-    expect(localStorage.getItem('arch3d.keyboardLayout')).toBe('latin')
+    expect(localStorage.getItem('superglass.keyboardLayout')).toBe('latin')
     typeLatinLetter()
   })
 })
@@ -296,7 +296,7 @@ describe('keyboard layouts on a Mac', () => {
 
   async function macChords(init: Partial<KeyboardEvent>): Promise<string[]> {
     vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
-    localStorage.removeItem('arch3d.keyboardLayout')
+    localStorage.removeItem('superglass.keyboardLayout')
     vi.resetModules()
     const registry = await import('./registry')
     expect(registry.IS_MAC).toBe(true)
@@ -539,7 +539,7 @@ describe('hotkeys', () => {
     stop()
     expect(notified).toBe(1)
     expect(singleKeysEnabled()).toBe(false)
-    expect(localStorage.getItem('arch3d.singleKeys')).toBe('off')
+    expect(localStorage.getItem('superglass.singleKeys')).toBe('off')
 
     // characters on their own are typing again, and are left to the browser
     expect(press({ key: '/', code: 'Slash' }).defaultPrevented).toBe(false)
@@ -561,7 +561,7 @@ describe('hotkeys', () => {
     expect(shortcutLabel('t.delete')).toBe('⌫')
 
     setSingleKeysEnabled(true)
-    expect(localStorage.getItem('arch3d.singleKeys')).toBe('on')
+    expect(localStorage.getItem('superglass.singleKeys')).toBe('on')
     expect(shortcutLabel('t.bold')).toBe('B')
     press({ key: 'L', code: 'KeyL', shiftKey: true })
     expect(ran).toEqual(['bold', 'edit', 'delete', 'next', 'layer'])

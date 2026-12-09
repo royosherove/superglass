@@ -21,7 +21,7 @@ import { RESET } from './words'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const KEY = 'arch3d.marker'
+const KEY = 'superglass.marker'
 let page: { host: HTMLDivElement; root: Root }
 
 const part = () => document.querySelector<HTMLElement>(`section[aria-label="${MARKER_TITLE}"]`)!

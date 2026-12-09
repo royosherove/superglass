@@ -31,9 +31,9 @@ vi.mock('../persistence/practice', async (original) => ({ ...(await original<typ
 const agent = vi.hoisted(() => ({ working: false }))
 vi.mock('../ui/agent/actions', async (original) => ({ ...(await original<typeof import('../ui/agent/actions')>()), agentIsWorking: () => agent.working }))
 
-const kept = () => localStorage.getItem('arch3d.shell')
+const kept = () => localStorage.getItem('superglass.shell')
 /** Where this browser keeps which of the app's two interfaces the simple UI was last in (../store/leanOpensIn.ts). */
-const LEAN_INTERFACE = 'arch3d.lean.interface'
+const LEAN_INTERFACE = 'superglass.lean.interface'
 const can = (id: string) => isEnabled(getCommand(id)!)
 /** The commands the list finds for what was typed, the first row first. */
 const found = (typed: string) => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.id] : []))
@@ -129,7 +129,7 @@ describe('the two commands of the switch between the classic UI and the simple o
 })
 
 describe('which of the app’s two interfaces a switch into the simple UI (UI-v2) comes to', () => {
-  const interfaces = () => [ui().appMode, localStorage.getItem(LEAN_INTERFACE), localStorage.getItem('arch3d.interface')]
+  const interfaces = () => [ui().appMode, localStorage.getItem(LEAN_INTERFACE), localStorage.getItem('superglass.interface')]
 
   it('comes to Basic, a plain diagram, in a browser that never was in the simple UI, and keeps that for the simple UI alone; from then on a switch either way keeps the place a person is in', () => {
     localStorage.removeItem(LEAN_INTERFACE)

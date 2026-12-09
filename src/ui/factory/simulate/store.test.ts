@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
  * setters, and what this browser remembers of it: the dock's tab, how its table is sorted, and the card's fold.
  */
 
-const KEY = 'arch3d.simulate'
+const KEY = 'superglass.simulate'
 
 // Each test loads the store afresh: on a busy machine the first load takes a while.
 vi.setConfig({ testTimeout: 60_000 })

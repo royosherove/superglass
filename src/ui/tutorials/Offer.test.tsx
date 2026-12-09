@@ -34,8 +34,8 @@ const pictures = vi.hoisted(() => ({ loaded: null as Promise<unknown> | null }))
 
 vi.mock('../../art/registry', () => (pictures.loaded ??= vi.importActual('../../art/registry')))
 
-const WELCOME_KEY = 'arch3d.factoryWelcome'
-const TUTORIALS_KEY = 'arch3d.tutorials'
+const WELCOME_KEY = 'superglass.factoryWelcome'
+const TUTORIALS_KEY = 'superglass.tutorials'
 const REFERENCE = 'agent-platform-2027'
 
 /** The pose the example opens on, and where the stage's own framing of everything puts the camera: further off, facing the same way. */

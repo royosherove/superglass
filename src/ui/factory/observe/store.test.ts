@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
  * this browser remembers of it.
  */
 
-const KEY = 'arch3d.observe'
+const KEY = 'superglass.observe'
 
 // Each test loads the store afresh, and the first load reads the files it stands on: on a busy machine that takes a while.
 vi.setConfig({ testTimeout: 60_000 })

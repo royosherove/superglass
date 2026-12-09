@@ -12,9 +12,9 @@ import { modeHoldsBuildDock } from './buildOnly'
  * mode has them back. The store is the app's own; the browser's memory is the test page's.
  */
 
-const WINDOWS_KEY = 'arch3d.buildOnly.windows'
+const WINDOWS_KEY = 'superglass.buildOnly.windows'
 /** Where the store keeps the docks a person chose (src/store/uiStore.ts). */
-const DOCK_KEY = 'arch3d.dock.2'
+const DOCK_KEY = 'superglass.dock.2'
 
 const windows = (ui = useUI.getState()) => ({ panels: ui.panels, sidePanel: ui.sidePanel, dockOpen: ui.dock.build.open })
 const CLOSED = { panels: { layers: false, inspector: false }, sidePanel: 'design', dockOpen: false }

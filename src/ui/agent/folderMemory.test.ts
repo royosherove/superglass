@@ -19,8 +19,8 @@ afterEach(() => {
 })
 
 describe('the folder a browser remembers for a diagram', () => {
-  it('is kept under arch3d.agent.folder as one object, from the diagram to its folder as written', () => {
-    expect(FOLDER_KEY).toBe('arch3d.agent.folder')
+  it('is kept under superglass.agent.folder as one object, from the diagram to its folder as written', () => {
+    expect(FOLDER_KEY).toBe('superglass.agent.folder')
     expect(readFolders()).toEqual({})
     keepFolders(withFolder({}, 'checkout', '~/code/shop'))
     expect(storage.items.get(FOLDER_KEY)).toBe('{"checkout":{"folder":"~/code/shop"}}')

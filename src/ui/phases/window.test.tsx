@@ -27,7 +27,7 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 /* The phases' ONE window in a DOM without layout: what it holds in each state, its x, and how it comes back. Where it stands and how tall it is are the running app's. */
 
 const { pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
-const KEY = 'arch3d.phasesWindow.v1'
+const KEY = 'superglass.phasesWindow.v1'
 let host: HTMLElement
 let root: Root
 

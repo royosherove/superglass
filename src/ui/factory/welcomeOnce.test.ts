@@ -33,7 +33,7 @@ describe('welcomeFor: when the card is shown, and when the browser is to remembe
   })
 
   it('keeps what it remembers under the key the specification names', () => {
-    expect(WELCOME_KEY).toBe('arch3d.factoryWelcome')
+    expect(WELCOME_KEY).toBe('superglass.factoryWelcome')
   })
 })
 

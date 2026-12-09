@@ -96,7 +96,7 @@ beforeEach(() => {
   Object.assign(counts, { asks: 0, runs: 0, dropped: 0, workers: 0 })
   useUI.setState({ appMode: 'factory', factoryView: 'build', scenarioId: null, toasts: [], selection: { nodeIds: [], edgeIds: [] } })
   useDoc.getState().setDocument(line())
-  localStorage.removeItem('arch3d.simulate')
+  localStorage.removeItem('superglass.simulate')
   useSimulate.setState(initialSimulate())
   act(() => {
     useUI.getState().setFactoryView('simulate')

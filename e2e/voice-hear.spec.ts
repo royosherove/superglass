@@ -181,7 +181,7 @@ test('with "Only when I say “send it”" a spoken sentence waits in the box pa
   await page.keyboard.press('ArrowRight')
   await expect(send).toHaveAttribute('data-hearing-send', 'say')
   await expect(send).toContainText('Nothing goes by itself')
-  expect(await page.evaluate(() => localStorage.getItem('arch3d.voice.send'))).toBe('say')
+  expect(await page.evaluate(() => localStorage.getItem('superglass.voice.send'))).toBe('say')
   await page.keyboard.press('Escape')
 
   await turnOn(page)
@@ -278,7 +278,7 @@ for (const size of [
 ]) {
   for (const what of ['shape', 'connector'] as const) {
     test(`at a desk the sign and the bar over a selected ${what} never lie on each other, with the marker on: the sign gives way, and the bar keeps every control within the pointer's reach and stands where it stood whatever the sign says, the side panel open and hidden (${size.width} x ${size.height})`, async ({ page }) => {
-      await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+      await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
       const server = await standInServer(page)
       server.answers = false
       const errors = await openOnWorkspaceDiagram(page, size)
@@ -457,7 +457,7 @@ async function movedOrChanged(page: Page): Promise<{ places: Box[]; forms: strin
 const STILL = { places: [], forms: [], outside: [] }
 
 test('the short sign is of one size, with one line that shows what was heard, what becomes of it and that the agent works, and keeps its place while words come and the agent answers: the side panel hidden, the shape at the upper left pressed, a sentence spoken, with the marker on (1280 x 720)', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   const server = await standInServer(page)
   // The agent is held at work for a moment, so that what the sign shows meanwhile can be read.
   await page.route(
@@ -515,7 +515,7 @@ test('the short sign is of one size, with one line that shows what was heard, wh
 
 for (const road of ['hidden before the press', 'hidden after the press', 'open'] as const) {
   test(`the sign's place is taken for its form: one place and one form in every frame while two sentences come and the agent answers, and the sign on no shape's picture, with the marker on: the shape at the upper left pressed, the side panel ${road} (1440 x 820)`, async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+    await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
     await withReader(page)
     const server = await standInServer(page)
     const errors = await openOnWorkspaceDiagram(page, { width: 1440, height: 820 })
@@ -882,7 +882,7 @@ async function watchWhatTheSignWasGiven(page: Page): Promise<void> {
  * writes on the sign's place, so a pass between two frames counts as well.
  */
 test('the room never hides the sign: it holds the short sign’s own size from the moment the sign follows the sentence before the browser’s question, and at a notch of the wheel with a shape pressed inside a diagram the sign goes short where it has room, never to the corner (3D, 1280 x 750)', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+  await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   await withReader(page)
   await standInServer(page)
   await madeMicrophone(page)

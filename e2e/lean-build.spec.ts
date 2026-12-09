@@ -25,7 +25,7 @@ import { ALONE_KEY, drag, edgeCount, lastNodeIds, nodeCount, openApp, shapeOnPag
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Where this browser keeps the size of the interface's text (src/ui/settings). */
-const TEXT_KEY = 'arch3d.textSize'
+const TEXT_KEY = 'superglass.textSize'
 const BUILD = 'sample=ai-software-factory&mode=2d'
 const LEAN = `shell=lean&${BUILD}`
 const TOP = '[data-testid="lean-top"]'

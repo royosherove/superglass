@@ -264,7 +264,7 @@ describe('startNewDocument', () => {
       // It is the view this browser remembers from then on.
       useUI.setState({ factoryView: 'observe' })
       startNewDocument()
-      expect(localStorage.getItem('arch3d.factoryView')).toBe('build')
+      expect(localStorage.getItem('superglass.factoryView')).toBe('build')
     } finally {
       useUI.setState({ appMode, factoryView })
     }

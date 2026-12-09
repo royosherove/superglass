@@ -320,7 +320,7 @@ const lieOn = (a: Box, b: Box, slack = 0.5): boolean => Math.min(a.x + a.width, 
 const ON_OWN_RING = 1
 
 /** The marker of a selection is drawn in these cases, as a person has it: said before `openApp`, which else switches it off. */
-const markerOn = (page: Page) => page.addInitScript(() => window.localStorage.setItem('arch3d.marker', '{"shown":"always"}'))
+const markerOn = (page: Page) => page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
 
 const WAYS = {
   bar: (page: Page, name: string) => bar(page).locator('[role="radio"]', { hasText: name }).click(),

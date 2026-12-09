@@ -537,7 +537,7 @@ for no frame itself.
 | Connect tool | Drag (or click, then click) from one shape to another. |
 | Shape armed from the rail / a hotkey | A ghost follows the pointer on the active layer; click drops it, opens it for typing and goes back to the Select tool. With Shift held on the click the tool stays armed and the shape does not open for typing (free text and notes do). A shape armed with Shift held on its tile or button, or with `keep` on its spec, stays armed the same way without Shift: every click drops one, until Esc or another tool. Esc cancels. |
 | Selected shape handles | Corner / side handles resize (Shift on a corner keeps the proportions; the corners of a picture and of artwork, which has corners only, keep them unless Shift is held); the round knob just outside its north-east corner rotates; in 3D a vertical arrow lifts it off the layer, an upright capsule with an arrowhead up and one down sets its height and the gizmo moves it along one axis. The 3D controls stand beside the shape, never on it, level with its top face: the arrow and the gizmo 24 px outside the corner of its bounds that is furthest left on screen (the south-west one as the 3D view opens; `gizmoStand` in `scene/handles/crowding.ts`), the height's handle at the corner opposite, the one furthest right (`scene/handles/heightStand.ts`). On a touch screen a finger on a handle leaves the camera listening until it drags; a second finger before that is a pinch and the handle lets go. |
-| Scroll up and down over the diagram, no key held | What the person chose under "Scrolling on the diagram" in Settings (`pointer/scroll.ts`; kept in the browser under `arch3d.scroll`, never in a file), in both views. **Zooms** (the default): zoom about the pointer, whatever the device. **Pans, as on a track pad**: pan, a mouse wheel too. **Mouse zooms, track pad pans**: the stage tells a trackpad from a mouse wheel by the shape of the wheel events (`wheelKind` in `scene/stage/input.ts`, which asks `notchesOf` whether an event is a wheel's notch, at any zoom of the page and on any screen). No field of a wheel event tells a Magic Mouse or a wheel made smooth by its driver from a trackpad, which is why the default zooms. Where a scroll zooms, a sideways one (a tilt wheel, a sideways swipe) pans sideways; `scrollDoes` gives the verdict for one event. |
+| Scroll up and down over the diagram, no key held | What the person chose under "Scrolling on the diagram" in Settings (`pointer/scroll.ts`; kept in the browser under `superglass.scroll`, never in a file), in both views. **Zooms** (the default): zoom about the pointer, whatever the device. **Pans, as on a track pad**: pan, a mouse wheel too. **Mouse zooms, track pad pans**: the stage tells a trackpad from a mouse wheel by the shape of the wheel events (`wheelKind` in `scene/stage/input.ts`, which asks `notchesOf` whether an event is a wheel's notch, at any zoom of the page and on any screen). No field of a wheel event tells a Magic Mouse or a wheel made smooth by its driver from a trackpad, which is why the default zooms. Where a scroll zooms, a sideways one (a tilt wheel, a sideways swipe) pans sideways; `scrollDoes` gives the verdict for one event. |
 | Pinch, Cmd/Ctrl + scroll; Shift + scroll | Under every choice a pinch and Cmd/Ctrl + scroll zoom about the pointer, and Shift + scroll pans (a mouse wheel sideways). |
 | Space + drag, the Hand tool | Pan, in both views, under every choice (the diagram moves under the hand). |
 | Alt + left-drag, middle-drag, Shift + right-drag | 3D: orbit. 2D: pan. |
@@ -836,7 +836,7 @@ Exports in the AI factory interface (§4.20):
   (`src/docTabs/landing.ts`): a diagram that is opened takes the tab in front unless that one has changes that
   are not saved, and a diagram of the person's own (a file, a recent diagram, a pasted or a dropped one) gets a
   tab of its own unless the one in front is blank. The browser remembers which diagrams were open, in their
-  order, and which was in front (`arch3d.docTabs`; `src/ui/docTabs/remembered.ts` over the pure
+  order, and which was in front (`superglass.docTabs`; `src/ui/docTabs/remembered.ts` over the pure
   `src/docTabs/remembered.ts`), for the browser's tab and for the browser, so a page that is loaded anew, or
   opened again after the browser was closed, begins with them. The diagram in front comes back as the app's
   start brings it (`whenStarted` of `src/persistence/startup.ts` tells the tabs). Every other tab of the
@@ -1761,7 +1761,7 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   the panel 296 to 640 px wide; a double-click puts 296 back. Escape in the middle of a drag abandons it: the
   panel is as wide as it was when the press began, nothing is remembered, and the key does not go on to the
   stage (the selection and the open diagram are untouched). The width asked for is kept in this browser
-  under `arch3d.sidePanelWidth`, through `savedNumber` and `saveText` of `src/store/browserMemory.ts` (section
+  under `superglass.sidePanelWidth`, through `savedNumber` and `saveText` of `src/store/browserMemory.ts` (section
   2, Stores). A wider panel always leaves the stage 760 px (`--stage-keeps` in
   `shell.css`); in a window of 1108 px or less the panel has its standard width and the edge is not offered.
   In a window of 900 px or less the side panel takes no column from the stage: it closes, the chat with it,
@@ -1805,9 +1805,9 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   it says
   what "Show side panel" brings next: the page that stood here last, else the place's own page, else
   Properties. What it remembers is the page's own. WHAT A PLACE KEEPS, THIS BROWSER KEEPS: one object by place
-  under the simple UI's own key `arch3d.lean.open`, as `{"build":{"side":"layers"},"observe":{"under":true}}`,
+  under the simple UI's own key `superglass.lean.open`, as `{"build":{"side":"layers"},"observe":{"under":true}}`,
   read when it is first asked for and neither read nor written while the classic UI is in use (`keptByPlace`
-  of `src/ui/chrome/leanPlace.ts`, which keeps the classic bars by place under `arch3d.lean.bars` the same
+  of `src/ui/chrome/leanPlace.ts`, which keeps the classic bars by place under `superglass.lean.bars` the same
   way). A place that was not open yet in this page opens with its kept page; a kept page that is the place's
   own waits until its view has brought it; the panel under the drawing has its turn once, when the open view
   has brought it and the views' lifecycle has given it its start: a kept one that is closed is opened by the
@@ -2064,14 +2064,14 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   view registered (`FactoryViewParts.dock`), until the person changes it (`startDocks`): closed at the
   standard height when it registered none (240 px, `DOCK_STANDARD`), and 200 px tall at the most in a window
   under 800 px high (`dockStart` in `dockSize.ts`). It is written past `setDock`, so nothing is kept in the browser
-  until a person chooses; what is kept is under `arch3d.dock.2` (`DOCK_KEY`).
+  until a person chooses; what is kept is under `superglass.dock.2` (`DOCK_KEY`).
   **While the simple UI (UI-v2) is in use**
   every dock is closed until a person asks for it: a dock nobody chose starts closed, at the height its view
   registered; `leanDocks.ts` holds what the classic UI had (the store's record of docks, the views nobody had
   chosen for, and Build's dock as the distraction-free build may hold it) and closes them all at the switch and
   as a page starts, and gives the very entries back at the switch back, through the lifecycle's own door
   (`docksNobodyChose`, `layDocksAsNobodys`), so that nothing of it is a person's choice; and the store keeps
-  nothing of a dock there: `setDock` writes nothing under `arch3d.dock.2` and `putDocksBack` empties nothing.
+  nothing of a dock there: `setDock` writes nothing under `superglass.dock.2` and `putDocksBack` empties nothing.
 - **The welcome card** (`src/ui/factory/Welcome.tsx` draws what `welcomeOnce.ts` says). Whether it is due is
   decided once in a page load, from how the app started (`welcomeFor`): shown
   over a diagram this browser brought back, when it was not seen before, and remembered the moment it appears
@@ -2655,11 +2655,11 @@ Tutorials get a person who is new to the app started, one feature at a time.
   through to the browser (`THROUGH`: the keys persistence names, the person's own choices such as the theme
   and the readable names, the tutorials' own key and the welcome card's); every reader of the browser's
   storage is answered alike).
-  `arch3d.marker` (src/ui/settings/markerChoices.ts): the marker on what is selected; rules in src/hereMarker
+  `superglass.marker` (src/ui/settings/markerChoices.ts): the marker on what is selected; rules in src/hereMarker
   (pure), the stage's plate in src/scene/hereMarker; its box is the book's owner `'here'`, in no answer of
   `textBoxes()`.
   The size of the interface text is a person's own choice of Settings: one of four steps
-  (src/ui/settings/textSizeChoice.ts, the one list of the sizes) kept under `arch3d.textSize`. The kept choice
+  (src/ui/settings/textSizeChoice.ts, the one list of the sizes) kept under `superglass.textSize`. The kept choice
   (textSizeChoices.ts) writes the five `--text-*` properties in whole px and `data-text-size` on the page's root
   as its module loads and at every choice; at the usual size nothing is written and nothing kept. The drawing,
   its zoom, the stage's own words and every exported file do not read it.
@@ -2773,7 +2773,7 @@ and connectors' labels are not names.
   edge, the longest slide that is free by the whole rule, `besideSign`: the whole name clear of the sign, or
   the sign over its first pixels, never more than a third of it, and never where another name stands); with
   no slide free it stays where it would stand with no sign, the sign drawn over that part of it.
-- **The switch.** `useUI.names` (on at first; `setNames`), remembered in this browser under `arch3d.names`;
+- **The switch.** `useUI.names` (on at first; `setNames`), remembered in this browser under `superglass.names`;
   the command `view.names` (Alt+N, "Readable names"; section 6). Off, nothing of the names is on the stage.
   The command says which way it went in a toast; the switch is
   this browser's and not the document's, so undo does not take it back.
@@ -3460,10 +3460,10 @@ workspace.
 
 The Examples dialog has two tabs. Examples is src/samples/browser. Patterns (src/ui/patterns) shows a
 card for each pattern of src/patterns and for each reference factory (the ones that ship and the ones this browser
-keeps under `arch3d.references.v1`, each read by `readReference`), a pattern's questions as rows of a pure form
+keeps under `superglass.references.v1`, each read by `readReference`), a pattern's questions as rows of a pure form
 (form.ts) beside a picture drawn by `thumbnailMarkup` from what `makeFrom` answers 150 ms after the keys rest, and
 under it what is to fix, the verdict and what the last answer changed (`whatChanged`). The last answers given to
-each pattern are kept under `arch3d.patterns.v1`. A made drawing opens through `openMade` of
+each pattern are kept under `superglass.patterns.v1`. A made drawing opens through `openMade` of
 src/samples/browser/open.ts, which shares `putOnStage` with `openSample`. Nothing of a pattern is worked out in
 src/ui/patterns.
 
@@ -3543,7 +3543,7 @@ zone that stands in no other moves whole, as it stands (`stripOf` is the one rul
 carries a plan out; `placesOf` reads what an arrangement changed and `putBack` is the one writer of the way
 back; `lanesOf` reads from where the shapes stand whether the strips are apart. Nothing of lanes is kept in a
 file. The page's side is src/ui/lanes (the commands `arrange.lanes.team` and `arrange.lanes.back`, the teams as
-lanes, the places kept under `arch3d.lanes.v1` by document and diagram); src/ui/lanes/fit.ts fits the drawing
+lanes, the places kept under `superglass.lanes.v1` by document and diagram); src/ui/lanes/fit.ts fits the drawing
 beside the legend after the press. The stage's is src/scene/lanes (`<Lanes />`: one title a lane and a hair
 line, while the lens is Teams, the strips are apart and a press of this browser laid them, `laidHere` of
 src/ui/lanes/memory.ts): a title stands on the sheet that holds most of its
@@ -3747,7 +3747,7 @@ a name smaller than 11 pixels is drawn once more at 11; this browser's switch, o
 `view.ui` Mod+\ ("Hide or show the panels and bars") · `view.shell.lean` ("Use the simple UI") ·
 `view.shell.full` ("Use the classic UI": the two switch between the classic UI and the simple one and have no
 key; each runs only while the other is in use, neither in a tutorial; the choice is this browser's, kept as
-`arch3d.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the classic bars here": the simple UI's own, as the next two; the open place's classic bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.panel.side` Alt+\ ("Show side panel": hides the
+`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the classic bars here": the simple UI's own, as the next two; the open place's classic bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.panel.side` Alt+\ ("Show side panel": hides the
 side panel while a person sees it and brings it back as it was otherwise, §4.16; not while presenting) ·
 `view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` ·
 `view.panel.inspector` · `view.theme` · `view.background.<presetId>` · `view.background.custom` ("Choose a
@@ -3937,7 +3937,7 @@ The hotkey dispatcher (`installHotkeys` in the registry) also holds to these:
 - Keyboard layouts: chords are written for a US keyboard, but a key press is read by the character it types
   wherever the keyboard has that character, else by the key's position. With a layout that does not type Latin
   letters every key goes by its position; which kind is in use is learnt from the letter keys as they are
-  pressed and remembered in this browser (`localStorage` `arch3d.keyboardLayout`). In AI factory the top row
+  pressed and remembered in this browser (`localStorage` `superglass.keyboardLayout`). In AI factory the top row
   with Shift is the factory's also when no command on the key can run right now: a key of the digit row can
   be read two ways, and `installViewChords` (`src/commands/defs/factory.ts`, ahead of the dispatcher) takes
   it before it is read the other way, so that the press runs no other command, as the key of any greyed

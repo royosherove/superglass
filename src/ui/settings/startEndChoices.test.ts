@@ -3,11 +3,11 @@ import { DEFAULT_CHOICE } from '../../startEnd/flag/choice'
 import { memoryStorage } from '../../store/testkit'
 
 /**
- * A person's choice of the flags' look and motion as this browser keeps it: one object under `arch3d.startEnd`,
+ * A person's choice of the flags' look and motion as this browser keeps it: one object under `superglass.startEnd`,
  * read once a page, kept while it differs from the defaults and removed when it does not.
  */
 
-const KEY = 'arch3d.startEnd'
+const KEY = 'superglass.startEnd'
 
 /** The module as a page that loads with `kept` in the browser's memory has it. */
 async function pageWith(kept: string | null): Promise<typeof import('./startEndChoices')> {
@@ -25,7 +25,7 @@ describe('the kept choice of the start and end flags', () => {
     expect((await pageWith(null)).flagChoice()).toEqual(DEFAULT_CHOICE)
   })
 
-  it('is what the browser keeps under arch3d.startEnd, field by field; what is no choice of a field is its default', async () => {
+  it('is what the browser keeps under superglass.startEnd, field by field; what is no choice of a field is its default', async () => {
     expect((await pageWith('{"shown":"never"}')).flagChoice()).toEqual({ ...DEFAULT_CHOICE, shown: 'never' })
     expect((await pageWith('{"motion":"always","end":"triangle","colour":"red","pole":"gold"}')).flagChoice()).toEqual({ ...DEFAULT_CHOICE, motion: 'always' })
     expect((await pageWith('{"size":"small","colour":"sky"}')).flagChoice()).toEqual({ ...DEFAULT_CHOICE, size: 'small', colour: 'sky' })

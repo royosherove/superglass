@@ -13,7 +13,7 @@ import { openApp, shapeOnPage } from './helpers.ts'
 
 const EXAMPLE = 'sample=agent-platform-2027'
 const SHAPE = 'n_bedrock'
-const KEY = 'arch3d.marker'
+const KEY = 'superglass.marker'
 /** The tip stands this far over its shape, or over the shape's own name (src/hereMarker/place.ts `TIP_GAP`). */
 const TIP_GAP = 8
 /** The bar over a selection stands this far over a shape that wears no marker (`TOOLBAR_GAP` of src/ui/inspector/placement.ts). */

@@ -11,9 +11,9 @@ import { useUI } from './uiStore'
  * store's, and nothing of the simple UI's is written to it.
  */
 
-const KEY = 'arch3d.lean.interface'
+const KEY = 'superglass.lean.interface'
 /** Where the store keeps the interface the classic UI opens in (./uiStore.ts). */
-const CLASSIC_KEY = 'arch3d.interface'
+const CLASSIC_KEY = 'superglass.interface'
 const kept = () => ({ simple: localStorage.getItem(KEY), classic: localStorage.getItem(CLASSIC_KEY) })
 const inNow = () => useUI.getState().appMode
 const NOTHING_NAMED: NamedByAddress = { app: null, view: null }

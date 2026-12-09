@@ -1111,7 +1111,7 @@ describe('the scenario in hand', () => {
     const second = line()
     useDoc.getState().setDocument(first)
     useUI.getState().setScenario('builtin:day')
-    expect(JSON.parse(stored.get('arch3d.scenarios') ?? '{}')).toEqual({ [first.id]: 'builtin:day' })
+    expect(JSON.parse(stored.get('superglass.scenarios') ?? '{}')).toEqual({ [first.id]: 'builtin:day' })
     useDoc.getState().setDocument(second)
     // What store/sync.ts does when another document arrives.
     useUI.setState({ scenarioId: null })
@@ -1121,7 +1121,7 @@ describe('the scenario in hand', () => {
     useDoc.getState().setDocument(first)
     useUI.setState({ scenarioId: null })
     expect(useUI.getState().scenarioId).toBe('builtin:day')
-    expect(JSON.parse(stored.get('arch3d.scenarios') ?? '{}')).toEqual({ [first.id]: 'builtin:day' })
+    expect(JSON.parse(stored.get('superglass.scenarios') ?? '{}')).toEqual({ [first.id]: 'builtin:day' })
   })
 
   it('a scenario taken in hand for this load only is not remembered', () => {
@@ -1136,7 +1136,7 @@ describe('the scenario in hand', () => {
     const own = useDoc.getState().addScenario({ name: 'Mine' })
     expect(stored.size).toBe(0)
     pickScenario(own)
-    expect(Object.values(JSON.parse(stored.get('arch3d.scenarios') ?? '{}'))).toEqual([own])
+    expect(Object.values(JSON.parse(stored.get('superglass.scenarios') ?? '{}'))).toEqual([own])
   })
 
   it('reads a remembered "builtin:one", the built-in scenario of before, as the working day', () => {
@@ -1146,14 +1146,14 @@ describe('the scenario in hand', () => {
       setItem: (key: string, value: string) => void stored.set(key, value),
     })
     const doc = line()
-    stored.set('arch3d.scenarios', JSON.stringify({ [doc.id]: 'builtin:one' }))
+    stored.set('superglass.scenarios', JSON.stringify({ [doc.id]: 'builtin:one' }))
     useDoc.getState().setDocument(doc)
     // What store/sync.ts does when another document arrives.
     useUI.setState({ scenarioId: null })
     expect(useUI.getState().scenarioId).toBe('builtin:day')
     expect(openScenario().id).toBe('builtin:day')
     // From then on the id of now is what is remembered.
-    expect(JSON.parse(stored.get('arch3d.scenarios') ?? '{}')).toEqual({ [doc.id]: 'builtin:day' })
+    expect(JSON.parse(stored.get('superglass.scenarios') ?? '{}')).toEqual({ [doc.id]: 'builtin:day' })
   })
 
   it('keeps the last 50 documents', () => {
@@ -1169,7 +1169,7 @@ describe('the scenario in hand', () => {
       useUI.setState({ scenarioId: null })
       useUI.getState().setScenario('builtin:day')
     }
-    const kept = Object.keys(JSON.parse(stored.get('arch3d.scenarios') ?? '{}'))
+    const kept = Object.keys(JSON.parse(stored.get('superglass.scenarios') ?? '{}'))
     expect(kept.length).toBe(50)
     expect(kept).not.toContain(docs[0].id)
     expect(kept.at(-1)).toBe(docs[51].id)

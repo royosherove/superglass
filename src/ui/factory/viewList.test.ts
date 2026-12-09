@@ -60,7 +60,7 @@ describe('the store', () => {
     stop()
     expect(heard).toEqual([])
     expect(useUI.getState()).toBe(before)
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('story')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('story')
   })
 
   it('takes an added view by the setter, with a lens and a dock for it in the same set, and keeps the id', () => {
@@ -74,7 +74,7 @@ describe('the store', () => {
     expect(ui.factoryView).toBe('x-costs')
     expect(ui.dock[ui.factoryView].open).toBe(false)
     expect(ui.lens[ui.factoryView]).toBe('none')
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('x-costs')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('x-costs')
     // The five's are what they were.
     expect(ui.lens).toMatchObject(useUI.getInitialState().lens)
     expect(ui.dock).toMatchObject(useUI.getInitialState().dock)
@@ -90,7 +90,7 @@ describe('the store', () => {
     expect(ui.lens[ui.factoryView]).toBe('cost')
     expect(ui.dock[ui.factoryView]).toEqual({ open: true, height: 300 })
     // What the browser keeps of the docks stays the five's.
-    expect(Object.keys(JSON.parse(localStorage.getItem('arch3d.dock.2') ?? '{}') as object).filter((key) => !isBuiltInView(key))).toEqual([])
+    expect(Object.keys(JSON.parse(localStorage.getItem('superglass.dock.2') ?? '{}') as object).filter((key) => !isBuiltInView(key))).toEqual([])
   })
 
   it('answers the three keys for a place that sets the view round the setter (withView), and keeps nothing', () => {
@@ -100,7 +100,7 @@ describe('the store', () => {
     expect(ui.dock[ui.factoryView].open).toBe(false)
     expect(ui.dock[ui.factoryView].height).toBe(240)
     expect(ui.lens[ui.factoryView]).toBe('none')
-    expect(localStorage.getItem('arch3d.factoryView')).toBeNull()
+    expect(localStorage.getItem('superglass.factoryView')).toBeNull()
     // For one of the five it changes the view alone: the same lens and docks, the very objects.
     const five = withView('simulate')
     expect(five).toEqual({ factoryView: 'simulate', lens: ui.lens, dock: ui.dock })
@@ -109,7 +109,7 @@ describe('the store', () => {
   })
 
   it('starts on an added view this browser kept, with its lens and its dock, and on Build for a kept text that is no view', async () => {
-    localStorage.setItem('arch3d.factoryView', 'x-kept')
+    localStorage.setItem('superglass.factoryView', 'x-kept')
     vi.resetModules()
     const kept = (await import('../../store/uiStore')).useUI.getState()
     expect(kept.factoryView).toBe('x-kept')
@@ -117,11 +117,11 @@ describe('the store', () => {
     expect(kept.lens[kept.factoryView]).toBe('none')
     expect(kept.lens).toMatchObject({ build: 'none', story: 'none', simulate: 'waiting', observe: 'time', bottleneck: 'waiting' })
 
-    localStorage.setItem('arch3d.factoryView', 'nonsense')
+    localStorage.setItem('superglass.factoryView', 'nonsense')
     vi.resetModules()
     expect((await import('../../store/uiStore')).useUI.getState().factoryView).toBe('build')
 
-    localStorage.setItem('arch3d.factoryView', 'observe')
+    localStorage.setItem('superglass.factoryView', 'observe')
     vi.resetModules()
     const five = (await import('../../store/uiStore')).useUI.getState()
     expect(five.factoryView).toBe('observe')

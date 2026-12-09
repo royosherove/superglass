@@ -354,7 +354,7 @@ test('the status bar says the new ways: at rest in Basic, and during a pan and a
   await dragFrom(page, BARE, { button: 'right', held: async () => expect(await hint(page)).toBe('Drag to orbit around the diagram. Drag on empty space pans.') })
 })
 
-test.describe('an arrangement kept in this browser under arch3d.pointer is honoured', () => {
+test.describe('an arrangement kept in this browser under superglass.pointer is honoured', () => {
   const KEPT = [
     { table: { pan: 'drag', orbit: 'rightDrag', box: 'modDrag' }, plain: 'pan', withCtrl: 'box', right: 'orbit' },
     { table: { pan: 'modDrag', orbit: 'rightDrag', box: 'drag' }, plain: 'box', withCtrl: 'pan', right: 'orbit' },
@@ -376,7 +376,7 @@ test.describe('an arrangement kept in this browser under arch3d.pointer is honou
 
   for (const { table, plain, withCtrl, right } of KEPT) {
     test(`${JSON.stringify(table)}: a plain drag is the ${plain}, Ctrl + drag the ${withCtrl}, a right drag the ${right}`, async ({ page }) => {
-      await page.addInitScript((kept) => localStorage.setItem('arch3d.pointer', kept), JSON.stringify(table))
+      await page.addInitScript((kept) => localStorage.setItem('superglass.pointer', kept), JSON.stringify(table))
       const home = await openReference(page)
       await expectDoes(page, home, {}, plain)
       await expectDoes(page, home, { keys: ['ControlOrMeta'] }, withCtrl)
@@ -385,7 +385,7 @@ test.describe('an arrangement kept in this browser under arch3d.pointer is honou
   }
 
   test('where the box is kept on the plain drag, the bar names no gesture for the pan while the view pans', async ({ page }) => {
-    await page.addInitScript((kept) => localStorage.setItem('arch3d.pointer', kept), JSON.stringify(KEPT[1].table))
+    await page.addInitScript((kept) => localStorage.setItem('superglass.pointer', kept), JSON.stringify(KEPT[1].table))
     await openReference(page)
     await dragFrom(page, BARE, {
       keys: ['ControlOrMeta'],
@@ -394,7 +394,7 @@ test.describe('an arrangement kept in this browser under arch3d.pointer is honou
   })
 
   test('what is kept there and is no arrangement is the defaults whole, and nothing of the page’s API reads or sets the table', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('arch3d.pointer', '{"pan":"drag","orbit":"drag","box":"rightDrag"}'))
+    await page.addInitScript(() => localStorage.setItem('superglass.pointer', '{"pan":"drag","orbit":"drag","box":"rightDrag"}'))
     const home = await openReference(page)
     await expectDoes(page, home, {}, 'pan')
     await expectDoes(page, home, { button: 'right' }, 'orbit')
@@ -530,7 +530,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
   const dialog = (page: Page) => page.getByRole('dialog', { name: 'Settings' })
   const rows = (page: Page) =>
     page.evaluate(() => [...document.querySelectorAll('.settings__row')].map((row) => `${row.querySelector('.k-field__label')?.textContent}: ${row.querySelector('.k-select__value')?.textContent}`))
-  const keptTable = (page: Page) => page.evaluate(() => localStorage.getItem('arch3d.pointer'))
+  const keptTable = (page: Page) => page.evaluate(() => localStorage.getItem('superglass.pointer'))
   const DEFAULTS = ['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space']
   const BOX_ON_DRAG = ['Pan the view: Ctrl + left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Left-drag on empty space']
 
@@ -554,8 +554,8 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     // `openApp` keeps the start and end flags and the marker off the stage, which is not their default, and this case
     // holds the foot's sentence for every part at its defaults: it keeps each of those parts' own default first.
     await page.addInitScript(() => {
-      window.localStorage.setItem('arch3d.startEnd', '{"shown":"always"}')
-      window.localStorage.setItem('arch3d.marker', '{"shown":"always"}')
+      window.localStorage.setItem('superglass.startEnd', '{"shown":"always"}')
+      window.localStorage.setItem('superglass.marker', '{"shown":"always"}')
     })
     const home = await openReference(page)
     await page.keyboard.press('ControlOrMeta+,')

@@ -132,13 +132,13 @@ describe('hearing the new tab', () => {
     hearNewTab('firstSteps', 'First steps')
     expect(useUI.getState().toasts).toHaveLength(0)
     // Another tutorial's note, and another key, are not it.
-    window.dispatchEvent(new StorageEvent('storage', { key: 'arch3d.tutorials', newValue: JSON.stringify({ v: 1, done: [], left: { drawing: 1 }, last: 'drawing' }) }))
-    window.dispatchEvent(new StorageEvent('storage', { key: 'arch3d.theme', newValue: 'light' }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'superglass.tutorials', newValue: JSON.stringify({ v: 1, done: [], left: { drawing: 1 }, last: 'drawing' }) }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'superglass.theme', newValue: 'light' }))
     expect(useUI.getState().toasts).toHaveLength(0)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'arch3d.tutorials', newValue: JSON.stringify({ v: 1, done: [], left: { firstSteps: 1 }, last: 'firstSteps' }) }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'superglass.tutorials', newValue: JSON.stringify({ v: 1, done: [], left: { firstSteps: 1 }, last: 'firstSteps' }) }))
     expect(useUI.getState().toasts.map((toast) => toast.message)).toEqual(['“First steps” opened in a new browser tab. This drawing is as you left it.'])
     useUI.setState({ toasts: [] })
-    window.dispatchEvent(new StorageEvent('storage', { key: 'arch3d.tutorials', newValue: JSON.stringify({ v: 1, done: [], left: { firstSteps: 2 }, last: 'firstSteps' }) }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'superglass.tutorials', newValue: JSON.stringify({ v: 1, done: [], left: { firstSteps: 2 }, last: 'firstSteps' }) }))
     expect(useUI.getState().toasts).toHaveLength(0)
   })
 

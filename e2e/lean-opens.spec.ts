@@ -18,7 +18,7 @@ import { viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 /** Where the browser keeps which of the app's two interfaces the simple UI was last in (src/store/leanOpensIn.ts). */
-const KEY = 'arch3d.lean.interface'
+const KEY = 'superglass.lean.interface'
 const DRAWING = 'sample=ai-software-factory&mode=2d'
 const TOP = '[data-testid="lean-top"]'
 const CLASSIC_TOP = '.chrome-top'

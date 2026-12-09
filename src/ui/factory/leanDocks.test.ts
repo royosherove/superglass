@@ -14,9 +14,9 @@ import { registerFactoryView } from './slots'
  */
 
 /** Where the store keeps the docks a person chose (src/store/uiStore.ts). */
-const DOCK_KEY = 'arch3d.dock.2'
+const DOCK_KEY = 'superglass.dock.2'
 /** Where the distraction-free build keeps Build's dock for the tab (src/ui/modes/buildOnly.ts). */
-const WINDOWS_KEY = 'arch3d.buildOnly.windows'
+const WINDOWS_KEY = 'superglass.buildOnly.windows'
 const closed: DockState = { open: false, height: 240 }
 /** A window that is not a low one: a dock starts at the height its view registers (./dockSize.ts). */
 const WINDOW_HEIGHT = 900

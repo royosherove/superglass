@@ -5,11 +5,11 @@ import { sizesOf, USUAL } from './textSizeChoice'
 import type { TextStep } from './textSizeChoice'
 
 /**
- * A person's choice of the interface text's size as this browser keeps it: one object under `arch3d.textSize`,
+ * A person's choice of the interface text's size as this browser keeps it: one object under `superglass.textSize`,
  * read once a page, kept while it is not the usual size and removed when it is; and the page's root, laid by it.
  */
 
-const KEY = 'arch3d.textSize'
+const KEY = 'superglass.textSize'
 
 /** The module as a page that loads with `kept` in the browser's memory has it. */
 async function pageWith(kept: string | null): Promise<typeof import('./textSizeChoices')> {
@@ -155,7 +155,7 @@ describe('a second window of this browser', () => {
     const changedElsewhere = (key: string | null) => window.dispatchEvent(Object.assign(new Event('storage'), { key }))
 
     localStorage.setItem(KEY, '{"step":"130"}')
-    changedElsewhere('arch3d.another')
+    changedElsewhere('superglass.another')
     expect([told.mock.calls.length, page.textSizeInUse().step, laid()]).toEqual([0, '100', BARE])
     changedElsewhere(KEY)
     expect([told.mock.calls.length, page.textSizeInUse().step, laid()]).toEqual([1, '130', laidAt('130')])

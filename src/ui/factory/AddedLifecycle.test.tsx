@@ -61,13 +61,13 @@ describe('the lifecycle of an added view', () => {
     const take = add(row('x-look', 'Look'), parts('look'))
     useUI.getState().setFactoryView('x-look')
     await settle()
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('x-look')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('x-look')
     take()
     await settle()
     expect(useUI.getState().factoryView).toBe('build')
     expect(enteredView()).toBe('build')
     expect(calls).toEqual(['enter look', 'leave look'])
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('build')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('build')
   })
 
   describe('what a view left on the stage where its leave forgot it: its plates, the spotlight and the caption', () => {
@@ -174,7 +174,7 @@ describe('the lifecycle of an added view', () => {
     expect(useUI.getState().dock['x-docked']).toEqual({ open: false, height: 200 })
     // The five's docks are what they were, and the browser keeps nothing of an added view's.
     expect(useUI.getState().dock).toMatchObject(useUI.getInitialState().dock)
-    expect(Object.keys(JSON.parse(localStorage.getItem('arch3d.dock.2') ?? '{}') as object)).toEqual([])
+    expect(Object.keys(JSON.parse(localStorage.getItem('superglass.dock.2') ?? '{}') as object)).toEqual([])
   })
 
   describe('a view with no row, when nobody holds, gives way to Build at once', () => {
@@ -182,7 +182,7 @@ describe('the lifecycle of an added view', () => {
       useUI.getState().setFactoryView('x-nobody')
       expect(useUI.getState().factoryView).toBe('build')
       expect(enteredView()).toBe('build')
-      expect(localStorage.getItem('arch3d.factoryView')).toBe('build')
+      expect(localStorage.getItem('superglass.factoryView')).toBe('build')
     })
 
     it('when it is laid round the setter, as an address lays it', () => {
@@ -209,7 +209,7 @@ describe('a kept added view while rows may still come', () => {
   /** As the app starts: the kept view is in the store, somebody holds, then the lifecycle looks for the first time. */
   async function startHeld(): Promise<void> {
     useUI.setState(withView('x-kept'))
-    localStorage.setItem('arch3d.factoryView', 'x-kept')
+    localStorage.setItem('superglass.factoryView', 'x-kept')
     seen = []
     unsubscribe = useUI.subscribe((state) => seen.push(state.factoryView))
     holdAddedViews(new Promise<void>((resolve) => (release = resolve)))
@@ -241,7 +241,7 @@ describe('a kept added view while rows may still come', () => {
     expect(seen).not.toContain('build')
     // The row arrived for the view that was already the open one: the motion is the row's.
     expect(useRun.getState().motion).toBe('time')
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('x-kept')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('x-kept')
   })
 
   it('gives way to Build when the promise settles with no row, and the kept choice says Build', async () => {
@@ -251,7 +251,7 @@ describe('a kept added view while rows may still come', () => {
     await settle()
     expect(useUI.getState().factoryView).toBe('build')
     expect(enteredView()).toBe('build')
-    expect(localStorage.getItem('arch3d.factoryView')).toBe('build')
+    expect(localStorage.getItem('superglass.factoryView')).toBe('build')
   })
 
   it('gives way to Build when the promise fails, too', async () => {

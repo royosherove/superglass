@@ -25,8 +25,8 @@ import type { FactoryViewParts } from './slots'
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 /** Where this build keeps the docks, and where the first wave's app kept them: that one is never read. */
-const DOCK_KEY = 'arch3d.dock.2'
-const FIRST_WAVE_DOCK_KEY = 'arch3d.dock'
+const DOCK_KEY = 'superglass.dock.2'
+const FIRST_WAVE_DOCK_KEY = 'superglass.dock'
 const closed: DockState = { open: false, height: 240 }
 
 let host: HTMLDivElement

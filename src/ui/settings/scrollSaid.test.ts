@@ -55,9 +55,9 @@ describe('the word about the default', () => {
     for (let i = 0; i < 7; i++) scrollCarriedOut('zoom', 'trackpad', 'zoom')
     expect(messages()).toEqual([S1])
     vi.advanceTimersByTime(messageLife(S1) - 101)
-    expect(kept('arch3d.scrollSaid')).toBeNull()
+    expect(kept('superglass.scrollSaid')).toBeNull()
     vi.advanceTimersByTime(1)
-    expect(kept('arch3d.scrollSaid')).toBe('on')
+    expect(kept('superglass.scrollSaid')).toBe('on')
     vi.advanceTimersByTime(200)
     expect(messages()).toEqual([])
     scrollCarriedOut('zoom', 'trackpad', 'zoom')
@@ -74,7 +74,7 @@ describe('the word about the default', () => {
       expect(messages(), `time ${time}`).toEqual([S1])
       takeDown()
       vi.advanceTimersByTime(messageLife(S1))
-      expect(kept('arch3d.scrollSaid')).toBeNull()
+      expect(kept('superglass.scrollSaid')).toBeNull()
     }
     scrollCarriedOut('zoom', 'trackpad', 'zoom')
     expect(messages()).toEqual([])
@@ -109,7 +109,7 @@ describe('the two other messages', () => {
     scrollCarriedOut('byDevice', 'trackpad', 'pan')
     expect(messages()).toEqual([S2])
     vi.advanceTimersByTime(messageLife(S2))
-    expect(kept('arch3d.scrollPanSaid')).toBe('on')
+    expect(kept('superglass.scrollPanSaid')).toBe('on')
   })
 
   it('where every scroll pans, the first mouse wheel is told how the wheel zooms again', async () => {
@@ -119,6 +119,6 @@ describe('the two other messages', () => {
     scrollCarriedOut('pan', 'mouse', 'pan')
     expect(messages()).toEqual([S3])
     vi.advanceTimersByTime(messageLife(S3))
-    expect(kept('arch3d.scrollWheelSaid')).toBe('on')
+    expect(kept('superglass.scrollWheelSaid')).toBe('on')
   })
 })

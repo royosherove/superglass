@@ -250,7 +250,7 @@ test('a drawing that only looks like lanes (no places of a press are kept here) 
   // As a file from another computer, or teams that happen to stand in rows: the strips apart, nothing kept here.
   const [first] = Object.keys(await places(page))
   await page.evaluate((renamed) => {
-    localStorage.removeItem('arch3d.lanes.v1')
+    localStorage.removeItem('superglass.lanes.v1')
     window.__arch3d.useDoc.getState().apply((draft: { nodes: Record<string, Shape> }) => {
       draft.nodes[renamed].label = 'Renamed in the lanes'
     })

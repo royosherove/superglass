@@ -34,7 +34,7 @@ export function dockStart(
 }
 
 /**
- * The views this browser keeps a dock for, read from what it keeps (`arch3d.dock.2`, written by the store): the
+ * The views this browser keeps a dock for, read from what it keeps (`superglass.dock.2`, written by the store): the
  * ones with an entry of their own. For a view that is not among them nobody has chosen yet, and its dock starts
  * as `dockStart` says. Nothing kept, or something that is not what the store writes, is no view at all.
  */

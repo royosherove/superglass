@@ -181,7 +181,7 @@ test.describe('the card of a shape that holds a diagram inside', () => {
     expect(usual).toBeLessThan(1400)
 
     // What Settings keeps for "2 seconds": a page reads it as it loads.
-    await page.evaluate(() => window.localStorage.setItem('arch3d.card', '{"staysFor":"two"}'))
+    await page.evaluate(() => window.localStorage.setItem('superglass.card', '{"staysFor":"two"}'))
     errors.push(...(await openApp(page, SAMPLE)))
     await restOnCiPipeline(page)
     const chosen = await leaveAndSeeItGo(page)

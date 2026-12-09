@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
  * stores and the real engine, on the engine's own fixture (15.3).
  */
 
-const KEY = 'arch3d.story'
+const KEY = 'superglass.story'
 
 // Each test of the settings loads the store afresh: on a busy machine the first load takes a while.
 vi.setConfig({ testTimeout: 120_000 })

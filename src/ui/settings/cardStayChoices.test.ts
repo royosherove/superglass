@@ -4,10 +4,10 @@ import { CARD_STAYS, readStay, stayMs, USUAL_STAY, USUAL_STAY_MS } from '../what
 
 /**
  * A person's choice of how long a shape's card stays, and how this browser keeps it: one object under
- * `arch3d.card`, read once a page, kept while it is not the usual and removed when it is.
+ * `superglass.card`, read once a page, kept while it is not the usual and removed when it is.
  */
 
-const KEY = 'arch3d.card'
+const KEY = 'superglass.card'
 
 /** The module as a page that loads with `kept` in the browser's memory has it. */
 async function pageWith(kept: string | null): Promise<typeof import('./cardStayChoices')> {
@@ -47,7 +47,7 @@ describe('the choice as this browser keeps it', () => {
     expect((await pageWith('not json')).cardStaysMs()).toBe(USUAL_STAY_MS)
   })
 
-  it('is what the browser keeps under arch3d.card', async () => {
+  it('is what the browser keeps under superglass.card', async () => {
     expect((await pageWith('{"staysFor":"two"}')).cardStaysMs()).toBe(2000)
     expect((await pageWith('{"staysFor":"untilMovedOn"}')).cardStaysMs()).toBeNull()
   })
@@ -86,7 +86,7 @@ describe('the choice as this browser keeps it', () => {
     const changedElsewhere = (key: string | null) => thisWindow.dispatchEvent(Object.assign(new Event('storage'), { key }))
 
     localStorage.setItem(KEY, '{"staysFor":"five"}')
-    changedElsewhere('arch3d.another')
+    changedElsewhere('superglass.another')
     expect([told.mock.calls.length, page.cardStaysMs()]).toEqual([0, USUAL_STAY_MS])
     changedElsewhere(KEY)
     expect([told.mock.calls.length, page.cardStaysMs()]).toEqual([1, 5000])

@@ -159,7 +159,7 @@ function open(doc: ArchDocument = line()): void {
   useUI.setState({ appMode: 'factory', factoryView: 'build', scenarioId: null, showUI: true, sidePanel: 'design', toasts: [], selection: { nodeIds: [], edgeIds: [] } })
   docs().setDocument(doc)
   // A browser that remembers nothing of the view: the fold of the card and the dock's tab start as new.
-  localStorage.removeItem('arch3d.simulate')
+  localStorage.removeItem('superglass.simulate')
   useSimulate.setState(initialSimulate())
   ui().setFactoryView('simulate')
   // The dock is kept for each view: this closes the one of the view that is open, which is Simulate's by now.
@@ -1147,9 +1147,9 @@ describe('opening and closing the view', () => {
         leave()
       }
       // The note the first version left in this browser of a height it had given is not written any more.
-      localStorage.removeItem('arch3d.simulate.dockStarted')
+      localStorage.removeItem('superglass.simulate.dockStarted')
       enter()
-      expect(localStorage.getItem('arch3d.simulate.dockStarted')).toBeNull()
+      expect(localStorage.getItem('superglass.simulate.dockStarted')).toBeNull()
     } finally {
       takeBack()
     }

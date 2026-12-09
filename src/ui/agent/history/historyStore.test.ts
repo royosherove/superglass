@@ -541,7 +541,7 @@ describe('"Delete all chats…"', () => {
     expect([fake.forgotAll, state().askingAll]).toEqual([1, false])
     expect(said()).toEqual({ at: 'none', says: 'No earlier chats yet. A chat is kept from the first message the agent took.' })
     expect([agent.currentChat()?.turns, agent.currentChat()?.chatId === 'c2']).toEqual([[], false])
-    expect(JSON.parse(session.getItem('arch3d.agent.chats') ?? '{}')).toEqual({})
+    expect(JSON.parse(session.getItem('superglass.agent.chats') ?? '{}')).toEqual({})
   })
 
   it('keeps what the server did not delete, on the page too, and says how many', async () => {

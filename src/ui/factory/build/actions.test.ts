@@ -973,7 +973,7 @@ describe('"Show what to fix"', () => {
         expect(useUI.getState().dock.build, `${innerHeight}: ${height}`).toEqual({ open: true, height })
       }
     }
-    expect([...kept.keys()].filter((key) => key.startsWith('arch3d.build'))).toEqual([])
+    expect([...kept.keys()].filter((key) => key.startsWith('superglass.build'))).toEqual([])
   })
 
   it('goes to Build first when another view is open, and does nothing in Basic', () => {

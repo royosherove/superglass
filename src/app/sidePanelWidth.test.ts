@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const STORAGE = 'arch3d.sidePanelWidth'
+const STORAGE = 'superglass.sidePanelWidth'
 
 /** The module reads the remembered width once, when it loads: each test loads it afresh. */
 async function load() {

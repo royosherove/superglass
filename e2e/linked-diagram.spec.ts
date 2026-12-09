@@ -557,7 +557,7 @@ test('a copy that came with the folder under the address a host names opens with
       { address: ELSEWHERE, do: 'open' },
     ])
     await expect(page.getByText(`Kept in this workspace, not checked against the address, from raw.example: “${payments.name}”.`).first()).toBeVisible()
-    expect(await page.evaluate(() => window.localStorage.getItem('arch3d.linked.yes.v1'))).toBeNull()
+    expect(await page.evaluate(() => window.localStorage.getItem('superglass.linked.yes.v1'))).toBeNull()
     expect(errors).toEqual([])
   } finally {
     for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)

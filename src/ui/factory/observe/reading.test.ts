@@ -1089,7 +1089,7 @@ describe('startReading(): the store kept in step', () => {
 describe('startReading(): what the shapes show when the view first opens after the page is loaded', () => {
   /**
    * The view's files as a page that has just been loaded has them, in a browser that remembers `kept` under
-   * `arch3d.observe`, with Observe the open view. The stores are the fresh ones: nothing of the tests above is in them.
+   * `superglass.observe`, with Observe the open view. The stores are the fresh ones: nothing of the tests above is in them.
    */
   async function loaded(kept: Record<string, unknown> | null, shapes: FactoryLens = 'time') {
     vi.useRealTimers()

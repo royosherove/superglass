@@ -415,7 +415,7 @@ describe('who keeps the places, over the app’s stores', () => {
 })
 
 describe('what a place keeps open, over the app’s stores', () => {
-  const OPEN_KEY = 'arch3d.lean.open'
+  const OPEN_KEY = 'superglass.lean.open'
   let stop: () => void
   let takeBack: Array<() => void> = []
   /** Simulate's panel under the drawing as its file brings it: closed, 300 px tall where the window has the room. */
@@ -536,7 +536,7 @@ describe('what a place keeps open, over the app’s stores', () => {
     setClassicBars('build', true)
     expect(runCommand(WINDOW_BACK)).toBe(true)
     await settled()
-    expect([page(), keptOpen('build'), keptOpen('observe'), classicBarsHere('build'), localStorage.getItem(OPEN_KEY), localStorage.getItem('arch3d.lean.bars')]).toEqual([null, {}, {}, false, '{}', '{}'])
+    expect([page(), keptOpen('build'), keptOpen('observe'), classicBarsHere('build'), localStorage.getItem(OPEN_KEY), localStorage.getItem('superglass.lean.bars')]).toEqual([null, {}, {}, false, '{}', '{}'])
     // Nothing is remembered of Build: back from Observe nothing stands there.
     goTo('observe')
     await settled()
