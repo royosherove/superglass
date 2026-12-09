@@ -21,7 +21,7 @@ import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { ITS_OWN } from './picks'
 import { HarnessMissing, Suggestions } from './States'
-import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from './testing/panelDom'
+import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
 
 /**
  * The agent, its model and its effort in the chat (docs/agent.md, "Choosing the agent, the model and the
@@ -746,6 +746,25 @@ describe('the commands that choose', () => {
     expect(document.activeElement).toBe(select('model'))
     expect(select('model')?.getAttribute('aria-expanded')).toBe('true')
   })
+
+  it.each(['agent', 'model', 'effort'] as const)(
+    'a tab that "choose the %s" brought forward is drawn before the next key is heard: its select has the keyboard then, the list showing, with no timer passed, and a try that still waits does not open a list that Esc closed',
+    async (which) => {
+      useUI.setState({ sidePanel: 'design' })
+      const draw = nothingOnScreenYet()
+      showHeader()
+      // The side panel draws the tab as the key press that ran the command ends.
+      await act(async () => {
+        chooseAgentSetting(which)
+        draw()
+      })
+      expect(document.activeElement).toBe(select(which))
+      expect(select(which)?.getAttribute('aria-expanded')).toBe('true')
+      act(() => void select(which)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+      act(() => void vi.advanceTimersByTime(50))
+      expect(select(which)?.getAttribute('aria-expanded')).toBe('false')
+    },
+  )
 })
 
 describe('what answered, and who will', () => {

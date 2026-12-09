@@ -123,18 +123,21 @@ export function chooseAgentSetting(which: AgentSetting, open = true): void {
   if (ui.sidePanel !== 'agent') ui.setSidePanel('agent')
   const request = ++pending
   let tries = 0
-  const attempt = (): void => {
-    if (request !== pending || useUI.getState().sidePanel !== 'agent') return
+  /** One look for the select; true when there is nothing more to look for. */
+  const look = (): boolean => {
+    if (request !== pending || useUI.getState().sidePanel !== 'agent') return true
     const { service } = agent.store.getState()
     const looking = service === 'unknown' || service === 'checking'
     // The header is there once the server has listed its agents and the diagram is in the workspace.
     if (!looking && (service !== 'ready' || useRemote.getState().documentId === null)) {
       focusAgentChat()
-      return
+      return true
     }
     const wanted = settingSelect(which)
     const target = wanted ?? (looking ? null : settingSelect('agent'))
     if (target) {
+      // The keyboard is the select's from here on: a try that still waits says and opens nothing more.
+      pending += 1
       if (!wanted && which !== 'agent') {
         const inUse = harnessInUse(agent.store.getState())
         useUI.getState().toast(noChoiceWords(inUse?.name ?? 'This agent', which, inUse === null || canAnswer(inUse)))
@@ -144,13 +147,20 @@ export function chooseAgentSetting(which: AgentSetting, open = true): void {
       // would not stay on the select, so the list is what shows the person where they are.
       const stays = target.matches(':focus-visible')
       if (wanted && (open || !stays) && target.getAttribute('aria-expanded') !== 'true') target.click()
-      return
+      return true
     }
+    return false
+  }
+  const attempt = (): void => {
+    if (look()) return
     tries += 1
     if (tries < QUICK_TRIES) window.setTimeout(attempt, 16)
     else if (tries < QUICK_TRIES + SLOW_TRIES) window.setTimeout(attempt, SLOW_TRY_MS)
   }
   attempt()
+  // As for the folder's field below: looked at once more as the key press ends, when a tab that the command just
+  // brought forward is drawn, so that a key pressed at once is the select's.
+  queueMicrotask(look)
 }
 
 /** The field of the folder the agent works in, in the chat's header, when it is on the screen. */
@@ -176,17 +186,20 @@ export function goToAgentFolder(): void {
   if (ui.sidePanel !== 'agent') ui.setSidePanel('agent')
   const request = ++pending
   let tries = 0
-  const attempt = (): void => {
-    if (request !== pending || useUI.getState().sidePanel !== 'agent') return
+  /** One look for the field; true when there is nothing more to look for. */
+  const look = (): boolean => {
+    if (request !== pending || useUI.getState().sidePanel !== 'agent') return true
     const { service } = agent.store.getState()
     const panel = document.querySelector<HTMLElement>(PANEL)
     // The panel shows what it has once the server was looked for; until then there is nothing to go to.
     if (panel && service !== 'unknown' && service !== 'checking') {
       const field = folderField(panel)
       if (field) {
+        // The keyboard is the field's from here on: a try that still waits leaves what is typed there alone.
+        pending += 1
         field.focus({ preventScroll: true })
         field.select()
-        return
+        return true
       }
       const header = panel.querySelector<HTMLElement>('.agent__head')
       // A header that is in the page and not on the screen is the Agent tab on its way to the front (the side
@@ -194,14 +207,21 @@ export function goToAgentFolder(): void {
       if (header === null || header.getClientRects().length > 0) {
         if (header) useUI.getState().toast(header.querySelector('[data-agent-tutorial]') ? NO_FOLDER_IN_TUTORIAL : NO_FOLDER_HERE)
         focusAgentChat()
-        return
+        return true
       }
     }
+    return false
+  }
+  const attempt = (): void => {
+    if (look()) return
     tries += 1
     if (tries < QUICK_TRIES) window.setTimeout(attempt, 16)
     else if (tries < QUICK_TRIES + SLOW_TRIES) window.setTimeout(attempt, SLOW_TRY_MS)
   }
   attempt()
+  // A tab that the command just brought forward is drawn before the next key is heard, and a frame before the
+  // first of those tries: looked at once more then, so that a key pressed at once is the field's.
+  queueMicrotask(look)
 }
 
 /** True when the keyboard is in the agent panel. */

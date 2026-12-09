@@ -18,6 +18,21 @@ export function countWhatIsInThePageAsOnScreen(): void {
   })
 }
 
+/**
+ * The same page while a tab is on its way to the front: nothing is on the screen until the function that this
+ * gives back is called. (The side panel keeps a tab in the page, not shown, and draws it a moment after the tab
+ * is brought forward.)
+ */
+export function nothingOnScreenYet(): () => void {
+  let onScreen = false
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
+    return (onScreen && this.isConnected ? [{}] : []) as unknown as DOMRectList
+  })
+  return () => {
+    onScreen = true
+  }
+}
+
 interface PlaceInPage {
   host: HTMLDivElement
   root: Root

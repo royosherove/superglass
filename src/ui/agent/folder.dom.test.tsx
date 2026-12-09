@@ -18,7 +18,7 @@ import { FOLDER_KEY } from './folderMemory'
 import { recentFolders, rememberFolder } from './recentFolders'
 import { Suggestions } from './States'
 import { CLAUDE_FOLDER_NOTE } from './testing/fakeAgent'
-import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from './testing/panelDom'
+import { countWhatIsInThePageAsOnScreen, nothingOnScreenYet, placeInPage, takeOutOfPage } from './testing/panelDom'
 
 /**
  * The folder the agent works in, in the chat's header (docs/agent.md, "The folder the agent works in"), in a DOM
@@ -425,12 +425,8 @@ describe('the ways to the field', () => {
   })
 
   it('run while the Agent tab is not in front, with the header in the page and not yet on the screen, it tries again and says nothing', () => {
-    // The side panel keeps the Agent tab in the page, not shown, and draws it a moment after the tab is switched:
-    // this page knows what is on the screen, and until `onScreen` nothing is.
-    let onScreen = false
-    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
-      return (onScreen && this.isConnected ? [{}] : []) as unknown as DOMRectList
-    })
+    // The side panel keeps the Agent tab in the page, not shown, and draws it a moment after the tab is switched.
+    const draw = nothingOnScreenYet()
     useUI.setState({ sidePanel: 'design' })
     show()
     act(() => goToAgentFolder())
@@ -438,10 +434,25 @@ describe('the ways to the field', () => {
     expect(toasts()).toEqual([])
     expect(document.activeElement).not.toBe(field())
     expect(document.activeElement).not.toBe(box())
-    onScreen = true
+    draw()
     act(() => void vi.advanceTimersByTime(50))
     expect(toasts()).toEqual([])
     expect(document.activeElement).toBe(field())
+  })
+
+  it('a tab that the command brought forward is drawn before the next key is heard: the field has the keyboard then, with no timer passed, and a try that still waits leaves what is typed alone', async () => {
+    const draw = nothingOnScreenYet()
+    useUI.setState({ sidePanel: 'design' })
+    show()
+    // The side panel draws the tab as the key press that ran the command ends.
+    await act(async () => {
+      goToAgentFolder()
+      draw()
+    })
+    expect(document.activeElement).toBe(field())
+    type('l')
+    act(() => void vi.advanceTimersByTime(50))
+    expect([field()?.selectionStart, field()?.selectionEnd]).toEqual([1, 1])
   })
 
   it('where the header has no such row the app says why, and the keyboard goes to the message box', () => {

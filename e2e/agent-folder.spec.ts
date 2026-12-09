@@ -800,8 +800,7 @@ test('in the simple UI the same folder button stands at the same field\'s right:
   await page.locator('button.chrome-status__shell').click()
   await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
   await runByWords(page, 'choose folder')
-  // The simple UI keeps the side panel away, so the field takes the keyboard a moment after the command, once the
-  // panel is drawn. Escape is pressed when the list is open: pressed sooner, it would go to the drawing.
+  // The command puts the keyboard in the field, which opens the list of the folders chosen before: Escape is to put that list away.
   await expect(recentRows(page)).toHaveText(['~/code/shop'])
   await page.keyboard.press('Escape')
   await expect(recentRows(page)).toHaveCount(0)
@@ -816,5 +815,23 @@ test('in the simple UI the same folder button stands at the same field\'s right:
   await chooseButton(page).click()
   await expect(field(page)).toHaveValue('/Users/you/code/superglass')
   await expect(messageBox(page)).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('in the simple UI a letter pressed at once after "choose folder" stands in the folder\'s field and changes nothing of the drawing', async ({ page }) => {
+  await standInServer(page)
+  const errors = await openChatOnWorkspaceDiagram(page)
+  await setFolder(page, '~/code/shop')
+  await page.locator('button.chrome-status__shell').click()
+  await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
+  const layers = (): Promise<number> => page.evaluate(() => (window.__app.useDoc.getState().doc.layers as unknown[]).length)
+  const before = await layers()
+
+  // On the drawing the key L adds a layer. The command selects the field's text, so the letter takes its place.
+  await runByWords(page, 'choose folder')
+  await page.keyboard.press('l')
+  await expect(field(page)).toHaveValue('l')
+  await expect(field(page)).toBeFocused()
+  expect(await layers()).toBe(before)
   expect(errors).toEqual([])
 })
