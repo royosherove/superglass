@@ -107,6 +107,10 @@ describe('the workflow that checks a pull request', () => {
   const valuesOf = (key: string) => lines.filter((line) => line.startsWith(`${key}: `)).map((line) => line.slice(key.length + 2))
   const jobs = valuesOf('runs-on').length
 
+  it('runs for a pull request, for every commit that reaches main, and when it is started by hand', () => {
+    expect(workflow).toContain('\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n')
+  })
+
   it('runs each of its jobs in a public repository alone, and with a bound of time', () => {
     expect(jobs).toBeGreaterThan(0)
     expect(valuesOf('if').filter((when) => when === '${{ !github.event.repository.private }}')).toHaveLength(jobs)
