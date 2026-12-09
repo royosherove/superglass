@@ -1,0 +1,334 @@
+# Publishes the package to npm, under the name `PACKAGE` below and at the version that package.json says, with
+# npm's provenance. It is started by hand, and by the push of a version tag (`v` and the version). A start by
+# hand is a dry run unless its box is cleared: it checks, builds and packs, and says what would ship, and nothing
+# is published. A pull request that changes this file or package.json runs the same dry run. It runs in a
+# public repository only.
+#
+# It signs in to npm with the secret NPM_KEY, an npm token: of the environment `npm` where that has one, of
+# the repository otherwise. Two steps are handed it, and no other: the test of the token, and the publishing.
+# Neither runs code of the repository or of its packages: the job that publishes is handed the packed file.
+# The test of the token publishes nothing: it says who the token signs in as and what it may do to the package.
+# It runs at every start, and in a pull request from a branch of this repository (a fork is handed no secret).
+#
+# It refuses to publish: where a check fails; where the token is missing or refused; where the version is on
+# npm already; where a tag is not `v` and the version of package.json; from a branch other than main; and from
+# a commit that main does not hold.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - package.json
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: A dry run. It checks, builds and packs, and publishes nothing. Clear the box to publish.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One release at a time: a second one waits for the first. The dry run of a pull request waits for its own kind only.
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'npm' }}
+  cancel-in-progress: false
+
+env:
+  # What the Check workflow runs on.
+  NODE: '26'
+  # The package's name on npm. package.json keeps the command as its name: `npm run guard` holds the two equal,
+  # and the command finds its own folder by it. So the name on npm is written here, into the copy that is packed.
+  PACKAGE: '@inceptionstack/superglass'
+
+jobs:
+  facts:
+    name: Name, version, and whether this may publish
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      name: ${{ steps.read.outputs.name }}
+      version: ${{ steps.read.outputs.version }}
+      publish: ${{ steps.read.outputs.publish }}
+      taken: ${{ steps.read.outputs.taken }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Whether main holds this commit is read from the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE }}
+          package-manager-cache: false
+      - name: Read the name and the version, and refuse what must not be published
+        id: read
+        env:
+          # A push of a tag publishes. A start by hand publishes when its box is cleared. A pull request never does.
+          PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run) }}
+        run: |
+          name=$PACKAGE
+          version=$(node -p "require('./package.json').version")
+          stop() { echo "::error::$1"; exit 1; }
+
+          # A tag is `v` and the version of package.json, in a dry run too.
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            stop "The tag is $GITHUB_REF_NAME and package.json says $version: the tag must be v$version."
+          fi
+
+          if [ "$PUBLISH" = true ]; then
+            if [ "$GITHUB_REF_TYPE" != tag ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+              stop "A release is published from main or from the tag v$version, not from $GITHUB_REF_NAME."
+            fi
+            git fetch --quiet origin main
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+              stop "main does not hold the commit $GITHUB_SHA: a release is published from a commit of main."
+            fi
+          fi
+
+          # Is this version on npm already? Only npm's own "not found" says no: a registry that does not answer says nothing.
+          taken=false
+          if found=$(npm view "$name@$version" version 2>view.err); then
+            if [ -n "$found" ]; then taken=true; fi
+          elif ! grep -q E404 view.err; then
+            cat view.err
+            stop "npm did not say whether $name@$version is published. Start the release again."
+          fi
+          if [ "$taken" = true ]; then
+            if [ "$PUBLISH" = true ]; then
+              stop "$name@$version is on npm already. Raise the version in package.json first."
+            fi
+            echo "::warning::$name@$version is on npm already: a release of this commit would be refused."
+          fi
+
+          {
+            echo "name=$name"
+            echo "version=$version"
+            echo "publish=$PUBLISH"
+            echo "taken=$taken"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = true ]; then
+            echo "This run publishes \`$name@$version\` to npm." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "A dry run of \`$name@$version\`: nothing is published." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  token:
+    name: The npm token, who it signs in as and what it may do
+    # A pull request from a fork is handed no secret: there is no token to test in it. That a pull request
+    # from a branch of this repository starts this job is for the first test of the token only.
+    if: ${{ !github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE }}
+          package-manager-cache: false
+          # Writes npm's settings so that it reads the token from NODE_AUTH_TOKEN: the file holds that name, not the token.
+          registry-url: https://registry.npmjs.org
+      - name: Sign in with the secret NPM_KEY, and publish nothing
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_KEY }}
+        # What npm answers goes to files, and only a user's name, a role and a yes or no are printed: never the token.
+        run: |
+          say() { echo "$1"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; }
+          stop() { echo "::error::$1"; exit 1; }
+          # The code that npm's refusal names, such as E401, and nothing else of what it said.
+          code() { grep -m1 -o -E 'E[A-Z0-9]{3,}' "$1" || echo 'no code'; }
+          # The value of one key of a file of JSON; nothing, where the file is not JSON or has no such key.
+          value() { node -e 'let said; try { said = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")) } catch { said = {} }; console.log(said?.[process.argv[2]] ?? "")' "$1" "$2"; }
+
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            stop "The secret NPM_KEY is empty. Add an npm token under that name: to the environment npm of this repository, or to the repository's Actions secrets."
+          fi
+          say "The secret NPM_KEY is set: yes"
+
+          if ! user=$(npm whoami 2>whoami.err); then
+            stop "npm refuses the secret NPM_KEY ($(code whoami.err)): the token is mistyped, expired or revoked."
+          fi
+          say "It signs in to npm as: $user"
+
+          scope=${PACKAGE%%/*}
+          if npm view "$PACKAGE" name >/dev/null 2>view.err; then
+            say "$PACKAGE is on npm: yes"
+            npm access list packages "$scope" --json >access.json 2>/dev/null || true
+            may=$(value access.json "$PACKAGE")
+            case "$may" in
+              read-write) say "The token may publish $PACKAGE: yes" ;;
+              '') echo "::warning::npm did not say what the token may do to $PACKAGE: a dry run cannot tell more." ;;
+              *) stop "The token may publish $PACKAGE: no (npm says $may). Make a token that may read and write the package." ;;
+            esac
+          elif grep -q E404 view.err; then
+            say "$PACKAGE is on npm: no (the first release makes it)"
+            npm org ls "${scope#@}" "$user" --json >role.json 2>/dev/null || true
+            role=$(value role.json "$user")
+            case "$role" in
+              owner | admin | developer) say "$user is in the organization ${scope#@} on npm: yes ($role)" ;;
+              *) echo "::warning::npm did not say whether $user is in the organization ${scope#@}: a token that is limited to named packages cannot make a new one." ;;
+            esac
+          else
+            stop "npm did not say whether $PACKAGE exists ($(code view.err)). Start again."
+          fi
+
+  # What `npm run check` runs, in the parts of the Check workflow: the unit tests alone take a quarter of an hour in one piece.
+  check:
+    name: ${{ matrix.name }}
+    if: ${{ !github.event.repository.private }}
+    needs: facts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - name: Type checks, linter and guard
+            run: npm run typecheck && npm run lint && npm run guard
+          - name: Unit tests (1 of 4)
+            run: npm test -- --shard=1/4
+          - name: Unit tests (2 of 4)
+            run: npm test -- --shard=2/4
+          - name: Unit tests (3 of 4)
+            run: npm test -- --shard=3/4
+          - name: Unit tests (4 of 4)
+            run: npm test -- --shard=4/4
+          - name: Server tests
+            run: npm run test:server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The guard reads the history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: ${{ matrix.run }}
+
+  pack:
+    name: Build and pack
+    if: ${{ !github.event.repository.private }}
+    needs: facts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - name: Pack
+        run: |
+          # package.json is marked private so that nobody publishes from a laptop by a slip. npm refuses a private
+          # package, so the mark is lifted here, in the copy that is packed, and stays in the repository.
+          npm pkg delete private
+          # And the copy that is packed takes its name on npm. The keys of "bin" stay, so the command is typed as before.
+          npm pkg set name="$PACKAGE"
+          # The build of the Node side lays a .gitignore of one star in dist-server/, and npm reads it as "ship
+          # nothing of this folder": the command would be packed without its code. And a release carries no
+          # source maps (docs/running.md, "A release").
+          rm -f dist-server/.gitignore dist-server/*.map
+          mkdir packed
+          npm pack --ignore-scripts --pack-destination packed --json > pack.json
+      - name: See that what package.json ships is in the packed file
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const { files, bin } = JSON.parse(readFileSync("package.json", "utf8"))
+            const packed = JSON.parse(readFileSync("pack.json", "utf8"))[0].files.map(({ path }) => path)
+            const missing = [...files, ...Object.values(bin)].filter((named) => !packed.some((path) => path === named || path.startsWith(`${named}/`)))
+            for (const named of missing) console.log(`::error::package.json ships ${named}, and the packed file does not hold it.`)
+            process.exit(missing.length ? 1 : 0)
+          '
+      - name: See that the packed file holds no file that can hold a secret
+        # By its name alone: the kinds that .gitignore keeps out of the repository, and every file whose name begins with a dot.
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const packed = JSON.parse(readFileSync("pack.json", "utf8"))[0].files.map(({ path }) => path)
+            const secret = /(^|\/)\.[^/]+(\/|$)|\.(pem|key|p12|pfx|tfstate)$|(^|\/)id_(rsa|ed25519|ecdsa)$/i
+            const found = packed.filter((path) => secret.test(path))
+            for (const path of found) console.log(`::error::The packed file holds ${path}, which can hold a secret.`)
+            process.exit(found.length ? 1 : 0)
+          '
+      - name: Say what ships
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs"
+            const [{ id, filename, size, unpackedSize, entryCount, files }] = JSON.parse(readFileSync("pack.json", "utf8"))
+            const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
+            const folders = {}
+            for (const { path, size } of files) {
+              const top = path.includes("/") ? path.split("/")[0] + "/" : path
+              folders[top] ??= { count: 0, size: 0 }
+              folders[top].count += 1
+              folders[top].size += size
+            }
+            console.log(`### What ships: \`${id}\`\n`)
+            console.log(`\`${filename}\`: ${megabytes(size)} packed, ${megabytes(unpackedSize)} unpacked, ${entryCount} files.\n`)
+            console.log("| Part | Files | Size |\n|---|---:|---:|")
+            for (const [top, { count, size }] of Object.entries(folders).sort()) console.log(`| \`${top}\` | ${count} | ${megabytes(size)} |`)
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - name: Install the packed file in an empty folder and run its command
+        run: |
+          command=$(node -p "Object.keys(require('./package.json').bin)[0]")
+          mkdir "$RUNNER_TEMP/try"
+          cd "$RUNNER_TEMP/try"
+          npm init --yes > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE"/packed/*.tgz
+          npx --no-install "$command" --help
+      - name: A dry run of the publishing
+        if: ${{ needs.facts.outputs.taken != 'true' }}
+        # `./`: npm reads a path of two parts without it as a repository on GitHub.
+        run: npm publish ./packed/*.tgz --dry-run --ignore-scripts --access public
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed
+          path: packed/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish to npm
+    # Never in a dry run, and only after every check, the build and the test of the token are green.
+    if: ${{ !github.event.repository.private && needs.facts.outputs.publish == 'true' }}
+    needs: [facts, token, check, pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The owner may ask for an approval before this job in the repository's settings: Environments, `npm`.
+    environment: npm
+    permissions:
+      # The short-lived identity (OIDC) that the provenance is signed with. No other job has it.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE }}
+          package-manager-cache: false
+          # Writes npm's settings so that it reads the token from NODE_AUTH_TOKEN: the file holds that name, not the token.
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packed
+          path: packed
+      - name: Publish the packed file, with provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_KEY }}
+        run: |
+          npm --version
+          npm publish ./packed/*.tgz --ignore-scripts --access public --provenance
+      - name: Say what was published
+        env:
+          NAME: ${{ needs.facts.outputs.name }}
+          VERSION: ${{ needs.facts.outputs.version }}
+        run: echo "Published [\`$NAME@$VERSION\`](https://www.npmjs.com/package/$NAME/v/$VERSION) to npm, with provenance." >> "$GITHUB_STEP_SUMMARY"
