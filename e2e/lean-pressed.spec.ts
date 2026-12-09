@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
-import { CLASSIC_BARS_HERE, classicBarsAre, CONNECT, LOOK_HOLDS, MORE, moreOf, PLAY, SHAPE, TEXT, WHAT_IT_DOES } from '../src/factory/words/leanLines.ts'
+import { CLASSIC_BARS_HERE, classicBarsAre, CONNECT, LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, moreOf, PLAY, SHAPE, TEXT, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
@@ -12,7 +12,8 @@ import { nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
  * it does" too, for a shape that has rows of a run. "What it does" and "Look" each open a part of what the page
  * Properties holds for the shape, in a panel above the line. The line's own buttons do not
  * move when the words come. "More" opens a list under the shape's name; with "Classic bars here" the bar is
- * back and the line holds no word of the shape. A connector and several shapes bring the bar as before. By
+ * back and the line holds no word of the shape. A pressed connector lays no bar either: "What it is", "Look",
+ * "Delete" and "More" stand on the line for it. Several shapes bring the bar as before. By
  * real keys and a real pointer, at 1280 x 720. Words are read from their file, a command's title from the app.
  */
 
@@ -543,5 +544,119 @@ test('Background and text colours… in the list of commands opens Look for the 
   await expect.poll(() => pageAtRight(page)).toBe(true)
   await expect(page.locator(`.side ${COLOURS}`)).toHaveCount(1)
   await expect(panel).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+/*
+ * A PRESSED CONNECTOR: no bar comes over it. “What it is”, “Look”, “Delete” and “More” stand at the right end of
+ * the tool line; the first two open, above the line, a part of what the page Properties holds for a connector.
+ * No “Rename” stands there: Return opens its label. Reverse and the rest of its tools stay a right click.
+ */
+
+/** A connector of the example that hands work on, from “Chat message” to “Slack”: a pointer meets it between its two shapes. */
+const HANDS_ON = 'e_chat_message_to_slack'
+const REVERSE = 'style.reverse'
+
+interface Connector {
+  id: string
+  source: { nodeId: string }
+  target: { nodeId: string }
+  style: { dash: string }
+  factory?: { role?: string }
+}
+
+const connector = (page: Page, id: string) => page.evaluate((line) => window.__arch3d.useDoc.getState().doc.edges[line] as Connector, id)
+const pressedNow = (page: Page) => ui<{ nodeIds: string[]; edgeIds: string[] }>(page, 'selection')
+/** The names of the fields of an open panel, in their order. */
+const fieldsOf = (panel: Locator) => panel.locator('.k-field__label').allTextContents()
+/** Whether a panel stands whole inside the window, over its word. */
+const wholeOver = ([x, y, width, height]: number[], over: number[]) => [x >= 0, y >= 0, x + width <= 1280, y + height <= over[1]]
+
+/**
+ * Where a pointer meets a connector: it goes from the connector's first shape towards its second until the stage
+ * says that it is on the connector, and rests there.
+ */
+async function pointerOn(page: Page, { id, source, target }: Connector): Promise<{ x: number; y: number }> {
+  const [from, to] = [await shapeOnPage(page, source.nodeId), await shapeOnPage(page, target.nodeId)]
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4)
+  for (let step = 1; step < steps; step++) {
+    const at = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps }
+    await page.mouse.move(at.x, at.y)
+    if ((await ui<string | null>(page, 'hoveredEdgeId')) === id) return at
+  }
+  throw new Error(`the pointer met no connector ${id} between its two shapes`)
+}
+
+test('a press on a connector brings no bar and four words; What it is, Call: it is a call; Look, the dashes; Return opens its label; a right click, Reverse turns it', async ({ page }) => {
+  const errors = await opened(page, LEAN)
+  const [remove, reverse] = [await titleOf(page, DELETE), await titleOf(page, REVERSE)]
+  const lineOfFour = async () => [await boxes(page.locator(BUTTONS)), await box(page.locator(PLAY_BUTTON))]
+  const withNothingPressed = await lineOfFour()
+  const was = await connector(page, HANDS_ON)
+
+  // The press, where the pointer meets the connector: nothing comes onto the drawing; four words stand at the line's right end, and nothing of the line has moved.
+  const at = await pointerOn(page, was)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(() => pressedNow(page)).toEqual({ nodeIds: [], edgeIds: [HANDS_ON] })
+  await wordsAre(page, [WHAT_IT_IS, LOOK, remove, MORE])
+  await expect(page.locator(BAR)).toHaveCount(0)
+  expect(await lineOfFour(), 'the line’s three and “Play” with a connector pressed').toEqual(withNothingPressed)
+  expect(await word(page, WHAT_IT_IS).getAttribute('title')).toBeNull()
+  await expect(word(page, LOOK)).toHaveAttribute('title', LINE_LOOK_HOLDS)
+
+  // What it is: the panel under the word's name, whole inside the window above its word; its first row is “This is”, and a hand-off has “When”.
+  const panel = page.locator(PANEL)
+  const is = word(page, WHAT_IT_IS)
+  await press(page, is)
+  await expect(panel).toHaveAttribute('aria-label', WHAT_IT_IS)
+  const ofHandOff = await boxAtRest(panel)
+  expect(wholeOver(ofHandOff, await box(is)), `the panel ${JSON.stringify(ofHandOff)} stands inside the window, over its word`).toEqual([true, true, true, true])
+  printed(`the panel of “${WHAT_IT_IS}” for a hand-off`, ofHandOff)
+  expect((await fieldsOf(panel)).slice(0, 2)).toEqual(['This is', 'When'])
+  const kinds = panel.getByRole('radiogroup', { name: 'This is', exact: true })
+  await expect(kinds.getByRole('radio', { name: 'Hand-off', exact: true })).toHaveAttribute('aria-checked', 'true')
+
+  // Call: it is a call at once, and the panel stays, with a call's rows.
+  await press(page, kinds.getByRole('radio', { name: 'Call', exact: true }))
+  await expect.poll(async () => (await connector(page, HANDS_ON)).factory?.role).toBe('call')
+  await expect(kinds.getByRole('radio', { name: 'Call', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => fieldsOf(panel)).toContain('Times')
+  const ofCall = await boxAtRest(panel)
+  expect(wholeOver(ofCall, await box(is)), `the panel ${JSON.stringify(ofCall)} stands inside the window, over its word`).toEqual([true, true, true, true])
+  printed(`the panel of “${WHAT_IT_IS}” for a call`, ofCall)
+
+  // Look: the one panel, under the page's title of the line's look; the dashes take at once and the panel stays; Esc closes it and the keys are the drawing's.
+  const look = word(page, LOOK)
+  await press(page, look)
+  await expect(panel).toHaveCount(1)
+  await expect(panel).toHaveAttribute('aria-label', LOOK)
+  const ofLook = await boxAtRest(panel)
+  expect(wholeOver(ofLook, await box(look)), `the panel ${JSON.stringify(ofLook)} stands inside the window, over its word`).toEqual([true, true, true, true])
+  printed(`the panel of “${LOOK}” for a connector`, ofLook)
+  expect((await fieldsOf(panel)).slice(0, 3)).toEqual(['Path', 'Line', 'Dashes'])
+  const dashes = panel.getByRole('radiogroup', { name: 'Dashes', exact: true })
+  await press(page, dashes.getByRole('radio', { checked: false }).first())
+  await expect.poll(async () => (await connector(page, HANDS_ON)).style.dash).not.toBe(was.style.dash)
+  await expect(panel).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  expect([await page.evaluate(() => document.activeElement === document.body), await pressedNow(page)]).toEqual([true, { nodeIds: [], edgeIds: [HANDS_ON] }])
+
+  // Return opens its label in place; Esc puts the field away.
+  await page.keyboard.press('Enter')
+  await expect(page.locator(NAME)).toBeFocused()
+  expect(await ui(page, 'editing')).toEqual({ type: 'edge', id: HANDS_ON })
+  await page.keyboard.press('Escape')
+  await expect(page.locator(NAME)).toHaveCount(0)
+
+  // A right click on it opens today's menu: Reverse turns the connector, and its words stand on with no bar.
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  const row = page.getByRole('menu').first().locator('[role^="menuitem"]').filter({ hasText: reverse })
+  await expect(row).toHaveCount(1)
+  await press(page, row)
+  await expect.poll(async () => [(await connector(page, HANDS_ON)).source.nodeId, (await connector(page, HANDS_ON)).target.nodeId]).toEqual([was.target.nodeId, was.source.nodeId])
+  await wordsAre(page, [WHAT_IT_IS, LOOK, remove, MORE])
+  await expect(page.locator(BAR)).toHaveCount(0)
   expect(errors).toEqual([])
 })

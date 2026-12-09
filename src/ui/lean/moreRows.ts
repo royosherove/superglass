@@ -52,9 +52,9 @@ import { titled, worded } from './nameList'
  * the menus' own machinery (../chrome/menuSpec.ts): the key, the tick, the grey and the reason of a row are its
  * command's, and a row is left out until its command is registered.
  *
- * THE FILE HOLDS TWO LISTS: that of a place, and at its foot that of a pressed shape, which "More" of the tool
- * line opens (./PressedTools.tsx). Both are rows of this one form, made by the same machinery, and both end in
- * "Classic bars here".
+ * THE FILE HOLDS TWO LISTS: that of a place, and at its foot that of what is pressed, a shape or connectors,
+ * which "More" of the tool line opens (./PressedTools.tsx). Both are rows of this one form, made by the same
+ * machinery, and both end in "Classic bars here".
  */
 
 /** A command as a row. */
@@ -303,8 +303,13 @@ function pressedOpensADiagram(): boolean {
   return shape !== undefined && (diagramInside(useDoc.getState().doc, shape) !== undefined || opensItsLink(shape))
 }
 
+/** The rows of pressed connectors, in their order: the page Properties, which says under its word what it holds for them, and “Options…” under its own title, which rests for several connectors and says why. */
+function connectorRows(): CommandRow[] {
+  return [{ command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.connectorsInBasic : MORE_OF_PRESSED_SAYS.connectors }, { command: 'edit.options' }]
+}
+
 /** The rows of a pressed shape, in their order: the page Properties, which says under its word what it holds for the shape, and six commands under their own titles; the way into a diagram only where the shape has one. */
-function pressedRows(): CommandRow[] {
+function shapeRows(): CommandRow[] {
   return [
     { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.propertiesInBasic : MORE_OF_PRESSED_SAYS.properties },
     { command: 'edit.options' },
@@ -317,10 +322,12 @@ function pressedRows(): CommandRow[] {
 }
 
 /**
- * The list that "More" of the tool line opens for the one pressed shape: under its head, which names the shape,
- * the shape's rows, a hairline, and "Classic bars here", which puts the bar over a pressed shape back in this
- * place. Every other tool of that bar keeps its own road: a right click, the page Properties, its key.
+ * The list that "More" of the tool line opens for what is pressed, the one shape or connectors alone: under its
+ * head, which names what is pressed by `name`, its rows, a hairline, and "Classic bars here", which puts the
+ * bar over what is pressed back in this place. Every other tool of that bar keeps its own road: a right click,
+ * the page Properties, its key.
  */
 export function pressedMoreList(name: string): MenuItem[] {
-  return [{ type: 'label', label: moreOf(name) }, ...group('pressed', pressedRows()), { type: 'separator' }, ...group('pressed-last', [classicBars])]
+  const rows = selectedNodes().length > 0 ? shapeRows() : connectorRows()
+  return [{ type: 'label', label: moreOf(name) }, ...group('pressed', rows), { type: 'separator' }, ...group('pressed-last', [classicBars])]
 }

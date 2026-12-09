@@ -11,6 +11,7 @@ import { useUI } from '../../store/uiStore'
 import { BASIC_PLACE } from '../chrome/leanPlace'
 import type { Place } from '../chrome/leanPlace'
 import { asWhereNoFolderCame } from '../chrome/leanStands'
+import { CONNECTOR_PART, CONNECTOR_PARTS } from '../inspector/connectorParts'
 import { PART } from '../inspector/partNames'
 import { SHAPE_PARTS } from '../inspector/shapeParts'
 import { PLACES } from './places'
@@ -19,7 +20,7 @@ import { pressedWords } from './pressed'
 /*
  * Which words the tool line of the simple UI (UI-v2) holds for what is pressed, place by place (./pressed.ts):
  * the rule alone, by the real answer of whether the line holds them (../chrome/leanStands.ts), by the real
- * reading of the drawing as a run reads it and by the real list of what a shape has. The buttons are ./ToolLine.test.tsx's and ./PressedTools.test.tsx's,
+ * reading of the drawing as a run reads it and by the real lists of what a shape has and of what a connector has. The buttons are ./ToolLine.test.tsx's and ./PressedTools.test.tsx's,
  * the panel that a word opens ./PartWord.test.tsx's.
  */
 
@@ -60,7 +61,10 @@ const one = (id: ID): Selection => ({ nodeIds: [id], edgeIds: [] })
 /** What a run takes each of these shapes of the diagram on the stage for, by the house's own reading (`scope`: the shape that was opened to reach it). */
 const kinds = (ids: readonly ID[], scope = ''): string[] => ids.map((id) => runKind(factoryGraph().stations.get(`${scope}${id}`)!, factoryGraph()))
 
+/** Connectors alone. */
+const lines = (...ids: ID[]): Selection => ({ nodeIds: [], edgeIds: ids })
 const THE_FOUR = ['rename', 'look', 'delete', 'more']
+const THE_FOUR_OF_A_CONNECTOR = ['is', 'look', 'delete', 'more']
 const WITH_WHAT_IT_DOES = ['rename', 'does', 'look', 'delete', 'more']
 /** For a shape that is not of the diagram on the stage: no part of it is in sight, and no word that opens one stands. */
 const OF_ANOTHER_DIAGRAM = ['rename', 'delete', 'more']
@@ -87,8 +91,8 @@ describe('the words of what is pressed, place by place', () => {
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
     expect(others).toHaveLength(6)
     for (const place of [...others, ADDED]) expect(pressedWords(place, TITLE), place).toEqual(['more'])
-    // Nothing where the line does not hold the words: a connector, two shapes, nothing pressed; and the classic UI.
-    for (const selection of [{ nodeIds: [], edgeIds: ['in'] }, { nodeIds: ['title', 'zone'], edgeIds: [] }, { nodeIds: [], edgeIds: [] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
+    // Nothing where the line does not hold the words: two shapes, a shape with a connector, nothing pressed; and the classic UI.
+    for (const selection of [{ nodeIds: ['title', 'zone'], edgeIds: [] }, { nodeIds: ['title'], edgeIds: ['in'] }, { nodeIds: [], edgeIds: [] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
     startShell(null)
     expect(pressedWords('build', TITLE)).toEqual([])
   })
@@ -102,11 +106,12 @@ describe('the words of what is pressed, place by place', () => {
     expect(pressedWords(BASIC_PLACE, AGENT)).toEqual(THE_FOUR)
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
     for (const place of [...others, ADDED]) expect(pressedWords(place, AGENT), place).toEqual(['more'])
-    // A connector keeps the bar over it, alone and beside a shape that has rows: the line holds no word then.
-    for (const selection of [{ nodeIds: [], edgeIds: ['in'] }, { nodeIds: ['agent'], edgeIds: ['in'] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
+    // A connector alone has words of its own, and this is none of them; beside a shape that has rows it keeps the bar, and the line holds no word.
+    expect(pressedWords('build', { nodeIds: [], edgeIds: ['in'] })).not.toContain('does')
+    expect(pressedWords('build', { nodeIds: ['agent'], edgeIds: ['in'] })).toEqual([])
   })
 
-  it('Look stands wherever the list of what a shape has shows the part of the shape’s colours: in Build and on a plain diagram, for one pressed shape of any kind, after What it does and before Delete; where the list does not show that part the word is gone; not where a run is read, not for several shapes, not for a connector, not in the classic UI (a guard)', () => {
+  it('Look stands wherever the list of what a shape has shows the part of the shape’s colours: in Build and on a plain diagram, for one pressed shape of any kind, after What it does and before Delete; where the list does not show that part the word is gone; not where a run is read, not for several shapes, not for a shape with a connector, not in the classic UI (a guard)', () => {
     const doc = useDoc.getState().doc
     const shows = vi.spyOn(SHAPE_PARTS.find((part) => part.id === PART.colours)!, 'shows')
     // Every kind alike: the folder names no kind, and the list has the part for each.
@@ -120,12 +125,45 @@ describe('the words of what is pressed, place by place', () => {
     shows.mockReturnValue(false)
     expect([pressedWords('build', one('agent')), pressedWords(BASIC_PLACE, one('title'))]).toEqual([['rename', 'does', 'delete', 'more'], ['rename', 'delete', 'more']])
     shows.mockRestore()
-    // Where a run is read, for several shapes, for a connector and in the classic UI the line holds no Look.
+    // Where a run is read, for several shapes, for a shape with a connector and in the classic UI the line holds no Look.
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
     for (const place of [...others, ADDED]) expect(pressedWords(place, one('agent')), place).not.toContain('look')
-    for (const selection of [{ nodeIds: ['agent', 'api'], edgeIds: [] }, { nodeIds: [], edgeIds: ['in'] }, { nodeIds: ['agent'], edgeIds: ['in'] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
+    for (const selection of [{ nodeIds: ['agent', 'api'], edgeIds: [] }, { nodeIds: ['agent'], edgeIds: ['in'] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
     startShell(null)
     expect(pressedWords('build', one('agent'))).toEqual([])
+  })
+
+  it('a connector pressed in Build: What it is, Look, Delete, More; on a plain diagram no What it is; in another place More alone; no Rename over a connector; the list of what a connector has is asked, and its answer is the word’s', () => {
+    const doc = useDoc.getState().doc
+    const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
+    // A hand-off and a call alike: the folder names no kind of connector.
+    for (const id of ['in', 'calls']) {
+      expect([pressedWords('build', lines(id)), pressedWords(BASIC_PLACE, lines(id))], id).toEqual([THE_FOUR_OF_A_CONNECTOR, ['look', 'delete', 'more']])
+      for (const place of [...others, ADDED]) expect(pressedWords(place, lines(id)), place).toEqual(['more'])
+    }
+    // The list is asked as the page Properties asks it: the pressed connectors alone, in the interface of the place.
+    const [run, line] = [CONNECTOR_PART.run, CONNECTOR_PART.line].map((id) => vi.spyOn(CONNECTOR_PARTS.find((part) => part.id === id)!, 'shows'))
+    expect(pressedWords('build', lines('calls'))).toEqual(THE_FOUR_OF_A_CONNECTOR)
+    expect(line.mock.calls.at(-1)).toEqual([{ edges: [doc.edges.calls], ids: ['calls'], factory: true, together: false }, doc])
+    expect(pressedWords(BASIC_PLACE, lines('in'))).toEqual(['look', 'delete', 'more'])
+    expect(run.mock.calls.at(-1)).toEqual([{ edges: [doc.edges.in], ids: ['in'], factory: false, together: false }, doc])
+    // The list's answer is the word's: where it has no such part the word is gone.
+    run.mockReturnValue(false)
+    expect(pressedWords('build', lines('in'))).toEqual(['look', 'delete', 'more'])
+    line.mockReturnValue(false)
+    expect([pressedWords('build', lines('in')), pressedWords(BASIC_PLACE, lines('in'))]).toEqual([['delete', 'more'], ['delete', 'more']])
+    run.mockRestore()
+    line.mockRestore()
+    // A connector that is not of the diagram on the stage: no part of it is in sight, and no word that opens one stands.
+    expect(pressedWords('build', lines('gone'))).toEqual(['delete', 'more'])
+    startShell(null)
+    expect(pressedWords('build', lines('in'))).toEqual([])
+  })
+
+  it('several connectors: the same words as one, in Build, on a plain diagram and where a run is read; with a shape beside them none', () => {
+    const BOTH = lines('in', 'calls')
+    expect([pressedWords('build', BOTH), pressedWords(BASIC_PLACE, BOTH), pressedWords('observe', BOTH)]).toEqual([THE_FOUR_OF_A_CONNECTOR, ['look', 'delete', 'more'], ['more']])
+    expect(pressedWords('build', { nodeIds: ['agent'], edgeIds: ['in', 'calls'] })).toEqual([])
   })
 
   it('inside an open diagram it stands for a shape that takes part there, and not for one that takes none: the shape is found by the open diagram’s scope, as the view finds it (a guard)', () => {

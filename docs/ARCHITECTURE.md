@@ -3020,12 +3020,16 @@ window" says which file holds what.
   interface is shown. While it says so `src/App.tsx` leaves the rail's cell unmounted and lays the class
   `app--no-rail`, by which one rule of the root gives the rail's width to the stage (`--rail-w` in
   `src/styles/shell.css`). THE BAR OVER ONE PRESSED SHAPE LEAVES THE DRAWING THERE, by a second answer of
-  the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and one shape and no
-  connector pressed). While it says so `src/ui/SelectionToolbar.tsx` does not mount the bar, and the tool line
+  the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and one shape pressed,
+  or connectors alone). While it says so `src/ui/SelectionToolbar.tsx` does not mount the bar, and the tool line
   holds the shape's words at its right end, in a boundary of their own (`src/ui/lean/PressedTools.tsx`;
   `pressed.ts` says which: "Rename", "Delete" and "More" in Build and on a plain diagram, "More" alone where a
-  run is read; the list of "More" is the second list of `moreRows.ts`). A connector and several shapes keep the
-  bar; "Classic bars here" and a fault of the words bring it back for one shape: never both. A WORD OF THE LINE
+  run is read; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
+  THEIR WORDS THERE TOO: "What it is" in Build, "Look", "Delete" and "More", and no "Rename"; the two panels are
+  the parts `run` and `line` of the list of a connector's parts (`src/ui/inspector/connectorParts.tsx`), which
+  `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Classic bars
+  here"; several shapes, and shapes with connectors, keep the bar; "Classic bars here" and a fault of the words
+  bring it back: never both. A WORD OF THE LINE
   CAN OPEN ONE PART OF WHAT A SHAPE HAS, in a panel above the word: `src/ui/lean/PartWord.tsx` mounts the part
   by `PartBody`, as the page Properties and the dialog of a shape's options do, so the one list of a shape's
   parts (`src/ui/inspector/shapeParts.tsx`) has a third view and no field is written a second time. The first

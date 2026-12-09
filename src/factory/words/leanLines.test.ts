@@ -7,7 +7,7 @@ import { nowSimple } from './shellSwitch'
  * is for is one sentence a place, the same whatever the drawing holds: none of them holds a figure.
  */
 
-const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, words.LANDS_IN_THE_MIDDLE, words.noShapeFound('queue', 'the door'), words.SHAPE_LIST_KEYS, words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS]
+const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, words.LANDS_IN_THE_MIDDLE, words.noShapeFound('queue', 'the door'), words.SHAPE_LIST_KEYS, words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
 
 /** The first word of each row of the name's list: where a sentence names a row by it, that word is a name. */
 const ROWS_BY_NAME = new RegExp(`\\b(${Object.values(words.NAME_LIST).map((row) => row.split(/[ …]/)[0]).join('|')})\\b`, 'g')
@@ -142,6 +142,8 @@ describe('the words of the simple UI’s two lines', () => {
       MORE_OF_PRESSED_SAYS: {
         properties: 'Its look, its layer and size, what it does in a run',
         propertiesInBasic: 'Its look, its layer and size, its data flow',
+        connectors: 'Label and look, where the ends attach, what happens in a run',
+        connectorsInBasic: 'Label and look, where the ends attach, the data flow',
       },
       helpFor: expect.any(Function),
       scenarioIs: expect.any(Function),
@@ -177,6 +179,8 @@ describe('the words of the simple UI’s two lines', () => {
       PRESSED_WORDS_STOPPED: 'The tools of what is pressed stopped. The bar over it is back.',
       WHAT_IT_DOES: 'What it does',
       LOOK_HOLDS: 'Colours, text size, bold and italic, opacity',
+      WHAT_IT_IS: 'What it is',
+      LINE_LOOK_HOLDS: 'Path, colour and width, dashes, arrowheads, opacity',
       CONNECT: 'Connect',
       TEXT: 'Text',
       PLAY: 'Play',

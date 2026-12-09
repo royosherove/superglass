@@ -6,7 +6,7 @@ import { commandUnavailable } from '../../commands/meta'
 import { getCommand } from '../../commands/registry'
 import { CLASSIC_BARS_HERE, CLASSIC_BARS_SAYS, howItIsTold, keepHere, MORE_OF_PRESSED_SAYS, MORE_ROWS, MORE_SAYS, moreOf, SAID_EARLIER, thePanel } from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
-import { createDocument, createNode } from '../../model/defaults'
+import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -18,6 +18,7 @@ import { asWhereNoFolderCame } from '../chrome/leanStands'
 import { SHAPES_SHOW } from '../factory/shellWords'
 import { HOW_IT_IS_TOLD } from '../factory/story/storyWords'
 import { registerViewRow, viewRow } from '../factory/viewList'
+import { ONE_CONNECTOR_AT_A_TIME } from '../shapeOptions/words'
 import type { MenuItem } from '../kit'
 import { startLeanCommands } from './leanCommands'
 import { MORE_OF, moreRows, placeName, pressedMoreList } from './moreRows'
@@ -218,13 +219,15 @@ describe('the one table of the rows of “More”', () => {
 })
 
 describe('the list “More” of what is pressed', () => {
-  /** Three shapes: a box, a box that gets a diagram inside, and a Diagram shape, which links to another drawing. */
+  /** Three shapes: a box, a box that gets a diagram inside, and a Diagram shape, which links to another drawing; and two connectors, from the first to the second and on to the third. */
   function drawing(): ArchDocument {
     const doc = createDocument('Pressed')
     const layerId = doc.layers[0].id
     doc.nodes.a = createNode({ id: 'a', layerId, kind: 'box', label: 'Alpha' })
     doc.nodes.b = createNode({ id: 'b', layerId, kind: 'box', x: 300, label: 'Beta' })
     doc.nodes.d = createNode({ id: 'd', layerId, kind: 'box', x: 600, concept: LINKED_DIAGRAM_CONCEPT, label: 'Other drawing' })
+    doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+    doc.edges.bd = createEdge({ id: 'bd', source: 'b', target: 'd' })
     return doc
   }
   const press = (id: string) => useUI.getState().select({ nodeIds: [id], edgeIds: [] })
@@ -300,6 +303,33 @@ describe('the list “More” of what is pressed', () => {
           expect(getCommand(item.command ?? ''), item.label).toBeDefined()
           expect(!item.disabled || /\w/.test(item.description ?? (item as { title?: string }).title ?? ''), `${item.label} in ${JSON.stringify(state)}`).toBe(true)
         }
+      }
+    }
+  })
+
+  it('More of pressed connectors: under its head, Properties with its quiet line, Options..., and last Classic bars here; for several connectors Options... rests and says why; no dead row, in Build, in Observe and on a plain diagram', () => {
+    const OPTIONS = 'edit.options'
+    const lines = (...ids: string[]) => useUI.getState().select({ nodeIds: [], edgeIds: ids })
+    /** The list as it is ordered: under `says` Properties' quiet line, and `options` the row of the options as it stands. */
+    const ofConnectors = (name: string, says: string, options: string): string[] => [`[${moreOf(name)}]`, `${MORE_ROWS.properties} | ${says}`, options, '-', `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`]
+    const places = [
+      { state: { appMode: 'factory', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.connectors },
+      { state: { appMode: 'factory', factoryView: 'observe' }, says: MORE_OF_PRESSED_SAYS.connectors },
+      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.connectorsInBasic },
+    ] as const
+    for (const { state, says } of places) {
+      useUI.setState(state)
+      lines('ab')
+      const ofOne = pressedMoreList('Alpha to Beta')
+      expect(read(ofOne), JSON.stringify(state)).toEqual(ofConnectors('Alpha to Beta', says, title(OPTIONS)))
+      // The options open for one connector at a time: for several the row is grey and says its command's own reason.
+      lines('ab', 'bd')
+      const ofTwo = pressedMoreList('2 connectors')
+      expect(read(ofTwo), JSON.stringify(state)).toEqual(ofConnectors('2 connectors', says, `${title(OPTIONS)} (grey) | ${ONE_CONNECTOR_AT_A_TIME}`))
+      // No dead row: each is a registered command, and runs or says why.
+      for (const item of [...pressable(ofOne), ...pressable(ofTwo)]) {
+        expect(getCommand(item.command ?? ''), item.label).toBeDefined()
+        expect(!item.disabled || /\w/.test(item.description ?? ''), `${item.label} in ${JSON.stringify(state)}`).toBe(true)
       }
     }
   })

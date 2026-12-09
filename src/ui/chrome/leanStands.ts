@@ -77,8 +77,8 @@ export function railAway(): boolean {
   return toolLineIsItsOwn() && !classicBarsHere()
 }
 
-/** One shape and no connector: the one kind of selection whose tools the tool line holds; every other kind keeps the bar over the selection. */
-const oneShape = (selection: Selection): boolean => selection.nodeIds.length === 1 && selection.edgeIds.length === 0
+/** One shape and no connector, or connectors and no shape: the kinds of selection whose tools the tool line holds; every other kind keeps the bar over the selection. */
+const hasWords = ({ nodeIds, edgeIds }: Selection): boolean => (edgeIds.length === 0 ? nodeIds.length === 1 : nodeIds.length === 0)
 
 /** The tool line is the simple UI's to draw, and the words of what is pressed have not failed on it. */
 const wordsCanStand = (): boolean => toolLineIsItsOwn() && !failed.pressed
@@ -86,12 +86,12 @@ const wordsCanStand = (): boolean => toolLineIsItsOwn() && !failed.pressed
 /**
  * The tool line holds the tools of what is pressed, and the bar over the selection is not mounted
  * (../SelectionToolbar.tsx): the simple UI is in use, neither the foot line nor the tool line has failed, nor
- * the words themselves, the open place has not its classic bars, and one shape is pressed. Never both: where
+ * the words themselves, the open place has not its classic bars, and one shape is pressed, or connectors alone. Never both: where
  * this says no, the bar stands as in the classic UI. Asked of nothing, it answers for what is pressed now; in
  * a page in the classic UI the answer is no before anything else is read.
  */
 export function pressedOnLine(selection?: Selection): boolean {
-  return wordsCanStand() && !classicBarsHere() && oneShape(selection ?? useUI.getState().selection)
+  return wordsCanStand() && !classicBarsHere() && hasWords(selection ?? useUI.getState().selection)
 }
 
 /** Tells `hearer` whenever one of the answers above may have turned at a switch, a fault, a hide or a dialog, for a listener that is no component. */
@@ -114,8 +114,8 @@ export function useRailAway(): boolean {
 /** `pressedOnLine` for a component: drawn again at a switch of the interface and at a fault, at a change of place or of the place's classic bars, and at a change of what is pressed. */
 export function usePressedOnLine(): boolean {
   const classicBars = useClassicBarsHere()
-  const one = useUI((s) => oneShape(s.selection))
-  return useSyncExternalStore(onVoiceChange, wordsCanStand, wordsCanStand) && !classicBars && one
+  const pressed = useUI((s) => hasWords(s.selection))
+  return useSyncExternalStore(onVoiceChange, wordsCanStand, wordsCanStand) && !classicBars && pressed
 }
 
 /** The folder says so once, as its file loads. */

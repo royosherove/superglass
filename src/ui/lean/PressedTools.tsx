@@ -1,29 +1,34 @@
 import { useEffect, useMemo } from 'react'
-import { LOOK_HOLDS, MORE, WHAT_IT_DOES } from '../../factory/words/leanLines'
+import { LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
+import type { EdgeItem, NodeItem } from '../../model/types'
 import { showProperties } from '../../scene/overlay/showProperties'
-import { useSelectedNodes } from '../../store/selectors'
+import { useDoc } from '../../store/docStore'
+import { useSelectedEdges, useSelectedNodes } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { CommandButton } from '../chrome/CommandButton'
 import { placeOf } from '../chrome/leanPlace'
 import { useCommand } from '../chrome/useCommand'
+import { CONNECTOR_PART } from '../inspector/connectorParts'
+import type { ConnectorSelection } from '../inspector/connectorParts'
 import { PART, PART_TITLE } from '../inspector/partNames'
-import type { PartId } from '../inspector/partNames'
+import type { PartSelection } from '../inspector/shapeParts'
 import { MenuButton } from '../kit'
 import { chipStands } from '../shapeColours/door'
 import { FOLDED_TOOLS } from '../stageRoom/FoldedTools'
-import { shapeName } from '../wrap/words'
+import { connectorName } from '../whatIs/facts'
+import { count, shapeName } from '../wrap/words'
 import { pressedMoreList } from './moreRows'
 import { useOpenPart } from './openPart'
 import { PartWord } from './PartWord'
-import { pressedParts, pressedWords } from './pressed'
+import { pressedConnectors, pressedParts, pressedWords } from './pressed'
 import type { PressedWord } from './pressed'
 import { saysOf } from './saysOf'
 
 /*
  * THE WORDS OF WHAT IS PRESSED, at the right end of the simple UI's (UI-v2's) tool line (./ToolLine.tsx): where
- * the classic UI lays a bar of tools over a pressed shape, the simple UI lays nothing on the drawing and holds
- * the shape's first words here, in one holder that a screen reader names as it names the bar's folded button.
- * Which words stand in which place is ./pressed.ts's.
+ * the classic UI lays a bar of tools over a pressed shape, or over pressed connectors, the simple UI lays
+ * nothing on the drawing and holds the first words of what is pressed here, in one holder that a screen reader
+ * names as it names the bar's folded button. Which words stand in which place is ./pressed.ts's.
  *
  * Two words open, in a panel above them, one part of what the pressed shape has, as the page Properties shows
  * it (./PartWord.tsx). “What it does”: what the shape does in a run, the part that the page titles “In a run”,
@@ -32,27 +37,56 @@ import { saysOf } from './saysOf'
  * title of that part, the keyboard in its first field; at a rest it says what the panel holds. One panel is
  * open at the most: opening one closes the other.
  *
+ * Over pressed connectors the two words open parts of what a connector has, as that page shows them. “What it
+ * is”: what the connector is in a run, the part that the page titles “In a run”, whose first row the page names
+ * “This is”; at a rest it says nothing. “Look”: the look of the line, under the page's title of that part; at a
+ * rest it says what the panel holds. No “Rename” stands there: a connector's label opens by its key and by a
+ * double press.
+ *
  * They stand for as long as the shape is pressed, through a drag, a typed name and another tool in the hand:
  * the line does not flip while a person works. Under a dialog of the interface's store and while a diagram is
  * on its way they rest: the holder is `inert`, so no press of the pointer, no key and no screen reader reaches a
  * word, and it is drawn grey (./lean.css).
  *
- * While they stand, “Background and text colours…” opens the panel of “Look” for the pressed shape, and where
- * the line holds no such word (where a run is read) the page Properties: they lay the door that the chip of the
- * classic bar lays there (../shapeColours/door.ts), so that command never rests for a bar that this interface
- * does not draw.
+ * While they stand over a shape, “Background and text colours…” opens the panel of “Look” for the pressed shape,
+ * and where the line holds no such word (where a run is read) the page Properties: they lay the door that the
+ * chip of the classic bar lays there (../shapeColours/door.ts), so that command never rests for a bar that this
+ * interface does not draw. Over connectors no door is laid: the bar over a connector has no such chip, and the
+ * command rests there in both interfaces.
  */
 
 /** The commands of the two words that are buttons. */
 const COMMAND_OF = { rename: 'edit.text', delete: 'edit.delete' } as const satisfies Partial<Record<PressedWord, string>>
 /** The row “At once” of the rows of a run, by the name that the Build view gives a row: its run property, then the kind of its field. */
 const AT_ONCE = '[data-build-row^="workers:"]'
-/** The two words that open a part of what the shape has: the part, the word on the button, what it says at a rest (nothing where none is named), and where the keyboard goes as the panel opens (into the part's first control where no place is named). */
-const PART_OF = {
-  does: { part: PART.run, word: WHAT_IT_DOES, first: AT_ONCE },
-  look: { part: PART.colours, word: PART_TITLE.colours, says: LOOK_HOLDS },
-} as const satisfies Partial<Record<PressedWord, { part: PartId; word: string; says?: string; first?: string }>>
-const opensPart = (word: PressedWord): word is keyof typeof PART_OF => word in PART_OF
+const isCommand = (word: PressedWord): word is keyof typeof COMMAND_OF => word in COMMAND_OF
+/** The words that open a part of what is pressed. */
+type OpensPart = Exclude<PressedWord, 'more' | keyof typeof COMMAND_OF>
+const opensPart = (word: PressedWord): word is OpensPart => word !== 'more' && !isCommand(word)
+
+/**
+ * What a word that opens a part hands to ./PartWord.tsx: the part and what is pressed, as the part's list is
+ * asked; the word on the button; what it says at a rest (nothing where none is named); and where the keyboard
+ * goes as the panel opens (into the part's first control where no place is named). “Look” stands under the page
+ * Properties' own title of the part: over a shape it opens the shape's colours, over connectors their line.
+ */
+function partOf(word: OpensPart, shapes: PartSelection, connectors: ConnectorSelection) {
+  switch (word) {
+    case 'does':
+      return { part: PART.run, word: WHAT_IT_DOES, first: AT_ONCE, selection: shapes }
+    case 'is':
+      return { part: CONNECTOR_PART.run, word: WHAT_IT_IS, connectors }
+    case 'look':
+      return connectors.ids.length > 0 ? { part: CONNECTOR_PART.line, word: PART_TITLE.colours, says: LINE_LOOK_HOLDS, connectors } : { part: PART.colours, word: PART_TITLE.colours, says: LOOK_HOLDS, selection: shapes }
+  }
+}
+
+/** What the head of “More” calls what is pressed: a shape by its name; one connector as its card names it, by the first line of its own words or by the two shapes it joins; several connectors by their number. */
+function pressedName(shape: NodeItem | undefined, connectors: readonly EdgeItem[]): string {
+  if (shape !== undefined) return shapeName(shape)
+  const named = connectors.length === 1 ? connectorName(useDoc.getState().doc, connectors[0]) : ''
+  return named || count(connectors.length, 'connector')
+}
 
 /** A word that is the button of its command and nothing else: the command's own title on it, its tip, its grey and its reason. A press of the pointer leaves the keyboard on the drawing. */
 function CommandWord({ command }: { command: string }) {
@@ -69,23 +103,26 @@ export function PressedTools() {
   const selection = useUI((s) => s.selection)
   const rests = useUI((s) => s.dialog !== null || s.diagramTransition !== null)
   const shapes = useSelectedNodes()
+  const lines = useSelectedEdges()
   const [shape] = shapes
+  const ofShape = shape !== undefined
   const pressed = useMemo(() => pressedParts(place, shapes), [place, shapes])
+  const connectors = useMemo(() => pressedConnectors(place, lines), [place, lines])
   const words = pressedWords(place, selection)
-  const panels = useOpenPart(pressed, words.filter(opensPart).map((word) => PART_OF[word].part))
+  const panels = useOpenPart(ofShape ? pressed : connectors, words.filter(opensPart).map((word) => partOf(word, pressed, connectors).part))
   const openPanel = panels.open
   const looks = words.includes('look')
-  useEffect(() => chipStands(looks ? () => openPanel(PART_OF.look.part) : showProperties), [looks, openPanel])
-  if (words.length === 0 || shape === undefined) return null
+  useEffect(() => (ofShape ? chipStands(looks ? () => openPanel(PART.colours) : showProperties) : undefined), [ofShape, looks, openPanel])
+  if (words.length === 0 || (!ofShape && lines.length === 0)) return null
   return (
     <div className="lean-pressed" data-testid="lean-pressed" role="group" aria-label={FOLDED_TOOLS} inert={rests}>
       {words.map((word) =>
         word === 'more' ? (
-          <MenuButton key={word} label={MORE} items={() => pressedMoreList(shapeName(shape))} side="top" align="end" className="lean-pressed__button lean-pressed__more" />
-        ) : opensPart(word) ? (
-          <PartWord key={word} {...PART_OF[word]} selection={pressed} panels={panels} />
-        ) : (
+          <MenuButton key={word} label={MORE} items={() => pressedMoreList(pressedName(shape, lines))} side="top" align="end" className="lean-pressed__button lean-pressed__more" />
+        ) : isCommand(word) ? (
           <CommandWord key={word} command={COMMAND_OF[word]} />
+        ) : (
+          <PartWord key={word} {...partOf(word, pressed, connectors)} panels={panels} />
         ),
       )}
     </div>

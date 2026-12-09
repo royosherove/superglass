@@ -252,10 +252,12 @@ export const MORE_SAYS = {
   help: 'A lesson, in the classic UI',
 } as const
 
-/** The second line of "Properties" in the list "More" of a pressed shape, which the tool line opens: what the page holds for that shape, in AI factory and on a plain diagram. */
+/** The second line of "Properties" in the list "More" of what is pressed, which the tool line opens: what the page holds for a pressed shape, and for pressed connectors, in AI factory and on a plain diagram. */
 export const MORE_OF_PRESSED_SAYS = {
   properties: 'Its look, its layer and size, what it does in a run',
   propertiesInBasic: 'Its look, its layer and size, its data flow',
+  connectors: 'Label and look, where the ends attach, what happens in a run',
+  connectorsInBasic: 'Label and look, where the ends attach, the data flow',
 } as const
 
 /** The row of the place's lesson, with the place's own name: "Help for Build". */
@@ -347,6 +349,10 @@ export const PRESSED_WORDS_STOPPED = 'The tools of what is pressed stopped. The 
 export const WHAT_IT_DOES = 'What it does'
 /** What the word of a pressed shape that opens its colours says at a rest: what its panel holds, for every kind of shape. On the word itself stands the title of that part of the page Properties, read where the page reads it. */
 export const LOOK_HOLDS = 'Colours, text size, bold and italic, opacity'
+/** The word of pressed connectors that opens, above the line, what a connector is in a run: the rows that the page Properties holds under “In a run”, the first of which that page names “This is”. */
+export const WHAT_IT_IS = 'What it is'
+/** What the word of pressed connectors that opens the look of their line says at a rest: what its panel holds. On the word itself stands the title of that part of the page Properties, as on a shape's. */
+export const LINE_LOOK_HOLDS = 'Path, colour and width, dashes, arrowheads, opacity'
 
 /** The two tools that stand beside “Shape…”, each the button of its own command: lit while the tool is in the hand, and a press on the lit button puts it down. */
 export const CONNECT = 'Connect'

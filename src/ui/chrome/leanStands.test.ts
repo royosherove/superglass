@@ -238,14 +238,16 @@ describe('who has the voice in the simple UI', () => {
     expect([openShapes(), opened]).toEqual([false, 1])
   })
 
-  it('the line holds the tools of what is pressed for one shape in the simple UI: not in the classic UI, not with classic bars here, not where the tool line or the words failed, not for a connector, for two shapes or for nothing', () => {
+  it('the line holds the tools of what is pressed for one shape and for connectors alone in the simple UI: not in the classic UI, not with classic bars here, not where the tool line or the words failed, not for two shapes, for a shape with a connector or for nothing', () => {
     const ONE = { nodeIds: ['a'], edgeIds: [] }
-    const OTHERS = [{ nodeIds: [], edgeIds: ['ab'] }, { nodeIds: ['a', 'b'], edgeIds: [] }, { nodeIds: ['a'], edgeIds: ['ab'] }, { nodeIds: [], edgeIds: [] }]
+    const CONNECTORS = [{ nodeIds: [], edgeIds: ['ab'] }, { nodeIds: [], edgeIds: ['ab', 'bc'] }]
+    const OTHERS = [{ nodeIds: ['a', 'b'], edgeIds: [] }, { nodeIds: ['a'], edgeIds: ['ab'] }, { nodeIds: [], edgeIds: [] }]
+    const forEach = (selections: typeof OTHERS) => selections.map((selection) => pressedOnLine(selection))
     useUI.setState({ ...SHOWN, factoryView: 'build', selection: { nodeIds: [], edgeIds: [] } })
-    expect(pressedOnLine(ONE)).toBe(false)
+    expect([pressedOnLine(ONE), forEach(CONNECTORS)]).toEqual([false, [false, false]])
     // From the instant the simple UI is chosen, before its folder has come, as the tool line has its place.
     startShell('lean')
-    expect([pressedOnLine(ONE), OTHERS.map((selection) => pressedOnLine(selection))]).toEqual([true, [false, false, false, false]])
+    expect([pressedOnLine(ONE), forEach(CONNECTORS), forEach(OTHERS)]).toEqual([true, [true, true], [false, false, false]])
     // Asked of nothing, it answers for what is pressed now.
     expect(pressedOnLine()).toBe(false)
     useUI.setState({ selection: ONE })
@@ -296,6 +298,11 @@ describe('who has the voice in the simple UI', () => {
     act(() => useUI.setState({ selection: { nodeIds: ['a', 'b'], edgeIds: [] } }))
     expect(drawn).toBe(false)
     act(() => useUI.setState({ selection: { nodeIds: ['b'], edgeIds: [] } }))
+    expect(drawn).toBe(true)
+    // A shape with a connector keeps the bar; the connector alone has its words on the line.
+    act(() => useUI.setState({ selection: { nodeIds: ['b'], edgeIds: ['ab'] } }))
+    expect(drawn).toBe(false)
+    act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: ['ab'] } }))
     expect(drawn).toBe(true)
     act(() => setClassicBars('build', true))
     expect(drawn).toBe(false)

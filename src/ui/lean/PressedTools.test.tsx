@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
-import { LOOK_HOLDS, MORE, WHAT_IT_DOES } from '../../factory/words/leanLines'
+import { LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, moreOf, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import type { ArchDocument, ID, Selection } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -15,6 +15,8 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome, pressedWordsFailed } from '../chrome/leanStands'
 import { registerInspectorSections } from '../factory/slots'
+import { ConnectorPartBody } from '../inspector/ConnectorPartBody'
+import { CONNECTOR_PART } from '../inspector/connectorParts'
 import { PartBody } from '../inspector/PartBody'
 import { PART, PART_TITLE } from '../inspector/partNames'
 import { SelectionToolbar } from '../SelectionToolbar'
@@ -25,7 +27,8 @@ import { ToolLine } from './ToolLine'
  * The words of what is pressed (./PressedTools.tsx) beside the bar over the selection, in a page without
  * layout: which of the two stands for what is pressed, when the words rest, and the door that the words lay for
  * “Background and text colours…”; and the two words that open a part of what the pressed shape has, its rows of
- * a run and its colours, in their places among the others, one panel open at the most. The stores, the app's commands, the real bar and the real tool line; the words themselves, their
+ * a run and its colours, in their places among the others, one panel open at the most; and the same of pressed
+ * connectors, whose two words open a part of what a connector has. The stores, the app's commands, the real bar and the real tool line; the words themselves, their
  * order and what a press does are ./ToolLine.test.tsx's, the panel of a part ./PartWord.test.tsx's, and that no
  * press of a real pointer reaches a resting word is the browser cases' (e2e/lean-pressed.spec.ts).
  */
@@ -35,7 +38,7 @@ vi.mock('../../persistence', async () => (await import('../../commands/defs/stan
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** Two boxes and the connector between them; and a text, which has no body to fill. */
+/** Two boxes and the connector between them; a text, which has no body to fill; and a second connector, from the second box to the text. */
 function drawing(): ArchDocument {
   const doc = createDocument('Pressed')
   const layerId = doc.layers[0].id
@@ -43,11 +46,15 @@ function drawing(): ArchDocument {
   doc.nodes.b = createNode({ id: 'b', layerId, kind: 'box', x: 300, label: 'Beta' })
   doc.nodes.words = createNode({ id: 'words', layerId, kind: 'text', x: 600, label: 'A title' })
   doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+  doc.edges.bw = createEdge({ id: 'bw', source: 'b', target: 'words' })
   return doc
 }
 
 const ONE: Selection = { nodeIds: ['a'], edgeIds: [] }
 const NOTHING: Selection = { nodeIds: [], edgeIds: [] }
+/** One connector alone, and both. */
+const LINE: Selection = { nodeIds: [], edgeIds: ['ab'] }
+const LINES: Selection = { nodeIds: [], edgeIds: ['ab', 'bw'] }
 let page: { host: HTMLDivElement; root: Root }
 const select = (selection: Selection) => act(() => useUI.getState().select(selection))
 const bar = () => page.host.querySelector<HTMLElement>('[data-testid="selection-toolbar"]')
@@ -60,6 +67,15 @@ const panels = () => [...document.querySelectorAll<HTMLElement>('.lean-part')].m
 /** The word that opens the pressed shape's colours: on it stands the title of that part of the page Properties. */
 const LOOK = PART_TITLE.colours
 const look = () => held().find((word) => word.textContent === LOOK)!
+/** What the words of what is pressed say, in their order. */
+const said = () => held().map((word) => word.textContent)
+/** The head of the list that “More” of what is pressed opens: the list is opened by a press, read, and put away by Esc. */
+function headOfMore(): string | null | undefined {
+  press(held().at(-1)!)
+  const head = document.querySelector('.k-menu .k-menu__heading')?.textContent
+  act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+  return head
+}
 /** The names of the fields under an element, as the kit's fields say them. */
 const fields = (within: Element) => [...within.querySelectorAll('.k-field__label')].map((label) => label.textContent)
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
@@ -84,6 +100,8 @@ beforeEach(() => {
   useUI.setState({ appMode: 'factory', factoryView: 'build', showUI: true, buildOnly: false, dialog: null, exporting: false, gesture: null, editing: null, diagramTransition: null, toasts: [] })
   startShell('lean')
   folderHasCome()
+  // A page without layout: a list of the kit rolls its lit row into sight as it opens.
+  Element.prototype.scrollIntoView = () => {}
   page = placeInPage()
 })
 
@@ -96,7 +114,7 @@ afterEach(() => {
 })
 
 describe('the words of what is pressed and the bar over the selection, in the simple UI', () => {
-  it('the bar over one pressed shape is not mounted while the line holds its tools; with classic bars here, after a fault of the words, for a connector and in the classic UI it stands as it stood (a guard)', () => {
+  it('the bar over one pressed shape is not mounted while the line holds its tools; with classic bars here, after a fault of the words, for two shapes, for a shape with a connector and in the classic UI it stands as it stood (a guard)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     draw()
     expect(stands()).toEqual([false, false])
@@ -110,8 +128,8 @@ describe('the words of what is pressed and the bar over the selection, in the si
     act(() => useUI.setState({ factoryView: 'build' }))
     act(() => setClassicBars('build', false))
     expect(stands()).toEqual(WORDS)
-    // A connector, two shapes and a shape with a connector keep the bar.
-    for (const selection of [{ nodeIds: [], edgeIds: ['ab'] }, { nodeIds: ['a', 'b'], edgeIds: [] }, { nodeIds: ['a'], edgeIds: ['ab'] }]) {
+    // Two shapes and a shape with a connector keep the bar.
+    for (const selection of [{ nodeIds: ['a', 'b'], edgeIds: [] }, { nodeIds: ['a'], edgeIds: ['ab'] }]) {
       select(selection)
       expect(stands(), JSON.stringify(selection)).toEqual(BAR)
     }
@@ -125,6 +143,91 @@ describe('the words of what is pressed and the bar over the selection, in the si
     expect(stands()).toEqual(BAR)
     act(() => chooseShell('lean'))
     expect(stands()).toEqual(WORDS)
+  })
+
+  it('the bar over connectors is not mounted while the line holds their words: What it is, Look, Delete and More in Build, for one and for several; on a plain diagram no What it is; where a run is read More alone; with classic bars here the bar is back and the words leave; no Rename stands over a connector, and Background and text colours... rests', () => {
+    draw()
+    const remove = getCommand('edit.delete')!.title
+    for (const connectors of [LINE, LINES]) {
+      select(connectors)
+      expect([stands(), said()], JSON.stringify(connectors)).toEqual([WORDS, [WHAT_IT_IS, LOOK, remove, MORE]])
+    }
+    expect(said()).not.toContain(getCommand('edit.text')!.title)
+    // The chooser of a shape's colours has no door over a connector: the command rests, as with the classic bar over one.
+    expect(isEnabled(getCommand(CHOOSER)!)).toBe(false)
+    // Never both: with the place's classic bars the bar is back and the words are gone.
+    act(() => setClassicBars('build', true))
+    expect(stands()).toEqual(BAR)
+    act(() => setClassicBars('build', false))
+    expect(stands()).toEqual(WORDS)
+    // A plain diagram has nothing of a run; where a run is read no word that changes the drawing stands.
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect([stands(), said()]).toEqual([WORDS, [LOOK, remove, MORE]])
+    act(() => useUI.setState({ appMode: 'factory', factoryView: 'observe' }))
+    expect([stands(), said()]).toEqual([WORDS, [MORE]])
+    act(() => useUI.setState({ factoryView: 'build' }))
+    // In the classic UI the bar stands over a connector as it stood.
+    act(() => chooseShell('full'))
+    expect(stands()).toEqual(BAR)
+    act(() => chooseShell('lean'))
+    expect(stands()).toEqual(WORDS)
+  })
+
+  it('the head of More names what is pressed: a shape by its name; one connector by the two shapes it joins, or by the first line of its own words; several connectors by their number', () => {
+    draw()
+    select(ONE)
+    expect(headOfMore()).toBe(moreOf('Alpha'))
+    select(LINE)
+    expect(headOfMore()).toBe(moreOf('Alpha to Beta'))
+    act(() => useDoc.getState().updateEdge('ab', { label: 'hands over\nthe draft' }))
+    expect(headOfMore()).toBe(moreOf('hands over'))
+    select(LINES)
+    expect(headOfMore()).toBe(moreOf('2 connectors'))
+  })
+
+  it('What it is says nothing more at a rest of the pointer and opens the rows of a run of the pressed connectors above the line; Look says what its panel holds and opens the part of a connector’s line by the house’s one way: the fields that the page Properties shows and nothing beside them, the keyboard in the first; a choice takes at once and the panel stays; one panel at the most; another connector pressed closes it', () => {
+    countWhatIsInThePageAsOnScreen()
+    /** In place of the Build view's fields of connectors: which connectors the registry handed it, drawing by drawing. */
+    const handed: Array<readonly ID[]> = []
+    const takeBack = registerInspectorSections({
+      Connector: ({ edgeIds }) => {
+        handed.push(edgeIds)
+        return <input aria-label="This is" />
+      },
+    })
+    draw()
+    select(LINE)
+    const is = () => held()[0]
+    expect([is().textContent, is().getAttribute('title'), is().getAttribute('aria-expanded'), is().classList.contains('lean-pressed__opens')]).toEqual([WHAT_IT_IS, null, 'false', true])
+    press(is())
+    expect([panels(), panel()!.querySelector(`[data-part="${CONNECTOR_PART.run}"] input`) === document.activeElement, handed.at(-1)]).toEqual([[WHAT_IT_IS], true, ['ab']])
+    // Look closes it and opens the connector's line, as the list of a connector's parts mounts it for a view that is not the page.
+    expect([look().title, look().getAttribute('aria-expanded')]).toEqual([LINE_LOOK_HOLDS, 'false'])
+    press(look())
+    expect([panels(), is().getAttribute('aria-expanded'), look().getAttribute('aria-expanded')]).toEqual([[LOOK], 'false', 'true'])
+    const part = () => panel()!.querySelector<HTMLElement>(`[data-part="${CONNECTOR_PART.line}"]`)!
+    expect([panel()!.textContent, part().parentElement!.className]).toEqual([part().textContent, 'lean-part__body insp-parts'])
+    expect([...panel()!.querySelectorAll('button, input, select, textarea, label, [tabindex="0"]')].filter((control) => !part().contains(control))).toEqual([])
+    // Field for field what the house's one mount of that part draws for the same connector; the keyboard is in the first.
+    const house = placeInPage()
+    const connectors = (...ids: ID[]) => ({ edges: ids.map((id) => useDoc.getState().doc.edges[id]), ids, factory: true, together: false })
+    act(() => house.root.render(<ConnectorPartBody part={CONNECTOR_PART.line} selection={connectors('ab')} />))
+    expect(fields(part())).toEqual(fields(house.host))
+    expect([fields(part())[0], document.activeElement?.closest('.k-field')?.querySelector('.k-field__label')?.textContent]).toEqual(['Path', 'Path'])
+    takeOutOfPage(house)
+    // A choice takes at once, and the panel stays for the next: the dashes.
+    const dash = () => useDoc.getState().doc.edges.ab.style.dash
+    const was = dash()
+    const [, dashes] = part().querySelectorAll('[role="radiogroup"]')
+    press(dashes.querySelector('[role="radio"][aria-checked="false"]')!)
+    expect([dash() === was, panel() !== null]).toEqual([false, true])
+    // Another connector is pressed: the panel of the first is gone, and the words stand closed for the second; several are handed together.
+    select({ nodeIds: [], edgeIds: ['bw'] })
+    expect([panel(), is().getAttribute('aria-expanded'), look().getAttribute('aria-expanded')]).toEqual([null, 'false', 'false'])
+    select(LINES)
+    press(is())
+    expect([panels(), handed.at(-1)]).toEqual([[WHAT_IT_IS], ['ab', 'bw']])
+    takeBack()
   })
 
   it('the words rest under a dialog of the store and while a diagram is on its way: no press reaches one; through a drag, a typed name and another tool in the hand they stand and are live', () => {

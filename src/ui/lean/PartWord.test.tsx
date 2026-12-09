@@ -2,18 +2,20 @@
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDocument, createNode } from '../../model/defaults'
+import { createDocument, createEdge, createNode } from '../../model/defaults'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { registerInspectorSections } from '../factory/slots'
+import { CONNECTOR_PART } from '../inspector/connectorParts'
+import type { ConnectorSelection } from '../inspector/connectorParts'
 import { PART } from '../inspector/partNames'
 import type { PartSelection } from '../inspector/shapeParts'
 import { useOpenPart } from './openPart'
 import { PartWord } from './PartWord'
 
 /*
- * A word of the tool line that opens one part of what a shape has, in a panel above the word (./PartWord.tsx):
+ * A word of the tool line that opens one part of what a shape has, or of what a connector has, in a panel above the word (./PartWord.tsx):
  * that the panel is the house's own mount of that part and nothing beside it, where the keyboard goes as it
  * opens and where it goes back, and what the word says. The word stands in a holder that keeps which panel is
  * open (./openPart.ts), as the holder of the pressed thing's words does (./PressedTools.tsx). In a page without layout, with the real list of parts
@@ -50,12 +52,14 @@ function RunRows({ nodeIds, only }: { nodeIds: readonly ID[]; only?: 'run' | 'ab
   )
 }
 
-/** Two shapes. */
+/** Two shapes, and a connector each way between them. */
 function drawing(): ArchDocument {
   const doc = createDocument('A part above its word')
   const layerId = doc.layers[0].id
   doc.nodes.a = createNode({ id: 'a', layerId, kind: 'box', label: 'Alpha' })
   doc.nodes.b = createNode({ id: 'b', layerId, kind: 'box', x: 300, label: 'Beta' })
+  doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+  doc.edges.ba = createEdge({ id: 'ba', source: 'b', target: 'a' })
   return doc
 }
 
@@ -70,6 +74,15 @@ function Held({ id, first, says }: { id: ID; first?: string; says?: string }) {
   return <PartWord word={WORD} says={says} part={PART.run} selection={selection} panels={useOpenPart(selection, [PART.run])} first={first} />
 }
 const draw = (id: ID = 'a', place: { first?: string; says?: string } = { first: FIRST }) => act(() => page.root.render(<Held id={id} {...place} />))
+const WORD_OF_CONNECTORS = 'What it is'
+/** The selection of connectors as the page Properties hands it to the list of a connector's parts, in AI factory. */
+const joined = (ids: ID[]): ConnectorSelection => ({ edges: ids.map((id) => useDoc.getState().doc.edges[id]), ids, factory: true, together: false })
+/** A word in its holder that opens the part of a run of the connectors `ids`. */
+function HeldOfConnectors({ ids }: { ids: ID[] }) {
+  const connectors = joined(ids)
+  return <PartWord word={WORD_OF_CONNECTORS} part={CONNECTOR_PART.run} connectors={connectors} panels={useOpenPart(connectors, [CONNECTOR_PART.run])} />
+}
+const drawConnectors = (...ids: ID[]) => act(() => page.root.render(<HeldOfConnectors ids={ids} />))
 const word = () => page.host.querySelector<HTMLButtonElement>('button')!
 const panel = () => document.querySelector<HTMLElement>('.lean-part')
 const field = (row: string) => panel()!.querySelector<HTMLInputElement>(`[data-build-row="${row}"] input`)
@@ -106,6 +119,41 @@ describe('a word of the tool line that opens a part of what a shape has', () => 
     // Nothing beside it: every control and every letter of the panel is the part's.
     expect([...panel()!.querySelectorAll('button, input, select, textarea, label, [tabindex="0"]')].filter((control) => !part.contains(control))).toEqual([])
     expect(panel()!.textContent).toBe(part.textContent)
+  })
+
+  it('a word that opens a part of what a connector has mounts that part by the house’s one way for connectors and holds no field of its own: the panel’s rows are the part’s, for the connectors that are pressed, the keyboard in the first; another connector pressed closes it; several are handed together', () => {
+    /** In place of the Build view's fields of connectors: which connectors the registry handed it, drawing by drawing. */
+    const lines: Array<readonly ID[]> = []
+    act(
+      () =>
+        void takeBack.push(
+          registerInspectorSections({
+            Connector: ({ edgeIds }) => {
+              lines.push(edgeIds)
+              return (
+                <div data-build-run="">
+                  <input aria-label="This is" />
+                </div>
+              )
+            },
+          }),
+        ),
+    )
+    drawConnectors('ab')
+    press(word())
+    expect([panel()!.getAttribute('role'), panel()!.getAttribute('aria-label'), word().getAttribute('aria-expanded')]).toEqual(['dialog', WORD_OF_CONNECTORS, 'true'])
+    // The part as the list of a connector's parts mounts it: its fields inside the element that names the part, handed the pressed connector.
+    const part = panel()!.querySelector<HTMLElement>(`[data-part="${CONNECTOR_PART.run}"]`)!
+    expect([lines.at(-1), part.querySelector('input') === document.activeElement, part.parentElement!.className]).toEqual([['ab'], true, 'lean-part__body insp-parts'])
+    expect([...panel()!.querySelectorAll('button, input, select, textarea, label, [tabindex="0"]')].filter((control) => !part.contains(control))).toEqual([])
+    expect(panel()!.textContent).toBe(part.textContent)
+    // It was opened for the connector that was pressed then: the word stands closed for the next, and for several.
+    drawConnectors('ba')
+    expect([panel(), word().getAttribute('aria-expanded')]).toEqual([null, 'false'])
+    drawConnectors('ab', 'ba')
+    expect(panel()).toBeNull()
+    press(word())
+    expect(lines.at(-1)).toEqual(['ab', 'ba'])
   })
 
   it('as it opens the keyboard stands in At once where the part has that row, else in the part’s first control; Return in a field leaves the panel open and the keyboard in the field; Esc closes it and the keyboard is the drawing’s', () => {
