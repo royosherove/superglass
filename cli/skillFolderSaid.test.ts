@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { show, showLines } from '../src/api/fields'
+import { TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { packageRoot } from './paths'
@@ -46,7 +47,7 @@ afterAll(async () => {
 describe('the folder that the skill is installed in, as each sentence names it', () => {
   it('a folder with a line of its own and escapes is named by its first sixty units on one line, where the skill is installed and where it is there already', async () => {
     const folder = await folderOfItsOwn()
-    const made = path.join(folder, HOSTILE, 'arch3d')
+    const made = path.join(folder, HOSTILE, TECH.skill.written)
     const first = await said(['skill', 'install', '--target', HOSTILE], folder)
     expect(first.exit).toBe(EXIT.ok)
     expect(first.out.split('\n')[0].replace(/ \(\d+ files\)$/, '')).toBe(`Installed the Superglass skill in ${show(made)}`)
@@ -61,13 +62,13 @@ describe('the folder that the skill is installed in, as each sentence names it',
     const answer = await said(['skill', 'install', '--json', '--target', HOSTILE], folder)
     expect(answer.exit).toBe(EXIT.ok)
     const { dir } = JSON.parse(answer.out) as { dir: string }
-    expect(dir).toBe(path.join(folder, HOSTILE, 'arch3d'))
+    expect(dir).toBe(path.join(folder, HOSTILE, TECH.skill.written))
     expect((await stat(dir)).isDirectory()).toBe(true)
   })
 
   it('what stands there and is no skill is named the same way: a file, a folder of something else, the installation’s own folder', async () => {
     const folder = await folderOfItsOwn()
-    const made = path.join(folder, HOSTILE, 'arch3d')
+    const made = path.join(folder, HOSTILE, TECH.skill.written)
     const install = () => said(['skill', 'install', '--target', HOSTILE], folder)
     await mkdir(path.join(folder, HOSTILE))
     await writeFile(made, 'a file where the folder would be')
@@ -75,7 +76,7 @@ describe('the folder that the skill is installed in, as each sentence names it',
     await rm(made)
     await mkdir(made)
     await writeFile(path.join(made, 'notes.txt'), 'something else')
-    expect(await install()).toMatchObject({ exit: EXIT.refused, err: refused(`${show(made)} exists and is not a Superglass skill (it has no SKILL.md named arch3d), so it is left alone. Nothing was written.`) })
+    expect(await install()).toMatchObject({ exit: EXIT.refused, err: refused(`${show(made)} exists and is not a Superglass skill (it has no SKILL.md named ${TECH.skill.written}), so it is left alone. Nothing was written.`) })
     await rm(path.join(folder, HOSTILE), { recursive: true })
     await symlink(path.join(packageRoot(), 'skills'), path.join(folder, HOSTILE), 'dir')
     expect(await install()).toMatchObject({ exit: EXIT.refused, err: refused(`${show(made)} is the skill folder of this Superglass installation itself: there is nothing to copy. Point --target somewhere else.`) })
@@ -83,7 +84,7 @@ describe('the folder that the skill is installed in, as each sentence names it',
 
   it('an honest folder is said whole, to the letter', async () => {
     const folder = await folderOfItsOwn()
-    const made = path.join(folder, '.claude', 'skills', 'arch3d')
+    const made = path.join(folder, '.claude', 'skills', TECH.skill.written)
     const first = await said(['skill', 'install', '--target', '.claude/skills'], folder)
     expect(first.exit).toBe(EXIT.ok)
     expect(first.out.split('\n')[0].replace(/ \(\d+ files\)$/, '')).toBe(`Installed the Superglass skill in ${made}`)

@@ -94,8 +94,8 @@ const CARRIED: Record<string, Record<string, number>> = {
   files: { name: FILE_LIMITS.name },
   // The name that a run was kept under, as a diagram keeps a name: an answer names the drawing's own scenario under the same key.
   run: { name: LIMITS.name },
-  // The folder that the skill was installed in: the path that was made.
-  skill: { dir: LONGEST_PATH },
+  // The folder that the skill was installed in, and that of a copy under an earlier name beside it: paths that were made of the target.
+  skill: { dir: LONGEST_PATH, renamed: LONGEST_PATH, left: LONGEST_PATH },
 }
 
 /** Once their options are read these start a server, stop one, or read this process's own input: they are tried with the megabyte alone, which no command comes to read. */

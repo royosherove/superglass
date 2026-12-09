@@ -535,7 +535,7 @@ describe("superglass connect-agent, asked of the app's own server", () => {
     it('writes the same entry into LOCAL.md of the copy', async () => {
       const ran = await install('written', '--server', running.url, '--json')
       expect(JSON.parse(ran.out)).toMatchObject({ mcpConfig: entry })
-      const local = await readFile(path.join(root, 'written', 'arch3d', LOCAL_FILE), 'utf8')
+      const local = await readFile(path.join(root, 'written', TECH.skill.written, LOCAL_FILE), 'utf8')
       expect(JSON.parse(/```json\n([\s\S]*?)\n```/.exec(local)?.[1] ?? 'null')).toEqual(entry)
     })
 

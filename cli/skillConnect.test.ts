@@ -13,7 +13,7 @@ import { DENIED_TOOLS } from '../server/agent/harnesses'
 import { LIVE_NOT_FROM_HERE, LIVE_TOO_MANY } from '../server/live'
 import { AGENT_KINDS, connectPrompt, mcpEntry, openHere, readConnectFacts } from '../src/api/connect'
 import { LIVE_MOST_EVENTS, LIVE_MOST_LENGTH, LIVE_NOT_JSON, LIVE_POSTS_A_SECOND, LIVE_TOO_LARGE, passedOn } from '../src/api/liveMessage'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { DIALOG_TITLE, SAVE } from '../src/ui/connect/words'
 import { GLOBAL_OPTIONS } from './command'
 import { packageRoot, skillDir } from './paths'
@@ -172,7 +172,7 @@ async function saidToBeBy(id: string, label: string): Promise<string> {
 
 describe('the skill, for an agent that works with a running app', () => {
   it('is installed with the rest of the skill, to the letter', async () => {
-    const destination = path.join(root, 'skills', 'arch3d')
+    const destination = path.join(root, 'skills', TECH.skill.written)
     const installed = await installSkill(skillDir(), destination, false)
     expect(installed.files).toContain(FILE)
     expect(await readFile(path.join(destination, FILE), 'utf8')).toBe(text)

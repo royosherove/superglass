@@ -209,8 +209,8 @@ async function main() {
     check('the deck is a zip file (pptx)', existsSync(deckPath) && (await readFile(deckPath)).subarray(0, 2).toString() === 'PK')
 
     console.log('Factories and scenarios')
-    const lineOps = JSON.parse(await readFile(path.join(root, 'skills', 'arch3d', 'examples', 'ticket-line.ops.json'), 'utf8'))
-    const story = JSON.parse(await readFile(path.join(root, 'skills', 'arch3d', 'examples', 'ticket-line.scenario.json'), 'utf8'))
+    const lineOps = JSON.parse(await readFile(path.join(root, 'skills', TECH.skill.written, 'examples', 'ticket-line.ops.json'), 'utf8'))
+    const story = JSON.parse(await readFile(path.join(root, 'skills', TECH.skill.written, 'examples', 'ticket-line.scenario.json'), 'utf8'))
     const line = await call('create_diagram', { name: 'Ticket line', ops: lineOps })
     check('create_diagram takes "factory" on shapes and connectors', !line.isError && /"ticket-line"/.test(textOf(line)), textOf(line))
     const factory = textOf(await call('get_factory', { id: 'ticket-line' }))

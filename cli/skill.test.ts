@@ -48,7 +48,7 @@ describe('the skill that ships', () => {
     expect(files.some((file) => file.startsWith(`examples${path.sep}`))).toBe(true)
     const skill = await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8')
     const frontMatter = /^---\n([\s\S]*?)\n---\n/.exec(skill)?.[1] ?? ''
-    expect(frontMatter).toMatch(/^name: arch3d$/m)
+    expect(frontMatter).toMatch(new RegExp(`^name: ${TECH.skill.written}$`, 'm'))
     expect(frontMatter).toMatch(/^description: .{80,}$/m)
     // Focused: the long material lives in reference.md.
     expect(skill.split('\n').length).toBeLessThanOrEqual(200)
@@ -97,14 +97,14 @@ describe('what the skill says can be drawn', () => {
 
 describe('installSkill', () => {
   it('copies the skill, and never overwrites without --force', async () => {
-    const destination = path.join(root, 'fresh', 'skills', 'arch3d')
+    const destination = path.join(root, 'fresh', 'skills', TECH.skill.written)
     const first = await installSkill(skillDir(), destination, false)
     expect(first).toMatchObject({ dir: destination, replaced: false })
     expect(first.files).toEqual(await listFiles(skillDir()))
     expect(await listFiles(destination)).toEqual(await listFiles(skillDir()))
     expect(await readFile(path.join(destination, 'SKILL.md'), 'utf8')).toBe(await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8'))
 
-    await writeFile(path.join(destination, 'SKILL.md'), '---\nname: arch3d\ndescription: edited by hand\n---\n')
+    await writeFile(path.join(destination, 'SKILL.md'), `---\nname: ${TECH.skill.written}\ndescription: edited by hand\n---\n`)
     await expect(installSkill(skillDir(), destination, false)).rejects.toMatchObject({ exit: EXIT.refused, message: expect.stringContaining('already installed') })
     expect(await readFile(path.join(destination, 'SKILL.md'), 'utf8')).toContain('edited by hand')
 
@@ -117,7 +117,7 @@ describe('installSkill', () => {
   })
 
   it('leaves a folder that is not the skill alone, even with --force', async () => {
-    const destination = path.join(root, 'project', 'arch3d')
+    const destination = path.join(root, 'project', TECH.skill.written)
     await mkdir(destination, { recursive: true })
     await writeFile(path.join(destination, 'package.json'), '{}')
     await expect(installSkill(skillDir(), destination, true)).rejects.toMatchObject({ exit: EXIT.refused, message: expect.stringContaining('is not a Superglass skill') })
@@ -144,7 +144,7 @@ describe('installSkill', () => {
   })
 
   it('adds LOCAL.md when given what to say', async () => {
-    const destination = path.join(root, 'with-local', 'arch3d')
+    const destination = path.join(root, 'with-local', TECH.skill.written)
     const notes = localNotes('/opt/superglass', { mcpServers: {} })
     expect(notes).toContain('node "/opt/superglass/cli/bin.js" serve --background')
     const installed = await installSkill(skillDir(), destination, false, notes)
@@ -180,11 +180,11 @@ describe('installSkill', () => {
   })
 
   it('installs into an empty folder, refuses to copy the skill onto itself, and says when the skill is missing', async () => {
-    const empty = path.join(root, 'empty', 'arch3d')
+    const empty = path.join(root, 'empty', TECH.skill.written)
     await mkdir(empty, { recursive: true })
     expect((await installSkill(skillDir(), empty, false)).replaced).toBe(false)
     await expect(installSkill(skillDir(), skillDir(), true)).rejects.toMatchObject({ exit: EXIT.refused })
-    await expect(installSkill(path.join(root, 'no-such'), path.join(root, 'x', 'arch3d'), false)).rejects.toMatchObject({ exit: EXIT.unavailable })
+    await expect(installSkill(path.join(root, 'no-such'), path.join(root, 'x', TECH.skill.written), false)).rejects.toMatchObject({ exit: EXIT.unavailable })
   })
 })
 
@@ -205,9 +205,9 @@ describe('superglass skill', () => {
   it('install goes to ~/.claude/skills/arch3d by default, and to the named harness or folder', async () => {
     const claude = await arch3d(['skill', 'install'])
     expect(claude.code).toBe(EXIT.ok)
-    expect(claude.out).toContain(`Installed the Superglass skill for Claude Code in ${path.join(root, 'home', '.claude', 'skills', 'arch3d')}`)
+    expect(claude.out).toContain(`Installed the Superglass skill for Claude Code in ${path.join(root, 'home', '.claude', 'skills', TECH.skill.written)}`)
     expect(claude.out).toContain('"mcpServers"')
-    const installed = path.join(root, 'home', '.claude', 'skills', 'arch3d')
+    const installed = path.join(root, 'home', '.claude', 'skills', TECH.skill.written)
     expect((await listFiles(installed)).sort()).toEqual([LOCAL_FILE, ...(await listFiles(skillDir()))].sort())
     // The copy knows how to run the installation it came from.
     const local = await readFile(path.join(installed, LOCAL_FILE), 'utf8')
@@ -215,13 +215,29 @@ describe('superglass skill', () => {
     expect(local).toContain('"mcpServers"')
 
     const kiro = await arch3d(['skill', 'install', '--target', 'kiro', '--json'])
-    expect(JSON.parse(kiro.out)).toMatchObject({ dir: path.join(root, 'home', '.kiro', 'skills', 'arch3d'), target: 'kiro', replaced: false })
-    expect((await arch3d(['skill', 'install', '--target', 'project/skills'])).out).toContain(path.join(root, 'project', 'skills', 'arch3d'))
+    expect(JSON.parse(kiro.out)).toMatchObject({ dir: path.join(root, 'home', '.kiro', 'skills', TECH.skill.written), target: 'kiro', replaced: false })
+    expect((await arch3d(['skill', 'install', '--target', 'project/skills'])).out).toContain(path.join(root, 'project', 'skills', TECH.skill.written))
 
     const again = await arch3d(['skill', 'install'])
     expect(again.code).toBe(EXIT.refused)
     expect(again.err).toContain('already installed')
     expect((await arch3d(['skill', 'install', '--force'])).out).toContain('Updated the Superglass skill for Claude Code')
+  })
+
+  it('while no name stands before the one that is written, a folder beside the destination is neither named nor renamed, whatever it holds', async () => {
+    const [today] = TECH.skill.read
+    const head = `---\nname: ${today}\ndescription: a copy of another day\n---\n`
+    for (const force of [[], ['--force']]) {
+      const skills = path.join(root, `beside${force.join('')}`, 'skills')
+      const beside = path.join(skills, today)
+      await mkdir(beside, { recursive: true })
+      await writeFile(path.join(beside, 'SKILL.md'), head)
+      const ran = await arch3d(['skill', 'install', '--target', skills, ...force])
+      expect(ran.out.split('\n')[0].replace(/ \(\d+ files\)$/, '')).toBe(`Installed the Superglass skill in ${path.join(skills, TECH.skill.written)}`)
+      expect(ran.out + ran.err).not.toContain(beside)
+      expect(await listFiles(beside)).toEqual(['SKILL.md'])
+      expect(await readFile(path.join(beside, 'SKILL.md'), 'utf8')).toBe(head)
+    }
   })
 
   it('refuses anything else', async () => {
