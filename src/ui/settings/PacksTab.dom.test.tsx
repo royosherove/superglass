@@ -282,11 +282,11 @@ describe('add more', () => {
 describe('the tab', () => {
   it('is no part of the list, so the foot has nothing of it to reset: “Done” stands alone there, and the reset with its line again on a tab of parts', () => {
     expect(SETTINGS_PARTS.map((part) => part.id)).not.toContain('packs')
-    expect(foot()).toEqual(['These are the defaults.', 'Reset to defaults', 'Done'])
+    expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
     press(tab('Icon packs'))
     expect(foot()).toEqual(['Done'])
     press(tab('Agent'))
-    expect(foot()).toEqual(['These are the defaults.', 'Reset to defaults', 'Done'])
+    expect(foot()).toEqual(['', 'Reset to defaults', 'Done'])
   })
 
   it('is one stop of the Tab key, so that the keys that scroll work on its list: its panel takes the keyboard, and no other tab’s panel does', () => {

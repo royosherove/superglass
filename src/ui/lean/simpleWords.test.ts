@@ -211,7 +211,7 @@ describe('a sentence that is read outside the two lines, through the door the fo
   it('reads in the simple UI as the table says it, and in the classic UI as it is written, to the letter: Story’s note, the Settings dialog’s sentence, the tip of Simulate’s line', () => {
     const three: [string, string][] = [
       ['Opens the Agent tab, where you say what the story should tell.', 'Opens the chat, where you say what the story should tell.'],
-      ['Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in the Design tab, with nothing selected.', 'Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in Properties, with nothing selected.'],
+      ['A drawing’s own look (canvas, grid, icon set) is in the Design tab, with nothing selected.', 'A drawing’s own look (canvas, grid, icon set) is in Properties, with nothing selected.'],
       ['In the Simulate tab, under Expect', 'On the page “Simulate”, under Expect'],
     ]
     startSimpleWords()

@@ -19,14 +19,26 @@ export const SCROLL_NAMES: Readonly<Record<Scroll, string>> = {
   byDevice: 'Mouse zooms, track pad pans',
 }
 
+/** What scrolling does under a value. */
+const SCROLL_DOES: Readonly<Record<Scroll, string>> = {
+  zoom: 'Scrolling zooms about the pointer, with any mouse and with two fingers.',
+  pan: 'Scrolling pans, with a mouse wheel too.',
+  byDevice: 'A mouse wheel zooms and two fingers on a track pad pan.',
+}
+
 /**
- * What scrolling does under a value, and how the other of zoom and pan is reached: the row's second line, and
- * the message after a command. The pan's gesture is read from the table of gestures: a person may have moved it.
+ * The row's one line in Settings: how the other of zoom and pan is reached under a value, or what the value
+ * takes for a track pad. The pan's gesture is read from the table of gestures: a person may have moved it.
  */
+export function scrollHint(scroll: Scroll, gestures: Gestures, mod: string): string {
+  if (scroll === 'zoom') return `To pan, ${inSentence(gestures.pan, mod)}.`
+  if (scroll === 'pan') return `To zoom, pinch, or hold ${mod} and scroll.`
+  return 'A Magic Mouse or a smooth wheel is taken for a track pad.'
+}
+
+/** The message after a command: what scrolling does under a value, then the row's line. */
 export function scrollSays(scroll: Scroll, gestures: Gestures, mod: string): string {
-  if (scroll === 'zoom') return `Scrolling zooms about the pointer, with any mouse and with two fingers. To pan, ${inSentence(gestures.pan, mod)}.`
-  if (scroll === 'pan') return `Scrolling pans, with a mouse wheel too. To zoom, pinch, or hold ${mod} and scroll.`
-  return 'A mouse wheel zooms and two fingers on a track pad pan. A Magic Mouse or a smooth wheel is taken for a track pad.'
+  return `${SCROLL_DOES[scroll]} ${scrollHint(scroll, gestures, mod)}`
 }
 
 /** The row of the sheet of keys that zooms: what the hand does under a value. */

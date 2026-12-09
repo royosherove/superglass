@@ -34,8 +34,8 @@ import {
 import { COPY_COMMAND, COPY_PROMPT, DIALOG_TITLE, SET_UP_ONCE } from '../src/ui/connect/words.ts'
 import { HOW_IT_IS_TOLD } from '../src/ui/factory/story/storyWords.ts'
 import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
-import { WHOSE } from '../src/ui/settings/words.ts'
-import { drawnInSoftware, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { DRAWINGS_OWN_LOOK } from '../src/ui/settings/words.ts'
+import { drawnInSoftware, openApp, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /*
  * More, and the ladder, of the simple UI, UI-v2 (an interface that lets a person go as deep as they need and
@@ -1664,10 +1664,11 @@ async function secondLineOf(page: Page, command: string): Promise<string> {
   await expect(page.locator(ROWS_OF_COMMANDS)).toHaveCount(0)
   return says
 }
-/** The sentence under the title of the Settings dialog, which is opened by the list of commands and closed again. */
+/** The last line of the tab “Look” of the Settings dialog, which is opened by the list of commands, taken to that tab by keys and closed again. */
 async function settingsSay(page: Page): Promise<string> {
   await byList(page, 'file.settings')
-  const says = await dialog(page).locator('.k-dialog__desc').innerText()
+  await toSettingsTab(page, 'Look')
+  const says = await dialog(page).locator('[role="tabpanel"]:not([hidden]) > :last-child').innerText()
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)
   return says
@@ -1679,11 +1680,11 @@ test('a tab of the side panel is named by what the simple UI shows in its place:
   expect(await three(), 'the simple UI').toEqual([
     'Opens the chat, ready to type. Again puts it away',
     `Grid size, shadows, labels and the icon set, in ${SHEET_NAMES.properties}`,
-    WHOSE.replace('the Design tab', SHEET_NAMES.properties),
+    DRAWINGS_OWN_LOOK.replace('the Design tab', SHEET_NAMES.properties),
   ])
   await switchTo(page, 'classic')
-  expect(await three(), 'the classic UI').toEqual(['Opens the Agent tab, ready to type. Again for Design', 'Grid size, shadows, labels and the icon set, in the Design tab', WHOSE])
-  expect(WHOSE).toContain('the Design tab')
+  expect(await three(), 'the classic UI').toEqual(['Opens the Agent tab, ready to type. Again for Design', 'Grid size, shadows, labels and the icon set, in the Design tab', DRAWINGS_OWN_LOOK])
+  expect(DRAWINGS_OWN_LOOK).toContain('the Design tab')
   expect(errors).toEqual([])
 })
 

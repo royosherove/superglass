@@ -4,8 +4,11 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import { useUI } from '../../store/uiStore'
+import { startShell } from '../../store/shellChoice'
 import { memoryStorage } from '../../store/testkit'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { layRewording } from '../chrome/leanPlace'
+import { startSimpleWords } from '../lean/simpleWords'
 import { gesturesInUse, resetGestures } from './choices'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
@@ -53,13 +56,15 @@ beforeEach(() => {
 afterEach(() => {
   takeOutOfPage(page)
   act(() => useUI.getState().openDialog(null))
+  layRewording(null)
+  startShell('full')
   vi.unstubAllGlobals()
 })
 
 describe('the dialog', () => {
-  it('is called Settings and says whose its choices are', () => {
+  it('is called Settings and has no sentence under its title', () => {
     expect(dialog()?.querySelector('.k-dialog__title')?.textContent).toBe('Settings')
-    expect(dialog()?.querySelector('.k-dialog__desc')?.textContent).toBe('Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in the Design tab, with nothing selected.')
+    expect(dialog()?.querySelector('.k-dialog__desc')).toBeNull()
   })
 
   it('draws every part of the list under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Card of a shape", "Interface text size", "Connections", then "Agent’s style guide"', () => {
@@ -69,7 +74,7 @@ describe('the dialog', () => {
 
   it('opens with the keyboard on the first row, and no line under its parts says what Tab, Enter and Esc do', () => {
     expect(document.activeElement).toBe(document.querySelector('.settings__row .k-select'))
-    expect([...dialog()!.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.lastElementChild?.className)).toEqual(['settings__part', 'settings__part', 'settings__part', 'settings-packs'])
+    expect([...dialog()!.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.lastElementChild?.className)).toEqual(['settings__part', 'settings__flag-whose', 'settings__part', 'settings-packs'])
   })
 
   it('is not drawn while another dialog, or none, is open', () => {
@@ -124,6 +129,24 @@ describe('the tabs', () => {
   })
 })
 
+/** The last line of a tab, which is in the page whether or not the tab shows. */
+const endOf = (tab: string) => document.querySelectorAll('[role="tabpanel"]')[tabs().findIndex((one) => one.textContent === tab)]?.lastElementChild
+
+describe('the tab "Look"', () => {
+  it('ends with one line that says where a drawing’s own look is set, in the classic interface’s word for that place', () => {
+    expect(endOf('Look')?.tagName).toBe('P')
+    expect(endOf('Look')?.textContent).toBe('A drawing’s own look (canvas, grid, icon set) is in the Design tab, with nothing selected.')
+  })
+
+  it('says “Properties” for that place when Settings opens in the simple interface', () => {
+    act(() => useUI.getState().openDialog(null))
+    startSimpleWords()
+    startShell('lean')
+    act(() => useUI.getState().openDialog('settings'))
+    expect(endOf('Look')?.textContent).toBe('A drawing’s own look (canvas, grid, icon set) is in Properties, with nothing selected.')
+  })
+})
+
 describe('the three rows', () => {
   it('say the owner’s defaults, each with its button', () => {
     expect(rows()).toEqual(['Pan the view: Left-drag on empty space', 'Rotate the 3D view: Right-drag', 'Select with a box: Ctrl + left-drag on empty space'])
@@ -162,9 +185,15 @@ describe('the three rows', () => {
   })
 })
 
+/** The line that folds what never changes, and the rows behind it. */
+const same = () => document.querySelector<HTMLButtonElement>('[data-settings-part="pointer"] .settings-fold__line')!
+const sameRows = () => document.getElementById(same().getAttribute('aria-controls')!)!
+
 describe('what never changes', () => {
-  it('stands under the rows as plain lines: zoom, the track pad, the right click, the old ways, the flat view', () => {
-    expect([...document.querySelectorAll('.settings__fixed li')].map((item) => item.textContent)).toEqual([
+  it('stands behind the fold “Always the same”, closed as Settings opens, as eight plain lines that are in the page: zoom, the track pad, the right click, the old ways, the flat view; a press opens it', () => {
+    expect(same().textContent).toBe('Always the same')
+    expect([same().getAttribute('aria-expanded'), sameRows().hidden]).toEqual(['false', true])
+    expect([...sameRows().querySelectorAll('.settings__fixed li')].map((item) => item.textContent)).toEqual([
       'A pinch zooms.',
       'Ctrl + scroll zooms.',
       'Shift + scroll pans; a mouse wheel pans sideways.',
@@ -174,14 +203,16 @@ describe('what never changes', () => {
       'Space + drag and the Hand tool pan.',
       'The flat view never turns: a gesture that rotates pans there.',
     ])
+    press(same())
+    expect([same().getAttribute('aria-expanded'), sameRows().hidden]).toEqual(['true', false])
   })
 })
 
 describe('the foot', () => {
-  it('while nothing differs the reset is greyed, keeps the keyboard, and says so beside it', () => {
+  it('while nothing differs the reset is greyed and keeps the keyboard, and the line beside it is empty', () => {
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
     expect(button('Reset to defaults').disabled).toBe(false)
-    expect(beside()).toBe('These are the defaults.')
+    expect(beside()).toBe('')
   })
 
   it('after a pick the reset brings the three back, removes what this browser kept, and says so', () => {
@@ -197,7 +228,7 @@ describe('the foot', () => {
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
   })
 
-  it('says "The defaults are back." for the reset that was just pressed alone: defaults picked by hand after it are "the defaults", and nothing is kept', () => {
+  it('says "The defaults are back." for the reset that was just pressed alone: after defaults picked by hand the line is empty, and nothing is kept', () => {
     pick(2, 'Left-drag on empty space (now: Pan the view)')
     press(button('Reset to defaults'))
     expect(beside()).toBe('The defaults are back.')
@@ -205,7 +236,7 @@ describe('the foot', () => {
     expect(beside()).toBe('')
     pick(2, 'Ctrl + left-drag on empty space (now: Pan the view)')
     expect(gesturesInUse()).toEqual(DEFAULT_GESTURES)
-    expect(beside()).toBe('These are the defaults.')
+    expect(beside()).toBe('')
     expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
     expect(localStorage.getItem('superglass.pointer')).toBeNull()
   })

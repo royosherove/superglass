@@ -54,15 +54,16 @@ afterEach(() => {
 
 describe('the row "Scrolling on the diagram" of Settings', () => {
   it('stands after the three rows of gestures and before "Always the same", and is no fourth row of that table', () => {
-    const order = [...part().querySelectorAll('.settings__rows, .settings__moved, .settings__flag-row, .settings__fixed-head')].map((el) => el.className.split(' ').find((name) => name.startsWith('settings__')))
-    expect(order).toEqual(['settings__rows', 'settings__moved', 'settings__flag-row', 'settings__fixed-head'])
+    const order = [...part().querySelectorAll('.settings__rows, .settings__moved, .settings__flag-row, .settings-fold')].map((el) => el.className.split(' ').find((name) => name.startsWith('settings')))
+    expect(order).toEqual(['settings__rows', 'settings__moved', 'settings__flag-row', 'settings-fold'])
+    expect(part().querySelector('.settings-fold__line')?.textContent).toBe('Always the same')
     expect(part().querySelectorAll('.settings__row')).toHaveLength(3)
     expect(row().querySelector('.k-field__label')?.textContent).toBe('Scrolling on the diagram')
   })
 
-  it('shows “Zooms” with nothing set, says what that does, and offers the three by what a person gets', () => {
+  it('shows “Zooms” with nothing set, says how to pan then, and offers the three by what a person gets', () => {
     expect(chosen()).toBe('Zooms')
-    expect(says()).toBe('Scrolling zooms about the pointer, with any mouse and with two fingers. To pan, drag on empty space.')
+    expect(says()).toBe('To pan, drag on empty space.')
     press(row().querySelector<HTMLElement>('.k-select')!)
     expect(offered().map((option) => option.textContent)).toEqual(['Zooms', 'Pans, as on a track pad', 'Mouse zooms, track pad pans'])
   })
@@ -73,21 +74,21 @@ describe('the row "Scrolling on the diagram" of Settings', () => {
     expect(scrollInUse()).toBe('byDevice')
     expect(localStorage.getItem('superglass.scroll')).toBe('byDevice')
     expect(chosen()).toBe('Mouse zooms, track pad pans')
-    expect(says()).toBe('A mouse wheel zooms and two fingers on a track pad pan. A Magic Mouse or a smooth wheel is taken for a track pad.')
+    expect(says()).toBe('A Magic Mouse or a smooth wheel is taken for a track pad.')
     act(() => chooseScroll('pan'))
     expect(chosen()).toBe('Pans, as on a track pad')
-    expect(says()).toBe('Scrolling pans, with a mouse wheel too. To zoom, pinch, or hold Ctrl and scroll.')
+    expect(says()).toBe('To zoom, pinch, or hold Ctrl and scroll.')
   })
 
   it('names the pan by the gesture the rows above give it', () => {
     act(() => void chooseGesture('pan', 'rightDrag'))
-    expect(says()).toBe('Scrolling zooms about the pointer, with any mouse and with two fingers. To pan, right-drag.')
+    expect(says()).toBe('To pan, right-drag.')
   })
 
   it('the foot knows a choice that is not the default, and "Reset to defaults" brings “Zooms” back', () => {
-    expect(foot()).toContain('These are the defaults.')
+    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBe('true')
     act(() => chooseScroll('pan'))
-    expect(foot()).not.toContain('These are the defaults.')
+    expect(button('Reset to defaults').getAttribute('aria-disabled')).toBeNull()
     press(button('Reset to defaults'))
     expect(scrollInUse()).toBe('zoom')
     expect(chosen()).toBe('Zooms')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_GESTURES } from './gestures'
 import { SCROLLS } from './scroll'
-import { saidOnce, SCROLL_NAMES, SCROLL_ROW, scrollSays, zoomedOnSheet, zoomOnSheet } from './scrollWords'
+import { saidOnce, SCROLL_NAMES, SCROLL_ROW, scrollHint, scrollSays, zoomedOnSheet, zoomOnSheet } from './scrollWords'
 
 describe('how the choice of scrolling is said', () => {
   it('names the row in the owner’s words and each value by what a person gets', () => {
@@ -23,6 +23,18 @@ describe('how the choice of scrolling is said', () => {
     expect(scrollSays('byDevice', DEFAULT_GESTURES, 'Cmd')).toBe(
       'A mouse wheel zooms and two fingers on a track pad pan. A Magic Mouse or a smooth wheel is taken for a track pad.',
     )
+  })
+
+  it('the row’s one line in Settings says how the other of zoom and pan is reached, with the pan’s own gesture and the key’s word, or what is taken for a track pad', () => {
+    expect(scrollHint('zoom', DEFAULT_GESTURES, 'Cmd')).toBe('To pan, drag on empty space.')
+    expect(scrollHint('zoom', { ...DEFAULT_GESTURES, pan: 'modDrag', box: 'drag' }, 'Cmd')).toBe('To pan, Cmd-drag on empty space.')
+    expect(scrollHint('pan', DEFAULT_GESTURES, 'Cmd')).toBe('To zoom, pinch, or hold Cmd and scroll.')
+    expect(scrollHint('pan', DEFAULT_GESTURES, 'Ctrl')).toBe('To zoom, pinch, or hold Ctrl and scroll.')
+    expect(scrollHint('byDevice', DEFAULT_GESTURES, 'Cmd')).toBe('A Magic Mouse or a smooth wheel is taken for a track pad.')
+  })
+
+  it('the message after a command ends with that line, under each value', () => {
+    for (const scroll of SCROLLS) expect(scrollSays(scroll, DEFAULT_GESTURES, 'Cmd').endsWith(` ${scrollHint(scroll, DEFAULT_GESTURES, 'Cmd')}`), scroll).toBe(true)
   })
 
   it('says each of the three messages once written, naming the list’s key and the command’s title', () => {

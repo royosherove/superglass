@@ -552,7 +552,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
 
   test('Ctrl+, opens it; the box takes the plain left drag and one line names what moved; the stage, the sheet and the bar follow; kept after a reload; "Reset to defaults" brings the three back', async ({ page }) => {
     // `openApp` keeps the start and end flags and the marker off the stage, which is not their default, and this case
-    // holds the foot's sentence for every part at its defaults: it keeps each of those parts' own default first.
+    // holds what the foot shows with every part at its defaults: it keeps each of those parts' own default first.
     await page.addInitScript(() => {
       window.localStorage.setItem('superglass.startEnd', '{"shown":"always"}')
       window.localStorage.setItem('superglass.marker', '{"shown":"always"}')
@@ -562,7 +562,10 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
     await expect(dialog(page)).toBeVisible()
     await expect(dialog(page).getByRole('heading', { name: 'Mouse and track pad' })).toBeVisible()
     expect(await rows(page)).toEqual(DEFAULTS)
-    await expect(dialog(page).getByText('These are the defaults.')).toBeVisible()
+    await expect(dialog(page).getByRole('button', { name: 'Reset to defaults' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(dialog(page).locator('.settings__defaults')).toHaveText('')
+    await expect(dialog(page).getByText('A pinch zooms.', { exact: true })).toBeHidden()
+    await dialog(page).getByRole('button', { name: 'Always the same' }).press('Enter')
     await expect(dialog(page).getByText('A pinch zooms.', { exact: true })).toBeVisible()
     await expect(dialog(page).getByText('On a track pad, the right button is a press with two fingers, or Ctrl + press on a Mac.')).toBeVisible()
 

@@ -7,12 +7,14 @@ import { askedPart, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
 import { allAtDefaults, onAnyChange, resetAll, SETTINGS_PARTS } from './parts'
 import { holdsParts, PACKS_TAB, SETTINGS_TABS, tabOf } from './tabs'
-import { DEFAULTS_ARE_BACK, DONE, RESET, SETTINGS, THESE_ARE_THE_DEFAULTS, WHOSE } from './words'
+import type { SettingsTabId } from './tabs'
+import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, RESET, SETTINGS } from './words'
 import './settings.css'
 
 /**
  * The dialog's foot: the reset of every part, greyed while nothing differs from the defaults, and the way out.
- * The reset and its line are drawn only where `resets` says that the tab that shows holds a part.
+ * The reset and its line are drawn only where `resets` says that the tab that shows holds a part. The line is
+ * empty until a press on the reset has brought the defaults back.
  */
 function Foot({ resets, onDone }: { resets: boolean; onDone: () => void }) {
   const atDefaults = useSyncExternalStore(onAnyChange, allAtDefaults)
@@ -31,7 +33,7 @@ function Foot({ resets, onDone }: { resets: boolean; onDone: () => void }) {
       {resets && (
         <>
           <span className="settings__defaults" role="status" aria-live="polite">
-            {atDefaults && (wasReset ? DEFAULTS_ARE_BACK : THESE_ARE_THE_DEFAULTS)}
+            {atDefaults && wasReset && DEFAULTS_ARE_BACK}
           </span>
           {/* Greyed and not switched off: a button that is switched off under the hand drops the keyboard to the page. */}
           <Button aria-disabled={atDefaults || undefined} onClick={reset}>
@@ -46,19 +48,23 @@ function Foot({ resets, onDone }: { resets: boolean; onDone: () => void }) {
   )
 }
 
+/** The tab whose last line says where a drawing's own look is set: what a person may look for among these parts. */
+const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
+
 /**
  * The dialog while it is open: the strip of tabs and, under it, the parts of each tab (./tabs.ts), each part
  * under its heading. It is drawn anew whenever the dialog opens: the tab of the part that Settings was asked to
  * open at shows (./openAt.ts), else the first. Every part stays in the page while another tab shows, so that it
  * keeps what was typed into it and what it has read; a tab that does not show takes no room and no key. The tab
  * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
- * the keys that scroll have somewhere to work. The foot follows the tab that shows.
+ * the keys that scroll have somewhere to work. The foot follows the tab that shows. No sentence stands under
+ * the title: the one line that is no part's own ends a tab, in the words of the interface in use.
  */
 function Opened({ onClose }: { onClose: () => void }) {
   const strip = useId()
   const [shown, setShown] = useState(() => tabOf(askedPart() ?? '') ?? SETTINGS_TABS[0].id)
   return (
-    <Dialog open onClose={onClose} title={SETTINGS} description={saidInUse(WHOSE)} width={600} className="settings" footer={<Foot resets={holdsParts(shown)} onDone={onClose} />}>
+    <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot resets={holdsParts(shown)} onDone={onClose} />}>
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
       {SETTINGS_TABS.map((tab) => (
         <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel" tabIndex={tab.id === PACKS_TAB ? 0 : undefined}>
@@ -71,6 +77,7 @@ function Opened({ onClose }: { onClose: () => void }) {
                 <Body />
               </section>
             ))}
+          {tab.id === ENDS_WITH_DRAWINGS_LOOK && <p className="settings__flag-whose">{saidInUse(DRAWINGS_OWN_LOOK)}</p>}
         </TabPanel>
       ))}
     </Dialog>

@@ -6,6 +6,7 @@ import { ACTION_NAMES, alwaysTheSame, choiceInSettings, movedInSettings } from '
 import { keyNames } from '../chrome/hints'
 import { Field, Select } from '../kit'
 import { chooseGesture, gesturesInUse, useGestures } from './choices'
+import { Fold } from './Fold'
 import { ScrollRow } from './ScrollRow'
 
 const KEYS = keyNames(IS_MAC)
@@ -14,8 +15,8 @@ const KEYS = keyNames(IS_MAC)
  * The part "Mouse and track pad" of Settings (its row is in ./parts.ts): which gesture pans the view, rotates
  * the 3D view and selects with a box. Three rows, one for each action of the table
  * (src/pointer/gestures.ts). A choice another row holds says so before it is picked; picked, the two swap, and
- * one line names what moved. Under them, the row of what scrolling does (./ScrollRow.tsx), then what no
- * arrangement and no choice changes.
+ * one line names what moved. Under them, the row of what scrolling does (./ScrollRow.tsx), then, behind a
+ * fold that is closed at first, what no arrangement and no choice changes.
  */
 export function PointerPart() {
   const gestures = useGestures()
@@ -45,12 +46,13 @@ export function PointerPart() {
         {last?.made === gestures && movedInSettings(gestures, last.moved, KEYS.mod)}
       </p>
       <ScrollRow mod={KEYS.mod} />
-      <h4 className="settings__fixed-head">Always the same</h4>
-      <ul className="settings__fixed">
-        {alwaysTheSame(KEYS.alt, KEYS.mod).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      <Fold says="Always the same">
+        <ul className="settings__fixed">
+          {alwaysTheSame(KEYS.alt, KEYS.mod).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </Fold>
     </>
   )
 }

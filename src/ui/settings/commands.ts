@@ -54,7 +54,7 @@ export function settingsCommands(): CommandDef[] {
       run: toggleSettings,
       enabled: free,
       // No "pan", "rotate" or "drag" here either: the list finds a row by its second line too.
-      meta: { hint: 'Kept in this browser: mouse gestures, zone walls, start and end flags, text size' },
+      meta: { hint: 'Mouse gestures, zone walls, start and end flags, text size' },
     },
     {
       // A person who types what they see finds the setting: Settings opens at the part, the keyboard on its first row.

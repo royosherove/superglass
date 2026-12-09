@@ -159,6 +159,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--sp-2) var(--sp-3);
   align-items: center;
+  /* Rows that a part brings into sight (./ZoneWallPart.tsx) come whole: the tab scrolls by whole pixels, and the rows may end at a part of one. */
+  scroll-margin-block: 1px;
 }
 
 .settings__flag-row {

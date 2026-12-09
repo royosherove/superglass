@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerEveryCommand } from '../../commands/defs/everyCommand'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { resetApp } from '../../commands/defs/testkit'
+import { commandHint } from '../../commands/meta'
 import { listed } from '../../commands/palette/testkit'
 import { allCommands, canonicalChord, commandsForChord, getCommand, installHotkeys, isEnabled, runCommand } from '../../commands/registry'
 import { loadSample } from '../../samples'
@@ -38,6 +39,10 @@ describe('the command', () => {
     expect(command.title).toBe('Settings…')
     expect(command.group).toBe('File')
     expect(commandsForChord(canonicalChord('Mod+,')).map((one) => one.id)).toEqual([OPEN_SETTINGS])
+  })
+
+  it('says on its second line what Settings holds, and nothing of where that is kept', () => {
+    expect(commandHint(OPEN_SETTINGS)).toBe('Mouse gestures, zone walls, start and end flags, text size')
   })
 
   it('opens the dialog, and closes it when run again', () => {

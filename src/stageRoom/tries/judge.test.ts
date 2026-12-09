@@ -9,7 +9,7 @@ const shape = (name: string, at: Box, more: Partial<Shape> = {}): Shape => ({ id
 const room = (things: Thing[], more: Partial<Room> = {}): Room => ({ window: { width: 1440, height: 820 }, stage: box(52, 80, 1092, 474), flat: true, things, shapes: [], said: [], noRoomKept: [], statusLine: '', ...more })
 const said = (found: { rule: number; a: string; b: string }[]): string[] => found.map(({ rule, a, b }) => `${rule}: ${a} / ${b}`)
 
-// The view "Phases" at 1440 x 820 with "Review" pressed, as the reader read it on tmp/built-clerk91b-tip (fault 5).
+// The view "Phases" at 1440 x 820 with "Review" pressed.
 const BAR = thing('selection-bar', box(182, 406, 953.8, 38))
 const REVIEW = shape('Review', box(808.2, 405.2, 46, 53.7))
 const PIN = thing('here-marker', box(815, 355, 32, 42), { of: 'drawing', pressable: false, moves: 'hops' })
