@@ -139,21 +139,24 @@ test('in Basic only what a person set wears a flag', async ({ page }) => {
   await expect.poll(async () => (await flags(page)).map((flag) => `${flag.shape} ${flag.kind}`)).toEqual([`${production} end`])
 })
 
-test('Settings, by keys alone: "Start and end flags" is reached with Tab, "Shown: Never" takes the flags off at once and holds after a reload, the reset brings them back', async ({ page }) => {
+test('Settings, by keys alone: "Start and end flags" is reached with Tab, Space on its switch takes the flags off at once and holds after a reload, the reset brings them back', async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   await expect.poll(async () => (await flags(page)).length).toBe(2)
   await page.keyboard.press('ControlOrMeta+,')
   await toSettingsTab(page, 'Look')
   await expect(page.getByRole('heading', { name: 'Start and end flags' })).toBeVisible()
-  // Tab goes from choice to choice until the part's row "Shown" holds the keyboard: whatever rows stand before it.
-  const shown = page.locator('section[data-settings-part="startEnd"] .settings__flag-row', { hasText: 'Shown' })
-  const select = shown.locator('.k-select')
-  for (let tabs = 0; tabs < 40 && !(await select.evaluate((row) => row === document.activeElement)); tabs++) await page.keyboard.press('Tab')
-  await expect(select).toBeFocused()
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await expect(shown.locator('.k-select__value')).toHaveText('Never')
+  // Tab goes from stop to stop until the heading of the flags holds the keyboard, whatever stands before it; the next stop is its switch.
+  const part = page.locator('section[data-settings-part="startEnd"]')
+  const heading = part.getByRole('button', { name: 'Start and end flags', exact: true })
+  const shown = part.getByRole('switch', { name: 'Start and end flags: shown' })
+  for (let tabs = 0; tabs < 40 && !(await heading.evaluate((line) => line === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(heading).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(shown).toBeFocused()
+  // Space turns the switch: the flags leave the stage, and the part's rows stay closed behind its heading.
+  await page.keyboard.press('Space')
+  await expect(shown).not.toBeChecked()
+  await expect(heading).toHaveAttribute('aria-expanded', 'false')
   await expect.poll(async () => (await flags(page)).length).toBe(0)
   await page.keyboard.press('Escape')
   await page.reload()

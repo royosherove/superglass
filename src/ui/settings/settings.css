@@ -246,6 +246,11 @@
   border-radius: var(--radius-sm);
 }
 
+/* While the flags are not shown their lists are greyed, and so is the picture beside a greyed list. */
+.settings__flag-row:has(.k-select:disabled) + .settings__flag {
+  opacity: 0.45;
+}
+
 /* The walls' one row: its name takes its own width and the slider the rest, so that at the largest interface text size the slider's words end before the picture. */
 .settings__walls-size.k-field {
   grid-template-columns: auto minmax(0, 1fr);

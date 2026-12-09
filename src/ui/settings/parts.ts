@@ -10,7 +10,7 @@ import { MARKER_PART } from './MarkerPart'
 import { PointerPart } from './PointerPart'
 import { onScrollChange, resetScroll, scrollInUse } from './scrollChoices'
 import { flagChoice, onFlagChoiceChange, resetFlagChoice } from './startEndChoices'
-import { START_END_TITLE, StartEndPart } from './StartEndPart'
+import { START_END_TITLE, StartEndPart, StartEndShown } from './StartEndPart'
 import { TEXT_SIZE_PART } from './TextSizePart'
 import { isDefaultWalls } from './zoneWallChoice'
 import { onZoneWallsChange, resetZoneWalls, zoneWalls } from './zoneWallChoices'
@@ -49,6 +49,8 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   {
     id: 'startEnd',
     title: START_END_TITLE,
+    Beside: StartEndShown,
+    folds: true,
     Body: StartEndPart,
     atDefaults: () => isDefaultChoice(flagChoice()),
     reset: resetFlagChoice,
