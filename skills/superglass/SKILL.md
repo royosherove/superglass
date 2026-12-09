@@ -1,5 +1,5 @@
 ---
-name: arch3d
+name: superglass
 description: Draw, update, read and export software-architecture, workflow and AI-software-factory diagrams with a locally running Superglass (a diagram app with a 3D mode, where layers stack in space). Use when the user asks for an architecture or system diagram, a data-flow or agent-workflow drawing, a picture of a software factory, wants a Superglass diagram (.superglass.json or .arch3d.json) read, changed or tidied, wants a factory design run as a scenario and measured (lead time, cost, where work waits), or wants one exported to PowerPoint, PDF, SVG, PNG, video or a 3D model.
 ---
 

@@ -15,7 +15,7 @@ import type { SetScenarioOp } from './ops'
  * the row of the person's list part.
  */
 
-const example = (file: string): unknown[] & Record<string, unknown> => JSON.parse(readFileSync(new URL(`../../skills/arch3d/examples/${file}`, import.meta.url), 'utf8'))
+const example = (file: string): unknown[] & Record<string, unknown> => JSON.parse(readFileSync(new URL(`../../skills/superglass/examples/${file}`, import.meta.url), 'utf8'))
 const NAME = 'Ticket to merged pull request'
 
 /** The ticket line with its story of six steps, st1 to st6. */

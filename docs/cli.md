@@ -334,9 +334,9 @@ name: "Send it to a person: Reviewer" is `{ "op": "connect", "from": "Coding age
 ([the standard outcomes](api.md#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)).
 
 ```bash
-superglass new "Ticket line" --from-ops skills/arch3d/examples/ticket-line.ops.json
+superglass new "Ticket line" --from-ops skills/superglass/examples/ticket-line.ops.json
 superglass factory ticket-line
-superglass scenario ticket-line "Ticket to merged pull request" --from skills/arch3d/examples/ticket-line.scenario.json
+superglass scenario ticket-line "Ticket to merged pull request" --from skills/superglass/examples/ticket-line.scenario.json
 echo '{ "starts": [{ "at": "Ticket", "count": 20, "label": "Ticket 4711" }], "whatIfs": [{ "changes": [{ "preset": "A second reviewer" }] }] }' | superglass scenario ticket-line "Ticket to merged pull request" --from -
 superglass scenario ticket-line "Ticket to merged pull request" --add-step "The reviewer reads the diff" --at Reviewer --after 5
 superglass scenario ticket-line "Ticket to merged pull request" --set-step st7 --say "The reviewer reads the diff and asks for a test"
@@ -698,7 +698,7 @@ $ superglass apply checkout ops.json --json
 | `open` | `{ id, url, opened }` |
 | `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |
 | `catalogue` | `{ kinds, concepts, groups, categories }` (`categories`: AWS's categories of the AWS concepts listed); with no filter [the whole catalogue](api.md#get-apicatalogue): also AWS's services under `aws`, the named colours, enumerated values and operation names |
-| `skill install` | `{ dir, files, replaced, target, mcpConfig }` |
+| `skill install` | `{ dir, files, replaced, target, mcpConfig }`, and `renamed` or `left`, the folder of a copy that was there under an earlier name |
 
 `revision` is `null` when there is no server: a server counts revisions, files on their own have none.
 
@@ -754,26 +754,29 @@ superglass export checkout --out checkout.pptx
 
 ## The agent skill
 
-`skills/arch3d/` is an agent skill: a folder with a `SKILL.md` (when to use Superglass and how: checking and
+`skills/superglass/` is an agent skill: a folder with a `SKILL.md` (when to use Superglass and how: checking and
 starting the server, the way to draw a diagram, the operations in brief, layout guidance, the concepts worth
 knowing, exports, troubleshooting), a longer `reference.md`, and a worked example under `examples/`. An agent
 that has it installed uses the MCP tools when it has them and this command line otherwise.
 
 ```bash
-superglass skill install                    # ~/.claude/skills/arch3d   (Claude Code)
-superglass skill install --target kiro      # ~/.kiro/skills/arch3d
-superglass skill install --target codex     # ~/.codex/skills/arch3d
-superglass skill install --target agents    # ~/.agents/skills/arch3d
-superglass skill install --target .claude/skills    # a folder: the skill goes into <folder>/arch3d
+superglass skill install                    # ~/.claude/skills/superglass   (Claude Code)
+superglass skill install --target kiro      # ~/.kiro/skills/superglass
+superglass skill install --target codex     # ~/.codex/skills/superglass
+superglass skill install --target agents    # ~/.agents/skills/superglass
+superglass skill install --target .claude/skills    # a folder: the skill goes into <folder>/superglass
 superglass skill path                       # where the skill is, to copy or link it yourself
 ```
 
 - It copies the files and adds `LOCAL.md` to the copy: the exact command that runs this installation
   (`node /path/to/superglass/cli/bin.js …`) and its MCP configuration, which a skill cannot know in general.
-- **Nothing is overwritten without `--force`.** When the skill is already there the command says so and exits
-  with 4. With `--force` the skill's files are overwritten in place; nothing is ever deleted.
-- A folder that exists and is not a Superglass skill (no `SKILL.md` named `arch3d`) is never written into, with or
-  without `--force`.
+- **Nothing is overwritten or renamed without `--force`.** When the skill is already there the command says so,
+  names its folder and exits with 4. With `--force` the skill's files are overwritten in place, and a copy that
+  lies there under an earlier name of the skill is renamed first; nothing is ever deleted. Where that copy
+  cannot be renamed, or the skill is there under both names, the earlier copy is left as it is and the command
+  names it.
+- A folder that exists and is not a Superglass skill (it has no `SKILL.md` that names the skill) is never
+  written into, with or without `--force`.
 - It prints what it did: the folder, every file, and the MCP configuration.
 - With `--server <address>` the MCP configuration it prints and writes into `LOCAL.md` names that server, so that
   an agent's tools attach to the app that runs there. The address is written as it is read: `127.0.0.1:4317`

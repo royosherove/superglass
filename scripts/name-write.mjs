@@ -9,10 +9,10 @@
 // it turns only where a row of scripts/name-bare-words.tsv rules it the command, or where its letters are not
 // those of the spellings that stay: elsewhere it leaves the word and lists the place. A spelling that follows
 // the technical word of the declaration (the folder in a person's home, the ending of a drawing's file, the
-// two names of a starter, the MCP server's key, a variable of the environment) it turns in the copies as it
-// turns the name: an earlier word becomes today's. A spelling that does not follow that word yet (a run's
-// ending, a key of the browser) it leaves and counts. It never turns a row of the guard's allowed list, code
-// that runs, a link, a file that has a second name, or a file that is not published.
+// two names of a starter, the MCP server's key, a variable of the environment, the skill's folder) it turns
+// in the copies as it turns the name: an earlier word becomes today's. A spelling that does not follow that
+// word yet (a run's ending, a key of the browser) it leaves and counts. It never turns a row of the guard's
+// allowed list, code that runs, a link, a file that has a second name, or a file that is not published.
 // A new name may be its own command, letter for letter. Its letters then tell no place of the name from one of
 // the command, so the command reads its own result as the guard will read it, and lays a row of the list of bare
 // words wherever the shape of a place that it turned would say otherwise than the place is; before it writes it

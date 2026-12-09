@@ -92,7 +92,7 @@ describe('a control after DEL in the text of a drawing', () => {
 
   it('stands in none of the app\'s own examples: they are read as before', () => {
     for (const { id } of SAMPLES) expect(JSON.stringify(loadSample(id)), id).not.toMatch(CONTROL_AFTER_DEL)
-    const examples = new URL('../../skills/arch3d/examples/', import.meta.url)
+    const examples = new URL('../../skills/superglass/examples/', import.meta.url)
     for (const name of readdirSync(examples)) expect(readFileSync(new URL(name, examples), 'utf8'), name).not.toMatch(CONTROL_AFTER_DEL)
   })
 })

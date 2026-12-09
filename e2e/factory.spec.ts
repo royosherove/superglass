@@ -22,7 +22,8 @@ const run = (page: Page) =>
 
 /** Waits until the AI factory side has loaded and, when asked, until a run is on the stage. */
 async function factoryReady(page: Page, withRun = false): Promise<void> {
-  await page.waitForFunction(() => !!window.__arch3d.factory)
+  // The handle names the factory's side as soon as one part of it has loaded: the run's store comes with the runtime.
+  await page.waitForFunction(() => !!window.__arch3d.factory?.useRun)
   if (withRun) await page.waitForFunction(() => window.__arch3d.factory.useRun.getState().status === 'ready', null, { timeout: 30_000 })
 }
 

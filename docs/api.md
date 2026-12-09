@@ -9,8 +9,8 @@ Three thin layers sit on top of the API:
 - **[The `superglass` command](cli.md)**: every command, where a command works (server, folder or file), `--json`
   output and exit codes, and installing the agent skill.
 - **[The MCP server](mcp.md)**: its configuration, its tools, resources and prompts.
-- **The agent skill** (`skills/arch3d/`): what an agent reads to use Superglass; `superglass skill install` copies it to
-  where an agent harness looks for skills ([cli.md](cli.md#the-agent-skill)).
+- **The agent skill** (`skills/superglass/`): what an agent reads to use Superglass; `superglass skill install`
+  copies it to where an agent harness looks for skills ([cli.md](cli.md#the-agent-skill)).
 
 - [Start the server](#start-the-server)
 - [Conventions](#conventions): ids, revisions, errors, who is asking, safety
@@ -1440,7 +1440,7 @@ in the operation's, else in the one diagram of the document where it is; the `wa
 found: `ops[0] (setScenario): Steps 3, 4 and 5 are inside "Inside CI" (g1).` The same holds for a start's
 `at`, a change's shape or connector, an expectation's `at`, and a caption's `at` and `shows`. So, with a
 diagram inside "CI" that holds Build, Lint, Unit tests and Integration tests in a line, the story of the
-example below goes through it like this (the chapter `skills/arch3d/factories.md` runs it, with its trace):
+example below goes through it like this (the chapter `skills/superglass/factories.md` runs it, with its trace):
 
 ```json
 { "op": "setScenario", "scenario": "Ticket to merged pull request", "steps": [
@@ -1775,11 +1775,11 @@ every figure it gives is simulated. Every diagram has one scenario built in, "A 
 work for eight hours).
 
 The examples below build one small factory with operations only. They run as printed, in this order
-(`skills/arch3d/examples/ticket-line.ops.json` holds the operations of the first):
+(`skills/superglass/examples/ticket-line.ops.json` holds the operations of the first):
 
 ```bash
 curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/json' \
-  -d "{ \"name\": \"Ticket line\", \"ops\": $(cat skills/arch3d/examples/ticket-line.ops.json) }"
+  -d "{ \"name\": \"Ticket line\", \"ops\": $(cat skills/superglass/examples/ticket-line.ops.json) }"
 ```
 
 ```json
@@ -2955,7 +2955,7 @@ curl http://127.0.0.1:4317/api/connect
   "home": "/path/to/home",
   "command": { "script": "/path/to/superglass/cli/bin.js", "built": true },
   "entry": { "mcpServers": { "arch3d": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp", "--server", "http://127.0.0.1:4317"] } } },
-  "skill": { "folder": "/path/to/superglass/skills/arch3d", "address": "http://127.0.0.1:4317/api/skill" },
+  "skill": { "folder": "/path/to/superglass/skills/superglass", "address": "http://127.0.0.1:4317/api/skill" },
   "open": [{ "id": "checkout", "name": "Checkout", "tabs": 1 }],
   "live": true
 }
@@ -2980,7 +2980,7 @@ and no other web page**: a page of another local port gets `403` here, where the
 ### GET /api/skill, GET /api/skill/:file
 
 The agent skill, for an agent that has no command line where it runs. `GET /api/skill` answers
-`{ "address", "files" }`: the files of `skills/arch3d/` by their paths (`SKILL.md`, `connect.md`,
+`{ "address", "files" }`: the files of `skills/superglass/` by their paths (`SKILL.md`, `connect.md`,
 `examples/software-factory.md`…) and `LOCAL.md`. `GET /api/skill/SKILL.md` gives one of them as plain text; a
 name that is not in the list is `404`. `LOCAL.md` is written for this server: the command that runs this
 installation, the MCP entry with this server's address, and the address to put on every command.

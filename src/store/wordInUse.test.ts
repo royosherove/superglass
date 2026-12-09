@@ -20,6 +20,12 @@ const declarationOf = (form: Form) => declared.techForms({ word: 'kit', earlier:
 /** What a key begins with under today's word, under the word before it and under an older one. */
 const [TODAY, BEFORE, OLDER] = declarationOf('waits').browserPrefix.read
 
+/** The technical word that such a prefix is made of. */
+function wordOfPrefix(prefix: string): string {
+  const { word, earlier, browserPrefix } = declarationOf('waits')
+  return [word, ...earlier][browserPrefix.read.indexOf(prefix)]
+}
+
 /** The door over the made-up declaration. */
 async function doorOf(form: Form): Promise<Door> {
   vi.resetModules()
@@ -125,6 +131,28 @@ describe('the word that a browser is on', () => {
       for (const stranger of [THEIRS, `other.${inUse}theme`, '', null]) expect(door.declaredKey(stranger), String(stranger)).toBeNull()
     },
   )
+
+  it.each<[form: Form, held: string[], inUse: string]>([
+    ['waits', [], BEFORE],
+    ['has turned', [], TODAY],
+    ['waits', [OLDER], OLDER],
+    ['has turned', [OLDER, BEFORE], BEFORE],
+    ['waits', [BEFORE, TODAY], TODAY],
+  ])(
+    'names the word that the browser is on by itself: the newest word of which it holds a key, and the word that is written where it holds none: the form %s, keys begin %j',
+    async (form, held, inUse) => {
+      const door = await doorOf(form)
+      browser({ [THEIRS]: 'theirs', ...keptUnder(held) })
+      expect(door.wordInUse()).toBe(wordOfPrefix(inUse))
+    },
+  )
+
+  it.each<Form>(['waits', 'has turned'])('tells the word of a stored key by what the key begins with, and null for a key that is not the app’s: the form %s', async (form) => {
+    const door = await doorOf(form)
+    browser()
+    for (const prefix of [TODAY, BEFORE, OLDER]) expect(door.wordOf(`${prefix}recent.d_1`), prefix).toBe(wordOfPrefix(prefix))
+    for (const stranger of [THEIRS, `other.${TODAY}theme`, '']) expect(door.wordOf(stranger), stranger).toBeNull()
+  })
 
   it('a tab’s keys are stored under the word that the local storage is on', async () => {
     const door = await doorOf('has turned')

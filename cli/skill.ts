@@ -11,7 +11,7 @@ import { expandHome } from './where'
 export { listFiles, LOCAL_FILE, localNotes } from './skillFiles'
 
 /**
- * Installing the agent skill: copying `skills/arch3d/` to where an agent harness looks for skills.
+ * Installing the agent skill: copying `skills/superglass/` to where an agent harness looks for skills.
  *
  * Careful by design, because the destination is someone's home folder: nothing is ever deleted, an existing
  * skill is only overwritten when asked to (`--force`), and a folder that is not a Superglass skill is never
@@ -38,7 +38,7 @@ export const SKILL_TARGETS = {
 export type SkillTarget = AgentKind
 
 export interface SkillDestination {
-  /** The folder the skill ends up in: `…/arch3d`. */
+  /** The folder the skill ends up in: `…/superglass`. */
   dir: string
   /** The harness, when the target was one by name. */
   harness: SkillTarget | null

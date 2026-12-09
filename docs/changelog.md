@@ -11,8 +11,7 @@
   `./superglass stop`, then `./superglass start`. A copy of the agent's skill says the old name until it is
   installed again: `npx superglass skill install --force`.
 - Nothing of yours is renamed: a diagram's file (`.arch3d.json`), the workspace (`arch3d-diagrams`), the
-  variables (`ARCH3D_PORT` and its like), the skill's folder (`skills/arch3d`) and an agent's tools
-  (`mcp__arch3d__<tool>`) stay as they are.
+  variables (`ARCH3D_PORT` and its like) and an agent's tools (`mcp__arch3d__<tool>`) stay as they are.
 - Files, folders and settings made under the earlier name are still read, and stay where they lie.
 - A new diagram's file ends `.superglass.json`. A file that ends `.arch3d.json` is listed, opened and saved
   under its own name. Where a workspace holds one diagram under both endings, the app names both files and
@@ -54,6 +53,11 @@
 - A new starter repository has `.superglass-starter.json` and `docs/drawing.superglass.json`. One made
   earlier keeps `.arch3d-starter.json` and `docs/drawing.arch3d.json` when `superglass scaffold --force`
   writes it again.
+- The agent skill is now in `skills/superglass`, and `npx superglass skill install` puts it in
+  `~/.claude/skills/superglass`. If you have a copy in `~/.claude/skills/arch3d`, the command stops and
+  names that folder; with `--force` it renames the folder, overwrites the skill's files in it and deletes
+  nothing. A link that you made to `skills/arch3d` in the repository stops working after `git pull`: make it
+  again (`npx superglass skill path` prints the folder).
 
 ## 0.1.0
 

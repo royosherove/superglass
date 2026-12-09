@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -24,18 +24,18 @@ describe('skillDestination', () => {
   const to = (target?: string) => skillDestination(target, '/home/ada', '/work')
 
   it('knows where each harness keeps skills', () => {
-    expect(to()).toEqual({ dir: '/home/ada/.claude/skills/arch3d', harness: 'claude' })
-    expect(to('claude')).toEqual({ dir: '/home/ada/.claude/skills/arch3d', harness: 'claude' })
-    expect(to('Kiro')).toEqual({ dir: '/home/ada/.kiro/skills/arch3d', harness: 'kiro' })
-    expect(to('codex')).toEqual({ dir: '/home/ada/.codex/skills/arch3d', harness: 'codex' })
-    expect(to('agents')).toEqual({ dir: '/home/ada/.agents/skills/arch3d', harness: 'agents' })
+    expect(to()).toEqual({ dir: '/home/ada/.claude/skills/superglass', harness: 'claude' })
+    expect(to('claude')).toEqual({ dir: '/home/ada/.claude/skills/superglass', harness: 'claude' })
+    expect(to('Kiro')).toEqual({ dir: '/home/ada/.kiro/skills/superglass', harness: 'kiro' })
+    expect(to('codex')).toEqual({ dir: '/home/ada/.codex/skills/superglass', harness: 'codex' })
+    expect(to('agents')).toEqual({ dir: '/home/ada/.agents/skills/superglass', harness: 'agents' })
   })
 
   it('takes a path as a skills folder, or as the skill folder itself', () => {
-    expect(to('.claude/skills')).toEqual({ dir: '/work/.claude/skills/arch3d', harness: null })
-    expect(to('/opt/skills/')).toEqual({ dir: '/opt/skills/arch3d', harness: null })
-    expect(to('~/my-skills')).toEqual({ dir: '/home/ada/my-skills/arch3d', harness: null })
-    expect(to('/opt/skills/arch3d')).toEqual({ dir: '/opt/skills/arch3d', harness: null })
+    expect(to('.claude/skills')).toEqual({ dir: '/work/.claude/skills/superglass', harness: null })
+    expect(to('/opt/skills/')).toEqual({ dir: '/opt/skills/superglass', harness: null })
+    expect(to('~/my-skills')).toEqual({ dir: '/home/ada/my-skills/superglass', harness: null })
+    expect(to('/opt/skills/superglass')).toEqual({ dir: '/opt/skills/superglass', harness: null })
     expect(() => to(' ')).toThrow(/--target is empty/)
   })
 })
@@ -189,11 +189,11 @@ describe('installSkill', () => {
 })
 
 describe('superglass skill', () => {
-  async function arch3d(args: string[]): Promise<{ code: number; out: string; err: string }> {
+  async function arch3d(args: string[], home = path.join(root, 'home')): Promise<{ code: number; out: string; err: string }> {
     const out: string[] = []
     const err: string[] = []
     // A home of its own: the real one is never touched.
-    const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: path.join(root, 'home') }
+    const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home }
     const code = await run(args, io)
     return { code, out: out.join('\n'), err: err.join('\n') }
   }
@@ -202,7 +202,7 @@ describe('superglass skill', () => {
     expect((await arch3d(['skill', 'path'])).out).toBe(skillDir())
   })
 
-  it('install goes to ~/.claude/skills/arch3d by default, and to the named harness or folder', async () => {
+  it('install goes to ~/.claude/skills/superglass by default, and to the named harness or folder', async () => {
     const claude = await arch3d(['skill', 'install'])
     expect(claude.code).toBe(EXIT.ok)
     expect(claude.out).toContain(`Installed the Superglass skill for Claude Code in ${path.join(root, 'home', '.claude', 'skills', TECH.skill.written)}`)
@@ -224,20 +224,53 @@ describe('superglass skill', () => {
     expect((await arch3d(['skill', 'install', '--force'])).out).toContain('Updated the Superglass skill for Claude Code')
   })
 
-  it('while no name stands before the one that is written, a folder beside the destination is neither named nor renamed, whatever it holds', async () => {
-    const [today] = TECH.skill.read
-    const head = `---\nname: ${today}\ndescription: a copy of another day\n---\n`
-    for (const force of [[], ['--force']]) {
-      const skills = path.join(root, `beside${force.join('')}`, 'skills')
-      const beside = path.join(skills, today)
-      await mkdir(beside, { recursive: true })
-      await writeFile(path.join(beside, 'SKILL.md'), head)
-      const ran = await arch3d(['skill', 'install', '--target', skills, ...force])
-      expect(ran.out.split('\n')[0].replace(/ \(\d+ files\)$/, '')).toBe(`Installed the Superglass skill in ${path.join(skills, TECH.skill.written)}`)
-      expect(ran.out + ran.err).not.toContain(beside)
-      expect(await listFiles(beside)).toEqual(['SKILL.md'])
-      expect(await readFile(path.join(beside, 'SKILL.md'), 'utf8')).toBe(head)
+  it('over a copy that was installed under the name before today’s, install stops with exit 4, names that folder and says what --force does; with --force one skill is left, under today’s name, with what a person added to it, and the line of the rename stands before the line of a new session; as JSON the answer names the folder that was renamed; a second --force renames nothing', async () => {
+    const [today, before] = TECH.skill.read
+    // A home in which nothing was installed under today's name.
+    const home = path.join(root, 'home-of-yesterday')
+    const note = 'What I ask of my agent beside the skill.\n'
+    const yesterday = async (agent: string): Promise<{ copy: string; installed: string }> => {
+      const copy = path.join(home, agent, 'skills', before)
+      await mkdir(copy, { recursive: true })
+      await writeFile(path.join(copy, 'SKILL.md'), `---\nname: ${before}\ndescription: the skill as it was installed before\n---\n`)
+      await writeFile(path.join(copy, 'my-notes.md'), note)
+      return { copy, installed: path.join(home, agent, 'skills', today) }
     }
+    const claude = await yesterday('.claude')
+
+    const refused = await arch3d(['skill', 'install'], home)
+    expect(refused.code).toBe(EXIT.refused)
+    expect(refused.err).toContain(`The Superglass skill is already installed in ${claude.copy}, under an earlier name. Nothing was written. Use --force to rename that folder to ${today} and overwrite the skill's files in it with this version: nothing is deleted.`)
+    expect(await readdir(path.dirname(claude.copy))).toEqual([before])
+    expect((await listFiles(claude.copy)).sort()).toEqual(['SKILL.md', 'my-notes.md'])
+
+    const forced = await arch3d(['skill', 'install', '--force'], home)
+    expect(forced.code).toBe(EXIT.ok)
+    const lines = forced.out.split('\n')
+    expect(lines[0]).toContain(`Updated the Superglass skill for Claude Code in ${claude.installed} (`)
+    const renamed = lines.indexOf(`Renamed ${claude.copy} to ${today}. Nothing in it was deleted.`)
+    expect(renamed).toBeGreaterThan(0)
+    expect(lines[renamed + 1]).toBe('Start a new agent session for it to be picked up.')
+    expect(await readdir(path.dirname(claude.copy))).toEqual([today])
+    expect(await readFile(path.join(claude.installed, 'my-notes.md'), 'utf8')).toBe(note)
+    expect(await readFile(path.join(claude.installed, 'SKILL.md'), 'utf8')).toBe(await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8'))
+
+    const kiro = await yesterday('.kiro')
+    const asJson = ['skill', 'install', '--target', 'kiro', '--force', '--json']
+    expect(JSON.parse((await arch3d(asJson, home)).out)).toMatchObject({ dir: kiro.installed, renamed: kiro.copy, replaced: true, target: 'kiro' })
+
+    const again = JSON.parse((await arch3d(asJson, home)).out)
+    expect(again).toMatchObject({ dir: kiro.installed, replaced: true })
+    expect(again).not.toHaveProperty('renamed')
+    expect((await arch3d(['skill', 'install', '--force'], home)).out).not.toContain('Renamed')
+    expect(await readdir(path.dirname(kiro.copy))).toEqual([today])
+  })
+
+  it('the help of skill says that --force renames a copy under an earlier name first and deletes nothing', async () => {
+    const help = (await arch3d(['skill', '--help'])).out.replace(/\s+/g, ' ')
+    expect(help).toContain(
+      "--force overwrite a Superglass skill that is already there. If it is in a folder with the skill's earlier name, that folder is renamed first; nothing in it is deleted. Without --force nothing is overwritten or renamed; a folder that is not a Superglass skill is never written into.",
+    )
   })
 
   it('refuses anything else', async () => {

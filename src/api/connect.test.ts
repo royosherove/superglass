@@ -312,7 +312,7 @@ describe('connectPrompt', () => {
 
   it('says what to do when the tools speak to another server, where the skill is, and how to behave', () => {
     expect(prompt).toContain('get_view of that id first. If the tools do not know this diagram they speak to another server: use the command.')
-    expect(prompt).toContain(`Read the Superglass skill first: ${HOME}/superglass/skills/arch3d/SKILL.md on this computer, or ${ADDRESS}/api/skill/SKILL.md.`)
+    expect(prompt).toContain(`Read the Superglass skill first: ${HOME}/superglass/skills/superglass/SKILL.md on this computer, or ${ADDRESS}/api/skill/SKILL.md.`)
     expect(prompt).toContain('Look at what you drew (a screenshot) and say on the person\'s screen what you did (the tool say; with the command, view orders say "<what you did>").')
   })
 
@@ -361,7 +361,7 @@ describe('connectPrompt', () => {
     // "-2" it gives the second diagram of one name.
     const id = 'agent-platform-for-the-claims-team-with-reviews-by-people-an-2'
     expect(id).toHaveLength(62)
-    const wide = facts({ command: { script, built: true }, skill: { folder: `${root}/skills/arch3d`, address: `${ADDRESS}/api/skill` }, live: true, ...more })
+    const wide = facts({ command: { script, built: true }, skill: { folder: `${root}/skills/superglass`, address: `${ADDRESS}/api/skill` }, live: true, ...more })
     expect(connectPrompt(wide, { id, name }).length).toBeLessThanOrEqual(2050)
   })
 

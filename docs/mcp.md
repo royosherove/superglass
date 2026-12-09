@@ -453,7 +453,7 @@ export_diagram { "id": "checkout", "format": "pptx" }   → Wrote …/diagrams/e
 ```
 
 A factory, from a line to a what-if (the worked example of the skill's chapter `factories.md`; the operations
-and the steps are `skills/arch3d/examples/ticket-line.ops.json` and `ticket-line.scenario.json`). The figures
+and the steps are `skills/superglass/examples/ticket-line.ops.json` and `ticket-line.scenario.json`). The figures
 are those of one run: they are simulated.
 
 ```

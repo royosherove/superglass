@@ -28,7 +28,7 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<A
   return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
 }
 
-const example = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../skills/arch3d/examples/${file}`, import.meta.url), 'utf8'))
+const example = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../skills/superglass/examples/${file}`, import.meta.url), 'utf8'))
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'arch3d-mcp-factory-'))

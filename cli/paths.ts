@@ -5,7 +5,7 @@ import { NAME, TECH } from '../src/name.mjs'
 
 /**
  * Where Superglass is installed: the folder that holds `package.json`, the built web app (`dist/`), the bundled
- * Node side (`dist-server/`) and the agent skill (`skills/arch3d/`).
+ * Node side (`dist-server/`) and the agent skill (`skills/superglass/`).
  *
  * Found by walking up from this module, so it gives the same answer whether the code runs from the sources
  * (`cli/paths.ts`, under vitest) or from the bundle (`dist-server/…`), wherever the bundler put this module.

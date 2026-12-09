@@ -248,7 +248,7 @@ describe('mistakes on the command line', () => {
 })
 
 describe('what the skill tells an agent that has a terminal', () => {
-  const page = (name: string): Promise<string> => readFile(new URL(`../skills/arch3d/${name}`, import.meta.url), 'utf8')
+  const page = (name: string): Promise<string> => readFile(new URL(`../skills/superglass/${name}`, import.meta.url), 'utf8')
 
   it('says to offer and never to accept, and where the button is', async () => {
     const text = await page('extensions.md')

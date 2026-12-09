@@ -4,6 +4,7 @@ import type { ArchDocument, ExplanationBlock, ID, NodeItem } from '../model/type
 import { isEmbeddedImage } from '../model/validate'
 import { useDoc } from '../store/docStore'
 import { picturesBack } from './slot'
+import { wordInUse } from './storage'
 
 /**
  * The pictures that did not fit in the autosaved copy of a diagram.
@@ -23,7 +24,8 @@ export const PICTURES_MISSING =
   'This diagram was too large to keep in the browser with its pictures, so they are missing. ' +
   'Open the file you saved to get them back.'
 
-const DATABASE = 'arch3d'
+// The database is named with the technical word that the browser is on, asked at every opening, so that a
+// drawing's pictures lie under the word that its text lies under. This is its one store.
 const STORE = 'pictures'
 
 /** The pictures left out of one document's stored copy, by where they belong (see `PictureHome.key`). */
@@ -51,14 +53,15 @@ function blockKey(explanation: ID, nth: number, of: number, shows: string): stri
   return `\n${explanation}\n${nth + 1} of ${of}\n${shows}`
 }
 
-function open(): Promise<IDBDatabase | null> {
+/** Opens the database of a technical word: of the word that the browser is on where none is named. */
+function open(word: string | null = null): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     try {
       if (typeof indexedDB === 'undefined') {
         resolve(null)
         return
       }
-      const request = indexedDB.open(DATABASE, 1)
+      const request = indexedDB.open(word ?? wordInUse(), 1)
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE)
       }
@@ -107,8 +110,8 @@ export function keepPictures(documentId: ID, pictures: PictureSet | null): Promi
   )
 }
 
-function read(documentId: ID): Promise<PictureSet | null> {
-  return open().then(
+function read(documentId: ID, keptIn: string | null): Promise<PictureSet | null> {
+  return open(keptIn).then(
     (db) =>
       new Promise<PictureSet | null>((resolve) => {
         if (!db) {
@@ -244,13 +247,15 @@ export function withoutPicture(doc: ArchDocument): number {
  * @param whenMissing called when some of the document's image shapes or explanations are still without a picture afterwards
  * @param keptUnder the document id the pictures were kept under, when it is not this document's own (a version
  *   of a diagram that was made a diagram of its own keeps its pictures where the original's are)
+ * @param keptIn the technical word whose database the pictures were kept in, when it is not the word that the
+ *   browser is on (a drawing that is opened from a row of another word); that database is read and not written
  */
-export function restorePictures(documentId: ID, whenMissing: () => void, keptUnder: ID = documentId): void {
+export function restorePictures(documentId: ID, whenMissing: () => void, keptUnder: ID = documentId, keptIn: string | null = null): void {
   if (!canKeepPictures()) {
     whenMissing()
     return
   }
-  void read(keptUnder).then((pictures) => {
+  void read(keptUnder, keptIn).then((pictures) => {
     const state = useDoc.getState()
     if (state.doc.id !== documentId) return
     if (pictures) {

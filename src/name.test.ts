@@ -245,8 +245,8 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['skill'] }).skill).toEqual({ written: 'quib2', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).skill).toEqual({ written: 'kit', read })
-    // Today's declaration: the form waits, so the skill's folder and the name in its head say the word before today's, and both are read.
-    expect(TECH.skill).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+    // Today's declaration: the skill's folder and the name in its head say today's word, and every word is read.
+    expect(TECH.skill).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the head of a variable as the word in capitals and an underscore: written with the earlier word while notYet names it, read with every word, today’s first', () => {

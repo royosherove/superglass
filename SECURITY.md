@@ -170,10 +170,12 @@ folders that were written last.
 **Only when you type the command.** A command writes the file or the folder you name in it
 (`superglass export --out <file>`, `superglass scaffold --out <folder>`, `superglass agent bench --out <file>`).
 `superglass skill install` copies the Superglass skill to where an agent program looks for skills:
-`~/.claude/skills/arch3d` by default, or the folder for Kiro or Codex, `~/.agents/skills/arch3d`
-(`--target agents`), or one you name. An export through the MCP server is written into the workspace's
-`exports` folder (into `arch3d/exports` in the system's temporary folder where the workspace is not on this
-computer), or to the path the agent names; the file always gets the extension of the export's own kind.
+`~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
+(`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
+earlier name, and overwrites the skill's files in it; it deletes nothing. An export through the MCP server
+is written into the workspace's `exports` folder (into `arch3d/exports` in the system's temporary folder
+where the workspace is not on this computer), or to the path the agent names; the file always gets the
+extension of the export's own kind.
 
 [docs/running.md](docs/running.md) has this list under "What is kept where".
 

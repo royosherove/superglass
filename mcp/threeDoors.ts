@@ -53,7 +53,7 @@ export interface ThreeDoors {
   mcp: Door
 }
 
-const example = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../skills/arch3d/examples/${file}`, import.meta.url), 'utf8'))
+const example = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../skills/superglass/examples/${file}`, import.meta.url), 'utf8'))
 
 /** A server on a workspace folder, with a page of its own that is never opened. */
 async function serverOn(dir: string): Promise<{ url: string; close: () => Promise<void> }> {

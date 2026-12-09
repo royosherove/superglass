@@ -10,6 +10,7 @@ import {
   readStoredItem,
   RECENT_KEY,
   removeStoredItem,
+  wordOf,
   wordsNotInUse,
 } from './storage'
 import type { WordNotInUse } from './storage'
@@ -121,6 +122,16 @@ export function readListed(id: ID): string | null {
 /** The document id that the pictures missing from the text `readListed` gives are kept under; null when that text has all its pictures. */
 export function listedPicturesId(id: ID): ID | null {
   return hasRecent(id) ? recentPicturesId(id) : (lyingBy(id)?.picturesUnder ?? null)
+}
+
+/**
+ * The technical word whose database keeps those pictures, for a drawing under a key of a word that is not in
+ * use; null for a recent diagram, whose pictures lie in the database of the word in use.
+ */
+export function listedPicturesIn(id: ID): string | null {
+  if (hasRecent(id)) return null
+  const row = lyingBy(id)
+  return row ? wordOf(row.key) : null
 }
 
 /**

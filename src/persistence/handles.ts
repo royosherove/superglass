@@ -1,4 +1,5 @@
 import type { ID } from '../model/types'
+import { browserKey, storedKey } from './storage'
 
 /**
  * The handles to the files that diagrams were opened from or saved to, kept by document id in the browser's
@@ -7,7 +8,8 @@ import type { ID } from '../model/types'
  * database keeps none and answers null. Nothing here throws.
  */
 
-const DATABASE = 'arch3d.handles'
+/** The database's name, declared as a key of the app is: it is opened under the word that the browser is on. */
+const DATABASE = browserKey('handles')
 const STORE = 'files'
 
 /** The browser's question before a page may read a file it was given a handle to in an earlier visit. */
@@ -31,7 +33,7 @@ async function withStore<T, F>(mode: IDBTransactionMode, work: (files: IDBObject
   if (typeof indexedDB === 'undefined') return fallback
   let database: IDBDatabase | null = null
   try {
-    const opening = indexedDB.open(DATABASE, 1)
+    const opening = indexedDB.open(storedKey(DATABASE), 1)
     opening.onupgradeneeded = () => opening.result.createObjectStore(STORE)
     database = await settled(opening)
     return await settled(work(database.transaction(STORE, mode).objectStore(STORE)))

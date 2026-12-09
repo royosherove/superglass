@@ -33,7 +33,7 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<A
   return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
 }
 
-const example = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../skills/arch3d/examples/${file}`, import.meta.url), 'utf8'))
+const example = async (file: string): Promise<any> => JSON.parse(await readFile(new URL(`../skills/superglass/examples/${file}`, import.meta.url), 'utf8'))
 
 /** A tab of the app on the diagram: the events it is sent, one at a time. */
 async function tab(name: string): Promise<{ next: () => Promise<{ event: string; data: any }>; close: () => void }> {

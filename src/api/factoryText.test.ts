@@ -73,8 +73,8 @@ import { workToFollow } from './view'
  * fixtures every view tests on (`src/factory/engine/testcases.ts`), on records the product's engine makes.
  */
 
-const OPS = JSON.parse(readFileSync(new URL('../../skills/arch3d/examples/ticket-line.ops.json', import.meta.url), 'utf8')) as unknown[]
-const STORY = JSON.parse(readFileSync(new URL('../../skills/arch3d/examples/ticket-line.scenario.json', import.meta.url), 'utf8')) as Record<string, unknown>
+const OPS = JSON.parse(readFileSync(new URL('../../skills/superglass/examples/ticket-line.ops.json', import.meta.url), 'utf8')) as unknown[]
+const STORY = JSON.parse(readFileSync(new URL('../../skills/superglass/examples/ticket-line.scenario.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
 function line(): ArchDocument {
   const made = createFromOps('Ticket line', OPS).doc

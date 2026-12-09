@@ -397,10 +397,10 @@ const beforeADotAndALetter = (after) => /^\.[A-Za-z]/.test(after) && !/^\.(?:cmd
 
 /**
  * What stands behind the word and its dot and is no key of the browser, each as the whole of it: a word of a
- * trace, the names of the handles' database and of the tutorials' channel, and the page's handle in a line of
+ * trace, the name of the tutorials' channel, and the page's handle in a line of
  * script, which goes on with a dot or a bracket.
  */
-const NO_KEY_AFTER_THE_DOT = /^\.(?:(?:shape|why|added|cost|made[_-]up|handles|tutorial\.opened)(?![\w.-])|flow[.(])/
+const NO_KEY_AFTER_THE_DOT = /^\.(?:(?:shape|why|added|cost|made[_-]up|tutorial\.opened)(?![\w.-])|flow[.(])/
 
 /**
  * Whether the word stands as a key of the browser's storage does. Right after a quotation mark or a backtick,
@@ -474,7 +474,7 @@ const KEPT_SHAPES = [
   { form: "an agent's profile", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && ((before.endsWith('agents/') && /^\.json(?!\w)/.test(after)) || before.endsWith('--agent ')) },
   { form: 'a key of the browser', tech: 'browserPrefix', is: ({ word, before, after }, tech) => isTechWord(word, tech) && standsAsAKeyOfTheBrowser(before, after) },
   // What else stands as the word, a dot and a letter: a word of a trace, the page's handle in a line of script, a
-  // field of a name in code, the names of a database and of a channel, and a key where no mark and no sentence shows it.
+  // field of a name in code, the name of a channel, and a key where no mark and no sentence shows it.
   { form: 'arch3d.<key>', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && beforeADotAndALetter(after) },
   { form: 'a word of a trace', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && /^:[a-z]/.test(after) },
   // The word after a dot in code: a field of a file, of a settings file, of `window`. No change of the name can turn it by its letters.
@@ -710,7 +710,7 @@ const RULED_KEPT = 'kept: '
  * The families that a row may name after "kept: ": the kept shapes' own (but for the one that says only where
  * the word stands), and those that no shape can tell by what stands around the word.
  */
-const FAMILIES = [...KEPT_SHAPES.map(({ form }) => form).filter((form) => form !== A_PROPERTY), "the health's name", "the browser's database", 'the User-Agent', 'a name in the temporary folder']
+const FAMILIES = [...KEPT_SHAPES.map(({ form }) => form).filter((form) => form !== A_PROPERTY), "the health's name", 'the User-Agent', 'a name in the temporary folder']
 
 /**
  * The copies that npm reads. The guard holds their `name`s and the first key of their `bin` to the command, and

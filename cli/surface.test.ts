@@ -22,8 +22,8 @@ import { run } from './run'
 
 let root: string
 let dir: string
-const OPS = path.resolve(__dirname, '../skills/arch3d/examples/ticket-line.ops.json')
-const STORY = path.resolve(__dirname, '../skills/arch3d/examples/ticket-line.scenario.json')
+const OPS = path.resolve(__dirname, '../skills/superglass/examples/ticket-line.ops.json')
+const STORY = path.resolve(__dirname, '../skills/superglass/examples/ticket-line.scenario.json')
 
 interface Ran {
   code: number

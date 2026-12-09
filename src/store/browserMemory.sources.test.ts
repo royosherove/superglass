@@ -35,6 +35,10 @@ const HELPERS_OF_TESTS: readonly string[] = [
 
 const NAMES_THE_STORAGE = /\b(?:local|session)Storage\b/
 const HEARS_THE_STORAGE = /\baddEventListener\(\s*'storage'/
+/** An opening of a database of the browser, and the name that it is handed. */
+const OPENS_A_DATABASE = /\bindexedDB\.open\(([^,)]*)/g
+/** A name that the door made: the key under which the browser holds a key of the app, or the word that the browser is on. */
+const ASKS_THE_DOOR = /\b(?:storedKey|wordInUse)\(/
 
 /** Whether a file takes `declaredKey` from the door, or from where persistence passes it on, and calls it. */
 function asksWhoseKey(file: string, text: string): boolean {
@@ -67,5 +71,11 @@ describe('the one door to what the browser remembers, held by the sources', () =
 
   it('no file of src but the door asks the declaration for the prefix of a key', () => {
     expect(SOURCES.filter(([, text]) => /\bbrowserPrefix\b/.test(text)).map(([file]) => file)).toEqual([DOOR])
+  })
+
+  it('every file of src that opens a database of the browser hands it a name that the door made, and types none: two files', () => {
+    const openings = SOURCES.flatMap(([file, text]) => [...text.matchAll(OPENS_A_DATABASE)].map(([, name]) => [file, name] as const))
+    expect(openings.map(([file]) => file)).toEqual(['src/persistence/handles.ts', 'src/persistence/pictures.ts'])
+    expect(openings.filter(([, name]) => !ASKS_THE_DOOR.test(name) || /['"`]/.test(name))).toEqual([])
   })
 })

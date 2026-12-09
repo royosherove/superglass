@@ -67,7 +67,7 @@ function serverSays(open: OpenDiagram[], more: Partial<ConnectFacts> = {}): Conn
     home: '/people/ada',
     command: { script: SCRIPT, built: true },
     entry: mcpEntry(SCRIPT, { server: address }),
-    skill: { folder: '/opt/superglass/skills/arch3d', address: `${address}/api/skill` },
+    skill: { folder: '/opt/superglass/skills/superglass', address: `${address}/api/skill` },
     open,
     ...more,
   }
@@ -192,7 +192,7 @@ describe('superglass connect-agent', () => {
     expect(tools?.note).not.toContain('MCP settings')
   })
 
-  it.each(['docs/mcp.md', 'docs/cli.md', 'skills/arch3d/reference.md'])('%s names no settings file for Kiro or Codex: where a page comes to name one, the entry names it too', async (file) => {
+  it.each(['docs/mcp.md', 'docs/cli.md', 'skills/superglass/reference.md'])('%s names no settings file for Kiro or Codex: where a page comes to name one, the entry names it too', async (file) => {
     expect(await readFile(path.join(packageRoot(), file), 'utf8')).not.toMatch(/(Kiro|Codex)[^.\n]*`[^`\n]*\.(json|toml)`/)
   })
 

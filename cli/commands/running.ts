@@ -22,7 +22,7 @@ import { commandName } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { appDir, cliScript, packageRoot, skillDir } from '../paths'
-import { installSkill, localNotes, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
+import { earlierSaid, installSkill, localNotes, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
 import { toCopy } from '../toCopy'
 import { expandHome } from '../where'
 import { earlierEntrySaid, mcpEntry } from '../../src/api/connect'
@@ -288,11 +288,14 @@ Options
                          agents:           ~/.agents/skills/${SKILL_NAME}
                          or a folder: the skill goes into <folder>/${SKILL_NAME} (for a project's own skills,
                          use for example --target .claude/skills)
-  --force                overwrite ${NAME.withArticle} skill that is already there. Without it nothing is
-                         overwritten; a folder that is not ${NAME.withArticle} skill is never written into.
+  --force                overwrite ${NAME.withArticle} skill that is already there. If it is in a folder with the
+                         skill's earlier name, that folder is renamed first; nothing in it is deleted.
+                         Without --force nothing is overwritten or renamed; a folder that is not
+                         ${NAME.withArticle} skill is never written into.
   --server <url>         with install: the MCP configuration it prints and writes into LOCAL.md names
                          this server, so that the agent's tools attach to the app that runs there
-  --json                 print { dir, files, replaced, mcpConfig }
+  --json                 print { dir, files, replaced, mcpConfig }, and renamed or left: the folder of a
+                         copy under an earlier name
   -h, --help             show this help
 
 Examples
@@ -318,11 +321,13 @@ Examples
     const installed = await installSkill(source, destination.dir, flag(args, 'force') === true, localNotes(packageRoot(), config))
     const who = destination.harness ? ` for ${SKILL_TARGETS[destination.harness].name}` : ''
     const earlier = earlierEntrySaid()
+    const earlierCopy = earlierSaid(installed)
     return {
       json: { ...installed, target: destination.harness ?? 'path', mcpConfig: config },
       text:
         `${installed.replaced ? 'Updated' : 'Installed'} the ${NAME.display} skill${who} in ${pathSaid(installed.dir)} (${plural(installed.files.length, 'file')})\n` +
         `${installed.files.map((file) => `  ${file}`).join('\n')}\n\n` +
+        (earlierCopy === undefined ? '' : `${earlierCopy}\n`) +
         'Start a new agent session for it to be picked up.\n' +
         `To give the agent the ${NAME.display} tools as well, add the MCP server to its configuration (.mcp.json):\n` +
         `${jsonSaid(config, 2)}\n` +

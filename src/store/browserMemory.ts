@@ -8,7 +8,8 @@
  * a key begins with. It is declared with the word that the name's declaration writes and stored under the word
  * that the browser is on (`storedKey`). The door says whose key a stored key is: a listener of the storage's
  * event and a row that names a key ask it, and compare no key by its letters; and it names the words that are
- * not in use (`wordsNotInUse`).
+ * not in use (`wordsNotInUse`). What the browser keeps for the app beside its two storages is named with the
+ * word that the browser is on (`wordInUse`), and the door tells the word of a stored key (`wordOf`).
  *
  * Storage can be blocked for the site, full, or missing altogether, and every one of those shows up as an
  * exception from a different call. Nothing in this file throws: reads come back empty and writes say how they went.
@@ -26,6 +27,8 @@ import { TECH } from '../name.mjs'
 const APP_PREFIX = TECH.browserPrefix.written
 /** Every prefix that a key of the app is read under: today's word first, then each earlier one. */
 const PREFIXES = TECH.browserPrefix.read
+/** Every technical word, each where its prefix stands in `PREFIXES`. */
+const WORDS = [TECH.word, ...TECH.earlier]
 
 /**
  * A key of what the browser keeps for the app: the prefix that the name's declaration writes, and the key's own
@@ -75,6 +78,23 @@ export function declaredKey(stored: string | null): string | null {
   if (stored === null) return null
   const prefix = prefixInUse()
   return stored.startsWith(prefix) ? `${APP_PREFIX}${stored.slice(prefix.length)}` : null
+}
+
+/**
+ * The technical word that this browser is on: the word that the prefix in use is made of. What the browser
+ * keeps for the app beside its two storages is named with it. Asked anew at every call, as the prefix is.
+ */
+export function wordInUse(): string {
+  return WORDS[PREFIXES.indexOf(prefixInUse())]
+}
+
+/**
+ * The technical word that a stored key lies under: the word that the key's prefix is made of; null for a key
+ * that is not the app's. It asks nothing of the storage.
+ */
+export function wordOf(stored: string): string | null {
+  const word = PREFIXES.findIndex((prefix) => stored.startsWith(prefix))
+  return word === -1 ? null : WORDS[word]
 }
 
 /** A word of the declaration that is not in use in this browser, and of which its local storage holds a key. */

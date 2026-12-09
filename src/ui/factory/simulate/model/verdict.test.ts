@@ -428,9 +428,9 @@ describe('verdict: the first table of 10.5, first match wins', () => {
   })
 
   it('the line the rule was made on, the skill\'s worked example as a stream for a working day: "5 of 20 done" with "14 still open at the end" falls behind', () => {
-    // skills/arch3d/examples/ticket-line.ops.json, made by the operations the skill ships: a ticket every 30 minutes, a
+    // skills/superglass/examples/ticket-line.ops.json, made by the operations the skill ships: a ticket every 30 minutes, a
     // coding agent 2 at once, CI, one reviewer who takes 30 minutes in office hours; everything else is a usual number.
-    const ops = JSON.parse(readFileSync(new URL('../../../../../skills/arch3d/examples/ticket-line.ops.json', import.meta.url), 'utf8')) as unknown[]
+    const ops = JSON.parse(readFileSync(new URL('../../../../../skills/superglass/examples/ticket-line.ops.json', import.meta.url), 'utf8')) as unknown[]
     const day = runOf(createFromOps('Ticket line', ops).doc, { clock: { lasts: 8 * HOUR } })
     const { totals } = day.run
     expect(totals).toMatchObject({ started: 20, done: 5, open: 14 })

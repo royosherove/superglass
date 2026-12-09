@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { PNG } from '../src/model/testing/pictures.ts'
 import { TECH } from '../src/name.mjs'
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -109,6 +110,61 @@ async function recentRows(page: Page) {
   return rows
 }
 
+/** The technical word that a key's prefix is made of: the pictures that did not fit a kept drawing lie in a database of that name. */
+const wordOf = (prefix: string): string => [TECH.word, ...TECH.earlier][TECH.browserPrefix.read.indexOf(prefix)]
+
+/** The text of the drawing that the browser keeps by itself under a word's keys. */
+const slotText = async (page: Page, prefix: string): Promise<string> => (await kept(page))[`${prefix}autosave.v1`] ?? ''
+
+/**
+ * On a page of the case's own at the app's address, a browser gets what a copy of the app leaves of a drawing
+ * that did not fit with its pictures: its keys, and the pictures under the drawing's id in a database.
+ */
+const layKept = (page: Page, held: { keys: Record<string, string>; database: string; id: string; pictures: Record<string, string> }) =>
+  page.evaluate(async ({ keys, database, id, pictures }) => {
+    for (const [key, value] of Object.entries(keys)) window.localStorage.setItem(key, value)
+    await new Promise<void>((done, refused) => {
+      const opening = window.indexedDB.open(database, 1)
+      opening.onupgradeneeded = () => opening.result.createObjectStore('pictures')
+      opening.onerror = () => refused(opening.error)
+      opening.onsuccess = () => {
+        const writing = opening.result.transaction('pictures', 'readwrite')
+        writing.objectStore('pictures').put(pictures, id)
+        writing.onerror = () => refused(writing.error)
+        writing.oncomplete = () => {
+          opening.result.close()
+          done()
+        }
+      }
+    })
+  }, held)
+
+/** From a page's start on, every message that the app says is noted where `seen` reads it: a message goes by itself. */
+const noteMessages = (page: Page) =>
+  page.addInitScript(() => {
+    const said: string[] = []
+    Object.assign(window, { saidFromTheStart: said })
+    type Messages = ReadonlyArray<{ message: string }>
+    const note = (toasts: Messages): void => {
+      for (const { message } of toasts) if (!said.includes(message)) said.push(message)
+    }
+    const waiting = setInterval(() => {
+      const useUI = window.__arch3d?.useUI
+      if (!useUI) return
+      clearInterval(waiting)
+      note(useUI.getState().toasts)
+      useUI.subscribe((state: { toasts: Messages }) => note(state.toasts))
+    }, 10)
+  })
+
+/** What a page shows of a kept picture: the picture of the shape, the browser's databases by name, and what the app said since the page's start. */
+const seen = (page: Page, shape: string) =>
+  page.evaluate(async (id) => {
+    const databases = (await window.indexedDB.databases()).map((one) => one.name ?? '').sort()
+    const said = (window as unknown as { saidFromTheStart: string[] }).saidFromTheStart
+    return { picture: window.__arch3d.useDoc.getState().doc.nodes[id]?.imageSrc, databases, said: [...said] }
+  }, shape)
+
 for (const [ui, shell] of [
   ['the classic UI', 'full'],
   ['the simple UI', 'lean'],
@@ -151,6 +207,64 @@ for (const [ui, shell] of [
       expect(laid.filter((key) => !after.includes(key))).toEqual([])
       expect(ofTheApp(after).filter((key) => !key.startsWith(OTHER))).toEqual([])
       expect(ofTheApp(after).length).toBeGreaterThan(4)
+      expect(said).toEqual([])
+    } finally {
+      await context.close()
+    }
+  })
+
+  test(`in ${ui} the pictures that a browser kept beside its drawing under the word that is not written are back at the first visit and after a reload, from that word's database, and nothing is said`, async ({
+    page,
+    browser,
+    baseURL,
+    viewport,
+  }) => {
+    // A browser that kept nothing: a drawing with a change and one picture shape, kept whole.
+    const errors = await at(page)
+    await change(page, 'Drawing with a picture')
+    const shot = await page.evaluate((src) => {
+      const { doc, addNode } = window.__arch3d.useDoc.getState()
+      return addNode({ kind: 'image', layerId: doc.layers[0].id, label: 'A picture', x: 0, z: 220, imageSrc: src })
+    }, PNG)
+    await expect.poll(() => slotText(page, WRITTEN), { timeout: 60_000 }).toContain(shot)
+    const whole = JSON.parse(await slotText(page, WRITTEN)) as { id: string }
+    expect(errors).toEqual([])
+
+    // A browser that was never here holds what a copy on the other word leaves where the drawing did not fit with
+    // its picture: the text without it, the facts that say so, the interface, and the picture in that word's database.
+    const context = await browser.newContext({ baseURL, viewport })
+    try {
+      const fresh = await context.newPage()
+      await fresh.route(`${baseURL}/laid-by-this-case`, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Laid by this case</title>' }))
+      await fresh.goto('/laid-by-this-case')
+      await layKept(fresh, {
+        keys: {
+          [`${OTHER}autosave.v1`]: JSON.stringify(whole, (key, value: unknown) => (key === 'imageSrc' ? undefined : value)),
+          [`${OTHER}autosave.meta.v1`]: JSON.stringify({ dirty: true, withoutPictures: true, id: whole.id }),
+          [`${OTHER}shell`]: shell,
+        },
+        database: wordOf(OTHER),
+        id: whole.id,
+        // A shape's picture is kept by a line break and the shape's id.
+        pictures: { [`\n${shot}`]: PNG },
+      })
+      await noteMessages(fresh)
+      const said = await at(fresh)
+
+      const back = { picture: PNG, databases: [wordOf(OTHER)], said: [] }
+      for (const visit of ['the first visit', 'a reload']) {
+        if (visit === 'a reload') {
+          await fresh.reload()
+          await up(fresh)
+        }
+        await expect.poll(() => seen(fresh, shot), { message: visit, timeout: 30_000 }).toEqual(back)
+        expect(await onStage(fresh), visit).toBe('Drawing with a picture')
+        expect(await fresh.getByTestId('lean-top').isVisible(), visit).toBe(shell === 'lean')
+      }
+
+      // Nothing more was said since, and whatever the page kept lies under the same word.
+      expect(await seen(fresh, shot)).toEqual(back)
+      expect(ofTheApp(Object.keys(await kept(fresh))).filter((key) => !key.startsWith(OTHER))).toEqual([])
       expect(said).toEqual([])
     } finally {
       await context.close()

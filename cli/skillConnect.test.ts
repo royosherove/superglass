@@ -374,7 +374,7 @@ describe("the reference and the pages, on an agent of the person's own", () => {
     let reference: string
 
     beforeAll(async () => {
-      reference = await page('skills/arch3d/reference.md')
+      reference = await page('skills/superglass/reference.md')
     })
 
     it('says, where a command finds its server, to put the address on every command', () => {
@@ -414,7 +414,7 @@ describe("the reference and the pages, on an agent of the person's own", () => {
   it('no page holds a copy of the prompt', async () => {
     const script = '/opt/superglass/cli/bin.js'
     const address = 'http://127.0.0.1:4317'
-    const prompt = connectPrompt({ address, reach: 'this-computer', workspace: '/work', home: '/people/ada', command: { script, built: true }, entry: mcpEntry(script, { server: address }), skill: { folder: '/opt/superglass/skills/arch3d' }, open: [] }, null)
+    const prompt = connectPrompt({ address, reach: 'this-computer', workspace: '/work', home: '/people/ada', command: { script, built: true }, entry: mcpEntry(script, { server: address }), skill: { folder: '/opt/superglass/skills/superglass' }, open: [] }, null)
     for (const [file] of PARTS) expect(await page(file), file).not.toContain(prompt.slice(0, 40))
   })
 

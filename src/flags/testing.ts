@@ -20,7 +20,7 @@ export function after(doc: ArchDocument, ops: readonly unknown[]): ArchDocument 
   return asRead(applyOps(doc, ops).doc)
 }
 
-const example = (file: string): unknown => JSON.parse(readFileSync(`skills/arch3d/examples/${file}`, 'utf8'))
+const example = (file: string): unknown => JSON.parse(readFileSync(`skills/superglass/examples/${file}`, 'utf8'))
 
 /** The skill's ticket line (Ticket, Coding agent, CI, Reviewer, Merged) with its story of six steps. */
 export function ticketLine(): ArchDocument {

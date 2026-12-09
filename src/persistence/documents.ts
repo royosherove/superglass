@@ -9,7 +9,7 @@ import type { Theme } from '../store/uiStore'
 import { setAsideUnread } from './aside'
 import { isNotADiagram, logRefusal, notify, reason, repairNote, reportRepairs, SET_ASIDE_ROW } from './notify'
 import { leaveWorkspaceOf, linkedPlace, listOpened } from './opened'
-import { listedPicturesId, listOfOtherWords, readListed } from './otherWords'
+import { listedPicturesId, listedPicturesIn, listOfOtherWords, readListed } from './otherWords'
 import { PICTURES_MISSING, restorePictures, withoutPicture } from './pictures'
 import { hasRecent, listRecent, removeRecent, usesRecentStorage } from './recent'
 import { keptNote, replaceDocument } from './replace'
@@ -116,6 +116,8 @@ interface KeptWhole {
   unsaved: boolean
   /** The document id its largest pictures are kept under, when its text is without them (`pictures.ts`). */
   picturesUnder: ID | null
+  /** The technical word whose database keeps those pictures; null for the word that the browser is on. */
+  picturesIn: string | null
   /** Takes it out of where it was kept: it is about to be the open diagram, or was set aside. */
   forget: () => void
 }
@@ -131,7 +133,7 @@ export function openRecent(id: ID): void {
     notify(NO_LONGER_KEPT)
     return
   }
-  reopen({ name: entry.name, text, unsaved: entry.unsaved, picturesUnder: listedPicturesId(id), forget: () => removeRecent(id) })
+  reopen({ name: entry.name, text, unsaved: entry.unsaved, picturesUnder: listedPicturesId(id), picturesIn: listedPicturesIn(id), forget: () => removeRecent(id) })
 }
 
 /**
@@ -145,7 +147,7 @@ export function openFromSlot(): void {
     return
   }
   const picturesUnder = slot.meta.withoutPictures ? slot.id : null
-  reopen({ name: slot.name, text: slot.text, unsaved: slot.meta.dirty, picturesUnder, forget: () => undefined })
+  reopen({ name: slot.name, text: slot.text, unsaved: slot.meta.dirty, picturesUnder, picturesIn: null, forget: () => undefined })
 }
 
 /** Puts a diagram the browser kept whole back on the stage and says so; one that cannot be read is set aside. */
@@ -187,7 +189,7 @@ function reopen(kept: KeptWhole): void {
   // It comes back as it was put away: with unsaved changes if it had any, or if it needed repairs just now.
   const { kept: outgoing } = replaceDocument(parsed.doc, { unsaved: kept.unsaved || parsed.repairs > 0 })
   reportRepairs(parsed, `"${parsed.doc.name}"`)
-  if (kept.picturesUnder !== null) restorePictures(parsed.doc.id, () => notify(PICTURES_MISSING, 'error'), kept.picturesUnder)
+  if (kept.picturesUnder !== null) restorePictures(parsed.doc.id, () => notify(PICTURES_MISSING, 'error'), kept.picturesUnder, kept.picturesIn)
   const note = keptNote(outgoing, 'The one you had open')
   notify(`Reopened "${parsed.doc.name}".${repairNote(parsed.repairs, parsed.warnings)}${note && ` ${note}`}`, 'success')
 }

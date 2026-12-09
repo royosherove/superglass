@@ -17,7 +17,7 @@ export function connectFacts(over: Partial<ConnectFacts> = {}): ConnectFacts {
     home: HOME,
     command: { script: SCRIPT, built: true },
     entry: mcpEntry(SCRIPT, { server: ADDRESS }),
-    skill: { folder: `${HOME}/superglass/skills/arch3d`, address: `${ADDRESS}/api/skill` },
+    skill: { folder: `${HOME}/superglass/skills/superglass`, address: `${ADDRESS}/api/skill` },
     open: [{ id: 'orders', name: 'Orders', tabs: 1 }],
     ...over,
   }

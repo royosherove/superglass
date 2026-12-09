@@ -14,8 +14,8 @@ let root: string
 let running: RunningServer
 let base: string
 
-const OPS = async (): Promise<unknown[]> => JSON.parse(await readFile(new URL('../skills/arch3d/examples/ticket-line.ops.json', import.meta.url), 'utf8')) as unknown[]
-const STORY = async (): Promise<Record<string, unknown>> => JSON.parse(await readFile(new URL('../skills/arch3d/examples/ticket-line.scenario.json', import.meta.url), 'utf8')) as Record<string, unknown>
+const OPS = async (): Promise<unknown[]> => JSON.parse(await readFile(new URL('../skills/superglass/examples/ticket-line.ops.json', import.meta.url), 'utf8')) as unknown[]
+const STORY = async (): Promise<Record<string, unknown>> => JSON.parse(await readFile(new URL('../skills/superglass/examples/ticket-line.scenario.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
 interface Answer {
   status: number

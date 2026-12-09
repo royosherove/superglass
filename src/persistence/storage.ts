@@ -18,6 +18,8 @@ export {
   removeItem,
   removeStoredItem,
   storedKey,
+  wordInUse,
+  wordOf,
   wordsNotInUse,
   writeItem,
   writeStoredItem,

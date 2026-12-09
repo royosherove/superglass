@@ -23,6 +23,7 @@ import {
   RECENT_KEY,
   removeItem,
   TAB_KEY,
+  wordInUse,
   writeItem,
   writeTabItem,
 } from './storage'
@@ -301,7 +302,7 @@ export function startAutosave(holds: StorageHolds = 'nothing'): () => void {
       // The pictures that did not fit go where there is room for them, to be put back after a reload. Written
       // again only when it is not the same pictures as last time: they are megabytes.
       const outside = outcome.leftOut
-        ? `${state.doc.id}|${Object.entries(outcome.leftOut).map(([key, value]) => `${key}:${value.length}`).join('|')}`
+        ? `${wordInUse()}|${state.doc.id}|${Object.entries(outcome.leftOut).map(([key, value]) => `${key}:${value.length}`).join('|')}`
         : ''
       picturesLeftOut = outcome.picturesLeftOut
       seenRevision = `${TAB}:${++writes}`

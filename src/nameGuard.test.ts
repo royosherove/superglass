@@ -463,7 +463,6 @@ describe('a spelling that follows the technical word', () => {
     ['a word of a trace', `scope: { name: '${KEPT_WORD}.made-up' }`],
     ['the page’s handle', `'${KEPT_WORD}.flow.connect("ws://localhost:8787") for a WebSocket, or ${KEPT_WORD}.flow.emit({ from: "A" })'`],
     ['a field of a name in code', `const resolved = new Map(Object.entries(${KEPT_WORD}.names))`],
-    ['the name of a database', `const DATABASE = '${KEPT_WORD}.handles'`],
     ['the name of a channel', `const OPENED = '${KEPT_WORD}.tutorial.opened'`],
   ])('tells a key of the browser from %s: %s', (_what, text) => {
     expect(new Set(shaped(text, KEYS_OF_THE_KEPT_WORD, 'src/part.ts').map(({ form, tech }) => `${form}, ${tech}`))).toEqual(new Set(['arch3d.<key>, undefined']))
@@ -488,6 +487,12 @@ describe('a spelling that follows the technical word', () => {
     ]
     expect(copies.map(([path, line]) => failed(line('quib'), path, KEYS_WAIT))).toEqual(copies.map(() => []))
     expect(copies.map(([path, line]) => failed(line('zorb'), path, KEYS_WAIT))).toEqual(copies.map(([path]) => [`${path}:1  ${AHEAD}`]))
+  })
+
+  it('fails the name of a database that running code types as a key of the browser is spelled, with either word', () => {
+    const code = "const DATABASE = 'zorb.handles'\nconst BEFORE = 'quib.handles'\n"
+    expect(failed(code, 'src/part.ts', KEYS_WAIT)).toEqual([1, 2].map((line) => `src/part.ts:${line}  ${TYPED_KEY}`))
+    expect(failed(`const DATABASE = '${KEPT_WORD}.handles'\n`, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([`src/part.ts:1  ${TYPED_KEY}`])
   })
 
   it('takes today’s word before .git, and at a sentence’s end before a closing mark, for no key of the browser', () => {
@@ -1277,9 +1282,11 @@ describe('the guard on the files that git tracks', () => {
     expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
-  it('finds the skill’s folder and the skill’s name in the copies of this checkout, and none that running code types', (context) => {
+  it('finds the skill’s folder and the skill’s name in the copies of this checkout, each with today’s word, and none that running code types', (context) => {
     const places = walkedOrSkip(context).places.filter((place) => place.tech === 'skill')
-    for (const form of ["the skill's folder", "the skill's name"]) expect(places.filter((place) => place.form === form && place.kind === 'a copy').length, form).toBeGreaterThan(0)
+    const copies = places.filter((place) => place.kind === 'a copy')
+    for (const form of ["the skill's folder", "the skill's name"]) expect(copies.filter((place) => place.form === form).length, form).toBeGreaterThan(0)
+    expect(copies.filter((place) => place.word.toLowerCase() !== TECH.word).map(placeLine)).toEqual([])
     expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
