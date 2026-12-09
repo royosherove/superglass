@@ -4,13 +4,14 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { commandHint } from '../../commands/meta'
+import { commandHint, commandUnavailable } from '../../commands/meta'
 import { formatChord, getCommand, isFunctionKey, onCommandRan, registerCommands, runCommand } from '../../commands/registry'
 import { openScenario, useRun } from '../../factory'
 import { factoryDoc } from '../../factory/engine/testkit'
 import { takeRunOff } from '../../factory/runStore'
 import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_STOPPED, SHAPE, SHAPE_SAYS, SHAPES, TEXT, TOOL_LINE_STOPPED, TOOLS, WHAT_IT_DOES } from '../../factory/words/leanLines'
-import { kindName } from '../../model/shapeWords'
+import { createDocument, createLayer, createNode } from '../../model/defaults'
+import { asSentence, kindName } from '../../model/shapeWords'
 import { useDoc } from '../../store/docStore'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -21,6 +22,7 @@ import { asWhereNoFolderCame, folderHasCome, openShapes, toolLineFailed, toolLin
 import { PART_TITLE } from '../inspector/partNames'
 import { HOVER_DELAY } from '../kit/Tooltip'
 import { partShown } from '../modes/parts'
+import { usePutIn } from '../putIn/store'
 import { SelectionToolbar } from '../SelectionToolbar'
 import { FOLDED_TOOLS } from '../stageRoom/FoldedTools'
 import { ToolLine } from './ToolLine'
@@ -510,6 +512,39 @@ describe('the words of what is pressed on the tool line of the simple UI', () =>
     expect([ran, useDoc.getState().doc.nodes[id], holder()]).toEqual([[RENAME, DELETE], undefined, null])
   })
 
+  it('Put in… is the button of its command over shapes of one layer: live, at a rest its title, its second line and its key, and a press opens its menu; over shapes of two layers, where the command cannot run, it is greyed for a person by `aria-disabled` and not disabled for the browser: the keyboard reaches it, its tip ends in the command’s own reason, and a press says that reason, once however often it is pressed, and runs nothing', () => {
+    const PUT_IN = 'shape.putIn'
+    const doc = createDocument('Two layers')
+    doc.layers.push(createLayer('Upper', 1, 'upper'))
+    doc.nodes.a = createNode({ id: 'a', layerId: doc.layers[0].id, kind: 'box', label: 'Alpha' })
+    doc.nodes.b = createNode({ id: 'b', layerId: doc.layers[0].id, kind: 'box', x: 300, label: 'Beta' })
+    doc.nodes.c = createNode({ id: 'c', layerId: 'upper', kind: 'box', x: 600, label: 'Gamma' })
+    act(() => useDoc.getState().setDocument(doc))
+    act(() => page.root.render(<ToolLine />))
+    const pressed = (...ids: string[]) => act(() => useUI.getState().select({ nodeIds: ids, edgeIds: [] }))
+    const putIn = () => wordOf(PUT_IN)
+    /** Its title ends in the three dots and takes no full stop after them. */
+    const atItsRest = `${titleOf(PUT_IN)} ${commandHint(PUT_IN)}. | ${formatChord(getCommand(PUT_IN)!.keys![0]).replaceAll('+', '')}`
+    // One layer: the word is live and says no reason.
+    pressed('a', 'b')
+    expect([putIn().textContent, putIn().getAttribute('aria-disabled'), putIn().disabled, atRest(putIn())]).toEqual([titleOf(PUT_IN), null, false, atItsRest])
+    // Two layers: no one zone goes round them. Greyed, and the browser still lets the pointer and the keyboard reach the word.
+    pressed('a', 'c')
+    const why = asSentence(commandUnavailable(PUT_IN) ?? '')
+    expect(why).toBe('These shapes stand on 2 layers: select shapes of one layer.')
+    expect([putIn().getAttribute('aria-disabled'), putIn().disabled, atRest(putIn())]).toEqual(['true', false, atItsRest.replace(' | ', ` ${why} | `)])
+    act(() => putIn().focus())
+    expect(document.activeElement).toBe(putIn())
+    press(putIn())
+    press(putIn())
+    expect([said(), ran, usePutIn.getState().menu]).toEqual([[why], [], null])
+    // One layer again: a press runs the command, which opens its menu, and says nothing.
+    act(() => useUI.setState({ toasts: [] }))
+    pressed('a', 'b')
+    press(putIn())
+    expect([said(), ran, usePutIn.getState().menu !== null]).toEqual([[], [PUT_IN], true])
+    act(() => usePutIn.setState({ menu: null }))
+  })
   it('a group of words that throws is taken out with its boundary in the same turn: the line’s four stand on, the bar is back over the shape, and one sentence says so, once; the switch to the classic UI and back brings the words again', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     startToolLineFault()

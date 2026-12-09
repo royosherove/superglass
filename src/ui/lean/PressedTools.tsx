@@ -1,18 +1,20 @@
 import { useEffect, useMemo } from 'react'
+import { commandUnavailable } from '../../commands/meta'
+import { runCommand } from '../../commands/registry'
 import { LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
+import { asSentence } from '../../model/shapeWords'
 import type { EdgeItem, NodeItem } from '../../model/types'
 import { showProperties } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { useSelectedEdges, useSelectedNodes } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
-import { CommandButton } from '../chrome/CommandButton'
 import { placeOf } from '../chrome/leanPlace'
 import { useCommand } from '../chrome/useCommand'
 import { CONNECTOR_PART } from '../inspector/connectorParts'
 import type { ConnectorSelection } from '../inspector/connectorParts'
 import { PART, PART_TITLE } from '../inspector/partNames'
 import type { PartSelection } from '../inspector/shapeParts'
-import { MenuButton } from '../kit'
+import { Button, MenuButton, Tooltip } from '../kit'
 import { chipStands } from '../shapeColours/door'
 import { FOLDED_TOOLS } from '../stageRoom/FoldedTools'
 import { connectorName } from '../whatIs/facts'
@@ -98,13 +100,31 @@ function pressedName(shapes: readonly NodeItem[], connectors: readonly EdgeItem[
   return counted.filter((one) => one !== '').join(' and ')
 }
 
-/** A word that is the button of its command and nothing else: the command's own title on it, its tip, its grey and its reason. A press of the pointer leaves the keyboard on the drawing. */
+/**
+ * A word that is the button of its command and nothing else: the command's own title on it, its tip, its key,
+ * its grey and its reason. Where the command cannot run and says why (“Put in…” over shapes of two layers), the
+ * word is greyed for a person and not disabled for the browser, as “Play” is (./ToolLine.tsx): the pointer and
+ * the keyboard still reach it, its tip ends in the reason, and a press says the reason and runs nothing. A
+ * press of the pointer leaves the keyboard on the drawing.
+ */
 function CommandWord({ command }: { command: string }) {
-  const { title } = useCommand(command)
+  const { title, chord, enabled } = useCommand(command)
+  const says = saysOf(command, title)
+  const reason = enabled ? undefined : commandUnavailable(command)
+  const why = reason ? asSentence(reason) : undefined
   return (
-    <CommandButton command={command} label={saysOf(command, title)} keepFocus className="lean-pressed__button">
-      {title}
-    </CommandButton>
+    <Tooltip content={why ? `${says} ${why}` : says} shortcut={chord}>
+      <Button
+        className="lean-pressed__button"
+        aria-disabled={why !== undefined || undefined}
+        data-command={command}
+        disabled={!enabled && why === undefined}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => (why ? useUI.getState().toast(why) : void runCommand(command))}
+      >
+        {title}
+      </Button>
+    </Tooltip>
   )
 }
 

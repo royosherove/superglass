@@ -1210,16 +1210,19 @@
 }
 
 /*
- * Grey until a piece of work can be played: greyed for a person and not disabled for the browser, so that the
- * pointer and the keyboard still reach it and what it says. It looks as a disabled button of the kit does, and
- * lights up under no pointer and no press.
+ * Grey until a piece of work can be played, and a word of what is pressed while its command cannot run: greyed
+ * for a person and not disabled for the browser, so that the pointer and the keyboard still reach it and what
+ * it says. It looks as a disabled button of the kit does, and lights up under no pointer and no press.
  */
-.lean-tools__play[aria-disabled='true'] {
+.lean-tools__play[aria-disabled='true'],
+.lean-pressed__button[aria-disabled='true'] {
   opacity: 0.45;
 }
 
 .lean-tools__play[aria-disabled='true']:enabled:hover,
-.lean-tools__play[aria-disabled='true']:enabled:active {
+.lean-tools__play[aria-disabled='true']:enabled:active,
+.lean-pressed__button[aria-disabled='true']:enabled:hover,
+.lean-pressed__button[aria-disabled='true']:enabled:active {
   background: var(--bg-raised);
 }
 
