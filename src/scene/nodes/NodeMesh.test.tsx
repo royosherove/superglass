@@ -61,7 +61,9 @@ import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { beginLayerMotion, layerMotionFrame, resetLayerMotion, TRAVEL_MS } from '../layerMotion/motion'
+import { smallName } from '../names'
 import { DIMMED_OPACITY, ORDER, PULSE_BUMP, PULSE_GLOW, PULSE_RISE_MOST } from './constants'
+import { NOTHING_TYPED, useNameTyped } from './nameTyped'
 import { LeavingNodeMesh, NodeMesh } from './NodeMesh'
 
 declare global {
@@ -550,5 +552,58 @@ describe('a shape on its way to another layer (scene/layerMotion)', () => {
     sendUp('box')
     frame()
     expect(leaving?.position.y).toBe(rest)
+  })
+})
+
+describe('a shape whose name is being typed in its field', () => {
+  const inSight = (object: Object3D | undefined): boolean => {
+    for (let o = object ?? null; o; o = o.parent) if (!o.visible) return false
+    return object !== undefined
+  }
+  const name = (): Object3D | undefined => shape('box').getObjectByName('text')
+
+  it('keeps its name on the stage, out of sight, laid out with the words typed so far, and hands nothing over to the readable names; when the field closes that same name is in sight, with nothing made anew', () => {
+    mount(['box'])
+    const made = name()
+    expect(inSight(made)).toBe(true)
+    expect(smallName('box')).toBeDefined()
+
+    act(() => {
+      useUI.setState({ editing: { type: 'node', id: 'box' } })
+      useNameTyped.setState({ id: 'box', words: 'Orders' })
+    })
+    expect(name()).toBe(made)
+    expect(made?.userData.text).toBe('Orders')
+    expect(inSight(made)).toBe(false)
+    expect(smallName('box')).toBeUndefined()
+
+    act(() => {
+      useUI.setState({ editing: null })
+      useNameTyped.setState(NOTHING_TYPED)
+    })
+    expect(name()).toBe(made)
+    expect(made?.userData.text).toBe('Queue')
+    expect(inSight(made)).toBe(true)
+    expect(smallName('box')).toBeDefined()
+  })
+
+  it('answers no ray while its field is open: a press where the hidden name stands meets what lies behind it, as when the name was off the stage; the name answers again once the field has closed', () => {
+    mount(['box'])
+    // Something of the name that a ray can meet: the stand-in for the text has no outline of its own.
+    const probe = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10))
+    name()?.add(probe)
+    const met = (): boolean => {
+      state().scene.updateMatrixWorld(true)
+      const at = probe.getWorldPosition(new Vector3())
+      const ray = new Raycaster(new Vector3(at.x, at.y + 500, at.z), new Vector3(0, -1, 0))
+      return ray.intersectObject(shape('box'), true).some((hit) => hit.object === probe)
+    }
+    expect(met()).toBe(true)
+
+    act(() => useUI.setState({ editing: { type: 'node', id: 'box' } }))
+    expect(met()).toBe(false)
+
+    act(() => useUI.setState({ editing: null }))
+    expect(met()).toBe(true)
   })
 })

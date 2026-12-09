@@ -10,6 +10,7 @@ import { startStoreSync } from '../../store/sync'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
 import { useVisuals } from '../interaction/visuals'
+import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import { runEditorSession } from './editorSession'
 
 const store = () => useDoc.getState()
@@ -571,5 +572,23 @@ describe('the key that opens the list of commands, pressed in the name a new sha
     expect(ui().dialog).toBe('palette')
     expect(ui().editing).toBeNull()
     expect(store().doc.nodes[id]?.label).toBe(KINDS.text.label)
+  })
+})
+
+describe('the words of a shape’s name while they are typed', () => {
+  it('are said for the stage from the field’s opening and at every letter, and no longer once the field has closed; a connector’s text is not said', () => {
+    const orders = store().addNode({ layerId: layer, label: 'Orders' })
+    const input = edit({ type: 'node', id: orders })
+    expect(useNameTyped.getState()).toEqual({ id: orders, words: 'Orders' })
+    type(input, 'Orders service')
+    expect(useNameTyped.getState()).toEqual({ id: orders, words: 'Orders service' })
+    press(input, 'Enter')
+    // The field leaves the page: its session ends.
+    teardown.pop()!()
+    expect(useNameTyped.getState()).toEqual(NOTHING_TYPED)
+
+    const billing = store().addNode({ layerId: layer, label: 'Billing' })
+    type(edit({ type: 'edge', id: store().addEdge({ source: orders, target: billing, label: 'pays' })! }), 'pays twice')
+    expect(useNameTyped.getState()).toEqual(NOTHING_TYPED)
   })
 })

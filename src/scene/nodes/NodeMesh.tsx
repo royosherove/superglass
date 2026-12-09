@@ -36,6 +36,7 @@ import {
   swollenScale,
 } from './constants'
 import { artFaceSpot } from './labelLayout'
+import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
 import { NodeBadge } from './NodeBadge'
 import { NodeBody } from './NodeBody'
@@ -88,6 +89,9 @@ interface NodeViewProps {
   leaving?: Leaving
 }
 
+/** Takes no ray and lets none through to what it holds: three.js stops at an object whose `raycast` answers false. */
+const answersNoRay = (): false => false
+
 function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const { id, kind, size, style, layerId } = node
   const { elevation, rank, background, layerLocked, billboardLabels } = setting
@@ -96,6 +100,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   // Only the AI factory interface lights a shape for a room: Basic has no piece for it.
   const factory = useUI((s) => s.appMode === 'factory')
   const drawnLabel = useLabelWithLink(node)
+  // The words in the open field of this shape's name, which the name lays out as they are typed.
+  const typed = useNameTyped((s) => (s.id === id ? s.words : null))
 
   // Content of a locked layer, of a layer that is out of focus and of one the camera has dived through is
   // out of the pointer's reach: with nothing of it to hit, a press goes on to whatever is behind it. So is a
@@ -277,10 +283,11 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         ) : null}
         {kind === 'image' && <PictureOf node={node}>{(shown) => <NodePicture src={shown.src} says={shown.says} size={size} fill={style.fill} opacity={style.opacity * dim} />}</PictureOf>}
         {pickable && <NodePickTarget kind={kind} size={size} footprint={footprint} top={standing} />}
-        {!flags.editing && (
+        {/* Out of sight and out of the pointer's way while its field is open: nothing is made anew when it closes. */}
+        <group visible={!flags.editing} {...(flags.editing ? { raycast: answersNoRay } : null)}>
           <NodeLabel
             kind={kind}
-            label={drawnLabel}
+            label={typed ?? drawnLabel}
             size={size}
             style={style}
             placement={placement}
@@ -300,7 +307,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             nodeId={leaving ? undefined : id}
             lit={factory ? named : undefined}
           />
-        )}
+        </group>
         {node.explodesTo && (
           <NodeBadge
             nodeId={id}

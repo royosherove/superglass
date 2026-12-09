@@ -6,6 +6,7 @@ import type { EditingTarget } from '../../store/uiStore'
 import { bridge, worldToScreen } from '../bridge'
 import { stageContent } from '../diagramTransition'
 import { useVisuals } from '../interaction/visuals'
+import { NOTHING_TYPED, useNameTyped } from '../nodes/nameTyped'
 import type { WheelLike } from '../stage/input'
 import { drawnAtRest } from '../stage/Rig'
 import { cleanLabel, commitLabel, currentLabel, justCreatedText, justMade, keepLabel, takeBackCreation, wouldRemove } from './labelCommit'
@@ -360,8 +361,15 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   }
   loop()
 
+  // The stage lays a shape's name out while it is typed, out of sight: it is whole the moment the field closes.
+  const sayTyped = () => {
+    if (target.type === 'node') useNameTyped.setState({ id: target.id, words: input.value })
+  }
+  sayTyped()
+
   const onInput = () => {
     typed = true
+    sayTyped()
     // The box is sized by an invisible copy of the text (see overlay.css).
     box.dataset.value = input.value
     // Its size, and for a label that shrinks to fit its font too, have just changed. Settle them before
@@ -388,6 +396,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
 
   return () => {
     alive = false
+    if (target.type === 'node') useNameTyped.setState(NOTHING_TYPED)
     cancelAnimationFrame(frameRequest)
     window.clearTimeout(keepTimer)
     unsubscribe()

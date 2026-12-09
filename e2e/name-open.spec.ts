@@ -155,6 +155,48 @@ async function pullFromItsDot(page: Page, from: string, onto: string): Promise<v
   await page.mouse.up()
 }
 
+/**
+ * From now on every frame is noted: whether the name's field is in the page, and the words that the stage has
+ * laid out for the shape, each said as "in sight" or "out of sight". Words that the text renderer was handed and
+ * has not laid out yet are not drawn, and are not noted.
+ */
+async function noteFrames(page: Page, id: string): Promise<void> {
+  await page.evaluate(
+    ([nodeId, field]) => {
+      const frames: { field: boolean; laidOut: string[] }[] = []
+      const kept = window as unknown as { nameFrames: typeof frames }
+      kept.nameFrames = frames
+      const look = (): void => {
+        const laidOut: string[] = []
+        window.__app.bridge.root!.scene.getObjectByName(`node:${nodeId}`)?.traverse((object: Object3D) => {
+          const words = object as Object3D & { text?: unknown; textRenderInfo?: { parameters: { text: string } } | null }
+          if (typeof words.text !== 'string' || words.textRenderInfo?.parameters.text !== words.text) return
+          let inSight = true
+          for (let at: Object3D | null = object; at; at = at.parent) inSight &&= at.visible
+          laidOut.push(`${words.text}, ${inSight ? 'in sight' : 'out of sight'}`)
+        })
+        frames.push({ field: document.querySelector(field) !== null, laidOut })
+        if (kept.nameFrames === frames) requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    },
+    [id, NAME_FIELD] as const,
+  )
+}
+
+/** The frame noted last: what the stage has laid out for the shape now. */
+const laidOutNow = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { nameFrames: { laidOut: string[] }[] }).nameFrames.at(-1)?.laidOut ?? [])
+
+/** The frames noted since the field left the page, once thirty of them have passed: what the stage had laid out in each. */
+async function framesWithoutTheField(page: Page): Promise<string[][]> {
+  const noted = await page.waitForFunction(() => {
+    const frames = (window as unknown as { nameFrames: { field: boolean; laidOut: string[] }[] }).nameFrames
+    const gone = frames.findIndex((frame) => !frame.field)
+    return gone >= 0 && frames.length - gone >= 30 ? frames.slice(gone).map((frame) => frame.laidOut) : null
+  })
+  return (await noted.jsonValue()) as string[][]
+}
+
 for (const shell of ['classic', 'simple'] as const) {
   test.describe(`the name of a new shape is still open, in the ${shell} UI`, () => {
     test('Escape closes the name and the shape keeps the name it landed with, still selected: the next key is the app’s again', async ({ page }) => {
@@ -249,6 +291,29 @@ for (const shell of ['classic', 'simple'] as const) {
       await page.keyboard.press('Escape')
       await expect(page.locator(NAME_FIELD)).toHaveCount(0)
       expect(await labelOf(page, route)).toBe('R')
+      expect(errors).toEqual([])
+    })
+
+    test('a name typed and Return, then a second name typed over it by “Rename” and Return: the stage lays the name out, out of sight, while it is typed, and from each Return on every frame without the field draws the name as typed', async ({ page }) => {
+      const errors = await open(page, shell)
+      const queue = await queueLaid(page)
+      for (const name of ['Orders', 'Orders of the day']) {
+        if ((await nameOpenOn(page)) === null) {
+          await page.keyboard.press('Shift+Enter')
+          await expect(page.locator(NAME_FIELD)).toBeFocused()
+        }
+        await noteFrames(page, queue)
+        await page.keyboard.type(name)
+        await expect(page.locator(NAME_FIELD)).toHaveValue(name)
+        // The text renderer lays words out a few frames after it is handed them, and later after a font's first
+        // use: a person who types a name is slower than that, and so the case goes on once the words are laid out.
+        await expect.poll(() => laidOutNow(page)).toEqual([`${name}, out of sight`])
+        await page.keyboard.press('Enter')
+
+        const frames = await framesWithoutTheField(page)
+        expect(frames.filter((laidOut) => laidOut.join() !== `${name}, in sight`), `frames of ${frames.length} after the field went that do not draw the name`).toEqual([])
+        expect(await labelOf(page, queue)).toBe(name)
+      }
       expect(errors).toEqual([])
     })
   })

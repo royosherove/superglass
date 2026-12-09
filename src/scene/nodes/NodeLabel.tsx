@@ -233,9 +233,11 @@ function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; 
   const group = useRef<Group>(null)
   const presence = useContext(PresenceContext)
   const name = useRef<SmallName | null>(null)
+  // Out of sight while its field is open (NodeMesh.tsx): it hands nothing over, as when it was off the stage.
+  const typing = useUI((s) => s.editing?.type === 'node' && s.editing.id === nodeId)
   useLayoutEffect(() => {
     const object = group.current
-    if (!object) return
+    if (!object || typing) return
     const entry: SmallName = { object, drawnAt, lies, strength: opacity * presence.value * presence.emphasis }
     name.current = entry
     const takeBack = registerSmallName(nodeId, entry)
@@ -245,7 +247,7 @@ function HandedOver({ nodeId, drawnAt, lies, opacity, children }: { nodeId: ID; 
       object.visible = true
       takeBack()
     }
-  }, [nodeId, drawnAt, lies, opacity, presence])
+  }, [nodeId, drawnAt, lies, opacity, presence, typing])
   usePresencePaint((shown) => {
     if (name.current) name.current.strength = opacity * shown
   })
