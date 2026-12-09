@@ -1,20 +1,17 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerEveryCommand } from '../../commands/defs/everyCommand'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { resetApp } from '../../commands/defs/testkit'
 import { commandMeta, commandUnavailable } from '../../commands/meta'
 import { listed } from '../../commands/palette/testkit'
-import { allCommands, formatChord, getCommand, isEnabled, runCommand } from '../../commands/registry'
+import { allCommands, getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import type { AppMode, DialogId } from '../../store/uiStore'
-import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { askedPart } from './openAt'
-import { SettingsDialog } from './SettingsDialog'
 import { USUAL } from './textSizeChoice'
 import type { TextStep } from './textSizeChoice'
 import { chooseTextSize, resetTextSize, textSizeInUse } from './textSizeChoices'
@@ -25,8 +22,6 @@ import { TEXT_SIZE_PART_ID, TEXT_SIZE_TITLE } from './TextSizePart'
  * The interface text's four commands on the real registry: what each is called, what it does and says, when it
  * is greyed and why, that the drawing is left alone, and what finds them in the list of commands.
  */
-
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -159,22 +154,6 @@ describe('"Interface text size…"', () => {
   ])('with the dialog %s open, can run: %s', (dialog, can) => {
     useUI.getState().openDialog(dialog)
     expect(isEnabled(getCommand(OPEN_TEXT_SIZE)!)).toBe(can)
-  })
-})
-
-describe('the part of Settings, with the drawing’s zoom commands registered', () => {
-  it('names the drawing’s zoom by the keys a person pressed for it: the chords with Cmd or Ctrl and no Shift, in this machine’s words', () => {
-    expect(getCommand('view.zoomIn')?.keys).toContain('Mod+=')
-    expect(getCommand('view.zoomOut')?.keys).toContain('Mod+-')
-    // The page this test runs in cannot scroll: Settings asks for the part it opens at in view.
-    Element.prototype.scrollIntoView ??= () => {}
-    const page = placeInPage()
-    act(() => useUI.getState().openDialog('settings'))
-    act(() => page.root.render(createElement(SettingsDialog)))
-    const whose = document.querySelector(`[data-settings-part="${TEXT_SIZE_PART_ID}"] p`)?.textContent
-    takeOutOfPage(page)
-    expect(whose).toContain(`its zoom is its own (${formatChord('Mod+=')} and ${formatChord('Mod+-')}), and so are`)
-    expect(whose).toContain('(Ctrl+= and Ctrl+-)')
   })
 })
 

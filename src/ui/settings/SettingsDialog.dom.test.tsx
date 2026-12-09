@@ -72,6 +72,14 @@ describe('the dialog', () => {
     expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Card of a shape', 'Interface text size', 'Connections', 'Agent’s style guide'])
   })
 
+  it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it: the four sizes stand on the line of "Interface text size", and nothing beside any other heading', () => {
+    const headOf = (id: string) => document.querySelector(`[data-settings-part="${id}"]`)!.firstElementChild!
+    expect(SETTINGS_PARTS.filter((part) => part.Beside).map((part) => part.title)).toEqual(['Interface text size'])
+    for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
+    const line = headOf('textSize')
+    expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent, line.querySelectorAll('[role="radio"]').length]).toEqual(['settings__part-line', 'H3', 'Interface text size', 4])
+  })
+
   it('opens with the keyboard on the first row, and no line under its parts says what Tab, Enter and Esc do', () => {
     expect(document.activeElement).toBe(document.querySelector('.settings__row .k-select'))
     expect([...dialog()!.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.lastElementChild?.className)).toEqual(['settings__part', 'settings__flag-whose', 'settings__part', 'settings-packs'])
@@ -106,7 +114,7 @@ describe('the tabs', () => {
   it('the Right key on the strip shows "Look" with its four parts and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
     act(() => tabs()[0].focus())
     key('ArrowRight')
-    expect(showing()).toEqual({ tab: 'Look', parts: ['Marker on what is selected', 'Zone walls', 'Start and end flags', 'Interface text size'] })
+    expect(showing()).toEqual({ tab: 'Look', parts: ['Interface text size', 'Marker on what is selected', 'Zone walls', 'Start and end flags'] })
     expect(document.activeElement).toBe(tabs()[1])
     key('ArrowRight')
     expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'Agent’s style guide'] })

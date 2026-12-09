@@ -8,9 +8,9 @@ import { TAB_AGENT, TAB_LOOK, TAB_MOUSE, TAB_PACKS } from './words'
  */
 const TABS = [
   { id: 'mouse', title: TAB_MOUSE, parts: ['pointer', 'cardStay'] },
-  // The text size stands last: every part over it grows with the words, and what is over the row of sizes is its
-  // room to stay under the pointer that chose (./TextSizePart.tsx scrolls the tab's rows by as much as it moved).
-  { id: 'look', title: TAB_LOOK, parts: ['marker', 'zoneWalls', 'startEnd', 'textSize'] },
+  // The text size stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep
+  // their height (./settings.css), so the size that a person pressed stays under the pointer.
+  { id: 'look', title: TAB_LOOK, parts: ['textSize', 'marker', 'zoneWalls', 'startEnd'] },
   { id: 'agent', title: TAB_AGENT, parts: ['connections', 'agentStyle'] },
   { id: 'packs', title: TAB_PACKS, parts: [] },
 ] as const

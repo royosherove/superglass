@@ -9,6 +9,11 @@ export interface SettingsPart {
   id: string
   /** The heading over the part's rows. */
   title: string
+  /**
+   * What stands at the right of the heading, on the heading's line: a choice that is seen and made without the
+   * part's rows. A control of the kit there is named by the heading. A part without it has its heading alone.
+   */
+  Beside?: ComponentType
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
   /** Whether every choice of the part is its default: "Reset to defaults" has nothing to bring back then. */

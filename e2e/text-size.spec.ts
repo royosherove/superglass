@@ -93,6 +93,22 @@ const chosenInsideItsBox = (page: Page): Promise<boolean> =>
     return chosen.top >= box.top && chosen.bottom <= box.bottom
   })
 
+/** The room that the dialog's head, its strip of tabs and the row of sizes take, and how far the tab's rows are scrolled. */
+const roomOverTheSizes = (page: Page) =>
+  part(page).evaluate((section) => {
+    const dialog = section.closest('.k-dialog')!
+    const boxOf = (one: Element) => {
+      const { left, top, width, height } = one.getBoundingClientRect()
+      return [left, top, width, height].map((px) => Math.round(px * 100) / 100)
+    }
+    return {
+      head: boxOf(dialog.querySelector('.k-dialog__head')!),
+      strip: boxOf(dialog.querySelector('[role="tablist"]')!),
+      sizes: [...section.querySelectorAll('[role="radio"]')].map(boxOf),
+      scrolled: section.closest('[role="tabpanel"]')!.scrollTop,
+    }
+  })
+
 /** Types into the list of commands and runs its first row. */
 async function runFromTheList(page: Page, typed: string): Promise<void> {
   await page.keyboard.press('ControlOrMeta+k')
@@ -216,9 +232,37 @@ for (const app of INTERFACES) {
       await expect(part(page)).toBeInViewport()
       await expect(option(page, '130%')).toBeFocused()
       await expect(option(page, '130%')).toBeInViewport({ ratio: 1 })
-      // The drawing's zoom is named by the key a person pressed for it, with Ctrl or Cmd.
-      await expect(part(page).locator('p').first()).toContainText(/its zoom is its own \((Ctrl\+= and Ctrl\+-|⌘= and ⌘-)\)/)
     })
+  })
+}
+
+for (const [shell, query] of Object.entries({ classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' })) {
+  test(`in the ${shell} interface, Settings opened at 150%: a press on "Usual" leaves "Usual" under the pointer and scrolls nothing, and the dialog’s head, its strip of tabs and the row of sizes take the same room at each of the four sizes`, async ({ page }) => {
+    await page.addInitScript((key) => window.localStorage.setItem(key, '{"step":"150"}'), KEY)
+    await openApp(page, query)
+    await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Look')
+    await pageAtRest(page)
+    expect(await sizes(page)).toEqual(TABLE['150'])
+    const atTheLargest = await roomOverTheSizes(page)
+    expect(atTheLargest.scrolled).toBe(0)
+
+    for (const [name, step] of [
+      ['Usual', '100'],
+      ['115%', '115'],
+      ['130%', '130'],
+      ['150%', '150'],
+    ] as const) {
+      const box = (await option(page, name).boundingBox())!
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await page.mouse.click(at.x, at.y)
+      await pageAtRest(page)
+      await expect(option(page, name)).toHaveAttribute('aria-checked', 'true')
+      expect(await sizes(page), name).toEqual(TABLE[step])
+      const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="radio"]')?.textContent ?? null, at)
+      expect(under, `under the pointer after ${name}`).toBe(name)
+      expect(await roomOverTheSizes(page), `the room at ${name}`).toEqual(atTheLargest)
+    }
   })
 }
 

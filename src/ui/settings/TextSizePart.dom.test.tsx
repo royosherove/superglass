@@ -10,12 +10,13 @@ import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { TEXT_STEPS, USUAL } from './textSizeChoice'
 import { chooseTextSize, resetTextSize, textSizeInUse } from './textSizeChoices'
-import { LARGER_STILL, NOT_KEPT, TEXT_SIZE_TITLE, USUAL_TEXT_SIZE } from './TextSizePart'
+import { LARGER_STILL, NOT_KEPT, TEXT_SIZE_TITLE } from './TextSizePart'
 import { RESET } from './words'
 
 /**
- * The part "Interface text size" as Settings draws it: where it stands, its one row of four sizes side by side,
- * that a choice holds at once by a press and by the arrows, that the row stays under the hand, and its reset.
+ * The part "Interface text size" as Settings draws it: where it stands, its four sizes side by side on the
+ * heading's line, that a choice holds at once by a press and by the arrows, what it says under the line and when,
+ * and the way back to the usual size.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -25,7 +26,6 @@ let page: { host: HTMLDivElement; root: Root }
 
 const part = () => document.querySelector<HTMLElement>(`section[aria-label="${TEXT_SIZE_TITLE}"]`)!
 const said = () => [...part().querySelectorAll('p')].map((p) => p.textContent)
-const row = () => part().querySelector<HTMLElement>('.settings__flag-rows')!
 const options = () => [...part().querySelectorAll<HTMLButtonElement>('[role="radio"]')]
 const option = (name: string) => options().find((one) => one.textContent === name)!
 const chosen = () => options().find((one) => one.getAttribute('aria-checked') === 'true')?.textContent
@@ -64,22 +64,32 @@ afterEach(() => {
 describe('the part "Interface text size" of Settings', () => {
   beforeEach(draw)
 
-  it('stands last of the choices about the window itself, before the agent\'s two parts, under its heading, and says what it reaches and what never follows it', () => {
+  it('stands last of the choices about the window itself, before the agent\'s two parts, and first on the tab "Look", under its heading; at the usual size it says no sentence', () => {
     expect(SETTINGS_PARTS.at(-3)?.title).toBe(TEXT_SIZE_TITLE)
+    expect(document.querySelector('[role="tabpanel"]:not([hidden])')?.firstElementChild).toBe(part())
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Interface text size')
-    expect(said()[0]).toBe(
-      'How large the words of this window are: its menus, bars, panels, dialogs and messages. The drawing does not change: its zoom is its own, and so are the words on shapes and what you export.',
-    )
+    expect(said()).toEqual([])
   })
 
-  it('has one row, "Size", of four sizes side by side with the usual one chosen, and under it where larger still is found', () => {
-    expect([...part().querySelectorAll('.settings__flag-row .k-field__label')].map((label) => label.textContent)).toEqual(['Size'])
-    expect(options().map((one) => one.textContent)).toEqual(TEXT_STEPS.map((step) => step.said))
+  it('has its four sizes on the heading\'s line, side by side with the usual one chosen, and the heading names them: no label "Size"', () => {
+    const line = part().firstElementChild!
+    const heading = line.querySelector('.settings__part-head')
+    const sizes = line.querySelector('[role="radiogroup"]')
+    expect(line.className).toBe('settings__part-line')
+    expect([...line.querySelectorAll('[role="radio"]')].map((one) => one.textContent)).toEqual(TEXT_STEPS.map((step) => step.said))
     expect(options().map((one) => one.textContent)).toEqual(['Usual', '115%', '130%', '150%'])
     expect(chosen()).toBe('Usual')
-    expect(part().querySelector('[role="radiogroup"]')?.classList.contains('k-seg--fill')).toBe(true)
-    expect(said()).toEqual([said()[0], LARGER_STILL])
-    expect(LARGER_STILL).toContain('your browser’s own zoom from its menu, and come back by the same menu')
+    expect(sizes?.classList.contains('k-seg--fill')).toBe(true)
+    expect([heading?.textContent, document.getElementById(sizes?.getAttribute('aria-labelledby') ?? '')]).toEqual(['Interface text size', heading])
+    expect(part().querySelector('.k-field__label')).toBeNull()
+  })
+
+  it('says where larger still is found at 150% and at no other size', () => {
+    for (const { step } of TEXT_STEPS) {
+      act(() => chooseTextSize(step))
+      expect(said(), step).toEqual(step === '150' ? [LARGER_STILL] : [])
+    }
+    expect(LARGER_STILL).toBe('For larger still, use the zoom in your browser’s own menu.')
   })
 
   it('holds a pressed size at once: on the page, in the row and in what the browser keeps', () => {
@@ -117,19 +127,14 @@ describe('the part "Interface text size" of Settings', () => {
     expect(textSizeInUse().step).toBe('130')
   })
 
-  it('greys "Usual interface text size" at the usual size, and the button keeps the keyboard', () => {
-    expect(button(USUAL_TEXT_SIZE).getAttribute('aria-disabled')).toBe('true')
-    expect(button(USUAL_TEXT_SIZE).disabled).toBe(false)
-    act(() => chooseTextSize('115'))
-    expect(button(USUAL_TEXT_SIZE).getAttribute('aria-disabled')).toBeNull()
-  })
-
-  it('brings the usual size back with its own reset, keeps nothing of it, and leaves a changed mouse gesture changed', () => {
+  it('has no button of its own: a press on "Usual", the first of the four, brings the usual size back, keeps nothing of it, and leaves a changed mouse gesture changed', () => {
     act(() => {
       chooseTextSize('150')
       chooseGesture('pan', 'modDrag')
     })
-    press(button(USUAL_TEXT_SIZE))
+    expect(part().querySelectorAll('button:not([role="radio"])')).toHaveLength(0)
+    expect(options()[0].textContent).toBe('Usual')
+    press(option('Usual'))
     expect([textSizeInUse(), kept(), chosen()]).toEqual([USUAL, null, 'Usual'])
     expect(document.documentElement.hasAttribute('data-text-size')).toBe(false)
     expect(gesturesInUse().pan).toBe('modDrag')
@@ -147,41 +152,6 @@ describe('the part "Interface text size" of Settings', () => {
   })
 })
 
-describe('the row under the hand that chose', () => {
-  /** The row as a page lays it: at `tops` in the window, one after the other, each time it is asked. */
-  function rowAt(...tops: number[]): void {
-    const asked = vi.spyOn(row(), 'getBoundingClientRect')
-    for (const top of tops) asked.mockReturnValueOnce({ top } as DOMRect)
-  }
-
-  /** The box of the dialog that scrolls, as the app's sheet makes it. */
-  function scrollingBox(): HTMLElement {
-    const box = part().parentElement!
-    box.style.overflowY = 'auto'
-    Object.defineProperty(box, 'scrollTop', { value: 200, writable: true })
-    return box
-  }
-
-  beforeEach(draw)
-
-  it('stays where it was pressed: the dialog scrolls by as much as the larger words above pushed the row down, and the row is then shown whole by the least move', () => {
-    const box = scrollingBox()
-    const intoView = vi.spyOn(row(), 'scrollIntoView')
-    rowAt(300, 420)
-    press(option('150%'))
-    expect(box.scrollTop).toBe(320)
-    expect(intoView).toHaveBeenCalledWith({ block: 'nearest' })
-  })
-
-  it('comes back up with smaller words, by the part’s reset too', () => {
-    act(() => chooseTextSize('150'))
-    const box = scrollingBox()
-    rowAt(300, 180)
-    press(button(USUAL_TEXT_SIZE))
-    expect(box.scrollTop).toBe(80)
-  })
-})
-
 describe('in a browser that keeps nothing for the page', () => {
   it('says under the row that the size lasts until the page is closed', () => {
     vi.stubGlobal('localStorage', {
@@ -191,7 +161,7 @@ describe('in a browser that keeps nothing for the page', () => {
       },
     })
     draw()
-    expect(said()).toEqual([said()[0], NOT_KEPT, LARGER_STILL])
+    expect(said()).toEqual([NOT_KEPT])
     expect(NOT_KEPT).toBe('This browser keeps nothing for this page: the size lasts until the page is closed.')
   })
 })

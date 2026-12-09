@@ -12,6 +12,16 @@
   height: 672px;
 }
 
+/*
+ * The head keeps at every interface text size the height it has at the usual one (its x and its padding). From 130% on
+ * its name's line is higher than the room between the paddings and reaches into them, where nothing cuts it. The kit
+ * gives the strip of tabs under it one height, so nothing over a tab's first row moves when the words grow.
+ */
+.settings .k-dialog__head {
+  box-sizing: border-box;
+  height: 44px;
+}
+
 /* The kit's body no longer scrolls as one: the strip of tabs stays, the rows of the tab that shows scroll under it. */
 .settings .k-dialog__body {
   flex: 1 1 auto;
@@ -65,6 +75,30 @@
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 600;
+}
+
+/*
+ * A heading with what its part says beside it, on one line: the heading takes the room at the left, the rest stands
+ * at the line's right end. The heading's line is as high as a control at every interface text size, so what stands
+ * beside it stays where it is when the words grow.
+ */
+.settings__part-line {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings__part-line > .settings__part-head {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: var(--control-h);
+}
+
+/* The four interface text sizes keep one box at every size: it does not follow its words, so each size stays where it was pressed. */
+.settings__text-sizes {
+  flex: none;
+  width: calc(60% - var(--sp-2));
 }
 
 .settings__rows {

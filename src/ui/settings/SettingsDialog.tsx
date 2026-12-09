@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'r
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
 import { Button, Dialog, TabPanel, Tabs } from '../kit'
+import { FieldContext } from '../kit/fieldContext'
 import { tabbables } from '../kit/focus'
 import { askedPart, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
@@ -74,9 +75,21 @@ function Opened({ onClose }: { onClose: () => void }) {
           {tab.id === PACKS_TAB && <PacksTab shown={shown === PACKS_TAB} />}
           {tab.parts
             .flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part))
-            .map(({ id, title, Body }) => (
+            .map(({ id, title, Beside, Body }) => (
               <section key={id} className="settings__part" aria-label={title} data-settings-part={id}>
-                <h3 className="settings__part-head">{title}</h3>
+                {Beside ? (
+                  <div className="settings__part-line">
+                    <h3 id={`${strip}-head-${id}`} className="settings__part-head">
+                      {title}
+                    </h3>
+                    {/* A control of the kit on the heading's line is named by the heading, as a row's control is by the row's name. */}
+                    <FieldContext value={{ labelId: `${strip}-head-${id}` }}>
+                      <Beside />
+                    </FieldContext>
+                  </div>
+                ) : (
+                  <h3 className="settings__part-head">{title}</h3>
+                )}
                 <Body />
               </section>
             ))}
