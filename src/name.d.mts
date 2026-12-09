@@ -75,6 +75,8 @@ export interface TechForms extends TechWords {
   variable: Readonly<TechForm>
   /** The key under which an agent's program keeps the MCP server: the names that it gives the tools, the scheme of a resource's address, the server's name in its handshake and an agent's profile are made of it. */
   mcpKey: Readonly<TechForm>
+  /** The name of the agent skill: its folder, in the repository and where an agent's program keeps it, and the name in the head of its first page. */
+  skill: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

@@ -133,7 +133,7 @@ async function commandLineSays(notYet: readonly string[]) {
   }
   const top = topHelp()
   const helps = new Map(COMMANDS.map((command) => [command.name, commandHelp(command)]))
-  return { ending: tech.drawing.written, head: tech.variable.written, top, refusal, show: helps.get('show') ?? '', texts: [top, refusal, ...helps.values()] }
+  return { ending: tech.drawing.written, head: tech.variable.written, skill: tech.skill.written, top, refusal, show: helps.get('show') ?? '', texts: [top, refusal, ...helps.values()] }
 }
 
 describe('made-up technical words in the declaration’s place', () => {
@@ -177,5 +177,17 @@ describe('made-up technical words in the declaration’s place', () => {
     // Each of the two programs starts where it is loaded, so its help is held by the text of its file.
     const programs = ['../server/main.ts', '../mcp/main.ts'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
     expect(linesWith(TECH.variable.read, programs)).toEqual([])
+  })
+
+  it('the help of skill says the skill’s folder as the declaration writes the skill’s name: with the earlier word while the form waits, with today’s once it has turned, and no other letter turns with it', async () => {
+    const waiting = await commandLineSays(['skill'])
+    const turned = await commandLineSays([])
+    /** The skill's folder as the help says it under each agent's own folder, and under a folder that a person names. */
+    const folders = (names: readonly string[]) => names.flatMap((name) => [`/skills/${name}`, `<folder>/${name}`])
+    // A text that types the folder by its letters says that folder under any declaration.
+    expect(linesWith(folders(TECH.skill.read), [...waiting.texts, ...turned.texts])).toEqual([])
+    expect(linesWith(folders([waiting.skill]), waiting.texts)).toHaveLength(5)
+    expect(linesWith(folders([turned.skill]), waiting.texts)).toEqual([])
+    expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.skill, turned.skill)))
   })
 })

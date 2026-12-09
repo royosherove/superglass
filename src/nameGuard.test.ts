@@ -168,6 +168,7 @@ describe('the shape of a place', () => {
     ['@arch3d/add_shape', "a tool's name"],
     ['arch3d://catalogue', "a resource's scheme"],
     ['skills/arch3d/SKILL.md', "the skill's folder"],
+    ['name: arch3d', "the skill's name"],
     ['~/superglass-diagrams', 'the home folder'],
     ['window.arch3d.run()', 'window.arch3d'],
     ["'arch3d:none'", 'a word of a trace'],
@@ -663,6 +664,57 @@ describe('a spelling that follows the technical word', () => {
     const lines = (word: string) => [`{ servers: { ${word}: MCP_SERVER } }`, `{ "servers": { "${word}": { "command": "node" } } }`, `kiro-cli chat --model ${word} <prompt>`, `write to someone@${word}.example`, `see https://${word}.example/docs`]
     for (const word of ['zorb', 'quib']) expect(lines(word).flatMap((line) => read(line).filter((place) => place.tech === 'mcpKey')), word).toEqual([])
   })
+
+  /** A made-up declaration in which the skill's name still waits: it is written with the earlier word. */
+  const SKILL_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['skill'] })
+  /** Lines that spell the skill's folder or the skill's name with a word, each with the shape that the word stands in and the file that the line is read in. */
+  const skilled = (word: string): [line: string, form: string, path: string][] => [
+    [`skills/${word}/SKILL.md`, "the skill's folder", 'docs/page.md'],
+    [`claude (default): ~/.claude/skills/${word}`, "the skill's folder", 'docs/page.md'],
+    [`or a folder: the skill goes into <folder>/${word} (for a project's own skills)`, "the skill's folder", 'docs/page.md'],
+    [`/** The folder the skill ends up in: \`…/${word}\`. */`, "the skill's folder", 'cli/part.ts'],
+    [`name: ${word}`, "the skill's name", 'docs/page.md'],
+    [`---\nname: ${word}\ndescription: what the skill is for\n---\n`, "the skill's name", 'docs/page.md'],
+    [`await writeFile(file, '---\\nname: ${word}\\ndescription: edited by hand\\n---\\n')`, "the skill's name", 'cli/part.test.ts'],
+    [`expect(frontMatter).toMatch(/^name: ${word}$/m)`, "the skill's name", 'cli/part.test.ts'],
+  ]
+
+  it('reads the skill’s folder and the skill’s name of today’s word and of an earlier one, each as one shape: the folder behind skills/ and where a sentence says the folder that the skill goes into, the name behind name: where a line begins, in a page, in a string and in a pattern', () => {
+    const told = (word: string) => skilled(word).map(([line, , path]) => read(line, path).map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead })))
+    const asShaped = (word: string, left: boolean) => skilled(word).map(([, form]) => [{ shape: 'a kept shape', form, tech: 'skill', left, ahead: false }])
+    expect(told('zorb')).toEqual(asShaped('zorb', false))
+    expect(told('quib')).toEqual(asShaped('quib', true))
+    // The declaration's own words, each in every one of those lines.
+    expect(TECH.skill.read.map((name) => skilled(name).map(([line, , path]) => shapes(line, path)))).toEqual(TECH.skill.read.map((name) => skilled(name).map(([, form]) => [['a kept shape', form]])))
+  })
+
+  it('fails each of the two that running code types, with either word, and an earlier one in a page, a comment and a test, and holds a copy to the earlier word while the form waits in notYet', () => {
+    const two: [form: string, spelled: (word: string) => string][] = [
+      ["the skill's folder", (word) => `skills/${word}/SKILL.md`],
+      ["the skill's name", (word) => `---\\nname: ${word}\\n---`],
+    ]
+    for (const [form, spelled] of two) {
+      const code = `const one = '${spelled('zorb')}'\nconst before = '${spelled('quib')}'\n`
+      const typed = [1, 2].map((line) => `src/part.ts:${line}  ${form} typed in running code, and no list allows it: take it from src/name.mjs (\`TECH.skill\`)`)
+      expect(failed(code, 'src/part.ts'), form).toEqual(typed)
+      expect(failed(code, 'src/part.ts', SKILL_WAITS), form).toEqual(typed)
+      const copies: [path: string, line: (word: string) => string][] = [
+        ['docs/page.md', (word) => `The skill is found by \`${spelled(word)}\`.\n`],
+        ['src/part.ts', (word) => `// Reads \`${spelled(word)}\`.\nexport const one = 1\n`],
+        ['src/part.test.ts', (word) => `expect(said).toBe('${spelled(word)}')\n`],
+      ]
+      expect(copies.map(([path, line]) => failed(line('quib'), path)), form).toEqual(copies.map(([path]) => [`${path}:1  an earlier spelling of ${form}: \`npm run name\` turns it`]))
+      expect(copies.map(([path, line]) => failed(line('zorb'), path)), form).toEqual(copies.map(() => []))
+      expect(copies.map(([path, line]) => failed(line('quib'), path, SKILL_WAITS)), form).toEqual(copies.map(() => []))
+      const ahead = `${form} spelled with today's word, which src/name.mjs does not write that form with yet (\`notYet\` of \`TECH\` names it): a copy holds the word that is written`
+      expect(copies.map(([path, line]) => failed(line('zorb'), path, SKILL_WAITS)), form).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
+    }
+  })
+
+  it('takes for neither a word behind another folder’s name, a name behind another key, and name: inside a line', () => {
+    const lines = (word: string) => [`plugins/${word}/SKILL.md`, `a folder of skills, in ${word}/SKILL.md`, `title: ${word}`, `nickname: ${word}`, `  name: ${word}`, `Its head says name: ${word}`, `{ name: ${word} }`]
+    for (const word of ['zorb', 'quib']) expect(lines(word).flatMap((line) => read(line).filter((place) => place.tech === 'skill')), word).toEqual([])
+  })
 })
 
 describe('the list of the small word by itself, and running code that types the name', () => {
@@ -1055,7 +1107,12 @@ describe('the copies that no build writes', () => {
     ['the lock’s key of `bin`', 'package-lock.json', (text) => text.replace(`"${NAME.command}": "cli/bin.js"`, '"other": "cli/bin.js"'), /^package-lock\.json:\d+ {2}the keys of "bin": write /],
     ['the page’s title', 'index.html', (text) => text.replace(`<title>${NAME.display}</title>`, '<title>Other</title>'), /^index\.html:8 {2}the title: write \S/],
     ['the beginning of the page’s description', 'index.html', (text) => text.replace(`content="${NAME.display}`, 'content="Other'), /^index\.html:7 {2}the description: begin it with \S/],
-    ['the skill’s name', 'skills/arch3d/SKILL.md', (text) => text.replace(/^name:.*$/m, 'name: other'), /^skills\/arch3d\/SKILL\.md:\d+ {2}the skill's name: write arch3d: /],
+    [
+      'the skill’s name',
+      `skills/${TECH.skill.written}/SKILL.md`,
+      (text) => text.replace(/^name:.*$/m, 'name: other'),
+      new RegExp(`^skills/${TECH.skill.written}/SKILL\\.md:\\d+ {2}the skill's name: write ${TECH.skill.written}, as src/name\\.mjs writes it \\(\`TECH\\.skill\`\\): agents know the skill by it, and its folder has that name$`),
+    ],
     ['an import of the declaration', 'src/name.mjs', (text) => `import { other } from './other.mjs'\n${text}`, /^src\/name\.mjs:1 {2}an import: the declaration imports nothing/],
     ['a sentence of the declaration’s file that types the name', 'src/name.mjs', (text) => `${text}export const said = '${NAME.display} could not open the file.'\n`, /^src\/name\.mjs:\d+ {2}the name in letters beside its declaration: /],
     ['a comment of the declaration’s file that types the command', 'src/name.mjs', (text) => `// Start it with ${NAME.command} serve.\n${text}`, /^src\/name\.mjs:1 {2}the name in letters beside its declaration: /],
@@ -1109,6 +1166,12 @@ describe('the guard on the files that git tracks', () => {
   it('finds the MCP server’s key, the tools’ names and the resources’ scheme in the copies of this checkout, and none that running code types', (context) => {
     const places = walkedOrSkip(context).places.filter((place) => place.tech === 'mcpKey')
     for (const form of ["the MCP server's key", "a tool's name", "a resource's scheme"]) expect(places.filter((place) => place.form === form && place.kind === 'a copy').length, form).toBeGreaterThan(0)
+    expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds the skill’s folder and the skill’s name in the copies of this checkout, and none that running code types', (context) => {
+    const places = walkedOrSkip(context).places.filter((place) => place.tech === 'skill')
+    for (const form of ["the skill's folder", "the skill's name"]) expect(places.filter((place) => place.form === form && place.kind === 'a copy').length, form).toBeGreaterThan(0)
     expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 

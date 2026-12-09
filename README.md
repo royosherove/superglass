@@ -1,24 +1,17 @@
 # Superglass
 
-Draw software architecture as on a whiteboard, walk around it in 3D, and let agents work it by command line
-and MCP.
+Superglass is a diagram editor for software architecture that runs on your own computer. Draw in your
+browser, flip the diagram from 2D to 3D, and simulate load to find bottlenecks. AI agents and scripts
+[edit the same diagrams](#use-it-from-the-command-line) through the command line, MCP or HTTP, and the app
+shows each change live.
 
-To draw: [Run it](#run-it). To let agents draw with no window: [Let agents work it](#let-agents-work-it).
+![Superglass showing the example diagram "Agent platform 2027" in 3D](docs/agent-platform-2027-in-3d.png)
 
-![The example "Agent platform 2027" in 3D, as Superglass shows it in a browser](docs/agent-platform-2027-in-3d.png)
+> Early software: tested on Linux with Node 26 only, and the commands, API and file format may still change.
 
-## How it works
+## Quick start
 
-A diagram is shapes and connectors on layers that stack in 3D. A small server on your own computer serves
-the page you draw in and keeps each diagram as one `.superglass.json` file in one folder, the workspace:
-`superglass-diagrams` in your home, or the folder that `start --dir` names. While the app runs, the command
-line, the MCP server and the HTTP API work on the same diagrams, and its page shows each of their changes as
-it is made.
-
-## Run it
-
-You need git and [Node.js](https://nodejs.org) 22.12 or newer; to draw, a browser with WebGL. Tried on Linux
-with Node 26 only: not on a Mac, not on Windows, not with Node 22.
+You need git, [Node.js](https://nodejs.org) 22.12 or newer, and a browser with WebGL.
 
 ```bash
 git clone https://github.com/royosherove/superglass.git
@@ -28,95 +21,91 @@ npm run build
 npx superglass start
 ```
 
-`start` runs the server in the background, opens the app in your browser at `http://127.0.0.1:4317` and
-prints what works. `npx superglass doctor` checks again, and `npx superglass stop` stops the app.
+The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` stops it.
 
-- Type `npx superglass` in this repository's folder only: Superglass is not on npm, and anywhere else npx
-  would look there for a package of that name. Run `npm link` once here to type `superglass start` anywhere.
-- Pictures (PNG, PDF), videos and 3D models also need Chromium: `npx playwright-core install chromium`,
-  typed here; a bare Linux wants system libraries too. SVG, PowerPoint and JSON exports work without it.
-- In an unpacked release (a folder with `RELEASE.json`) nothing is installed or built, and no pictures are
-  drawn: type `./superglass` for `npx superglass`, as in `./superglass start`.
+- `npx superglass doctor` shows what works and what is missing.
+- Superglass is not on npm, so `npx superglass` works only in the Superglass folder. Run `npm link` there
+  once, and `superglass start` works in any folder.
 
-## Draw it yourself
+## Features
 
-- File, "Browse examples" opens finished drawings; Help, "Tutorials" teaches the app on a practice drawing.
-- The backtick key (`` ` ``) switches between 2D and 3D, `/` adds a shape by its name, and Ctrl+K (Cmd+K on
-  a Mac) finds every command.
-- A drawing is also a factory that runs: tell one piece of work as a story, simulate a day of load, and see
-  where work waits.
-- Icons and shapes of your own: copy a folder of `.svg` files (a pack) into `packs/` in the workspace, and
-  Insert, "My shapes" shows it. [Packs](docs/api.md#packs) says what a pack may hold.
-- The app opens in the classic UI. "Simple UI" in the status bar switches to the simpler interface that the
-  picture shows, which is still being built; "Classic UI" at the foot of the window switches back.
-- "Agent" in the app is a chat with a coding agent of your own, installed on your computer, such as Claude
-  Code: it draws in the diagram you have open. Superglass works without one.
-  `npx superglass doctor --try-agent`, typed in this repository's folder, asks it one short question and
-  says whether it answers.
+- **2D and 3D**: draw shapes and connectors on layers, then press `3` to see the layers stack in 3D.
+- **Ready-made shapes**: about 200, from services and databases to AI agents, plus AWS's own service icons.
+- **Diagrams that run**: click "AI factory" in the top bar to tell a story step by step, simulate a day of
+  load, and find the bottleneck.
+- **Open to AI agents and scripts**: a command line, an MCP server and an HTTP API.
+- **Chat with an agent**: your own coding agent, such as Claude Code, draws in the diagram you have open.
+- **Export formats**: SVG, PowerPoint, PDF, PNG, video and 3D models.
+- **Plain files**: a diagram is one `.superglass.json` file. Copy it and back it up like any other file.
 
-## Let agents work it
+## Draw
 
-Superglass is made to be worked headlessly, with no window and no person at the screen. An agent or a script
-makes, reads, changes and exports diagrams by the command line: `superglass --help` lists every command and
-the [exit codes](docs/cli.md#output---json-and-exit-codes), and every command has `--help` and takes
-`--json`. After the first four lines of [Run it](#run-it) and `npm link` in this repository's folder, in any
-folder:
+- To look around, open "Browse examples" in the File menu. To learn the app, open "Tutorials" in the Help menu.
+- Press `/` to add a shape by name, or Ctrl+K (Cmd+K on a Mac) to find any command.
+- The app saves your drawing in your browser as you work. "Save diagram" in the File menu writes it to a file.
+- Superglass has two interfaces. The app opens in the classic UI. The screenshot above shows the simple UI,
+  which is still being built. "Simple UI" in the status bar switches to it, and "Classic UI" in the same
+  place switches back.
+
+## Use it from the command line
+
+After the [quick start](#quick-start), run `npm link` once in the Superglass folder. Then, with the app
+running, type in any folder:
 
 ```bash
-superglass new "Checkout"                                         # makes checkout (checkout-2 if taken)
-superglass add-shape checkout --concept service --label Orders    # change it
+superglass new "Checkout"
+superglass open checkout
+superglass add-shape checkout --concept service --label Orders
 superglass add-shape checkout --concept database --label "Orders DB"
 superglass connect checkout Orders "Orders DB" --label SQL
-superglass outline checkout                                       # read it, as text
-superglass export checkout --out checkout.svg                     # export it: the ending names the format
+superglass outline checkout
+superglass export checkout --out checkout.svg
 ```
 
-`superglass apply <diagram> <file>` makes many changes in one step, from a JSON list of
-[operations](docs/api.md#operations); `superglass new <name> --from-ops <file>` makes a diagram from one.
+`open` shows the diagram in your browser. Watch the next commands change it. `outline` prints the diagram as
+text. `export` takes the format from the file extension.
 
-- **Where the commands work.** A diagram named by its id is in the app's workspace while the app runs, and
-  in `./diagrams` of the current folder when no server runs: a folder that changes with an agent's shell.
-  For one place, run the server with no window, `superglass start --no-open`: every command and the MCP
-  server then work on its workspace, from any folder. `--dir <folder>` names another folder and a path
-  (`./checkout.superglass.json`) one file: both are read and written directly, whether the app runs or not.
-- **The MCP server.** `npx superglass mcp --config`, typed in this repository's folder, prints the entry for
-  an MCP client's configuration (for Claude Code, `.mcp.json` in a project's folder). Its tools list,
-  create, read, change, lay out, check and export diagrams and run them as factories; with Chromium added,
-  `screenshot_diagram` returns the picture, so a model sees what it drew. It draws into the running app;
-  with none running it starts a server of its own, which keeps its diagrams in `./diagrams` of the folder
-  its client starts it in and stops with it.
-- **The skill.** `npx superglass skill install`, typed in the same folder, copies a skill to where Claude
-  Code looks for skills (`--target` names another agent or a folder): when and how to use Superglass, with
-  the MCP tools where an agent has them and the command line otherwise.
+- **Scripts**: `superglass --help` lists every command. Each one has `--help` and `--json`, and its exit
+  code says what happened.
+- **App running**: the commands work on the app's diagrams, in `superglass-diagrams` in your home folder.
+- **No app running**: the commands work on files in `./diagrams`, in the folder where you run them.
+- **Headless**: `superglass start --no-open` starts the app without opening a browser.
+- **Chromium**: commands and MCP tools need it to export PNG, PDF, video and 3D models. SVG, PowerPoint and
+  JSON work without it. Add it in the Superglass folder: `npx playwright-core install chromium`.
 
-## What it does on your computer
+## Use it from an AI agent (MCP)
 
-- **It listens** on `127.0.0.1:4317`. Who can reach it? Only programs and pages of this computer. Nothing
-  asks who a person is: whoever runs a program here can read and change every diagram, start your agent on
-  your login and make the server download a diagram from the web. Do not open its port to a network.
-- **It writes** into the workspace folder, the system's temporary folder (a log, and a working folder for
-  each chat) and your browser's storage. A command also writes what you ask it for: an export, the skill.
-- **It starts**, as your own user, the server, your browser, your agent programs and, for pictures, Chromium
-  with no window. An `agent.json` in the workspace can name another program: keep that folder yours.
-- **It calls outside** nothing by itself. What goes out goes where you point it, such as dictation to a
-  speech program of your own, the live feed to an address you type, or your agent to its own service.
-- **No telemetry**: no analytics, no crash reports, no check for updates.
+Run `npm link` in the Superglass folder first, as above. Then, in any folder:
 
-The whole list, and how to report a security fault: [SECURITY.md](SECURITY.md), in the repository.
+```bash
+superglass mcp --config
+superglass skill install
+```
 
-## Read more
+`mcp --config` prints the entry for your MCP client's config (Claude Code: `.mcp.json`). `skill install`
+teaches Claude Code to use Superglass. With the app running, the agent draws in it. With no app running, the
+MCP server keeps its diagrams in `./diagrams`, in the folder where your MCP client starts it.
 
-- [Running Superglass](docs/running.md): checking, updating and removing it, the agents of the chat
-- [The command line](docs/cli.md), [the MCP server](docs/mcp.md), [the HTTP API](docs/api.md)
-- [The chat with an agent](docs/agent.md), [extensions](docs/extensions.md)
-- [What each version brought](docs/changelog.md): the commands, the API and the file format may still change
-- In the repository: [every page of the docs](docs/README.md),
-  [how to report a fault or send a change](CONTRIBUTING.md)
+## Security
 
-## Licence
+Superglass listens on `127.0.0.1:4317`. Only your own computer can reach it. There is no password, so do not
+open that port to a network. Superglass sends no telemetry. [SECURITY.md](SECURITY.md) lists what it writes,
+which programs it starts and how to report a security problem.
 
-MIT: see [LICENSE](LICENSE). The AWS Architecture Icons under `src/art/official/aws/`, in the repository,
-are AWS's and are not under the MIT licence: see the notice in that folder. A few things in the repository
-are other people's work and keep their own terms: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) names
-them and carries their licences. The names of products in the app and on its pages are their owners'
-trademarks, used to name what a diagram shows; Superglass is not endorsed by any of them.
+## Documentation
+
+- [Running Superglass](docs/running.md): check, update and remove it, and where things are kept
+- [Command line](docs/cli.md), [MCP server](docs/mcp.md) and [HTTP API](docs/api.md)
+- [Chat with an agent](docs/agent.md), [extensions](docs/extensions.md) and [your own icons](docs/api.md#packs)
+- [Changelog](docs/changelog.md) and [all docs](docs/README.md)
+
+## Contributing
+
+To report a bug or send a change, open an issue first: [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+
+## License
+
+[MIT](LICENSE). The AWS Architecture Icons in `src/art/official/aws/` belong to AWS and are not under MIT: see
+the [notice](src/art/official/aws/NOTICE.md) there. Third-party work keeps its own license terms:
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Product names are trademarks of their owners, used to label
+what a diagram shows. Superglass is not endorsed by any of them.

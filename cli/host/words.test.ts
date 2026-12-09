@@ -102,11 +102,15 @@ describe('the sentences of start and doctor', () => {
 
   it('stand in the README where it says who can reach the app and that there is no licence question left', async () => {
     const text = await page('README.md')
-    expect(text).toContain('Only programs and pages of this computer.')
+    expect(text).toContain('Only your own computer can reach it.')
     expect(text).toContain('npx superglass start')
     expect(text).toContain('npx superglass doctor')
+    expect(text).not.toMatch(/Vite|Oxlint|React Compiler/)
+  })
+
+  it('stand in the page of running the app where it tries the agent and where it starts a release', async () => {
+    const text = await page('docs/running.md')
     expect(text).toContain('npx superglass doctor --try-agent')
     expect(text).toContain('./superglass start')
-    expect(text).not.toMatch(/Vite|Oxlint|React Compiler/)
   })
 })

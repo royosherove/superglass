@@ -6,15 +6,8 @@ cli/host/installed.ts	the command	ad. A bare `superglass` is on the
 cli/host/installed.ts	the command	folder by `superglass` where `npm
 cli/main.ts	the command	* The `superglass` command, a
 cli/main.ts	the command	n.js` (the `superglass`
-cli/paths.ts	kept: the skill's folder	'skills', 'arch3d')
 cli/release/plan.ts	the command	heir text: `superglass`, and `supe
 cli/run.ts	the command	* The `superglass` command: f
-cli/skill.ts	kept: the skill's folder	der to put `arch3d/` into, or
-cli/skill.ts	kept: the skill's folder	to, or the `arch3d` folder its
-cli/skill.ts	kept: the skill's name	ILL_NAME = 'arch3d'
-cli/skill.ts	kept: the skill's name	LL.md named arch3d), so it is
-cli/skillFiles.ts	kept: the skill's name	ame:\s*["']?arch3d["']?\s*$/m.
-cli/skillFiles.ts	kept: the skill's name	lls itself `arch3d`: something
 cli/vocabulary.ts	kept: a format id or mark	a kind: { "arch3d": "shape/1"
 docs/ARCHITECTURE.md	the command	.js` | the `superglass` bin: runs
 docs/ARCHITECTURE.md	the command	cli/`: the `superglass` command (n
@@ -43,7 +36,6 @@ mcp/server.ts	kept: a format id or mark	"parts": { "arch3d": "shape/1"
 mcp/server.ts	kept: a format id or mark	concept: { "arch3d": "shape/1"
 mcp/server.ts	kept: a name in the temporary folder	(tmpdir(), 'arch3d')
 server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
-skills/arch3d/SKILL.md	kept: the skill's name	name: arch3d
 skills/arch3d/SKILL.md	the command	2. **The `superglass` command**
 skills/arch3d/SKILL.md	the command	If `superglass` is not on
 skills/arch3d/SKILL.md	the command	t as `node <superglass folder>/cli

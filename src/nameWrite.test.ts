@@ -67,7 +67,7 @@ const LEFT_SAID = NAME.command === KEPT_WORD ? ['Left as it is: the small word b
 const KEPT_SAID =
   NAME.command === KEPT_WORD
     ? /^ {2}- Kept as they are, by design: 5 places of spellings that files and other programs know: a format id or mark 3, a file's ending or name 1, the skill's name 1\.$/
-    : /^ {2}- Kept as they are, by design: 6 places of spellings that files and other programs know: a format id or mark 3, the skill's folder 2, a file's ending or name 1\.$/
+    : /^ {2}- Kept as they are, by design: 6 places of spellings that files and other programs know: a format id or mark 5, a file's ending or name 1\.$/
 
 /** The lines of a made tree's pages that a change pushed past the wrap: longer than it after the change, and not before. */
 function pushedPast(before: Record<string, string>, turned: Record<string, string>): string[] {

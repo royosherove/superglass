@@ -26,7 +26,7 @@ const anchored = (words: string) => words.toLowerCase().replace(/ /g, '-')
  * running code says the small word twice: once as the command and once as a spelling that stays, each by a row.
  * A row rules that word by itself only while a name of the declaration has it as its command. Where none has,
  * the tree writes its three places of the word by itself in shapes that need no row (a mark inside a file, the
- * skill's folder), so that it holds to its own declaration whatever the checkout's name is.
+ * mark of a run), so that it holds to its own declaration whatever the checkout's name is.
  * Where `name` is its own command, letter for letter, the list holds the row that the command lays for it: the
  * page's description says the name before a colon, in the shape of a failure's prefix.
  * The last line of its guide is as long as a page is wrapped while it says `was`: any longer name pushes it
@@ -56,7 +56,7 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     '',
     `// The title of ${name.withArticle} window; the port comes from --port, and a run's file is marked arch3d-run.`,
     `// The \`${name.command}\` command opens one.`,
-    ruled ? `// A skill that is named \`${KEPT_WORD}\` stays so.` : `// A skill in \`skills/${KEPT_WORD}\` stays so.`,
+    ruled ? `// A skill that is named \`${KEPT_WORD}\` stays so.` : `// A run that is marked \`${KEPT_WORD}-run\` stays so.`,
     `export const title = (drawing: string) => \`\${drawing} – \${NAME.display}\``,
     '',
   ].join('\n')
@@ -78,7 +78,7 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     'docs/home.md': `# Where the diagrams are\n\nA person's diagrams are kept in \`~/${home}\`.\n`,
     'src/home.ts': `// A person's diagrams are kept in ~/${home}.\nconst kept = true\n`,
     'src/home.test.ts': `it('finds the folder', () => {\n  expect(folderIn('/home/ada')).toBe('/home/ada/${home}')\n})\n`,
-    'src/part.test.ts': `it('says the name', () => {\n  expect(title('Checkout')).toBe('Checkout – ${name.display}')\n  expect(${ruled ? "skillName()).toBe('arch3d')" : "skillFolder()).toBe('skills/arch3d')"}\n})\n`,
+    'src/part.test.ts': `it('says the name', () => {\n  expect(title('Checkout')).toBe('Checkout – ${name.display}')\n  expect(${ruled ? "skillName()).toBe('arch3d')" : "markOf(run)).toBe('arch3d-run')"}\n})\n`,
     'scripts/name-bare-words.tsv': [
       ...(ruled ? [`docs/guide.md\tkept: a format id or mark\t${beside(page, 'arch3d', '"arch3d" }')}`] : []),
       `docs/guide.md\tthe command\t${beside(page, name.command, `\`${name.command}\` command`)}`,

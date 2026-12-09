@@ -2681,6 +2681,7 @@ as small files. It is data, never a program: nothing of a pack is run, and the s
 is looked at again at every question, so a pack is there at the next one after the copy, with no restart.
 `examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
 folder `packs/` when it starts, where nothing stands under that name.
+In the app, "My shapes" in the Insert menu shows the icons of each pack.
 
 - **With the small file `arch3d-pack.json`** a pack says what it is: `{ "format": "arch3d-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its

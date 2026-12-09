@@ -20,7 +20,7 @@ the background, the app in your browser.
 ## The road
 
 You need [Node.js](https://nodejs.org) 22.12 or newer, and this repository: clone it as
-[Run it](../README.md#run-it) says. In its folder:
+[Quick start](../README.md#quick-start) says. In its folder:
 
 ```bash
 npm install              # once: fetches what the app is built from
@@ -110,6 +110,8 @@ pptxgenjs) with everything they need. `RELEASE.json` in it says which version it
 which packages it carries: nothing of the computer that made it. It holds no library of the page's sources,
 no source maps (unless it was made with `--maps`), and **nothing that draws pictures**: see
 [Pictures](#pictures).
+A release holds the README, but not four pages that the README links: `SECURITY.md`, `CONTRIBUTING.md`,
+`docs/README.md` and the notice of the AWS icons. They are in the repository.
 
 **To update**: unpack the new release beside the old one. In the new folder: `./superglass stop` (it stops the
 app whichever release started it), then `./superglass start`. Your diagrams are in the workspace, not in the

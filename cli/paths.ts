@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 
 /**
  * Where Superglass is installed: the folder that holds `package.json`, the built web app (`dist/`), the bundled
@@ -48,7 +48,7 @@ export function appDir(): string {
 
 /** The agent skill that `superglass skill install` copies. */
 export function skillDir(): string {
-  return path.join(packageRoot(), 'skills', 'arch3d')
+  return path.join(packageRoot(), 'skills', TECH.skill.written)
 }
 
 /** The command line of an installation: the one place where its path is put together. */

@@ -2,7 +2,7 @@ import { copyFile, mkdir, readdir, realpath, stat, writeFile } from 'node:fs/pro
 import path from 'node:path'
 import { AGENT_KINDS } from '../src/api/connect'
 import type { AgentKind } from '../src/api/connect'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { CliError, EXIT } from './errors'
 import { pathSaid } from './pathSaid'
 import { isArch3dSkill, listFiles, LOCAL_FILE } from './skillFiles'
@@ -18,7 +18,7 @@ export { listFiles, LOCAL_FILE, localNotes } from './skillFiles'
  * written into at all.
  */
 
-export const SKILL_NAME = 'arch3d'
+export const SKILL_NAME = TECH.skill.written
 
 const target = (kind: AgentKind, name: string = AGENT_KINDS[kind].name): { folder: string; name: string } => ({ folder: path.join(...AGENT_KINDS[kind].folder), name })
 
@@ -42,7 +42,7 @@ export interface SkillDestination {
 
 /**
  * Where `--target` points. A harness name gives that harness's skills folder; anything else is a path: a
- * skills folder to put `arch3d/` into, or the `arch3d` folder itself when the path already ends in it.
+ * skills folder to put the skill's own folder into, or that folder itself when the path already ends in its name.
  */
 export function skillDestination(target: string | undefined, home: string, cwd: string): SkillDestination {
   const written = (target ?? 'claude').trim()
@@ -96,7 +96,7 @@ export async function installSkill(source: string, destination: string, force: b
   }
   if (existing !== null && existing.length > 0) {
     if (!(await isArch3dSkill(destination))) {
-      throw new CliError(`${pathSaid(destination)} exists and is not ${NAME.withArticle} skill (it has no SKILL.md named arch3d), so it is left alone. Nothing was written.`, EXIT.refused)
+      throw new CliError(`${pathSaid(destination)} exists and is not ${NAME.withArticle} skill (it has no SKILL.md named ${SKILL_NAME}), so it is left alone. Nothing was written.`, EXIT.refused)
     }
     if (!force) {
       throw new CliError(`The ${NAME.display} skill is already installed in ${pathSaid(destination)}. Nothing was written. Use --force to overwrite it with this version.`, EXIT.refused)

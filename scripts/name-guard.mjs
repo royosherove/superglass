@@ -446,7 +446,10 @@ const KEPT_SHAPES = [
   { form: "a made file's mark", is: ({ word, before, after }) => word === KEPT_WORD && /(?:MADE_BY = |madeBy"?: ?)['"]$/.test(before) && /^ scaffold['"]/.test(after) },
   { form: 'the home folder', tech: 'homeFolder', is: ({ word, after }, tech) => isTechWord(word, tech) && /^-diagrams(?![\w-])/.test(after) },
   // Also where a sentence says the folder that the skill goes into.
-  { form: "the skill's folder", is: ({ word, before, after }) => word === KEPT_WORD && !/^[\w-]/.test(after) && (before.endsWith('skills/') || /\bskill (?:goes into|ends up in:) [`<>\w…]*\/$/.test(before)) },
+  { form: "the skill's folder", tech: 'skill', is: ({ word, before, after }, tech) => isTechWord(word, tech) && !/^[\w-]/.test(after) && (before.endsWith('skills/') || /\bskill (?:goes into|ends up in:) [`<>\w…]*\/$/.test(before)) },
+  // The name in the head of the skill's first page: right behind `name: ` where a line begins, as a page has it,
+  // as a string writes a line's end and as a pattern anchors a line.
+  { form: "the skill's name", tech: 'skill', is: ({ word, before, after }, tech) => isTechWord(word, tech) && /(?:^|\n|\\n|\^)name: $/.test(before) && !/^[\w.-]/.test(after) },
   { form: 'window.arch3d', is: ({ word, before }) => word === KEPT_WORD && before.endsWith('window.') },
   // The key as an entry spells it: behind `mcpServers.` and `mcp_servers.`, behind Gemini's option and `mcp add `, and
   // where `mcpServers` opens its entry, on one line or over a line's end, in JSON and in code.
@@ -685,7 +688,7 @@ const RULED_KEPT = 'kept: '
  * The families that a row may name after "kept: ": the kept shapes' own (but for the one that says only where
  * the word stands), and those that no shape can tell by what stands around the word.
  */
-const FAMILIES = [...KEPT_SHAPES.map(({ form }) => form).filter((form) => form !== A_PROPERTY), "the skill's name", "the health's name", "the browser's database", 'the User-Agent', 'a name in the temporary folder']
+const FAMILIES = [...KEPT_SHAPES.map(({ form }) => form).filter((form) => form !== A_PROPERTY), "the health's name", "the browser's database", 'the User-Agent', 'a name in the temporary folder']
 
 /**
  * The copies that npm reads. The guard holds their `name`s and the first key of their `bin` to the command, and
@@ -1053,6 +1056,9 @@ export function besideTheDeclaration(path, text, names = DECLARED) {
     .map(({ line }) => `${path}:${line}  the name in letters beside its declaration: ${DECLARATION.join(' and ')} spell it in \`NAME\` and in \`EARLIER\` alone; a sentence takes it from \`NAME\`, and a comment says "the product's name"`)
 }
 
+/** The skill's first page: its folder has the name that the declaration writes the skill with. */
+const SKILL_PAGE = `skills/${TECH.skill.written}/SKILL.md`
+
 /** Each copy that is held, with what it must say: a failure names the file, the line and what to write. */
 const HELD = [
   { path: 'package.json', failures: (text, names) => manifestFailures('package.json', text, names, ({ name, bin }) => ({ names: [name], bin })) },
@@ -1065,9 +1071,9 @@ const HELD = [
     ],
   },
   {
-    path: `skills/${KEPT_WORD}/SKILL.md`,
+    path: SKILL_PAGE,
     failures: (text) =>
-      /^name:[ \t]*(.*)$/m.exec(/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '')?.[1].trim() === KEPT_WORD ? [] : [`skills/${KEPT_WORD}/SKILL.md:${lineOf(text, /^name:/gm)}  the skill's name: write ${KEPT_WORD}: agents know the skill by it, and it does not follow the product's name`],
+      /^name:[ \t]*(.*)$/m.exec(/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '')?.[1].trim() === TECH.skill.written ? [] : [`${SKILL_PAGE}:${lineOf(text, /^name:/gm)}  the skill's name: write ${TECH.skill.written}, as ${DECLARATION[0]} writes it (\`TECH.skill\`): agents know the skill by it, and its folder has that name`],
   },
   {
     path: DECLARATION[0],

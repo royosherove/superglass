@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { commandLine } from '../src/api/connect'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { cliScript } from './paths'
 
 /**
@@ -23,12 +23,15 @@ export async function listFiles(dir: string, prefix = ''): Promise<string[]> {
   return out
 }
 
-/** True when the folder holds a skill that calls itself `arch3d`: something this command put there. */
+/** The line of a head that names the skill by a word of the declaration, in quotation marks or in none. */
+const NAMED_AS_THE_SKILL = new RegExp(`^name:\\s*["']?(?:${TECH.skill.read.join('|')})["']?\\s*$`, 'm')
+
+/** True when the folder holds a skill that calls itself by a name of the declaration, today's or an earlier one: something this command put there. */
 export async function isArch3dSkill(dir: string): Promise<boolean> {
   try {
     const text = await readFile(path.join(dir, 'SKILL.md'), 'utf8')
     const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? ''
-    return /^name:\s*["']?arch3d["']?\s*$/m.test(frontMatter)
+    return NAMED_AS_THE_SKILL.test(frontMatter)
   } catch {
     return false
   }

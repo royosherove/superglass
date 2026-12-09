@@ -22,7 +22,7 @@ import { commandName } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { appDir, cliScript, packageRoot, skillDir } from '../paths'
-import { installSkill, localNotes, SKILL_TARGETS, skillDestination } from '../skill'
+import { installSkill, localNotes, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
 import { toCopy } from '../toCopy'
 import { expandHome } from '../where'
 import { mcpEntry } from '../../src/api/connect'
@@ -282,11 +282,11 @@ with the MCP tools when it has them, with this command line otherwise.
   path                   print where the skill is in this installation (to copy or link it yourself)
 
 Options
-  --target <where>       claude (default): ~/.claude/skills/arch3d
-                         kiro:             ~/.kiro/skills/arch3d
-                         codex:            ~/.codex/skills/arch3d
-                         agents:           ~/.agents/skills/arch3d
-                         or a folder: the skill goes into <folder>/arch3d (for a project's own skills,
+  --target <where>       claude (default): ~/.claude/skills/${SKILL_NAME}
+                         kiro:             ~/.kiro/skills/${SKILL_NAME}
+                         codex:            ~/.codex/skills/${SKILL_NAME}
+                         agents:           ~/.agents/skills/${SKILL_NAME}
+                         or a folder: the skill goes into <folder>/${SKILL_NAME} (for a project's own skills,
                          use for example --target .claude/skills)
   --force                overwrite ${NAME.withArticle} skill that is already there. Without it nothing is
                          overwritten; a folder that is not ${NAME.withArticle} skill is never written into.

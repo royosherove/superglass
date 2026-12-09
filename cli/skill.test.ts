@@ -2,11 +2,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { packageRoot, skillDir } from './paths'
 import { run } from './run'
 import { installSkill, listFiles, LOCAL_FILE, localNotes, skillDestination } from './skill'
+import { isArch3dSkill } from './skillFiles'
 
 let root: string
 
@@ -123,6 +125,22 @@ describe('installSkill', () => {
     const file = path.join(root, 'a-file')
     await writeFile(file, 'x')
     await expect(installSkill(skillDir(), file, true)).rejects.toMatchObject({ exit: EXIT.refused })
+  })
+
+  it('takes a folder whose SKILL.md names the skill by any word of the declaration for the skill, and one that names another, or has no SKILL.md, for none', async () => {
+    /** A folder of its own, with a SKILL.md of that head where one is given. */
+    const folderWith = async (folder: string, head?: string): Promise<string> => {
+      const dir = path.join(root, 'named', folder)
+      await mkdir(dir, { recursive: true })
+      if (head !== undefined) await writeFile(path.join(dir, 'SKILL.md'), `---\n${head}\ndescription: a skill\n---\n`)
+      return dir
+    }
+    const heads = TECH.skill.read.flatMap((name) => [`name: ${name}`, `name: "${name}"`, `name: '${name}'`])
+    const taken = await Promise.all(heads.map(async (head, index) => isArch3dSkill(await folderWith(`ours-${index}`, head))))
+    expect(taken).toEqual(heads.map(() => true))
+    const others = [`name: ${TECH.skill.read[0]}-notes`, `name: my${TECH.skill.read[0]}`, 'name: another', `title: ${TECH.skill.read[0]}`, undefined]
+    const left = await Promise.all(others.map(async (head, index) => isArch3dSkill(await folderWith(`other-${index}`, head))))
+    expect(left).toEqual(others.map(() => false))
   })
 
   it('adds LOCAL.md when given what to say', async () => {

@@ -80,7 +80,7 @@
     "vite": "^8.3.6",
     "vitest": "^5.1.1"
   },
-  "description": "Draw software architecture as on a whiteboard, walk around it in 3D, and let agents work it by command line and MCP.",
+  "description": "A diagram editor for software architecture that runs on your own computer: draw in 2D and 3D, simulate load, and let AI agents edit the same diagrams through the command line and MCP.",
   "author": "Roy Osherove",
   "homepage": "https://github.com/royosherove/superglass#readme",
   "repository": {
