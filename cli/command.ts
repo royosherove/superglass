@@ -63,7 +63,7 @@ export const GLOBAL_HELP = `Everywhere
   --server <url>         the ${NAME.display} server to talk to (default: ${variableWritten('SERVER')}, else
                          http://127.0.0.1:4317, or the port ${variableWritten('PORT')} names, when it answers;
                          else the app "start" started for this folder: its note,
-                         .arch3d-started.json, is read in ./diagrams here (or --dir, or
+                         ${TECH.startNote.written}, is read in ./diagrams here (or --dir, or
                          ${variableWritten('DIR')}), then in the workspace "start" uses)
   -d, --dir <folder>     work on this workspace folder directly, without a server (when no server
                          is running: ${variableWritten('DIR')}, else ./diagrams)

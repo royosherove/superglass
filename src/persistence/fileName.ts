@@ -90,10 +90,13 @@ export function fileNameFor(diagramName: string, livesIn: string | null = null):
   return baseName(diagramName, 'Untitled diagram', ENDING_IN_NAME) + ending
 }
 
-/** The extension of a run saved to a file of its own. Compound, like a diagram's, so it still opens as JSON. */
-export const RUN_FILE_EXTENSION = '.arch3d-run.json'
+/** The ending that a newly saved run's file gets. Compound, like a diagram's, so it still opens as JSON. */
+export const RUN_FILE_EXTENSION = fileEndWritten('run')
+
+/** What a scenario's name may end with already: every ending of a run's file, else `.json`, each in any capitals. */
+const RUN_ENDING_IN_NAME = new RegExp(`(?:${[...fileEndsRead('run'), '.json'].map(literally).join('|')})$`, 'i')
 
 /** The file name a run is saved under: the name of the scenario it ran, made safe, plus the extension. */
 export function runFileNameFor(scenarioName: string): string {
-  return baseName(scenarioName, 'Untitled run', /(\.arch3d-run)?\.json$/i) + RUN_FILE_EXTENSION
+  return baseName(scenarioName, 'Untitled run', RUN_ENDING_IN_NAME) + RUN_FILE_EXTENSION
 }

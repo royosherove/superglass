@@ -59,3 +59,21 @@ describe('the ending of a drawing’s file', () => {
     }
   })
 })
+
+describe('the ending of a run’s file', () => {
+  it('gives a run’s file the ending that the declaration writes, the earlier one while the form waits and today’s once it has turned, and takes every word’s ending off a name', async () => {
+    const words = { word: 'kit', earlier: ['quib', 'zed'] }
+    const waiting = await readerOf({ ...words, notYet: ['run'] })
+    const turned = await readerOf({ ...words, notYet: [] })
+    expect([waiting, turned].map((reader) => reader.fileEndWritten('run'))).toEqual(['.quib-run.json', '.kit-run.json'])
+    expect([waiting, turned].map((reader) => reader.fileNameWritten('run', 'monday'))).toEqual(['monday.quib-run.json', 'monday.kit-run.json'])
+    // What is read is the same before and after: every word's ending, today's first.
+    const read = ['.kit-run.json', '.quib-run.json', '.zed-run.json']
+    expect([waiting, turned].map((reader) => reader.fileEndsRead('run'))).toEqual([read, read])
+    expect(read.map((end) => turned.fileNameParts('run', `monday${end}`))).toEqual(read.map((end) => ({ stem: 'monday', end })))
+    // A drawing's ending is no run's, and a run's is no drawing's.
+    expect([turned.fileNameParts('run', 'monday.kit.json'), turned.fileNameParts('drawing', 'monday.kit-run.json')]).toEqual([undefined, undefined])
+    // Today's declaration: a new file is written with one of the endings that are read.
+    expect(fileNamesRead('run', 'monday')).toContain(fileNameWritten('run', 'monday'))
+  })
+})

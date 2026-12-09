@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { realpathSync, writeSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -124,6 +124,24 @@ describe('a start in the background', () => {
     const ran = await arch3d(['start', '--port', '0', '--no-open', '--dir', path.join(root, 'start-two-names')], twoFolders())
     expect(ran.err).toBe(LINE)
     expect(ran.out.split('\n')[0]).toBe(`${NAME.display} is running at ${server.url} in the background (process 4242)`)
+  })
+
+  it('`start` leaves a note of the app that it started under each name that is written, the same one line in each and no other note, and a second `start` on another port finds that app by it and starts nothing', async () => {
+    const { arch3d, serve } = await installation(false)
+    const { noteNames } = await import('./found')
+    const app = await serve('start-notes')
+    server = app
+    started.url = app.url
+    const workspace = path.join(root, 'start-notes')
+    const start = () => arch3d(['start', '--port', '0', '--no-open', '--dir', workspace])
+    expect((await start()).out.split('\n')[0]).toBe(`${NAME.display} is running at ${app.url} in the background (process 4242)`)
+    const { read, written } = noteNames()
+    expect((await readdir(workspace)).filter((name) => read.includes(name)).sort()).toEqual([...written].sort())
+    expect(await Promise.all(written.map((name) => readFile(path.join(workspace, name), 'utf8')))).toEqual(written.map(() => `{"url":"${app.url}"}\n`))
+    // Typed again, the line starts nothing: where the note were not read, the stand-in would say a second start.
+    const again = await start()
+    expect(again.out).toContain('no second one was started')
+    expect(again.code).toBe(EXIT.refused)
   })
 })
 

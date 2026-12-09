@@ -79,6 +79,10 @@ export interface TechForms extends TechWords {
   skill: Readonly<TechForm>
   /** The name of the file by which a starter repository is known. The starter's drawing is spelled with the same word. */
   starterMark: Readonly<TechForm>
+  /** The ending of the file of a run that is saved by itself. */
+  run: Readonly<TechForm>
+  /** The name of the note that `start` leaves in a workspace: where its app answers. */
+  startNote: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

@@ -119,3 +119,24 @@ describe('the ending that a drawing’s file is given', () => {
     expect(drawings.map((drawing) => named(drawing, 'Checkout.kit.json'))).toEqual(drawings.map(() => 'Checkout.kit.json'))
   })
 })
+
+describe('the ending that a run’s file is given', () => {
+  it('gives a run’s file the ending that the declaration writes: the earlier one while the form waits, today’s once it has turned', async () => {
+    for (const [notYet, written] of [
+      [['run'], '.quib-run.json'],
+      [[], '.kit-run.json'],
+    ] as const) {
+      const names = await namesOf([...notYet])
+      expect(names.RUN_FILE_EXTENSION).toBe(written)
+      expect(names.runFileNameFor('A working day')).toBe(`A working day${written}`)
+    }
+  })
+
+  it('takes every ending of a run’s file off a scenario’s name before it gives one, whatever its capitals: no name ends in both, and a drawing’s ending is no run’s', async () => {
+    const { runFileNameFor: named } = await namesOf(['run'])
+    // A scenario may be named after the file of a run of it.
+    const scenarios = ['A working day.kit-run.json', 'A working day.quib-run.json', 'A working day.ZED-RUN.JSON', 'A working day.json']
+    expect(scenarios.map((scenario) => named(scenario))).toEqual(scenarios.map(() => 'A working day.quib-run.json'))
+    expect(named('Payments.kit.json')).toBe('Payments.kit.quib-run.json')
+  })
+})

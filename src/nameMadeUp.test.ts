@@ -133,7 +133,8 @@ async function commandLineSays(notYet: readonly string[]) {
   }
   const top = topHelp()
   const helps = new Map(COMMANDS.map((command) => [command.name, commandHelp(command)]))
-  return { ending: tech.drawing.written, head: tech.variable.written, skill: tech.skill.written, top, refusal, show: helps.get('show') ?? '', texts: [top, refusal, ...helps.values()] }
+  const help = (command: string): string => helps.get(command) ?? ''
+  return { ending: tech.drawing.written, head: tech.variable.written, skill: tech.skill.written, note: tech.startNote.written, top, refusal, show: help('show'), start: help('start'), stop: help('stop'), texts: [top, refusal, ...helps.values()] }
 }
 
 describe('made-up technical words in the declaration’s place', () => {
@@ -189,5 +190,16 @@ describe('made-up technical words in the declaration’s place', () => {
     expect(linesWith(folders([waiting.skill]), waiting.texts)).toHaveLength(5)
     expect(linesWith(folders([turned.skill]), waiting.texts)).toEqual([])
     expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.skill, turned.skill)))
+  })
+
+  it('the helps of the command line name the note of start as the declaration writes it: with the earlier word while the form waits, with today’s once it has turned, and no other letter turns with it', async () => {
+    const waiting = await commandLineSays(['startNote'])
+    const turned = await commandLineSays([])
+    // A text that types the note's name by its letters says that name under any declaration.
+    expect(linesWith(TECH.startNote.read, [...waiting.texts, ...turned.texts])).toEqual([])
+    expect(waiting.start).toContain(`(the file ${waiting.note},`)
+    expect(waiting.stop).toContain(`${waiting.note}, is read in`)
+    expect(linesWith([turned.note], waiting.texts)).toEqual([])
+    expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.note, turned.note)))
   })
 })

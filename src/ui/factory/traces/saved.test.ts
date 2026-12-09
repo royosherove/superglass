@@ -90,6 +90,17 @@ describe('a recorded run saved from Superglass, opened again', () => {
     expect(JSON.stringify(useDoc.getState().doc)).not.toContain('example-model-1')
   })
 
+  it('opens a recorded run that was saved under every ending of a run’s file, and under a name that is none: the door reads what the file holds', () => {
+    const { text } = savedFirst()
+    for (const name of [...TECH.run.read.map((ending) => `saved${ending}`), 'yesterday.json']) {
+      expect(openText(text, name), name).toBe('opened')
+      expect([useTraces.getState().inHand!.saved, useRun.getState().run!.source], name).toEqual([true, 'recorded'])
+      // The record is let go before the next opening.
+      resetTraces()
+      useRun.getState().unload()
+    }
+  })
+
   it('when the drawing changes under it nothing is placed again: the same record stays on the stage at its moment, and the block says what the drawing no longer has', () => {
     const { text } = savedFirst()
     expect(openText(text, 'saved.arch3d-run.json')).toBe('opened')

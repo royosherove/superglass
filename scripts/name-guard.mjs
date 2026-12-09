@@ -366,10 +366,14 @@ const ENDS_AS_JSON = String.raw`(?:\)\?)?\\?\.json(?!\w)`
 const ENDS_A_STARTERS_MARK_FILE = new RegExp(`^-starter${ENDS_AS_JSON}`, 'i')
 const ENDS_A_STARTERS_DRAWING = new RegExp(`^${ENDS_AS_JSON}`, 'i')
 
+/** What stands behind the word in the name of the note that `start` leaves. */
+const ENDS_THE_NOTE_OF_START = new RegExp(`^-started${ENDS_AS_JSON}`, 'i')
+
 /**
  * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: the
  * kind of file or none, a second ending or none, and how the ending ends. `drawing`,
- * behind a technical word: a second ending or none, and how the ending ends. A second ending is a dot, the kept
+ * behind a technical word: a second ending or none, and how the ending ends. `run`, behind a technical word:
+ * `-run`, a second ending or none, and how the ending ends. A second ending is a dot, the kept
  * word or a technical word, and the kind of a run or of an extension, or none: a file that is named after
  * another file has that file's ending before its own. Made once for each list of technical words.
  */
@@ -377,7 +381,7 @@ const afterADot = new Map()
 function afterADotOf(tech) {
   if (!afterADot.has(tech)) {
     const second = String.raw`(?:\.(?:${[...new Set([KEPT_WORD, tech.word, ...tech.earlier])].join('|')})(?:-(?:run|ext))?)?`
-    afterADot.set(tech, { kept: new RegExp(String.raw`^(?:-(?:run|ext|started))?${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i') })
+    afterADot.set(tech, { kept: new RegExp(String.raw`^(?:-ext)?${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i'), run: new RegExp(String.raw`^-run${second}${ENDS_AS_JSON}`, 'i') })
   }
   return afterADot.get(tech)
 }
@@ -438,8 +442,12 @@ const KEPT_SHAPES = [
   // file's name, so that a starter's two names are of one word.
   { form: "a starter's mark file", tech: 'starterMark', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_A_STARTERS_MARK_FILE.test(after) },
   { form: "a starter's drawing", tech: 'starterMark', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('docs/drawing.') && ENDS_A_STARTERS_DRAWING.test(after) },
-  // The endings that stay: a run, an extension, the note that `start` leaves, a pack's small file. In any
-  // capitals and inside a pattern.
+  // A run's file ends with a dot, a technical word, `-run` and `.json`. In any capitals, inside a pattern and before a second ending.
+  { form: "a run's ending", tech: 'run', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && afterADotOf(tech).run.test(after) },
+  // The note that `start` leaves in a workspace: a dot, a technical word and `-started.json`, in any capitals and
+  // inside a pattern.
+  { form: 'the note of start', tech: 'startNote', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_THE_NOTE_OF_START.test(after) },
+  // The endings that stay: an extension, a pack's small file. In any capitals and inside a pattern.
   {
     form: "a file's ending or name",
     is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && ((before.endsWith('.') && afterADotOf(tech).kept.test(after)) || /^-pack\.json(?!\w)/i.test(after)),

@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { variableValue } from '../../src/api/variables.mjs'
+import { TECH } from '../../src/name.mjs'
+import type { TechForm } from '../../src/name.mjs'
 import { ArchClient, defaultServerUrl } from '../client'
 import type { Health } from '../client'
 import { sameFolder } from '../files'
@@ -13,40 +15,61 @@ import { ownFolder, startWorkspace } from './place'
  * address in the workspace; every command that was given no address reads it where nothing answers at the
  * usual one: `stop`, `doctor` and `status` by `serverLookedAt`, the commands that work on diagrams by
  * `resolveWhere` of cli/where.ts, and a second `start` for its own workspace.
+ * A note is looked for under every word of its name, today's first, and the app is the first noted one that
+ * still answers and still shows that workspace. A note is written under the name that is written today and
+ * under each earlier one, never under a newer one.
  */
 
-/** The note's file, in the workspace folder: its name is no diagram's, and the server reads nothing of it. */
-const NOTE = '.arch3d-started.json'
+/**
+ * The names of the note's file in a workspace: none is a diagram's, and the server reads nothing of one. `read`:
+ * every name under which a note is looked for, today's first. `written`: the name that is written today and
+ * each earlier one, so that an older copy of the app finds the app that this one started.
+ */
+export function noteNames(form: Pick<TechForm, 'written' | 'read'> = TECH.startNote): { read: readonly string[]; written: readonly string[] } {
+  return { read: form.read, written: form.read.slice(form.read.indexOf(form.written)) }
+}
 
 export interface Found {
   client: ArchClient
   health: Health
 }
 
-/** Notes where the app of `workspace` answers. A folder that cannot be written keeps no note: the lines `start` prints name the address all the same. */
+/** Notes where the app of `workspace` answers, under each name that is written, each by itself. A folder that cannot be written keeps no note: the lines `start` prints name the address all the same. */
 export function noteStarted(workspace: string, url: string): void {
-  try {
-    writeFileSync(path.join(workspace, NOTE), `${JSON.stringify({ url })}\n`)
-  } catch {
-    // The note is a help, never a condition of starting.
+  for (const name of noteNames().written) {
+    try {
+      writeFileSync(path.join(workspace, name), `${JSON.stringify({ url })}\n`)
+    } catch {
+      // The note is a help, never a condition of starting.
+    }
   }
 }
 
-function notedClient(workspace: string, label?: string): ArchClient | null {
-  try {
-    const note = JSON.parse(readFileSync(path.join(workspace, NOTE), 'utf8')) as { url?: unknown }
-    return typeof note.url === 'string' ? new ArchClient(note.url, label) : null
-  } catch {
-    // No note, or one that names no address: the same as none.
-    return null
+/** A client for each address that the notes of `workspace` name, in the order in which a note is looked for: an address that two notes name is asked once. */
+function notedClients(workspace: string, label?: string): ArchClient[] {
+  const clients: ArchClient[] = []
+  for (const name of noteNames().read) {
+    try {
+      const note = JSON.parse(readFileSync(path.join(workspace, name), 'utf8')) as { url?: unknown }
+      const client = typeof note.url === 'string' ? new ArchClient(note.url, label) : null
+      if (client && !clients.some((noted) => noted.url === client.url)) clients.push(client)
+    } catch {
+      // No note under this name, or one that names no address: the same as none, and it hides no other.
+    }
   }
+  return clients
 }
 
-/** The app of `workspace` where `start` noted it, as long as it still answers there and still shows that folder: a note outlives its app. */
+/**
+ * The app of `workspace` where `start` noted it: the first noted address that still answers and still shows that
+ * folder. A note outlives its app, and two notes may name two addresses, so no name wins by its word.
+ */
 export async function startedApp(workspace: string, label?: string): Promise<Found | null> {
-  const client = notedClient(workspace, label)
-  const health = client && (await client.health(1000))
-  return client && health && (await sameFolder(health.workspace, workspace)) ? { client, health } : null
+  for (const client of notedClients(workspace, label)) {
+    const health = await client.health(1000)
+    if (health && (await sameFolder(health.workspace, workspace))) return { client, health }
+  }
+  return null
 }
 
 /**

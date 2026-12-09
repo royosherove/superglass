@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RunningServer } from '../../server'
-import { TECH } from '../../src/name.mjs'
+import { TECH, techForms } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
-import { noteStarted, serverLookedAt, startedApp, startedInHand } from './found'
+import { noteNames, noteStarted, serverLookedAt, startedApp, startedInHand } from './found'
 import { arch3d, homeOf, testServer } from './testing'
-import { doctorWords, portAgain, startWords, stopLine } from './words'
+import { doctorWords, portAgain, startAgain, startWords, stopLine } from './words'
 
 /**
  * An app that `start` put on another port than the usual one: every line that says how to stop it names its
@@ -196,6 +198,121 @@ describe('the one resolver: a command that is given no address finds the app "st
     const again = await arch3d(root, ['start'], { cwd: path.join(root, 'bare') })
     expect(ran.out).not.toContain('of its own')
     expect(again.out.split('\n')).toContain(startWords.ownDiagrams(1, false, stopIt, ` --port ${server.port}`))
+  })
+})
+
+describe('the notes of one workspace, under every word of the note\'s name', () => {
+  /** A workspace of its own, and its app on a port of its own. */
+  let workspace: string
+  let app: RunningServer
+  /** The note's name of today's word, and its oldest. */
+  const todays = TECH.startNote.read[0]
+  const oldest = TECH.startNote.read[TECH.startNote.read.length - 1]
+  /** An address where nothing listens. */
+  const GONE = 'http://127.0.0.1:1'
+
+  beforeAll(async () => {
+    workspace = path.join(root, 'noted', 'diagrams')
+    app = await testServer(root, workspace)
+  })
+
+  afterAll(() => app.close())
+
+  /** Lays the workspace's notes by hand, each name with the address that its one line names: a name that is left out has no note. */
+  const layNotes = async (notes: Record<string, string>): Promise<void> => {
+    for (const name of TECH.startNote.read) await rm(path.join(workspace, name), { force: true })
+    for (const [name, url] of Object.entries(notes)) await writeFile(path.join(workspace, name), `${JSON.stringify({ url })}\n`)
+  }
+
+  /** A server of a row's own that answers 404 to whatever it is asked, and writes its name into `asked` at each request. */
+  const answersNothing = async (name: string, asked: string[]): Promise<{ url: string; close: () => Promise<void> }> => {
+    const answering = createServer((_request, response) => {
+      asked.push(name)
+      response.writeHead(404).end()
+    })
+    await new Promise<void>((resolve) => answering.listen(0, '127.0.0.1', resolve))
+    const { port } = answering.address() as AddressInfo
+    return { url: `http://127.0.0.1:${port}`, close: () => new Promise((resolve) => answering.close(() => resolve())) }
+  }
+
+  it('names the note under every word of a declaration: read under each, today\'s first, and written under the word that is written and under each earlier one, never under a newer one', () => {
+    const words = { word: 'kit', earlier: ['quib', 'zed'] }
+    const waits = techForms({ ...words, notYet: ['startNote'] }).startNote
+    const turned = techForms({ ...words, notYet: [] }).startNote
+    expect(waits.read).toHaveLength(3)
+    // A form that waits is written with the word before today's: the note has that name and each older one, and not today's.
+    expect(noteNames(waits)).toEqual({ read: waits.read, written: waits.read.slice(1) })
+    expect(noteNames(turned)).toEqual({ read: turned.read, written: turned.read })
+    // Today's declaration: the name that is written, then each earlier one.
+    const { read, written } = noteNames()
+    expect(read).toEqual(TECH.startNote.read)
+    expect(written).toEqual(read.slice(read.indexOf(TECH.startNote.written)))
+  })
+
+  it('notes the address under each name that is written, the same one line in each, and under no other name', async () => {
+    const scratch = path.join(root, 'noted-anew')
+    await mkdir(scratch, { recursive: true })
+    noteStarted(scratch, 'http://127.0.0.1:5000')
+    const { written } = noteNames()
+    expect((await readdir(scratch)).sort()).toEqual([...written].sort())
+    expect(written.map((name) => readFileSync(path.join(scratch, name), 'utf8'))).toEqual(written.map(() => '{"url":"http://127.0.0.1:5000"}\n'))
+  })
+
+  it('finds the app of a workspace by a note under today\'s name alone, and by a note under an earlier name alone', async () => {
+    for (const name of TECH.startNote.read) {
+      await layNotes({ [name]: app.url })
+      expect((await startedApp(workspace))?.client.url, name).toBe(app.url)
+    }
+  })
+
+  it('where two notes name two addresses, the app is the one that still answers for that workspace, whichever name its note has: today\'s is asked first, and a note whose app is gone, or shows another workspace, hides no other', async () => {
+    // The app of the home's workspace answers, and shows another folder than this one.
+    for (const other of [GONE, server.url]) {
+      await layNotes({ [todays]: other, [oldest]: app.url })
+      expect((await startedApp(workspace))?.client.url, `today's note names ${other}`).toBe(app.url)
+      await layNotes({ [todays]: app.url, [oldest]: other })
+      expect((await startedApp(workspace))?.client.url, `the oldest note names ${other}`).toBe(app.url)
+    }
+    const asked: string[] = []
+    const [first, second] = [await answersNothing('the address of the note of today', asked), await answersNothing('the address of the oldest note', asked)]
+    try {
+      await layNotes({ [todays]: first.url, [oldest]: second.url })
+      expect(await startedApp(workspace)).toBeNull()
+      expect(asked).toEqual(['the address of the note of today', 'the address of the oldest note'])
+    } finally {
+      await Promise.all([first.close(), second.close()])
+    }
+  })
+
+  it('a note that cannot be read, or that names what is no address, hides no other note', async () => {
+    for (const broken of ['{', '{ "url": 5000 }', '{"url":"ftp://127.0.0.1"}']) {
+      for (const [good, other] of [[oldest, todays], [todays, oldest]]) {
+        await layNotes({ [good]: app.url })
+        await writeFile(path.join(workspace, other), broken)
+        expect((await startedApp(workspace))?.client.url, `${other} holds ${broken}`).toBe(app.url)
+      }
+    }
+  })
+
+  it('asks an address that both notes name once', async () => {
+    const asked: string[] = []
+    const one = await answersNothing('the one address', asked)
+    try {
+      await layNotes(Object.fromEntries(TECH.startNote.read.map((name) => [name, one.url])))
+      expect(await startedApp(workspace)).toBeNull()
+      expect(asked).toEqual(['the one address'])
+    } finally {
+      await one.close()
+    }
+  })
+
+  it('a start on another port finds, by a note under the oldest name alone, the app that runs on the workspace: it starts no second server, names that app and exits with 4', async () => {
+    await layNotes({ [oldest]: app.url })
+    // The command is typed only where the note is read: where none is, it goes on to start a server.
+    expect((await startedApp(workspace))?.client.url).toBe(app.url)
+    const ran = await arch3d(root, ['start', '--dir', workspace, '--port', '0'])
+    expect(ran.out.split('\n').slice(0, 2).join('\n')).toBe(startWords.sameWorkspace(app.url, workspace, '--port 0', startAgain(workspace), stopLine(app.url, io().env)))
+    expect(ran.code).toBe(EXIT.refused)
   })
 })
 

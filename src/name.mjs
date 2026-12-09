@@ -168,6 +168,10 @@ const TECH_SPELLINGS = {
   skill: (word) => word,
   /** The name of the file by which a starter repository is known. The starter's drawing is spelled with the same word. */
   starterMark: (word) => `.${word}-starter.json`,
+  /** The ending of the file of a run that is saved by itself. */
+  run: (word) => `.${word}-run.json`,
+  /** The name of the note that `start` leaves in a workspace: where its app answers. */
+  startNote: (word) => `.${word}-started.json`,
 }
 
 /** Why three words may not be the technical words, or nothing. */
@@ -205,5 +209,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'skill'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'skill', 'run', 'startNote'],
 })
