@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { nodeCount, nodePosition, openApp, toSettingsTab } from './helpers.ts'
 
 /**
@@ -96,20 +96,38 @@ const onTheNearFace = async (page: Page, along: number): Promise<readonly [numbe
   return [width * along, WALL / 2, depth / 2]
 }
 
+/** Tab goes from stop to stop until this one holds the keyboard. */
+async function tabTo(page: Page, stop: Locator): Promise<void> {
+  for (let tabs = 0; tabs < 40 && !(await stop.evaluate((one) => one === document.activeElement)); tabs++) await page.keyboard.press('Tab')
+  await expect(stop).toBeFocused()
+}
+
+/** The part "Zone walls" of Settings: its heading, which opens and closes its rows; the switch beside it; behind it the slider and its picture. */
+function wallsPart(page: Page) {
+  const part = page.locator('section[aria-label="Zone walls"]')
+  return {
+    part,
+    heading: part.getByRole('button', { name: 'Zone walls', exact: true }),
+    walls: part.getByRole('switch', { name: 'Zone walls: shown' }),
+    slider: part.getByRole('slider'),
+    picture: part.locator('canvas.settings__walls'),
+  }
+}
+
 test('a zone’s walls are 16 high; Settings changes them by keys alone, the stage follows the slider, and the choice is kept in the browser, not in the drawing', async ({ page }) => {
   await openApp(page, REFERENCE)
   expect(await drawnTop(page, RUNTIME)).toBe(WALL)
 
   await page.keyboard.press('ControlOrMeta+Comma')
   await toSettingsTab(page, 'Look')
-  const part = page.locator('section[aria-label="Zone walls"]')
+  const { part, heading, slider, picture } = wallsPart(page)
   await expect(part).toBeVisible()
-  const slider = part.getByRole('slider')
-  // Tab goes from choice to choice until the slider holds the keyboard.
-  for (let tabs = 0; tabs < 40 && !(await slider.evaluate((track) => track === document.activeElement)); tabs++) await page.keyboard.press('Tab')
-  await expect(slider).toBeFocused()
+  // Tab goes from choice to choice until the heading of the walls holds the keyboard; Enter opens their rows, and Tab goes on to the slider.
+  await tabTo(page, heading)
+  await page.keyboard.press('Enter')
+  await tabTo(page, slider)
   await expect(slider).toHaveAttribute('aria-valuetext', 'Large (usual)')
-  await expect(part.locator('canvas.settings__walls')).toBeInViewport({ ratio: 1 })
+  await expect(picture).toBeInViewport({ ratio: 1 })
 
   // The dialog is still open: the stage behind it has the new walls at once.
   await page.keyboard.press('ArrowLeft')
@@ -130,6 +148,107 @@ test('with the walls never shown a zone is the flat frame it was', async ({ page
   await page.addInitScript(() => window.localStorage.setItem('superglass.zoneWalls', '{"shown":"never"}'))
   await openApp(page, REFERENCE)
   expect(await drawnTop(page, RUNTIME)).toBe((await sizeOf(page, RUNTIME)).height)
+})
+
+const INTERFACES = { classic: REFERENCE, simple: `${REFERENCE}&shell=lean` }
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test.describe(`in the ${name} interface`, () => {
+    test('the walls are one line of Settings: by keys, the switch beside their heading hides and shows them on the stage without opening their rows, and Enter and Space on the heading open and close the rows', async ({ page }) => {
+      await openApp(page, query)
+      const flat = (await sizeOf(page, RUNTIME)).height
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
+      const { part, heading, walls, slider } = wallsPart(page)
+      await expect(heading).toHaveAttribute('aria-expanded', 'false')
+      await expect(walls).toBeChecked()
+      await expect(slider).toBeHidden()
+
+      // The line has two stops, the heading and the switch. Space and Enter turn the switch, and the rows stay closed.
+      await tabTo(page, heading)
+      await page.keyboard.press('Tab')
+      await expect(walls).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(walls).not.toBeChecked()
+      await expect.poll(() => drawnTop(page, RUNTIME)).toBe(flat)
+      expect(await page.evaluate(() => window.localStorage.getItem('superglass.zoneWalls'))).toBe('{"shown":"never","size":"large"}')
+      await page.keyboard.press('Enter')
+      await expect(walls).toBeChecked()
+      await expect.poll(() => drawnTop(page, RUNTIME)).toBe(WALL)
+      expect(await page.evaluate(() => window.localStorage.getItem('superglass.zoneWalls'))).toBeNull()
+      await expect(heading).toHaveAttribute('aria-expanded', 'false')
+      // The next stop is past the part: its closed rows take no key.
+      await page.keyboard.press('Tab')
+      expect(await part.evaluate((one) => one.contains(document.activeElement))).toBe(false)
+
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(heading).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(heading).toHaveAttribute('aria-expanded', 'true')
+      await expect(slider).toBeVisible()
+      await expect(part.getByRole('button', { name: 'Reset the walls' })).toBeVisible()
+      await page.keyboard.press('Space')
+      await expect(heading).toHaveAttribute('aria-expanded', 'false')
+      await expect(slider).toBeHidden()
+      await expect(heading).toBeFocused()
+    })
+
+    test('the command “Zone walls…”, found in the list of commands by its words, opens Settings at “Look” with the rows of the walls open: the keyboard is on their heading, and the slider and its picture are whole in view', async ({ page }) => {
+      await openApp(page, query)
+      await page.keyboard.press('ControlOrMeta+K')
+      await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
+      await page.keyboard.type('zone walls')
+      const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'settings.zoneWalls')!.title)
+      await expect(page.locator('.palette__row[aria-selected="true"]')).toContainText(title)
+      await page.keyboard.press('Enter')
+
+      const { heading, slider, picture } = wallsPart(page)
+      await expect(page.locator('.k-dialog.settings').getByRole('tab', { name: 'Look', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(heading).toBeFocused()
+      await expect(heading).toHaveAttribute('aria-expanded', 'true')
+      await expect(heading).toBeInViewport({ ratio: 1 })
+      await expect(slider).toBeInViewport({ ratio: 1 })
+      await expect(picture).toBeInViewport({ ratio: 1 })
+
+      // Opened again as always, the rows are closed.
+      await page.keyboard.press('Escape')
+      await expect(heading).toBeHidden()
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
+      await expect(heading).toHaveAttribute('aria-expanded', 'false')
+    })
+  })
+}
+
+test('the picture of the walls in Settings rests while it is not seen: nothing is painted on it while its rows are closed or another tab shows, and it turns while they are open', async ({ page }) => {
+  await openApp(page)
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await toSettingsTab(page, 'Look')
+  const { heading, picture } = wallsPart(page)
+  const painted = () => picture.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  /** Whether nothing is painted on the picture while a third of a second passes: turning, it changes with every frame. */
+  const rests = async (): Promise<boolean> => {
+    const was = await painted()
+    await page.waitForTimeout(300)
+    return (await painted()) === was
+  }
+  // Closed as Settings opens: the canvas is as one that nobody has painted on.
+  expect(await painted()).toBe(await picture.evaluate((canvas: HTMLCanvasElement) => Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).toDataURL()))
+  expect(await rests()).toBe(true)
+
+  await tabTo(page, heading)
+  await page.keyboard.press('Enter')
+  await expect.poll(rests).toBe(false)
+  await page.keyboard.press('Enter')
+  await expect(picture).toBeHidden()
+  await expect.poll(rests).toBe(true)
+
+  await page.keyboard.press('Enter')
+  await expect.poll(rests).toBe(false)
+  await toSettingsTab(page, 'Mouse')
+  await expect(picture).toBeHidden()
+  await expect.poll(rests).toBe(true)
 })
 
 test('a press on a wall takes the zone, or the connector that crosses the wall there, and never adds a shape; where the zone’s floor is seen through the near wall’s top the press is the floor’s; a press on a shape in the zone takes the shape', async ({ page }) => {

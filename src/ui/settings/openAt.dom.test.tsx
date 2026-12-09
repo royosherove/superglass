@@ -47,10 +47,12 @@ afterEach(() => {
 })
 
 describe('Settings opened at a part', () => {
-  it('puts the keyboard on the first row of that part: "Shown" of "Zone walls"', () => {
+  it('opens the fold of that part and puts the keyboard on its heading’s line: "Zone walls"', () => {
     act(() => openSettingsAt(ZONE_WALLS_PART))
     expect(partWithTheKeyboard()).toBe(ZONE_WALLS_TITLE)
-    expect(document.activeElement).toBe(document.querySelector(`section[aria-label="${ZONE_WALLS_TITLE}"] .k-select`))
+    const line = document.querySelector<HTMLElement>(`section[aria-label="${ZONE_WALLS_TITLE}"] .settings__part-head button`)
+    expect([line?.getAttribute('aria-expanded'), document.getElementById(line!.getAttribute('aria-controls')!)?.hidden]).toEqual(['true', false])
+    expect(document.activeElement).toBe(line)
   })
 
   it('shows the tab that the part stands on: "Look" for "Zone walls", with the part in a panel that is not hidden', () => {

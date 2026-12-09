@@ -72,12 +72,17 @@ describe('the dialog', () => {
     expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Card of a shape', 'Interface text size', 'Connections', 'Agent’s style guide'])
   })
 
-  it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it: the four sizes stand on the line of "Interface text size", and nothing beside any other heading', () => {
+  it('draws a heading alone at the head of its part, as "<h3>" with its class and nothing more, unless the part says what stands beside it or that its rows stand behind it: the four sizes stand on the line of "Interface text size"; the heading of "Zone walls" is the button that opens its rows, closed, with the switch on its line', () => {
     const headOf = (id: string) => document.querySelector(`[data-settings-part="${id}"]`)!.firstElementChild!
-    expect(SETTINGS_PARTS.filter((part) => part.Beside).map((part) => part.title)).toEqual(['Interface text size'])
-    for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
+    expect(SETTINGS_PARTS.filter((part) => part.Beside || part.folds).map((part) => part.title)).toEqual(['Zone walls', 'Interface text size'])
+    for (const { id, title } of SETTINGS_PARTS.filter((part) => !part.Beside && !part.folds)) expect(headOf(id).outerHTML, id).toBe(`<h3 class="settings__part-head">${title}</h3>`)
     const line = headOf('textSize')
     expect([line.className, line.firstElementChild?.tagName, line.firstElementChild?.textContent, line.querySelectorAll('[role="radio"]').length]).toEqual(['settings__part-line', 'H3', 'Interface text size', 4])
+    expect(line.querySelector('h3 button')).toBeNull()
+    const fold = headOf('zoneWalls')
+    const opens = fold.querySelector('h3 > button')
+    expect([fold.className, fold.firstElementChild?.tagName, opens?.textContent, opens?.getAttribute('aria-expanded'), fold.querySelectorAll('[role="switch"]').length]).toEqual(['settings__part-line', 'H3', 'Zone walls', 'false', 1])
+    expect(document.getElementById(opens?.getAttribute('aria-controls') ?? '')?.hidden).toBe(true)
   })
 
   it('opens with the keyboard on the first row, and no line under its parts says what Tab, Enter and Esc do', () => {

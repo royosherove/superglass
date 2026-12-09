@@ -95,6 +95,26 @@
   line-height: var(--control-h);
 }
 
+/*
+ * A part whose rows stand behind its heading (./SettingsDialog.tsx): the fold's line is the heading, in the
+ * heading's own letters and as high as its line. The rows stand under the heading's words, laid out as a part's.
+ */
+.settings__part-head > .settings-fold__line {
+  padding-block: 0;
+}
+
+/* Brought to an edge of its tab, such a part leaves room for the keyboard's ring round its heading's line. */
+.settings__part:has(> .settings__part-line .settings-fold__line) {
+  scroll-margin-block: var(--sp-1);
+}
+
+.settings__part > .settings-fold__rows:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding-left: var(--sp-4);
+}
+
 /* The four interface text sizes keep one box at every size: it does not follow its words, so each size stays where it was pressed. */
 .settings__text-sizes {
   flex: none;
@@ -226,10 +246,14 @@
   border-radius: var(--radius-sm);
 }
 
-/* The part "Zone walls": its picture stands beside both rows, on a drawing's own canvas colour (./zoneWallSketch.ts says which). */
+/* The walls' one row: its name takes its own width and the slider the rest, so that at the largest interface text size the slider's words end before the picture. */
+.settings__walls-size.k-field {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* The part "Zone walls": its picture stands beside its row, on a drawing's own canvas colour (./zoneWallSketch.ts says which). */
 .settings__walls {
   grid-column: 2;
-  grid-row: 1 / span 2;
   border-radius: var(--radius-sm);
 }
 
@@ -309,21 +333,27 @@
 }
 
 /*
- * A line that ends in the button that does its last step: the words take the room, the button stands at the end
- * of their last line, on its baseline where the browser can (at its foot where it cannot).
+ * A line that ends in the button that does its last step, and the line that ends a part's rows with the part's
+ * own reset: the words take the room, the button stands at the end of their last line, on its baseline where the
+ * browser can (at its foot where it cannot).
  */
-.settings-packs__step {
+.settings-packs__step,
+.settings__part-end {
   display: flex;
   gap: var(--sp-3);
   align-items: flex-end;
   align-items: last baseline;
   justify-content: space-between;
+}
+
+.settings-packs__step {
   margin: 0;
   font-size: var(--text-md);
   line-height: 1.4;
 }
 
-.settings-packs__step > .k-btn {
+.settings-packs__step > .k-btn,
+.settings__part-end > .k-btn {
   flex: none;
 }
 

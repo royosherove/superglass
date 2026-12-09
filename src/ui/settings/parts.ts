@@ -14,7 +14,7 @@ import { START_END_TITLE, StartEndPart } from './StartEndPart'
 import { TEXT_SIZE_PART } from './TextSizePart'
 import { isDefaultWalls } from './zoneWallChoice'
 import { onZoneWallsChange, resetZoneWalls, zoneWalls } from './zoneWallChoices'
-import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart } from './ZoneWallPart'
+import { ZONE_WALLS_PART, ZONE_WALLS_TITLE, ZoneWallPart, ZoneWallsShown } from './ZoneWallPart'
 
 /**
  * The parts of the dialog "Settings", in the order they stand in it. A new part is one file, its rows, and one
@@ -39,6 +39,8 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
   {
     id: ZONE_WALLS_PART,
     title: ZONE_WALLS_TITLE,
+    Beside: ZoneWallsShown,
+    folds: true,
     Body: ZoneWallPart,
     atDefaults: () => isDefaultWalls(zoneWalls()),
     reset: resetZoneWalls,

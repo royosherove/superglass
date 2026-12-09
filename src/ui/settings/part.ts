@@ -14,6 +14,11 @@ export interface SettingsPart {
    * part's rows. A control of the kit there is named by the heading. A part without it has its heading alone.
    */
   Beside?: ComponentType
+  /**
+   * The part's rows stand behind its heading: the heading's line opens and closes them, and what stands beside
+   * the heading stays in sight. They are closed as Settings opens, but for the part it was asked to open at.
+   */
+  folds?: boolean
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
   /** Whether every choice of the part is its default: "Reset to defaults" has nothing to bring back then. */

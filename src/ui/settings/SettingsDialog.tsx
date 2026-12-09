@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import type { MouseEvent } from 'react'
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
 import { Button, Dialog, TabPanel, Tabs } from '../kit'
 import { FieldContext } from '../kit/fieldContext'
 import { tabbables } from '../kit/focus'
+import { FoldLine, FoldRows } from './Fold'
 import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
+import type { SettingsPart } from './part'
 import { onPartsChange, partsAtDefaults, resetParts, SETTINGS_PARTS } from './parts'
 import { PACKS_TAB, resetReaches, SETTINGS_TABS } from './tabs'
 import type { SettingsTabId } from './tabs'
@@ -51,7 +54,63 @@ function Foot({ resets, onDone }: { resets: readonly string[]; onDone: () => voi
   )
 }
 
-/** The tab whose last line says where a drawing's own look is set: what a person may look for among these parts. */
+/**
+ * One part as its tab draws it: its heading, what the part says beside the heading, and its rows. Where the rows
+ * stand behind the heading (`folds`), the heading is the line of a fold: a button in the heading, so that it
+ * stays a heading to a screen reader. Such a part is closed as the dialog is drawn, but for the part that
+ * Settings was asked to open at (./openAt.ts), and each opens and closes alone. What stands beside the heading
+ * is outside the button: a press on it does not open the rows. Rows that open come into sight, and rows that
+ * close under the keyboard hand it to the heading's line.
+ */
+function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { part: SettingsPart; strip: string }) {
+  const [open, setOpen] = useState(() => folds && askedPart() === id)
+  const section = useRef<HTMLElement>(null)
+  const head = `${strip}-head-${id}`
+  const rows = `${strip}-rows-${id}`
+  // Rows that open under the lower edge of the tab are brought into sight: a press that showed nothing would look like no press.
+  useEffect(() => {
+    if (open) section.current?.scrollIntoView({ block: 'nearest' })
+  }, [open])
+  const press = ({ currentTarget }: MouseEvent<HTMLButtonElement>): void => {
+    // Closed under the keyboard, the line takes the keyboard: a row that is hidden cannot keep it.
+    if (document.getElementById(rows)?.contains(document.activeElement)) currentTarget.focus()
+    setOpen(!open)
+  }
+  return (
+    <section ref={section} className="settings__part" aria-label={title} data-settings-part={id}>
+      {Beside || folds ? (
+        <div className="settings__part-line">
+          <h3 id={head} className="settings__part-head">
+            {folds ? (
+              <FoldLine open={open} rows={rows} onPress={press}>
+                {title}
+              </FoldLine>
+            ) : (
+              title
+            )}
+          </h3>
+          {Beside && (
+            // A control of the kit on the heading's line is named by the heading, as a row's control is by the row's name.
+            <FieldContext value={{ labelId: head }}>
+              <Beside />
+            </FieldContext>
+          )}
+        </div>
+      ) : (
+        <h3 className="settings__part-head">{title}</h3>
+      )}
+      {folds ? (
+        <FoldRows id={rows} open={open}>
+          <Body />
+        </FoldRows>
+      ) : (
+        <Body />
+      )}
+    </section>
+  )
+}
+
+/** The tab whose last line says where a drawing’s own look is set: what a person may look for among these parts. */
 const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 
 /**
@@ -75,23 +134,8 @@ function Opened({ onClose }: { onClose: () => void }) {
           {tab.id === PACKS_TAB && <PacksTab shown={shown === PACKS_TAB} />}
           {tab.parts
             .flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part))
-            .map(({ id, title, Beside, Body }) => (
-              <section key={id} className="settings__part" aria-label={title} data-settings-part={id}>
-                {Beside ? (
-                  <div className="settings__part-line">
-                    <h3 id={`${strip}-head-${id}`} className="settings__part-head">
-                      {title}
-                    </h3>
-                    {/* A control of the kit on the heading's line is named by the heading, as a row's control is by the row's name. */}
-                    <FieldContext value={{ labelId: `${strip}-head-${id}` }}>
-                      <Beside />
-                    </FieldContext>
-                  </div>
-                ) : (
-                  <h3 className="settings__part-head">{title}</h3>
-                )}
-                <Body />
-              </section>
+            .map((part) => (
+              <Part key={part.id} part={part} strip={strip} />
             ))}
           {tab.id === ENDS_WITH_DRAWINGS_LOOK && <p className="settings__flag-whose">{saidInUse(DRAWINGS_OWN_LOOK)}</p>}
         </TabPanel>

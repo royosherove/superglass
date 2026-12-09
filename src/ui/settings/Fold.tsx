@@ -1,5 +1,38 @@
 import { useId, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+
+interface FoldLineProps {
+  /** Whether the rows behind the line show. */
+  open: boolean
+  /** The id of the rows that the line opens and closes (`FoldRows`). */
+  rows: string
+  onPress: (pressed: MouseEvent<HTMLButtonElement>) => void
+  /** The words of the line: what stands behind it. */
+  children: ReactNode
+}
+
+/**
+ * The line of a fold: a button that opens and closes the rows behind it at a press, Enter or Space. Which way
+ * it is, the button says to a reader of the screen (`aria-expanded`); the mark before its words says it to the
+ * eye (./settings.css).
+ */
+export function FoldLine({ open, rows, onPress, children }: FoldLineProps) {
+  return (
+    <button type="button" className="settings-fold__line" aria-expanded={open} aria-controls={rows} onClick={onPress}>
+      <span className="settings-fold__mark" aria-hidden="true" />
+      {children}
+    </button>
+  )
+}
+
+/** The rows behind a fold's line. They stay in the page while the fold is closed, hidden, so that they keep what they hold. */
+export function FoldRows({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  return (
+    <div id={id} className="settings-fold__rows" hidden={!open}>
+      {children}
+    </div>
+  )
+}
 
 interface FoldProps {
   /** The words of the line: what stands behind it. */
@@ -8,24 +41,18 @@ interface FoldProps {
   children: ReactNode
 }
 
-/**
- * A line of Settings that keeps rows behind it: a button that opens and closes them at a press, Enter or Space.
- * It is closed at first. The rows stay in the page while it is closed, hidden, so that they keep what they hold.
- * Which way it is, the button says to a reader of the screen (`aria-expanded`); the mark before its words says
- * it to the eye (./settings.css).
- */
+/** A line of Settings that keeps rows behind it, closed at first: the line, then its rows. */
 export function Fold({ says, children }: FoldProps) {
   const [open, setOpen] = useState(false)
   const rows = useId()
   return (
     <div className="settings-fold">
-      <button type="button" className="settings-fold__line" aria-expanded={open} aria-controls={rows} onClick={() => setOpen(!open)}>
-        <span className="settings-fold__mark" aria-hidden="true" />
+      <FoldLine open={open} rows={rows} onPress={() => setOpen(!open)}>
         {says}
-      </button>
-      <div id={rows} className="settings-fold__rows" hidden={!open}>
+      </FoldLine>
+      <FoldRows id={rows} open={open}>
         {children}
-      </div>
+      </FoldRows>
     </div>
   )
 }
