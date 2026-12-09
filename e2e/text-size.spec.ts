@@ -266,6 +266,63 @@ for (const [shell, query] of Object.entries({ classic: 'sample=tiny&mode=2d', si
   })
 }
 
+/*
+ * The same where a scroll bar takes room. Every other case runs with the scroll bars hidden, so none takes any;
+ * the two below run in a browser that draws them as the platform does (on a Mac they lie over the rows and take
+ * no room). With rows open under the sizes, the tab's rows can fit at one size and not at the next, so a bar can
+ * come and go at a press.
+ */
+const whereScrollBarsTakeRoom = test.extend({
+  launchOptions: [async ({ launchOptions }, use) => use({ ...launchOptions, args: launchOptions.args?.filter((arg) => arg !== '--hide-scrollbars'), ignoreDefaultArgs: ['--hide-scrollbars'] }), { scope: 'worker' }],
+})
+
+whereScrollBarsTakeRoom('with the rows of the marker open, the dialog’s head, its strip of tabs and the row of sizes take the same room at each of the four sizes, whether or not the tab’s rows fit at that size', async ({ page }) => {
+  await page.addInitScript((key) => window.localStorage.setItem(key, '{"step":"150"}'), KEY)
+  await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Comma')
+  await toSettingsTab(page, 'Look')
+  await page.getByRole('button', { name: 'Marker on what is selected', exact: true }).click()
+  // Rows that open come into sight; the row of sizes is measured with the tab at its top, as it opens.
+  await part(page).evaluate((section) => void (section.closest('[role="tabpanel"]')!.scrollTop = 0))
+  await pageAtRest(page)
+  const atTheLargest = await roomOverTheSizes(page)
+
+  for (const name of ['Usual', '115%', '130%', '150%']) {
+    await option(page, name).click()
+    await pageAtRest(page)
+    await expect(option(page, name)).toHaveAttribute('aria-checked', 'true')
+    expect(await roomOverTheSizes(page), `the room at ${name}`).toEqual(atTheLargest)
+  }
+})
+
+// The bar's room is taken out of the padding at the rows' right, not out of the rows. A window too low for a tab's rows brings the bar.
+whereScrollBarsTakeRoom('on each tab of Settings the rows end where the foot’s "Done" ends, in a window where the tab’s rows fit and in a low one where they scroll', async ({ page }) => {
+  await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Comma')
+  const settings = page.locator('.k-dialog.settings')
+  const tabs = await settings.getByRole('tab').allTextContents()
+  expect(tabs).not.toEqual([])
+
+  for (const tab of tabs) {
+    await toSettingsTab(page, tab)
+    for (const [height, scrolls] of [
+      [720, false],
+      [300, true],
+    ] as const) {
+      await page.setViewportSize({ width: 1280, height })
+      await pageAtRest(page)
+      const done = (await settings.locator('.k-dialog__foot').getByRole('button', { name: 'Done' }).boundingBox())!
+      const rows = await settings.locator('[role="tabpanel"]:not([hidden])').evaluate((panel) => ({
+        scroll: panel.scrollHeight > panel.clientHeight,
+        endAt: [...panel.children].map((row) => Math.round(row.getBoundingClientRect().right * 100) / 100),
+      }))
+      expect(rows.scroll, `${tab}: its rows scroll in a window ${height} px high`).toBe(scrolls)
+      expect(rows.endAt, `${tab} in a window ${height} px high`).not.toEqual([])
+      expect(rows.endAt, `${tab} in a window ${height} px high`).toEqual(rows.endAt.map(() => Math.round((done.x + done.width) * 100) / 100))
+    }
+  }
+})
+
 test('a page that opens with a kept size is large at its first frame, and after a reload', async ({ page }) => {
   await page.addInitScript((key) => {
     window.localStorage.setItem(key, '{"step":"130"}')

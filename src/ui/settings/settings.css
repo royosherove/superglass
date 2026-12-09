@@ -37,6 +37,16 @@
 /*
  * A tab's rows. The panel reaches both edges of the dialog and pads its rows as the kit's body does: the rows are
  * as wide as the body's, the scroll bar stands at the dialog's edge, and no focus ring is cut at the panel's side.
+ * A scroll bar that takes room has that room whether or not it shows: whether the rows fit depends on what is open
+ * and on the interface text size, and a bar that came at a press would move the row of the sizes under the pointer.
+ *
+ * That room is taken out of the padding at the rows' right, so the rows end where the foot's "Done" ends, with a
+ * bar and without. The dialog's body is a query container, so that a rule inside it can read the body's width
+ * (`100cqw`). For what the panel lays out, `100%` is that width less the bar's room, so `100% - 100cqw` is the
+ * room's width with a minus: each child reaches that far into the room, and a bar stands in what was padding.
+ * No width is typed, because a bar is as wide as the browser draws it: where bars lie over the rows there is no
+ * room, the difference is 0 and nothing reaches. The last rule names the dialog too, so that a later rule that
+ * sets all four margins of something the panel lays out does not undo it.
  */
 .settings__panel {
   display: flex;
@@ -47,6 +57,15 @@
   margin: 0 calc(-1 * var(--sp-4));
   padding: var(--sp-2) var(--sp-4) var(--sp-4);
   overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.settings .k-dialog__body {
+  container-type: inline-size;
+}
+
+.settings .settings__panel > * {
+  margin-right: calc(100% - 100cqw);
 }
 
 /* The panel of the icon packs is a stop of the Tab key; the ring sits inside, so that the dialog does not cut it. */
