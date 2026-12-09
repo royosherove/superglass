@@ -2273,14 +2273,23 @@ const KIRO_AND_STRANDS: FirstRows[] = (['B0', 'BASIC'] as const).flatMap((state)
 ])
 
 /*
- * A PERSON'S PACKS OF ICONS are listed where their own shapes are, by the command “My shapes…”, whose title says neither “pack” nor “icons”. The five words a
- * person looks for them by lead with it, typed whole, in the five views and in Basic (wordings of ./alsoSaid.ts that count in Basic too): “pack” led with the
- * shape “Package”, “icon pack” with a shape theme and “icons” with the services of AWS. On the way to a word (“pac”, “ico”) the list is what it was.
+ * A PERSON'S PACKS OF ICONS are listed where their own shapes are, by the command “My shapes…”, whose title says neither “pack” nor “icons”: “icons” and
+ * “my icons” lead with it, typed whole, in the five views and in Basic (wordings of ./alsoSaid.ts that count in Basic too); “icons” led with the services of AWS.
+ * WHAT IS INSTALLED, AND WHERE, is a tab of Settings: “pack”, “packs” and “icon pack” lead with the command that opens it, “Icon packs…”, and “My shapes…”
+ * stands right under it, as the two stand in the registry (“pack” led with the shape “Package”, “icon pack” with a shape theme). On the way to a word (“pac”,
+ * “ico”) the first row is what it was: the command is in the list, behind what was found, until “pack” or “packs” is typed whole (./stepsAside.ts).
  */
 const THE_PACKS_ARE_WITH_MY_SHAPES = 'also asked: a person’s packs of icons are listed with their own shapes'
-const A_PERSONS_PACKS: FirstRows[] = ['pack', 'packs', 'icon pack', 'icons', 'my icons'].flatMap((typed) =>
-  inStates(['B0', 'SIM', 'STORY', 'OBSERVE', 'BOTTLENECK', 'BASIC'], typed, ['insert.myShapes'], THE_PACKS_ARE_WITH_MY_SHAPES),
-)
+const THE_TAB_OF_THE_PACKS_LEADS = 'also asked: the tab of the icon packs leads, and a person’s own shapes stand right under it'
+const BEHIND_UNTIL_A_PACK_IS_TYPED = 'the command of the tab “Icon packs” stands behind until “pack” or “packs” is typed whole: what led leads'
+const WHERE_PACKS_ARE_ASKED_FOR = ['B0', 'SIM', 'STORY', 'OBSERVE', 'BOTTLENECK', 'BASIC'] as const
+const THE_TAB_OF_THE_PACKS = 'settings.iconPacks'
+const A_PERSONS_PACKS: FirstRows[] = [
+  ...['pack', 'packs', 'icon pack'].flatMap((typed) => inStates(WHERE_PACKS_ARE_ASKED_FOR, typed, [THE_TAB_OF_THE_PACKS, 'insert.myShapes'], THE_TAB_OF_THE_PACKS_LEADS)),
+  ...['icons', 'my icons'].flatMap((typed) => inStates(WHERE_PACKS_ARE_ASKED_FOR, typed, ['insert.myShapes'], THE_PACKS_ARE_WITH_MY_SHAPES)),
+  ...inStates(WHERE_PACKS_ARE_ASKED_FOR, 'pac', [c('package')], BEHIND_UNTIL_A_PACK_IS_TYPED, { listed: [THE_TAB_OF_THE_PACKS] }),
+  ...inStates(WHERE_PACKS_ARE_ASKED_FOR, 'ico', ['theme.tiles'], BEHIND_UNTIL_A_PACK_IS_TYPED, { listed: [THE_TAB_OF_THE_PACKS] }),
+]
 
 /*
  * THE THREE COMMANDS ABOUT THE KEPT COPY OF A LINKED DIAGRAM stand behind until “linked”, their own word, is typed whole (`STANDS_BEHIND` of ./stepsAside.ts).

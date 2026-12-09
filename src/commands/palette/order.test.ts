@@ -1759,3 +1759,20 @@ describe('a debugger’s words lead with the first command of their row that can
     expect(found([shape('step', 'Step'), next], 'step over')).toEqual([])
   })
 })
+
+describe('after “/”, the key that adds a shape, a wording that asks for several commands leads with the one that adds to the drawing', () => {
+  const tab = command('settings.iconPacks', 'Icon packs…', { group: 'File' })
+  const myShapes = (more: Partial<CommandDef> = {}) => command('insert.myShapes', 'My shapes…', { group: 'Insert', ...more })
+  /** The ids of the list as “/” opens it, best first. */
+  const afterSlash = (defs: readonly CommandDef[], typed: string) => listed(splitDefs(defs), typed, [], true).map((row) => row.command.id)
+
+  it.each(['pack', 'packs', 'icon pack'])('“%s” leads with “My shapes…” there and with the tab of the icon packs by any other door, the other right under it', (typed) => {
+    const defs = [tab, myShapes()]
+    expect(afterSlash(defs, typed)).toEqual(['insert.myShapes', 'settings.iconPacks'])
+    expect(found(defs, typed)).toEqual(['settings.iconPacks', 'insert.myShapes'])
+  })
+
+  it('moves no row where the command that adds cannot run', () => {
+    expect(afterSlash([tab, myShapes({ enabled: off })], 'pack')).toEqual(['settings.iconPacks', 'insert.myShapes'])
+  })
+})

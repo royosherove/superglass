@@ -185,6 +185,10 @@ export const ALSO_ASKED: Readonly<Record<string, readonly string[]>> = {
   'edit.duplicate': ['duplicate a shape'],
   // Found nothing: no word of the theme's switch says “use”. What “dark” and “dark mode” lead with; a switch: in the dark theme its Enter goes to light, as theirs does.
   'view.theme': ['use dark mode'],
+  // What is installed, and where, is a tab of Settings: the three words for a pack ask for the command that opens it too. It is registered before the
+  // command below, so it leads them and that command stands right under it; after “/”, the key that adds a shape, the two stand the other way round
+  // (`aShapeBegunLeads` of ./order.ts). In Basic as well (`ASKED_IN_BASIC_TOO` names the wordings).
+  'settings.iconPacks': ['pack', 'packs', 'icon pack'],
   // The packs of icons of a workspace are listed where a person's own shapes are, and no word of that command's title says so: “pack” led with the shape
   // “Package” (in Basic two commands of the packets stood above the command too), “icon pack” with a shape theme and “icons” with the services of AWS. In
   // Basic as well (`ASKED_IN_BASIC_TOO`): the command is of both interfaces, and a new drawing of the simple UI opens in Basic.

@@ -1011,4 +1011,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['connections', 'connection'],
     why: 'The command that opens Settings at its part "Connections" is titled by the part’s heading, a shorter title than the connector tool’s that begins with "conn": it led "conn", "conne" and "connec", where that tool led (and, with shapes selected, the rows that draw a connector by keys, which the tool steps aside for), and by its second line "what answers", where a shape of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until the part’s name, "connections" or "connection", is typed whole. There it leads: a person who types the part’s name means the part, and the shape of AWS that led those two words stands right under it.',
   },
+  {
+    commands: ['settings.iconPacks'],
+    words: ['pack', 'packs'],
+    why: 'The command that opens Settings at its tab "Icon packs" is titled by the tab’s name, a shorter title than an icon set’s that begins with "icon": it led "ic", "ico" and "icon", where the icon set "Icon tiles" led, stood right under the shape "Package" for "pac", and by its second line it led "installed", where two shapes of AWS led. A new command takes no leading row from a typing that led before it came: it stands behind until "pack" or "packs" is typed whole. There it is asked for (the wordings of ./alsoSaid.ts) and leads: the tab says what is installed and where, and "My shapes…", which led those words, stands right under it. After "/", the key that adds a shape, "My shapes…" keeps the first row (./order.ts).',
+  },
 ]

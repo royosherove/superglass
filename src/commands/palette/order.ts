@@ -883,6 +883,20 @@ export function withoutArticle<Row extends Listed>(typed: string, commands: read
 /** A letter or a digit: a title that goes on with one after what was typed has a word that is still being typed. */
 const A_LETTER = /[\p{L}\p{N}]/u
 
+/** The group of the commands that add something to a drawing. */
+const ADDS_TO_A_DRAWING = 'Insert'
+
+/**
+ * Among the commands that one wording of ./alsoSaid.ts asks for alike, which lead a list one under the other: the first that adds to the drawing and can run
+ * takes the first row from one that adds nothing. No other row moves.
+ */
+function whatAddsLeadsWhatIsAsked<Row extends Listed>(found: Found<Row>[]): Found<Row>[] {
+  const isAsked = (f: Found<Row>) => f.is.kind === 'command' && f.typedWhole && f.alsoSaid
+  const adds = (f: Found<Row>) => f.row.command.group === ADDS_TO_A_DRAWING
+  const at = found.findIndex((f) => !isAsked(f) || (adds(f) && f.row.enabled))
+  return at > 0 && isAsked(found[at]) && !adds(found[0]) ? withFirst(found, at) : found
+}
+
 /**
  * AFTER “/” THE SHAPE THAT WAS BEGUN LEADS. “/” is the key the app teaches for adding a shape by its name (./openedFor.ts). In a list opened by it a command
  * gives the first row to the first shape found that can run and whose name begins with what was typed: “data” and Enter played the data flow, by a whole word
@@ -891,6 +905,9 @@ const A_LETTER = /[\p{L}\p{N}]/u
  * A COMMAND THAT THE TYPING SAYS TO THE END OF A WORD KEEPS THE ROW: what was typed is its name whole or a word the tables give it (“chat”, “new”), or the
  * whole first word or words of its title (“open” of “Open diagram”, “use”). The app's hint says “/” finds every command too, and such a word means the
  * command; one letter more (“opencode”, “user”) is the shape. Such a command gives the row only to a shape whose name is what was typed. No other row moves.
+ *
+ * WHERE NO SHAPE TAKES THE ROW AND ONE WORDING ASKS FOR SEVERAL COMMANDS, THE ONE THAT ADDS TO THE DRAWING LEADS (`whatAddsLeadsWhatIsAsked`): a person who pressed
+ * “/” is adding a shape, so “pack” is “My shapes…”, where the icons of a pack are placed from, and the tab of Settings that lists the packs stands right under it.
  *
  * READ AFTER EVERY OTHER RULE, and only where the list was opened by that key (`searchRows` of ./model.ts): a list opened any other way is for anything.
  */
@@ -902,7 +919,7 @@ export function aShapeBegunLeads<Row extends Listed>(found: Found<Row>[], typed:
   const isSaidToAWordsEnd = first.typedWhole || (title.startsWith(said) && !A_LETTER.test(title.charAt(said.length)))
   const isBegun = (name: string) => (isSaidToAWordsEnd ? name === said : name.startsWith(said))
   const at = found.findIndex((f) => f.is.kind !== 'command' && f.row.enabled && isBegun(asTyped(f.row.command.title)))
-  return at > 0 ? withFirst(found, at) : found
+  return at > 0 ? withFirst(found, at) : whatAddsLeadsWhatIsAsked(found)
 }
 
 /** The words a question opens with, each as its words: what follows them is what is sought. */

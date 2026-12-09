@@ -647,13 +647,15 @@ for (const { where, query } of INTERFACES) {
       expect(errors).toEqual([])
     })
 
-    test('the list of commands leads with My shapes for the words a person types for a pack of icons, and finds it by “import”', async ({ page }) => {
+    test('the list of commands leads with My shapes for “icons” and “my icons”, has it right under “Icon packs…” for “pack”, “packs” and “icon pack”, and finds it by “import”', async ({ page }) => {
       await openApp(page, query)
       for (const typed of ['pack', 'packs', 'icon pack', 'my icons', 'icons', 'import']) {
         await page.keyboard.press('ControlOrMeta+k')
         await page.keyboard.type(typed)
         await expect(page.locator('[role="option"][data-command="insert.myShapes"]'), typed).toBeVisible()
-        if (typed !== 'import') await expect(page.locator('[role="option"]').first(), typed).toHaveAttribute('data-command', 'insert.myShapes')
+        const underTheTab = typed.includes('pack')
+        if (underTheTab) await expect(page.locator('[role="option"]').first(), typed).toHaveAttribute('data-command', 'settings.iconPacks')
+        if (typed !== 'import') await expect(page.locator('[role="option"]').nth(underTheTab ? 1 : 0), typed).toHaveAttribute('data-command', 'insert.myShapes')
         await page.keyboard.press('Escape')
         await expect(page.getByRole('listbox', { name: 'Commands' }), typed).toHaveCount(0)
       }

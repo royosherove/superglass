@@ -4,10 +4,10 @@ import { saidInUse } from '../chrome/leanPlace'
 import { Button, Dialog, TabPanel, Tabs } from '../kit'
 import { FieldContext } from '../kit/fieldContext'
 import { tabbables } from '../kit/focus'
-import { askedPart, forgetAskedPart } from './openAt'
+import { askedPart, askedTab, forgetAskedPart } from './openAt'
 import { PacksTab } from './PacksTab'
 import { onPartsChange, partsAtDefaults, resetParts, SETTINGS_PARTS } from './parts'
-import { PACKS_TAB, resetReaches, SETTINGS_TABS, tabOf } from './tabs'
+import { PACKS_TAB, resetReaches, SETTINGS_TABS } from './tabs'
 import type { SettingsTabId } from './tabs'
 import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, RESET, SETTINGS } from './words'
 import './settings.css'
@@ -56,8 +56,8 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 
 /**
  * The dialog while it is open: the strip of tabs and, under it, the parts of each tab (./tabs.ts), each part
- * under its heading. It is drawn anew whenever the dialog opens: the tab of the part that Settings was asked to
- * open at shows (./openAt.ts), else the first. Every part stays in the page while another tab shows, so that it
+ * under its heading. It is drawn anew whenever the dialog opens: the tab that was asked for shows, or the tab of
+ * the part that was (./openAt.ts), else the first. Every part stays in the page while another tab shows, so that it
  * keeps what was typed into it and what it has read; a tab that does not show takes no room and no key. The tab
  * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
  * the keys that scroll have somewhere to work. The foot is the tab's own: its reset reaches the parts of the tab
@@ -66,7 +66,7 @@ const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
  */
 function Opened({ onClose }: { onClose: () => void }) {
   const strip = useId()
-  const [shown, setShown] = useState(() => tabOf(askedPart() ?? '') ?? SETTINGS_TABS[0].id)
+  const [shown, setShown] = useState(() => askedTab() ?? SETTINGS_TABS[0].id)
   return (
     <Dialog open onClose={onClose} title={SETTINGS} width={600} className="settings" footer={<Foot key={shown} resets={resetReaches(shown)} onDone={onClose} />}>
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
@@ -111,14 +111,16 @@ export function SettingsDialog() {
   const open = useUI((s) => s.dialog === 'settings')
   const close = (): void => useUI.getState().openDialog(null)
   // The keyboard starts on a row, not on the strip of tabs: on the first row of the part that Settings was asked to
-  // open at (./openAt.ts), which comes to the top of its tab, else of the tab that shows. The dialog's own opening
-  // focus is set by a child's effect, so this one runs after it.
+  // open at (./openAt.ts), which comes to the top of its tab, else of the tab that shows. A tab whose panel is
+  // itself a stop of the Tab key takes the keyboard there: it is rows to read, and the keys that scroll them work
+  // at once. The dialog's own opening focus is set by a child's effect, so this one runs after it.
   useEffect(() => {
     if (!open) return forgetAskedPart()
     const asked = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"]`)
     asked?.scrollIntoView({ block: 'start' })
     const opensAt = asked ?? document.querySelector<HTMLElement>('.settings__panel:not([hidden])')
-    if (opensAt) tabbables(opensAt)[0]?.focus({ preventScroll: true })
+    const firstStop = opensAt?.tabIndex === 0 ? opensAt : opensAt && tabbables(opensAt)[0]
+    firstStop?.focus({ preventScroll: true })
   }, [open])
   return open ? <Opened onClose={close} /> : null
 }

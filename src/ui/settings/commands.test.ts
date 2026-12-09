@@ -10,10 +10,11 @@ import { loadSample } from '../../samples'
 import { useUI } from '../../store/uiStore'
 import type { AppMode, DialogId } from '../../store/uiStore'
 import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
-import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_SETTINGS } from './commands'
+import { OPEN_CARD_STAY, OPEN_CONNECTIONS, OPEN_ICON_PACKS, OPEN_SETTINGS } from './commands'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
-import { askedPart, forgetAskedPart } from './openAt'
-import { SETTINGS_TITLE } from './words'
+import { askedPart, askedTab, forgetAskedPart } from './openAt'
+import { PACKS_TAB } from './tabs'
+import { SETTINGS_TITLE, TAB_PACKS } from './words'
 
 /*
  * The command "Settings…" on the real registry: its key, what finds it in the list of commands in both
@@ -151,6 +152,64 @@ describe('the command that opens Settings at “Connections”', () => {
 
     it('“what answers”, the words of its second line, leads with the shape that led them, the command under it', () => {
       expect(found('what answers')).toEqual(['insert.concept.aws-bedrock-guardrails', OPEN_CONNECTIONS])
+    })
+  })
+})
+
+describe('the command that opens Settings at its tab “Icon packs”', () => {
+  beforeEach(() => forgetAskedPart())
+
+  it('is File’s, titled by the tab’s name as a row that opens a dialog', () => {
+    const command = getCommand(OPEN_ICON_PACKS)!
+    expect(command.title).toBe(`${TAB_PACKS}…`)
+    expect(command.title).toBe('Icon packs…')
+    expect(command.group).toBe('File')
+  })
+
+  it('says on its second line what the tab shows', () => {
+    expect(commandHint(OPEN_ICON_PACKS)).toBe('What is installed, where it is kept and how to add more: Settings opens at that tab')
+  })
+
+  it('opens Settings at that tab', () => {
+    runCommand(OPEN_ICON_PACKS)
+
+    expect(useUI.getState().dialog).toBe('settings')
+    expect(askedTab()).toBe(PACKS_TAB)
+  })
+
+  it.each<[DialogId | null, boolean]>([
+    [null, true],
+    ['settings', true],
+    ['palette', true],
+    ['shortcuts', true],
+    ['export', false],
+    ['explain', false],
+  ])('with the dialog %s open, can run: %s', (dialog, can) => {
+    useUI.getState().openDialog(dialog)
+    expect(isEnabled(getCommand(OPEN_ICON_PACKS)!)).toBe(can)
+  })
+
+  describe.each<AppMode>(['factory', 'basic'])('typed into the list of commands of %s', (appMode) => {
+    beforeEach(() => useUI.getState().setAppMode(appMode))
+
+    it.each(['icon pack', 'pack', 'packs'])('“%s” leads with it, and “My shapes…” stands right under it', (typed) => {
+      expect(found(typed).slice(0, 2)).toEqual([OPEN_ICON_PACKS, 'insert.myShapes'])
+    })
+
+    it.each(['icon pack', 'pack', 'packs'])('“%s” after “/”, the key that adds a shape, leads with “My shapes…”, and the command stands right under it', (typed) => {
+      const afterSlash = listed(allCommands().filter((command) => command.id !== FIND_A_COMMAND), typed, [], true).map((row) => row.command.id)
+      expect(afterSlash.slice(0, 2)).toEqual(['insert.myShapes', OPEN_ICON_PACKS])
+    })
+
+    it.each(['icons', 'my icons'])('“%s” leads with “My shapes…”, as it did', (typed) => {
+      expect(found(typed)[0]).toBe('insert.myShapes')
+    })
+
+    it.each(['pac', 'ico'])('“%s”, on its way to a word, lists the command behind the row that led, and every row that it lists without the command in the same order', (typed) => {
+      const without = listed(allCommands().filter((command) => command.id !== FIND_A_COMMAND && command.id !== OPEN_ICON_PACKS), typed).map((row) => row.command.id)
+      const rows = found(typed)
+      expect(rows.indexOf(OPEN_ICON_PACKS)).toBeGreaterThan(0)
+      expect(rows.filter((id) => id !== OPEN_ICON_PACKS)).toEqual(without)
     })
   })
 })

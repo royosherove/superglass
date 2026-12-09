@@ -4,8 +4,9 @@ import { CARD_STAY_PART, CARD_STAY_TITLE } from './CardStayPart'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE } from './connectionsWords'
 import { openSettingsAt } from './openAt'
 import { scrollCommands } from './scrollCommands'
+import { PACKS_TAB } from './tabs'
 import { textSizeCommands } from './textSizeCommands'
-import { SETTINGS_TITLE } from './words'
+import { SETTINGS_TITLE, TAB_PACKS } from './words'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE } from './ZoneWallPart'
 
 /** The command that opens Settings: what leads to the dialog runs it or names it by this. */
@@ -19,6 +20,9 @@ export const OPEN_CARD_STAY = 'settings.cardStay'
 
 /** The command that opens Settings at its part "Connections". */
 export const OPEN_CONNECTIONS = 'settings.connections'
+
+/** The command that opens Settings at its tab "Icon packs". */
+export const OPEN_ICON_PACKS = 'settings.iconPacks'
 
 /**
  * Nothing else is in the way: no dialog is open, or Settings itself (its key closes it again), the list of
@@ -85,6 +89,16 @@ export function settingsCommands(): CommandDef[] {
       run: () => openSettingsAt(CONNECTIONS_PART_ID),
       enabled: free,
       meta: { hint: 'What answers in the chat: Settings opens at that part' },
+    },
+    {
+      // The tab has no row of a menu: a person finds it here, by its name or by a word for a pack (wordings of ../../commands/palette/alsoSaid.ts). Until
+      // "pack" or "packs" is typed whole it stands behind what was found (a family of ../../commands/palette/stepsAside.ts): "ico" is on its way to an icon set.
+      id: OPEN_ICON_PACKS,
+      title: `${TAB_PACKS}…`,
+      group: 'File',
+      run: () => openSettingsAt(PACKS_TAB),
+      enabled: free,
+      meta: { hint: 'What is installed, where it is kept and how to add more: Settings opens at that tab' },
     },
     ...textSizeCommands(free),
     ...scrollCommands(),

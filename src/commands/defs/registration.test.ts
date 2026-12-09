@@ -644,6 +644,7 @@ const KEYS: Record<string, string[]> = {
   'settings.zoneWalls': [],
   'settings.cardStay': [],
   'settings.connections': [],
+  'settings.iconPacks': [],
   'settings.textLarger': [],
   'settings.textSmaller': [],
   'settings.textUsual': [],

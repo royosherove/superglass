@@ -322,5 +322,19 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await chooser
       await expect(dialog(page)).toBeHidden()
     })
+
+    test('“icon pack” typed into the list of commands leads with “Icon packs…”; Enter opens Settings at that tab, with what comes with the app in sight and the keyboard on the list; Esc closes', async ({ page }) => {
+      await openApp(page, query)
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.keyboard.type('icon pack')
+      await expect(page.locator('[role="option"]').first()).toHaveAttribute('data-command', 'settings.iconPacks')
+      await page.keyboard.press('Enter')
+
+      await expect(dialog(page).getByRole('tab', { name: PACKS, exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(list(page).getByRole('heading', { name: `Comes with ${NAME.display}`, exact: true })).toBeInViewport()
+      await expect(list(page)).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(dialog(page)).toBeHidden()
+    })
   })
 }

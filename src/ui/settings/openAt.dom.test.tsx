@@ -8,13 +8,17 @@ import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../a
 import { OPEN_CONNECTIONS, settingsCommands } from './commands'
 import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE, LOOK } from './connectionsWords'
 import { openSettingsAt } from './openAt'
+import { COMES_WITH } from './packsWords'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
+import { PACKS_TAB, SETTINGS_TABS } from './tabs'
+import { TAB_PACKS } from './words'
 import { ZONE_WALLS_PART, ZONE_WALLS_TITLE } from './ZoneWallPart'
 
 /**
  * Settings opened at one of its parts (the command "Zone walls…"): the keyboard is on that part's first row;
  * opened as always, on the dialog's first control. The command "Connections…" is run as the list of commands runs it.
+ * Opened at one of its tabs, that tab shows: the keyboard is on its first row, or on the tab's own panel where that is a stop of the Tab key.
  */
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -72,5 +76,32 @@ describe('Settings opened at a part', () => {
     act(() => useUI.getState().openDialog(null))
     act(() => useUI.getState().openDialog('settings'))
     expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS[0].title)
+  })
+})
+
+describe('Settings opened at a tab', () => {
+  const tabThatShows = () => document.querySelector('[role="tab"][aria-selected="true"]')?.textContent
+  const panelThatShows = () => document.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')
+
+  it('shows that tab: “Icon packs”, with what comes with the app under it', () => {
+    act(() => openSettingsAt(PACKS_TAB))
+    expect(tabThatShows()).toBe(TAB_PACKS)
+    expect(panelThatShows()?.textContent).toContain(COMES_WITH)
+  })
+
+  it('puts the keyboard on the panel of “Icon packs”, which is a stop of the Tab key: the keys that scroll its rows work at once', () => {
+    act(() => openSettingsAt(PACKS_TAB))
+    expect(document.activeElement).toBe(panelThatShows())
+  })
+
+  it('puts the keyboard on the first row of a tab whose panel is no stop: the first part of the second tab', () => {
+    const [, second] = SETTINGS_TABS
+    act(() => openSettingsAt(second.id))
+    expect(tabThatShows()).toBe(second.title)
+    expect(partWithTheKeyboard()).toBe(SETTINGS_PARTS.find(({ id }) => id === second.parts[0])?.title)
+  })
+
+  it('takes an id for one thing: no tab has the id of a part', () => {
+    expect(SETTINGS_TABS.filter((tab) => SETTINGS_PARTS.some((part) => part.id === tab.id)).map(({ id }) => id)).toEqual([])
   })
 })
