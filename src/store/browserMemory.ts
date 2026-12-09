@@ -7,7 +7,8 @@
  * A key is declared in the file that keeps something under it, and made here (`browserKey`): no file types what
  * a key begins with. It is declared with the word that the name's declaration writes and stored under the word
  * that the browser is on (`storedKey`). The door says whose key a stored key is: a listener of the storage's
- * event and a row that names a key ask it, and compare no key by its letters.
+ * event and a row that names a key ask it, and compare no key by its letters; and it names the words that are
+ * not in use (`wordsNotInUse`).
  *
  * Storage can be blocked for the site, full, or missing altogether, and every one of those shows up as an
  * exception from a different call. Nothing in this file throws: reads come back empty and writes say how they went.
@@ -74,6 +75,47 @@ export function declaredKey(stored: string | null): string | null {
   if (stored === null) return null
   const prefix = prefixInUse()
   return stored.startsWith(prefix) ? `${APP_PREFIX}${stored.slice(prefix.length)}` : null
+}
+
+/** A word of the declaration that is not in use in this browser, and of which its local storage holds a key. */
+export interface WordNotInUse {
+  /** The key under which that word holds a key of the app. A key that is not the app's is handed back as it is. */
+  under: (key: string) => string
+  /** Whether the storage holds a key of that name under that word. */
+  holds: (stored: string) => boolean
+}
+
+/**
+ * Each word of the declaration that is not in use here and of which the local storage holds a key, the newest
+ * first: what another copy of the app, which was on that word, keeps in this browser. None in a browser that
+ * holds keys of one word or of none, and none where the storage is not there or cannot be listed. It makes one
+ * pass over how many keys the storage holds and their names, to the end: no value is read, and nothing is kept
+ * between two calls.
+ */
+export function wordsNotInUse(): WordNotInUse[] {
+  try {
+    const store = storage()
+    const count = store?.length ?? 0
+    /** The names of the keys that each word holds, by the word's place in `PREFIXES`. */
+    const held = new Map<number, Set<string>>()
+    for (let nth = 0; nth < count; nth++) {
+      const name = store?.key(nth) ?? ''
+      const word = PREFIXES.findIndex((prefix) => name.startsWith(prefix))
+      if (word !== -1) held.set(word, (held.get(word) ?? new Set<string>()).add(name))
+    }
+    // The newest word that holds a key is the one in use.
+    const [, ...others] = PREFIXES.flatMap((prefix, word) => {
+      const names = held.get(word)
+      return names ? [{ prefix, names }] : []
+    })
+    return others.map(({ prefix, names }) => ({
+      under: (key) => (key.startsWith(APP_PREFIX) ? `${prefix}${key.slice(APP_PREFIX.length)}` : key),
+      holds: (stored) => names.has(stored),
+    }))
+  } catch {
+    // The storage is blocked, or does not list its keys.
+    return []
+  }
 }
 
 /* -------------------------------------------------------------- local storage */

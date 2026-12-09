@@ -9,8 +9,9 @@ import type { Theme } from '../store/uiStore'
 import { setAsideUnread } from './aside'
 import { isNotADiagram, logRefusal, notify, reason, repairNote, reportRepairs, SET_ASIDE_ROW } from './notify'
 import { leaveWorkspaceOf, linkedPlace, listOpened } from './opened'
+import { listedPicturesId, listOfOtherWords, readListed } from './otherWords'
 import { PICTURES_MISSING, restorePictures, withoutPicture } from './pictures'
-import { hasRecent, listRecent, readRecent, recentPicturesId, removeRecent, usesRecentStorage } from './recent'
+import { hasRecent, listRecent, removeRecent, usesRecentStorage } from './recent'
 import { keptNote, replaceDocument } from './replace'
 import type { Outgoing } from './replace'
 import { slotHolds, slotLeftStageAt } from './slot'
@@ -124,13 +125,13 @@ interface KeptWhole {
  * lost and doing it again goes back.
  */
 export function openRecent(id: ID): void {
-  const entry = listRecent().find((candidate) => candidate.id === id)
-  const text = entry ? readRecent(id) : null
+  const entry = [...listRecent(), ...listOfOtherWords()].find((candidate) => candidate.id === id)
+  const text = entry ? readListed(id) : null
   if (!entry || text === null) {
     notify(NO_LONGER_KEPT)
     return
   }
-  reopen({ name: entry.name, text, unsaved: entry.unsaved, picturesUnder: recentPicturesId(id), forget: () => removeRecent(id) })
+  reopen({ name: entry.name, text, unsaved: entry.unsaved, picturesUnder: listedPicturesId(id), forget: () => removeRecent(id) })
 }
 
 /**

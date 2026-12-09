@@ -1063,15 +1063,8 @@ test('a zoom to 100 per cent asked while a fit still glides rests at 100 per cen
   expect(errors).toEqual([])
 })
 
-test('in 3D “Fit” says the zoom that the view rests at where frames come late: the keys 0 and = from far out, every frame held for a tenth of a second', async ({ page }) => {
-  const errors = await opened(page, 'sample=ai-software-factory&mode=3d&shell=lean')
-  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
-  const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
-  expect(await page.evaluate(() => window.__arch3d.bridge.camera.getPose().projection)).toBe('perspective')
-  await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
-  await viewAtRest(page)
-
-  // From here the page holds every frame for a tenth of a second, the most that a frame counts for in a move: a key's zoom is three frames.
+/** From here the page holds every frame for a tenth of a second, the most that a frame counts for in a move: a key's zoom is three frames. */
+async function framesComeLate(page: Page): Promise<void> {
   await page.evaluate(() => {
     const hold = (): void => {
       const until = performance.now() + 100
@@ -1080,6 +1073,16 @@ test('in 3D “Fit” says the zoom that the view rests at where frames come lat
     }
     requestAnimationFrame(hold)
   })
+}
+
+test('in 3D “Fit” says the zoom that the view rests at where frames come late: the keys 0 and = from far out, every frame held for a tenth of a second', async ({ page }) => {
+  const errors = await opened(page, 'sample=ai-software-factory&mode=3d&shell=lean')
+  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
+  expect(await page.evaluate(() => window.__arch3d.bridge.camera.getPose().projection)).toBe('perspective')
+  await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+  await viewAtRest(page)
+  await framesComeLate(page)
 
   await page.keyboard.press('0')
   await viewAtRest(page)
@@ -1087,6 +1090,42 @@ test('in 3D “Fit” says the zoom that the view rests at where frames come lat
   await expect(fit).toHaveText(`${FIT}100%`)
 
   await page.keyboard.press('=')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(125, 6)
+  await expect(fit).toHaveText(`${FIT}125%`)
+  expect(errors).toEqual([])
+})
+
+test('in 3D “Fit” says the zoom that the view rests at where a pan or an orbit takes over a zoom that still glides: the keys = and → from far out, then the commands in one turn of the page, every frame held for a tenth of a second', async ({ page }) => {
+  const errors = await opened(page, 'sample=ai-software-factory&mode=3d&shell=lean')
+  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
+  expect(await page.evaluate(() => window.__arch3d.bridge.camera.getPose().projection)).toBe('perspective')
+  await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+  await viewAtRest(page)
+  await framesComeLate(page)
+  await page.keyboard.press('0')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(100, 6)
+
+  // The arrow key under the glide of the zoom key.
+  await page.keyboard.press('=')
+  await page.keyboard.press('ArrowRight')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(125, 6)
+  await expect(fit).toHaveText(`${FIT}125%`)
+
+  // The two commands in one turn of the page, as a script runs them: a pan, then an orbit.
+  await page.evaluate(() => {
+    window.__arch3d.runCommand('view.zoomOut')
+    window.__arch3d.runCommand('view.pan.left')
+  })
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(100, 6)
+  await page.evaluate(() => {
+    window.__arch3d.runCommand('view.zoomIn')
+    window.__arch3d.runCommand('view.orbit.right')
+  })
   await viewAtRest(page)
   expect(await zoom()).toBeCloseTo(125, 6)
   await expect(fit).toHaveText(`${FIT}125%`)

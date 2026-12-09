@@ -1,7 +1,8 @@
 import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
-import { listRecent, readRecent, removeRecent } from './recent'
+import { readListed } from './otherWords'
+import { listRecent, removeRecent } from './recent'
 import type { RecentDiagram } from './status'
 
 /** An id as `newId` makes it: a built-in example gets new ones each time it is loaded. */
@@ -58,7 +59,7 @@ export function isExample(doc: ArchDocument): boolean {
 export function keptIsExample(kept: RecentDiagram): boolean {
   if (kept.unsaved) return false
   const key = `${kept.id}:${kept.keptAt}`
-  if (!copyIsExample.has(key)) copyIsExample.set(key, isBuiltInExample(kept.name, () => readRecent(kept.id) ?? ''))
+  if (!copyIsExample.has(key)) copyIsExample.set(key, isBuiltInExample(kept.name, () => readListed(kept.id) ?? ''))
   return copyIsExample.get(key) === true
 }
 

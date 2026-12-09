@@ -245,8 +245,10 @@ export class Rig implements InputHost {
   private settlingUntil = 0
   /** The user zoomed since the last frame, and which way: the one thing that fades layers or brings them back. */
   private zoomed: ZoomDirection | null = null
-  /** The move in progress is the user's own zoom from the keyboard or a button, this way. */
+  /** The move in progress carries the user's own zoom from the keyboard or a button, this way. */
   private keyZoom: ZoomDirection | null = null
+  /** A pan or an orbit took that move over and carries the zoom to its end: the read-out follows it still, and the fade is told of a move. */
+  private zoomRides = false
   /** How far the lens was from its focus in the last frame of a two-finger pinch on a touch screen, else 0. */
   private pinchDistance = 0
   /**
@@ -444,9 +446,10 @@ export class Rig implements InputHost {
       if (!this.glide.pending) this.refocusPending = true
     }
     this.watchPinch()
-    const zoom = this.zoomed ?? (this.motion.moving ? this.keyZoom : null)
+    const carried = this.motion.moving ? this.keyZoom : null
+    const zoom = this.zoomed ?? (this.zoomRides ? null : carried)
     this.zoomed = null
-    this.followZoom(zoom !== null)
+    this.followZoom(zoom !== null || carried !== null)
     if (this.refocusPending && this.isIdle()) {
       this.refocusPending = false
       if (this.mode === '3d') keepFocusOnContent(this.camera)
@@ -1190,7 +1193,7 @@ export class Rig implements InputHost {
   private arrived(): void {
     // The last frame of a keyboard zoom is still the user zooming, and the read-out takes its step before it is told.
     if (this.keyZoom) {
-      this.zoomed = this.keyZoom
+      if (!this.zoomRides) this.zoomed = this.keyZoom
       this.followZoom(true)
     }
     this.keyZoom = null
@@ -1369,7 +1372,11 @@ export class Rig implements InputHost {
       noteZoom(this.camera, direction, rect.left + rect.width / 2, rect.top + rect.height / 2)
     }
     this.nudge(to, animate)
-    this.keyZoom = direction
+    // A step that the limit stops leaves a zoom that rides on this move as it is.
+    if (direction) {
+      this.keyZoom = direction
+      this.zoomRides = false
+    }
     this.zoomed = direction
     if (!animate && direction) {
       // Applied at once: the read-out is right for whoever asks before the next frame.
@@ -1417,7 +1424,9 @@ export class Rig implements InputHost {
     this.viewTaken()
     noteWheelTurn()
     this.autoFit = false
-    this.keyZoom = null
+    // A key's zoom that still glides ends where it was going, on the move that takes it over.
+    this.zoomRides = animate && this.motion.moving && this.keyZoom !== null
+    if (!this.zoomRides) this.keyZoom = null
     if (!keepGlide) this.glide.cancel()
     void this.motion.go(to, animate ? DURATION.nudge : 0, easeOut, shortestTurn)
   }

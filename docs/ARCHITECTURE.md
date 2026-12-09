@@ -261,7 +261,13 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   the browser's local storage begins with, or the word that is written where no key begins with any. The door
   asks at every call and keeps nothing, so every tab of a browser is on one word, and a browser whose keys are
   of an earlier word alone reads and writes those: nothing is copied or moved from one word's keys to
-  another's.
+  another's. Where the local storage holds keys of two words, File, Recent diagrams also lists the drawings that
+  lie under the keys of a word that is not in use (`wordsNotInUse`, asked by `persistence/otherWords.ts`): that
+  word's kept drawing, the rows of its recent diagrams and its previous drawing, each as a kept copy is listed,
+  and none beside a copy of the same drawing that the list of the word in use holds. A press on such a row opens
+  the drawing as it lies there and leaves the key as it is; the open drawing is then kept under the word in use,
+  as every open drawing is. "Clear this list" removes the key of such a row where the drawing can be had again.
+  No other part of the app reads, writes or removes what lies under a key of a word that is not in use.
 - In React components select narrow slices (`useDoc((s) => s.doc.layers)`) to avoid needless re-renders.
 
 ---

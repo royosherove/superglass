@@ -9,6 +9,7 @@ import { dropHandle, handleOf, readAgain } from './handles'
 import { notify } from './notify'
 import { clearOpened, forgetOpened, linkedPlace, listOpened, OPENED_LIMIT, openedKey, workspaceDocuments } from './opened'
 import type { Opened } from './opened'
+import { listOfOtherWords, removeListed } from './otherWords'
 import { hasRecent, listRecent } from './recent'
 import { putAwayStage } from './replace'
 import { useKeeping } from './status'
@@ -184,6 +185,20 @@ function slotRow(files: readonly Opened[], firstOfItsExample: (name: string, exa
   return firstOfItsExample(slot.name, example) ? row(keptAs(slot.meta.dirty, () => example)) : null
 }
 
+/**
+ * The drawings under the keys of a word that is not in use (`listOfOtherWords`), less each that the browser shows
+ * as a copy of its own under the word in use: the one in the row of its one kept drawing (`slotElsewhere`), and
+ * the one on the stage where that drawing lives in no file and no workspace. Beside an open row that names a
+ * file or the workspace, such a drawing is listed by the rule of every kept copy.
+ */
+function ofOtherWords(stage: ID | null): RecentDiagram[] {
+  const theirs = listOfOtherWords()
+  if (theirs.length === 0) return theirs
+  const inSlot = slotElsewhere()?.id
+  const browsersOwn = linkedPlace() === null && useKeeping.getState().fileName === null ? stage : null
+  return theirs.filter((kept) => kept.id !== inSlot && kept.id !== browsersOwn)
+}
+
 /** The rows of the list as they are at `now`: the diagram on the stage first, then the most recent first. */
 export function recentRows(now: Date = new Date()): RecentRow[] {
   const open = openRow()
@@ -194,7 +209,7 @@ export function recentRows(now: Date = new Date()): RecentRow[] {
   const joined = new Set<string>()
   const firstOfItsExample = oncePerExample(open !== null)
   const others: Other[] = []
-  for (const kept of listRecent()) {
+  for (const kept of [...listRecent(), ...ofOtherWords(stage)]) {
     if (kept.unsaved) {
       others.push(copyRow(kept, copyLives(kept)))
       continue
@@ -320,6 +335,7 @@ export function clearRecentList(): void {
   for (const reference of cleared) if (reference.handle) void dropHandle(reference.id)
   const named = new Set(cleared.map((reference) => reference.id))
   for (const kept of listRecent()) if (!kept.unsaved && (named.has(kept.id) || keptIsExample(kept))) forgetRecent(kept.id)
+  for (const kept of listOfOtherWords()) if (!kept.unsaved && (named.has(kept.id) || keptIsExample(kept))) removeListed(kept.id)
   const stays = recentRows().some((row) => row.slot !== null)
   notify(`The list of recent diagrams is cleared.${stays ? ` ${CLEAR_KEEPS}.` : ''}`)
 }

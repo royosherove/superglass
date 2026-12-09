@@ -17,6 +17,9 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const WRITTEN = TECH.browserPrefix.written
 const OTHER = TECH.browserPrefix.read.find((prefix) => prefix !== WRITTEN) ?? WRITTEN
 
+/** What a key begins with under today's word and under the word before it: where keys of both lie, today's is in use. */
+const [NEWEST, EARLIER] = TECH.browserPrefix.read
+
 /** A key of this file's own, which no word of the app begins: set once the keys of a browser are laid. */
 const LAID = 'e2e.kept-work.laid'
 
@@ -73,6 +76,39 @@ async function firstRecent(page: Page, typed: string): Promise<string> {
   return words
 }
 
+/**
+ * Before a page's first load, and once, a browser gets what another browser kept under the written word: each
+ * key under the word `to`, the keys that the list's rows name too, and beside them which interface stands, under
+ * the word `shellUnder`.
+ */
+const lay = (page: Page, held: Record<string, string>, to: string, shellUnder: string, shell: string) =>
+  page.addInitScript(
+    ({ held, from, to, shellKey, shell, laid }) => {
+      // Once: a reload keeps what the page kept since.
+      if (window !== window.top || window.localStorage.getItem(laid) !== null) return
+      const under = (key: string): string => (key.startsWith(from) ? `${to}${key.slice(from.length)}` : key)
+      for (const [key, value] of Object.entries(held)) {
+        const rows = key === `${from}recent.v1` ? (JSON.parse(value) as { key: string }[]).map((row) => ({ ...row, key: under(row.key) })) : null
+        window.localStorage.setItem(under(key), rows ? JSON.stringify(rows) : value)
+      }
+      window.localStorage.setItem(shellKey, shell)
+      window.localStorage.setItem(laid, '1')
+    },
+    { held, from: WRITTEN, to, shellKey: `${shellUnder}shell`, shell, laid: LAID },
+  )
+
+/** What the browser keeps under a word's keys, key by key. */
+const keptUnder = async (page: Page, prefix: string) => Object.fromEntries(Object.entries(await kept(page)).filter(([key]) => key.startsWith(prefix)))
+
+/** Opens File and rests on "Recent diagrams": the rows of the list as a person reads them. */
+async function recentRows(page: Page) {
+  await page.getByRole('menubar').getByRole('menuitem', { name: 'File', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Recent diagrams/ }).hover()
+  const rows = page.getByRole('menu').last().getByRole('menuitem')
+  await expect(rows.last()).toHaveText(/^Clear this list/)
+  return rows
+}
+
 for (const [ui, shell] of [
   ['the classic UI', 'full'],
   ['the simple UI', 'lean'],
@@ -97,20 +133,7 @@ for (const [ui, shell] of [
     const context = await browser.newContext({ baseURL, viewport })
     try {
       const fresh = await context.newPage()
-      await fresh.addInitScript(
-        ({ held, from, to, shell, laid }) => {
-          // Once: a reload keeps what the page kept since.
-          if (window !== window.top || window.localStorage.getItem(laid) !== null) return
-          const under = (key: string): string => (key.startsWith(from) ? `${to}${key.slice(from.length)}` : key)
-          for (const [key, value] of Object.entries(held)) {
-            const rows = key === `${from}recent.v1` ? (JSON.parse(value) as { key: string }[]).map((row) => ({ ...row, key: under(row.key) })) : null
-            window.localStorage.setItem(under(key), rows ? JSON.stringify(rows) : value)
-          }
-          window.localStorage.setItem(`${to}shell`, shell)
-          window.localStorage.setItem(laid, '1')
-        },
-        { held: written, from: WRITTEN, to: OTHER, shell, laid: LAID },
-      )
+      await lay(fresh, written, OTHER, OTHER, shell)
       const said = await at(fresh)
       const laid = Object.keys(await kept(fresh))
 
@@ -134,6 +157,49 @@ for (const [ui, shell] of [
     }
   })
 }
+
+test('a browser that an older copy filled and that holds one key of today’s word shows its earlier drawings in File, Recent diagrams, opens one by a press, and its earlier keys are as they were', async ({
+  page,
+  browser,
+  baseURL,
+  viewport,
+}) => {
+  // A browser that kept nothing: a drawing with changes is put away for a new one, which is changed too.
+  const errors = await at(page)
+  await change(page, 'First drawing')
+  await page.evaluate(() => window.__arch3d.runCommand('file.new'))
+  await change(page, 'Second drawing')
+  await expect.poll(() => inSlot(page, WRITTEN), { timeout: 60_000 }).toBe('Second drawing')
+  const written = await kept(page)
+  expect(errors).toEqual([])
+
+  // A browser that was never here holds all of it under the earlier word, and one key of today's word: the classic interface.
+  const context = await browser.newContext({ baseURL, viewport })
+  try {
+    const fresh = await context.newPage()
+    await lay(fresh, written, EARLIER, NEWEST, 'full')
+    const said = await at(fresh)
+    const laid = await keptUnder(fresh, EARLIER)
+    expect(Object.keys(laid).length).toBeGreaterThan(4)
+
+    // Today's word is in use, and it holds no drawing: the app starts as on a first visit.
+    expect(['First drawing', 'Second drawing']).not.toContain(await onStage(fresh))
+    const rows = await recentRows(fresh)
+    await expect(rows.filter({ hasText: 'First drawing' })).toHaveText(/^First drawing\s*not saved · (just now|\d\d:\d\d)$/)
+    await expect(rows.filter({ hasText: 'Second drawing' })).toHaveText(/^Second drawing\s*not saved$/)
+
+    await rows.filter({ hasText: 'Second drawing' }).click()
+    await expect.poll(() => onStage(fresh)).toBe('Second drawing')
+    // Once the page has kept it under today's word, the list names it once: it is the open row.
+    await expect.poll(() => inSlot(fresh, NEWEST), { timeout: 60_000 }).toBe('Second drawing')
+    await expect((await recentRows(fresh)).filter({ hasText: 'Second drawing' })).toHaveText(/^Second drawing\s*not saved · open now$/)
+
+    expect(await keptUnder(fresh, EARLIER)).toEqual(laid)
+    expect(said).toEqual([])
+  } finally {
+    await context.close()
+  }
+})
 
 test('a browser that kept nothing keeps its work under the word that the declaration writes', async ({ page }) => {
   const errors = await at(page)

@@ -22,6 +22,7 @@ import {
   storageIsThere,
   storedKey,
   tabMemory,
+  wordsNotInUse,
   writeItem,
   writeStoredItem,
   writeTabItem,
@@ -165,6 +166,7 @@ describe('a key as it is stored', () => {
     tab(storage)
     expect(storedKey(browserKey('names'))).toBe(browserKey('names'))
     expect(declaredKey(browserKey('theme'))).toBe(browserKey('theme'))
+    expect(wordsNotInUse()).toEqual([])
     for (const call of calls) expect(call).not.toHaveBeenCalled()
   })
 
@@ -176,6 +178,7 @@ describe('a key as it is stored', () => {
     arrange()
     expect(storedKey(browserKey('theme'))).toBe(browserKey('theme'))
     expect(declaredKey(browserKey('theme'))).toBe(browserKey('theme'))
+    expect(wordsNotInUse()).toEqual([])
   })
 
   it('reads, writes and removes by a key as it is stored', () => {

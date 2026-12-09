@@ -18,11 +18,12 @@ export {
   removeItem,
   removeStoredItem,
   storedKey,
+  wordsNotInUse,
   writeItem,
   writeStoredItem,
   writeTabItem,
 } from '../store/browserMemory'
-export type { WriteResult } from '../store/browserMemory'
+export type { WordNotInUse, WriteResult } from '../store/browserMemory'
 
 /** The diagram being worked on, as `serializeDocument` text. */
 export const AUTOSAVE_KEY = browserKey('autosave.v1')

@@ -149,4 +149,34 @@ describe('the word that a browser is on', () => {
     local.items.delete(`${TODAY}names`)
     expect(door.readItem(theme)).toBe('light')
   })
+
+  it.each<[form: Form, held: string[], others: string[]]>([
+    ['waits', [OLDER, BEFORE, TODAY], [BEFORE, OLDER]],
+    ['waits', [TODAY, OLDER], [OLDER]],
+    ['waits', [OLDER, BEFORE], [OLDER]],
+    ['has turned', [BEFORE, TODAY], [BEFORE]],
+    ['waits', [BEFORE], []],
+    ['has turned', [TODAY], []],
+    ['waits', [], []],
+  ])(
+    'names each word that is not in use and of which the browser holds a key, the newest first, with the key under which that word holds a key of the app; none in a browser of one word or of none: the form %s, keys begin %j',
+    async (form, held, others) => {
+      const door = await doorOf(form)
+      browser({ [THEIRS]: 'theirs', ...keptUnder(held) })
+      const words = door.wordsNotInUse()
+      expect(words.map((word) => word.under(door.browserKey('recent')))).toEqual(others.map((word) => `${word}recent`))
+      for (const word of words) expect(word.under(THEIRS)).toBe(THEIRS)
+    },
+  )
+
+  it('tells which keys such a word holds by their names alone: no value is read, written or removed for it', async () => {
+    const door = await doorOf('waits')
+    const { local } = browser({ [THEIRS]: 'theirs', ...keptUnder([OLDER, TODAY]) })
+    const calls = [vi.spyOn(local, 'getItem'), vi.spyOn(local, 'setItem'), vi.spyOn(local, 'removeItem')]
+    const [older] = door.wordsNotInUse()
+    expect(older.holds(`${OLDER}theme`)).toBe(true)
+    // A key that the word has not, a key of the word in use and another site's key.
+    for (const other of [`${OLDER}names`, `${TODAY}theme`, THEIRS]) expect(older.holds(other), other).toBe(false)
+    for (const call of calls) expect(call).not.toHaveBeenCalled()
+  })
 })
