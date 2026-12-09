@@ -3119,7 +3119,7 @@ export function parseDocument(input: unknown): ParsedDocument {
 
 /* ----------------------------------------------------- a run as a file of its own */
 
-/** The marker and the format version of a run written to a file of its own (`.arch3d-run.json`). */
+/** The marker and the format version of a run written to a file of its own (`.superglass-run.json`). */
 export const RUN_FORMAT = 'arch3d-run'
 export const RUN_VERSION = 1
 
@@ -3986,7 +3986,7 @@ export function serializeDocument(doc: ArchDocument, options: SerializeOptions =
 }
 
 /**
- * A run as JSON text, for a file of its own (`.arch3d-run.json`), with a fixed key order: what the run was and
+ * A run as JSON text, for a file of its own (`.superglass-run.json`), with a fixed key order: what the run was and
  * what it came to first, laid out like a diagram, then its marks, items and spans, one to a line, so that a run
  * of a hundred thousand spans is a file a person can still scroll and compare. `parseRun` reads it back as it was.
  */

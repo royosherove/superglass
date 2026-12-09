@@ -61,7 +61,7 @@ afterEach(() => {
 describe('a recorded run saved from Superglass, opened again', () => {
   it('opens through the door with no table: Observe opens, the record is on the stage as it was written, and the toast says what the file was and what was placed', () => {
     const { text, run } = savedFirst()
-    expect(openText(text, 'agent-3-model-2-tool.otlp.arch3d-run.json')).toBe('opened')
+    expect(openText(text, 'agent-3-model-2-tool.otlp.superglass-run.json')).toBe('opened')
     expect(useUI.getState().dialog).toBeNull()
     expect(useTraces.getState().asking).toBeNull()
     expect(useUI.getState().factoryView).toBe('observe')
@@ -103,7 +103,7 @@ describe('a recorded run saved from Superglass, opened again', () => {
 
   it('when the drawing changes under it nothing is placed again: the same record stays on the stage at its moment, and the block says what the drawing no longer has', () => {
     const { text } = savedFirst()
-    expect(openText(text, 'saved.arch3d-run.json')).toBe('opened')
+    expect(openText(text, 'saved.superglass-run.json')).toBe('opened')
     const record = useRun.getState().run
     useRun.getState().seek(10)
     useDoc.getState().removeNodes(['send'])
@@ -126,7 +126,7 @@ describe('a recorded run saved from Superglass, opened again', () => {
     const { text } = savedFirst()
     const old = JSON.parse(text) as Record<string, unknown>
     delete old.recorded
-    expect(openText(JSON.stringify(old), 'old.arch3d-run.json')).toBe('opened')
+    expect(openText(JSON.stringify(old), 'old.superglass-run.json')).toBe('opened')
     expect(isOnStage()).toBe(true)
     expect(toasts()).toEqual([`${NO_INSTANT}.`])
     const staged = useRun.getState().run!
@@ -139,7 +139,7 @@ describe('a recorded run saved from Superglass, opened again', () => {
     const { text } = savedFirst()
     const old = JSON.parse(text) as Record<string, unknown>
     delete old.recorded
-    expect(openText(JSON.stringify(old), 'old.arch3d-run.json')).toBe('opened')
+    expect(openText(JSON.stringify(old), 'old.superglass-run.json')).toBe('opened')
     const staged = useRun.getState().run!
     expect(staged.recorded).toBeUndefined()
     // The block is the reader's: the record has no cost, and nobody can tell a trace that said 0 from one that said nothing.
@@ -195,15 +195,15 @@ describe('a recorded run saved from Superglass, opened again', () => {
     // Changed by hand: an item that points at a piece of work the record does not have.
     const broken = JSON.parse(text) as { items: Array<Record<string, unknown>> }
     broken.items[0].parent = 9999
-    expect(refused(JSON.stringify(broken), 'broken.arch3d-run.json')).toEqual(['This is a recorded run saved from Superglass, and it cannot be opened: it is not as Superglass wrote it.'])
+    expect(refused(JSON.stringify(broken), 'broken.superglass-run.json')).toEqual(['This is a recorded run saved from Superglass, and it cannot be opened: it is not as Superglass wrote it.'])
     // A simulated run saved as a file is no recorded run: the reader's sentence, as before.
-    expect(refused(serializeRun({ ...run, source: 'simulated', recorded: undefined }), 'simulated.arch3d-run.json')).toEqual([
+    expect(refused(serializeRun({ ...run, source: 'simulated', recorded: undefined }), 'simulated.superglass-run.json')).toEqual([
       'This is a simulated run saved from Superglass. Opening one again is not built yet: play its scenario instead.',
     ])
     // A recorded run of another drawing: none of its shapes is here.
     useDoc.getState().setDocument(drawing({ without: ['agent', 'bedrock', 'search', 'send'], more: [['other', 'Something else', 'mcp-server']] }))
     useUI.setState({ toasts: [] })
-    expect(openText(text, 'elsewhere.arch3d-run.json')).toBe('refused')
+    expect(openText(text, 'elsewhere.superglass-run.json')).toBe('refused')
     expect(toasts()).toEqual(['No span of this file is placed on a shape of the drawing.'])
     expect(useTraces.getState().inHand).toBeNull()
     expect(useRun.getState().handed).toBe(false)
@@ -251,20 +251,20 @@ describe('Mod+O on a file that is no diagram', () => {
 
   it('a recorded run saved from Superglass is told the way to its door too: the head of such a file says what it is; a simulated run saved from Superglass is not sent to a door that does not open one', () => {
     const { text, run } = savedFirst()
-    const name = 'agent-3-model-2-tool.otlp.arch3d-run.json'
+    const name = 'agent-3-model-2-tool.otlp.superglass-run.json'
     // As "Save this run as a file" writes it: what it is stands in the first lines of the file.
     expect(notOpened({ name }, notADiagram, text.slice(0, 1024))).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD} ${DOOR}`)
     // Written again on one line by another program, and one saved before a record carried its facts.
     const old = JSON.parse(text) as Record<string, unknown>
     delete old.recorded
-    expect(notOpened({ name: 'old.arch3d-run.json' }, notADiagram, JSON.stringify(old).slice(0, 1024))).toBe(`“old.arch3d-run.json” is not a Superglass diagram. ${INSTEAD} ${DOOR}`)
+    expect(notOpened({ name: 'old.superglass-run.json' }, notADiagram, JSON.stringify(old).slice(0, 1024))).toBe(`“old.superglass-run.json” is not a Superglass diagram. ${INSTEAD} ${DOOR}`)
     // Whatever the file is named: what a file is, is told from what is in it.
     expect(notOpened({ name: 'yesterday.json' }, notADiagram, text.slice(0, 1024))).toBe(`“yesterday.json” is not a Superglass diagram. ${INSTEAD} ${DOOR}`)
     // A simulated run saved from Superglass is no recorded run, and the door says so and opens none ("Opening one
     // again is not built yet: play its scenario instead."): it is told what it always was.
     const simulated = serializeRun({ ...run, source: 'simulated', recorded: undefined })
     expect(headKind(simulated.slice(0, 1024))).toBe('run')
-    expect(notOpened({ name: 'A working day.arch3d-run.json' }, notADiagram, simulated.slice(0, 1024))).toBe(`“A working day.arch3d-run.json” is not a Superglass diagram. ${INSTEAD}`)
+    expect(notOpened({ name: 'A working day.superglass-run.json' }, notADiagram, simulated.slice(0, 1024))).toBe(`“A working day.superglass-run.json” is not a Superglass diagram. ${INSTEAD}`)
     // With no head handed in the name alone says nothing; and only the first 1,024 characters are asked: a word further in says nothing.
     expect(notOpened({ name }, notADiagram)).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)
     expect(notOpened({ name }, notADiagram, `{"format":"arch3d-run","notes":"${' '.repeat(1024)}","source":"recorded"}`)).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)
@@ -279,7 +279,7 @@ describe('Mod+O on a file that is no diagram', () => {
   it('Mod+O itself, on a recorded run saved from Superglass: one toast with the way to its door; nothing is opened, nothing is in hand; and through that door the same file opens', async () => {
     const { text } = savedFirst()
     vi.useRealTimers()
-    const name = 'agent-3-model-2-tool.otlp.arch3d-run.json'
+    const name = 'agent-3-model-2-tool.otlp.superglass-run.json'
     const doc = useDoc.getState().doc
     expect(await openDocumentFromFile(new File([text], name, { type: 'application/json' }))).toBe(false)
     expect(toasts()).toEqual([`“${name}” is not a Superglass diagram. ${INSTEAD} ${DOOR}`])

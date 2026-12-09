@@ -150,7 +150,7 @@ describe('a saved recorded run is opened again', () => {
     const { reading, doc } = recorded(sample(FIRST), FIRST)
     const text = serializeRun(reading.run)
     // It holds no spans to place: `readTraceFile` has no `TraceFile` for it, and says which file it is.
-    expect(refusalOf(readTraceFile(text, 'monday.arch3d-run.json')).why).toBe('recordedRun')
+    expect(refusalOf(readTraceFile(text, 'monday.superglass-run.json')).why).toBe('recordedRun')
 
     const saved = readSavedRun(text)
     if (isRefusal(saved)) throw new Error(saved.say)
@@ -162,10 +162,10 @@ describe('a saved recorded run is opened again', () => {
     expect(sayPlaced(saved.report.recorded)).toBe('6 of 6 spans are placed on 4 shapes.')
 
     // The three in a row take the second way by themselves; a byte order mark and JSON written another way read the same.
-    expect(readTrace(text, 'monday.arch3d-run.json', doc)).toEqual(saved)
+    expect(readTrace(text, 'monday.superglass-run.json', doc)).toEqual(saved)
     expect(readSavedRun(`${String.fromCharCode(0xfeff)}${JSON.stringify(reading.run)}`)).toEqual(saved)
     // A saved record holds no one run to ask for.
-    expect(refusalOf(readTrace(text, 'monday.arch3d-run.json', doc, { only: '563fa330' })).why).toBe('noSuchTrace')
+    expect(refusalOf(readTrace(text, 'monday.superglass-run.json', doc, { only: '563fa330' })).why).toBe('noSuchTrace')
 
     // It stands on the shapes it was recorded on: a drawing that lost one says which.
     expect(stillPlaced(saved.run, readFactory(doc)).gone).toEqual([])
@@ -221,7 +221,7 @@ describe('a saved recorded run is opened again', () => {
       expect(refusal.say).toBe('This is a recorded run saved from Superglass, and it cannot be opened: it is not as Superglass wrote it.')
       expect(JSON.stringify(refusal)).not.toContain('SECRET')
       // The three in a row say the same.
-      expect(readTrace(JSON.stringify(raw), 'changed.arch3d-run.json', drawing())).toEqual(refusal)
+      expect(readTrace(JSON.stringify(raw), 'changed.superglass-run.json', drawing())).toEqual(refusal)
     }
   })
 })

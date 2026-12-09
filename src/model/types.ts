@@ -860,7 +860,7 @@ export interface FactoryDoc {
 /* ----------------------------------------------- AI factory: the record of a run */
 
 // Not saved in the document: worked out by the engine (src/factory/engine). A run can be written to a file of
-// its own (`.arch3d-run.json`) and laid over the same drawing later.
+// its own (`.superglass-run.json`) and laid over the same drawing later.
 
 /**
  * A shape as a run knows it: its id; for a shape in the diagram inside another shape, the ids of the shapes

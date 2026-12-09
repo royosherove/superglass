@@ -1,4 +1,5 @@
 import { saidAlone } from '../drop/words'
+import { fileEndsRead } from '../model/fileEnds'
 import type { FactoryRun } from '../model/types'
 import { parseRun, RUN_LIMITS, RunError, serializeRun } from '../model/validate'
 import { NAME } from '../name.mjs'
@@ -8,7 +9,7 @@ import type { FileSort, PickedFile } from './files'
 import { notify, reason } from './notify'
 
 /**
- * A run as a file of its own (`.arch3d-run.json`): the record the engine worked out (`FactoryRun`), written so
+ * A run as a file of its own (`.superglass-run.json`): the record the engine worked out (`FactoryRun`), written so
  * that it can be laid over the same drawing later, or compared, or read by something else. It is not part of
  * the diagram and saving it changes nothing about the diagram.
  *
@@ -23,7 +24,7 @@ const RUN_FILES: FileSort = {
 }
 
 /**
- * Saves a run as `<scenario name>.arch3d-run.json`: to a place the person picks where the browser has such a
+ * Saves a run as `<scenario name>.superglass-run.json`: to a place the person picks where the browser has such a
  * dialog, else as a download. Reports the outcome in a toast.
  *
  * What is written is read back before it leaves: a run that would not open again is not saved, and the toast
@@ -101,7 +102,7 @@ function notOpened(fileName: string, error: unknown): string {
   const couldNot = `Could not open ${saidAlone(fileName, 'the file')}. ${reason(error)}`
   if (!(error instanceof RunError)) return couldNot
   const name = saidAlone(fileName, 'This file')
-  const instead = `Open a file saved with Save run (its name ends in ${RUN_FILE_EXTENSION}).`
+  const instead = `Open a file saved with Save run (its name ends in ${fileEndsRead('run').join(' or ')}).`
   if (error.kind === 'empty') return `${name} is empty, so there is no run in it. ${instead}`
   if (error.kind === 'not-json') return `${name} is not a run of ${NAME.withArticle} diagram. ${instead}`
   // A diagram picked by mistake, a newer format, a record that does not hold together: the parser's own sentence says it.

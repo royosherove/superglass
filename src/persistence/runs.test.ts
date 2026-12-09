@@ -7,6 +7,7 @@ import { BUILT_IN_SCENARIOS } from '../model/factory'
 import { marksRead } from '../model/formatMarks'
 import type { ArchDocument, FactoryRun } from '../model/types'
 import { FACTORY_LIMITS, LIMITS, parseDocument, parseRun, RUN_FORMAT, RUN_LIMITS, RUN_VERSION, RunError, serializeDocument, serializeRun } from '../model/validate'
+import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
 import { fileNameFor, runFileNameFor } from './fileName'
 import { initPersistence, openRunFromFile, RUN_FILE_EXTENSION, saveRunToFile, shutdownPersistence } from './index'
@@ -19,6 +20,9 @@ import type { Raw } from './testing/documents'
 /** A run of the AI factory as a file of its own: `parseRun`, `serializeRun`, `saveRunToFile`, `openRunFromFile`. */
 
 vi.mock('../samples', async () => (await import('./testing/app')).fakeSamplesModule())
+
+/** What a file that is no run is told to open instead: every ending of a run's file that is read, today's first. */
+const SAVED_BY = `Open a file saved with Save run (its name ends in ${TECH.run.read.join(' or ')}).`
 
 /** The real examples (this file's `../samples` is the stand-in the startup tests use): every one the registry lists. */
 const actual = await vi.importActual<typeof import('../samples')>('../samples')
@@ -512,27 +516,27 @@ describe('a run as a file', () => {
   })
 
   it('is named after the scenario it ran', () => {
-    expect(RUN_FILE_EXTENSION).toBe('.arch3d-run.json')
-    expect(runFileNameFor('Ticket to merged pull request')).toBe('Ticket to merged pull request.arch3d-run.json')
-    expect(runFileNameFor('What if: CI is red?')).toBe('What if CI is red.arch3d-run.json')
-    expect(runFileNameFor('A working day.arch3d-run.json')).toBe('A working day.arch3d-run.json')
-    expect(runFileNameFor('  ')).toBe('Untitled run.arch3d-run.json')
-    expect(runFileNameFor('con')).toBe('con run.arch3d-run.json')
-    expect(runFileNameFor('Monday.json')).toBe('Monday.arch3d-run.json')
+    expect(RUN_FILE_EXTENSION).toBe('.superglass-run.json')
+    expect(runFileNameFor('Ticket to merged pull request')).toBe('Ticket to merged pull request.superglass-run.json')
+    expect(runFileNameFor('What if: CI is red?')).toBe('What if CI is red.superglass-run.json')
+    expect(runFileNameFor('A working day.superglass-run.json')).toBe('A working day.superglass-run.json')
+    expect(runFileNameFor('  ')).toBe('Untitled run.superglass-run.json')
+    expect(runFileNameFor('con')).toBe('con run.superglass-run.json')
+    expect(runFileNameFor('Monday.json')).toBe('Monday.superglass-run.json')
     // Each sort of file takes off its own extension only: a diagram's name is not a run's, nor the other way.
-    expect(runFileNameFor('Payments.superglass.json')).toBe('Payments.superglass.arch3d-run.json')
-    expect(fileNameFor('draft.arch3d-run.json')).toBe('draft.arch3d-run.superglass.json')
-    expect(fileNameFor('NUL.arch3d-run.json')).toBe('NUL.arch3d-run.superglass.json')
-    expect(fileNameFor('Draft.ARCH3D-RUN.JSON')).toBe('Draft.ARCH3D-RUN.superglass.json')
+    expect(runFileNameFor('Payments.superglass.json')).toBe('Payments.superglass.superglass-run.json')
+    expect(fileNameFor('draft.superglass-run.json')).toBe('draft.superglass-run.superglass.json')
+    expect(fileNameFor('NUL.superglass-run.json')).toBe('NUL.superglass-run.superglass.json')
+    expect(fileNameFor('Draft.SUPERGLASS-RUN.JSON')).toBe('Draft.SUPERGLASS-RUN.superglass.json')
   })
 
   it('is downloaded where the browser can only download, and says so', async () => {
     const before = openDocument()
     expect(await saveRunToFile(RUN)).toBe(true)
     expect(downloads).toHaveLength(1)
-    expect(downloads[0].name).toBe('Ticket to merged pull request.arch3d-run.json')
+    expect(downloads[0].name).toBe('Ticket to merged pull request.superglass-run.json')
     expect(await downloads[0].text()).toBe(serializeRun(RUN))
-    expect(toasts.all).toEqual([expect.objectContaining({ message: 'Downloaded “Ticket to merged pull request.arch3d-run.json”.', tone: 'success' })])
+    expect(toasts.all).toEqual([expect.objectContaining({ message: 'Downloaded “Ticket to merged pull request.superglass-run.json”.', tone: 'success' })])
     // Saving a run is not saving the diagram: the diagram is as it was, changes and all.
     expect(openDocument()).toBe(before)
     expect(useDoc.getState().dirty).toBe(false)
@@ -540,12 +544,12 @@ describe('a run as a file', () => {
 
   it('says the name of the download between marks that the name cannot close: it is made of the scenario’s name, which may be a stranger’s words', async () => {
     await saveRunToFile({ ...RUN, scenario: { ...RUN.scenario, name: 'Plan. A sentence ”of its own“' } })
-    expect(toasts.messages()).toEqual(['Downloaded “Plan. A sentence ’of its own‘.arch3d-run.json”.'])
+    expect(toasts.messages()).toEqual(['Downloaded “Plan. A sentence ’of its own‘.superglass-run.json”.'])
   })
 
   it('names the file in each of its three sentences by its name cut, on one line and between quotation marks, where a stranger laid marks that turn the words and break the line in a name of the greatest length', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const file = diskFile(strangersName('.arch3d-run.json'))
+    const file = diskFile(strangersName('.superglass-run.json'))
     installPickers({ save: file.handle })
     await saveRunToFile(RUN)
     file.failWith = 'NotAllowedError'
@@ -555,24 +559,24 @@ describe('a run as a file', () => {
     expect(toasts.messages()).toEqual([
       `Saved ${STRANGERS_NAME_ALONE}.`,
       `${STRANGERS_NAME_ALONE} was not changed. Save the run again to choose where it goes.`,
-      `${STRANGERS_NAME_ALONE} could not be written, so the run was downloaded as “Ticket to merged pull request.arch3d-run.json” instead.`,
+      `${STRANGERS_NAME_ALONE} could not be written, so the run was downloaded as “Ticket to merged pull request.superglass-run.json” instead.`,
     ])
   })
 
   it('is written to the place the person picks, where the browser has such a dialog', async () => {
-    const file = diskFile('Monday.arch3d-run.json')
+    const file = diskFile('Monday.superglass-run.json')
     const { save } = installPickers({ save: file.handle })
     expect(await saveRunToFile(RUN)).toBe(true)
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: 'arch3d-run', suggestedName: 'Ticket to merged pull request.arch3d-run.json' }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: 'arch3d-run', suggestedName: 'Ticket to merged pull request.superglass-run.json' }))
     expect(file.writes).toEqual([serializeRun(RUN)])
     expect(downloads).toHaveLength(0)
-    expect(toasts.messages()).toEqual(['Saved “Monday.arch3d-run.json”.'])
+    expect(toasts.messages()).toEqual(['Saved “Monday.superglass-run.json”.'])
 
     // Dismissing the dialog is a decision: nothing is written and nothing is said.
     installPickers({ save: null })
     expect(await saveRunToFile(RUN)).toBe(false)
     expect(downloads).toHaveLength(0)
-    expect(toasts.messages()).toEqual(['Saved “Monday.arch3d-run.json”.'])
+    expect(toasts.messages()).toEqual(['Saved “Monday.superglass-run.json”.'])
   })
 
   it('is not saved when it would not open again', async () => {
@@ -604,13 +608,13 @@ describe('a run as a file', () => {
 
   it('opens as the run it was, given a file or picked by the person', async () => {
     const before = openDocument()
-    expect(await openRunFromFile(jsonFile('Monday.arch3d-run.json', serializeRun(RUN)))).toEqual(RUN)
+    expect(await openRunFromFile(jsonFile('Monday.superglass-run.json', serializeRun(RUN)))).toEqual(RUN)
 
-    const input = answerFileInput(jsonFile('Monday.arch3d-run.json', serializeRun(RUN)))
+    const input = answerFileInput(jsonFile('Monday.superglass-run.json', serializeRun(RUN)))
     expect(await openRunFromFile()).toEqual(RUN)
     expect(input).toHaveBeenCalledTimes(1)
 
-    const file = diskFile('Monday.arch3d-run.json', JSON.stringify(RUN))
+    const file = diskFile('Monday.superglass-run.json', JSON.stringify(RUN))
     installPickers({ open: file.handle })
     expect(await openRunFromFile()).toEqual(RUN)
     // Opening a run says nothing by itself and leaves the diagram alone: what is done with it is the caller's.
@@ -620,7 +624,7 @@ describe('a run as a file', () => {
 
   it('says a file that is no run by its name between quotation marks that the name cannot close: a mark in it that closes a quotation, or opens one anew, is said as the single mark', async () => {
     expect(await openRunFromFile(jsonFile('first” second “third.txt', 'hello'))).toBeNull()
-    expect(toasts.messages()).toEqual(['“first’ second ‘third.txt” is not a run of a Superglass diagram. Open a file saved with Save run (its name ends in .arch3d-run.json).'])
+    expect(toasts.messages()).toEqual([`“first’ second ‘third.txt” is not a run of a Superglass diagram. ${SAVED_BY}`])
   })
 
   it('answers null, with a toast that says why, for a file that is not a sound run', async () => {
@@ -628,11 +632,11 @@ describe('a run as a file', () => {
     const broken = run()
     at(broken, 'spans', 3).item = 9
     const cases: Array<[file: File, message: string]> = [
-      [jsonFile('Monday.arch3d-run.json', JSON.stringify(broken)), 'Could not open “Monday.arch3d-run.json”. This run cannot be opened: its span 3 names item 9, which is not in it. A record of a run is opened as it was written or not at all.'],
+      [jsonFile('Monday.superglass-run.json', JSON.stringify(broken)), 'Could not open “Monday.superglass-run.json”. This run cannot be opened: its span 3 names item 9, which is not in it. A record of a run is opened as it was written or not at all.'],
       [jsonFile('Payments.superglass.json', serializeDocument(diagram())), 'Could not open “Payments.superglass.json”. This is a Superglass diagram, not a run of one. Open it with File, Open.'],
-      [jsonFile('notes.txt', 'hello'), '“notes.txt” is not a run of a Superglass diagram. Open a file saved with Save run (its name ends in .arch3d-run.json).'],
-      [jsonFile('empty.json', ''), '“empty.json” is empty, so there is no run in it. Open a file saved with Save run (its name ends in .arch3d-run.json).'],
-      [jsonFile(`invoice\u202egpj.exe\u202c\u2028${'a'.repeat(300)}.txt`, 'hello'), `“invoicegpj.exe ${'a'.repeat(64)}…” is not a run of a Superglass diagram. Open a file saved with Save run (its name ends in .arch3d-run.json).`],
+      [jsonFile('notes.txt', 'hello'), `“notes.txt” is not a run of a Superglass diagram. ${SAVED_BY}`],
+      [jsonFile('empty.json', ''), `“empty.json” is empty, so there is no run in it. ${SAVED_BY}`],
+      [jsonFile(`invoice\u202egpj.exe\u202c\u2028${'a'.repeat(300)}.txt`, 'hello'), `“invoicegpj.exe ${'a'.repeat(64)}…” is not a run of a Superglass diagram. ${SAVED_BY}`],
     ]
     for (const [file, message] of cases) {
       expect(await openRunFromFile(file)).toBeNull()

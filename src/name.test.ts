@@ -272,8 +272,8 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed'].map(ending)
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['run'] }).run).toEqual({ written: ending('quib2'), read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).run).toEqual({ written: ending('kit'), read })
-    // Today's declaration: the form waits, so a run that is saved as a file gets the ending of the word before today's, and every word's ending is read.
-    expect(TECH.run).toEqual({ written: ending(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(ending) })
+    // Today's declaration: a run that is saved as a file gets the ending of today's word, and every word's ending is read.
+    expect(TECH.run).toEqual({ written: ending(TECH.word), read: [TECH.word, ...TECH.earlier].map(ending) })
   })
 
   it('spells the note of start as a dot, the word and -started.json: written with the earlier word while notYet names it, read with every word, today’s first', () => {

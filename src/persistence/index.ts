@@ -37,7 +37,7 @@ export { repairList } from './notify'
 export { useKeeping } from './status'
 export type { BrowserCopy, KeepingStatus, RecentDiagram, RepairReport } from './status'
 export { AUTOSAVE_KEY, PREVIOUS_KEY, RECENT_KEY } from './storage'
-// A run of the AI factory as a file of its own (`.arch3d-run.json`): `saveRunToFile(run)` and
+// A run of the AI factory as a file of its own (`.superglass-run.json`): `saveRunToFile(run)` and
 // `openRunFromFile(file?)`, which answers with the run or null. Neither touches the diagram.
 export { openRunFromFile, saveRunToFile } from './runs'
 export { RUN_FILE_EXTENSION } from './fileName'

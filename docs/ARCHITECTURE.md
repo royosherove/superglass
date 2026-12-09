@@ -819,7 +819,7 @@ Exports in the AI factory interface (§4.20):
   being worked out cannot be saved. In `persistence/index.ts`: `saveRunToFile(run): Promise<boolean>` (true
   when the run is in a file; it shows its own toasts, and refuses to write a run that would not open again),
   `openRunFromFile(file?): Promise<FactoryRun | null>` (a toast only when the file is refused) and
-  `RUN_FILE_EXTENSION` (`.arch3d-run.json`). `startNewDocument()` also goes to the Build view.
+  `RUN_FILE_EXTENSION` (`.superglass-run.json`). `startNewDocument()` also goes to the Build view.
 - **Diagrams in tabs** (`src/docTabs`, pure; `src/ui/docTabs`). Several diagrams are open at once, each in a
   tab of the strip under the top bar, in the simple UI under its top line; the strip stands with one diagram
   open too (`Strip.tsx`). One rule says where an opening lands, and it never costs changes and never asks

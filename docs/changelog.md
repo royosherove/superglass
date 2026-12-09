@@ -60,6 +60,9 @@
   again (`npx superglass skill path` prints the folder).
 - `superglass start` now writes the app's address to `.superglass-started.json` in the workspace, and also to
   `.arch3d-started.json`, where an older copy of the app looks for it. The app reads either file.
+- A saved run file now ends in `.superglass-run.json`. The app treats files that end in `.arch3d-run.json` the
+  same way: it goes by what is in the file, not by its name. If you save a run again that you saved before
+  this change, the app offers the new name, so you get a second file next to the earlier one.
 
 ## 0.1.0
 

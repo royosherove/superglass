@@ -283,7 +283,7 @@ was left out with its sentence, and the runs the file holds.
 
 ### A saved recorded run
 
-A recorded run saved as a file (`.arch3d-run.json`) carries its facts, within the limits of a saved record, and
+A recorded run saved as a file (`.superglass-run.json`) carries its facts, within the limits of a saved record, and
 `readSavedRun(text)` opens it again: the record exactly as it was written, through the same validator that reads
 every run file, with the report made again from its facts (`reportOf(run)`). So a saved run says what it said when
 its trace was read: "Recorded 21 Nov, 14:02 UTC, read from agent-3-model-2-tool.otlp.json. Nothing here is

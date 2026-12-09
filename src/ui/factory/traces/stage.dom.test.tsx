@@ -178,7 +178,7 @@ describe('a recorded run on the stage, as a person sees it', () => {
     const old = JSON.parse(serializeRun(useRun.getState().run!)) as Record<string, unknown>
     delete old.recorded
     act(() => closeRecordedRun())
-    act(() => void openText(JSON.stringify(old), 'old.arch3d-run.json'))
+    act(() => void openText(JSON.stringify(old), 'old.superglass-run.json'))
     expect(isOnStage()).toBe(true)
     expect(useRun.getState().run!.recorded).toBeUndefined()
     render()
