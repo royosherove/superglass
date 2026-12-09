@@ -209,7 +209,7 @@ The app does not start by itself when the computer starts: type `npx superglass 
 Another program on port 4317? `npx superglass start --port 5000` (or any free port; `--port 0` picks one), and
 `start` prints the address, and the line that stops that app with its address in it
 (`npx superglass stop --server http://127.0.0.1:5000`). At every start, `start` notes the address
-in the workspace (the file `.arch3d-started.json`), and every command that is given no address finds the app by
+in the workspace (the file `.superglass-started.json`), and every command that is given no address finds the app by
 it when nothing answers on the usual port: `stop`, `doctor`, `status`, `open`, `list` and the rest, and a
 second `start`. Which app a command means, in order: `--server`; `SUPERGLASS_SERVER`; the usual port (4317, or the
 one `SUPERGLASS_PORT` names) when an app answers there; then the note in `./diagrams` of the folder you are in (or
@@ -257,7 +257,7 @@ up the app.
 | --- | --- |
 | `W/<id>.superglass.json` | one diagram a file, with its scenarios and the runs you kept. This is your work. |
 | `W/.history/` | the last 50 states of each diagram, for undo |
-| `W/.arch3d-started.json` | 32 bytes: the address of the app `start` last started for this folder, by which the other commands find an app on another port. Written at every start; it stays after a stop, and an old one harms nothing. Safe to delete. |
+| `W/.superglass-started.json` | 32 bytes: the address of the app `start` last started for this folder, by which the other commands find an app on another port. Written at every start, and again under the file's earlier name so that an older copy of the app finds it; both stay after a stop, and an old one harms nothing. Safe to delete. |
 | `W/extensions/` | views and icon sets you added (File, Extensions) |
 | `W/packs/` | the packs you copy in, each a folder of its own ([api.md](api.md), "Packs"). Superglass makes the empty folder when it starts and only reads what lies in it. |
 | `W/.chats/` | what was said in each chat with the agent, as it was typed. Do not share this folder: a key pasted into a chat is in its file until the chat is deleted. |

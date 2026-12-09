@@ -281,8 +281,8 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed'].map(name)
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['startNote'] }).startNote).toEqual({ written: name('quib2'), read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).startNote).toEqual({ written: name('kit'), read })
-    // Today's declaration: the form waits, so `start` names its note with the word before today's, and every word is read.
-    expect(TECH.startNote).toEqual({ written: name(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(name) })
+    // Today's declaration: `start` names its note with today's word, and every word is read.
+    expect(TECH.startNote).toEqual({ written: name(TECH.word), read: [TECH.word, ...TECH.earlier].map(name) })
   })
 
   it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, and a form that waits while there is no earlier word', () => {

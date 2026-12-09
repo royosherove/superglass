@@ -149,7 +149,7 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 | `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `SUPERGLASS_MAX_FILES` says otherwise. |
 | `extensions/` | The views and icon sets you added, with their earlier states. |
 | `packs/` | The packs of icons and shapes you copy in, each a folder of its own. Superglass makes the empty folder when it starts and only reads what lies in it. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
-| `.arch3d-started.json` | The address of the app that `start` last started for this folder. |
+| `.superglass-started.json` | The address of the app that `start` last started for this folder. `start` also writes the same address to a second file, under the file's earlier name. |
 | `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
 
 **The system's temporary folder.** The log of `start` (`arch3d-serve-<time>.log`), which Superglass never

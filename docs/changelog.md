@@ -58,6 +58,8 @@
   names that folder; with `--force` it renames the folder, overwrites the skill's files in it and deletes
   nothing. A link that you made to `skills/arch3d` in the repository stops working after `git pull`: make it
   again (`npx superglass skill path` prints the folder).
+- `superglass start` now writes the app's address to `.superglass-started.json` in the workspace, and also to
+  `.arch3d-started.json`, where an older copy of the app looks for it. The app reads either file.
 
 ## 0.1.0
 

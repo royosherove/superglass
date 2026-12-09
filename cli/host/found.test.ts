@@ -96,7 +96,7 @@ describe('an app that "start" put on another port and noted', () => {
   it('is not looked for by a note that names no address', async () => {
     const broken = path.join(root, 'broken')
     await mkdir(broken, { recursive: true })
-    await writeFile(path.join(broken, '.arch3d-started.json'), '{ "url": 5000 }')
+    await writeFile(path.join(broken, '.superglass-started.json'), '{ "url": 5000 }')
     expect(await startedApp(broken)).toBeNull()
   })
 
@@ -249,6 +249,10 @@ describe('the notes of one workspace, under every word of the note\'s name', () 
     expect(written).toEqual(read.slice(read.indexOf(TECH.startNote.written)))
   })
 
+  it('notes the address under today\'s name and under each earlier one: every name that is read is written', () => {
+    expect(noteNames().written).toEqual(TECH.startNote.read)
+  })
+
   it('notes the address under each name that is written, the same one line in each, and under no other name', async () => {
     const scratch = path.join(root, 'noted-anew')
     await mkdir(scratch, { recursive: true })
@@ -340,7 +344,7 @@ describe('the line that starts an app again where it stood', () => {
 describe('the note is said where a person looks', () => {
   it.each(['start', 'stop', 'status', 'open', 'list'])('the help of "%s" names the note and that the app "start" started is found by it', async (command) => {
     const help = (await arch3d(root, [command, '--help'])).out
-    expect(help).toContain('.arch3d-started.json')
+    expect(help).toContain('.superglass-started.json')
     expect(help).toMatch(command === 'start' ? /Every time it starts a server, "start" notes the address/ : /else the app "start" started for this folder/)
   })
 
@@ -350,7 +354,8 @@ describe('the note is said where a person looks', () => {
 
   it('the page "What is kept where" has its row', () => {
     const page = readFileSync(new URL('../../docs/running.md', import.meta.url), 'utf8')
-    expect(page).toContain('| `W/.arch3d-started.json` | 32 bytes: the address of the app `start` last started for this folder')
+    expect(page).toContain('| `W/.superglass-started.json` | 32 bytes: the address of the app `start` last started for this folder')
+    expect(page).toContain('and again under the file\'s earlier name')
   })
 })
 

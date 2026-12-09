@@ -559,7 +559,7 @@ are, and `start` shows a new, empty workspace unless it is given that folder.
   is never given a second server.
 - Started on another port than the usual one (`--port`), it prints the line that stops the app with the address
   in it (`npx superglass stop --server http://127.0.0.1:5000`) and notes the address in the workspace (the file
-  `.arch3d-started.json`, written at every start): every command that is given no address finds that app where
+  `.superglass-started.json`, written at every start): every command that is given no address finds that app where
   nothing answers on the usual port, by the note in `./diagrams` of the folder it is typed in (or `--dir`, or
   `SUPERGLASS_DIR`), then by the one in the workspace `start` uses. The line of a folder with diagrams of its own
   names the port too (`… then npx superglass start --dir ./diagrams --port 5000`). A workspace folder
