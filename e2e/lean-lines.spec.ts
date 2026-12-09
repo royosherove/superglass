@@ -757,7 +757,7 @@ test('the classic UI is what it was in a browser that kept nothing (a guard): th
 test('2D and 3D are in sight in the foot line: “3D” turns the drawing and stands lit, and pressed again lays it flat; and an example that opens tilted from “Examples and patterns…” is laid flat by one press', async ({ page }) => {
   const errors = await opened(page, `${BUILD}&shell=lean`)
   await twoLinesStand(page)
-  // One lit button of the foot line, "3D", in the place of the classic pair: a press turns the view, and a press on the lit one lays it flat.
+  // The foot line's button "3D", lit while the view is 3D, in the place of the classic pair: a press turns the view, and a press on the lit one lays it flat.
   const threeD = page.locator(THREE_D)
   const mode = () => page.evaluate(() => window.__app.useUI.getState().viewMode)
   await press(page, threeD)

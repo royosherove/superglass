@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
-import { AGENT_AT_WORK, BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, STOPPING } from '../src/factory/words/leanLines.ts'
+import { AGENT_AT_WORK, BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, STOPPING } from '../src/factory/words/leanLines.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, NOW_SIMPLE_AGAIN, TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
@@ -1501,6 +1501,123 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await expect(page.locator('.k-tooltip').last()).toContainText(sentence)
   // What was read at 1,024 px at 130 and 150 per cent, where the bar holds no more than "no control on another": said with the run.
   test.info().annotations.push({ type: 'at 1,024 px at 130 and 150 per cent', description: Object.entries(read).filter(([key]) => /^1024 px at (130|150)/.test(key)).map(([key, now]) => `${key}: ${now.forms.join('/')}${now.saysCut ? ', the place’s sentence ends in “…”' : ''}${now.cut.length > 0 ? `, cut: ${now.cut.join(', ')}` : ''}`).join(' | ') })
+  expect(errors).toEqual([])
+})
+
+test('“Sheets” stands on the foot line in 3D alone, directly before the layer’s button, lit while the layer sheets are shown, under the title of its command, and the layer’s button, “Fit” and “3D” stand where they stood in the flat view; at 1280 px and at 1,024 px, at each of the four sizes of the text, in Build and in the distraction-free build, it is in sight, no control of the two lines lies on another, and every button of the foot and the kept words stand whole inside the window, but for the mode’s own button at 1,024 px at 150 per cent in that build; a press takes the sheets off the stage and the button stands plain and as wide; a second press brings them back; in the flat view the button is gone again', async ({ page }) => {
+  test.slow()
+  const textSize = () => page.evaluate(() => document.documentElement.getAttribute('data-text-size') ?? '100')
+  /** The walk of the sizes, each one press of the pair or one change of the window from the one before. */
+  const WALK = [[1280, '100'], [1280, '115'], [1280, '130'], [1280, '150'], [1024, '150'], [1024, '130'], [1024, '115'], [1024, '100']] as const
+  async function toSize(width: number, text: string): Promise<void> {
+    if (page.viewportSize()!.width !== width) {
+      await page.setViewportSize({ width, height: width === 1280 ? 720 : 640 })
+      // The lines are laid again for the new width inside the next frame.
+      await settled(page)
+    }
+    const SIZES = ['100', '115', '130', '150']
+    const pair = page.locator('.chrome-status__text-size button')
+    for (let now = await textSize(); now !== text; now = await textSize()) {
+      const next = SIZES[SIZES.indexOf(now) + (Number(text) > Number(now) ? 1 : -1)]
+      await press(page, Number(text) > Number(now) ? pair.last() : pair.first())
+      await expect.poll(textSize).toBe(next)
+    }
+    await settled(page)
+    await settled(page)
+  }
+  const sheets = page.locator(`${FOOT} button[data-command="view.sheets"]`)
+  const layer = page.locator(`${FOOT} [data-testid="lean-layer"]`)
+  const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
+  const threeD = page.locator(`${FOOT} button[data-command="view.toggleMode"]`)
+  const MODE = `${FOOT} .lean-foot__mode`
+  /** Where the buttons after “Sheets” stand: the right edge of the layer’s button, and the boxes of “Fit” and “3D”. */
+  const stand = async () => {
+    const [left, , width] = await box(layer)
+    return [Math.round((left + width) * 10) / 10, await box(fit), await box(threeD)]
+  }
+  /** Whether each button of the foot and the kept words stand whole inside the window; `but` leaves the buttons it names out of the reading. */
+  const standWhole = (but: string | null) =>
+    page.locator(FOOT).evaluate((foot, but) => {
+      const drawn = [...foot.querySelectorAll<HTMLElement>('button, .lean-foot__kept')].filter((part) => part.getClientRects().length > 0 && !(but !== null && part.matches(but)))
+      return drawn.every((part) => part.getBoundingClientRect().left >= 0 && part.getBoundingClientRect().right <= window.innerWidth && part.scrollWidth <= part.clientWidth + 1)
+    }, but)
+  /** “Sheets” at each size of the walk: in sight, no part of the two lines on another, and each button of the foot and the kept words whole inside the window, but for what `but` names at a size. */
+  async function walk(state: string, but: (width: number, text: string) => Promise<string | null> = async () => null): Promise<void> {
+    for (const [width, text] of WALK) {
+      await toSize(width, text)
+      const where = `${state}, ${width} px at ${text} per cent`
+      await expect(sheets, where).toBeVisible()
+      expect((await laid(page)).on, `${where}: parts on another`).toEqual([])
+      expect(await standWhole(await but(width, text)), `${where}: the buttons of the foot and the kept words whole inside the window`).toBe(true)
+    }
+  }
+
+  // Flat: no button. Where the buttons after it stand is taken before it comes.
+  const errors = await opened(page, LEAN)
+  await expect(sheets).toHaveCount(0)
+  const flat = await stand()
+
+  // “3D” brings it, lit, since the example shows its sheets; and no button after it has moved.
+  await press(page, threeD)
+  await expect(threeD).toHaveAttribute('aria-pressed', 'true')
+  await viewAtRest(page)
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'view.sheets')!.title)
+  await expect(sheets).toHaveText(LAYER_SHEETS)
+  await expect(sheets).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheets).toHaveAttribute('aria-label', title)
+  expect(await sheets.evaluate((button) => button.nextElementSibling?.getAttribute('data-testid'))).toBe('lean-layer')
+  expect(await stand(), 'the layer’s button, “Fit” and “3D” as they stood in the flat view').toEqual(flat)
+  await walk('in 3D')
+
+  // The distraction-free build, the same walk. At 1,024 px at 150 per cent the line is wider than the window: the mode’s own button ends past the edge, and how far is said with the run.
+  await page.keyboard.press('ControlOrMeta+Shift+\\')
+  await expect(page.locator(MODE)).toHaveCount(1)
+  await viewAtRest(page)
+  await walk('the distraction-free build in 3D', async (width, text) => {
+    if (width !== 1024 || text !== '150') return null
+    const past = await page.locator(`${MODE} button`).evaluate((button) => Math.round((button.getBoundingClientRect().right - window.innerWidth) * 10) / 10)
+    test.info().annotations.push({ type: 'at 1,024 px at 150 per cent in the distraction-free build, in 3D', description: `the button that brings the windows back ends ${past} px past the window’s right edge (below nought: inside it)` })
+    return '.lean-foot__mode button'
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await settled(page)
+  await page.keyboard.press('ControlOrMeta+Shift+\\')
+  await expect(page.locator(MODE)).toHaveCount(0)
+  await viewAtRest(page)
+
+  // A press takes the sheets off the stage and the next brings them back. The first press changes the example, so the kept words grow and the buttons before them step left: each box is taken at its press.
+  const sheetsOnStage = (): Promise<number> =>
+    page.evaluate(() => {
+      let held = 0
+      window.__app.bridge.root.scene.traverse((object: { name: string }) => {
+        if (object.name === 'layer-sheet') held += 1
+      })
+      return held
+    })
+  const shown = (): Promise<boolean> => page.evaluate(() => window.__app.useDoc.getState().doc.settings.showLayerPlanes as boolean)
+  const ground = () => sheets.evaluate((button) => getComputedStyle(button).backgroundColor)
+  const park = () => page.mouse.move(640, 360, { steps: 3 })
+  expect(await sheetsOnStage(), 'sheets on the stage').toBeGreaterThan(0)
+  await park()
+  const lit = await ground()
+  const [, , wide] = await box(sheets)
+  await press(page, sheets)
+  await expect(sheets).toHaveAttribute('aria-pressed', 'false')
+  await expect(sheets).toHaveText(LAYER_SHEETS)
+  await viewAtRest(page)
+  expect([await shown(), (await box(sheets))[2]], 'the setting, and how wide the button is').toEqual([false, wide])
+  await expect.poll(sheetsOnStage, 'sheets on the stage after a press').toBe(0)
+  await park()
+  await expect.poll(ground, 'the ground of “Sheets” while the sheets are off').not.toBe(lit)
+  await press(page, sheets)
+  await expect(sheets).toHaveAttribute('aria-pressed', 'true')
+  expect(await shown()).toBe(true)
+  await expect.poll(sheetsOnStage, 'sheets on the stage after a second press').toBeGreaterThan(0)
+
+  // Flat again: the button is gone.
+  await press(page, threeD)
+  await expect(threeD).toHaveAttribute('aria-pressed', 'false')
+  await expect(sheets).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

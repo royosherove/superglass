@@ -178,6 +178,8 @@ export const LAYER_SHOWN_ALONE = '(shown alone)'
 /** The button that fits the whole drawing, before the zoom; and the button that opens the list of commands, before its key. */
 export const FIT = 'Fit'
 export const FIND = 'Find'
+/** The button that shows or hides the layers' sheets in the 3D view. `SHEET_NAMES` is another thing: the pages at the right of the drawing. */
+export const LAYER_SHEETS = 'Sheets'
 /**
  * The sentence of rest in Build on a drawing that holds a shape: the drag that selects several, then the drag
  * that moves the view, each under the name it is handed (the pointer's own name of the gesture that a person's

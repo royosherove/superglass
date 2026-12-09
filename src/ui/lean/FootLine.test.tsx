@@ -8,7 +8,7 @@ import { allCommands, getCommand, IS_MAC, registerCommands, shortcutLabel, unreg
 import type { Command } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { lineToFinishDoc } from '../../factory/advice/testkit'
-import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, SAID_EARLIER_KEYS } from '../../factory/words/leanLines'
+import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, LAYER_SHEETS, SAID_EARLIER_KEYS } from '../../factory/words/leanLines'
 import { TO_CLASSIC } from '../../factory/words/shellSwitch'
 import { createDocument } from '../../model/defaults'
 import type { FactoryRun } from '../../model/types'
@@ -31,9 +31,9 @@ import { leanGivesSidePanelBack } from '../sidePanel/away'
 import { FootLine } from './FootLine'
 
 /*
- * The foot line of the simple UI (UI-v2), in a page without layout: its sentence, its facts, its six controls
- * and where the work is kept. The stores and the registry are the app's own; where the work is kept and how far
- * a run has played are handed in (the classic UI's own cases hold how each is made).
+ * The foot line of the simple UI (UI-v2), in a page without layout: its sentence, its facts, its six controls,
+ * "Sheets" in 3D, and where the work is kept. The stores and the registry are the app's own; where the work is
+ * kept and how far a run has played are handed in (the classic UI's own cases hold how each is made).
  */
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
@@ -71,6 +71,7 @@ const says = () => foot().querySelector('.chrome-status__hint')?.textContent ?? 
 const stays = () => foot().querySelector<HTMLElement>('.lean-foot__stays')!
 const buttons = () => [...stays().querySelectorAll<HTMLButtonElement>('button')]
 const keptWords = () => foot().querySelector<HTMLElement>('.lean-foot__kept')
+const sheets = () => foot().querySelector<HTMLButtonElement>('button[data-command="view.sheets"]')
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
 const draw = () => act(() => page.root.render(<FootLine />))
 /** A record of a run in which so many pieces of work started: all of a run that the foot and the bar ask of. */
@@ -131,7 +132,7 @@ describe('the foot line of the simple UI', () => {
   it('holds, after the layer’s button, six controls in their order, each with its word and in one look, the kit’s small framed button: “Fit” with the zoom, “3D”, “Find” with its key, “Classic UI”, and the pair; it wears the classic bar’s three classes, and its facts are two groups: what may give way, then what never does', () => {
     draw()
     expect([foot().className, foot().querySelector('p')?.className, [...foot().querySelectorAll('.chrome-status__facts')].map((facts) => facts.firstElementChild?.className)]).toEqual(['chrome-status lean-foot', 'chrome-status__hint lean-foot__says', ['lean-foot__gives', 'lean-foot__stays']])
-    // The layer's button is the line's first button, in the same look, between the two groups: it stands in no group that a form can take off the line.
+    // The layer's button is the line's first button in the flat view, in the same look, between the two groups: it stands in no group that a form can take off the line.
     const layer = foot().querySelector<HTMLButtonElement>('button')!
     expect([layer.getAttribute('data-testid'), layer.className, layer.parentElement?.className, layer.nextElementSibling?.firstElementChild === stays()]).toEqual(['lean-layer', expect.stringMatching(/\bk-btn\b.*\bk-btn--default\b.*\bk-btn--sm\b/), 'lean-foot__row', true])
     const words = buttons().map((button) => (button.textContent ?? '').replace(/\s+/g, ' ').trim())
@@ -280,6 +281,40 @@ describe('the foot line of the simple UI', () => {
     // Where the registry prints no key for the list (the command and its twin for a field have none), the button is its word alone.
     listLosesItsKeys()
     expect([buttons()[2].textContent, buttons()[2].getAttribute('aria-keyshortcuts')]).toEqual([FIND, null])
+  })
+
+  it('holds “Sheets” in 3D alone, directly before the layer’s button and outside the group that never gives way, in the look of “3D” and under the title of the command that shows the layer sheets; it stands in the distraction-free build too, and the flat view has no such button', () => {
+    draw()
+    expect(sheets()).toBeNull()
+    act(() => useUI.setState({ viewMode: '3d' }))
+    const button = sheets()!
+    expect([button.textContent, button.parentElement?.className, button.nextElementSibling?.getAttribute('data-testid'), stays().contains(button), buttons().length]).toEqual([LAYER_SHEETS, 'lean-foot__row', 'lean-layer', false, 6])
+    for (const look of ['k-btn--default', 'k-btn--sm', 'chrome-agent', 'lean-foot__button']) expect(button.classList.contains(look), look).toBe(true)
+    expect(button.getAttribute('aria-label')).toBe(getCommand('view.sheets')?.title)
+    act(() => useUI.setState({ buildOnly: true }))
+    expect(sheets()).not.toBeNull()
+    act(() => useUI.setState({ buildOnly: false, viewMode: '2d' }))
+    expect(sheets()).toBeNull()
+  })
+
+  it('lights “Sheets” while the drawing shows its layer sheets: a press hides them and the button reads the same word, not lit; Undo shows them and lights it again; at a rest of the pointer it says the command’s title and no key', () => {
+    act(() => useUI.setState({ viewMode: '3d' }))
+    draw()
+    const shown = () => useDoc.getState().doc.settings.showLayerPlanes
+    expect([shown(), sheets()!.getAttribute('aria-pressed')]).toEqual([true, 'true'])
+    press(sheets()!)
+    expect([shown(), sheets()!.getAttribute('aria-pressed'), sheets()!.textContent]).toEqual([false, 'false', LAYER_SHEETS])
+    act(() => useDoc.getState().undo())
+    expect([shown(), sheets()!.getAttribute('aria-pressed')]).toEqual([true, 'true'])
+    expect(atARestOn(sheets()!)).toEqual({ says: getCommand('view.sheets')?.title, key: null })
+  })
+
+  it('runs the command that shows the layer sheets once at a press on “Sheets”, and does not write the setting itself', () => {
+    recorded('view.sheets')
+    act(() => useUI.setState({ viewMode: '3d' }))
+    draw()
+    press(sheets()!)
+    expect([ran, useDoc.getState().doc.settings.showLayerPlanes]).toEqual([['view.sheets'], true])
   })
 
   it('says how far a run has played only of a run that is on the stage: in Build before a first Play, where the run bar is not on the drawing, the foot holds no fact of a run, nor of a record in which nothing started on a drawing in which no shape takes part; that record says nothing in the distraction-free build either, and a run on the stage says its place there', () => {

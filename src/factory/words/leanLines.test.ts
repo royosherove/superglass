@@ -92,6 +92,7 @@ describe('the words of the simple UI’s two lines', () => {
       LAYER_SHOWN_ALONE: '(shown alone)',
       FIT: 'Fit',
       FIND: 'Find',
+      LAYER_SHEETS: 'Sheets',
       dragsAtRest: expect.any(Function),
       MORE: 'More',
       moreOf: expect.any(Function),
@@ -229,7 +230,7 @@ describe('the words of the simple UI’s two lines', () => {
     ])
     expect([words.lockSays('Agents', false), words.lockSays('Agents', true)]).toEqual(['Lock the layer Agents', 'Unlock the layer Agents'])
     expect([words.notShown(30, 42, 0), words.notShown(0, 1, 0), words.notShown(null, 42, 1), words.notShown(null, 42, 2), words.notShown(30, 42, 1)]).toEqual(['12 of 42 shapes not shown', '1 of 1 shape not shown', '1 layer not shown', '2 layers not shown', '12 of 42 shapes and 1 layer not shown'])
-    for (const one of [words.SAID_EARLIER, words.NOT_READ_YET, words.COPY, words.SAID_EARLIER_KEYS, words.SEE_ALL, words.AGENT_AT_WORK, words.STOPPING, words.CONTINUE, words.LAYER, words.LAYER_ALONE, words.LAYER_IN_HAND_SAYS, words.LAYER_LIST, words.ADD_A_LAYER_ABOVE, words.LAYER_LIST_KEYS, words.HIDE, words.SHOW, words.LOCK, words.UNLOCK, words.FIT, words.FIND]) {
+    for (const one of [words.SAID_EARLIER, words.NOT_READ_YET, words.COPY, words.SAID_EARLIER_KEYS, words.SEE_ALL, words.AGENT_AT_WORK, words.STOPPING, words.CONTINUE, words.LAYER, words.LAYER_ALONE, words.LAYER_IN_HAND_SAYS, words.LAYER_LIST, words.ADD_A_LAYER_ABOVE, words.LAYER_LIST_KEYS, words.HIDE, words.SHOW, words.LOCK, words.UNLOCK, words.FIT, words.FIND, words.LAYER_SHEETS]) {
       expect(one, one).toMatch(/^[A-Z]/)
       expect(one, one).not.toMatch(/\b[A-Z]{3,}\b|\bF\d{1,2}\b/)
       expect(one, one).not.toMatch(/[·→←↔⇒]|->|palette|today[’']s|\d/i)

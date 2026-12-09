@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { IS_MAC, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
-import { EXAMPLE_IN_FRONT, FIND, FIT, SAVES_A_FILE } from '../../factory/words/leanLines'
+import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, SAVES_A_FILE } from '../../factory/words/leanLines'
 import { LiveFact } from '../../sim/bar/LiveFact'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -31,8 +31,8 @@ import { dragsInSimpleWords, footInSimpleWords } from './simpleWords'
  * THE FOOT LINE of the simple UI (UI-v2), in the status bar's cell at the cell's own height: the sentence of
  * where the keys go (the classic UI's hint for the state, through the table of rewordings; at rest in Build on
  * a drawing that holds a shape, the drag that selects several and the drag that moves the view), the facts of a
- * state, then what never gives way: the layer in hand on a button that opens the list of layers
- * (./LayerList.tsx), "Fit" with the zoom, "3D", "Find" with its key, where the work is kept in words (the classic UI's own red badge, whose press saves a file, while work
+ * state, then what never gives way: in 3D "Sheets", which shows or hides the layers' sheets, the layer in hand
+ * on a button that opens the list of layers (./LayerList.tsx), "Fit" with the zoom, "3D", "Find" with its key, where the work is kept in words (the classic UI's own red badge, whose press saves a file, while work
  * would be lost), "Classic UI", the pair "A− A+", and in the distraction-free build the mode's name and its
  * button. Every button of it wears one look, the kit's small framed button; every word that is no button
  * wears none.
@@ -50,6 +50,7 @@ const TOGGLE_MODE = 'view.toggleMode'
 const FIND_A_COMMAND = 'help.palette'
 const PLAY = 'run.toggle'
 const DIM = 'layer.focus'
+const SHEETS = 'view.sheets'
 
 /**
  * The sentence of where the keys go: the classic UI's hint for the state, in the simple UI's words. Where that
@@ -194,6 +195,19 @@ function Kept() {
   )
 }
 
+/** "Sheets", in 3D only: lit while the drawing shows its layer sheets, under the same word on and off, as "3D" is. The flat view draws no sheets, so it has no button for them. */
+function SheetsButton() {
+  const threeD = useUI((s) => s.viewMode === '3d')
+  const shown = useDoc((s) => s.doc.settings.showLayerPlanes)
+  const title = useCommand(SHEETS).title ?? LAYER_SHEETS
+  if (!threeD) return null
+  return (
+    <CommandButton command={SHEETS} label={title} aria-label={title} size="sm" pressed={shown} className="chrome-agent lean-foot__button">
+      {LAYER_SHEETS}
+    </CommandButton>
+  )
+}
+
 /** What never gives way: it cannot shrink and holds the row's end. */
 function Stays() {
   const threeD = useUI((s) => s.viewMode === '3d')
@@ -244,6 +258,7 @@ export function FootLine() {
           </div>
         </Boundary>
         <Boundary name="Status line’s buttons">
+          <SheetsButton />
           <LayerList />
           <div className="chrome-status__facts lean-foot__facts">
             <Stays />
