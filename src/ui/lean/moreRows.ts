@@ -24,7 +24,7 @@ import { openScenario } from '../../factory'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { opensItsLink } from '../../model/linkedDiagram'
 import { useDoc } from '../../store/docStore'
-import { selectedNodes } from '../../store/selectors'
+import { selectedEdges, selectedNodes } from '../../store/selectors'
 import { sideViewTab } from '../agent/sideTabs'
 import { itemsOf } from '../chrome/AppMenus'
 import { BASIC_PLACE, placeNow } from '../chrome/leanPlace'
@@ -52,7 +52,7 @@ import { titled, worded } from './nameList'
  * the menus' own machinery (../chrome/menuSpec.ts): the key, the tick, the grey and the reason of a row are its
  * command's, and a row is left out until its command is registered.
  *
- * THE FILE HOLDS TWO LISTS: that of a place, and at its foot that of what is pressed, a shape or connectors,
+ * THE FILE HOLDS TWO LISTS: that of a place, and at its foot that of what is pressed, shapes, connectors or both,
  * which "More" of the tool line opens (./PressedTools.tsx). Both are rows of this one form, made by the same
  * machinery, and both end in "Classic bars here".
  */
@@ -293,14 +293,27 @@ export function moreList(place: Place = placeNow()): MenuItem[] {
 /* --------------------------------------------------------------- what is pressed */
 
 /**
- * Whether the bar over a selection would hold its button "Open" for the pressed shape: the shape has a diagram
- * inside, or is a Diagram shape, which opens the drawing it links to. The bar's own two questions
- * (../inspector/toolbar/parts.tsx), asked again here and of nothing else: the command can run for any one shape,
- * and starts a diagram inside a shape that has none.
+ * Whether the bar over a selection would hold its button "Open" for what is pressed: one shape and nothing
+ * else, which has a diagram inside or is a Diagram shape, which opens the drawing it links to. The bar's own
+ * questions (../inspector/toolbar/parts.tsx), asked again here and of nothing else: the command can run for any
+ * one shape, and starts a diagram inside a shape that has none.
  */
 function pressedOpensADiagram(): boolean {
-  const [shape] = selectedNodes()
-  return shape !== undefined && (diagramInside(useDoc.getState().doc, shape) !== undefined || opensItsLink(shape))
+  const [shape, ...others] = selectedNodes()
+  if (shape === undefined || others.length > 0 || selectedEdges().length > 0) return false
+  return diagramInside(useDoc.getState().doc, shape) !== undefined || opensItsLink(shape)
+}
+
+/**
+ * What the page Properties holds for the pressed shapes, as its row says under its word: for one shape and for
+ * several, in AI factory and on a plain diagram. With connectors beside the shapes the row has no second line:
+ * the page then shows neither their look nor their size.
+ */
+function propertiesHoldsForShapes(): string | undefined {
+  if (selectedEdges().length > 0) return undefined
+  const basic = placeNow() === BASIC_PLACE
+  if (selectedNodes().length === 1) return basic ? MORE_OF_PRESSED_SAYS.propertiesInBasic : MORE_OF_PRESSED_SAYS.properties
+  return basic ? MORE_OF_PRESSED_SAYS.shapesInBasic : MORE_OF_PRESSED_SAYS.shapes
 }
 
 /** The rows of pressed connectors, in their order: the page Properties, which says under its word what it holds for them, and “Options…” under its own title, which rests for several connectors and says why. */
@@ -308,10 +321,10 @@ function connectorRows(): CommandRow[] {
   return [{ command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.connectorsInBasic : MORE_OF_PRESSED_SAYS.connectors }, { command: 'edit.options' }]
 }
 
-/** The rows of a pressed shape, in their order: the page Properties, which says under its word what it holds for the shape, and six commands under their own titles; the way into a diagram only where the shape has one. */
+/** The rows of pressed shapes, in their order: the page Properties, which says under its word what it holds for them, and six commands under their own titles; the way into a diagram only for one shape that has one. */
 function shapeRows(): CommandRow[] {
   return [
-    { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: placeNow() === BASIC_PLACE ? MORE_OF_PRESSED_SAYS.propertiesInBasic : MORE_OF_PRESSED_SAYS.properties },
+    { command: 'view.panel.inspector', words: MORE_ROWS.properties, says: propertiesHoldsForShapes() },
     { command: 'edit.options' },
     ...(pressedOpensADiagram() ? [{ command: 'diagram.open' }] : []),
     { command: 'edit.lock' },
@@ -322,7 +335,7 @@ function shapeRows(): CommandRow[] {
 }
 
 /**
- * The list that "More" of the tool line opens for what is pressed, the one shape or connectors alone: under its
+ * The list that "More" of the tool line opens for what is pressed, shapes, connectors or both: under its
  * head, which names what is pressed by `name`, its rows, a hairline, and "Classic bars here", which puts the
  * bar over what is pressed back in this place. Every other tool of that bar keeps its own road: a right click,
  * the page Properties, its key.

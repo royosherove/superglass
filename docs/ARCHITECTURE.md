@@ -2590,7 +2590,10 @@ the command line, the bounds and the contract of each kind in full. The app regi
   follows no link, a request never names a path, a picture and a shape's text leave as text inside JSON, a
   shape's file counts only once `readShape` has taken it and takes no id of the app's own shapes, everything
   has a bound (`PACK_LIMITS`), and a page of another site or of another local port is refused before the
-  folder is looked at (`fromOwnPage`).
+  folder is looked at (`fromOwnPage`). A pack's small file is read under each name that `TECH.packFile` gives,
+  the newest name first (`PACK_FILES_READ` of `src/extend/packs/manifest.ts`): by the server, by the reader of
+  a repository's listing and by a build. Where a pack holds two such files, the first one found is its small
+  file and the other is not read. A sentence about a small file names the file that is there.
 
 ### 4.22 Tutorials
 
@@ -3018,25 +3021,26 @@ window" says which file holds what.
   until a run is on the stage (the button hands that fact in, `notePlayStandsIn`: this file loads nothing that
   listens as it loads; the bar comes with the run), and none of them where the open place has its CLASSIC BARS
   (`classicBarsHere` of
-  `src/ui/chrome/leanPlace.ts`; there the bar over a pressed shape has its longer forms again too:
-  `src/ui/stageRoom/barInRoom.ts`). `partShown` answers for it and `takenByMode` never does, so the mode's
+  `src/ui/chrome/leanPlace.ts`; there the bar over what is pressed is back too: `pressedOnLine`, below).
+  `partShown` answers for it and `takenByMode` never does, so the mode's
   sentence and its class are never laid for it; `usePartsShown` is asked again when an answer changes and not
   at a step from one lens to the next. THE RAIL OF TOOLS AND SHAPES LEAVES THE SIMPLE UI TOO, and by no row of
   this table: its one answer is `railAway` of `src/ui/chrome/leanStands.ts` (the simple UI in use, neither the
   foot line nor the tool line failed, the open place without its classic bars), which does not ask whether the
   interface is shown. While it says so `src/App.tsx` leaves the rail's cell unmounted and lays the class
   `app--no-rail`, by which one rule of the root gives the rail's width to the stage (`--rail-w` in
-  `src/styles/shell.css`). THE BAR OVER ONE PRESSED SHAPE LEAVES THE DRAWING THERE, by a second answer of
-  the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and one shape pressed,
-  or connectors alone). While it says so `src/ui/SelectionToolbar.tsx` does not mount the bar, and the tool line
+  `src/styles/shell.css`). THE BAR OVER WHAT IS PRESSED LEAVES THE DRAWING THERE, by a second answer of
+  the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and something
+  pressed, whatever it is). While it says so `src/ui/SelectionToolbar.tsx` does not mount the bar, and the tool line
   holds the shape's words at its right end, in a boundary of their own (`src/ui/lean/PressedTools.tsx`;
   `pressed.ts` says which: "Rename", "Delete" and "More" in Build and on a plain diagram, "More" alone where a
   run is read; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
   THEIR WORDS THERE TOO: "What it is" in Build, "Look", "Delete" and "More", and no "Rename"; the two panels are
   the parts `run` and `line` of the list of a connector's parts (`src/ui/inspector/connectorParts.tsx`), which
   `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Classic bars
-  here"; several shapes, and shapes with connectors, keep the bar; "Classic bars here" and a fault of the words
-  bring it back: never both. A WORD OF THE LINE
+  here"; SEVERAL SHAPES HAVE "Put in…" (in AI factory, where that command is), "What it does", "Look",
+  "Delete" and "More", and shapes with connectors "Put in…" from two shapes on, "Delete" and "More"; "Classic
+  bars here" and a fault of the words bring the bar back: never both. A WORD OF THE LINE
   CAN OPEN ONE PART OF WHAT A SHAPE HAS, in a panel above the word: `src/ui/lean/PartWord.tsx` mounts the part
   by `PartBody`, as the page Properties and the dialog of a shape's options do, so the one list of a shape's
   parts (`src/ui/inspector/shapeParts.tsx`) has a third view and no field is written a second time. The first

@@ -63,11 +63,11 @@ const treeIn = (folder: string) => Object.fromEntries(textsIn(folder))
 /** What the command says that it left in the made tree: the small word by itself in a test, while that word is the command too. */
 const LEFT_SAID = NAME.command === KEPT_WORD ? ['Left as it is: the small word by itself, in 1 place of tests. By its letters it may be a spelling that stays, so read each once:', '  src/part.test.ts  1'] : []
 
-/** The line of the spellings that stay, as the made tree has them: a mark inside a file twice and the file's ending once, by their shapes; and, while the small word is the command too, the two that a row rules kept: where it is not, the made tree writes its three places of that word in shapes that need no row. */
+/** The line of the spellings that stay, as the made tree has them: a mark inside a file three times, by its shape; and, while the small word is the command too, the two that a row rules kept: where it is not, the made tree writes its three places of that word in shapes that need no row. */
 const KEPT_SAID =
   NAME.command === KEPT_WORD
-    ? /^ {2}- Kept as they are, by design: 5 places of spellings that files and other programs know: a format id or mark 3, a file's ending or name 1, the skill's name 1\.$/
-    : /^ {2}- Kept as they are, by design: 6 places of spellings that files and other programs know: a format id or mark 5, a file's ending or name 1\.$/
+    ? /^ {2}- Kept as they are, by design: 5 places of spellings that files and other programs know: a format id or mark 4, the skill's name 1\.$/
+    : /^ {2}- Kept as they are, by design: 6 places of spellings that files and other programs know: a format id or mark 6\.$/
 
 /** The lines of a made tree's pages that a change pushed past the wrap: longer than it after the change, and not before. */
 function pushedPast(before: Record<string, string>, turned: Record<string, string>): string[] {

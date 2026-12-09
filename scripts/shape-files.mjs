@@ -19,6 +19,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TECH } from '../src/name.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BUILTIN = path.join(ROOT, 'builtin')
@@ -107,7 +108,7 @@ try {
   for (const [at, shape] of CONCEPTS.entries()) {
     const file = fromFile.get(shape.id)
     const pack = file?.pack ?? products.find((product) => shape.id.startsWith(`${product}-`)) ?? families.get(shape.group)
-    if (!file && families.get(shape.group) === pack && write(path.join(BUILTIN, pack, 'arch3d-pack.json'), smallFileOf(shape.group))) written += 1
+    if (!file && families.get(shape.group) === pack && write(path.join(BUILTIN, pack, TECH.packFile.written), smallFileOf(shape.group))) written += 1
     if (write(path.join(BUILTIN, pack, 'shapes', `${shape.id}.json`), fileOf(shape, file ? file.order : (at + 1) * 10))) written += 1
   }
   console.log(`${CONCEPTS.length} shapes in builtin/: ${written === 0 ? 'every file is as the app reads it, nothing was written' : `${written} files written`}`)

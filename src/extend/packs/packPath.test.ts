@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unitsAsked } from '../../fromFile/testing/asked'
-import { PACK_LIMITS } from './manifest'
+import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
 import { onADisk, readPackPath } from './packPath'
 
 describe('a file of a pack, by its path', () => {
@@ -12,6 +12,10 @@ describe('a file of a pack, by its path', () => {
     ['crate.svg', { kind: 'loosePicture', name: 'crate', as: 'crate.svg' }],
   ])('takes %s as one of the five forms', (path, file) => {
     expect(readPackPath(path)).toEqual(file)
+  })
+
+  it('takes the small file under every name that it is read under, each to be written under the name that it has', () => {
+    expect(PACK_FILES_READ.map((name) => readPackPath(name))).toEqual(PACK_FILES_READ.map((name) => ({ kind: 'manifest', name: '', as: name })))
   })
 
   it('writes an ending in lower case and keeps the name as it is, of 80 characters at the most', () => {

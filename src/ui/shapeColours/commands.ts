@@ -4,6 +4,7 @@ import type { CommandDef } from '../../commands/meta'
 import { PALETTE } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 // Why a command rests with nothing selected is one sentence of the app: read where a command of the bar's says it.
+import { saidInUse } from '../chrome/leanPlace'
 import { SELECT_FIRST } from '../moveInto/words'
 import { chooserDoor } from './door'
 import { isPicture, pairOf, ruleOf } from './pair'
@@ -42,7 +43,7 @@ function textCommand(id: string, name: string, colour: string, swatch?: string):
       const row = textRow()
       return row !== undefined && !row.unchosen && row.value === colour.toLowerCase()
     },
-    meta: { swatch, unavailable: () => (selectedNodes().length === 0 ? SELECT_FIRST : NOTHING_WRITTEN) },
+    meta: { swatch, unavailable: () => (selectedNodes().length === 0 ? SELECT_FIRST : saidInUse(NOTHING_WRITTEN)) },
   }
 }
 

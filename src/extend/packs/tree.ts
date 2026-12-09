@@ -254,9 +254,10 @@ export function readTree(listing: string): TreeRead {
     else if ('left' in file) oneMore(left, LEFT_AS[file.left])
     else found.push({ ...file, object: entry.object, bytes: entry.bytes })
   }
-  const small = found.find((file) => file.kind === 'manifest')
-  if (small && small.bytes !== null && small.bytes > BYTES_MOST.manifest) {
-    return { ok: false, fault: `${PACK_FILE} is ${formatCount(small.bytes)} bytes; ${formatCount(BYTES_MOST.manifest)} is the most the small file may be.` }
+  for (const file of found) {
+    if (file.kind === 'manifest' && file.bytes !== null && file.bytes > BYTES_MOST.manifest) {
+      return { ok: false, fault: `${file.as} is ${formatCount(file.bytes)} bytes; ${formatCount(BYTES_MOST.manifest)} is the most the small file may be.` }
+    }
   }
   const files = taken(found, left)
   if (cut.past) left.past = 1

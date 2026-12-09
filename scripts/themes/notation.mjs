@@ -42,6 +42,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { TECH } from '../../src/name.mjs'
 import { loadArt } from '../lib/art.mjs'
 import { grammar } from './notation-grammar.mjs'
 
@@ -51,7 +52,7 @@ const PACK = process.env.NOTATION_OUT ? path.resolve(process.env.NOTATION_OUT) :
 const FLAGS = new Set(process.argv.slice(2))
 
 /** The pack's small file and the folder of its pictures, each by its name inside the pack. */
-const MANIFEST_FILE = 'arch3d-pack.json'
+const MANIFEST_FILE = TECH.packFile.written
 const PICTURES = 'iconSet'
 const MANIFEST = {
   format: 'arch3d-pack',

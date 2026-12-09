@@ -6,7 +6,7 @@ import path from 'node:path'
 import { breaksALine, capProblems, describe } from '../src/extend/format'
 import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
-import { nameOf, NO_MANIFEST, PACK_FILE, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
+import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackSaid, PackShapes } from '../src/extend/packs/manifest'
 import { ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { boundedTo } from '../src/extend/packs/sentence'
@@ -316,23 +316,31 @@ function kindFolder(folder: string, kind: string, holds: string, left: string[])
 
 /**
  * Reads one pack: `folder` is `packs/<id>`, a name this server listed. The small file and the folder of a kind
- * are asked for by their own names, so that they are found whatever else the folder holds.
+ * are asked for by their own names, so that they are found whatever else the folder holds. The small file is the
+ * first of its names under which something stands in the folder, whatever stands there: no later name is asked.
  */
 function readPack(folder: string, id: string): ReadPack {
-  const file = path.join(folder, PACK_FILE)
-  const info = standingAt(file)
-  if (!info) {
+  let small: { name: string; info: Stats } | undefined
+  for (const name of PACK_FILES_READ) {
+    const info = standingAt(path.join(folder, name))
+    if (info) {
+      small = { name, info }
+      break
+    }
+  }
+  if (!small) {
     const { pictures, left } = picturesIn(folder, entriesOf(folder))
     return packOf(id, { name: '', about: NO_MANIFEST, release: '', left }, null, { ...nothingOf(folder), pictures })
   }
+  const { name, info } = small
 
-  if (!info.isFile()) return leftWhole(id, folder, info, `${PACK_FILE} is ${info.isSymbolicLink() ? 'a link' : 'no file'}: a pack's small file is a plain file of its own.`)
+  if (!info.isFile()) return leftWhole(id, folder, info, `${name} is ${info.isSymbolicLink() ? 'a link' : 'no file'}: a pack's small file is a plain file of its own.`)
   if (info.size > PACK_LIMITS.manifestBytes) {
-    return leftWhole(id, folder, info, `${PACK_FILE} is ${formatCount(info.size)} bytes; ${formatCount(PACK_LIMITS.manifestBytes)} is the most the small file may be.`)
+    return leftWhole(id, folder, info, `${name} is ${formatCount(info.size)} bytes; ${formatCount(PACK_LIMITS.manifestBytes)} is the most the small file may be.`)
   }
-  const text = textOf(file, PACK_LIMITS.manifestBytes)
-  if (text === null) return leftWhole(id, folder, info, `${PACK_FILE} cannot be read.`)
-  const read = readManifest(text, SERVED_KINDS)
+  const text = textOf(path.join(folder, name), PACK_LIMITS.manifestBytes)
+  if (text === null) return leftWhole(id, folder, info, `${name} cannot be read.`)
+  const read = readManifest(text, SERVED_KINDS, name)
   if (!read.ok) return leftWhole(id, folder, info, ...read.faults)
 
   const { said } = read
@@ -347,7 +355,7 @@ function readPack(folder: string, id: string): ReadPack {
       left.push(...icons.left)
     }
     const beside = entriesOf(folder).entries.filter((entry) => !hidden(entry.name) && entry.isFile() && SVG.test(entry.name)).length
-    if (beside > 0) left.push(LEFT_SAYS.loose(beside))
+    if (beside > 0) left.push(LEFT_SAYS.loose(beside, name))
   }
   if (said.brings.includes('shapes') && !canNameShapes(id)) {
     // A drawing keeps a shape under its pack's folder's name (src/packs/id.ts): a name that cannot stand in an id brings no shape.

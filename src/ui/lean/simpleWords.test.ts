@@ -10,8 +10,8 @@ import { ACTIONS, offered, read } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { layRewording, saidInUse } from '../chrome/leanPlace'
-import { asWhereNoFolderCame, toolLineFailed } from '../chrome/leanStands'
+import { forgetClassicBars, layRewording, saidInUse, setClassicBars } from '../chrome/leanPlace'
+import { asWhereNoFolderCame, pressedWordsFailed, toolLineFailed } from '../chrome/leanStands'
 import { dragsInSimpleWords, footInSimpleWords, inSimpleWords, startSimpleWords } from './simpleWords'
 
 /*
@@ -155,6 +155,26 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     }
   })
 
+  it('is handed “Look”, the name of the part that holds the look of what is pressed, where the line holds the tools of what is pressed: the hint of several connectors and the sentence of a shape with nothing written on it then name it, to the letter; with classic bars here, after a fault of the words and in the classic UI the bar stands, and each is as it is written', () => {
+    const AS_WRITTEN = ['Restyle them together from the toolbar. Press Delete to remove them.', 'Nothing is written on this shape. Its name stands under it: the chip on the bar colours it.']
+    const says = () => AS_WRITTEN.map(inSimpleWords)
+    const place = useUI.getState()
+    try {
+      startShell('lean')
+      useUI.setState({ appMode: 'factory', factoryView: 'build', selection: { nodeIds: [], edgeIds: ['ab', 'bc'] } })
+      expect(says()).toEqual(['Restyle them together from “Look”. Press Delete to remove them.', 'Nothing is written on this shape. Its name stands under it: “Look” colours it.'])
+      setClassicBars('build', true)
+      expect(says(), 'classic bars here').toEqual(AS_WRITTEN)
+      setClassicBars('build', false)
+      pressedWordsFailed()
+      expect(says(), 'after a fault of the words').toEqual(AS_WRITTEN)
+      startShell('full')
+      expect(says(), 'the classic UI').toEqual(AS_WRITTEN)
+    } finally {
+      forgetClassicBars()
+      useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
+    }
+  })
   it('names the Hand by whatever title its command has, and leaves the Hand’s sentence as it is where that command is not registered', () => {
     startShell('lean')
     expect(inSimpleWords(HAND_SAYS)).toBe(HAND_SAYS)

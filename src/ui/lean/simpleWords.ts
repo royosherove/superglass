@@ -6,7 +6,8 @@ import type { Gestures } from '../../pointer/gestures'
 import { gestureName, inSentence } from '../../pointer/words'
 import { useUI } from '../../store/uiStore'
 import { layRewording, nameLeadsHere, placeNow } from '../chrome/leanPlace'
-import { toolLineStands } from '../chrome/leanStands'
+import { pressedOnLine, toolLineStands } from '../chrome/leanStands'
+import { PART_TITLE } from '../inspector/partNames'
 import { pressedWords } from './pressed'
 
 /*
@@ -47,6 +48,8 @@ function handed(): HandedWords {
     enter: nameLeadsHere() ? RETURN : '',
     // Where the tool line holds the word that opens what the pressed thing does in a run, the foot line does not say that deed's key under it.
     does: runWordOnLine(),
+    // Where the line holds the tools of what is pressed no bar stands over it, and a sentence names its look by the title of that part; where the bar stands, the classic sentence is the true one.
+    look: pressedOnLine() ? PART_TITLE.colours : '',
   }
 }
 

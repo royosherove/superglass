@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { NO_MANIFEST, PACK_LIMITS } from '../src/extend/packs/manifest'
+import { NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackShapes } from '../src/extend/packs/manifest'
 import { readTree } from '../src/extend/packs/tree'
+import { NAME } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { makePacksFolder } from './packs'
@@ -242,6 +243,59 @@ describe('GET /api/packs', () => {
     expect(row.faults).toHaveLength(1)
     expect(row.faults[0]).toMatch(/^arch3d-pack\.json is not JSON, so nothing of this pack was read\./)
     expect(await icons('broken', 'router')).toEqual([])
+  })
+
+  describe('a pack\'s small file under each name that it is read under', () => {
+    it('reads a pack whose small file has an earlier name and one whose small file has today\'s as the same pack', async () => {
+      for (const [at, name] of PACK_FILES_READ.entries()) {
+        await lay(`named-${at}/${name}`, SMALL_FILE)
+        await lay(`named-${at}/icons/router.svg`)
+      }
+      const rows = await Promise.all(PACK_FILES_READ.map((_name, at) => pack(`named-${at}`)))
+      expect(rows[0]).toMatchObject({ name: 'Mine', icons: ['router'], shapes: [], left: [], faults: [] })
+      // The rows differ by their id and their mark alone.
+      const said = rows.map((row) => ({ ...row, id: '', mark: '' }))
+      expect(said).toEqual(said.map(() => said[0]))
+      for (const row of rows) expect(await icons(row.id, 'router')).toEqual([{ name: 'router', svg: SVG }])
+    })
+
+    it('takes the small file of today\'s name where a pack holds one under each name: the other is not opened, and no sentence names it', async () => {
+      const [todays, ...others] = PACK_FILES_READ
+      await lay(`both/${todays}`, SMALL_FILE)
+      for (const [at, name] of others.entries()) await lay(`both/${name}`, SMALL_FILE.replace('Mine', `Another ${at}`))
+      await lay('both/icons/router.svg')
+      const rows: PackRow[] = []
+      const files = await opened(async () => rows.push(await pack('both')))
+      expect(rows).toMatchObject([{ name: 'Mine', icons: ['router'], left: [], faults: [] }])
+      const ofThePack = files.filter((file) => path.dirname(file) === path.join(packs, 'both')).map((file) => path.basename(file))
+      expect([...new Set(ofThePack)]).toEqual([todays])
+      expect(others.filter((name) => JSON.stringify(rows).includes(name))).toEqual([])
+    })
+
+    it('says the small file by the name that it has in the pack: a link, a file over its bound, a file that is no JSON, a file of a later version, and pictures that lie beside it', async () => {
+      await writeFile(path.join(root, 'elsewhere.json'), SMALL_FILE)
+      for (const name of PACK_FILES_READ) {
+        await rm(packs, { recursive: true, force: true })
+        await lay('linked/icons/router.svg')
+        await symlink(path.join(root, 'elsewhere.json'), path.join(packs, 'linked', name))
+        await lay(`large/${name}`, SMALL_FILE.padEnd(PACK_LIMITS.manifestBytes + 1))
+        await lay(`broken/${name}`, '{ "format": ')
+        await lay(`later/${name}`, JSON.stringify({ ...JSON.parse(SMALL_FILE), version: 2 }))
+        await lay(`beside/${name}`, SMALL_FILE)
+        await lay('beside/icons/router.svg')
+        await lay('beside/gateway.svg')
+        const { packs: rows } = await listing()
+        expect(Object.fromEntries(rows.map((row) => [row.id, [...row.faults, ...row.left]])), name).toEqual({
+          beside: [`1 .svg file beside ${name} was passed over: a pack with the small file keeps its pictures in its folder "icons".`],
+          broken: [expect.stringContaining(`${name} is not JSON, so nothing of this pack was read. It looks like { `)],
+          large: [`${name} is 20,001 bytes; 20,000 is the most the small file may be.`],
+          later: [`This pack is version 2 of ${name}; this app reads version 1. Update ${NAME.display} to take it.`],
+          linked: [`${name} is a link: a pack's small file is a plain file of its own.`],
+        })
+        // No sentence names a small file by another name than its own.
+        expect(PACK_FILES_READ.filter((other) => other !== name && JSON.stringify(rows).includes(other)), name).toEqual([])
+      }
+    })
   })
 
   it('takes the pictures of a pack with the small file from its folder "icons", and says where others lie', async () => {

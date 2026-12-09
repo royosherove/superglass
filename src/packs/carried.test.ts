@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { withoutSpaces } from './carried'
+import { TECH } from '../name.mjs'
+import { isCarriedWithoutSpaces, withoutSpaces } from './carried'
 import { shippedPacks } from './shipped'
 
 describe("the text of a pack's file as a build carries it", () => {
@@ -35,5 +36,17 @@ describe("the text of a pack's file as a build carries it", () => {
       expect(carried.length).toBeLessThan(text.length)
       expect(carried).not.toMatch(/\n/)
     }
+  })
+
+  it('a build carries without its spaces the small file of a pack of builtin/ under every name that it is read under, and each file of its shapes: no file beside them, and none that is not asked as text', () => {
+    const APP = '/home/ada/app'
+    const PACK = `${APP}/builtin/kiro`
+    const carried = [...TECH.packFile.read, 'shapes/agent.json']
+    expect(carried.filter((file) => !isCarriedWithoutSpaces(`${PACK}/${file}?raw`))).toEqual([])
+    // Another file of the pack, a shape's file one folder deeper, and a small file's name with letters before it, behind it, or in its dot's place.
+    const beside = ['README.md', 'icons/agent.svg', 'shapes/more/agent.json', ...TECH.packFile.read.flatMap((name) => [`my-${name}`, `${name}5`, name.replace('.', '-')])]
+    expect(beside.filter((file) => isCarriedWithoutSpaces(`${PACK}/${file}?raw`))).toEqual([])
+    // The same files asked as what they are, and in a folder that is no pack of builtin/.
+    expect(carried.flatMap((file) => [`${PACK}/${file}`, `${APP}/packs/kiro/${file}?raw`, `${APP}/builtin/${file}?raw`]).filter(isCarriedWithoutSpaces)).toEqual([])
   })
 })

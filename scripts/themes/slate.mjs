@@ -29,6 +29,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TECH } from '../../src/name.mjs'
 import { loadArt } from '../lib/art.mjs'
 import { GLYPH, LINE, glyph } from './slate-glyph.mjs'
 import { SIGHTS, apart, contrast, lab, likeness, sampled } from './slate-measure.mjs'
@@ -38,7 +39,7 @@ const ROOT = path.resolve(HERE, '../..')
 // Slate is a pack the app ships: its pictures lie in the pack's iconSet/, and the pack's small file says what it is.
 const PACK = path.join(ROOT, 'builtin/slate')
 const OUT = path.join(PACK, 'iconSet')
-const MANIFEST_FILE = path.join(PACK, 'arch3d-pack.json')
+const MANIFEST_FILE = path.join(PACK, TECH.packFile.written)
 const TILES = path.join(ROOT, 'builtin/tiles/iconSet')
 
 const MANIFEST = {

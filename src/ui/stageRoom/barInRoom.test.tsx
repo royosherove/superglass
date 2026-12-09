@@ -331,26 +331,18 @@ describe('the bar in the room’s pass', () => {
 
 describe('what the bar says of itself in the simple UI (UI-v2)', () => {
   afterEach(() => startShell(null))
-  const marked = (bar: HTMLElement) => BAR_STEPS.map((step) => bar.dataset[step] === 'true')
 
-  it('has one form, its shortest, with every step taken: the wider stage lays no more tools than the classic UI shows', () => {
+  it('has its four forms, the whole bar first, as in the classic UI: where a fault of the tool line or of the words brings the bar back, it stands in all its forms', () => {
+    const says = () => {
+      const { forms, folded } = barThing()
+      const bar = document.createElement('div')
+      forms[0](bar)
+      return { forms: forms.length, taken: BAR_STEPS.map((step) => bar.dataset[step] === 'true'), folds: folded !== undefined }
+    }
+    const inClassic = says()
+    expect(inClassic).toEqual({ forms: BAR_STEPS.length + 1, taken: BAR_STEPS.map(() => false), folds: true })
     startShell('lean')
-    const { forms, folded } = barThing()
-    const bar = document.createElement('div')
-    expect(forms).toHaveLength(1)
-    forms[0](bar)
-    expect(marked(bar)).toEqual(BAR_STEPS.map(() => true))
-    expect(folded).toBeDefined()
-  })
-
-  it('has its four forms again, the whole bar first, once the classic UI is in use (a guard)', () => {
-    startShell('lean')
-    startShell(null)
-    const { forms } = barThing()
-    const bar = document.createElement('div')
-    expect(forms).toHaveLength(BAR_STEPS.length + 1)
-    forms[0](bar)
-    expect(marked(bar)).toEqual(BAR_STEPS.map(() => false))
+    expect(says()).toEqual(inClassic)
   })
 })
 
@@ -372,10 +364,5 @@ describe('what the bar says of itself in a place of the simple UI that has its c
     expect(forms).toHaveLength(BAR_STEPS.length + 1)
     forms[0](bar)
     expect(BAR_STEPS.map((step) => bar.dataset[step] === 'true')).toEqual(BAR_STEPS.map(() => false))
-  })
-
-  it('keeps its one shortest form in a place that has none, though another place has them (a guard)', () => {
-    setClassicBars('story', true)
-    expect(barThing().forms).toHaveLength(1)
   })
 })

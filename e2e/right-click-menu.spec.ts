@@ -28,14 +28,13 @@ const HEIGHT_MOST = 320
 const DRAWINGS = ['ai-software-factory', 'agent-platform-2027']
 
 /**
- * Each interface and each UI, flat, and AI factory in 3D. In a flat view the toolbar stands under some shape of
- * these drawings in every window; in 3D it may stand over every one of them.
+ * Each interface, flat, and AI factory in 3D, in the classic UI: the simple UI lays no toolbar over what is
+ * pressed, and its menu is held where its words are (e2e/lean-pressed.spec.ts). In a flat view the toolbar
+ * stands under some shape of these drawings in every window; in 3D it may stand over every one of them.
  */
 const PLACES = [
   { where: 'AI factory, the classic UI', query: 'mode=2d', flat: true },
   { where: 'Basic, the classic UI', query: 'mode=2d&app=basic', flat: true },
-  { where: 'AI factory, the simple UI', query: 'mode=2d&shell=lean', flat: true },
-  { where: 'Basic, the simple UI', query: 'mode=2d&app=basic&shell=lean', flat: true },
   { where: 'AI factory in 3D', query: 'mode=3d', flat: false },
 ]
 
@@ -237,8 +236,7 @@ for (const window of WINDOWS) {
   test.describe(`in a window of ${window.width} x ${window.height}`, () => {
     test.use({ viewport: window })
 
-    // Where one pressed shape has a toolbar: in the simple UI it has none, and its menu is held where its words are (e2e/lean-pressed.spec.ts).
-    for (const { where, query, flat } of PLACES.filter((place) => !place.query.includes('shell=lean'))) {
+    for (const { where, query, flat } of PLACES) {
       test(`${where}: the menu of every right-clicked shape is short and never lies on that shape’s toolbar; nor does the menu its key opens; a row one level down is reached by the keys alone and by the pointer`, async ({ page }) => {
         // The marker of a selection as a new person's browser has it: its pin stands over the shape, so the toolbar
         // stands under the shape more often than over it.

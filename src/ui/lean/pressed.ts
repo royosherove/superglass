@@ -19,13 +19,15 @@ import type { PartSelection } from '../inspector/shapeParts'
  * or of what a connector has, stands where the pressed thing has that part to show.
  */
 
-/** A word of what is pressed: the button of “Rename”, the word that opens what a shape does in a run, the word that opens what a connector is in a run, the word that opens the look of either, the button of “Delete”, and the list “More”. */
-export type PressedWord = 'rename' | 'does' | 'is' | 'look' | 'delete' | 'more'
+/** A word of what is pressed: the button of “Put in…”, the button of “Rename”, the word that opens what shapes do in a run, the word that opens what a connector is in a run, the word that opens the look of either, the button of “Delete”, and the list “More”. */
+export type PressedWord = 'putIn' | 'rename' | 'does' | 'is' | 'look' | 'delete' | 'more'
 
 /** Where what a shape does in a run, and what a connector is in one, is set: Build. */
 const RUN_IS_SET_IN: Place = 'build'
 /** Where a drawing is made: Build and a plain diagram. In every other place a run is read, and no word that changes the drawing stands in sight. */
 const DRAWN_IN: readonly Place[] = [RUN_IS_SET_IN, BASIC_PLACE]
+/** A place of AI factory: every place but a plain diagram. */
+const inFactory = (place: Place): boolean => place !== BASIC_PLACE
 
 /**
  * One of these shapes of the diagram on the stage, at least, has rows of a run: a run takes it for something
@@ -43,7 +45,7 @@ function hasRunRows(ids: readonly ID[]): boolean {
 
 /** The pressed shapes, as the page Properties hands what is selected to the list of what a shape has (../inspector/shapeParts.tsx): shapes alone, in the interface of `place`. */
 export function pressedParts(place: Place, shapes: NodeItem[]): PartSelection {
-  return { nodes: shapes, ids: shapes.map((one) => one.id), factory: place !== BASIC_PLACE, together: false }
+  return { nodes: shapes, ids: shapes.map((one) => one.id), factory: inFactory(place), together: false }
 }
 
 /**
@@ -59,15 +61,33 @@ function hasColours(place: Place, ids: readonly ID[]): boolean {
 
 /** The pressed connectors, as the page Properties hands what is selected to the list of what a connector has (../inspector/connectorParts.tsx): connectors alone, in the interface of `place`. */
 export function pressedConnectors(place: Place, connectors: EdgeItem[]): ConnectorSelection {
-  return { edges: connectors, ids: connectors.map((one) => one.id), factory: place !== BASIC_PLACE, together: false }
+  return { edges: connectors, ids: connectors.map((one) => one.id), factory: inFactory(place), together: false }
 }
 
-/** The words of one pressed shape that stand before “Delete”, where a drawing is made. */
-function wordsOfShape(place: Place, ids: readonly ID[]): PressedWord[] {
-  const words: PressedWord[] = ['rename']
+/**
+ * The words of pressed shapes that open a part of what they have, where a drawing is made: what they do in a
+ * run, in Build, where one of them at least has rows of a run; and their look, where the list of what a shape
+ * has shows that part for them.
+ */
+function partsOfShapes(place: Place, ids: readonly ID[]): PressedWord[] {
+  const words: PressedWord[] = []
   if (place === RUN_IS_SET_IN && hasRunRows(ids)) words.push('does')
   if (hasColours(place, ids)) words.push('look')
   return words
+}
+
+/**
+ * The words of pressed shapes that stand before “Delete”, where a drawing is made. One shape leads with
+ * “Rename”: a name opens for one shape. Two shapes or more lead with “Put in…” in AI factory, where that command
+ * is (../putIn/commands.ts: a plain diagram has none). With connectors beside the shapes no other word stands:
+ * no name opens, and the list of what a shape has and the list of what a connector has each give a part to one
+ * kind of thing.
+ */
+function wordsOfShapes(place: Place, ids: readonly ID[], withConnectors: boolean): PressedWord[] {
+  const putIn: PressedWord[] = ids.length > 1 && inFactory(place) ? ['putIn'] : []
+  if (withConnectors) return putIn
+  const rename: PressedWord[] = ids.length === 1 ? ['rename'] : []
+  return [...putIn, ...rename, ...partsOfShapes(place, ids)]
 }
 
 /**
@@ -89,6 +109,7 @@ function wordsOfConnectors(place: Place, ids: readonly ID[]): PressedWord[] {
 export function pressedWords(place: Place, selection: Selection): readonly PressedWord[] {
   if (!pressedOnLine(selection)) return []
   if (!DRAWN_IN.includes(place)) return ['more']
-  const words = selection.nodeIds.length > 0 ? wordsOfShape(place, selection.nodeIds) : wordsOfConnectors(place, selection.edgeIds)
+  const { nodeIds, edgeIds } = selection
+  const words = nodeIds.length > 0 ? wordsOfShapes(place, nodeIds, edgeIds.length > 0) : wordsOfConnectors(place, edgeIds)
   return [...words, 'delete', 'more']
 }

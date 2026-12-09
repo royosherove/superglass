@@ -25,6 +25,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { TECH } from '../../src/name.mjs'
 import { loadArt } from '../lib/art.mjs'
 import { squint, apartIn, ZOOM, ICON } from './schematic-squint.mjs'
 import { styleOf } from './schematic-style.mjs'
@@ -33,7 +34,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
 const PACK = process.env.SCHEMATIC_OUT ? path.resolve(process.env.SCHEMATIC_OUT) : path.join(ROOT, 'builtin/schematic')
 const OUT = path.join(PACK, 'iconSet')
-const MANIFEST_FILE = path.join(PACK, 'arch3d-pack.json')
+const MANIFEST_FILE = path.join(PACK, TECH.packFile.written)
 const ICONS = path.join(ROOT, 'node_modules/lucide-react/dist/esm/icons')
 const TILES = path.join(ROOT, 'builtin/tiles/iconSet')
 const MANIFEST = {

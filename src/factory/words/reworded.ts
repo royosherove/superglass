@@ -39,6 +39,8 @@ export interface HandedWords {
   enter: string
   /** The word of the tool line that opens what is pressed does in a run: what the one pressed shape does, or what pressed connectors are; empty where the line holds no such word. No row says it: the foot line's row of that deed's key waits for it. */
   does: string
+  /** `$look`: the name of the part that holds the look of what is pressed, which the tool line's word wears and the page Properties shows; empty where the bar over the selection stands, and the classic sentence is the true one. */
+  look: string
 }
 
 /** One rewording: what a sentence of the classic UI holds, and what stands for it, with the marks of the words that are handed in. */
@@ -104,10 +106,13 @@ export const REWORDINGS: readonly Rewording[] = [
   // Of R15 too, outside the two lines: what a double press does, as the sheet of keys says it (which has no row of the key there: the row says it), and the stage's sentence for a screen reader.
   { id: 'R15', holds: /\bOpens its options\b/g, says: 'Opens its name in place, as $enter does' },
   { id: 'R15', holds: /\bEnter for a shape's options, \S+ to rename it\b/g, says: "$enter for a shape's name" },
+  // R16: the look of what is pressed, by the bar over the selection or by the chip on it: the simple UI lays no bar, and the part that holds the look has one name, on the tool line and in Properties.
+  { id: 'R16', holds: /\bfrom the toolbar\b/g, says: 'from “$look”' },
+  { id: 'R16', holds: /\bthe chip on the bar\b/g, says: '“$look”' },
 ]
 
 /** What a row says, with the words that were handed in at their marks. */
-function filled(says: string, { menu, name, recent, back, chat, properties, more, shape, hand, enter }: HandedWords): string {
+function filled(says: string, { menu, name, recent, back, chat, properties, more, shape, hand, enter, look }: HandedWords): string {
   return says
     .replace('$menu', menu)
     .replace('$name', name)
@@ -119,11 +124,14 @@ function filled(says: string, { menu, name, recent, back, chat, properties, more
     .replace('$shape', shape)
     .replace('$hand', hand)
     .replace('$enter', enter)
+    .replace('$look', look)
 }
 
-/** Whether a row waits for a word that was handed in empty: where no tool line stands, or where Enter opens the options, the classic sentence is the true one, and the row is passed over. */
-const waitsForItsWord = ({ says, needs }: Rewording, words: HandedWords): boolean =>
-  (needs !== undefined && words[needs] === '') || (words.shape === '' && says.includes('$shape')) || (words.hand === '' && says.includes('$hand')) || (words.enter === '' && says.includes('$enter'))
+/** The words that are handed in empty where the classic sentence is the true one: a row that says one of them waits for it. */
+const MAY_BE_EMPTY = ['shape', 'hand', 'enter', 'look'] as const satisfies readonly (keyof HandedWords)[]
+
+/** Whether a row waits for a word that was handed in empty: where no tool line stands, where Enter opens the options, or where the bar over the selection stands, the classic sentence is the true one, and the row is passed over. */
+const waitsForItsWord = ({ says, needs }: Rewording, words: HandedWords): boolean => (needs !== undefined && words[needs] === '') || MAY_BE_EMPTY.some((word) => words[word] === '' && says.includes(`$${word}`))
 
 /**
  * Behind each row's pattern: what the row found does not end inside a name. A sentence lays a name between a
@@ -174,7 +182,7 @@ export const PARTS: readonly { part: string; named: RegExp; shown: boolean; unti
   { part: 'a view or an open drawing, as a tab', named: /\bOpen the tab “|\btabs are open\b|\bThere is no tab \d/, shown: false },
   { part: 'the windows the distraction-free build brings back', named: /: the windows are back\./, shown: false },
   { part: 'the rail of tools and shapes', named: /\bthe rail\b|\bon the left\b|\bdrag a shape in from the left\b/, shown: false },
-  { part: 'the bar over a selection', named: /\bthe toolbar\b/, shown: true, until: 'step 7' },
+  { part: 'the bar over a selection', named: /\b[Tt]he toolbar\b|\b[Tt]he bar over the selection\b|\bon the bar\b/, shown: false },
   { part: 'the side panel', named: /\bthe side panel\b/, shown: true, until: 'it comes when it is asked for' },
   { part: 'a tab of the side panel', named: /\bthe [A-Z][a-z]+ tab\b|\bAgain for Design\b/, shown: false },
   { part: 'what a view lays under the drawing', named: /\bunder the drawing\b/, shown: true, until: 'it comes when it is asked for' },
@@ -196,4 +204,7 @@ export const LET_THROUGH: readonly { holds: RegExp; why: string }[] = [
   { holds: /The library, the last button of the rail, searches/, why: 'said in a panel of the rail alone: it is read only where the rail stands' },
   { holds: /“\{title:help\.palette\}” on the left, then type/, why: 'a lesson’s step: a lesson runs in the classic UI, where that button stands on the left' },
   { holds: /'Or pick' : 'Pick'\} a part on the left, or/, why: 'the start card’s clause as the code puts it together: the sentence it makes passes through the table where it is said' },
+  { holds: /^export const SHIFT_SAYS = /, why: 'said at the foot of the chooser that the chip on the bar opens: it is read only where the bar stands' },
+  { holds: /^export const BAR_HIDDEN = /, why: 'said where nothing holds the door of the chooser: in the simple UI the words of what is pressed hold it, so it is said there only while the interface is hidden or the bar is back' },
+  { holds: /name: '6 sign on the bar'/, why: 'the name of a fault in the table that the browser test of the stage’s room walks: no person reads it in the app' },
 ]

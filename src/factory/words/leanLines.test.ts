@@ -144,6 +144,8 @@ describe('the words of the simple UI’s two lines', () => {
         propertiesInBasic: 'Its look, its layer and size, its data flow',
         connectors: 'Label and look, where the ends attach, what happens in a run',
         connectorsInBasic: 'Label and look, where the ends attach, the data flow',
+        shapes: 'Their look, their layer and size, what they do in a run',
+        shapesInBasic: 'Their look, their layer and size, their data flow',
       },
       helpFor: expect.any(Function),
       scenarioIs: expect.any(Function),
@@ -167,7 +169,7 @@ describe('the words of the simple UI’s two lines', () => {
       KEEP_OPEN: 'Keep open',
       keepHere: expect.any(Function),
       CLASSIC_BARS_HERE: 'Classic bars here',
-      CLASSIC_BARS_SAYS: 'The tools and shapes at the left, the zoom buttons, the legend, a pressed shape’s long bar',
+      CLASSIC_BARS_SAYS: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
       KEEPING_SAYS: 'It opens with this view after a reload too',
       staysOpen: expect.any(Function),
       noLongerKept: expect.any(Function),
@@ -271,7 +273,7 @@ describe('the words of the simple UI’s two lines', () => {
   })
 
   it('says what a place keeps open and its classic bars, to the letter: the button, the two rows, their second lines, and what a press says, on and off; a name that is of several things says “stay” and “are”', () => {
-    expect([words.KEEP_OPEN, words.CLASSIC_BARS_HERE, words.CLASSIC_BARS_SAYS, words.KEEPING_SAYS]).toEqual(['Keep open', 'Classic bars here', 'The tools and shapes at the left, the zoom buttons, the legend, a pressed shape’s long bar', 'It opens with this view after a reload too'])
+    expect([words.KEEP_OPEN, words.CLASSIC_BARS_HERE, words.CLASSIC_BARS_SAYS, words.KEEPING_SAYS]).toEqual(['Keep open', 'Classic bars here', 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed', 'It opens with this view after a reload too'])
     expect(Object.values(words.PANEL_NAMES).map(words.keepHere)).toEqual([
       'Keep the record open here',
       'Keep the roadmap open here',

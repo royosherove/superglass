@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { TECH } from '../name.mjs'
 import { loadedWith, sourcesOf } from '../testing/imports'
 import { shippedPacks } from './shipped'
 
@@ -30,6 +31,14 @@ describe('the packs that come with the app', () => {
     const found = shippedPacks().map((pack) => ({ ...pack, shapes: [...pack.shapes].sort(byId) }))
     expect(found).toEqual(onDisk())
     expect(found.some((pack) => pack.shapes.length > 0)).toBe(true)
+  })
+
+  it('every pack of builtin/ and the example pack hold one small file, under the name that is written, and none under another name that is read', () => {
+    const builtin = readdirSync(BUILTIN, { withFileTypes: true }).filter((entry) => entry.isDirectory())
+    const folders = [...builtin.map((entry) => resolve(BUILTIN, entry.name)), resolve(import.meta.dirname, '../../examples/packs/hello')]
+    expect(builtin.length).toBe(shippedPacks().length)
+    const held = (folder: string): string[] => TECH.packFile.read.filter((name) => existsSync(resolve(folder, name)))
+    expect(folders.filter((folder) => held(folder).join() !== TECH.packFile.written)).toEqual([])
   })
 
   it('cost at most 14 KB packed for the files of all their shapes, which the first download carries', () => {

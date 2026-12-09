@@ -1,6 +1,6 @@
 import { isShapeId } from '../../packs/shape'
 import { breaksALine } from '../format'
-import { PACK_FILE, PACK_LIMITS } from './manifest'
+import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
 
 /**
  * A file of a pack, by its path inside the pack's folder: which of the forms below it is, and whether the app
@@ -98,7 +98,7 @@ function kindOf(folder: string, file: string): { kind: Exclude<PackFileKind, 'ma
  * file beside it (`loosePicture`) is one only in a folder of icons: that is its caller's to know.
  */
 export function readPackPath(path: string): PackPath | { left: PathLeft } {
-  if (path === PACK_FILE) return { kind: 'manifest', name: '', as: PACK_FILE }
+  if (PACK_FILES_READ.includes(path)) return { kind: 'manifest', name: '', as: path }
   const slash = path.indexOf('/')
   const folder = slash < 0 ? '' : path.slice(0, slash)
   if (folder !== '' && folder !== ICONS && folder !== SHAPES) return { left: 'elsewhere' }

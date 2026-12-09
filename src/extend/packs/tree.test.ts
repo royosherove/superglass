@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { unitsLookedAt } from '../../art/testing/lookedAt'
 import { unitsAsked } from '../../fromFile/testing/asked'
-import { PACK_LIMITS } from './manifest'
+import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
 import { leftSaid, readTree, TREE_LIMITS } from './tree'
 import type { TreeCounts, TreeFile } from './tree'
 
@@ -127,6 +127,14 @@ describe('what of a repository\'s listing is a pack', () => {
     expect(faultOf(entry(SMALL, '100644', 'blob', PACK_LIMITS.manifestBytes + 1))).toBe('arch3d-pack.json is 20,001 bytes; 20,000 is the most the small file may be.')
     const full = Array.from({ length: 85 }, (_, at) => entry(`icons/i${at}.svg`, '100644', 'blob', PACK_LIMITS.svgBytes))
     expect(read(`${listing(SMALL)}${full.join('')}`).left).toEqual({ full: 2 })
+  })
+
+  it('takes both small files of a listing that holds one under each name, each under its own, and says the one that is over its bound by its name', () => {
+    expect(written(listing(...PACK_FILES_READ, 'icons/crate.svg'))).toEqual([...PACK_FILES_READ, 'icons/crate.svg'])
+    for (const large of PACK_FILES_READ) {
+      const entries = PACK_FILES_READ.map((name) => entry(name, '100644', 'blob', name === large ? PACK_LIMITS.manifestBytes + 1 : 277))
+      expect(faultOf(entries.join('')), large).toBe(`${large} is 20,001 bytes; 20,000 is the most the small file may be.`)
+    }
   })
 
   it('refuses whole a listing that is not as git writes one', () => {

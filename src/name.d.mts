@@ -89,6 +89,8 @@ export interface TechForms extends TechWords {
   traceWord: Readonly<TechForm>
   /** The name of the page's handle for a person's script: a property of the window. */
   pageHandle: Readonly<TechForm>
+  /** The name of the small file at the top of a pack's folder, which says what the pack is called and what it brings. */
+  packFile: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

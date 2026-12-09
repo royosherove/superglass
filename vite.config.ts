@@ -6,7 +6,7 @@ import net from 'node:net'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { variableValue } from './src/api/variables.mjs'
-import { withoutSpaces } from './src/packs/carried.ts'
+import { isCarriedWithoutSpaces, withoutSpaces } from './src/packs/carried.ts'
 
 // Automation (docs/api.md): where `npm run serve` listens, so that `npm run dev` can be used next to it.
 const LOCAL_SERVER = { host: '127.0.0.1', port: 4317 }
@@ -56,13 +56,12 @@ function workerWithoutArtwork(): Plugin {
  * dev server and the tests read every file as it is written.
  */
 function packsWithoutSpaces(): Plugin {
-  const packFile = /\/builtin\/[^/]+\/(arch3d-pack|shapes\/[^/]+)\.json\?raw$/
   return {
     name: 'arch3d-packs-without-spaces',
     apply: 'build',
     enforce: 'pre',
     load(id) {
-      return packFile.test(id) ? `export default ${JSON.stringify(withoutSpaces(readFileSync(id.slice(0, -'?raw'.length), 'utf8')))}` : null
+      return isCarriedWithoutSpaces(id) ? `export default ${JSON.stringify(withoutSpaces(readFileSync(id.slice(0, -'?raw'.length), 'utf8')))}` : null
     },
   }
 }

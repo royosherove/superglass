@@ -18,9 +18,7 @@ import type { RoomScene } from '../../scene/stageRoom/room'
 import { sameData } from '../../scene/stageRoom/sameData'
 import type { Placed, RoomBox, RoomDrawing, RoomPoint, RoomSize } from '../../stageRoom'
 import { useDoc } from '../../store/docStore'
-import { leanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { classicBarsHere } from '../chrome/leanPlace'
 import { endShapeBoxes, raisedOnScreen, screenBounds, selectionWorldPoints } from '../inspector/anchor'
 import type { Projector, ScreenRect } from '../inspector/anchor'
 import { BAR_STEPS, showSteps } from '../inspector/barSteps'
@@ -83,8 +81,7 @@ export function barThing(): StageThing {
     pressable: true,
     fit: 'over',
     names: 'keepOff',
-    // In the simple UI the bar keeps its shortest form, unless this place has classic bars: the wider stage must not lay more tools than the classic UI shows.
-    forms: leanInUse() && !classicBarsHere() ? [unfolded(BAR_STEPS.length)] : [unfolded(0), ...BAR_STEPS.map((_, taken) => unfolded(taken + 1))],
+    forms: [unfolded(0), ...BAR_STEPS.map((_, taken) => unfolded(taken + 1))],
     folded: (bar) => {
       bar.dataset.folded = 'true'
     },

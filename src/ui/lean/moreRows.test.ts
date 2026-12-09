@@ -178,7 +178,7 @@ describe('the one table of the rows of “More”', () => {
         expect(own[at - 1], place).toMatchObject({ command: OPENS[place], under: true })
       }
       expect(commandsIn(all(place)).filter((id) => id === 'view.shell.keepUnder').length, place).toBe(OPENS[place] === undefined ? 0 : 1)
-      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Classic bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend, a pressed shape’s long bar' })
+      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Classic bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed' })
     }
   })
 
@@ -208,7 +208,7 @@ describe('the one table of the rows of “More”', () => {
       ICON_SET,
       'Said earlier?',
       'Help for Costs | A lesson, in the classic UI',
-      'Classic bars here | The tools and shapes at the left, the zoom buttons, the legend, a pressed shape’s long bar',
+      'Classic bars here | The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
     ])
   })
 
@@ -330,6 +330,45 @@ describe('the list “More” of what is pressed', () => {
       for (const item of [...pressable(ofOne), ...pressable(ofTwo)]) {
         expect(getCommand(item.command ?? ''), item.label).toBeDefined()
         expect(!item.disabled || /\w/.test(item.description ?? ''), `${item.label} in ${JSON.stringify(state)}`).toBe(true)
+      }
+    }
+  })
+  it('More of several shapes, and of shapes with connectors: the rows of one shape without Open the diagram inside, though a pressed shape has a diagram; Properties says what its page holds for several shapes, and has no second line for shapes with connectors; no dead row, in Build, in Observe and on a plain diagram', () => {
+    const select = (nodeIds: string[], edgeIds: string[] = []) => useUI.getState().select({ nodeIds, edgeIds })
+    /** The list as it is ordered; `says`: Properties' quiet line, where it has one. */
+    const ofSeveral = (name: string, says?: string): string[] => [
+      `[${moreOf(name)}]`,
+      says === undefined ? MORE_ROWS.properties : `${MORE_ROWS.properties} | ${says}`,
+      title('edit.options'),
+      title('edit.lock'),
+      title('shape.turnInto'),
+      title('arrange.liftUp'),
+      `${title(LOWER)} (grey) | ${commandUnavailable(LOWER)}`,
+      '-',
+      `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`,
+    ]
+    // The first pressed shape has a diagram inside, and one is a Diagram shape: the row of the diagram inside is for one shape alone.
+    useDoc.getState().createSubDiagram('b')
+    const places = [
+      { state: { appMode: 'factory', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.shapes },
+      { state: { appMode: 'factory', factoryView: 'observe' }, says: MORE_OF_PRESSED_SAYS.shapes },
+      { state: { appMode: 'basic', factoryView: 'build' }, says: MORE_OF_PRESSED_SAYS.shapesInBasic },
+    ] as const
+    for (const { state, says } of places) {
+      useUI.setState(state)
+      select(['b', 'a', 'd'])
+      const ofShapes = pressedMoreList('3 shapes')
+      expect(read(ofShapes), JSON.stringify(state)).toEqual(ofSeveral('3 shapes', says))
+      select(['b', 'a'], ['ab'])
+      const ofMix = pressedMoreList('2 shapes and 1 connector')
+      expect(read(ofMix), JSON.stringify(state)).toEqual(ofSeveral('2 shapes and 1 connector'))
+      // One shape with a connector is no shape alone: it has no row of the diagram inside either.
+      select(['b'], ['ab'])
+      expect(read(pressedMoreList('1 shape and 1 connector')), JSON.stringify(state)).toEqual(ofSeveral('1 shape and 1 connector'))
+      // No dead row: each is a registered command, and runs or says why.
+      for (const item of [...pressable(ofShapes), ...pressable(ofMix)]) {
+        expect(getCommand(item.command ?? ''), item.label).toBeDefined()
+        expect(!item.disabled || /\w/.test(item.description ?? (item as { title?: string }).title ?? ''), `${item.label} in ${JSON.stringify(state)}`).toBe(true)
       }
     }
   })

@@ -1,6 +1,6 @@
 import { isMark } from '../../model/formatMarks'
 import { cutTo, jsonOf, oneLine } from '../../model/line'
-import { NAME } from '../../name.mjs'
+import { NAME, TECH } from '../../name.mjs'
 import { describe, EXTENSION_LIMITS, isRecord } from '../format'
 
 /**
@@ -15,8 +15,10 @@ import { describe, EXTENSION_LIMITS, isRecord } from '../format'
  * Pure: the server reads a pack's folder with it (server/packs.ts), and so may whatever reads one later.
  */
 
-/** The small file's name, in a pack's folder. */
-export const PACK_FILE = 'arch3d-pack.json'
+/** The names under which a pack's small file is read, today's first. */
+export const PACK_FILES_READ: readonly string[] = TECH.packFile.read
+/** The small file's name as it is written: what a pack that comes with the app has, and what is said of a folder that has none. */
+export const PACK_FILE = TECH.packFile.written
 const PACK_FORMAT = 'arch3d-pack'
 const PACK_VERSION = 1
 
@@ -205,21 +207,21 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], faults: string[], le
 }
 
 /**
- * Reads the text of a pack's small file, taking the `kinds` its caller reads. A file with a fault says each in a
- * sentence, and its pack brings nothing.
+ * Reads the text of a pack's small file, taking the `kinds` its caller reads; `file` is the name of the file that
+ * the text came from. A file with a fault says each in a sentence, and its pack brings nothing.
  */
-export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_KINDS): ManifestRead {
+export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_KINDS, file: string = PACK_FILE): ManifestRead {
   let raw: unknown
   try {
     raw = jsonOf(text)
   } catch {
-    return refused(`${PACK_FILE} is not JSON, so nothing of this pack was read. ${looksLike(kinds)}`)
+    return refused(`${file} is not JSON, so nothing of this pack was read. ${looksLike(kinds)}`)
   }
-  if (!isRecord(raw)) return refused(`${PACK_FILE} must be one JSON object; it is ${describe(raw)}. ${looksLike(kinds)}`)
+  if (!isRecord(raw)) return refused(`${file} must be one JSON object; it is ${describe(raw)}. ${looksLike(kinds)}`)
   if (!isMark('pack', raw.format)) return refused(`This is not a pack's file: "format" must be "${PACK_FORMAT}"; it is ${describe(raw.format)}.`)
   const version = raw.version
   if (typeof version === 'number' && Number.isInteger(version) && version > PACK_VERSION) {
-    return refused(`This pack is version ${version} of ${PACK_FILE}; this app reads version ${PACK_VERSION}. Update ${NAME.display} to take it.`)
+    return refused(`This pack is version ${version} of ${file}; this app reads version ${PACK_VERSION}. Update ${NAME.display} to take it.`)
   }
 
   const faults: string[] = []

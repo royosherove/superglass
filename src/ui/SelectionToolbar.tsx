@@ -25,8 +25,8 @@ import './inspector/inspector.css'
  * In the AI factory interface it leads with the Build view's few run properties, when that view has brought
  * them (inspector/toolbar/RunQuick.tsx). In Basic it is what it always was.
  *
- * In the simple UI it is not mounted over one pressed shape: the tool line holds that shape's tools in words
- * (`pressedOnLine` of chrome/leanStands.ts), and where the line does not, this bar stands as it does here.
+ * In the simple UI it is not mounted over what is pressed: the tool line holds the tools of what is pressed in
+ * words (`pressedOnLine` of chrome/leanStands.ts), and where the line does not, this bar stands as it does here.
  */
 export function SelectionToolbar() {
   const wanted = useUI(

@@ -16,7 +16,8 @@
 //   - where a spelling that follows the technical word of the declaration (`TECH`) is typed in running code,
 //     and where a copy spells it with another word than the one that is written; the changelog may say an
 //     earlier one, a sentence may name an earlier ending after today's, a path may name a drawing of an older
-//     build as that build named it, and an import may name a shipped example by its file;
+//     build as that build named it, an import may name a shipped example by its file, and a glob may spell the
+//     small file of the packs that come with the app;
 //   - where a copy that no build writes says something else than the declaration (package.json,
 //     package-lock.json, index.html, the skill's first page), where the declaration imports anything, and
 //     where its own files spell the name beside the declaration itself and the list of the earlier names.
@@ -369,6 +370,9 @@ const ENDS_A_STARTERS_DRAWING = new RegExp(`^${ENDS_AS_JSON}`, 'i')
 /** What stands behind the word in the name of the note that `start` leaves. */
 const ENDS_THE_NOTE_OF_START = new RegExp(`^-started${ENDS_AS_JSON}`, 'i')
 
+/** What stands behind the word in the name of a pack's small file. */
+const ENDS_A_PACKS_SMALL_FILE = new RegExp(`^-pack${ENDS_AS_JSON}`, 'i')
+
 /**
  * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: a
  * second ending or none, and how the ending ends. `drawing`, behind a technical word: a second ending or none,
@@ -452,10 +456,12 @@ const KEPT_SHAPES = [
   { form: 'the note of start', tech: 'startNote', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_THE_NOTE_OF_START.test(after) },
   // An extension's file ends with a dot, a technical word, `-ext` and `.json`. In any capitals, inside a pattern and before a second ending.
   { form: "an extension's ending", tech: 'extension', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && afterADotOf(tech).extension.test(after) },
-  // The ending that stays: a pack's small file. In any capitals and inside a pattern.
+  // A pack's small file: a technical word, `-pack` and `.json`, in any capitals and inside a pattern.
+  { form: "a pack's small file", tech: 'packFile', is: ({ word, after }, tech) => isTechWord(word.toLowerCase(), tech) && ENDS_A_PACKS_SMALL_FILE.test(after) },
+  // The kept word between a dot and `.json`, where it is none of the technical words. In any capitals and inside a pattern.
   {
     form: "a file's ending or name",
-    is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && ((before.endsWith('.') && afterADotOf(tech).kept.test(after)) || /^-pack\.json(?!\w)/i.test(after)),
+    is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && before.endsWith('.') && afterADotOf(tech).kept.test(after),
   },
   // The ids inside files, the two marks of a served page, and the mark of a kept chat.
   {
@@ -626,6 +632,12 @@ const ALLOWED = [
     why: "A sentence that says every ending under which a diagram's file is read names an earlier one after today's.",
     beforeKept: true,
     spellings: [spelled('<an ending> or .arch3d.json', { before: /\.[a-z\d]+\.json or \.$/, after: /^\.json(?!\w)/ })],
+  },
+  {
+    row: 'a glob of the packs that come with the app',
+    why: 'The bundler reads the pattern of a glob as it is typed, so these lines spell the small file of each pack of builtin/, with the word that it is written with.',
+    beforeKept: true,
+    spellings: [spelled("import.meta.glob('../../builtin/*/<the small file>'", { word: TECH.notYet.includes('packFile') ? TECH.earlier[0] : TECH.word, before: /import\.meta\.glob\('\.\.\/\.\.\/builtin\/\*\/$/, after: /^-pack\.json'/ })],
   },
   {
     row: "the entry of a server's answer",

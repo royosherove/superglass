@@ -4,6 +4,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
+import { commandUnavailable } from '../../commands/meta'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, moreOf, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
@@ -12,15 +13,19 @@ import { useDoc } from '../../store/docStore'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
-import { setClassicBars } from '../chrome/leanPlace'
+import { layRewording, setClassicBars } from '../chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome, pressedWordsFailed } from '../chrome/leanStands'
 import { registerInspectorSections } from '../factory/slots'
 import { ConnectorPartBody } from '../inspector/ConnectorPartBody'
 import { CONNECTOR_PART } from '../inspector/connectorParts'
 import { PartBody } from '../inspector/PartBody'
 import { PART, PART_TITLE } from '../inspector/partNames'
+import { PUT_IN } from '../putIn/commands'
+import { usePutIn } from '../putIn/store'
 import { SelectionToolbar } from '../SelectionToolbar'
 import { CHOOSER } from '../shapeColours/commands'
+import { NOTHING_WRITTEN } from '../shapeColours/words'
+import { startSimpleWords } from './simpleWords'
 import { ToolLine } from './ToolLine'
 
 /*
@@ -38,13 +43,14 @@ vi.mock('../../persistence', async () => (await import('../../commands/defs/stan
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** Two boxes and the connector between them; a text, which has no body to fill; and a second connector, from the second box to the text. */
+/** Two boxes and the connector between them; a text, which has no body to fill; a second connector, from the second box to the text; and a person, on which nothing is written. */
 function drawing(): ArchDocument {
   const doc = createDocument('Pressed')
   const layerId = doc.layers[0].id
   doc.nodes.a = createNode({ id: 'a', layerId, kind: 'box', label: 'Alpha' })
   doc.nodes.b = createNode({ id: 'b', layerId, kind: 'box', x: 300, label: 'Beta' })
   doc.nodes.words = createNode({ id: 'words', layerId, kind: 'text', x: 600, label: 'A title' })
+  doc.nodes.who = createNode({ id: 'who', layerId, kind: 'person', x: 900, label: 'A person' })
   doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
   doc.edges.bw = createEdge({ id: 'bw', source: 'b', target: 'words' })
   return doc
@@ -55,6 +61,10 @@ const NOTHING: Selection = { nodeIds: [], edgeIds: [] }
 /** One connector alone, and both. */
 const LINE: Selection = { nodeIds: [], edgeIds: ['ab'] }
 const LINES: Selection = { nodeIds: [], edgeIds: ['ab', 'bw'] }
+/** Two shapes; one shape with a connector; and two shapes with the connector between them. */
+const TWO: Selection = { nodeIds: ['a', 'b'], edgeIds: [] }
+const WITH_CONNECTOR: Selection = { nodeIds: ['a'], edgeIds: ['ab'] }
+const MIX: Selection = { nodeIds: ['a', 'b'], edgeIds: ['ab'] }
 let page: { host: HTMLDivElement; root: Root }
 const select = (selection: Selection) => act(() => useUI.getState().select(selection))
 const bar = () => page.host.querySelector<HTMLElement>('[data-testid="selection-toolbar"]')
@@ -110,39 +120,120 @@ afterEach(() => {
   startShell(null)
   asWhereNoFolderCame()
   useUI.setState({ dialog: null, gesture: null, editing: null, diagramTransition: null, tool: 'select', toasts: [] })
+  layRewording(null)
+  usePutIn.setState({ menu: null })
   vi.restoreAllMocks()
 })
 
 describe('the words of what is pressed and the bar over the selection, in the simple UI', () => {
-  it('the bar over one pressed shape is not mounted while the line holds its tools; with classic bars here, after a fault of the words, for two shapes, for a shape with a connector and in the classic UI it stands as it stood (a guard)', () => {
+  it('no selection mounts the bar in the simple UI without classic bars: one shape, two shapes, a shape with a connector, shapes with connectors and connectors alone have their words on the line; with classic bars here, after a fault of the words and in the classic UI the bar stands for each as it stood (a guard)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    const EVERY = [ONE, TWO, WITH_CONNECTOR, MIX, LINE, LINES]
+    /** Which of the two stands for each of them, pressed one after the other. */
+    const forEach = () =>
+      EVERY.map((selection) => {
+        select(selection)
+        return stands()
+      })
+    const each = (which: boolean[]) => EVERY.map(() => which)
     draw()
     expect(stands()).toEqual([false, false])
-    select(ONE)
-    expect(stands()).toEqual(WORDS)
+    expect(forEach()).toEqual(each(WORDS))
     // Never both: with the place's classic bars the bar is back and the words are gone; in the next place the words stand.
     act(() => setClassicBars('build', true))
-    expect(stands()).toEqual(BAR)
+    expect(forEach()).toEqual(each(BAR))
     act(() => useUI.setState({ factoryView: 'observe' }))
-    expect(stands()).toEqual(WORDS)
+    expect(forEach()).toEqual(each(WORDS))
     act(() => useUI.setState({ factoryView: 'build' }))
     act(() => setClassicBars('build', false))
-    expect(stands()).toEqual(WORDS)
-    // Two shapes and a shape with a connector keep the bar.
-    for (const selection of [{ nodeIds: ['a', 'b'], edgeIds: [] }, { nodeIds: ['a'], edgeIds: ['ab'] }]) {
-      select(selection)
-      expect(stands(), JSON.stringify(selection)).toEqual(BAR)
-    }
-    select(ONE)
-    expect(stands()).toEqual(WORDS)
+    expect(forEach()).toEqual(each(WORDS))
     // After a fault of the words the bar is back, until the interface is chosen anew.
     act(() => pressedWordsFailed())
-    expect(stands()).toEqual(BAR)
-    // In the classic UI the bar stands for one shape as for the rest.
+    expect(forEach()).toEqual(each(BAR))
+    // In the classic UI the bar stands for each.
     act(() => chooseShell('full'))
-    expect(stands()).toEqual(BAR)
+    expect(forEach()).toEqual(each(BAR))
     act(() => chooseShell('lean'))
-    expect(stands()).toEqual(WORDS)
+    expect(forEach()).toEqual(each(WORDS))
+  })
+
+  it('several shapes: Put in… leads, by its command’s own title, then What it does, Look, Delete and More; no Rename and no Add next; a press on Put in… runs its command, which opens its menu; the head of More says how many are pressed; on a plain diagram, where Put in… is no command, the words begin with Look; where a run is read More alone', () => {
+    draw()
+    select(TWO)
+    const title = (id: string) => getCommand(id)!.title
+    expect(said()).toEqual([title(PUT_IN), WHAT_IT_DOES, LOOK, title('edit.delete'), MORE])
+    expect(held()[0].dataset.command).toBe(PUT_IN)
+    // Each of the two is for one shape: a name opens for one, and what goes with a shape is added to one.
+    expect(said()).not.toContain(title('edit.text'))
+    expect(holder()!.querySelector('[data-command="suggest.open"]')).toBeNull()
+    // The word is its command and nothing else: a press opens the menu that the command opens.
+    expect(usePutIn.getState().menu).toBeNull()
+    press(held()[0])
+    expect(usePutIn.getState().menu).not.toBeNull()
+    expect(headOfMore()).toBe(moreOf('2 shapes'))
+    // The word stands exactly where its command is: Basic has no such command, and the line no such word.
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect([getCommand(PUT_IN), said()]).toEqual([undefined, [LOOK, title('edit.delete'), MORE]])
+    act(() => useUI.setState({ appMode: 'factory', factoryView: 'observe' }))
+    expect([getCommand(PUT_IN) !== undefined, said()]).toEqual([true, [MORE]])
+  })
+
+  it('Look of several shapes opens the part of their colours for all of them: a choice takes for each at once and the panel stays; What it does is handed every pressed shape; one of them pressed alone closes the panel', () => {
+    countWhatIsInThePageAsOnScreen()
+    /** In place of the Build view's fields: which shapes the registry handed it, drawing by drawing. */
+    const handed: Array<readonly ID[]> = []
+    const takeBack = registerInspectorSections({
+      Shape: ({ nodeIds }) => {
+        handed.push(nodeIds)
+        return <input aria-label="At once" />
+      },
+    })
+    draw()
+    select(TWO)
+    press(look())
+    expect(panels()).toEqual([LOOK])
+    const bold = () => ['a', 'b'].map((id) => useDoc.getState().doc.nodes[id].style.bold)
+    const was = bold()
+    press(panel()!.querySelector(`[data-part="${PART.colours}"] button[aria-label^="Bold"]`)!)
+    expect([bold(), panel() !== null]).toEqual([was.map((one) => !one), true])
+    press(held()[1])
+    expect([panels(), handed.at(-1)]).toEqual([[WHAT_IT_DOES], ['a', 'b']])
+    select(ONE)
+    expect(panel()).toBeNull()
+    takeBack()
+  })
+
+  it('shapes with connectors: Put in… from two shapes on, Delete and More, and no word that opens a part; one shape with a connector: Delete and More; the head of More counts both; Background and text colours… opens the page Properties; on a plain diagram Delete and More', () => {
+    draw()
+    const title = (id: string) => getCommand(id)!.title
+    select(MIX)
+    expect([stands(), said()]).toEqual([WORDS, [title(PUT_IN), title('edit.delete'), MORE]])
+    expect(headOfMore()).toBe(moreOf('2 shapes and 1 connector'))
+    select(WITH_CONNECTOR)
+    expect([stands(), said()]).toEqual([WORDS, [title('edit.delete'), MORE]])
+    expect(headOfMore()).toBe(moreOf('1 shape and 1 connector'))
+    expect(holder()!.querySelector('.lean-pressed__opens')).toBeNull()
+    // The line holds no Look for them: the command of the colours opens the page Properties, as where a run is read.
+    act(() => useUI.setState({ sidePanel: 'agent', panels: { ...useUI.getState().panels, inspector: false } }))
+    act(() => void runCommand(CHOOSER))
+    expect([panels(), useUI.getState().sidePanel, useUI.getState().panels.inspector]).toEqual([[], 'design', true])
+    act(() => useUI.setState({ appMode: 'basic' }))
+    select(MIX)
+    expect(said()).toEqual([title('edit.delete'), MORE])
+  })
+
+  it('the sentence of a shape with nothing written on it names Look in the simple UI, to the letter; with classic bars here, where the bar and its chip stand, and in the classic UI it is as written (a guard)', () => {
+    const WHITE = 'style.text.white'
+    startSimpleWords()
+    draw()
+    select({ nodeIds: ['who'], edgeIds: [] })
+    expect([isEnabled(getCommand(WHITE)!), said().includes(LOOK)]).toEqual([false, true])
+    expect(commandUnavailable(WHITE)).toBe('Nothing is written on this shape. Its name stands under it: “Look” colours it.')
+    act(() => setClassicBars('build', true))
+    expect(commandUnavailable(WHITE)).toBe(NOTHING_WRITTEN)
+    act(() => setClassicBars('build', false))
+    act(() => chooseShell('full'))
+    expect([commandUnavailable(WHITE), NOTHING_WRITTEN]).toEqual([NOTHING_WRITTEN, 'Nothing is written on this shape. Its name stands under it: the chip on the bar colours it.'])
   })
 
   it('the bar over connectors is not mounted while the line holds their words: What it is, Look, Delete and More in Build, for one and for several; on a plain diagram no What it is; where a run is read More alone; with classic bars here the bar is back and the words leave; no Rename stands over a connector, and Background and text colours... rests', () => {

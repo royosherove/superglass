@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../../model/formatMarks'
-import { nameOf, NO_MANIFEST, PACK_FILE, PACK_LIMITS, readManifest } from './manifest'
+import { NAME, TECH } from '../../name.mjs'
+import { nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest } from './manifest'
 import type { ManifestRead, PackSaid } from './manifest'
 
 /** The small file of a pack, as text: the good one with what a case changes laid over it. */
@@ -119,7 +120,22 @@ describe('the small file of a pack', () => {
     expect(nameOf({ name: '' }, 'f'.repeat(80))).toBe('f'.repeat(PACK_LIMITS.name))
   })
 
-  it('has one name, and a folder without it says so of itself', () => {
+  it('is read under every name that the declaration gives, today\'s first, and written under one of them; its reader says the name that it is handed, and the written name where it is handed none', () => {
+    expect(PACK_FILES_READ).toEqual(TECH.packFile.read)
+    expect(PACK_FILES_READ[0].startsWith(TECH.word)).toBe(true)
+    expect(PACK_FILE).toBe(TECH.packFile.written)
+    expect(PACK_FILES_READ).toContain(PACK_FILE)
+    const sentences = (name?: string): string[] => ['{ "format": ', '[1, 2]', file({ version: 2 })].map((text) => refused(readManifest(text, undefined, name))[0])
+    for (const name of PACK_FILES_READ) {
+      const [noJson, noObject, later] = sentences(name)
+      expect(noJson.startsWith(`${name} is not JSON, so nothing of this pack was read. It looks like { `), noJson).toBe(true)
+      expect(noObject.startsWith(`${name} must be one JSON object; it is a list. It looks like { `), noObject).toBe(true)
+      expect(later).toBe(`This pack is version 2 of ${name}; this app reads version 1. Update ${NAME.display} to take it.`)
+    }
+    expect(sentences()).toEqual(sentences(PACK_FILE))
+  })
+
+  it('has one name that is written, and a folder without it says so of itself with that name', () => {
     expect(PACK_FILE).toBe('arch3d-pack.json')
     expect(NO_MANIFEST).toBe('no arch3d-pack.json: taken as a folder of icons')
   })

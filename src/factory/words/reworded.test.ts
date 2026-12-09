@@ -10,12 +10,14 @@ import { FOOT_REWORDINGS, LET_THROUGH, PARTS, reworded, rewordedFoot, REWORDINGS
  */
 
 const MENU = 'Menu'
-/** The words the table is handed, as the lines' folder hands them on a Mac where no tool line stands: neither the word of that line's first button nor the Hand's name. */
-const HANDED = { menu: MENU, name: 'the drawing’s name', recent: 'Recent', back: '⌥⌘Z brings it back.', chat: 'the chat', properties: 'Properties', more: 'More', shape: '', hand: '', enter: '', does: '' }
+/** The words the table is handed, as the lines' folder hands them on a Mac where no tool line stands: neither the word of that line's first button nor the Hand's name, nor the word that opens the look of what is pressed. */
+const HANDED = { menu: MENU, name: 'the drawing’s name', recent: 'Recent', back: '⌥⌘Z brings it back.', chat: 'the chat', properties: 'Properties', more: 'More', shape: '', hand: '', enter: '', does: '', look: '' }
 const says = (sentence: string): string => reworded(sentence, HANDED)
 /** The same where the tool line stands: both are handed in. */
 const BY_TOOL_LINE = { ...HANDED, shape: 'Shape…', hand: 'Hand tool' }
 const saysByToolLine = (sentence: string): string => reworded(sentence, BY_TOOL_LINE)
+/** The same where that line holds the tools of what is pressed and no bar stands over it: the name of the part that holds its look is handed in too. */
+const saysWithNoBar = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, look: 'Look' })
 /** The same where Enter opens the name of the one pressed thing: the key is handed in, as the simple UI writes it. */
 const saysWhereTheNameLeads = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, enter: 'Return' })
 /** The parts that the simple UI does not show, which a sentence names. */
@@ -36,8 +38,8 @@ const written = (file: string): string[] =>
 describe('the table of rewordings of the simple UI', () => {
   it('passes every string that the status bar’s hints write: after the table none names a part that the simple UI does not show', () => {
     const hints = written('src/ui/chrome/hints.ts').filter((line) => /['"`]/.test(line))
-    expect(hints.filter((line) => namesAway(line).length > 0).length).toBe(6)
-    expect(hints.filter((line) => namesAway(saysByToolLine(line)).length > 0)).toEqual([])
+    expect(hints.filter((line) => namesAway(line).length > 0).length).toBe(7)
+    expect(hints.filter((line) => namesAway(saysWithNoBar(line)).length > 0)).toEqual([])
   })
 
   it('walks the sources: every written line of the app that names a part which the simple UI does not show is changed by the table, or is let through by words of its own', () => {
@@ -48,7 +50,7 @@ describe('the table of rewordings of the simple UI', () => {
       for (const line of written(file)) {
         if (namesAway(line).length === 0) continue
         met += 1
-        if (namesAway(saysByToolLine(line)).length === 0) continue
+        if (namesAway(saysWithNoBar(line)).length === 0) continue
         const through = LET_THROUGH.find((one) => one.holds.test(line))
         if (through) used.add(through.holds)
         else left.push(`${file}: ${line.slice(0, 160)}`)
@@ -86,7 +88,7 @@ describe('the table of rewordings of the simple UI', () => {
       ['Distraction-free build has ended: the windows are back.', 'Distraction-free build has ended.'],
     ]
     for (const [classic, simple] of table) expect(says(classic), classic).toBe(simple)
-    expect(new Set(REWORDINGS.map((row) => row.id)).size).toBe(15)
+    expect(new Set(REWORDINGS.map((row) => row.id)).size).toBe(16)
   })
 
   it('says “Shape…” where a sentence named the shapes on the left or taught the list’s key alone, and names the Hand with its way back, to the letter, where the word of the tool line’s first button and the Hand’s name are handed in: the foot’s five sentences and the clauses of the two cards of an empty drawing; handed neither, where no tool line stands, each is the classic sentence; and said twice, each is said once', () => {
@@ -206,15 +208,20 @@ describe('the table of rewordings of the simple UI', () => {
     expect(says('Press the Tab key to go on.')).toBe('Press the Tab key to go on.')
   })
 
-  it('lets a sentence about a part that still stands through as it is: the toolbar’s, to the letter; and what is said at the switch passes untouched (a guard)', () => {
-    const stands = 'Restyle them together from the toolbar. Press Delete to remove them.'
-    expect(says(stands)).toBe(stands)
-    expect(namesAway(stands)).toEqual([])
+  it('says where the look of what is pressed is changed, to the letter, where the word of that part is handed in: several connectors are restyled from “Look”, and “Look” colours the name under a shape with nothing written on it; where no such word is handed in the bar over the selection stands, and both sentences pass as they are written; and what is said at the switch passes untouched (a guard)', () => {
+    const connectors = 'Restyle them together from the toolbar. Press Delete to remove them.'
+    const nothingWritten = 'Nothing is written on this shape. Its name stands under it: the chip on the bar colours it.'
+    const inSimpleWords = ['Restyle them together from “Look”. Press Delete to remove them.', 'Nothing is written on this shape. Its name stands under it: “Look” colours it.']
+    expect([connectors, nothingWritten].map(saysWithNoBar)).toEqual(inSimpleWords)
+    expect(inSimpleWords.map(namesAway)).toEqual([[], []])
+    // No such word handed in: the bar stands (the place has its classic bars, or a fault took the words out), and the classic sentences are the true ones.
+    expect([[connectors, nothingWritten].map(says), [connectors, nothingWritten].map(saysByToolLine)]).toEqual([[connectors, nothingWritten], [connectors, nothingWritten]])
     for (const switched of [nowSimple('⌘K'), nowSimple(undefined), NOW_SIMPLE_AGAIN]) {
       expect(says(switched), switched).toBe(switched)
       expect(namesAway(switched), switched).toEqual([])
     }
     // Said twice, it is said once: what the table made is not changed again.
+    expect(inSimpleWords.map(saysWithNoBar)).toEqual(inSimpleWords)
     expect(says(says('Its changes are kept: File, Recent diagrams.'))).toBe('Its changes are kept: the drawing’s name, Recent.')
   })
 

@@ -178,6 +178,8 @@ const TECH_SPELLINGS = {
   traceWord: (word) => word,
   /** The name of the page's handle for a person's script: a property of the window. */
   pageHandle: (word) => word,
+  /** The name of the small file at the top of a pack's folder, which says what the pack is called and what it brings. */
+  packFile: (word) => `${word}-pack.json`,
 }
 
 /** Why three words may not be the technical words, or nothing. */
@@ -215,5 +217,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'extension', 'traceWord', 'pageHandle'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'extension', 'traceWord', 'pageHandle', 'packFile'],
 })

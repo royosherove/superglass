@@ -70,6 +70,9 @@ const WITH_WHAT_IT_DOES = ['rename', 'does', 'look', 'delete', 'more']
 const OF_ANOTHER_DIAGRAM = ['rename', 'delete', 'more']
 const HAVE_ROWS = ['agent', 'api', 'trigger', 'line', 'budget']
 const HAVE_NONE = ['title', 'zone']
+/** Several shapes alone; and shapes with connectors. */
+const several = (...ids: ID[]): Selection => ({ nodeIds: ids, edgeIds: [] })
+const mix = (shapes: ID[], ...connectors: ID[]): Selection => ({ nodeIds: shapes, edgeIds: connectors })
 
 beforeEach(() => {
   localStorage.clear()
@@ -91,8 +94,8 @@ describe('the words of what is pressed, place by place', () => {
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
     expect(others).toHaveLength(6)
     for (const place of [...others, ADDED]) expect(pressedWords(place, TITLE), place).toEqual(['more'])
-    // Nothing where the line does not hold the words: two shapes, a shape with a connector, nothing pressed; and the classic UI.
-    for (const selection of [{ nodeIds: ['title', 'zone'], edgeIds: [] }, { nodeIds: ['title'], edgeIds: ['in'] }, { nodeIds: [], edgeIds: [] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
+    // Nothing where the line does not hold the words: nothing pressed; and the classic UI.
+    expect(pressedWords('build', { nodeIds: [], edgeIds: [] })).toEqual([])
     startShell(null)
     expect(pressedWords('build', TITLE)).toEqual([])
   })
@@ -106,12 +109,12 @@ describe('the words of what is pressed, place by place', () => {
     expect(pressedWords(BASIC_PLACE, AGENT)).toEqual(THE_FOUR)
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
     for (const place of [...others, ADDED]) expect(pressedWords(place, AGENT), place).toEqual(['more'])
-    // A connector alone has words of its own, and this is none of them; beside a shape that has rows it keeps the bar, and the line holds no word.
+    // A connector alone has words of its own, and this is none of them; nor does it stand for a shape with a connector, which has no word that opens a part.
     expect(pressedWords('build', { nodeIds: [], edgeIds: ['in'] })).not.toContain('does')
-    expect(pressedWords('build', { nodeIds: ['agent'], edgeIds: ['in'] })).toEqual([])
+    expect(pressedWords('build', mix(['agent'], 'in'))).not.toContain('does')
   })
 
-  it('Look stands wherever the list of what a shape has shows the part of the shape’s colours: in Build and on a plain diagram, for one pressed shape of any kind, after What it does and before Delete; where the list does not show that part the word is gone; not where a run is read, not for several shapes, not for a shape with a connector, not in the classic UI (a guard)', () => {
+  it('Look stands wherever the list of what a shape has shows the part of the shape’s colours: in Build and on a plain diagram, for one pressed shape of any kind and for several, after What it does and before Delete; where the list does not show that part the word is gone; not where a run is read, not for a shape with a connector, not in the classic UI (a guard)', () => {
     const doc = useDoc.getState().doc
     const shows = vi.spyOn(SHAPE_PARTS.find((part) => part.id === PART.colours)!, 'shows')
     // Every kind alike: the folder names no kind, and the list has the part for each.
@@ -125,10 +128,11 @@ describe('the words of what is pressed, place by place', () => {
     shows.mockReturnValue(false)
     expect([pressedWords('build', one('agent')), pressedWords(BASIC_PLACE, one('title'))]).toEqual([['rename', 'does', 'delete', 'more'], ['rename', 'delete', 'more']])
     shows.mockRestore()
-    // Where a run is read, for several shapes, for a shape with a connector and in the classic UI the line holds no Look.
+    // Several shapes have it as one has. Where a run is read, for a shape with a connector and in the classic UI the line holds no Look.
+    expect([pressedWords('build', several('agent', 'api')).includes('look'), pressedWords(BASIC_PLACE, several('title', 'zone')).includes('look')]).toEqual([true, true])
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
     for (const place of [...others, ADDED]) expect(pressedWords(place, one('agent')), place).not.toContain('look')
-    for (const selection of [{ nodeIds: ['agent', 'api'], edgeIds: [] }, { nodeIds: ['agent'], edgeIds: ['in'] }]) expect(pressedWords('build', selection), JSON.stringify(selection)).toEqual([])
+    expect(pressedWords('build', mix(['agent'], 'in'))).not.toContain('look')
     startShell(null)
     expect(pressedWords('build', one('agent'))).toEqual([])
   })
@@ -160,10 +164,39 @@ describe('the words of what is pressed, place by place', () => {
     expect(pressedWords('build', lines('in'))).toEqual([])
   })
 
-  it('several connectors: the same words as one, in Build, on a plain diagram and where a run is read; with a shape beside them none', () => {
+  it('several connectors: the same words as one, in Build, on a plain diagram and where a run is read; with a shape beside them Delete and More', () => {
     const BOTH = lines('in', 'calls')
     expect([pressedWords('build', BOTH), pressedWords(BASIC_PLACE, BOTH), pressedWords('observe', BOTH)]).toEqual([THE_FOUR_OF_A_CONNECTOR, ['look', 'delete', 'more'], ['more']])
-    expect(pressedWords('build', { nodeIds: ['agent'], edgeIds: ['in', 'calls'] })).toEqual([])
+    expect(pressedWords('build', mix(['agent'], 'in', 'calls'))).toEqual(['delete', 'more'])
+  })
+
+  it('several shapes: Put in… leads in Build, then What it does where one of them at least has rows of a run, Look, Delete and More, and no Rename; on a plain diagram, where Put in… is no command, Look, Delete and More; where a run is read More alone; the list of what a shape has is asked for all of them together', () => {
+    const doc = useDoc.getState().doc
+    expect(pressedWords('build', several('agent', 'title'))).toEqual(['putIn', 'does', 'look', 'delete', 'more'])
+    expect(pressedWords('build', several('title', 'zone'))).toEqual(['putIn', 'look', 'delete', 'more'])
+    expect(pressedWords(BASIC_PLACE, several('agent', 'api', 'title'))).toEqual(['look', 'delete', 'more'])
+    const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
+    for (const place of [...others, ADDED]) expect(pressedWords(place, several('agent', 'api')), place).toEqual(['more'])
+    // The list is asked as the page Properties asks it: the pressed shapes alone, all of them; and its answer is the word's.
+    const shows = vi.spyOn(SHAPE_PARTS.find((part) => part.id === PART.colours)!, 'shows')
+    expect(pressedWords('build', several('agent', 'api'))).toEqual(['putIn', 'does', 'look', 'delete', 'more'])
+    expect(shows.mock.calls.at(-1)).toEqual([{ nodes: [doc.nodes.agent, doc.nodes.api], ids: ['agent', 'api'], factory: true, together: false }, doc])
+    shows.mockReturnValue(false)
+    expect(pressedWords('build', several('agent', 'api'))).toEqual(['putIn', 'does', 'delete', 'more'])
+    shows.mockRestore()
+    startShell(null)
+    expect(pressedWords('build', several('agent', 'api'))).toEqual([])
+  })
+
+  it('shapes with connectors: Put in… from two shapes on, Delete and More, and no word that opens a part; one shape with connectors: Delete and More; on a plain diagram Delete and More; where a run is read More alone', () => {
+    expect(pressedWords('build', mix(['agent', 'api'], 'calls'))).toEqual(['putIn', 'delete', 'more'])
+    expect(pressedWords('build', mix(['trigger', 'agent', 'api'], 'in', 'calls'))).toEqual(['putIn', 'delete', 'more'])
+    expect(pressedWords('build', mix(['agent'], 'in', 'calls'))).toEqual(['delete', 'more'])
+    expect([pressedWords(BASIC_PLACE, mix(['agent', 'api'], 'calls')), pressedWords(BASIC_PLACE, mix(['agent'], 'in'))]).toEqual([['delete', 'more'], ['delete', 'more']])
+    const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
+    for (const place of [...others, ADDED]) expect(pressedWords(place, mix(['agent', 'api'], 'calls')), place).toEqual(['more'])
+    startShell(null)
+    expect(pressedWords('build', mix(['agent', 'api'], 'calls'))).toEqual([])
   })
 
   it('inside an open diagram it stands for a shape that takes part there, and not for one that takes none: the shape is found by the open diagram’s scope, as the view finds it (a guard)', () => {

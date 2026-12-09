@@ -1,3 +1,5 @@
+import { TECH } from '../name.mjs'
+
 /**
  * The text of a pack's file as a build carries it. A file of builtin/ is written for a person to read, a
  * property a line and indented, and the app compiles in the text of each (./shipped.ts). Its reader needs none
@@ -9,6 +11,12 @@
  * reader then says what is wrong with it.
  */
 const BETWEEN_WORDS = [' ', '\t', '\n', '\r']
+
+/** The files of builtin/ that are carried so, by the id that the bundler asks them under: a pack's small file under every name that it is read under, and each file of its shapes. */
+const CARRIED = new RegExp(`/builtin/[^/]+/(?:${TECH.packFile.read.map((name) => name.replace(/\./g, '\\.')).join('|')}|shapes/[^/]+\\.json)\\?raw$`)
+
+/** Whether a build carries the file that the bundler asks under this id without its spaces. */
+export const isCarriedWithoutSpaces = (id: string): boolean => CARRIED.test(id)
 
 export function withoutSpaces(file: string): string {
   try {
