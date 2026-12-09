@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { nodeCount, openApp, shapeOnPage, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
 
 /*
  * A name keeps its place under its shape when "Shapes show" changes. Before, a change of "Shapes show" from
@@ -310,8 +310,7 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
     await listAfterSlash(page, words)
     await page.keyboard.press('Enter')
     await expect(page.locator('[role="option"]').first()).toBeHidden()
-    // The list opened under the pointer, and the stage hears of the pointer again a moment after the list has gone: a Return before that drops the shape mid-stage, not beside the one under the pointer.
-    await page.waitForFunction(() => window.__app.bridge.pointer.overStage)
+    await stageKnowsOfPointer(page)
     await page.keyboard.press('Enter')
     await expect.poll(() => nodeCount(page)).toBe(index + 1)
     if (name !== null) {

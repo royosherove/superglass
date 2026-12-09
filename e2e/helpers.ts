@@ -83,6 +83,15 @@ export const viewAtRest = (page: Page): Promise<void> =>
     FRAMES_AT_REST,
   )
 
+/**
+ * The list after "/" covers the pointer, and for a moment after it closes the stage still thinks the pointer has
+ * left: a Return pressed then drops the picked shape mid-stage, not beside the shape under the pointer. A case
+ * whose pointer is over the stage waits here before that Return; with the pointer anywhere else this never ends.
+ */
+export async function stageKnowsOfPointer(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__app.bridge.pointer.overStage)
+}
+
 /** Where the page says where the drawing is kept: the badge of the classic top bar, the foot line's words in the simple UI. */
 const WHERE_KEPT = '.chrome-keeping:visible, .lean-foot__kept:visible'
 
