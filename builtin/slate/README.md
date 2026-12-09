@@ -197,7 +197,7 @@ keep their squares, and no other colour near orchid has one on a square tile.
 
 ## The description
 
-`arch3d-pack.json` says as `about`, where a theme is chosen: "Slate tiles. Corners: thing, activity, rule. Band colour: whose
+`superglass-pack.json` says as `about`, where a theme is chosen: "Slate tiles. Corners: thing, activity, rule. Band colour: whose
 work; its cut: piece, queue, store." (99 characters). The app shows two lines of a description there and cuts
 the rest: beside the field of the rail (250 px wide) and in its list (292 px), in Barlow at 11 px. Two lines
 of 250 px hold a hundred characters, so the generator refuses a longer one (`DESCRIPTION_MOST`); this one is

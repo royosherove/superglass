@@ -348,7 +348,7 @@ describe('the record', () => {
           from: span.start * 1000,
           to: span.end * 1000,
           ...(item.parent === null ? {} : { parent: index.get(item.parent) }),
-          says: { 'arch3d.shape': span.at },
+          says: { 'superglass.shape': span.at },
         }
       }),
     )

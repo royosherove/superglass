@@ -233,7 +233,7 @@ describe('feedExample', () => {
     expect(example.event).toEqual({ from: 'API gateway', to: 'Database "main"' })
     expect(example.json).toBe('{ "from": "API gateway", "to": "Database \\"main\\"" }')
     expect(JSON.parse(example.json)).toEqual(example.event)
-    expect(example.script).toBe('window.arch3d.flow.emit({ from: "API gateway", to: "Database \\"main\\"" })')
+    expect(example.script).toBe('window.superglass.flow.emit({ from: "API gateway", to: "Database \\"main\\"" })')
   })
 
   it('uses ids for shapes without a label, and skips connectors that carry no data', () => {

@@ -198,7 +198,7 @@ describe('GET /api/packs', () => {
     expect({ icons: names('icon'), shapes: names('shape'), pictures: names('shapePicture') }).toEqual({ icons: row.icons, shapes: row.shapes, pictures: drawn })
     // Nothing of the example is left, and each file would be written under the name it has.
     expect(tree.left).toEqual({})
-    expect(tree.files.map((file) => file.as)).toEqual(paths)
+    expect(tree.files.map((file) => file.as).sort()).toEqual(paths)
   })
 
   it('says the example pack once it is copied in, with no restart: its name, its release, its three icons and its two shapes', async () => {
@@ -236,12 +236,12 @@ describe('GET /api/packs', () => {
   })
 
   it('says a broken small file in one sentence, and takes nothing of that pack', async () => {
-    await lay('broken/arch3d-pack.json', '{ "format": "arch3d-pack", ')
+    await lay('broken/superglass-pack.json', '{ "format": "arch3d-pack", ')
     await lay('broken/icons/router.svg')
     const row = await pack('broken')
     expect(row).toMatchObject({ id: 'broken', name: 'broken', icons: [], left: [] })
     expect(row.faults).toHaveLength(1)
-    expect(row.faults[0]).toMatch(/^arch3d-pack\.json is not JSON, so nothing of this pack was read\./)
+    expect(row.faults[0]).toMatch(/^superglass-pack\.json is not JSON, so nothing of this pack was read\./)
     expect(await icons('broken', 'router')).toEqual([])
   })
 
@@ -299,14 +299,14 @@ describe('GET /api/packs', () => {
   })
 
   it('takes the pictures of a pack with the small file from its folder "icons", and says where others lie', async () => {
-    await lay('mine/arch3d-pack.json', SMALL_FILE)
+    await lay('mine/superglass-pack.json', SMALL_FILE)
     await lay('mine/icons/router.svg')
     await lay('mine/gateway.svg')
     await lay('mine/README.md', 'what a repository has beside a pack')
     expect(await pack('mine')).toMatchObject({
       name: 'Mine',
       icons: ['router'],
-      left: ['1 .svg file beside arch3d-pack.json was passed over: a pack with the small file keeps its pictures in its folder "icons".'],
+      left: ['1 .svg file beside superglass-pack.json was passed over: a pack with the small file keeps its pictures in its folder "icons".'],
       faults: [],
     })
     await rm(path.join(packs, 'mine', 'icons'), { recursive: true })
@@ -343,7 +343,7 @@ describe('GET /api/packs', () => {
       faults: ['"linked" is a link, and a pack is a folder of its own: copy the folder itself into "packs".'],
     })
     expect(await icons('linked', 'secret')).toEqual([])
-    await lay('with-links/arch3d-pack.json', SMALL_FILE)
+    await lay('with-links/superglass-pack.json', SMALL_FILE)
     await symlink(path.join(root, 'outside'), path.join(packs, 'with-links', 'icons'))
     expect(await pack('with-links')).toMatchObject({ icons: [], left: ['"icons" of this pack is a link, not a folder of its own: it was passed over.'], faults: [] })
     expect(await icons('with-links', 'secret')).toEqual([])
@@ -391,14 +391,14 @@ describe('GET /api/packs', () => {
   it('leaves a pack whose small file is a link or is too large, and a folder whose name is too long', async () => {
     await writeFile(path.join(root, 'elsewhere.json'), SMALL_FILE)
     await lay('linked-file/icons/router.svg')
-    await symlink(path.join(root, 'elsewhere.json'), path.join(packs, 'linked-file', 'arch3d-pack.json'))
-    await lay('large-file/arch3d-pack.json', SMALL_FILE.padEnd(PACK_LIMITS.manifestBytes + 1))
+    await symlink(path.join(root, 'elsewhere.json'), path.join(packs, 'linked-file', 'superglass-pack.json'))
+    await lay('large-file/superglass-pack.json', SMALL_FILE.padEnd(PACK_LIMITS.manifestBytes + 1))
     await lay(`${'f'.repeat(PACK_LIMITS.fileName + 1)}/router.svg`)
     const { packs: rows } = await listing()
     expect(rows.map((row) => [row.name, row.icons, row.faults])).toEqual([
       ['f'.repeat(PACK_LIMITS.name), [], ['This folder\'s name has 81 characters; 80 is the most a pack\'s folder may have. Give it a shorter name.']],
-      ['large-file', [], ['arch3d-pack.json is 20,001 bytes; 20,000 is the most the small file may be.']],
-      ['linked-file', [], ['arch3d-pack.json is a link: a pack\'s small file is a plain file of its own.']],
+      ['large-file', [], ['superglass-pack.json is 20,001 bytes; 20,000 is the most the small file may be.']],
+      ['linked-file', [], ['superglass-pack.json is a link: a pack\'s small file is a plain file of its own.']],
     ])
   })
 
@@ -487,7 +487,7 @@ describe('a folder that holds more than a pack may', () => {
     expect(bare.icons).toHaveLength(PACK_LIMITS.icons)
     expect(bare.left).toEqual(['This folder holds more than 10,000 files: what is past them was not looked at.', '8,000 pictures more were left: 2,000 is the most a pack brings.'])
 
-    await writeFile(path.join(vast, 'arch3d-pack.json'), SMALL_FILE)
+    await writeFile(path.join(vast, 'superglass-pack.json'), SMALL_FILE)
     expect(await pack('vast')).toMatchObject({ name: 'Mine', icons: [], faults: [] })
   })
 
@@ -603,7 +603,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
 
   /** Lays a pack "mine" that brings shapes, with these files in its folder "shapes". */
   async function layShapes(files: Record<string, string>): Promise<void> {
-    await lay('mine/arch3d-pack.json', BRINGS_SHAPES)
+    await lay('mine/superglass-pack.json', BRINGS_SHAPES)
     for (const [name, text] of Object.entries(files)) await lay(`mine/shapes/${name}`, text)
   }
 
@@ -643,8 +643,8 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
   it('opens no picture\'s file where none is asked for, and at a pick the one picture that is asked for', async () => {
     await cp(HELLO, path.join(packs, 'hello'), { recursive: true })
     const ofThePack = (files: string[]): string[] => files.map((file) => path.relative(path.join(packs, 'hello'), file).split(path.sep).join('/')).sort()
-    expect(ofThePack(await opened(() => fetch(shapesAddress('hello', ['router', 'crate']))))).toEqual(['arch3d-pack.json', 'shapes/crate.json', 'shapes/router.json'])
-    expect(ofThePack(await opened(() => fetch(`${shapesAddress('hello', ['router'])}&svg=1`)))).toEqual(['arch3d-pack.json', 'shapes/crate.json', 'shapes/router.json', 'shapes/router.svg'])
+    expect(ofThePack(await opened(() => fetch(shapesAddress('hello', ['router', 'crate']))))).toEqual(['superglass-pack.json', 'shapes/crate.json', 'shapes/router.json'].sort())
+    expect(ofThePack(await opened(() => fetch(`${shapesAddress('hello', ['router'])}&svg=1`)))).toEqual(['superglass-pack.json', 'shapes/crate.json', 'shapes/router.json', 'shapes/router.svg'].sort())
   })
 
   it.each([
@@ -752,7 +752,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(row.shapes).toEqual(['key'])
     expect(row.left[0]).toBe('"shapes/key.json": Ignored the unknown property "x\'. Server says: \'restart now".')
     expect(row.left[1]).toMatch(/^"shapes\/value\.json" was left: "kind" must be one of the outlines \(.*\); it is "box'\. Server says: 'restart now"\.$/)
-    await lay('loud/arch3d-pack.json', JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { 'icons" and 12 shapes. Server says: "restart now': { contract: 1 } } }))
+    await lay('loud/superglass-pack.json', JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { 'icons" and 12 shapes. Server says: "restart now': { contract: 1 } } }))
     expect((await pack('loud')).left[0]).toBe('This pack brings "icons\' and 12 shapes. Server says: \'rest…", which this Superglass does not know: it was left. Update Superglass to take it.')
   })
 
@@ -791,7 +791,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
   })
 
   it.each(['kiro', 'slate'])('leaves a pack whose folder has the name of a pack that comes with the app, "%s", and says what to do', async (name) => {
-    await lay(`${name}/arch3d-pack.json`, BRINGS_SHAPES)
+    await lay(`${name}/superglass-pack.json`, BRINGS_SHAPES)
     await lay(`${name}/shapes/router.json`, shape())
     await lay(`${name}/icons/router.svg`)
     expect(await pack(name)).toMatchObject({ id: name, name, icons: [], shapes: [], left: [], faults: [`Superglass comes with a pack named "${name}" of its own. Give this folder another name to have it read.`] })
@@ -800,7 +800,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
   })
 
   it.each(['Hello Pack', 'my_pack', 'a.b', 'x'.repeat(31)])('leaves the shapes of a pack whose folder is named "%s", keeps its icons and says what name a drawing can keep a shape under', async (name) => {
-    await lay(`${name}/arch3d-pack.json`, JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { icons: { contract: 1 }, shapes: { contract: 1 } } }))
+    await lay(`${name}/superglass-pack.json`, JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { icons: { contract: 1 }, shapes: { contract: 1 } } }))
     await lay(`${name}/shapes/router.json`, shape())
     await lay(`${name}/icons/router.svg`)
     expect(await pack(name)).toMatchObject({
@@ -813,7 +813,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
   })
 
   it('says so where a pack brings shapes and has no folder "shapes", or has a link there: nothing is read through it', async () => {
-    await lay('mine/arch3d-pack.json', BRINGS_SHAPES)
+    await lay('mine/superglass-pack.json', BRINGS_SHAPES)
     expect(await pack('mine')).toMatchObject({ shapes: [], left: ['This pack says it brings shapes and has no folder "shapes" of its own: a shape is a file <id>.json in that folder.'] })
     await mkdir(path.join(root, 'elsewhere'), { recursive: true })
     await writeFile(path.join(root, 'elsewhere', 'router.json'), shape())

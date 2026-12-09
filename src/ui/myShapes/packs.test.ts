@@ -158,10 +158,10 @@ describe('what a pack\'s row says after its name', () => {
   })
 
   it.each([
-    ['a small file that is not JSON', 'arch3d-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack" }.', 'not read: arch3d-pack.json is not JSON'],
-    ['a small file that is too large', 'arch3d-pack.json is 30,000 bytes; 20,000 is the most the small file may be.', 'not read: arch3d-pack.json is 30,000 bytes'],
+    ['a small file that is not JSON', 'superglass-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack" }.', 'not read: superglass-pack.json is not JSON'],
+    ['a small file that is too large', 'superglass-pack.json is 30,000 bytes; 20,000 is the most the small file may be.', 'not read: superglass-pack.json is 30,000 bytes'],
     ['a small file of another format', 'This is not a pack\'s file: "format" must be "arch3d-pack"; it is "other".', 'not read: This is not a pack\'s file'],
-    ['a sentence of one clause', 'arch3d-pack.json cannot be read.', 'not read: arch3d-pack.json cannot be read'],
+    ['a sentence of one clause', 'superglass-pack.json cannot be read.', 'not read: superglass-pack.json cannot be read'],
     ['a folder that is a link, its name with marks of its own', '"a, b: c." is a link, and a pack is a folder of its own: copy the folder itself into "packs".', 'not read: "a, b: c." is a link'],
   ])('in one short clause why nothing of it is read: %s', (_, fault, says) => {
     expect(packBrings(pack({ faults: [fault, 'A second reason.'] }))).toBe(says)
@@ -211,7 +211,7 @@ describe('what an open pack says of itself, a sentence each', () => {
   })
 
   it('why nothing of it is read: the first reason, whole', () => {
-    expect(packSays(pack({ faults: ['arch3d-pack.json cannot be read.', 'A second reason.'], left: ['Something left.'] }))).toEqual(['arch3d-pack.json cannot be read.'])
+    expect(packSays(pack({ faults: ['superglass-pack.json cannot be read.', 'A second reason.'], left: ['Something left.'] }))).toEqual(['superglass-pack.json cannot be read.'])
   })
 })
 

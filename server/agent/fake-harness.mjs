@@ -330,7 +330,7 @@ const play = async () => {
     }
     case 'extend': {
       // What the tools of an agent amount to on the server's shelf: a request under the agent's label for each.
-      const costs = JSON.parse(readFileSync(new URL('../../src/extend/view/examples/costs.arch3d-ext.json', import.meta.url), 'utf8'))
+      const costs = JSON.parse(readFileSync(new URL('../../src/extend/view/examples/costs.superglass-ext.json', import.meta.url), 'utf8'))
       const table = costs.content.dock.blocks[0]
       const withTokens = { ...costs, content: { ...costs.content, dock: { ...costs.content.dock, blocks: [{ ...table, columns: [...table.columns, 'tokens'] }] } } }
       const at = `${server}/api/extensions/${costs.id}`

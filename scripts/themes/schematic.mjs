@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Schematic: the generator of the shape theme in builtin/schematic/, a pack.
 //
-//   node scripts/themes/schematic.mjs            writes iconSet/<concept id>.svg for every concept that has a tile, and arch3d-pack.json
+//   node scripts/themes/schematic.mjs            writes iconSet/<concept id>.svg for every concept that has a tile, and superglass-pack.json
 //   node scripts/themes/schematic.mjs --table    the same, and prints one line per concept (frame, pen, sign, size)
 //   node scripts/themes/schematic.mjs --near     the same, and prints the pictures nearest each other at a squint
 //   node scripts/themes/schematic.mjs --style    the same, and prints the grammar in words (Markdown) with this run's

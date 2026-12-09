@@ -20,7 +20,7 @@ import type { ArchDocument } from '../src/model/types'
 import { HISTORY_FOLDER } from './history'
 
 /**
- * The workspace's shelf of extensions: `<workspace>/extensions/<id>.arch3d-ext.json`, one extension a file, and
+ * The workspace's shelf of extensions: `<workspace>/extensions/<id>.superglass-ext.json`, one extension a file, and
  * the routes under `/api/extensions` (docs/api.md).
  *
  * - The RULES are `Shelf` of src/extend/shelf.ts, the class a tab with no workspace runs in memory: what is kept

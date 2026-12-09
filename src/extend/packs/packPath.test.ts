@@ -5,7 +5,7 @@ import { onADisk, readPackPath } from './packPath'
 
 describe('a file of a pack, by its path', () => {
   it.each([
-    ['arch3d-pack.json', { kind: 'manifest', name: '', as: 'arch3d-pack.json' }],
+    ['superglass-pack.json', { kind: 'manifest', name: '', as: 'superglass-pack.json' }],
     ['icons/crate.svg', { kind: 'icon', name: 'crate', as: 'icons/crate.svg' }],
     ['shapes/router.json', { kind: 'shape', name: 'router', as: 'shapes/router.json' }],
     ['shapes/router.svg', { kind: 'shapePicture', name: 'router', as: 'shapes/router.svg' }],
@@ -27,7 +27,7 @@ describe('a file of a pack, by its path', () => {
   it.each([
     ['a file in another folder', 'src/index.ts', 'elsewhere'],
     ['a file of another ending', 'icons/readme.md', 'elsewhere'],
-    ['the small file in other capitals', 'Arch3d-Pack.json', 'elsewhere'],
+    ['the small file in other capitals', 'Superglass-Pack.json', 'elsewhere'],
     ['a shape beside the small file', 'router.json', 'elsewhere'],
     ['a folder in other capitals', 'Icons/crate.svg', 'elsewhere'],
     ['a kind\'s folder alone', 'icons/', 'elsewhere'],

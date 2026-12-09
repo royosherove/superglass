@@ -229,7 +229,7 @@ describe('the one made-up trace that ships', () => {
   it('is small, says of itself that it is made up, and is named so', () => {
     expect(made.name).toBe('made-up-run.otlp.json')
     expect(made.text.length).toBeLessThan(12_000)
-    expect(made.text).toContain('arch3d.made_up')
+    expect(made.text).toContain('superglass.made_up')
     expect(madeUpTrace()).toEqual(made)
   })
 

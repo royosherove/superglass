@@ -66,7 +66,7 @@ describe('the limit of names counts the names that ask', () => {
     { name: 'step three', from: 1500, to: 1800 },
     { name: 'invoke_agent Support agent', from: 2000, to: 9000, says: agentSays('Support agent') },
     { name: 'execute_tool search_orders', from: 3000, to: 4000, parent: 3, says: toolSays('search_orders') },
-    { name: 'execute_tool other', from: 5000, to: 6000, parent: 3, says: { ...toolSays('other_tool'), 'arch3d.shape': 'send' } },
+    { name: 'execute_tool other', from: 5000, to: 6000, parent: 3, says: { ...toolSays('other_tool'), 'superglass.shape': 'send' } },
   ]
   // Written by a service whose name is on no shape: a step is not placed by its service's name here.
   const text = otlpOf(spans, { service: 'web' })

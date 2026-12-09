@@ -19,7 +19,7 @@ describe('the recorded request', () => {
   it('says at its head that it is made up, and holds only the last four digits of the account beside its spans', () => {
     expect(recordedRequest.note).toContain(MADE_UP)
     expect(recordedRequest.arch3d).toMatchObject({ account: '3333', region: 'eu-west-1' })
-    expect(recordedRequest.resourceSpans.every((resource) => resource.resource.attributes.some(({ key }) => key === 'arch3d.made_up'))).toBe(true)
+    expect(recordedRequest.resourceSpans.every((resource) => resource.resource.attributes.some(({ key }) => key === 'superglass.made_up'))).toBe(true)
   })
 
   it('is two requests: nine spans; the tool that refused and the request that failed over it say the tool\'s own words', () => {

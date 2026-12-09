@@ -6,7 +6,7 @@ import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
  * A file of a pack, by its path inside the pack's folder: which of the forms below it is, and whether the app
  * may write a file under that name.
  *
- *     arch3d-pack.json        the small file
+ *     superglass-pack.json    the small file
  *     icons/<name>.svg        a picture
  *     shapes/<id>.json        a shape
  *     shapes/<name>.svg       a shape's own picture

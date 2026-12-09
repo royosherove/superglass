@@ -69,6 +69,19 @@
   the new keys and lists the drawings kept under the earlier keys among the recent diagrams (File, Recent
   diagrams). Do not run an older development copy of the app in a browser that a newer copy has used: it can
   say that a drawing's pictures are missing and then keep the drawing without them.
+- A trace says where a span belongs with `superglass.shape` now (and `superglass.why`, `superglass.cost`,
+  `superglass:none`), and a script reaches the page through `window.superglass.flow`. The earlier spellings
+  (`arch3d.shape` and its like, `window.arch3d.flow`) still work: a collector or a bookmarklet of yours needs
+  no change.
+- A pack's small file is now named `superglass-pack.json`. A pack with `arch3d-pack.json` still works. If a
+  pack has both files, the new one is read. A copy of the app from before the name changed reads only
+  `arch3d-pack.json`: there, a pack that has only the new file is listed under its folder's name, without its
+  icons and shapes.
+- A new extension's file ends `.superglass-ext.json`. A file that ends `.arch3d-ext.json` still works: it is
+  listed, changed and taken out under its own name. If `extensions/` holds one id under both endings, File,
+  Extensions names both files, and the app reads neither until one is moved out or renamed. A copy of the app
+  from before the name changed lists only `.arch3d-ext.json` files. Do not run such a copy on the same
+  workspace: it can empty what "Put back" would bring back for an extension that it does not list.
 
 ## 0.1.0
 

@@ -15,8 +15,8 @@ import type { NamesToKeep, PlaceOptions, PlacedHow, Placing, PlacingRow, SpanWha
  *
  *  1. the person's word (`choices`, `leftOut`): 'you'
  *  2. kept with the diagram: the name is in the fact "Trace names" of exactly one shape: 'kept'
- *  3. the trace's own word (`arch3d.shape`: a shape's id, else the one shape with that text): 'trace', with the
- *     trace's own why where it says one (`arch3d.why`). The word `arch3d:none` is the trace saying that the span
+ *  3. the trace's own word (`superglass.shape`: a shape's id, else the one shape with that text): 'trace', with the
+ *     trace's own why where it says one (`superglass.why`). The word `superglass:none` is the trace saying that the span
  *     stands on no shape: no shape, the trace's why, and no later rule guesses
  *  4. by its name: the text on exactly one shape: 'name'. On several: no shape, and the row says why
  *  5. by its service's name, for a step whose spans are all of one service: 'service'

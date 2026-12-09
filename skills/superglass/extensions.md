@@ -26,7 +26,7 @@ Simulate, Observe and Bottleneck.
    Mend what the sentences say and try again, until it passes AND shows what the person asked for.
 
    ```bash
-   superglass extension try costs.arch3d-ext.json --diagram "Ticket to merged pull request"
+   superglass extension try costs.superglass-ext.json --diagram "Ticket to merged pull request"
    ```
 
    Over MCP: `try_extension` with `"extension"` and `"diagram"`.
@@ -34,7 +34,7 @@ Simulate, Observe and Bottleneck.
 4. **Offer it.** A new extension is kept as offered and shows nowhere until the person adds it.
 
    ```bash
-   superglass extension add costs.arch3d-ext.json
+   superglass extension add costs.superglass-ext.json
    ```
 
    Over MCP: `set_extension` with `"extension"`.

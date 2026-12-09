@@ -100,16 +100,16 @@ that is inside a shape that is not open, and that a shape on a hidden layer is w
 
 **A recorded run.** A recorded stream is OpenTelemetry's JSON, as the trace reader reads it (`docs/traces.md`).
 Before that reader reads it, the text goes through the bindings (`stampedOtlp`, `src/aws/spans.ts`): each span
-the rule routes gets the trace's own word for its shape, `arch3d.shape`. No span is renamed. A span that is a
+the rule routes gets the trace's own word for its shape, `superglass.shape`. No span is renamed. A span that is a
 CALL stands on the shape it calls, so the caller's wait is the time on that connector.
 
 - **The order.** The trace reader's first rules go before the stamp: a choice you made in the table of names,
   then a name the drawing keeps in the fact "Trace names". The binding comes third. A span that already says its
   own shape keeps it.
 - **A text with no bound span is not touched**: it is read byte for byte as it came.
-- **Three things are said in words**, in a second attribute `arch3d.why`: "a part of Tools gateway"; the
+- **Three things are said in words**, in a second attribute `superglass.why`: "a part of Tools gateway"; the
   client's call ([What AWS does not trace](#what-aws-does-not-trace)); "2 shapes stand for it". The table of
-  names says them in the row. A span that two shapes claim alike stands on NEITHER (its word is `arch3d:none`):
+  names says them in the row. A span that two shapes claim alike stands on NEITHER (its word is `superglass:none`):
   its row has no shape, says why, and no later rule guesses; you choose in the table, or take one of the two
   bindings off.
 - **Every door stamps**: Observe's "Open a recorded run…", a file let go on the app (whether or not its first
@@ -172,7 +172,7 @@ Said, never drawn as if seen:
 **A client writes no span.** AWS records nothing for whoever calls an agent. In a recorded run the client's
 call is therefore ADDED: one span above the request's first span, of the same trace, the same two times and the
 same end (a request that failed answered its caller so: the piece of work says that it failed),
-named "the client's call (read from the agent's first span)" and marked `arch3d.added`. It is the only span that
+named "the client's call (read from the agent's first span)" and marked `superglass.added`. It is the only span that
 is ever added, and only where exactly one shape bound `client` is joined to the agent's shape.
 
 ## What AWS documents

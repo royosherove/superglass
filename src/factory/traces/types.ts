@@ -37,11 +37,11 @@ export interface ReadSpan {
   aws: string
   /** Who serves the model (`gen_ai.provider.name`, else `gen_ai.system`), in lower case. '' where not said. */
   provider: string
-  /** The trace's own word for its shape (`arch3d.shape`): a shape's id or its text. '' where not said. */
+  /** The trace's own word for its shape (`superglass.shape`): a shape's id or its text. '' where not said. */
   shape: string
-  /** Why the trace says it stands there (`arch3d.why`): one line, cut. Absent where not said. */
+  /** Why the trace says it stands there (`superglass.why`): one line, cut. Absent where not said. */
   why?: string
-  /** Superglass added this span to the file's own (`arch3d.added`): a call that no span of the file records. Absent where it did not. */
+  /** Superglass added this span to the file's own (`superglass.added`): a call that no span of the file records. Absent where it did not. */
   added?: true
   /** Seconds from the file's 0. `end` null: it never ended. */
   start: Seconds
@@ -102,7 +102,7 @@ export interface TraceFile {
   hash: string
   /** The instant of 0, as ISO text in UTC. */
   startedAt: string
-  /** The file says of itself that no system wrote it (`arch3d.made_up` on a resource). */
+  /** The file says of itself that no system wrote it (`superglass.made_up` on a resource). */
   madeUp: boolean
   /** The spans that were read, in the file's order. */
   spans: readonly ReadSpan[]

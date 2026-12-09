@@ -81,7 +81,7 @@ async function readMessage(req: IncomingMessage): Promise<string | null> {
 export async function passLiveMessage({ req, res, id, by, allow, send, fail, workspace, followers, tabsOn }: LiveRequest): Promise<void> {
   allow('POST')
   // Narrower than its neighbours: an event changes what a room sees, and no page but the app's own needs the
-  // route (a tab shows an event of its own by `window.arch3d.flow.emit`).
+  // route (a tab shows an event of its own by `window.superglass.flow.emit`).
   if (!fromOwnPage(req)) return fail(403, LIVE_NOT_FROM_HERE)
   await workspace.get(id)
   if (overTheRate(`${workspace.dir}\n${id}`, Date.now())) {

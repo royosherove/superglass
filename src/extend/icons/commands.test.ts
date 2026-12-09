@@ -11,7 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { checkExtension } from '../client'
 import type { Extension } from '../format'
 import { registerKind } from '../kinds'
-import example from './examples/blueprint.arch3d-ext.json'
+import example from './examples/blueprint.superglass-ext.json'
 import { iconsKind, iconsWork } from './kind'
 import { take } from './take'
 

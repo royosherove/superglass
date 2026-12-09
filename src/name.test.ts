@@ -262,16 +262,16 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['traceWord'] }).traceWord).toEqual({ written: 'quib2', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).traceWord).toEqual({ written: 'kit', read })
-    // Today's declaration: the form waits, so the app writes its own names in a trace with the word before today's, and every word is read.
-    expect(TECH.traceWord).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+    // Today's declaration: the app writes its own names in a trace with today's word, and every word is read.
+    expect(TECH.traceWord).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the name of the page’s handle as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['pageHandle'] }).pageHandle).toEqual({ written: 'quib2', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).pageHandle).toEqual({ written: 'kit', read })
-    // Today's declaration: the form waits, so the app says the handle with the word before today's, and the page answers under every word.
-    expect(TECH.pageHandle).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+    // Today's declaration: the app says the handle with today's word, and the page answers under every word.
+    expect(TECH.pageHandle).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the head of a variable as the word in capitals and an underscore: written with the earlier word while notYet names it, read with every word, today’s first', () => {
@@ -315,8 +315,8 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed'].map(ending)
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['extension'] }).extension).toEqual({ written: ending('quib2'), read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).extension).toEqual({ written: ending('kit'), read })
-    // Today's declaration: the form waits, so a new extension's file gets the ending of the word before today's, and every word's ending is read.
-    expect(TECH.extension).toEqual({ written: ending(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(ending) })
+    // Today's declaration: a new extension's file gets the ending of today's word, and every word's ending is read.
+    expect(TECH.extension).toEqual({ written: ending(TECH.word), read: [TECH.word, ...TECH.earlier].map(ending) })
   })
 
   it('spells the name of a pack’s small file as the word and -pack.json: written with the earlier word while notYet names it, read with every word, today’s first', () => {
@@ -324,8 +324,8 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed'].map(name)
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['packFile'] }).packFile).toEqual({ written: name('quib2'), read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).packFile).toEqual({ written: name('kit'), read })
-    // Today's declaration: the form waits, so a pack's small file is written with the word before today's, and it is read under every word's name.
-    expect(TECH.packFile).toEqual({ written: name(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(name) })
+    // Today's declaration: a pack's small file is written with today's word, and it is read under every word's name.
+    expect(TECH.packFile).toEqual({ written: name(TECH.word), read: [TECH.word, ...TECH.earlier].map(name) })
   })
 
   it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, and a form that waits while there is no earlier word', () => {

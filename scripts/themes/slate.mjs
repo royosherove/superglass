@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Slate: quiet slate tiles with one white line sign, made from rules. Nothing here is drawn by hand.
 //
-//   node scripts/themes/slate.mjs [--list]     writes builtin/slate/iconSet/<concept id>.svg and builtin/slate/arch3d-pack.json
+//   node scripts/themes/slate.mjs [--list]     writes builtin/slate/iconSet/<concept id>.svg and builtin/slate/superglass-pack.json
 //
 // A picture is four elements, always in this order: the plate, the band of colour (the body: it takes the
 // shape's colour), the edge line, the sign. Four things vary, each by a rule:

@@ -10,7 +10,7 @@ import { openApp, ui } from './helpers.ts'
  * `window.__arch3d.extend.offer` is what a tool of the agent's amounts to.
  */
 
-const COSTS = JSON.parse(readFileSync(new URL('../src/extend/view/examples/costs.arch3d-ext.json', import.meta.url), 'utf8')) as { id: string; name: string }
+const COSTS = JSON.parse(readFileSync(new URL('../src/extend/view/examples/costs.superglass-ext.json', import.meta.url), 'utf8')) as { id: string; name: string }
 const FACTORY = 'sample=ticket-to-pull-request&mode=2d'
 
 /** The words on the strip of views, in their order. */
@@ -125,7 +125,7 @@ test.describe('a view that is added to the app', () => {
     await page.evaluate(() => window.__arch3d.runCommand('extend.manage'))
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await dialog.locator('[data-extend-file]').setInputFiles({ name: 'faulty.arch3d-ext.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...COSTS, name: '' })) })
+    await dialog.locator('[data-extend-file]').setInputFiles({ name: 'faulty.superglass-ext.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...COSTS, name: '' })) })
     await expect(dialog.locator('[data-extend-faults]')).toContainText('"name" must be its name')
     expect(await tabs(page)).toEqual(before)
     expect(await listed(page)).toBeNull()

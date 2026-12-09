@@ -71,10 +71,10 @@ describe('placing, rule by rule', () => {
     // The service is called after no shape, so that a step with no word of its own is not placed by rule 5.
     const text = otlpOf([
       AGENT,
-      { name: 'step one', from: 100, to: 200, parent: 0, says: { 'arch3d.shape': 'send' } },
-      { name: 'step one', from: 300, to: 400, parent: 0, says: { 'arch3d.shape': 'SEARCH-ORDERS' } },
+      { name: 'step one', from: 100, to: 200, parent: 0, says: { 'superglass.shape': 'send' } },
+      { name: 'step one', from: 300, to: 400, parent: 0, says: { 'superglass.shape': 'SEARCH-ORDERS' } },
       { name: 'step one', from: 500, to: 600, parent: 0 },
-      { name: 'step one', from: 700, to: 800, parent: 0, says: { 'arch3d.shape': 'nowhere' } },
+      { name: 'step one', from: 700, to: 800, parent: 0, says: { 'superglass.shape': 'nowhere' } },
     ], { service: 'worker' })
     expect(rows(text).slice(1)).toEqual([
       ['step', 'step one', 'send', 'trace', false],

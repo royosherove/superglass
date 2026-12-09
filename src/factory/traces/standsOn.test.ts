@@ -34,7 +34,7 @@ const text = (spans: Made[]): string =>
               startTimeUnixNano: String(START + BigInt(made.from) * SECOND),
               endTimeUnixNano: String(START + BigInt(made.to) * SECOND),
               ...(made.failed === undefined ? {} : { status: { code: 2, message: made.failed } }),
-              attributes: [{ key: 'arch3d.shape', value: { stringValue: made.shape } }, ...(made.added ? [{ key: 'arch3d.added', value: { boolValue: true } }] : [])],
+              attributes: [{ key: 'superglass.shape', value: { stringValue: made.shape } }, ...(made.added ? [{ key: 'superglass.added', value: { boolValue: true } }] : [])],
             })),
           },
         ],

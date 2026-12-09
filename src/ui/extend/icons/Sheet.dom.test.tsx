@@ -5,9 +5,9 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readIconSet } from '../../../art/check'
 import { shapeThemes } from '../../../art/registry'
-import blueprintGrammar from '../../../extend/icons/examples/blueprint-grammar.arch3d-ext.json'
-import blueprintPictures from '../../../extend/icons/examples/blueprint-pictures.arch3d-ext.json'
-import blueprint from '../../../extend/icons/examples/blueprint.arch3d-ext.json'
+import blueprintGrammar from '../../../extend/icons/examples/blueprint-grammar.superglass-ext.json'
+import blueprintPictures from '../../../extend/icons/examples/blueprint-pictures.superglass-ext.json'
+import blueprint from '../../../extend/icons/examples/blueprint.superglass-ext.json'
 import { Sheet } from './Sheet'
 
 /** The sheet: a set tried on every concept, and nothing added by looking. */

@@ -15,7 +15,7 @@ import { flowEngine, flowStandsDown, syncFlowTopology, wakeScene } from './runti
  * Events arrive three ways: through the app's own server, from an agent or a script on this computer
  * (`receiveFeedMessage`, called for the stream the tab already follows: src/remote/live.ts); from a WebSocket
  * of the sender's own (`connectLiveFeed`); and straight from this page (`emitFlowEvent`, also reachable as
- * `window.arch3d.flow.emit`). The message format is documented in docs/live-feed.md.
+ * `window.superglass.flow.emit`). The message format is documented in docs/live-feed.md.
  *
  * What an event does depends on the interface (docs/design/ai-factory-spec.md, 2.10):
  * - In Basic it travels the diagram as packets, whether or not the simulation is playing.
@@ -119,7 +119,7 @@ function publishNow(): void {
   useLiveFeed.setState({ ...counters })
 }
 
-/** Brings `useLiveFeed` up to date at once, for a caller that is about to read it (`arch3d.flow.status()`). */
+/** Brings `useLiveFeed` up to date at once, for a caller that is about to read it (`superglass.flow.status()`). */
 export function publishFeedCounters(): void {
   const published = useLiveFeed.getState()
   const stale =

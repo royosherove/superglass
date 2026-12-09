@@ -13,14 +13,14 @@ const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1
 /** The packs of builtin/ as the folder holds them on disk: each folder with a small file, and its shapes' files by their ids. */
 function onDisk() {
   return readdirSync(BUILTIN)
-    .filter((id) => existsSync(resolve(BUILTIN, id, 'arch3d-pack.json')))
+    .filter((id) => existsSync(resolve(BUILTIN, id, 'superglass-pack.json')))
     .sort()
     .map((id) => {
       const folder = resolve(BUILTIN, id, 'shapes')
       const files = existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.json')) : []
       return {
         id,
-        manifest: readFileSync(resolve(BUILTIN, id, 'arch3d-pack.json'), 'utf8'),
+        manifest: readFileSync(resolve(BUILTIN, id, 'superglass-pack.json'), 'utf8'),
         shapes: files.map((name) => ({ id: name.slice(0, -'.json'.length), text: readFileSync(resolve(folder, name), 'utf8') })).sort(byId),
       }
     })

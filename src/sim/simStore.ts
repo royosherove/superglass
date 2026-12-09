@@ -36,7 +36,7 @@ import type { FlowTopology } from './topology'
  * - `useSim`: what the interface shows and drives (play / pause / stop / burst, the stats readout).
  * - `advanceFlow(delta)`: the only place simulated time moves forward, called by the scene from `useFrame`.
  * - `prerollFlow(seconds)`: fast-forward without rendering, for exporters.
- * - `window.arch3d.flow`: the same controls for scripts, plus the live feed.
+ * - `window.superglass.flow`: the same controls for scripts, plus the live feed.
  *
  * The data flow belongs to the Basic interface. While the AI factory interface is up it stands down: the scene
  * mounts nothing of it (so nothing calls `advanceFlow`), and the run is kept as it was paused when Basic was
@@ -560,7 +560,7 @@ function burstFrom(names: readonly string[]): void {
 }
 
 /**
- * `window.arch3d.flow`: drive the data flow from the console, a test or a page script.
+ * `window.superglass.flow`: drive the data flow from the console, a test or a page script.
  *
  * It drives the Basic interface's data flow. While the AI factory interface is up, `play` and `burst` do
  * nothing and say so; `emit` lights what each event names (the shape pulses, the connector glows) and sends no

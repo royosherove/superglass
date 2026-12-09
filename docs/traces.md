@@ -77,9 +77,11 @@ span's name when it is `chat`, `text_completion`, `generate_content`, `embedding
 or `execute_tool`); `gen_ai.agent.name`; `gen_ai.tool.name`; `gen_ai.request.model`, else `gen_ai.response.model`;
 `gen_ai.provider.name`, else `gen_ai.system`; `gen_ai.usage.input_tokens`, else `gen_ai.usage.prompt_tokens`;
 `gen_ai.usage.output_tokens`, else `gen_ai.usage.completion_tokens`; `rpc.service` where `rpc.system` is `aws-api`;
-`gen_ai.usage.cost` and the app's own `arch3d.cost` (dollars); `arch3d.shape` (a shape's id or its text: how a
-system of your own lands exactly) and `arch3d.why` (one line, 120 characters: why the trace puts it there); `arch3d.made_up` on the resource (the file says of itself that no system wrote
-it); the status and its message; of the events only `exception`, and of it `exception.message`.
+`gen_ai.usage.cost` and the app's own `superglass.cost` (dollars); `superglass.shape` (a shape's id or its text: how a
+system of your own lands exactly) and `superglass.why` (one line, 120 characters: why the trace puts it there); `superglass.made_up` on the resource (the file says of itself that no system wrote
+it); the status and its message; of the events only `exception`, and of it `exception.message`. The app's own names
+also work with its earlier name before the dot, so a system that already sets them needs no change. If a span has
+both, the new name counts.
 
 One name that is **not sure** is read, leniently: `gen_ai.usage.total_tokens`, only where a span has neither count
 of its own. It is kept as a third sum (a total alone), never added to tokens in or out.
@@ -127,10 +129,11 @@ that are neither letters nor digits one space, and a first word "Amazon" or "AWS
 1. **Your word**: the shape you chose for a name, or no shape; and the names you left out before.
 2. **Kept with the diagram**: the name is among those in the fact "Trace names" of exactly one shape (names
    separated by commas).
-3. **The trace's own word**: spans with `arch3d.shape` are a row of their own, on the shape with that id, else on
-   the one shape with that text. Where the trace also says why (`arch3d.why`), the row says it. The word
-   `arch3d:none` is the trace saying that the span stands on no shape: the row has none, says why, and no later
-   rule guesses (a drawing whose shapes stand for AWS resources writes both: `docs/live-aws.md`).
+3. **The trace's own word**: spans with `superglass.shape` are a row of their own, on the shape with that id, else on
+   the one shape with that text. Where the trace also says why (`superglass.why`), the row says it. The word
+   `superglass:none` is the trace saying that the span stands on no shape: the row has none, says why, and no later
+   rule guesses (a drawing whose shapes stand for AWS resources writes both: `docs/live-aws.md`). The same word
+   with the app's earlier name before the colon means the same.
 4. **By its name**: the name is the text on exactly one shape. On several it has no shape, and the row says why
    ("3 shapes are called Search").
 5. **By its service's name**, for a step whose spans are all of one service.
@@ -264,7 +267,7 @@ changes. **One trace is one piece of work.**
   failed: its own span's, or the visit it is a part of. Observe says the words under "Worth a look", once for a
   piece of work, where the failure began ("Orders tool failed at 21.2 s: the tool refused order 0"), and on the
   card of the failed visit ("The trace says"). A piece of work is failed only where its first span failed.
-- A span that carries `arch3d.added` (docs/live-aws.md: a call that no span of the file records) names no piece
+- A span that carries `superglass.added` (docs/live-aws.md: a call that no span of the file records) names no piece
   of work, and the count says how many there are: "… 2 added by Superglass, not read from the file."
 - `recordOf(…, { only })` makes the record of one trace of a file, with its own 0 (the first start of a span that
   is in the record; a part of a visit that began before the visit sets none): how one run of a file that

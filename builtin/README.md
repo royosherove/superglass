@@ -1,7 +1,7 @@
 # Built-in packs
 
 Each folder here is a pack that Superglass ships with, and the app's build takes these folders in: nothing here is
-fetched while the app runs. A pack's small file, `arch3d-pack.json`, has the frame of the one in a pack that a
+fetched while the app runs. A pack's small file, `superglass-pack.json`, has the frame of the one in a pack that a
 person adds to the `packs/` folder of their workspace (`docs/api.md`, "Packs"; `examples/packs/hello/` is one to
 copy). What a pack brings differs: a pack in a workspace brings pictures to place (`icons/`) and shapes
 (`shapes/`, read by the same reader as the files below, and found in the list of commands behind the app's
@@ -20,7 +20,7 @@ A pack here brings one of two kinds:
 
 ```
 builtin/<pack>/
-  arch3d-pack.json         the pack's small file: its name and its sentence
+  superglass-pack.json     the pack's small file: its name and its sentence
   shapes/<shape id>.json   one shape (kiro/shapes/kiro-ide.json, …)
 ```
 
@@ -58,7 +58,7 @@ shape and says why in a sentence (`readShape` in `src/packs/shape.ts`).
 Adding a shape:
 
 1. Write `builtin/<pack>/shapes/<id>.json`, in a folder that is here or in a new one with its own
-   `arch3d-pack.json`. The catalogue is these files and nothing else: no shape is written in the code.
+   `superglass-pack.json`. The catalogue is these files and nothing else: no shape is written in the code.
    `node scripts/shape-files.mjs` writes every file in the form the others have.
 2. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
    picture for it is under [What a set does](#what-a-set-does).
@@ -73,7 +73,7 @@ An icon set, as the app calls it wherever one is chosen, is a set of artwork for
 
 ```
 builtin/<set>/
-  arch3d-pack.json           the pack's small file: the set's name, its sentence and its place among the sets
+  superglass-pack.json       the pack's small file: the set's name, its sentence and its place among the sets
   iconSet/<concept id>.svg   the set's picture of a concept (pictograms/iconSet/slack.svg, …)
 ```
 
@@ -84,7 +84,7 @@ builtin/<set>/
 The folder's name is the set's id. A saved diagram names its set by that id and a picture as
 `<set>/<concept id>`, so a folder is not renamed. `name` is what the app calls the set where one is chosen,
 `about` is the sentence beside it (the app shows two lines of it), and `brings.iconSet.order` is the set's place
-in that list: a new diagram starts with the first. Of a set's pack the app reads only `arch3d-pack.json` and
+in that list: a new diagram starts with the first. Of a set's pack the app reads only `superglass-pack.json` and
 the `*.svg` files of `iconSet/`.
 
 ## What a set does
@@ -140,7 +140,7 @@ by hand.
 
 ## Adding a set
 
-1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with an `arch3d-pack.json` like the one above,
+1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with an `superglass-pack.json` like the one above,
    and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 193 files: `slate/iconSet/`
    shows which (`tiles/iconSet/` holds thirteen more, of shapes that wear another's picture in the other sets).

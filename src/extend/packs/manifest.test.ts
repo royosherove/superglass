@@ -32,12 +32,12 @@ describe('the small file of a pack', () => {
     const faults = refused(readManifest('{ "format": "arch3d-pack", '))
     expect(faults).toHaveLength(1)
     expect(faults[0]).toBe(
-      'arch3d-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack", "version": 1, "name": "Hello pack", "brings": { "icons": { "contract": 1 } } }.',
+      'superglass-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack", "version": 1, "name": "Hello pack", "brings": { "icons": { "contract": 1 } } }.',
     )
   })
 
   it('that is not one object, or is not a pack\'s file, is refused', () => {
-    expect(refused(readManifest('[1, 2]'))[0]).toMatch(/^arch3d-pack\.json must be one JSON object; it is a list\./)
+    expect(refused(readManifest('[1, 2]'))[0]).toMatch(/^superglass-pack\.json must be one JSON object; it is a list\./)
     expect(refused(readManifest(file({ format: 'arch3d-extension' })))).toEqual(['This is not a pack\'s file: "format" must be "arch3d-pack"; it is "arch3d-extension".'])
   })
 
@@ -53,7 +53,7 @@ describe('the small file of a pack', () => {
   })
 
   it('of a later version leaves the pack, with the one thing to do', () => {
-    expect(refused(readManifest(file({ version: 2, brings: 'whatever a later file says' })))).toEqual(['This pack is version 2 of arch3d-pack.json; this app reads version 1. Update Superglass to take it.'])
+    expect(refused(readManifest(file({ version: 2, brings: 'whatever a later file says' })))).toEqual(['This pack is version 2 of superglass-pack.json; this app reads version 1. Update Superglass to take it.'])
   })
 
   it('whose version is no number is refused', () => {
@@ -136,7 +136,7 @@ describe('the small file of a pack', () => {
   })
 
   it('has one name that is written, and a folder without it says so of itself with that name', () => {
-    expect(PACK_FILE).toBe('arch3d-pack.json')
-    expect(NO_MANIFEST).toBe('no arch3d-pack.json: taken as a folder of icons')
+    expect(PACK_FILE).toBe('superglass-pack.json')
+    expect(NO_MANIFEST).toBe('no superglass-pack.json: taken as a folder of icons')
   })
 })

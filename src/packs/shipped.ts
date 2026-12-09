@@ -6,7 +6,7 @@ import type { PackFound } from './take'
  * on as the texts of its files. Nothing is read here and no picture is held: the pictures of an icon set are the
  * artwork registry's to find.
  */
-const manifests = import.meta.glob('../../builtin/*/arch3d-pack.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const manifests = import.meta.glob('../../builtin/*/superglass-pack.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 const shapes = import.meta.glob('../../builtin/*/shapes/*.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 /** Every pack that comes with the app, as it was found, in the order of the folders' names. */

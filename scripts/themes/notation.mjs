@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates the "Notation" shape theme, the pack builtin/notation/: iconSet/<concept id>.svg for every concept
-// that has a picture in the `tiles` pack, arch3d-pack.json, and README.md: the legend and the grammar in words.
+// that has a picture in the `tiles` pack, superglass-pack.json, and README.md: the legend and the grammar in words.
 //
 //   node scripts/themes/notation.mjs            writes the pack, prints what it checked
 //   node scripts/themes/notation.mjs --table    also prints one line for every concept

@@ -7,7 +7,7 @@ import type { RunningServer } from '../server'
 import { contractOf } from '../src/api/extensions'
 import { kinds } from '../src/extend/kinds'
 import type { Shelf } from '../src/extend/shelf'
-import costs from '../src/extend/view/examples/costs.arch3d-ext.json'
+import costs from '../src/extend/view/examples/costs.superglass-ext.json'
 import { NAME, TECH } from '../src/name.mjs'
 import { loadSample } from '../src/samples'
 import { EXIT } from './errors'
@@ -36,7 +36,7 @@ beforeAll(async () => {
   const document = loadSample(DIAGRAM)
   if (!document) throw new Error(`The example "${DIAGRAM}" did not load`)
   await running.workspace.create({ id: DIAGRAM, document })
-  file = path.join(root, 'costs.arch3d-ext.json')
+  file = path.join(root, 'costs.superglass-ext.json')
   await writeFile(file, JSON.stringify(costs))
 })
 
@@ -126,7 +126,7 @@ describe('superglass extension, on a server', () => {
   })
 
   it('a file that does not pass is refused with every fault, and one that is not JSON is not sent', async () => {
-    const faulty = path.join(root, 'faulty.arch3d-ext.json')
+    const faulty = path.join(root, 'faulty.superglass-ext.json')
     await writeFile(faulty, JSON.stringify({ ...costs, name: '' }))
     const refused = await onServer('add', faulty)
     expect(refused.code).toBe(EXIT.refused)
@@ -148,7 +148,7 @@ describe('superglass extension, on a workspace folder with no server', () => {
   let dir: string
   const onFolder = (...args: string[]): Promise<Ran> => arch3d(['extension', ...args, '--dir', dir])
   const kept = async (): Promise<Record<string, unknown> | null> => {
-    const text = await readFile(path.join(dir, 'extensions', 'x-costs.arch3d-ext.json'), 'utf8').catch(() => null)
+    const text = await readFile(path.join(dir, 'extensions', 'x-costs.superglass-ext.json'), 'utf8').catch(() => null)
     return text === null ? null : (JSON.parse(text) as Record<string, unknown>)
   }
 

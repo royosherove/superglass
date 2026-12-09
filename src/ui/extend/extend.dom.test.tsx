@@ -610,11 +610,11 @@ describe('File, Extensions', () => {
     expect($('[data-extend-offer]')).toBe(null)
     // A file that fails: its faults in the dialog, nothing added.
     const input = $('[data-extend-file]') as HTMLInputElement
-    const file = new File([JSON.stringify({ ...note('costs', 'A', 'one'), about: '<b>bold</b>' })], 'bad.arch3d-ext.json', { type: 'application/json' })
+    const file = new File([JSON.stringify({ ...note('costs', 'A', 'one'), about: '<b>bold</b>' })], 'bad.superglass-ext.json', { type: 'application/json' })
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () => void input.dispatchEvent(new Event('change', { bubbles: true })))
     await drawn()
-    expect(text('.xt__faults-head')).toBe('“bad.arch3d-ext.json” was not added:')
+    expect(text('.xt__faults-head')).toBe('“bad.superglass-ext.json” was not added:')
     expect([...document.querySelectorAll('[data-extend-faults] li')].map((li) => li.textContent)).toEqual([
       '"id" must begin with "x-" and go on with lower-case letters, digits and hyphens, 32 characters at most in all (like "x-costs"); it is "costs".',
       '"about" must be plain words, with no "<" and no ">": it is shown as text, never as markup.',
@@ -632,10 +632,10 @@ describe('File, Extensions', () => {
       await act(async () => void input.dispatchEvent(new Event('change', { bubbles: true })))
       await drawn()
     }
-    await choose(strangersName('.arch3d-ext.json'))
+    await choose(strangersName('.superglass-ext.json'))
     expect($('.xt__faults-head')?.textContent).toBe(`${STRANGERS_NAME_SAID} was not added:`)
     // A file that is too long to read is refused before it is read, and named in the same way.
-    await choose(strangersName('.arch3d-ext.json'), Number.MAX_SAFE_INTEGER)
+    await choose(strangersName('.superglass-ext.json'), Number.MAX_SAFE_INTEGER)
     expect($('.xt__faults-head')?.textContent).toBe(`${STRANGERS_NAME_SAID} was not added:`)
     expect($('[data-extend-faults] li')?.textContent).toMatch(/^This is .+ bytes long, more than this app reads\./)
     await choose('\u202e \u2028')

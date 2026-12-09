@@ -65,7 +65,7 @@ const BEDROCK = new Set(['bedrockruntime', 'bedrock'])
 /** The most one span may say of tokens or of dollars: what one visit may hold in a document. More is no count. */
 const MOST = 1_000_000_000
 
-/** The longest sentence that is kept of why the trace puts a span on its shape (`arch3d.why`). */
+/** The longest sentence that is kept of why the trace puts a span on its shape (`superglass.why`). */
 const SHAPE_WHY = 120
 
 /**

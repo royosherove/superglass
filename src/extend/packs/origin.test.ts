@@ -20,7 +20,7 @@ const ORIGIN: PackOrigin = {
   commit: COMMIT,
   at: '2026-12-06T07:00:00.000Z',
   files: [
-    { path: 'arch3d-pack.json', bytes: 277, sha256: SHA },
+    { path: 'superglass-pack.json', bytes: 277, sha256: SHA },
     { path: 'icons/crate.svg', bytes: 440, sha256: SHA },
     { path: 'shapes/router.json', bytes: 269, sha256: SHA },
     { path: 'shapes/router.svg', bytes: 959, sha256: SHA },
@@ -66,7 +66,7 @@ describe('the note of where a pack came from', () => {
         `  "commit": "${COMMIT}",`,
         '  "at": "2026-12-06T07:00:00.000Z",',
         '  "files": [',
-        `    {"path":"arch3d-pack.json","bytes":277,"sha256":"${SHA}"},`,
+        `    {"path":"superglass-pack.json","bytes":277,"sha256":"${SHA}"},`,
         `    {"path":"icons/crate.svg","bytes":440,"sha256":"${SHA}"},`,
         `    {"path":"shapes/router.json","bytes":269,"sha256":"${SHA}"},`,
         `    {"path":"shapes/router.svg","bytes":959,"sha256":"${SHA}"}`,
@@ -141,7 +141,7 @@ describe('the note of where a pack came from', () => {
   })
 
   it('takes a file\'s row only where its path is one the installer writes', () => {
-    for (const path of ['arch3d-pack.json', 'icons/crate.svg', 'icons/My crate.svg', 'shapes/router.json', 'shapes/router.svg', 'crate.svg']) {
+    for (const path of ['superglass-pack.json', 'icons/crate.svg', 'icons/My crate.svg', 'shapes/router.json', 'shapes/router.svg', 'crate.svg']) {
       expect(faultsOf(row({ path, bytes: 1 })), path).toEqual([])
     }
     for (const path of ['../agent.json', 'agent.json', 'icons/../../agent.json', 'icons/a/b.svg', 'icons/NUL.svg', 'icons/crate.SVG', 'shapes/Router.json', '.from/icons.json', 'icons/a\\b.svg', 'C:crate.svg', 7, null]) {

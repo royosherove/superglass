@@ -2339,7 +2339,7 @@ own (its id begins `recorded:`), `part` is `"load"`, `whatIf` null, `seed` 0, `a
 `file`, `traces`, `spans`, `placed`, `shapes`, `tokens`, **`names`** (a row a name of the trace:
 `{ what, name, spans, shape, how }`, `shape` the id of the shape it is placed on or `null` for none, `how`
 the rule that placed it: `name`, `kept` (with the diagram), `trace` (the span itself names its shape, with
-`arch3d.shape`), `service`, `aws`, `provider`, `kind`, or `none`),
+`superglass.shape`), `service`, `aws`, `provider`, `kind`, or `none`),
 `noConnector` (the pairs of shapes the trace went between with no connector to carry it), `unknown` (`cost`,
 `tokens`: what no span of the file says, so nobody may say a figure for it), `cut`, and `lines`, its block of
 the text. `text`:
@@ -2683,11 +2683,12 @@ is looked at again at every question, so a pack is there at the next one after t
 folder `packs/` when it starts, where nothing stands under that name.
 In the app, "My shapes" in the Insert menu shows the icons of each pack.
 
-- **With the small file `arch3d-pack.json`** a pack says what it is: `{ "format": "arch3d-pack", "version": 1,
+- **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "arch3d-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
   pictures are the `.svg` files of its folder `icons/`, and a picture's name is its file's without `.svg`. The
   file holds no path and no id: **the folder's name is the pack's id**. `name` (40 characters), `about` (120) and
-  `release` (20) are one line each and may be left out; `brings` may not.
+  `release` (20) are one line each and may be left out; `brings` may not. A small file that still carries the
+  app's earlier name works the same. If a pack has both files, `superglass-pack.json` is the one that is read.
 - **Shapes** are the `.json` files of the folder `shapes/` of a pack whose small file says `"brings": { "shapes":
   { "contract": 1 } }`: one file a shape, and the file's name without `.json` is the shape's id (lower-case
   letters, digits and hyphens). `builtin/README.md`, "A pack of shapes", says what a file may hold, key by key.
@@ -2711,7 +2712,7 @@ In the app, "My shapes" in the Insert menu shows the icons of each pack.
   and its id while the pack is away, and runs it as a plain shape until the pack is back. The operations of
   this API, the command line and an agent do not place a pack's shape by that id yet: the server lays none.
 - **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
-  pictures are the `.svg` files of the folder itself, and its `about` is `no arch3d-pack.json: taken as a folder
+  pictures are the `.svg` files of the folder itself, and its `about` is `no superglass-pack.json: taken as a folder
   of icons`.
 - **Older and newer.** A kind in `brings` that this build does not read (it reads `icons` and `shapes`), or one written for a
   later contract, is left and said in `left`, and the rest is taken. `views` is left with `This pack also brings

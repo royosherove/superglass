@@ -28,4 +28,4 @@ against a real account.
 | A tool's name is its target's name, three underscores, the tool (`orders___get_order`) | NOT CONFIRMED |
 | A failed call has `status.code` 2 and its words in `status.message` | the code DOCUMENTED `…/query/agentcore-resources.md:129`; the message NOT CONFIRMED |
 | The runtime's own span of a request fails, in the tool's words, when its agent gives up over a tool that refused | NOT CONFIRMED |
-| `arch3d.made_up` on every resource, and the key `arch3d` beside `resourceSpans` (the last four digits of the account, the region, the names a connection resolved) | Superglass's own: no AWS source writes them |
+| `superglass.made_up` on every resource, and the key `arch3d` beside `resourceSpans` (the last four digits of the account, the region, the names a connection resolved) | Superglass's own: no AWS source writes them |

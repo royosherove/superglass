@@ -24,7 +24,7 @@ nothing that arrived in AI factory sets off as packets when Basic is back.
 There are two ways in, and they take exactly the same events:
 
 - a **WebSocket** that Superglass connects to, for a feed from a server, and
-- a **script API** on the page (`window.arch3d.flow`), for the browser console, a bookmarklet or a test.
+- a **script API** on the page (`window.superglass.flow`), for the browser console, a bookmarklet or a test.
 
 ## Events
 
@@ -92,7 +92,7 @@ arrive while the diagram is full are dropped. A single message may carry up to 5
 ## WebSocket
 
 Open the flow bar's **Live feed** button (or run the *Connect a live feed* command), enter the address and press
-Connect. From a script: `window.arch3d.flow.connect('ws://localhost:8787')`.
+Connect. From a script: `window.superglass.flow.connect('ws://localhost:8787')`.
 
 - Each message is one event, or an array of events: `[{ "from": "A", "to": "B" }, { "node": "C", "count": 3 }]`.
 - Messages are text frames containing JSON (binary frames are read as UTF-8 text).
@@ -118,7 +118,8 @@ server.on('connection', (socket) => {
 
 ## Script API
 
-`window.arch3d.flow` is available as soon as the app has loaded.
+`window.superglass.flow` is available as soon as the app has loaded. A script or a bookmarklet that calls it by the
+app's earlier name still works: both names are the same object.
 
 | Call | |
 | --- | --- |
@@ -129,8 +130,8 @@ server.on('connection', (socket) => {
 | `status()` | `{ playing, stats, feed }`: the transport state, the counters (`emitted`, `delivered`, `inFlight`, `throughput`, `perNode`, …) and the feed connection (`state`, `messages`, `shown`, `ignored`, `lastIgnored`, `problem`). |
 
 ```js
-arch3d.flow.emit({ from: 'Web app', to: 'API gateway', count: 3, color: 'green' })
-arch3d.flow.emit([{ node: 'Orders queue' }, { from: 'Worker', to: 'Database', color: '#e5383b' }])
+superglass.flow.emit({ from: 'Web app', to: 'API gateway', count: 3, color: 'green' })
+superglass.flow.emit([{ node: 'Orders queue' }, { from: 'Worker', to: 'Database', color: '#e5383b' }])
 ```
 
 In code inside the app, import the same functions from `src/sim/liveFeed.ts`:

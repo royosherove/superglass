@@ -5,7 +5,7 @@ import { describe, EXTENSION_LIMITS, isRecord } from '../format'
 
 /**
  * A pack: a folder a person copies into `packs/` of their workspace (docs/api.md, "Packs"). Its one small
- * file, `arch3d-pack.json`, says what the pack is called and which kinds of things it brings; the things
+ * file, `superglass-pack.json`, says what the pack is called and which kinds of things it brings; the things
  * themselves lie in the folder of their kind's name (`icons/*.svg`, `shapes/*.json`).
  *
  * - The file holds NO PATH AND NO ID: the folder's name is the pack's id, so no pack can take another's.

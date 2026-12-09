@@ -1,10 +1,10 @@
 import { fileNameParts } from '../model/fileEnds'
 
 /**
- * The examples a kind ships, read from a folder of `*.arch3d-ext.json`: each under the name its file says, in
+ * The examples a kind ships, read from a folder of `*.superglass-ext.json`: each under the name its file says, in
  * the order of the files' names. One way for every kind, so that File, Extensions names them all alike.
  *
- * `files` is what `import.meta.glob('./*.arch3d-ext.json', { import: 'default' })` answers in the kind's own
+ * `files` is what `import.meta.glob('./*.superglass-ext.json', { import: 'default' })` answers in the kind's own
  * `examples/index.ts`, which the kind's row names by a loader: neither the list nor a file of it is in the first
  * download, and each file is read when the examples are asked for.
  */

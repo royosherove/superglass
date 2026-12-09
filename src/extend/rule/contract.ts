@@ -2,7 +2,7 @@ import { RULE_ROWS } from '../../factory/advice/described'
 import { intendedFact } from '../../factory/advice/read'
 import { FACTORY_LIMITS } from '../../model/validate'
 import { EXTENSION_SHAPE_FIELDS, EXTENSION_SHAPE_LIMITS, WITHHELD_SHAPE_FIELDS } from '../shapes/fields'
-import example from './examples/gate-before-production.arch3d-ext.json'
+import example from './examples/gate-before-production.superglass-ext.json'
 import { ruleKind } from './kind'
 import { headingOf, placesSaid, RULE_LEVELS, RULE_LIMITS } from './vocabulary'
 

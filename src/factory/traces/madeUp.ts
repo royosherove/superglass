@@ -2,7 +2,7 @@ import { traceWordWritten } from '../../model/traceWords'
 
 /**
  * The one trace that ships (docs/traces.md): MADE UP, so that the door can be tried without a file of one's own.
- * No system wrote it. It says so of itself (`arch3d.made_up` on every resource), its model is no real model, its
+ * No system wrote it. It says so of itself (`superglass.made_up` on every resource), its model is no real model, its
  * ids are numbers in a row, its times and counts are invented.
  *
  * It is one run of the example "Ticket to merged pull request" as agents would write it in OpenTelemetry's JSON (OTLP):

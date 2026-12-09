@@ -6,7 +6,7 @@ import { leftSaid, readTree, TREE_LIMITS } from './tree'
 import type { TreeCounts, TreeFile } from './tree'
 
 const OBJECT = 'ab'.repeat(20)
-const SMALL = 'arch3d-pack.json'
+const SMALL = 'superglass-pack.json'
 
 /** One entry as `git ls-tree -r -z` prints it; with its bytes, as `-l` adds them. */
 function entry(path: string, mode = '100644', kind = 'blob', bytes?: number): string {
@@ -124,7 +124,7 @@ describe('what of a repository\'s listing is a pack', () => {
       ['shapes/router.json', 8_000],
     ])
     expect(tree.left).toEqual({ heavy: 2, submodules: 1 })
-    expect(faultOf(entry(SMALL, '100644', 'blob', PACK_LIMITS.manifestBytes + 1))).toBe('arch3d-pack.json is 20,001 bytes; 20,000 is the most the small file may be.')
+    expect(faultOf(entry(SMALL, '100644', 'blob', PACK_LIMITS.manifestBytes + 1))).toBe('superglass-pack.json is 20,001 bytes; 20,000 is the most the small file may be.')
     const full = Array.from({ length: 85 }, (_, at) => entry(`icons/i${at}.svg`, '100644', 'blob', PACK_LIMITS.svgBytes))
     expect(read(`${listing(SMALL)}${full.join('')}`).left).toEqual({ full: 2 })
   })
@@ -189,7 +189,7 @@ describe('what of a repository\'s listing is a pack', () => {
     expect(leftSaid(tree.left)).toEqual([
       '1 link was passed over: a pack brings its own files, and a link points at another place.',
       '1 submodule was passed over: a pack brings its own files, and a submodule is another repository.',
-      '1 file that is no part of a pack was passed over: a pack is arch3d-pack.json, the pictures in "icons" and the shapes in "shapes".',
+      '1 file that is no part of a pack was passed over: a pack is superglass-pack.json, the pictures in "icons" and the shapes in "shapes".',
       '1 file in a folder inside "icons" or "shapes" was passed over: a pack\'s files are taken from those two folders themselves.',
       '1 file was left: Windows keeps the name for a device.',
       '1 picture in "shapes" was passed over: it goes with no shape that was taken.',

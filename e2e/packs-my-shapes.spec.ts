@@ -40,7 +40,7 @@ const FOLDER = '/home/me/superglass-diagrams/packs'
 const pack = (id: string, name: string, icons: string[], faults: string[] = [], left: string[] = []) => ({ id, name, about: '', release: '1.0.0', from: null, mark: '1', icons, shapes: [], left, faults })
 const HELLO = pack('hello', 'Hello pack', ['router', 'trap', 'only-words'])
 const MANY = pack('many', 'Many', Array.from({ length: 30 }, (_, index) => `icon-${index + 1}`))
-const BROKEN = pack('broken', '<b>Broken</b>', [], ['“arch3d-pack.json” is not JSON: line 3.'])
+const BROKEN = pack('broken', '<b>Broken</b>', [], ['“superglass-pack.json” is not JSON: line 3.'])
 /** What the server says of a kind of a pack that it leaves: of this pack it takes nothing else. */
 const SOUNDS_LEFT = 'This pack brings "sounds", which this Superglass does not know: it was left. Update Superglass to take it.'
 const SOUNDS = pack('sounds', 'Sounds', [], [], [SOUNDS_LEFT])
@@ -269,10 +269,10 @@ for (const { where, query } of INTERFACES) {
       const broken = dialog.getByRole('region', { name: '<b>Broken</b> · copied by hand' })
       const brokenRow = broken.getByRole('button', { name: /Broken/ })
       await expect(brokenRow).toHaveAttribute('aria-expanded', 'false')
-      await expect(brokenRow).toContainText('not read: “arch3d-pack.json” is not JSON')
+      await expect(brokenRow).toContainText('not read: “superglass-pack.json” is not JSON')
       await expect(brokenRow).not.toContainText('line 3')
       await brokenRow.click()
-      await expect(broken).toContainText('“arch3d-pack.json” is not JSON: line 3.')
+      await expect(broken).toContainText('“superglass-pack.json” is not JSON: line 3.')
       await expect(broken.locator('b')).toHaveCount(0)
 
       // The keys alone: Enter on an icon adds it in the middle and closes the list.

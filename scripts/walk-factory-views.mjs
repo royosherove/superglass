@@ -992,7 +992,7 @@ function connectors(page) {
  */
 function flow(page) {
   return page.evaluate(() => {
-    const status = window.arch3d.flow.status()
+    const status = window.superglass.flow.status()
     const engine = window.__arch3d.sim.flowEngine
     let runsOn = null
     try {

@@ -49,7 +49,7 @@ describe('the recorded request, stamped on the example', () => {
   const first = stamped.filter((span) => span.traceId.endsWith('0001'))
 
   it('puts every span on a shape by its binding: a call on the shape it calls, a tool on its shape', () => {
-    expect(first.map((span) => [tool(span), said(span, 'arch3d.shape')]).sort()).toEqual(
+    expect(first.map((span) => [tool(span), said(span, 'superglass.shape')]).sort()).toEqual(
       [
         ['AgentCore.Runtime.Invoke', id('runtime')],
         ['GET /orders/{id}', id('api')],
@@ -72,7 +72,7 @@ describe('the recorded request, stamped on the example', () => {
   })
 
   it('ADDS ONE SPAN A REQUEST, the client\'s call: above the first span, of its trace and its two times, named as read', () => {
-    const added = stamped.filter((span) => said(span, 'arch3d.added') === true)
+    const added = stamped.filter((span) => said(span, 'superglass.added') === true)
     expect(added.map((span) => span.name)).toEqual([CLIENTS_CALL, CLIENTS_CALL])
     for (const call of added) {
       const under = stamped.filter((span) => span.traceId === call.traceId && span.parentSpanId === call.spanId)
@@ -80,12 +80,12 @@ describe('the recorded request, stamped on the example', () => {
       expect([call.parentSpanId, call.startTimeUnixNano, call.endTimeUnixNano]).toEqual(['', under[0].startTimeUnixNano, under[0].endTimeUnixNano])
       // The one fixed rule: every digit of the first span's id, turned into the one that makes fifteen with it.
       expect(call.spanId).toBe(under[0].spanId.replace(/./g, (digit) => (15 - parseInt(digit, 16)).toString(16)))
-      expect(said(call, 'arch3d.shape')).toBe(id('client'))
+      expect(said(call, 'superglass.shape')).toBe(id('client'))
     }
   })
 
   it('gives the client\'s call the end of the request it is read from: failed in its words where that failed, and of a status nothing else', () => {
-    const ends = (text: string): unknown[] => spansOf(stampedOtlp(text, example)).filter((span) => said(span, 'arch3d.added') === true).map((span) => span.status)
+    const ends = (text: string): unknown[] => spansOf(stampedOtlp(text, example)).filter((span) => said(span, 'superglass.added') === true).map((span) => span.status)
     expect(ends(recordedRequestText)).toEqual([undefined, { code: 2, message: 'the tool refused order 0' }])
     expect(ends(recordedRequestText.replace('"code": 2,', '"code": 2, "detail": "MARKER-SECRET",'))).toEqual([undefined, { code: 2, message: 'the tool refused order 0' }])
   })
@@ -95,7 +95,7 @@ describe('the recorded request, stamped on the example', () => {
       { say: "AWS writes no span for a client: this call is read from the agent's first span", count: 2 },
       { say: 'a part of Tools gateway', count: 1 },
     ])
-    expect(first.filter((span) => said(span, 'arch3d.why') !== undefined).map(tool).sort()).toEqual(['refunds___list_refunds', CLIENTS_CALL].sort())
+    expect(first.filter((span) => said(span, 'superglass.why') !== undefined).map(tool).sort()).toEqual(['refunds___list_refunds', CLIENTS_CALL].sort())
   })
 
   it('is the same text when it is stamped again', () => {
@@ -105,13 +105,13 @@ describe('the recorded request, stamped on the example', () => {
 
   it('adds no client\'s call where no shape bound "client" is joined to the agent', () => {
     const none = spansOf(stampedOtlp(recordedRequestText, bound('service:someone', 'client')))
-    expect(none.some((span) => said(span, 'arch3d.added') === true)).toBe(false)
+    expect(none.some((span) => said(span, 'superglass.added') === true)).toBe(false)
     expect(none).toHaveLength(9)
   })
 
   it('sends the other tool\'s calls to Orders tool once it stands for tool:refunds, and the orders calls to the gateway as a part', () => {
     const moved = spansOf(stampedOtlp(recordedRequestText, bound('tool:refunds'))).filter((span) => span.traceId.endsWith('0001'))
-    expect(moved.filter((span) => said(span, 'gen_ai.tool.name') !== undefined).map((span) => [tool(span), said(span, 'arch3d.shape'), said(span, 'arch3d.why')])).toEqual([
+    expect(moved.filter((span) => said(span, 'gen_ai.tool.name') !== undefined).map((span) => [tool(span), said(span, 'superglass.shape'), said(span, 'superglass.why')])).toEqual([
       ['orders___get_order', id('gateway'), 'a part of Tools gateway'],
       ['refunds___list_refunds', id('tool'), undefined],
     ])
@@ -120,15 +120,15 @@ describe('the recorded request, stamped on the example', () => {
   it('gives a span that two equal bindings claim the word of no shape, and says "2 shapes stand for it"', () => {
     const twice = bound('stack:superglass-demo-agent/OrdersApi')
     const clashed = spansOf(stampedOtlp(recordedRequestText, twice)).filter((span) => span.name === 'GET /orders/{id}')
-    expect(clashed.map((span) => [said(span, 'arch3d.shape'), said(span, 'arch3d.why')])).toEqual(Array(2).fill([NO_SHAPE, '2 shapes stand for it']))
+    expect(clashed.map((span) => [said(span, 'superglass.shape'), said(span, 'superglass.why')])).toEqual(Array(2).fill([NO_SHAPE, '2 shapes stand for it']))
     expect(stampWords(recordedRequestText, twice)).toContainEqual({ say: '2 shapes stand for it', count: 2 })
   })
 
   it('keeps the word of a span that says its own shape', () => {
-    const own = recordedRequestText.replace('"key": "gateway.id"', '"key": "arch3d.shape", "value": { "stringValue": "Somewhere else" } }, { "key": "gateway.id"')
-    const kept = spansOf(stampedOtlp(own, example)).filter((span) => said(span, 'arch3d.shape') === 'Somewhere else')
+    const own = recordedRequestText.replace('"key": "gateway.id"', '"key": "superglass.shape", "value": { "stringValue": "Somewhere else" } }, { "key": "gateway.id"')
+    const kept = spansOf(stampedOtlp(own, example)).filter((span) => said(span, 'superglass.shape') === 'Somewhere else')
     expect(kept).toHaveLength(1)
-    expect(kept[0].attributes.filter(({ key }) => key === 'arch3d.shape')).toHaveLength(1)
+    expect(kept[0].attributes.filter(({ key }) => key === 'superglass.shape')).toHaveLength(1)
   })
 
   it('keeps the word of a span that says its own shape under every word that is read: no second word is laid on it', () => {
@@ -155,14 +155,14 @@ describe('the recorded request, stamped on the example', () => {
     const lines = `${JSON.stringify(JSON.parse(recordedRequestText))}\n${JSON.stringify(JSON.parse(recordedRequestText))}\n`
     const out = stampedOtlp(lines, example).split('\n')
     expect(out).toHaveLength(2)
-    expect(spansOf(out[1]).filter((span) => said(span, 'arch3d.shape') !== undefined)).toHaveLength(11)
+    expect(spansOf(out[1]).filter((span) => said(span, 'superglass.shape') !== undefined)).toHaveLength(11)
   })
 
   it('writes a shape inside a shape as the engine names it: parent/id', () => {
     const factory = structuredClone(loadSample('ai-software-factory')!)
     const inner = placesOf(factory).shapes.find((placed) => placed.holder !== null)!
     factory.diagrams![inner.diagram!].nodes[inner.node.id].factory = { facts: { [STANDS_FOR_FACT]: 'stack:superglass-demo-agent/AgentRuntime' } }
-    const word = said(spansOf(stampedOtlp(recordedRequestText, factory)).find((span) => span.name === 'AgentCore.Runtime.Invoke')!, 'arch3d.shape')
+    const word = said(spansOf(stampedOtlp(recordedRequestText, factory)).find((span) => span.name === 'AgentCore.Runtime.Invoke')!, 'superglass.shape')
     expect(word).toBe(inner.station)
     expect(word).toContain('/')
   })
@@ -186,7 +186,7 @@ describe('the flat lines of aws/spans', () => {
 describe('what a connection resolved, beside the spans', () => {
   const { [markWritten('resolved')]: resolved, ...rest } = JSON.parse(recordedRequestText) as Record<string, unknown>
   /** Where each span of a file stands on the example, and why. */
-  const stands = (file: object) => spansOf(stampedOtlp(JSON.stringify(file), example)).map((span) => [span.name, said(span, 'arch3d.shape'), said(span, 'arch3d.why')])
+  const stands = (file: object) => spansOf(stampedOtlp(JSON.stringify(file), example)).map((span) => [span.name, said(span, 'superglass.shape'), said(span, 'superglass.why')])
 
   it('takes what a connection resolved from the key beside the spans under either word, and nothing from a file that holds both', () => {
     expect(resolved).toBeDefined()

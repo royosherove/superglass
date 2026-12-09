@@ -12,7 +12,7 @@ import { CLIENTS_CALL, CLIENT_NOT_TRACED, partOf } from './words'
 /**
  * A RECORDED STREAM, STAMPED BY THE BINDINGS before the trace reader reads it (docs/live-aws.md, "The rule"). The
  * stream is OpenTelemetry's JSON as that reader already reads it. Every span is routed by the one rule, and each
- * routed one gets the trace's own word for its shape, `arch3d.shape`: the reader's third rule places it, AFTER a
+ * routed one gets the trace's own word for its shape, `superglass.shape`: the reader's third rule places it, AFTER a
  * person's own choice and AFTER a name the drawing keeps in "Trace names". A span that is a CALL stands on the
  * shape it calls, so the caller's wait is the time on that connector. NO SPAN IS RENAMED.
  *

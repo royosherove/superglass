@@ -284,7 +284,7 @@ describe('reading OTLP leniently, in six ways', () => {
         { name: 'chat', from: 1, to: 2, parent: 0, says: { 'gen_ai.response.model': 'answered-model', 'gen_ai.system': 'AWS.Bedrock', 'gen_ai.usage.prompt_tokens': 7, 'gen_ai.usage.completion_tokens': 3 } },
         { name: 'execute_tool search_orders', from: 3, to: 4, parent: 0 },
         { name: 'POST /invocations', from: 5, to: 6, parent: 0 },
-        { name: 'DynamoDB.Query', from: 7, to: 8, parent: 0, says: { 'rpc.system': 'aws-api', 'rpc.service': 'DynamoDB', 'arch3d.cost': '0.25', 'arch3d.shape': 'orders table' } },
+        { name: 'DynamoDB.Query', from: 7, to: 8, parent: 0, says: { 'rpc.system': 'aws-api', 'rpc.service': 'DynamoDB', 'superglass.cost': '0.25', 'superglass.shape': 'orders table' } },
         { name: 'embeddings', from: 9, to: 10, parent: 0 },
       ]),
     )

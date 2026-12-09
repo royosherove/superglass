@@ -4,7 +4,7 @@ import { importSvgArtwork } from '../../art/importSvg'
 import crate from '../../../examples/packs/hello/icons/crate.svg?raw'
 import lighthouse from '../../../examples/packs/hello/icons/lighthouse.svg?raw'
 import router from '../../../examples/packs/hello/icons/router.svg?raw'
-import small from '../../../examples/packs/hello/arch3d-pack.json?raw'
+import small from '../../../examples/packs/hello/superglass-pack.json?raw'
 import routerShape from '../../../examples/packs/hello/shapes/router.svg?raw'
 import { readManifest, SERVED_KINDS } from './manifest'
 

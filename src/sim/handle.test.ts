@@ -69,6 +69,14 @@ describe('the page’s handle for a person’s script', () => {
     expect(HANDLE).toBe(TECH.pageHandle.written)
   })
 
+  it('says the handle with today’s word, and the earlier name stays laid beside it', () => {
+    expect(HANDLE).toBe(TODAYS)
+    const host: Record<string, unknown> = {}
+    layHandle(host, { flow })
+    expect(EARLIER.length).toBeGreaterThan(0)
+    for (const name of EARLIER) expect(host[name]).toBe(host[HANDLE])
+  })
+
   it('no file of src but this one asks the declaration for the page’s handle', () => {
     const asking = sourcesOf('src').filter((file) => /\bpageHandle\b/.test(readFileSync(resolve(ROOT, file), 'utf8')))
     expect(asking).toEqual(['src/sim/handle.ts'])

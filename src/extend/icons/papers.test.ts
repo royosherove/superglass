@@ -24,7 +24,7 @@ const BLUE = '#0b3d91'
 const GREEN = '#0b6b3a'
 const RED = '#8a1c1c'
 const example = (name: string): Record<string, unknown> =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(`./examples/${name}.arch3d-ext.json`, import.meta.url)), 'utf8')) as Record<string, unknown>
+  JSON.parse(readFileSync(fileURLToPath(new URL(`./examples/${name}.superglass-ext.json`, import.meta.url)), 'utf8')) as Record<string, unknown>
 /** The grammar example under another id (each test its own: the registry remembers a set that was given back), with this paper. */
 const set = (id: string, paper: string) => {
   const file = example('blueprint-grammar')

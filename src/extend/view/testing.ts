@@ -30,7 +30,7 @@ export function exampleFiles(folder: '' | 'hostile' | 'asked'): Record<string, u
 
 /** The shipped example "Costs", as a file. */
 export function costsExtension(): { id: string; name: string; about: string; content: unknown } {
-  return exampleFiles('')['costs.arch3d-ext.json'] as { id: string; name: string; about: string; content: unknown }
+  return exampleFiles('')['costs.superglass-ext.json'] as { id: string; name: string; about: string; content: unknown }
 }
 
 /** A content that passes the check, or the test fails with the faults. */

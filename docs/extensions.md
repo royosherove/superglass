@@ -28,11 +28,13 @@ The server adds five stamps of its own and takes none of them from what a caller
 
 ## Where it is kept
 
-In the workspace, beside the diagrams: `<workspace>/extensions/<id>.arch3d-ext.json`, written by the server under
-a name it makes from the checked id. An extension is the workspace's: it shows for every diagram of that folder
-and travels with it when the folder is copied or put under version control. The earlier states of each
-extension are kept under `extensions/.history/` (the last 10 of a view), so that a change can be put back; that
-folder need not go under version control.
+In the workspace, beside the diagrams: `<workspace>/extensions/<id>.superglass-ext.json`, written by the server under
+a name it makes from the checked id. An extension whose file still ends with the app's earlier name keeps that
+file: it is read, changed and taken out under that name. If `extensions/` holds two files for one id, the app reads
+neither: File, Extensions names both under "Files that could not be read". An extension is the workspace's: it
+shows for every diagram of that folder and travels with it when the folder is copied or put under version control.
+The earlier states of each extension are kept under `extensions/.history/` (the last 10 of a view), so that a
+change can be put back; that folder need not go under version control.
 
 Undo (Ctrl+Z) is the drawing's: adding, changing, switching or taking out an extension is never a step of it.
 "Put back" in File, Extensions is the extension's own way back.
@@ -79,8 +81,8 @@ What is built in cannot be switched off or taken out ("Build is built in and can
     superglass extension list
     superglass extension show x-costs
     superglass extension contract view
-    superglass extension try costs.arch3d-ext.json --diagram "Ticket to merged pull request"
-    superglass extension add costs.arch3d-ext.json
+    superglass extension try costs.superglass-ext.json --diagram "Ticket to merged pull request"
+    superglass extension add costs.superglass-ext.json
     superglass extension off x-costs
     superglass extension on x-costs
     superglass extension remove x-costs

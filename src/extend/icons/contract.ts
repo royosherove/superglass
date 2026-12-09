@@ -2,7 +2,7 @@ import { ROOT_SAYS_LISTED, SET_RULES } from '../../art/check'
 import { drawableConcepts, ELSE_FRAME, GRAMMAR_DEFAULTS, grammarFamilies, ICON_FRAMES } from '../../art/grammar'
 import { ART_LIMITS } from '../../art/parse'
 import { EXTENSION_LIMITS } from '../format'
-import grammarAlone from './examples/blueprint-grammar.arch3d-ext.json'
+import grammarAlone from './examples/blueprint-grammar.superglass-ext.json'
 import { iconsKind } from './kind'
 
 /**

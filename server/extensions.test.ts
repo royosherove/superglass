@@ -9,7 +9,7 @@ import { ONLY_THE_PERSON, shelfFull } from '../src/extend/shelf'
 import type { News } from '../src/extend/shelf'
 import { forgetTaking, registerTaker, takenIds } from '../src/extend/taking'
 import { askWorkspace, holdsNothing } from '../src/extend/workspace'
-import costs from '../src/extend/view/examples/costs.arch3d-ext.json'
+import costs from '../src/extend/view/examples/costs.superglass-ext.json'
 import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
@@ -66,7 +66,7 @@ function view(id = 'x-costs', name = 'Costs', about = 'What each shape costs in 
   return { ...costs, id, name, about }
 }
 
-const fileOf = (id: string): string => path.join(folder, `${id}.arch3d-ext.json`)
+const fileOf = (id: string): string => path.join(folder, `${id}.superglass-ext.json`)
 const kept = async (id: string): Promise<any> => JSON.parse(await readFile(fileOf(id), 'utf8'))
 const names = async (of: string): Promise<string[]> => (await readdir(of).catch(() => [])).sort()
 
@@ -155,7 +155,7 @@ describe('PUT /api/extensions/:id', () => {
     expect(file.changed).toBe(file.made)
     // Nothing was written anywhere else in the workspace: `packs` is there from the server's start.
     expect(await names(dir)).toEqual(['extensions', 'flow.superglass.json', 'packs'])
-    expect(await names(folder)).toEqual(['x-costs.arch3d-ext.json'])
+    expect(await names(folder)).toEqual(['x-costs.superglass-ext.json'])
   })
 
   it('keeps a new one as offered with no label too, as a person\'s', async () => {

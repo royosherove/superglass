@@ -10,7 +10,7 @@ import { iconsWork } from './work'
 /** What an agent reads of its set when it tries it on a diagram. */
 
 const content = (name: string) =>
-  readIconSet((JSON.parse(readFileSync(fileURLToPath(new URL(`./examples/${name}.arch3d-ext.json`, import.meta.url)), 'utf8')) as { content: unknown }).content).content!
+  readIconSet((JSON.parse(readFileSync(fileURLToPath(new URL(`./examples/${name}.superglass-ext.json`, import.meta.url)), 'utf8')) as { content: unknown }).content).content!
 const ticket = loadSample('ticket-to-pull-request')!
 
 describe('what a set would show, for an agent\'s try', () => {

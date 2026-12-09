@@ -13,7 +13,7 @@ import { wearsPictureOf } from './wears'
  */
 
 /** The small file of each pack the app ships. */
-const PACK_FILES = import.meta.glob('../../builtin/*/arch3d-pack.json', { import: 'default', eager: true }) as Record<string, object>
+const PACK_FILES = import.meta.glob('../../builtin/*/superglass-pack.json', { import: 'default', eager: true }) as Record<string, object>
 
 const BLUE = '#0b3d91'
 const picture = (inside = '', root = 'viewBox="0 0 100 100"', fill = BLUE) =>
@@ -61,7 +61,7 @@ describe('the seven sets the app ships', () => {
   // A set's name, its sentence and its place among the sets are held by the kept list of the sets (./kept.test.ts).
   it('are each a pack: the small file says the format and its version, and an icon set of contract 1 as what the pack brings', () => {
     for (const theme of sets) {
-      const said = PACK_FILES[`../../builtin/${theme.id}/arch3d-pack.json`]
+      const said = PACK_FILES[`../../builtin/${theme.id}/superglass-pack.json`]
       expect(said, theme.id).toMatchObject({ format: 'arch3d-pack', version: 1, release: '1.0.0', brings: { iconSet: { contract: 1 } } })
       expect(Object.keys(said).sort(), theme.id).toEqual(['about', 'brings', 'format', 'name', 'release', 'version'])
     }

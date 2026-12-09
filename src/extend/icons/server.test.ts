@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../../server/app'
 import type { RunningServer } from '../../../server/app'
 import { isShapeTheme } from '../../art/registry'
-import blueprint from './examples/blueprint.arch3d-ext.json'
+import blueprint from './examples/blueprint.superglass-ext.json'
 
 /**
  * The server's process takes icon sets in: a server on a

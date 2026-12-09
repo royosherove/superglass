@@ -31,11 +31,11 @@ import { RULE_LEVELS } from './vocabulary'
 
 const here = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url))
 const file = (relative: string): { content: Record<string, unknown> } => JSON.parse(readFileSync(here(relative), 'utf8'))
-const EXAMPLE = file('./examples/gate-before-production.arch3d-ext.json')
+const EXAMPLE = file('./examples/gate-before-production.superglass-ext.json')
 const HOSTILE = readdirSync(here('./examples/hostile'))
-  .filter((name) => name.endsWith('.arch3d-ext.json'))
+  .filter((name) => name.endsWith('.superglass-ext.json'))
   .sort()
-  .map((name) => ({ name: name.replace('.arch3d-ext.json', ''), extension: file(`./examples/hostile/${name}`) }))
+  .map((name) => ({ name: name.replace('.superglass-ext.json', ''), extension: file(`./examples/hostile/${name}`) }))
 
 let takeBack: () => void = () => {}
 beforeAll(() => {

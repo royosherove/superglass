@@ -4,7 +4,7 @@
  */
 import { NAME } from '../name.mjs'
 
-/** The longest sentence that is written on a span (`arch3d.why`). */
+/** The longest sentence that is written on a span (`superglass.why`). */
 export const WHY_LENGTH = 120
 
 /** Several shapes claim one thing with bindings written out alike: it goes to none of them. */
@@ -16,7 +16,7 @@ export const partOf = (whole: string): string => `a part of ${whole}`.slice(0, W
 /** The name of the one span that is ever added: AWS writes no span for a client. */
 export const CLIENTS_CALL = "the client's call (read from the agent's first span)"
 
-/** Why the client's call was added: what `arch3d.why` says on it. */
+/** Why the client's call was added: what `superglass.why` says on it. */
 export const CLIENT_NOT_TRACED = "AWS writes no span for a client: this call is read from the agent's first span"
 
 /** A shape that cannot be bound: its map of facts is full. */

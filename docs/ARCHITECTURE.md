@@ -636,14 +636,14 @@ dotted line that is whole again shares every dotted line's program.
   does not blink). The global speed multiplier is `doc.settings.sim.speed`.
 - `pulse.ts`: `nodePulse(id)`, `flowIsAnimating()`.
 - `liveFeed.ts`: `connectLiveFeed(url)`, `disconnectLiveFeed()` and `emitFlowEvent(event)`; `simStore.ts` puts
-  them on `window.arch3d.flow` (`flowApi`; `handle.ts` names the handle and lays it as one object under every
+  them on `window.superglass.flow` (`flowApi`; `handle.ts` names the handle and lays it as one object under every
   word that `src/name.mjs` reads), so that a page or script can drive packets from real events.
   What an event does depends on the interface. In Basic it travels the diagram as packets. While AI
   factory is up the connection is kept and an event lights the drawing: the shapes it names pulse and the
   connector between them glows (`liveStir` in `src/factory/stage.ts`); no packet is made, no work is drawn,
   and the event counts as shown. An event names the same shapes and the same connector in both interfaces and
   is refused for the same reasons (`lastIgnored` says why the last one was). In AI factory
-  `arch3d.flow.play()` and `.burst()` do nothing and say that data flow is part of the Basic interface
+  `superglass.flow.play()` and `.burst()` do nothing and say that data flow is part of the Basic interface
   (`BASIC_ONLY` in `simStore.ts`); `pause`, `stop`, `connect`, `disconnect` and `status` work in both interfaces.
   The command `flow.liveFeed` runs in both interfaces (`useSim.toggleLiveFeed()`): in Basic it opens the
   popover of the flow bar; where the data flow stands down there is no flow bar, so it turns the connection
@@ -1382,7 +1382,7 @@ fine marks lying on top. The shape's name is a caption below it (`KINDS.art.labe
 - **Shape themes**: the icons are replaced as themes, so that the same factory is seen in several
   themes, each with icons of its own, while the factory does not change. Built-in artwork lives in
   `builtin/<theme>/iconSet/<concept id>.svg`: each theme is a pack (`builtin/README.md`) whose
-  `arch3d-pack.json` gives its name, its description and its order. A diagram has one
+  `superglass-pack.json` gives its name, its description and its order. A diagram has one
   theme, `doc.settings.shapeTheme` (`shapeThemeOf(doc)` in `model/themes.ts`; `'classic'` = the basic shapes,
   and what documents that do not say are). `shapeThemes()` lists them; `conceptLook(concept, themeId)` in
   `model/defaults.ts` says how a concept looks in a theme (kind, artwork id, size, style). `createNode` makes a
@@ -2333,7 +2333,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   `src/extend/format.ts`: `format`, `version`, `id`, `kind`, `contract`, `name`, `about`, the stamps `by`, `made`,
   `changed`, `accepted` and `on`, which whoever keeps it writes and never takes from what was sent, with
   `remembered` where its kind asked for something to be kept for good, and `content`, which is its kind's to
-  read; a file of one is named `<id>.arch3d-ext.json`, `EXTENSION_SUFFIX`).
+  read; a file of one is named `<id>.superglass-ext.json`, `EXTENSION_SUFFIX`).
   Its id is `x-`, then lower-case letters, digits and hyphens, 32 characters at most in all
   (`isExtensionId` in `src/extend/id.ts`). **The rule a maintainer keeps: nothing the app ships begins with
   `x-`, and nothing an extension brings is run.** So
@@ -2385,7 +2385,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   earlier extension of that id to go back to; an offer there leaves it. A step that an agent asks for never
   adds: where the id is not added now, the state comes back as an offer (`afterStep`).
 - **Kept with the project** (`server/extensions.ts`). The server's keeper holds one extension a file,
-  `<workspace>/extensions/<id>.arch3d-ext.json`, and both piles of an id in `extensions/.history/<id>/` (the
+  `<workspace>/extensions/<id>.superglass-ext.json`, and both piles of an id in `extensions/.history/<id>/` (the
   name of a state ahead ends `.ahead.json`). **Nothing a request wrote ever becomes a path**: a file's name is
   made from the checked id (`isExtensionId`), and an id that is none names no file. A file is written through a
   temporary file and a rename, so a reader never sees half of one. The folder is looked at again at every
@@ -2552,7 +2552,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   every example passes the door, is offered, added, changed, switched off and on, taken out and put back, and
   at the end everything is as it was before; every hostile file is refused with at least one sentence and
   changes nothing. The kind `view` is held so in `src/ui/factory/added/contract.test.tsx` and `host.test.tsx`,
-  on the files of `src/extend/view/examples/` (`costs.arch3d-ext.json`, twelve descriptions under `asked/`,
+  on the files of `src/extend/view/examples/` (`costs.superglass-ext.json`, twelve descriptions under `asked/`,
   twelve hostile files under `hostile/`). `src/extend/testKind.ts` is a kind made for the tests of the
   mechanism itself; no app code imports it. The kind `icons` is held so in `src/extend/icons/icons.test.ts`, on
   the three examples and the fourteen hostile files of `src/extend/icons/examples/`, with the seven built-in
@@ -2568,7 +2568,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   `server/agent/extend.test.ts`. The whole path in the running app is the walk and the browser test of section 3's
   row.
 - **Packs** (`builtin/README.md`; `docs/api.md`, "Packs"). A pack is a folder with a small file,
-  `arch3d-pack.json`, that says what it brings: shapes (`shapes/<id>.json`), an icon set, or both. The packs
+  `superglass-pack.json`, that says what it brings: shapes (`shapes/<id>.json`), an icon set, or both. The packs
   that come with the app are the folders of `builtin/` at the repository's root, compiled in as the texts of
   their files (`src/packs/shipped.ts`); a build carries those texts without the line breaks and spaces between
   the words of their JSON (`src/packs/carried.ts`, the plugin `packsWithoutSpaces` of `vite.config.ts`).

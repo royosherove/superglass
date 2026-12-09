@@ -26,16 +26,16 @@ import type { IconsContent } from './work'
 
 const here = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 const file = (relative: string): unknown => JSON.parse(readFileSync(here(relative), 'utf8'))
-const EXAMPLES = ['blueprint', 'blueprint-grammar', 'blueprint-pictures'].map((name) => ({ name, extension: file(`./examples/${name}.arch3d-ext.json`) }))
+const EXAMPLES = ['blueprint', 'blueprint-grammar', 'blueprint-pictures'].map((name) => ({ name, extension: file(`./examples/${name}.superglass-ext.json`) }))
 const HOSTILE = readdirSync(here('./examples/hostile'))
-  .filter((name) => name.endsWith('.arch3d-ext.json'))
+  .filter((name) => name.endsWith('.superglass-ext.json'))
   .sort()
-  .map((name) => ({ name: name.replace('.arch3d-ext.json', ''), extension: file(`./examples/hostile/${name}`) }))
+  .map((name) => ({ name: name.replace('.superglass-ext.json', ''), extension: file(`./examples/hostile/${name}`) }))
 /** Two megabytes are made here and kept in no file. */
 const TWO_MEGABYTES = {
   name: 'two-megabytes',
   extension: JSON.stringify({
-    ...(file('./examples/blueprint-pictures.arch3d-ext.json') as object),
+    ...(file('./examples/blueprint-pictures.superglass-ext.json') as object),
     content: { pictures: { inbox: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0${'L1 1'.repeat(500_000)}" fill="#0b3d91" data-role="body"/></svg>` } },
   }),
 }
@@ -109,7 +109,7 @@ describe('the shipped examples', () => {
 
 describe('what the door keeps of a set', () => {
   it('is each picture as the app writes it out: what the parser steps over without a word is not kept', async () => {
-    const example = file('./examples/blueprint-pictures.arch3d-ext.json') as { content: { pictures: Record<string, string> } }
+    const example = file('./examples/blueprint-pictures.superglass-ext.json') as { content: { pictures: Record<string, string> } }
     const clean = await read(example)
     const inbox = example.content.pictures['pull-request']
     const slipped = inbox.replace('>', ' onload=alert(1)><!-- <script>alert(1)</script> -->javascript:alert(1)') + 'fetch("http://x.example")'

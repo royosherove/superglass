@@ -147,7 +147,6 @@ describe('the foot line of the simple UI', () => {
       ['Drag to move them together. Use the Arrange menu to line them up or space them evenly.', 'Drag to move them together. Use Menu, Arrange to line them up or space them evenly.'],
       ['Showing only 30 of 42 shapes. Press Esc or Shift+Option+Q to show everything.', 'Press Esc or Shift+Option+Q to show everything.'],
       ['Inside Review agent. Press Esc to go back.', 'Press Esc to go back.'],
-      ['Restyle them together from the toolbar. Press Delete to remove them.', 'Restyle them together from the toolbar. Press Delete to remove them.'],
       ['Click a piece of work to follow it. Shift+Q shows what happened at a shape. Y shows the record.', 'Click a piece of work to follow it. Shift+Q shows what happened at a shape. Y shows the record.'],
       [SAID_EARLIER_KEYS, SAID_EARLIER_KEYS],
     ]
@@ -156,6 +155,12 @@ describe('the foot line of the simple UI', () => {
       draw()
       expect(says(), classic).toBe(simple)
     }
+    // The hint of several connectors is said while they are pressed: the tool line then holds their tools, no bar stands over them, and the sentence names “Look”.
+    act(() => useUI.getState().select({ nodeIds: [], edgeIds: ['ab', 'bc'] }))
+    status.hint = 'Restyle them together from the toolbar. Press Delete to remove them.'
+    draw()
+    expect(says()).toBe('Restyle them together from “Look”. Press Delete to remove them.')
+    act(() => useUI.getState().select({ nodeIds: [], edgeIds: [] }))
     // Build's sentence of rest stays on an empty drawing: there is nothing to drag yet.
     act(() => void resetApp(createDocument()))
     status.hint = AT_REST

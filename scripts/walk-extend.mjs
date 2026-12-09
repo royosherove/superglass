@@ -174,7 +174,7 @@ async function drawingKept(base) {
 
 function kept() {
   try {
-    return JSON.parse(fs.readFileSync(path.join(SHELF, `${COSTS.id}.arch3d-ext.json`), 'utf8'))
+    return JSON.parse(fs.readFileSync(path.join(SHELF, `${COSTS.id}.superglass-ext.json`), 'utf8'))
   } catch {
     return null
   }
@@ -385,7 +385,7 @@ const STEPS = {
     expect('the chat\'s activity line says "Offered a view: Costs"', words.includes(`Offered a view: ${COSTS.name}`), words)
     if (expect('the card stands', ms !== null)) timeAt(step, 'the card after Enter', ms, 2000)
     expect('there is no sixth tab', JSON.stringify(await tabs(page)) === JSON.stringify(BUILT_IN_TABS), await tabs(page))
-    expect('the folder holds one file, and it says accepted false', folder() === `${COSTS.id}.arch3d-ext.json` && kept()?.accepted === false && kept()?.by === 'agent', `${folder()}; ${stamps()}`)
+    expect('the folder holds one file, and it says accepted false', folder() === `${COSTS.id}.superglass-ext.json` && kept()?.accepted === false && kept()?.by === 'agent', `${folder()}; ${stamps()}`)
   },
 
   async W3({ page, expect }) {

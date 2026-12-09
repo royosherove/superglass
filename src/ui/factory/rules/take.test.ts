@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Extension } from '../../../extend/format'
-import written from '../../../extend/rule/examples/gate-before-production.arch3d-ext.json'
+import written from '../../../extend/rule/examples/gate-before-production.superglass-ext.json'
 import * as text from '../../../extend/rule/text'
 import { rulesInForce } from '../../../factory/advice/rulebook'
 import { gapsDoc } from '../../../factory/advice/testkit'
