@@ -77,6 +77,8 @@ export interface TechForms extends TechWords {
   mcpKey: Readonly<TechForm>
   /** The name of the agent skill: its folder, in the repository and where an agent's program keeps it, and the name in the head of its first page. */
   skill: Readonly<TechForm>
+  /** The name of the file by which a starter repository is known. The starter's drawing is spelled with the same word. */
+  starterMark: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

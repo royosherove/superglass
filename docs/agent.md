@@ -736,9 +736,9 @@ them with what is installed and what a person may choose for each.
 | id | Harness | Started as | Continues a chat by | State |
 | --- | --- | --- | --- | --- |
 | `claude` (default) | Claude Code 2.1 | `claude -p --output-format stream-json …`, the prompt on standard input | `--resume <session id>` | Tried with whole conversations, on 2.1.330. |
-| `kiro` | Kiro CLI 3.5 | `kiro-cli chat --no-interactive --agent arch3d …` with an agent profile written into the chat's working folder | `--resume` (the last conversation of that folder) | Started as far as its login check: a whole turn is not tried. |
-| `codex` | Codex CLI | `codex exec --sandbox read-only -c mcp_servers.arch3d.… <prompt>` | earlier turns repeated in the prompt | Not tried. |
-| `gemini` | Gemini CLI | `gemini --allowed-mcp-server-names arch3d -p <prompt>` with a settings file in the working folder | earlier turns repeated in the prompt | Not tried. |
+| `kiro` | Kiro CLI 3.5 | `kiro-cli chat --no-interactive --agent superglass …` with an agent profile written into the chat's working folder | `--resume` (the last conversation of that folder) | Started as far as its login check: a whole turn is not tried. |
+| `codex` | Codex CLI | `codex exec --sandbox read-only -c mcp_servers.superglass.… <prompt>` | earlier turns repeated in the prompt | Not tried. |
+| `gemini` | Gemini CLI | `gemini --allowed-mcp-server-names superglass -p <prompt>` with a settings file in the working folder | earlier turns repeated in the prompt | Not tried. |
 
 How a chat is gone on with, said plainly:
 
@@ -805,7 +805,7 @@ How each is held to the Superglass tools:
   answers, so it is refused. And `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS`, where it is set in the environment
   the server was started in, goes before the run's own `includeGitInstructions`. **A turn in a folder is not
   tried**, and the chat says so.
-- **Kiro CLI**: an agent profile (`.kiro/agents/arch3d.json` in the chat's working folder) with the Superglass MCP
+- **Kiro CLI**: an agent profile (`.kiro/agents/superglass.json` in the chat's working folder) with the Superglass MCP
   server as its only tools, no other MCP servers (`includeMcpJson: false`), and only the chat's tools trusted
   (`allowedTools`, `--trust-tools`); with nobody to ask, anything else is refused. `--trust-workspace` lets it
   load that profile from the working folder without asking whether the folder is trusted (the server made the
@@ -881,13 +881,16 @@ one file, the first of these that is given:
 
 Places, filled in every argument, file and environment value (`{name:json}` gives the value as a quoted string):
 `{prompt}` the context and the message · `{systemPrompt}` the standing instructions (a recipe without this place
-gets them at the top of the prompt) · `{mcpConfig}` a file `{ "mcpServers": { "arch3d": … } }` · `{session}` the
+gets them at the top of the prompt) · `{mcpConfig}` a file `{ "mcpServers": { "superglass": … } }` · `{session}` the
 chat's session id · `{serverUrl}` this server · `{workdir}` the chat's working folder · `{node}` and `{mcpEntry}`
 the command and script of the Superglass MCP server (start it as `{node} {mcpEntry} --server {serverUrl} --chat-id
 {chatId}`: told its chat, the process is the one that shows the pictures of that chat's messages; `{mcpConfig}`
 starts it so) ·
 `{diagram}`, `{chatId}`. Two more belong to the lists of a harness: `{model}` and `{effort}` inside a list's own
 `args` and `env`, and `{modelArgs}` and `{effortArgs}` as whole arguments of `args` and `resumeArgs`.
+The file `{mcpConfig}` holds the server under the key that the recipe's own arguments and files use in a tool's
+name (`mcp__<key>__<tool>`, `@<key>/<tool>`). Where they name no tool, it is the key that `superglass mcp --config`
+prints.
 A recipe of your own that starts the Superglass tools by a line of its own must hand them the chat, as the line
 above does (`--chat-id {chatId}`): a process that was told no chat offers no tool that shows a message's
 pictures, while the agent is still told to call it, and answers as it can without the picture. `superglass mcp`

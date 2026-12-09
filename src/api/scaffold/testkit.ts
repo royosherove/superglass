@@ -1,10 +1,14 @@
 import { loadSample } from '../../samples'
 import type { ArchDocument, DiagramContent, NodeItem } from '../../model/types'
+import { NAMES_READ, NAMES_WRITTEN } from './mark'
 import type { Scaffold, ScaffoldFile } from './types'
 
 /** What the tests of the starter share: an example by its id, a file by its path, and where a page's links lead. */
 
 const EXAMPLE = 'ai-software-factory'
+
+/** The names under which a starter is read and a new one is not written: the first such pair, today's word first. */
+export const [OTHER_NAMES] = NAMES_READ.filter((names) => names.markFile !== NAMES_WRITTEN.markFile)
 
 export function example(id: string = EXAMPLE): ArchDocument {
   const doc = loadSample(id)

@@ -31,16 +31,16 @@ describe('the diagram an agent made, by its id', () => {
   })
 
   it('is asked of create_diagram alone, by any name a harness gives the tool', () => {
-    expect(makesDiagram('mcp__arch3d__create_diagram')).toBe(true)
+    expect(makesDiagram('mcp__superglass__create_diagram')).toBe(true)
     expect(makesDiagram('create_diagram')).toBe(true)
-    expect(makesDiagram('mcp__arch3d__add_shapes')).toBe(false)
+    expect(makesDiagram('mcp__superglass__add_shapes')).toBe(false)
   })
 
   it('goes with the line that says the diagram was made, and with no other line of the turn', () => {
     const lines = told([
-      call('t1', 'mcp__arch3d__create_diagram', { name: 'Review team' }),
+      call('t1', 'mcp__superglass__create_diagram', { name: 'Review team' }),
       answer('t1', ANSWER),
-      call('t2', 'mcp__arch3d__add_shapes', { id: 'review-team', shapes: [{}] }),
+      call('t2', 'mcp__superglass__add_shapes', { id: 'review-team', shapes: [{}] }),
       answer('t2', ANSWER),
     ])
     expect(lines).toEqual([
@@ -50,7 +50,7 @@ describe('the diagram an agent made, by its id', () => {
   })
 
   it('names no diagram where the call failed or its answer names none', () => {
-    const lines = told([call('t1', 'mcp__arch3d__create_diagram', { name: 'A' }), answer('t1', ANSWER, true), call('t2', 'mcp__arch3d__create_diagram', { name: 'B' }), answer('t2', 'created 201')])
+    const lines = told([call('t1', 'mcp__superglass__create_diagram', { name: 'A' }), answer('t1', ANSWER, true), call('t2', 'mcp__superglass__create_diagram', { name: 'B' }), answer('t2', 'created 201')])
     expect(lines.map((line) => line.diagram)).toEqual([undefined, undefined])
   })
 })

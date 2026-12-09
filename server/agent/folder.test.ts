@@ -374,8 +374,8 @@ describe('the built-in recipes in a folder, read as data', () => {
   /** What a folder's run denies by name, as Claude Code's documentation writes such rules: its sub-agent tool and every tool that writes, runs or fetches. */
   const DENIED_IN_A_FOLDER = ['Agent', 'Agent(isolation:worktree)', 'EnterWorktree', 'Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell', 'Monitor', 'REPL', 'Workflow', 'WebFetch', 'WebSearch']
   const SETTINGS = `{"permissions":{"blockReadsOutsideWorkingDirectories":true,"deny":[${DENIED_IN_A_FOLDER.map((rule) => `"${rule}"`).join(',')}]},"includeGitInstructions":false,"disableAllHooks":true}`
-  const TOOLS_ALLOWED = CHAT_TOOLS.map((tool) => `mcp__arch3d__${tool}`)
-  const TOOLS_DENIED = ['mcp__arch3d__export_diagram', 'mcp__arch3d__delete_diagram', 'mcp__arch3d__open_in_browser', 'mcp__arch3d__send_live_events']
+  const TOOLS_ALLOWED = CHAT_TOOLS.map((tool) => `mcp__superglass__${tool}`)
+  const TOOLS_DENIED = ['mcp__superglass__export_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events']
   const ASKS_NOTHING = ['--permission-prompts', 'none', '--permission-mode', 'dontAsk', '--disable-slash-commands', '--setting-sources', 'user']
   const HEAD = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--mcp-config', '/work/mcp.json', '--strict-mcp-config']
   const claude = builtin('claude')
@@ -407,7 +407,7 @@ describe('the built-in recipes in a folder, read as data', () => {
     expect(commandOf(claude, true, AS_SET_UP, values, true).args).toEqual([...args.slice(0, -2), '--resume', 'abc'])
   })
 
-  it('with no folder Claude Code is started as it always was, its sub-agent tool the one built-in tool: the whole command, argument for argument', () => {
+  it('with no folder Claude Code is started with its sub-agent tool the one built-in tool: the whole command, argument for argument', () => {
     const { args } = commandOf(claude, false, AS_SET_UP, values, false)
     expect(args).toEqual([...HEAD, '--tools', 'Task', '--allowedTools', ...TOOLS_ALLOWED, 'Task', '--disallowedTools', ...TOOLS_DENIED, ...ASKS_NOTHING, '--append-system-prompt', 'the instructions', '--session-id', 'abc'])
     expect(commandOf(claude, true, AS_SET_UP, values, false).args).toEqual([...args.slice(0, -2), '--resume', 'abc'])

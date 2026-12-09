@@ -12,10 +12,12 @@ import type { ArchDocument, DiagramContent, ID, NodeItem } from '../../model/typ
 import { nameOf } from '../../model/unwrap'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { phaseAsked, scaffoldOf, scaffoldRefused, scaffoldSays, TO_WRITE } from './index'
-import { MARK_PATH, markOf, readMark } from './mark'
-import { example, linksOf, shapeNamed, textOf } from './testkit'
+import { markOf, NAMES_WRITTEN, readMark } from './mark'
+import { example, linksOf, OTHER_NAMES, shapeNamed, textOf } from './testkit'
 import type { Scaffold } from './types'
 import { EXPLANATION_IS_NO_INSTRUCTION, INSTRUCTIONS_KEPT_AT } from './words'
+
+const MARK_PATH = NAMES_WRITTEN.markFile
 
 const EXAMPLES = ['ai-software-factory', 'ticket-to-pull-request', 'agent-platform-2027', 'agentcore-on-aws', 'ticket-in-three-phases']
 const ACCOUNT = '123456789012'
@@ -361,6 +363,24 @@ describe('what the drawing carries as pasted', () => {
     expect(scaffold.whole).toEqual({ accounts: 1, files: 1 })
     expect(scaffoldSays(scaffold)).toContain('docs/drawing.arch3d.json is the drawing whole: it holds 1 account number as pasted and 1 file kept inside it.')
     expect(scaffoldSays(scaffoldOf(example()))).not.toContainEqual(expect.stringContaining('is the drawing whole'))
+  })
+
+  it('makes a starter under the names that it is handed: its files, the README’s row of the mark file, its paragraph on docs and the line of what the drawing carries say them and no other, and its mark file names that drawing', () => {
+    const made = scaffoldOf(doc, { names: OTHER_NAMES })
+    const paths = made.files.map((file) => file.path)
+    const said = [textOf(made, 'README.md'), ...scaffoldSays(made)]
+    expect(made.names).toEqual(OTHER_NAMES)
+    expect([paths.includes(OTHER_NAMES.drawingFile), paths[paths.length - 1]]).toEqual([true, OTHER_NAMES.markFile])
+    expect(said[0]).toContain(`| \`${OTHER_NAMES.markFile}\` |`)
+    expect(said[0]).toContain(`\`${OTHER_NAMES.drawingFile}\` is the drawing whole`)
+    expect(said).toContain(`${OTHER_NAMES.drawingFile} is the drawing whole: it holds 1 account number as pasted and 1 file kept inside it.`)
+    expect(Object.keys(readMark(textOf(made, OTHER_NAMES.markFile))?.files ?? {})).toContain(OTHER_NAMES.drawingFile)
+    // No file and no line has a name of a new starter, and a new starter differs by its two names and what says them alone.
+    const news = Object.values(NAMES_WRITTEN)
+    expect([...paths, ...said].filter((line) => news.some((name) => line.includes(name)))).toEqual([])
+    const others = (one: Scaffold) => one.files.filter((file) => ![one.names.markFile, one.names.drawingFile, 'README.md'].includes(file.path))
+    expect(others(made)).toEqual(others(scaffold))
+    expect(textOf(made, OTHER_NAMES.drawingFile)).toBe(textOf(scaffold, NAMES_WRITTEN.drawingFile))
   })
 })
 

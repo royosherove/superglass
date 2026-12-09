@@ -8,9 +8,9 @@
 // command in a line to type, a heading's anchor with the links to it in the pages. The small word by itself
 // it turns only where a row of scripts/name-bare-words.tsv rules it the command, or where its letters are not
 // those of the spellings that stay: elsewhere it leaves the word and lists the place. A spelling that follows
-// the technical word of the declaration (the folder in a person's home, the ending of a drawing's file) it
-// turns in the copies as it turns the name: an earlier word becomes today's. A spelling that does not follow
-// that word yet (a run's ending, a variable, the MCP server's key) it leaves and counts. It never turns a row
+// the technical word of the declaration (the folder in a person's home, the ending of a drawing's file, the
+// MCP server's key) it turns in the copies as it turns the name: an earlier word becomes today's. A spelling
+// that does not follow that word yet (a run's ending, a variable) it leaves and counts. It never turns a row
 // of the guard's allowed list, code that runs, a link, a file that has a second name, or a file that is not
 // published.
 // A new name may be its own command, letter for letter. Its letters then tell no place of the name from one of

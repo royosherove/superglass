@@ -1,4 +1,3 @@
-import { DOCS } from './pages/docs'
 import type { Scaffold, ScaffoldFile } from './types'
 import { headLine, leftOutLine, NO_SHAPE_WORKS, NOT_MEANT_TO_RUN, placesSaid, wholeLine } from './words'
 
@@ -40,7 +39,7 @@ function lines(at: Folder, indent: string): string[] {
  * folder: where the files were written is the line of whoever wrote them.
  */
 export function scaffoldSays(scaffold: Scaffold): string[] {
-  const whole = wholeLine(DOCS.drawing, scaffold.whole)
+  const whole = wholeLine(scaffold.names.drawingFile, scaffold.whole)
   return [
     headLine(scaffold),
     ...(scaffold.shapes === 0 ? [NO_SHAPE_WORKS] : []),

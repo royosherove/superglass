@@ -7,14 +7,15 @@ import { flag, text } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
 import type { Command, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
-import { writeStarter } from '../scaffoldFolder'
+import { starterNamesIn, writeStarter } from '../scaffoldFolder'
 import type { StarterWritten } from '../scaffoldFolder'
 import { expandHome, openDiagram } from '../where'
 
 /**
  * `superglass scaffold`: a starter repository made from a drawing, written into a folder. The files are made by the
  * one maker every door reads (src/api/scaffold) and said by its one writer (`scaffoldSays`); this file adds
- * where they were written, and what a second writing kept. The folder's care is cli/scaffoldFolder.ts.
+ * where they were written, and what a second writing kept. The folder's care is cli/scaffoldFolder.ts, which is
+ * asked first which names a starter in the folder has.
  */
 
 const NAME = 'scaffold'
@@ -96,8 +97,11 @@ Examples
     if (phase && 'refused' in phase) throw new CliError(phase.refused, EXIT.refused)
     const asked = text(args, 'out')
     if (asked === '-') throw new UsageError('--out names a folder: a starter repository is many files, so it cannot go to standard output.', NAME)
-    const scaffold = scaffoldOf(document, { phase: phase?.phase })
-    const out = path.resolve(ctx.io.cwd, expandHome(asked ?? pathPart(scaffold.name, 'starter'), ctx.io.home))
+    const fresh = scaffoldOf(document, { phase: phase?.phase })
+    const out = path.resolve(ctx.io.cwd, expandHome(asked ?? pathPart(fresh.name, 'starter'), ctx.io.home))
+    // A starter that the folder holds keeps the names that it was made with: the maker is told them.
+    const names = await starterNamesIn(out)
+    const scaffold = names === null ? fresh : scaffoldOf(document, { phase: phase?.phase, names })
     if (flag(args, 'dry-run')) return outcome(scaffold, out, null, false)
     const force = flag(args, 'force') === true
     return outcome(scaffold, out, await writeStarter(out, scaffold.files, force), force)

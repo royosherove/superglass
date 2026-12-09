@@ -25,7 +25,7 @@ To get the MCP tools, the user adds this to the MCP client's configuration (`.mc
 `superglass mcp --config` prints it with the right path, and `LOCAL.md` has it filled in:
 
 ```json
-{ "mcpServers": { "arch3d": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp"] } } }
+{ "mcpServers": { "superglass": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp"] } } }
 ```
 
 ## Is it running? Start it

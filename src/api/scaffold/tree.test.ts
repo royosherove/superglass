@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { NAMES_WRITTEN } from './mark'
 import { scaffoldSays } from './tree'
 import type { Scaffold } from './types'
 
 const file = (path: string, toWrite = 0) => ({ path, text: '', toWrite })
 
-const scaffold = (over: Partial<Scaffold>): Scaffold => ({ name: 'A', files: [file('README.md')], shapes: 1, toWrite: 1, homes: [], leftOut: 0, whole: { accounts: 0, files: 0 }, notMeantToRun: false, ...over })
+const scaffold = (over: Partial<Scaffold>): Scaffold => ({ name: 'A', files: [file('README.md')], names: NAMES_WRITTEN, shapes: 1, toWrite: 1, homes: [], leftOut: 0, whole: { accounts: 0, files: 0 }, notMeantToRun: false, ...over })
 
 describe('what every door says of a starter', () => {
   it('says one file, one shape and one place in the singular', () => {

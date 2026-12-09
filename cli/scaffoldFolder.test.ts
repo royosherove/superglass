@@ -4,12 +4,15 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { scaffoldOf } from '../src/api/scaffold'
 import type { ScaffoldFile } from '../src/api/scaffold'
-import { MARK_PATH, readMark } from '../src/api/scaffold/mark'
+import { NAMES_READ, NAMES_WRITTEN, readMark } from '../src/api/scaffold/mark'
+import type { StarterNames } from '../src/api/scaffold/mark'
 import { textSum } from '../src/api/scaffold/sum'
-import { example, shapeNamed } from '../src/api/scaffold/testkit'
+import { example, OTHER_NAMES, shapeNamed } from '../src/api/scaffold/testkit'
 import type { ArchDocument } from '../src/model/types'
 import { EXIT } from './errors'
-import { writeStarter } from './scaffoldFolder'
+import { starterNamesIn, writeStarter } from './scaffoldFolder'
+
+const MARK_PATH = NAMES_WRITTEN.markFile
 
 /** The folder's writer: it looks before it writes, keeps what a person changed and deletes nothing. */
 
@@ -25,10 +28,10 @@ afterAll(async () => {
 })
 
 const fresh = (): string => path.join(root, `starter-${count++}`)
-const filesOf = (change: (doc: ArchDocument) => void = () => undefined): ScaffoldFile[] => {
+const filesOf = (change: (doc: ArchDocument) => void = () => undefined, names?: StarterNames): ScaffoldFile[] => {
   const doc = example()
   change(doc)
-  return scaffoldOf(doc).files
+  return scaffoldOf(doc, { names }).files
 }
 const read = (folder: string, file: string): Promise<string> => readFile(path.join(folder, file), 'utf8')
 const markOn = async (folder: string) => readMark(await read(folder, MARK_PATH))?.files ?? {}
@@ -237,5 +240,82 @@ describe('a starter written again with --force', () => {
     expect(await refusal(writeStarter(folder, renamed('Plan'), true))).toEqual({ message: `${path.join(folder, MARK_PATH)} is a link, so the folder is left alone. Nothing was written.`, exit: EXIT.refused })
     expect(await readFile(elsewhere, 'utf8')).toBe(mark)
     expect(await read(folder, 'README.md')).toBe(first[0].text)
+  })
+})
+
+describe('a starter whose mark file and drawing have the names that a new starter does not get', () => {
+  const INSTRUCTIONS = 'agents/coding-agent/instructions.md'
+  const PAGE = 'agents/coding-agent/README.md'
+  const same = (): void => undefined
+  const owned = (doc: ArchDocument): void => void (shapeNamed(doc, 'Coding agent').factory = { facts: { owner: 'Platform team' } })
+  /** The files of a folder that have one of the names that a starter's mark file and drawing are read under. */
+  const twoOf = async (folder: string): Promise<string[]> => (await listed(folder)).filter((file) => NAMES_READ.some((names) => [names.markFile, names.drawingFile].includes(file)))
+  const madeEarlier = (folder: string): string => `${folder} holds a starter repository made earlier. Use --force to write it again: files a person changed are kept.`
+
+  it('written again, a starter made under the names that are not written keeps its mark’s name and its drawing’s path: the folder holds one mark file and one drawing, a file that a person changed is kept, and nothing is left', async () => {
+    const folder = fresh()
+    await writeStarter(folder, filesOf(same, OTHER_NAMES), false)
+    await writeFile(path.join(folder, INSTRUCTIONS), 'You write the change.\n')
+    const before = await listed(folder)
+    const names = (await starterNamesIn(folder)) ?? undefined
+    const done = await writeStarter(folder, filesOf(owned, names), true)
+    expect(names).toEqual(OTHER_NAMES)
+    expect(done).toMatchObject({ kept: [INSTRUCTIONS], left: [] })
+    expect(await listed(folder)).toEqual(before)
+    expect(await twoOf(folder)).toEqual([OTHER_NAMES.markFile, OTHER_NAMES.drawingFile])
+    expect(await read(folder, INSTRUCTIONS)).toBe('You write the change.\n')
+    expect(await read(folder, PAGE)).toContain('- Owner: Platform team')
+    expect(Object.keys(readMark(await read(folder, OTHER_NAMES.markFile))?.files ?? {})).toContain(OTHER_NAMES.drawingFile)
+  })
+
+  it('says the names of the starter that a folder holds, under either name of its mark file, and none for a folder that is not there, is empty, is a file or holds no mark file; without --force such a starter is refused as one made earlier', async () => {
+    for (const names of NAMES_READ) {
+      const folder = fresh()
+      const files = filesOf(same, names)
+      await writeStarter(folder, files, false)
+      expect(await starterNamesIn(folder)).toEqual(names)
+      expect(await refusal(writeStarter(folder, files, false))).toEqual({ message: madeEarlier(folder), exit: EXIT.refused })
+    }
+    const [absent, empty, aFile, taken] = [fresh(), fresh(), fresh(), fresh()]
+    await mkdir(empty)
+    await writeFile(aFile, 'mine')
+    await mkdir(taken)
+    await writeFile(path.join(taken, 'notes.txt'), 'mine')
+    for (const folder of [absent, empty, aFile, taken]) expect(await starterNamesIn(folder), folder).toBeNull()
+    // The look made nothing and changed nothing.
+    expect(await readdir(root)).not.toContain(path.basename(absent))
+    expect([await readdir(empty), await readFile(aFile, 'utf8'), await listed(taken)]).toEqual([[], 'mine', ['notes.txt']])
+  })
+
+  it('refuses, before the first file, files that were made for other names than the folder’s starter has: the folder is as it was', async () => {
+    const folder = fresh()
+    const first = filesOf(same, OTHER_NAMES)
+    await writeStarter(folder, first, false)
+    expect(await refusal(writeStarter(folder, filesOf(owned), true))).toEqual({ message: `${folder} holds a starter repository whose mark file and drawing have other names than the files to write. Nothing was written.`, exit: EXIT.failed })
+    expect(await listed(folder)).toEqual(first.map((file) => file.path).sort())
+    for (const file of first) expect(await read(folder, file.path), file.path).toBe(file.text)
+  })
+
+  it('reads the mark file of today’s word where a folder holds one under both names, and leaves the other as it was', async () => {
+    const [todays, before] = [NAMES_READ[0], NAMES_READ[NAMES_READ.length - 1]]
+    const folder = fresh()
+    await writeStarter(folder, filesOf(same, todays), false)
+    const other = (await read(folder, todays.markFile)).replace('"README.md"', '"NOTES.md"')
+    await writeFile(path.join(folder, before.markFile), other)
+    expect(await starterNamesIn(folder)).toEqual(todays)
+    const done = await writeStarter(folder, filesOf(owned, todays), true)
+    expect(done).toMatchObject({ kept: [], left: [] })
+    expect(await read(folder, before.markFile)).toBe(other)
+    expect(await twoOf(folder)).toEqual([todays.markFile, before.markFile, todays.drawingFile].sort())
+  })
+
+  it('knows a starter by the mark file of an earlier word where the file of today’s word is no starter’s mark', async () => {
+    const [todays, before] = [NAMES_READ[0], NAMES_READ[NAMES_READ.length - 1]]
+    const folder = fresh()
+    await writeStarter(folder, filesOf(same, before), false)
+    await writeFile(path.join(folder, todays.markFile), 'ours\n')
+    expect(await starterNamesIn(folder)).toEqual(before)
+    expect(await refusal(writeStarter(folder, filesOf(same, before), false))).toEqual({ message: madeEarlier(folder), exit: EXIT.refused })
+    expect(await read(folder, todays.markFile)).toBe('ours\n')
   })
 })

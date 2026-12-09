@@ -6,7 +6,7 @@ import { cliBuilt, cliScript, packageRoot, skillDir } from '../cli/paths'
 import { listFiles, LOCAL_FILE, localNotes } from '../cli/skillFiles'
 import { mcpEntry, reachOf } from '../src/api/connect'
 import type { ConnectFacts } from '../src/api/connect'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { fromOwnPage } from './ownPage'
 import type { Workspace } from './workspace'
 
@@ -65,7 +65,8 @@ async function connectFacts(host: ConnectHost, fresh: boolean): Promise<ConnectF
     workspace: host.workspace.dir,
     home: homedir(),
     command: { script, built },
-    entry: mcpEntry(script, { server: host.address }),
+    // A page and a command line of every version read the entry under the earliest key, and each makes the entry that it offers anew.
+    entry: mcpEntry(script, { server: host.address }, TECH.mcpKey.read.at(-1)),
     skill: { folder: skillDir(), address: skillAddress(host) },
     open,
     ...(host.live ? { live: true as const } : {}),

@@ -1,4 +1,5 @@
 import type { ID } from '../../model/types'
+import type { StarterNames } from './mark'
 
 /**
  * A starter repository made from a drawing, as DATA: a list of paths and texts (docs/scaffold.md). `scaffoldOf`
@@ -26,12 +27,16 @@ export interface ScaffoldHome {
 export interface ScaffoldTold {
   /** On a drawing with phases, the phase the starter is of. Absent, or the id of no phase: the whole drawing. */
   phase?: ID
+  /** The names of the starter that the folder to be written holds. Absent: a new starter's. */
+  names?: StarterNames
 }
 
 export interface Scaffold {
   /** The drawing's name. */
   name: string
   files: ScaffoldFile[]
+  /** The two names that this starter has. */
+  names: StarterNames
   /** The shapes that work and so have a place. */
   shapes: number
   /** The places left for a person to write, in every file together. */

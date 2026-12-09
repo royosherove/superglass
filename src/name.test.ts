@@ -208,6 +208,7 @@ describe('the forms of the technical word', () => {
       variable: { written: 'KIT_', read: ['KIT_'] },
       mcpKey: { written: 'kit', read: ['kit'] },
       skill: { written: 'kit', read: ['kit'] },
+      starterMark: { written: '.kit-starter.json', read: ['.kit-starter.json'] },
     })
   })
 
@@ -234,8 +235,8 @@ describe('the forms of the technical word', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['mcpKey'] }).mcpKey).toEqual({ written: 'quib2', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).mcpKey).toEqual({ written: 'kit', read })
-    // Today's declaration: the form waits, so an agent's program is handed the server under the word before today's, and both are read.
-    expect(TECH.mcpKey).toEqual({ written: TECH.earlier[0], read: [TECH.word, ...TECH.earlier] })
+    // Today's declaration: an agent's program is handed the server under today's word, and every word is read.
+    expect(TECH.mcpKey).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the skill’s name as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
@@ -255,6 +256,15 @@ describe('the forms of the technical word', () => {
     expect(TECH.variable).toEqual({ written: head(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(head) })
   })
 
+  it('spells the name of a starter’s mark file as a dot, the word and -starter.json: written with the earlier word while notYet names it, read with every word, today’s first', () => {
+    const name = (word: string): string => `.${word}-starter.json`
+    const read = ['kit', 'quib2', 'zed'].map(name)
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['starterMark'] }).starterMark).toEqual({ written: name('quib2'), read })
+    expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).starterMark).toEqual({ written: name('kit'), read })
+    // Today's declaration: the form waits, so a new starter's mark file is named with the word before today's, and both are read.
+    expect(TECH.starterMark).toEqual({ written: name(TECH.earlier[0]), read: [TECH.word, ...TECH.earlier].map(name) })
+  })
+
   it('refuses a technical word that holds a dash or begins with a digit, an earlier word that is today’s, a key of notYet that names no form, and a form that waits while there is no earlier word', () => {
     const made = (words: Partial<TechWords>) => () => techForms({ word: 'kit', earlier: ['quib'], notYet: [], ...words })
     const NO_WORD = 'is no technical word: such a word is small letters and digits, with a letter first, so that a variable, a scheme and a property can hold it.'
@@ -262,7 +272,7 @@ describe('the forms of the technical word', () => {
     expect(made({ word: '3kit' })).toThrow(`"3kit" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'Zed'] })).toThrow(`"Zed" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
-    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey and skill.')
+    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill and starterMark.')
     expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
   })
 

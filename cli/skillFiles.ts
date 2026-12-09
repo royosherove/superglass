@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { commandLine } from '../src/api/connect'
+import { commandLine, earlierEntrySaid } from '../src/api/connect'
 import { NAME, TECH } from '../src/name.mjs'
 import { cliScript } from './paths'
 
@@ -48,6 +48,7 @@ export const LOCAL_FILE = 'LOCAL.md'
  */
 export function localNotes(root: string, mcpConfig: unknown, server?: string): string {
   const command = commandLine(cliScript(root))
+  const earlier = earlierEntrySaid()
   const from = server === undefined ? `Written by \`${NAME.command} skill install\`.` : `Handed out by the ${NAME.display} app that runs at ${server}: put \`--server ${server}\` on every command.`
   const examples = server === undefined ? ['status', 'serve --background', 'catalogue --search database'] : [`status --server ${server}`, `catalogue --search database --server ${server}`]
   return [
@@ -73,5 +74,6 @@ export function localNotes(root: string, mcpConfig: unknown, server?: string): s
     JSON.stringify(mcpConfig, null, 2),
     '```',
     '',
+    ...(earlier === undefined ? [] : [earlier, '']),
   ].join('\n')
 }

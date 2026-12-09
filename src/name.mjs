@@ -166,6 +166,8 @@ const TECH_SPELLINGS = {
   mcpKey: (word) => word,
   /** The name of the agent skill: its folder, in the repository and where an agent's program keeps it, and the name in the head of its first page. */
   skill: (word) => word,
+  /** The name of the file by which a starter repository is known. The starter's drawing is spelled with the same word. */
+  starterMark: (word) => `.${word}-starter.json`,
 }
 
 /** Why three words may not be the technical words, or nothing. */
@@ -203,5 +205,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'variable', 'mcpKey', 'skill'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'variable', 'skill', 'starterMark'],
 })

@@ -1063,6 +1063,36 @@ test('a zoom to 100 per cent asked while a fit still glides rests at 100 per cen
   expect(errors).toEqual([])
 })
 
+test('in 3D “Fit” says the zoom that the view rests at where frames come late: the keys 0 and = from far out, every frame held for a tenth of a second', async ({ page }) => {
+  const errors = await opened(page, 'sample=ai-software-factory&mode=3d&shell=lean')
+  const zoom = (): Promise<number> => page.evaluate(() => window.__arch3d.bridge.camera.getZoomPercent() as number)
+  const fit = page.locator(`${FOOT} button[data-command="view.fit"]`)
+  expect(await page.evaluate(() => window.__arch3d.bridge.camera.getPose().projection)).toBe('perspective')
+  await page.evaluate(() => window.__arch3d.bridge.camera.zoomBy(0.25, { animate: false }))
+  await viewAtRest(page)
+
+  // From here the page holds every frame for a tenth of a second, the most that a frame counts for in a move: a key's zoom is three frames.
+  await page.evaluate(() => {
+    const hold = (): void => {
+      const until = performance.now() + 100
+      while (performance.now() < until);
+      requestAnimationFrame(hold)
+    }
+    requestAnimationFrame(hold)
+  })
+
+  await page.keyboard.press('0')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(100, 6)
+  await expect(fit).toHaveText(`${FIT}100%`)
+
+  await page.keyboard.press('=')
+  await viewAtRest(page)
+  expect(await zoom()).toBeCloseTo(125, 6)
+  await expect(fit).toHaveText(`${FIT}125%`)
+  expect(errors).toEqual([])
+})
+
 /** The foot's sentence of rest in Build on a drawing that holds a shape: the drag that selects several, then the drag that moves the view, by the arrangement of the pointer that this browser keeps: the usual one, and the box on the plain drag. */
 const DRAGS = /^(Cmd|Ctrl)-drag on empty space selects several; drag on empty space moves the view\.$/
 const DRAGS_WITH_THE_BOX_ON_THE_DRAG = /^Drag on empty space selects several; (Cmd|Ctrl)-drag on empty space moves the view\.$/

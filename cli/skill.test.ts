@@ -158,6 +158,12 @@ describe('installSkill', () => {
     expect(served).toContain('Handed out by the Superglass app that runs at http://127.0.0.1:5861: put `--server http://127.0.0.1:5861` on every command. Superglass is installed in `/opt/superglass`.')
   })
 
+  it('LOCAL.md says under its entry that an entry under an earlier key is this same server and works as it is: add no second one', () => {
+    const entry = { mcpServers: { [TECH.mcpKey.written]: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } }
+    const said = `An entry under the key ${TECH.mcpKey.read.slice(1).join(' or ')} is this same server and works as it is: add no second one.`
+    expect(localNotes('/opt/superglass', entry).split('\n').slice(-6)).toEqual(['  }', '}', '```', '', said, ''])
+  })
+
   it('LOCAL.md of the installer gives its three examples as it always did, the first of which starts no server', () => {
     const examples = /```bash\n([\s\S]*?)\n```/.exec(localNotes('/opt/superglass', { mcpServers: {} }))?.[1].split('\n')
     expect(examples).toEqual(['node "/opt/superglass/cli/bin.js" status', 'node "/opt/superglass/cli/bin.js" serve --background', 'node "/opt/superglass/cli/bin.js" catalogue --search database'])

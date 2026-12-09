@@ -663,13 +663,13 @@ describe('where the agent did not look', () => {
 
 describe('the chat\'s line of a look', () => {
   it('names the picture, or all of them', () => {
-    expect(describeToolCall('mcp__arch3d__get_message_pictures', { chat: 'c1', turn: 3, picture: 2 })).toEqual({ line: 'Looked at picture 2 of your message', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__get_message_pictures', { chat: 'c1', turn: 3 })).toEqual({ line: 'Looked at the pictures of your message', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__get_message_pictures', { chat: 'c1', turn: 3, picture: 2 })).toEqual({ line: 'Looked at picture 2 of your message', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__get_message_pictures', { chat: 'c1', turn: 3 })).toEqual({ line: 'Looked at the pictures of your message', kind: 'read' })
   })
 
   it('counts as a look where the agent itself made it and it went well', () => {
-    const one = describeToolCall('mcp__arch3d__get_message_pictures', { chat: 'c1', turn: 3, picture: 2 })
-    const all = describeToolCall('mcp__arch3d__get_message_pictures', { chat: 'c1', turn: 3 })
+    const one = describeToolCall('mcp__superglass__get_message_pictures', { chat: 'c1', turn: 3, picture: 2 })
+    const all = describeToolCall('mcp__superglass__get_message_pictures', { chat: 'c1', turn: 3 })
     expect([one.line, all.line].map(lookedAtPictures)).toEqual([true, true])
     expect(lookedAtPictures(`A sub-agent: ${one.line[0].toLowerCase()}${one.line.slice(1)}`)).toBe(false)
     expect(lookedAtPictures(describeFailure(one, 'Picture 2 of 2 is no longer kept: ask the person to paste it again.').line)).toBe(false)
@@ -860,7 +860,7 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     // one itself, one by a sub-agent (`parent`: the call that started it).
     const said = (event: unknown): string => `process.stdout.write(${JSON.stringify(`${JSON.stringify(event)}\n`)}.replace('CHAT', process.argv[1]))`
     const looks = (parent: string | null, refused: boolean): unknown[] => [
-      { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'mcp__arch3d__get_message_pictures', input: { chat: 'CHAT', turn: 1, picture: 1 } }] }, parent_tool_use_id: parent },
+      { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'mcp__superglass__get_message_pictures', input: { chat: 'CHAT', turn: 1, picture: 1 } }] }, parent_tool_use_id: parent },
       { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', is_error: refused, content: [{ type: 'text', text: 'Picture 1 of 1' }] }] }, parent_tool_use_id: parent },
       { type: 'result', subtype: 'success', is_error: false, result: 'Done.', session_id: 'elder' },
     ]
@@ -931,8 +931,8 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
   // The server writes that file only where the Superglass tools have been built.
   it.skipIf(!TOOLS_BUILT)('the file that hands a program the Superglass tools starts them told the chat', async () => {
     await sent('h1', { message: 'fake:pictures', harness: 'handed' })
-    const written = JSON.parse(await readFile(path.join(await stands('h1'), 'mcp.json'), 'utf8')) as { mcpServers: { arch3d: { args: string[] } } }
-    expect(written.mcpServers.arch3d.args.slice(-2)).toEqual(['--chat-id', 'h1'])
+    const written = JSON.parse(await readFile(path.join(await stands('h1'), 'mcp.json'), 'utf8')) as { mcpServers: { superglass: { args: string[] } } }
+    expect(written.mcpServers.superglass.args.slice(-2)).toEqual(['--chat-id', 'h1'])
   })
 
   it.skipIf(!TOOLS_BUILT)('the file that hands a program the tools is written under the key that the recipe\'s own tool names say', async () => {
@@ -983,7 +983,7 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
 
     beforeAll(async () => {
       await sent('h3', { message: 'fake:pictures', harness: 'handed', pictures: [address(bytes)] })
-      line = (JSON.parse(await readFile(path.join(await stands('h3'), 'mcp.json'), 'utf8')) as { mcpServers: { arch3d: typeof line } }).mcpServers.arch3d
+      line = (JSON.parse(await readFile(path.join(await stands('h3'), 'mcp.json'), 'utf8')) as { mcpServers: { superglass: typeof line } }).mcpServers.superglass
     })
 
     it('lists the tool that shows a message\'s pictures, and shows the chat\'s picture', async () => {

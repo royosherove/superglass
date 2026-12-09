@@ -11,6 +11,7 @@ import { Backend } from '../mcp/backend'
 import { createMcpServer } from '../mcp/server'
 import { connectPrompt, connectSteps, mcpEntry, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts } from '../src/api/connect'
+import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { connectRoutes } from './connect'
@@ -62,12 +63,18 @@ describe('GET /api/connect', () => {
       workspace: running.workspace.dir,
       home: homedir(),
       command: { script: cliScript(), built: expect.any(Boolean) },
-      entry: mcpEntry(cliScript(), { server: base }),
+      entry: mcpEntry(cliScript(), { server: base }, TECH.mcpKey.read.at(-1)),
       skill: { folder: skillDir(), address: `${base}/api/skill` },
       open: [],
       // The way in for live events stands on this server (server/live.ts).
       live: true,
     })
+  })
+
+  it('answers its entry under the earliest key of the declaration, whatever key is written: a page and a command line of every version read it', async () => {
+    const answer = (await (await get('/api/connect')).json()) as { entry: { mcpServers: Record<string, unknown> } }
+    expect(Object.keys(answer.entry.mcpServers)).toEqual([TECH.mcpKey.read.at(-1)])
+    expect(readConnectFacts(answer)).not.toBeNull()
   })
 
   it('lists a diagram while a tab has it open, by its name, and no diagram that only a program follows', async () => {

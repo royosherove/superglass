@@ -3466,8 +3466,10 @@ of paths and texts out, with no clock and no run; the folder imports no window, 
 Node. `PLACES` (places.ts) is the one table from a concept's group to a place; `reading.ts` walks the main
 diagram and each diagram a working shape opens, once. `index.ts` is the folder's face:
 
-- `scaffoldOf(document, told?)`: the starter as data, `{ name, files: [{ path, text, toWrite }], shapes,
-  toWrite, homes, leftOut, whole, notMeantToRun }`. `told.phase` is a phase's id.
+- `scaffoldOf(document, told?)`: the starter as data, `{ name, files: [{ path, text, toWrite }], names,
+  shapes, toWrite, homes, leftOut, whole, notMeantToRun }`. `told.phase` is a phase's id; `told.names` are
+  the names of the mark file and of the drawing's file that the starter gets, and `names` says the two that
+  it has.
 - `scaffoldSays(scaffold)` (tree.ts): the one writer of the lines that are shown: the head line, what holds
   of the drawing, the tree.
 - `scaffoldRefused(document)`: the one sentence for a drawing with no shapes, or null.
@@ -3476,7 +3478,9 @@ diagram and each diagram a working shape opens, once. `index.ts` is the folder's
 
 The command line is the one door: `cli/commands/scaffold.ts` is the command, and `cli/scaffoldFolder.ts` the
 only writer of a folder: it looks first, keeps what a person changed and deletes nothing (docs/scaffold.md).
-Beside the face that writer reads `mark.ts` and `sum.ts`.
+Beside the face that writer reads `mark.ts` and `sum.ts`. The writer says which names the starter of a folder
+has (`starterNamesIn`), and the command hands them to the maker: a starter keeps the names that it was made
+with.
 
 ### 4.34 Teams, the hand-offs between them, and lanes
 

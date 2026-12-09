@@ -95,7 +95,7 @@ describe('the id of a diagram that a file\'s name brought, at every tool that ta
 async function listed(id: string): Promise<{ dir: string; text: string; name: string | undefined }> {
   const dir = await workspaceWith(id)
   const { text } = await byMcp(dir, { tool: 'list_diagrams' })
-  const name = (await resourcesOfMcp(dir)).find((resource) => resource.uri.startsWith('arch3d://diagram/') && resource.uri !== `arch3d://diagram/${DIAGRAM}`)?.name
+  const name = (await resourcesOfMcp(dir)).find((resource) => resource.uri.startsWith('superglass://diagram/') && resource.uri !== `superglass://diagram/${DIAGRAM}`)?.name
   return { dir, text, name }
 }
 

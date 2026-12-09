@@ -362,9 +362,13 @@ const AROUND = 48
 /** How a file's ending ends: the marks of a pattern or none, `.json`, and no letter behind it. */
 const ENDS_AS_JSON = String.raw`(?:\)\?)?\\?\.json(?!\w)`
 
+/** What stands behind the word in the name of a starter's mark file, and behind it in the name of a starter's drawing. */
+const ENDS_A_STARTERS_MARK_FILE = new RegExp(`^-starter${ENDS_AS_JSON}`, 'i')
+const ENDS_A_STARTERS_DRAWING = new RegExp(`^${ENDS_AS_JSON}`, 'i')
+
 /**
  * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: the
- * kind of file (a starter's drawing has none), a second ending or none, and how the ending ends. `drawing`,
+ * kind of file or none, a second ending or none, and how the ending ends. `drawing`,
  * behind a technical word: a second ending or none, and how the ending ends. A second ending is a dot, the kept
  * word or a technical word, and the kind of a run or of an extension, or none: a file that is named after
  * another file has that file's ending before its own. Made once for each list of technical words.
@@ -373,7 +377,7 @@ const afterADot = new Map()
 function afterADotOf(tech) {
   if (!afterADot.has(tech)) {
     const second = String.raw`(?:\.(?:${[...new Set([KEPT_WORD, tech.word, ...tech.earlier])].join('|')})(?:-(?:run|ext))?)?`
-    afterADot.set(tech, { kept: new RegExp(String.raw`^(?:-(?:run|ext|started|starter))?${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i') })
+    afterADot.set(tech, { kept: new RegExp(String.raw`^(?:-(?:run|ext|started))?${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i') })
   }
   return afterADot.get(tech)
 }
@@ -430,8 +434,12 @@ const KEPT_SHAPES = [
     tech: 'drawing',
     is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && ((before.endsWith('.') && !before.endsWith('docs/drawing.') && afterADotOf(tech).drawing.test(after)) || (!/[\w./\\-]$/.test(before) && /^\.json(?!\w)/.test(after))),
   },
-  // The endings that stay: a run, an extension, the note that `start` leaves, a starter's mark and drawing, a
-  // pack's small file. In any capitals and inside a pattern.
+  // A starter repository's two files that are spelled with the technical word. Both follow the form of the mark
+  // file's name, so that a starter's two names are of one word.
+  { form: "a starter's mark file", tech: 'starterMark', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_A_STARTERS_MARK_FILE.test(after) },
+  { form: "a starter's drawing", tech: 'starterMark', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('docs/drawing.') && ENDS_A_STARTERS_DRAWING.test(after) },
+  // The endings that stay: a run, an extension, the note that `start` leaves, a pack's small file. In any
+  // capitals and inside a pattern.
   {
     form: "a file's ending or name",
     is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && ((before.endsWith('.') && afterADotOf(tech).kept.test(after)) || /^-pack\.json(?!\w)/i.test(after)),
@@ -594,6 +602,12 @@ const ALLOWED = [
     why: "A sentence that says every ending under which a diagram's file is read names an earlier one after today's.",
     beforeKept: true,
     spellings: [spelled('<an ending> or .arch3d.json', { before: /\.[a-z\d]+\.json or \.$/, after: /^\.json(?!\w)/ })],
+  },
+  {
+    row: "the entry of a server's answer",
+    why: 'The server answers its entry under the earliest key, which a page and a command line of every version read.',
+    beforeKept: true,
+    spellings: [spelled('"entry": { "mcpServers": { "arch3d"', { before: /"entry": \{ "mcpServers": \{ "$/ })],
   },
   { row: 'an earlier spelling in the changelog', why: 'The changelog says which spellings of an earlier word are still read, so it writes them. The name and the command are held there as in every page.', left: /^docs\/changelog\.md$/ },
   {

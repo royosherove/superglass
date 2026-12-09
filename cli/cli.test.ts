@@ -586,18 +586,18 @@ describe('the pure parts of the commands', () => {
   })
 
   it('mcpConfig starts this installation', async () => {
-    expect(mcpConfig('/opt/superglass')).toEqual({ mcpServers: { arch3d: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } })
-    expect(mcpConfig('/opt/superglass', '/data').mcpServers.arch3d.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data'])
+    expect(mcpConfig('/opt/superglass')).toEqual({ mcpServers: { superglass: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } })
+    expect(mcpConfig('/opt/superglass', '/data').mcpServers.superglass.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data'])
     const printed = (await arch3d(['mcp', '--config'])).json()
-    expect(printed.mcpServers.arch3d.command).toBe('node')
-    expect(existsSync(printed.mcpServers.arch3d.args[0])).toBe(true)
+    expect(printed.mcpServers.superglass.command).toBe('node')
+    expect(existsSync(printed.mcpServers.superglass.args[0])).toBe(true)
   })
 
-  it('"mcp --config" with no --server prints what it always printed, and keeps a --server it is given', async () => {
-    const script = (await arch3d(['mcp', '--config'])).json().mcpServers.arch3d.args[0]
-    expect((await arch3d(['mcp', '--config'])).out).toBe(JSON.stringify({ mcpServers: { arch3d: { command: 'node', args: [script, 'mcp'] } } }, null, 2))
+  it('"mcp --config" prints JSON alone, the entry and no line beside it, and keeps a --server it is given', async () => {
+    const script = (await arch3d(['mcp', '--config'])).json().mcpServers.superglass.args[0]
+    expect((await arch3d(['mcp', '--config'])).out).toBe(JSON.stringify({ mcpServers: { superglass: { command: 'node', args: [script, 'mcp'] } } }, null, 2))
     const named = (await arch3d(['mcp', '--config', '--server', 'http://127.0.0.1:5861'])).json()
-    expect(named.mcpServers.arch3d.args).toEqual([script, 'mcp', '--server', 'http://127.0.0.1:5861'])
-    expect(mcpConfig('/opt/superglass', '/data', 'http://127.0.0.1:5861').mcpServers.arch3d.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data', '--server', 'http://127.0.0.1:5861'])
+    expect(named.mcpServers.superglass.args).toEqual([script, 'mcp', '--server', 'http://127.0.0.1:5861'])
+    expect(mcpConfig('/opt/superglass', '/data', 'http://127.0.0.1:5861').mcpServers.superglass.args).toEqual(['/opt/superglass/cli/bin.js', 'mcp', '--dir', '/data', '--server', 'http://127.0.0.1:5861'])
   })
 })

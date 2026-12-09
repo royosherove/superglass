@@ -1673,9 +1673,9 @@ describe('recipes', () => {
     expect(claude?.env).toEqual({ CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' })
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2)).toEqual(['--tools', 'Task'])
     const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'))
-    expect(allowed).toEqual([...CHAT_TOOLS.map((tool) => `mcp__arch3d__${tool}`), 'Task'])
+    expect(allowed).toEqual([...CHAT_TOOLS.map((tool) => `mcp__superglass__${tool}`), 'Task'])
     const denied = args.slice(args.indexOf('--disallowedTools') + 1, args.indexOf('--permission-prompts'))
-    expect(denied).toEqual(['mcp__arch3d__export_diagram', 'mcp__arch3d__delete_diagram', 'mcp__arch3d__open_in_browser', 'mcp__arch3d__send_live_events'])
+    expect(denied).toEqual(['mcp__superglass__export_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events'])
     expect(CHAT_TOOLS.some((tool) => DENIED_TOOLS.includes(tool))).toBe(false)
     expect(args).toEqual(expect.arrayContaining(['--strict-mcp-config', '--permission-prompts', 'none', '--disable-slash-commands']))
     // The permission mode is the recipe's, not the one of the person's settings: what is not allowed by name is denied.
@@ -1750,12 +1750,12 @@ describe('activity lines', () => {
 
   it('say an explanation that came with the tools that add: add_shapes, connect_shapes and the operations of create_diagram', () => {
     const explained = { label: 'Deploy', explanation: 'Ships it.' }
-    expect(describeToolCall('mcp__arch3d__add_shapes', { id: 'd', shapes: [explained, { label: 'Notify' }, { label: 'Audit', explanation: 'Keeps the record.' }] })).toEqual({ line: 'Added 3 shapes and explained 2 shapes', kind: 'add' })
-    expect(describeToolCall('mcp__arch3d__add_shapes', { id: 'd', shapes: [explained], layout: true }).line).toBe('Added 1 shape, explained 1 shape and tidied the layout')
-    expect(describeToolCall('mcp__arch3d__add_shapes', { id: 'd', shapes: [{ label: 'Notify' }, { label: 'Audit', explanation: null }], layout: true }).line).toBe('Added 2 shapes and tidied the layout')
-    expect(describeToolCall('mcp__arch3d__connect_shapes', { id: 'd', connections: [{ from: 'Tests', to: 'Deploy', explanation: 'Only what passed.' }, { from: 'Deploy', to: 'Notify' }] })).toEqual({ line: 'Added 2 connectors and explained 1 connector', kind: 'add' })
-    expect(describeToolCall('mcp__arch3d__create_diagram', { name: 'Release line', ops: [{ op: 'addShape', ...explained }, { op: 'addShape', label: 'Notify' }] })).toEqual({ line: 'Created the diagram "Release line" and explained 1 shape', kind: 'add' })
-    expect(describeToolCall('mcp__arch3d__create_diagram', { name: 'Release line' }).line).toBe('Created the diagram "Release line"')
+    expect(describeToolCall('mcp__superglass__add_shapes', { id: 'd', shapes: [explained, { label: 'Notify' }, { label: 'Audit', explanation: 'Keeps the record.' }] })).toEqual({ line: 'Added 3 shapes and explained 2 shapes', kind: 'add' })
+    expect(describeToolCall('mcp__superglass__add_shapes', { id: 'd', shapes: [explained], layout: true }).line).toBe('Added 1 shape, explained 1 shape and tidied the layout')
+    expect(describeToolCall('mcp__superglass__add_shapes', { id: 'd', shapes: [{ label: 'Notify' }, { label: 'Audit', explanation: null }], layout: true }).line).toBe('Added 2 shapes and tidied the layout')
+    expect(describeToolCall('mcp__superglass__connect_shapes', { id: 'd', connections: [{ from: 'Tests', to: 'Deploy', explanation: 'Only what passed.' }, { from: 'Deploy', to: 'Notify' }] })).toEqual({ line: 'Added 2 connectors and explained 1 connector', kind: 'add' })
+    expect(describeToolCall('mcp__superglass__create_diagram', { name: 'Release line', ops: [{ op: 'addShape', ...explained }, { op: 'addShape', label: 'Notify' }] })).toEqual({ line: 'Created the diagram "Release line" and explained 1 shape', kind: 'add' })
+    expect(describeToolCall('mcp__superglass__create_diagram', { name: 'Release line' }).line).toBe('Created the diagram "Release line"')
   })
 
   it('say of a shape\'s inner diagram what was done with it: made, taken off the shape, or one that is there given to it', () => {
@@ -1783,19 +1783,19 @@ describe('activity lines', () => {
   })
 
   it('name each tool in plain words, whatever the harness calls it', () => {
-    expect(describeToolCall('mcp__arch3d__get_diagram', { id: 'flow' })).toEqual({ line: 'Read the diagram', kind: 'read' })
-    expect(describeToolCall('@arch3d/show_only', { id: 'flow', shapes: ['n1', 'n2'] })).toEqual({ line: 'Showed only 2 shapes', kind: 'view' })
-    expect(describeToolCall('mcp__arch3d__show_all', {})).toEqual({ line: 'Showed everything again', kind: 'view' })
-    expect(describeToolCall('mcp__arch3d__apply_ops', { ops: [{ op: 'addShape' }], dryRun: true }).kind).toBe('read')
-    expect(describeToolCall('mcp__arch3d__screenshot_diagram', { view: '2d' }).line).toBe('Looked at the diagram from above')
-    expect(describeToolCall('mcp__arch3d__something_new', {})).toEqual({ line: 'Used something new', kind: 'other' })
-    expect(describeToolCall('mcp__arch3d__update_where', { id: 'flow', shapes: { concept: 'database' }, set: { kind: 'cylinder' } })).toEqual({ line: 'Changed the database shapes', kind: 'change' })
-    expect(describeToolCall('mcp__arch3d__update_where', { id: 'flow', shapes: { layer: 'Data', connected: true }, set: {}, dryRun: true })).toEqual({ line: 'Checked what a change to the shapes that match a rule would do', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__select', { id: 'flow', shapes: ['n1'], connectors: ['e1', 'e2'] })).toEqual({ line: 'Selected 1 shape and 2 connectors', kind: 'view' })
-    expect(describeToolCall('mcp__arch3d__select', { id: 'flow', shapes: [] }).line).toBe('Cleared the selection')
-    expect(describeToolCall('mcp__arch3d__set_view', { id: 'flow', mode: '2d', frame: 'all' }).line).toBe('Switched to the flat view and framed everything')
-    expect(describeToolCall('mcp__arch3d__focus_layers', { id: 'flow', layers: [] }).line).toBe('Brought every layer back into focus')
-    expect(describeToolCall('mcp__arch3d__open_inner_diagram', { id: 'flow', shape: 'Orders' }).line).toBe('Opened the diagram inside Orders')
+    expect(describeToolCall('mcp__superglass__get_diagram', { id: 'flow' })).toEqual({ line: 'Read the diagram', kind: 'read' })
+    expect(describeToolCall('@superglass/show_only', { id: 'flow', shapes: ['n1', 'n2'] })).toEqual({ line: 'Showed only 2 shapes', kind: 'view' })
+    expect(describeToolCall('mcp__superglass__show_all', {})).toEqual({ line: 'Showed everything again', kind: 'view' })
+    expect(describeToolCall('mcp__superglass__apply_ops', { ops: [{ op: 'addShape' }], dryRun: true }).kind).toBe('read')
+    expect(describeToolCall('mcp__superglass__screenshot_diagram', { view: '2d' }).line).toBe('Looked at the diagram from above')
+    expect(describeToolCall('mcp__superglass__something_new', {})).toEqual({ line: 'Used something new', kind: 'other' })
+    expect(describeToolCall('mcp__superglass__update_where', { id: 'flow', shapes: { concept: 'database' }, set: { kind: 'cylinder' } })).toEqual({ line: 'Changed the database shapes', kind: 'change' })
+    expect(describeToolCall('mcp__superglass__update_where', { id: 'flow', shapes: { layer: 'Data', connected: true }, set: {}, dryRun: true })).toEqual({ line: 'Checked what a change to the shapes that match a rule would do', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__select', { id: 'flow', shapes: ['n1'], connectors: ['e1', 'e2'] })).toEqual({ line: 'Selected 1 shape and 2 connectors', kind: 'view' })
+    expect(describeToolCall('mcp__superglass__select', { id: 'flow', shapes: [] }).line).toBe('Cleared the selection')
+    expect(describeToolCall('mcp__superglass__set_view', { id: 'flow', mode: '2d', frame: 'all' }).line).toBe('Switched to the flat view and framed everything')
+    expect(describeToolCall('mcp__superglass__focus_layers', { id: 'flow', layers: [] }).line).toBe('Brought every layer back into focus')
+    expect(describeToolCall('mcp__superglass__open_inner_diagram', { id: 'flow', shape: 'Orders' }).line).toBe('Opened the diagram inside Orders')
     expect(describeToolCall('Task', { description: 'Draw the\ninner diagram' })).toEqual({ line: 'Started a sub-agent: Draw the inner diagram', kind: 'agent' })
     expect(describeToolCall('Agent', { description: 'Draw inside Orders', run_in_background: true })).toEqual({ line: 'Started a sub-agent in the background: Draw inside Orders', kind: 'agent' })
   })
@@ -1841,7 +1841,7 @@ describe('reading a harness', () => {
   it('Claude Code without partial messages: whole text blocks, a paragraph apart', () => {
     const lines = [
       { type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name: TECH.mcpKey.written, status: 'failed' }] },
-      { type: 'assistant', message: { content: [{ type: 'text', text: 'Looking.' }, { type: 'tool_use', id: 't', name: 'mcp__arch3d__list_diagrams', input: {} }] } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'Looking.' }, { type: 'tool_use', id: 't', name: 'mcp__superglass__list_diagrams', input: {} }] } },
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', content: 'one diagram' }] } },
       { type: 'assistant', message: { content: [{ type: 'text', text: 'There is one.' }] } },
       { type: 'result', subtype: 'success', is_error: false, result: 'There is one.' },
@@ -1861,7 +1861,7 @@ describe('reading a harness', () => {
   })
 
   it('Claude Code sub-agents: one in the background ends when the harness says so, one in the foreground when its call returns', () => {
-    const use = (id: string, input: Record<string, unknown>, parent?: string) => ({ type: 'assistant', parent_tool_use_id: parent ?? null, message: { content: [{ type: 'tool_use', id, name: parent ? 'mcp__arch3d__add_shapes' : 'Agent', input }] } })
+    const use = (id: string, input: Record<string, unknown>, parent?: string) => ({ type: 'assistant', parent_tool_use_id: parent ?? null, message: { content: [{ type: 'tool_use', id, name: parent ? 'mcp__superglass__add_shapes' : 'Agent', input }] } })
     const result = (id: string, content: string, parent?: string) => ({ type: 'user', parent_tool_use_id: parent ?? null, message: { content: [{ type: 'tool_result', tool_use_id: id, content }] } })
     const task = (subtype: string, id: string, more: Record<string, unknown>) => ({ type: 'system', subtype, tool_use_id: id, ...more })
     const lines = [
@@ -1901,7 +1901,7 @@ describe('reading a harness', () => {
     const lines = [
       use('a', 'Agent', { description: 'Draw the shop' }),
       use('b', 'Agent', { description: 'Draw inside Orders' }, 'a'),
-      use('s', 'mcp__arch3d__add_shapes', { shapes: [{}, {}] }, 'b'),
+      use('s', 'mcp__superglass__add_shapes', { shapes: [{}, {}] }, 'b'),
       result('s', 'b'),
       result('b', 'a'),
       result('a'),
@@ -1923,7 +1923,7 @@ describe('reading a harness', () => {
       use('b', 'Agent', { description: 'Draw inside Payments' }, 'a'),
       failed('b', 'The sub-agent ran out\nof steps', 'a'),
       // Anything else a sub-agent tries and fails at is still said as before.
-      use('s', 'mcp__arch3d__add_shapes', { shapes: [{}] }, 'a'),
+      use('s', 'mcp__superglass__add_shapes', { shapes: [{}] }, 'a'),
       failed('s', 'There is no layer called "Data".', 'a'),
       failed('a', 'It was interrupted'),
       // Without a description, without a reason, and one that was to run in the background.

@@ -184,9 +184,9 @@ describe('get_message_pictures', () => {
     expect(CHAT_TOOLS[CHAT_TOOLS.indexOf('screenshot_diagram') + 1]).toBe('get_message_pictures')
     const recipes = Object.fromEntries(builtinHarnesses().map((recipe) => [recipe.id, recipe]))
     const claude = recipes.claude.args
-    expect(claude.slice(claude.indexOf('--allowedTools') + 1, claude.indexOf('--disallowedTools'))).toContain('mcp__arch3d__get_message_pictures')
+    expect(claude.slice(claude.indexOf('--allowedTools') + 1, claude.indexOf('--disallowedTools'))).toContain('mcp__superglass__get_message_pictures')
     const trusted = recipes.kiro.args.find((arg) => arg.startsWith('--trust-tools='))?.slice('--trust-tools='.length).split(',')
-    expect(trusted).toContain('@arch3d/get_message_pictures')
+    expect(trusted).toContain('@superglass/get_message_pictures')
   })
 
   it('every built-in agent\'s line that starts the Superglass tools tells the process its chat', () => {

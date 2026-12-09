@@ -6,7 +6,7 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import { docAsOf, phasesOf, ranksOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
 import { show } from '../fields'
-import { MARK_PATH, markOf, markText } from './mark'
+import { markOf, markText, NAMES_WRITTEN } from './mark'
 import { docsFiles } from './pages/docs'
 import type { Made } from './pages/made'
 import { readme } from './pages/readme'
@@ -83,15 +83,17 @@ export function scaffoldOf(document: ArchDocument, told: ScaffoldTold = {}): Sca
   const phase = phasesOf(document).find((one) => one.id === told.phase)?.id
   const reading = readDrawing(docAsOf(document, phase ?? null))
   const noRun = notMeantToRun(reading.doc)
-  const pages = [...shapeFiles(reading, noRun), ...docsFiles(document, { phase })]
-  const first = readme({ reading, files: pages, noRun, phases: phasesOf(document).length > 0, asOf: phase === undefined ? null : asOfSays(document, reading, phase) })
+  const names = told.names ?? NAMES_WRITTEN
+  const pages = [...shapeFiles(reading, noRun), ...docsFiles(document, { phase }, names.drawingFile)]
+  const first = readme({ reading, files: pages, names, noRun, phases: phasesOf(document).length > 0, asOf: phase === undefined ? null : asOfSays(document, reading, phase) })
   const made = [first, ...pages].map(({ path, text, toWrite }) => ({ path, text, toWrite }))
-  const files = [...made, { path: MARK_PATH, text: markText(markOf(reading.doc.name, made)), toWrite: 0 }]
+  const files = [...made, { path: names.markFile, text: markText(markOf(reading.doc.name, made)), toWrite: 0 }]
   const refused = pathsRefused(files)
   if (refused !== null) throw new Error(refused)
   return {
     name: reading.doc.name,
     files,
+    names,
     shapes: reading.shapes.length,
     toWrite: files.reduce((sum, file) => sum + file.toWrite, 0),
     homes: reading.shapes.map((shape) => ({ diagram: shape.diagram.id, node: shape.node.id, path: shape.home })),

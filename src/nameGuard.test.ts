@@ -152,7 +152,8 @@ describe('the shape of a place', () => {
     ['monday.arch3d-run.json', "a file's ending or name"],
     ['costs.arch3d-ext.json', "a file's ending or name"],
     ['.arch3d-started.json', "a file's ending or name"],
-    ['.arch3d-starter.json', "a file's ending or name"],
+    ['.arch3d-starter.json', "a starter's mark file"],
+    ['docs/drawing.arch3d.json', "a starter's drawing"],
     ['arch3d-pack.json', "a file's ending or name"],
     ['"arch3d-extension"', 'a format id or mark'],
     ["'arch3d-pack-origin'", 'a format id or mark'],
@@ -300,6 +301,7 @@ describe('the allowed list', () => {
     ['a drawing of an older build', '{ "format": "arch3d" }', 'src/persistence/testing/old/first.arch3d.json'],
     ['a path to a drawing of an older build', "const FILE = 'src/persistence/testing/old/dev-workflow.arch3d.json'", 'e2e/doc-tabs.spec.ts'],
     ["an earlier ending named after today's", 'a diagram (.kit.json or .arch3d.json) read, changed or tidied', 'skills/arch3d/SKILL.md'],
+    ["the entry of a server's answer", '  "entry": { "mcpServers": { "arch3d": { "command": "node", "args": ["mcp"] } } },', 'docs/api.md'],
     ["the guard's own file", "const KEPT_WORD = 'arch3d'", 'scripts/name-guard.mjs'],
   ])('excuses, as %s: %s', (row, text, path) => {
     expect([...new Set(rows(text, path))]).toEqual([row])
@@ -540,9 +542,9 @@ describe('a spelling that follows the technical word', () => {
     expect(copies.map(([path, line]) => failed(line('zorb'), path, ENDING_WAITS))).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
   })
 
-  it('reads a run’s, an extension’s, the note’s, a starter’s and a pack’s file as an ending that stays, also with a drawing’s ending of today’s word behind it, and a starter’s drawing with them', () => {
+  it('reads a run’s, an extension’s, the note’s and a pack’s file as an ending that stays, also with a drawing’s ending of today’s word behind it', () => {
     const inAPage = (file: string) => `The file \`${file}\`.\n`
-    const stay = [`monday.${KEPT_WORD}-run.json`, `costs.${KEPT_WORD}-ext.json`, `.${KEPT_WORD}-started.json`, `.${KEPT_WORD}-starter.json`, `${KEPT_WORD}-pack.json`, `docs/drawing.${KEPT_WORD}.json`]
+    const stay = [`monday.${KEPT_WORD}-run.json`, `costs.${KEPT_WORD}-ext.json`, `.${KEPT_WORD}-started.json`, `${KEPT_WORD}-pack.json`]
     expect(stay.map((file) => shaped(inAPage(file), ENDINGS_OF_THE_KEPT_WORD))).toEqual(stay.map(() => [AN_ENDING_THAT_STAYS]))
     // A drawing that is named after a run's or an extension's file, in capitals too: the ending that stays, then the drawing's.
     const named = [`draft.${KEPT_WORD}-run.zorb.json`, `costs.${KEPT_WORD}-ext.zorb.json`, `Draft.${KEPT_WORD.toUpperCase()}-RUN.zorb.json`, `Draft.${KEPT_WORD.toUpperCase()}-RUN.ZORB.JSON`]
@@ -550,6 +552,44 @@ describe('a spelling that follows the technical word', () => {
     expect([...stay, ...named].flatMap((file) => failed(inAPage(file), 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual([])
     // The ending without its dot is a drawing's alone: the kept word so, under technical words that it is not among, is no ending that stays.
     expect(shaped(`extension: '${KEPT_WORD}.json'`, FOLLOWS)).toEqual([{ shape: 'no shape', form: '', tech: undefined }])
+  })
+
+  /** A made-up declaration in which the name of a starter's mark file still waits: it is written with the earlier word. */
+  const STARTER_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['starterMark'] })
+  /** The two shapes of a starter's files, the mark file's first: both follow the form of the mark file's name. */
+  const OF_A_STARTER = ["a starter's mark file", "a starter's drawing"].map((form) => ({ shape: 'a kept shape', form, tech: 'starterMark' }))
+  /** A starter's two files as a word spells them: its mark file, then its drawing. */
+  const startersTwo = (word: string) => [`.${word}-starter.json`, `docs/drawing.${word}.json`]
+
+  it('reads a starter’s mark file and a starter’s drawing of today’s word and of an earlier one as two shapes of one form, the word in any capitals, and a drawing in any other folder as a drawing’s ending', () => {
+    const told = (files: string[]) => files.map((file) => read(`The file \`${file}\`.\n`).map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead })))
+    const asShaped = (left: boolean) => OF_A_STARTER.map((shape) => [{ ...shape, left, ahead: false }])
+    expect(told(startersTwo('zorb'))).toEqual(asShaped(false))
+    expect(told(startersTwo('quib'))).toEqual(asShaped(true))
+    expect(told(['.ZORB-STARTER.JSON', 'docs/drawing.ZORB.JSON'])).toEqual(asShaped(false))
+    // A drawing that is called "drawing" in another folder, or in none, is a drawing as every other.
+    expect(told(['pages/drawing.zorb.json', 'drawing.zorb.json'])).toEqual([[{ ...A_DRAWING, left: false, ahead: false }], [{ ...A_DRAWING, left: false, ahead: false }]])
+    // The declaration's own words, each as a starter's two files are spelled with it.
+    expect(TECH.drawing.read.map((ending) => shapes(`docs/drawing${ending}`))).toEqual(TECH.drawing.read.map(() => [['a kept shape', "a starter's drawing"]]))
+    expect([TECH.word, ...TECH.earlier].map((word) => shapes(startersTwo(word)[0]))).toEqual([TECH.word, ...TECH.earlier].map(() => [['a kept shape', "a starter's mark file"]]))
+  })
+
+  it('fails a starter’s mark file and a starter’s drawing that running code types, with either word, and an earlier one in a page, a comment and a test; holds a copy to the earlier word while the form waits in notYet', () => {
+    const forms = OF_A_STARTER.map(({ form }) => form)
+    const code = (word: string) => startersTwo(word).map((file, at) => `const file${at} = '${file}'\n`).join('')
+    const typed = forms.map((form, at) => `src/part.ts:${at + 1}  ${form} typed in running code, and no list allows it: take it from src/name.mjs (\`TECH.starterMark\`)`)
+    for (const word of ['zorb', 'quib']) for (const tech of [FOLLOWS, STARTER_WAITS]) expect(failed(code(word), 'src/part.ts', tech), `${word}, ${tech.notYet.length} waiting`).toEqual(typed)
+    const copies: [path: string, line: (file: string) => string][] = [
+      ['docs/page.md', (file) => `The folder holds \`${file}\`.\n`],
+      ['src/part.ts', (file) => `// Reads \`${file}\`.\nexport const one = 1\n`],
+      ['src/part.test.ts', (file) => `expect(file).toBe('${file}')\n`],
+    ]
+    const failedIn = (word: string, tech = FOLLOWS) => copies.map(([path, line]) => startersTwo(word).map((file) => failed(line(file), path, tech)))
+    expect(failedIn('quib')).toEqual(copies.map(([path]) => forms.map((form) => [`${path}:1  an earlier spelling of ${form}: \`npm run name\` turns it`])))
+    expect(failedIn('zorb')).toEqual(copies.map(() => forms.map(() => [])))
+    expect(failedIn('quib', STARTER_WAITS)).toEqual(copies.map(() => forms.map(() => [])))
+    const ahead = (form: string) => `${form} spelled with today's word, which src/name.mjs does not write that form with yet (\`notYet\` of \`TECH\` names it): a copy holds the word that is written`
+    expect(failedIn('zorb', STARTER_WAITS)).toEqual(copies.map(([path]) => forms.map((form) => [`${path}:1  ${ahead(form)}`])))
   })
 
   it('lets a sentence name an earlier ending of a drawing’s file after today’s, in a page, a comment and a test, and no earlier ending that stands by itself or after other words', () => {
@@ -1187,6 +1227,17 @@ describe('the guard on the files that git tracks', () => {
     const names = walkedOrSkip(context).places.filter((place) => place.tech === 'variable')
     expect(names.filter((place) => place.kind === 'a copy').length).toBeGreaterThan(0)
     expect(names.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds a starter’s mark file and a starter’s drawing in the copies of this checkout, each with the word that the form is written with, and none that running code types', (context) => {
+    const places = walkedOrSkip(context).places.filter((place) => place.tech === 'starterMark')
+    const written = TECH.notYet.includes('starterMark') ? TECH.earlier[0] : TECH.word
+    for (const form of ["a starter's mark file", "a starter's drawing"]) {
+      const copies = places.filter((place) => place.form === form && place.kind === 'a copy')
+      expect(copies.length, form).toBeGreaterThan(0)
+      expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine), form).toEqual([])
+    }
+    expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
   it('finds the heading of each link of this checkout’s pages', (context) => {

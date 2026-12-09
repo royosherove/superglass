@@ -25,7 +25,7 @@ import { appDir, cliScript, packageRoot, skillDir } from '../paths'
 import { installSkill, localNotes, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
 import { toCopy } from '../toCopy'
 import { expandHome } from '../where'
-import { mcpEntry } from '../../src/api/connect'
+import { earlierEntrySaid, mcpEntry } from '../../src/api/connect'
 import type { McpEntry } from '../../src/api/connect'
 
 /** The commands that run or set something up rather than work on a diagram: serve, mcp, skill. */
@@ -317,6 +317,7 @@ Examples
     const config = mcpConfig(packageRoot(), undefined, ctx.globals.server)
     const installed = await installSkill(source, destination.dir, flag(args, 'force') === true, localNotes(packageRoot(), config))
     const who = destination.harness ? ` for ${SKILL_TARGETS[destination.harness].name}` : ''
+    const earlier = earlierEntrySaid()
     return {
       json: { ...installed, target: destination.harness ?? 'path', mcpConfig: config },
       text:
@@ -325,6 +326,7 @@ Examples
         'Start a new agent session for it to be picked up.\n' +
         `To give the agent the ${NAME.display} tools as well, add the MCP server to its configuration (.mcp.json):\n` +
         `${jsonSaid(config, 2)}\n` +
+        (earlier === undefined ? '' : `${earlier}\n`) +
         `(Other targets: ${TARGETS}, or a folder.)`,
     }
   },

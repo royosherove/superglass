@@ -1188,8 +1188,11 @@ export class Rig implements InputHost {
   }
 
   private arrived(): void {
-    // The last frame of a keyboard zoom is still the user zooming.
-    if (this.keyZoom) this.zoomed = this.keyZoom
+    // The last frame of a keyboard zoom is still the user zooming, and the read-out takes its step before it is told.
+    if (this.keyZoom) {
+      this.zoomed = this.keyZoom
+      this.followZoom(true)
+    }
     this.keyZoom = null
     // Sent somewhere at once: whoever asks next (a command run straight after) gets the zoom of that place.
     if (this.placing) this.shownScale = this.camera.scale

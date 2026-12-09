@@ -278,8 +278,8 @@ async function main() {
 
     console.log('Resources and prompts')
     const { resources } = await client.listResources()
-    check('each diagram is a resource', resources.some((resource) => resource.uri === 'arch3d://diagram/smoke-test'), JSON.stringify(resources))
-    const read = await client.readResource({ uri: 'arch3d://diagram/smoke-test' })
+    check('each diagram is a resource', resources.some((resource) => resource.uri === 'superglass://diagram/smoke-test'), JSON.stringify(resources))
+    const read = await client.readResource({ uri: 'superglass://diagram/smoke-test' })
     check('reading it gives the outline', read.contents[0]?.text === outline.replace(/\n\(id "smoke-test", revision \d+\)$/, ''), read.contents[0]?.text)
     const { prompts } = await client.listPrompts()
     check('the prompts are listed', ['draw_architecture', 'review_diagram'].every((name) => prompts.some((prompt) => prompt.name === name)))

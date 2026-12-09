@@ -174,6 +174,6 @@ describe('set_style_guide', () => {
 
   it('every program the chat can be given is allowed it by name, with the chat\'s other tools', () => {
     const claude = builtinHarnesses().find((recipe) => recipe.id === 'claude')?.args ?? []
-    expect(claude.slice(claude.indexOf('--allowedTools') + 1, claude.indexOf('--disallowedTools'))).toContain(`mcp__arch3d__${STYLE_TOOL}`)
+    expect(claude.slice(claude.indexOf('--allowedTools') + 1, claude.indexOf('--disallowedTools'))).toContain(`mcp__superglass__${STYLE_TOOL}`)
   })
 })

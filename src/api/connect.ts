@@ -119,12 +119,23 @@ function apiPage(script: string): string {
 
 /**
  * The MCP entry for people, the one maker of it: `superglass mcp --config`, the skill's LOCAL.md and the dialog.
- * With `server` the MCP process attaches to that server and tries no other.
+ * With `server` the MCP process attaches to that server and tries no other. The entry stands under the key that
+ * is written, unless it is handed another.
  */
-export function mcpEntry(script: string, where: { server?: string; dir?: string } = {}): McpEntry {
+export function mcpEntry(script: string, where: { server?: string; dir?: string } = {}, key = TECH.mcpKey.written): McpEntry {
   const dir = where.dir === undefined ? [] : ['--dir', where.dir]
   const server = where.server === undefined ? [] : ['--server', where.server]
-  return { mcpServers: { [TECH.mcpKey.written]: { command: 'node', args: [script, 'mcp', ...dir, ...server] } } }
+  return { mcpServers: { [key]: { command: 'node', args: [script, 'mcp', ...dir, ...server] } } }
+}
+
+/**
+ * Said under an entry that is handed over to be copied: an entry that an agent keeps under an earlier key stays.
+ * Nothing while the key is written with an earlier word, and nothing where the declaration has no earlier word.
+ */
+export function earlierEntrySaid(): string | undefined {
+  const [todays, ...earlier] = TECH.mcpKey.read
+  if (TECH.mcpKey.written !== todays || earlier.length === 0) return undefined
+  return `An entry under the key ${earlier.join(' or ')} is this same server and works as it is: add no second one.`
 }
 
 const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word))

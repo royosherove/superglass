@@ -20,7 +20,7 @@ const FACTS = {
   workspace: `${HOME}/diagrams`,
   home: HOME,
   command: { script: SCRIPT, built: true },
-  entry: { mcpServers: { arch3d: { command: 'node', args: [SCRIPT, 'mcp', '--server', ADDRESS] } } },
+  entry: { mcpServers: { superglass: { command: 'node', args: [SCRIPT, 'mcp', '--server', ADDRESS] } } },
   skill: { folder: `${HOME}/superglass/skills/arch3d`, address: `${ADDRESS}/api/skill` },
   open: [],
 }
@@ -95,7 +95,7 @@ test('a server answers: the bar says so by its plug, and in words where it has r
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Codex' })).toBeChecked()
-  await expect(dialog.locator('[data-step="tools"]')).toContainText('[mcp_servers.arch3d]')
+  await expect(dialog.locator('[data-step="tools"]')).toContainText('[mcp_servers.superglass]')
   await expect(dialog.locator('[data-step="tools"]')).toContainText('Nobody has run this with Codex itself yet.')
 
   await page.keyboard.press('Escape')

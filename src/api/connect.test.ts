@@ -40,12 +40,12 @@ describe('reachOf', () => {
 })
 
 describe('mcpEntry', () => {
-  it('with no server and no folder is the entry the command line always printed', () => {
-    expect(mcpEntry(SCRIPT)).toEqual({ mcpServers: { arch3d: { command: 'node', args: [SCRIPT, 'mcp'] } } })
+  it('with no server and no folder gives the command and its script alone', () => {
+    expect(mcpEntry(SCRIPT)).toEqual({ mcpServers: { superglass: { command: 'node', args: [SCRIPT, 'mcp'] } } })
   })
 
   it('keeps the folder, then the server it is told', () => {
-    expect(mcpEntry(SCRIPT, { dir: '/w', server: ADDRESS }).mcpServers.arch3d.args).toEqual([SCRIPT, 'mcp', '--dir', '/w', '--server', ADDRESS])
+    expect(mcpEntry(SCRIPT, { dir: '/w', server: ADDRESS }).mcpServers.superglass.args).toEqual([SCRIPT, 'mcp', '--dir', '/w', '--server', ADDRESS])
   })
 })
 
@@ -57,11 +57,11 @@ describe('entryForms', () => {
   })
 
   it("gives Claude Code's own command, with this server's address", () => {
-    expect(forms.claude).toBe(`claude mcp add arch3d -- node "${SCRIPT}" mcp --server ${ADDRESS}`)
+    expect(forms.claude).toBe(`claude mcp add superglass -- node "${SCRIPT}" mcp --server ${ADDRESS}`)
   })
 
   it("gives Codex's TOML keys", () => {
-    expect(forms.codex).toBe(`[mcp_servers.arch3d]\ncommand = "node"\nargs = ["${SCRIPT}", "mcp", "--server", "${ADDRESS}"]`)
+    expect(forms.codex).toBe(`[mcp_servers.superglass]\ncommand = "node"\nargs = ["${SCRIPT}", "mcp", "--server", "${ADDRESS}"]`)
   })
 
   it('quotes a folder with a space in it', () => {
@@ -70,11 +70,11 @@ describe('entryForms', () => {
 })
 
 describe('the key of the entry', () => {
-  /** The maker and the readers of the entry over a made-up declaration: today's technical word is `kit`, and the two before it are `quib` and, older, `zed`. */
-  async function connectOf(notYet: string[]): Promise<typeof import('./connect')> {
+  /** The maker and the readers of the entry over a made-up declaration: today's technical word is `kit`, and the two before it are `quib` and, older, `zed`, unless the row names others. */
+  async function connectOf(notYet: string[], earlier: string[] = ['quib', 'zed']): Promise<typeof import('./connect')> {
     const declared = await vi.importActual<typeof import('../name.mjs')>('../name.mjs')
     vi.resetModules()
-    vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }) }))
+    vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier, notYet }) }))
     return import('./connect')
   }
   const server = (script = SCRIPT) => ({ command: 'node', args: [script, 'mcp', '--server', ADDRESS] })
@@ -113,6 +113,27 @@ describe('the key of the entry', () => {
         expect(given.codex, key).toBe(`[mcp_servers.${written}]\ncommand = "node"\nargs = ["${SCRIPT}", "mcp", "--server", "${ADDRESS}"]`)
       }
     }
+  })
+
+  it('makes the entry under a key that it is handed, and under the key that the declaration writes where it is handed none', async () => {
+    const { mcpEntry: made } = await connectOf([])
+    expect(made(SCRIPT, { server: ADDRESS }, 'zed')).toEqual({ mcpServers: { zed: server() } })
+    expect(made(SCRIPT, { server: ADDRESS })).toEqual({ mcpServers: { kit: server() } })
+  })
+
+  it('says of an entry under an earlier key that it is this same server and works as it is, naming every earlier key, and says nothing while the form waits or where the declaration has no earlier word', async () => {
+    expect((await connectOf([])).earlierEntrySaid()).toBe('An entry under the key quib or zed is this same server and works as it is: add no second one.')
+    expect((await connectOf([], ['quib'])).earlierEntrySaid()).toBe('An entry under the key quib is this same server and works as it is: add no second one.')
+    expect((await connectOf(['mcpKey'])).earlierEntrySaid()).toBeUndefined()
+    expect((await connectOf([], [])).earlierEntrySaid()).toBeUndefined()
+  })
+
+  it('the note under the tools has the same letters with and without an earlier word in the declaration', async () => {
+    const noteOf = async (earlier: string[], kind: AgentKind) => {
+      const { connectSteps: steps, mcpEntry: made } = await connectOf([], earlier)
+      return steps(facts({ entry: made(SCRIPT, { server: ADDRESS }) }), kind)[1].note
+    }
+    for (const kind of KINDS) expect(await noteOf(['quib', 'zed'], kind), kind).toBe(await noteOf([], kind))
   })
 })
 

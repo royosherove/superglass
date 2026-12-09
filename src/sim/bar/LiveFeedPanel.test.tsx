@@ -37,7 +37,7 @@ const FACTS: ConnectFacts = {
   workspace: '/home/someone/diagrams',
   home: '/home/someone',
   command: { script: '/opt/superglass/cli/bin.js', built: true },
-  entry: { mcpServers: { arch3d: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } },
+  entry: { mcpServers: { superglass: { command: 'node', args: ['/opt/superglass/cli/bin.js', 'mcp'] } } },
   skill: { folder: '/opt/superglass/skills/arch3d' },
   open: [],
   live: true,

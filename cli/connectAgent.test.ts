@@ -12,8 +12,9 @@ import { Backend } from '../mcp/backend'
 import { createMcpServer } from '../mcp/server'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
-import { agentReach, commandLine, connectPrompt, connectSteps, LIKE_THE_CHAT, liveWords, mcpEntry, NETWORK_WARNING, NOT_TRIED, notBuilt, openHere, readConnectFacts } from '../src/api/connect'
+import { agentReach, commandLine, connectPrompt, connectSteps, entryForms, LIKE_THE_CHAT, liveWords, mcpEntry, NETWORK_WARNING, NOT_TRIED, notBuilt, openHere, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts, OpenDiagram } from '../src/api/connect'
+import { TECH } from '../src/name.mjs'
 import { DIALOG_TITLE, SET_UP_ONCE, THE_PROMPT } from '../src/ui/connect/words'
 import { stepLines } from './commands/connectAgent'
 import { EXIT } from './errors'
@@ -170,7 +171,7 @@ describe('superglass connect-agent', () => {
     const codex = await connectAgent('--kind', 'codex')
     expect(codex.lines).toContain('Codex: set it up once (--kind claude, kiro, agents for another agent)')
     expect(codex.lines).toEqual(expect.arrayContaining(connectSteps(facts, 'codex').flatMap(stepLines)))
-    expect(codex.lines).toContain('    [mcp_servers.arch3d]')
+    expect(codex.lines).toContain('    [mcp_servers.superglass]')
     const wrong = await connectAgent('--kind', 'cursor')
     expect(wrong.code).toBe(EXIT.usage)
     expect(wrong.err).toContain('--kind must be one of claude, kiro, codex, agents; got "cursor".')
@@ -187,7 +188,7 @@ describe('superglass connect-agent', () => {
 
   it('gives Claude Code a command to run, and no word on settings under it', () => {
     const tools = connectSteps(serverSays([CHECKOUT]), 'claude').find((step) => step.id === 'tools')
-    expect(tools?.line.startsWith('claude mcp add arch3d -- ')).toBe(true)
+    expect(tools?.line.startsWith('claude mcp add superglass -- ')).toBe(true)
     expect(tools?.note).not.toContain('MCP settings')
   })
 
@@ -517,12 +518,12 @@ describe("superglass connect-agent, asked of the app's own server", () => {
   })
 
   describe('superglass skill install --server, for the app that runs there', () => {
-    /** The entry the app's dialog gives: the one that attaches to this server. */
+    /** The entry the app's dialog gives: the one that attaches to this server, made anew of the server's answer. */
     let entry: unknown
     const install = (folder: string, ...more: string[]): Promise<Ran> => arch3d(['skill', 'install', '--target', path.join(root, folder), ...more])
 
     beforeAll(async () => {
-      entry = (readConnectFacts(await (await fetch(`${running.url}/api/connect`)).json()) as ConnectFacts).entry
+      entry = JSON.parse(entryForms((readConnectFacts(await (await fetch(`${running.url}/api/connect`)).json()) as ConnectFacts).entry).json)
     })
 
     it("prints the MCP entry that attaches to that app: the one the app's dialog gives", async () => {
@@ -538,7 +539,16 @@ describe("superglass connect-agent, asked of the app's own server", () => {
       expect(JSON.parse(/```json\n([\s\S]*?)\n```/.exec(local)?.[1] ?? 'null')).toEqual(entry)
     })
 
-    it('with no --server gives the entry that names no server, as it always did', async () => {
+    it('skill install says that sentence under the entry that it prints, and --json holds the entry alone', async () => {
+      const said = `An entry under the key ${TECH.mcpKey.read.slice(1).join(' or ')} is this same server and works as it is: add no second one.`
+      const ran = await install('said', '--server', running.url)
+      expect(ran.out).toContain(`\n${JSON.stringify(entry, null, 2)}\n${said}\n`)
+      const asJson = await install('said-as-json', '--server', running.url, '--json')
+      expect(JSON.parse(asJson.out)).toMatchObject({ mcpConfig: entry })
+      expect(asJson.out).not.toContain('add no second one')
+    })
+
+    it('with no --server gives the entry that names no server', async () => {
       const ran = await install('plain', '--json')
       expect(JSON.parse(ran.out)).toMatchObject({ mcpConfig: mcpEntry(cliScript()) })
       expect(ran.out).not.toContain('--server')

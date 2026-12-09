@@ -7,7 +7,7 @@ import { nameOf } from '../../../model/unwrap'
 import { NAME } from '../../../name.mjs'
 import { mdText } from '../../document/markdown'
 import { SCENARIOS_AT_MOST } from '../../document/telling'
-import { MARK_PATH } from '../mark'
+import type { StarterNames } from '../mark'
 import { README } from '../reading'
 import type { Join, Reading, Shape } from '../reading'
 import { BEGIN_CLOSING, docsSays, ended, NOT_MEANT_TO_RUN, placesSaid, readmeIntro } from '../words'
@@ -33,6 +33,8 @@ export interface ReadmeAsked {
   reading: Reading
   /** Every other file of the starter but the mark. */
   files: readonly Made[]
+  /** The names of the starter's mark file and of its drawing's file. */
+  names: StarterNames
   noRun: boolean
   /** Whether the drawing has phases, and the one asked for. */
   phases: boolean
@@ -138,8 +140,8 @@ function agents({ reading, files }: ReadmeAsked): string[] {
 }
 
 /** Every other file with what it holds and its count: the second way to list the places, for a person who has no `grep`. */
-function everyFile(files: readonly Made[]): string[] {
-  const rows = [...files.map((file) => [linkTo(README, file.path, file.path), cell(file.holds), String(file.toWrite)]), [`\`${MARK_PATH}\``, `Which files ${NAME.display} wrote, so that a second writing keeps what a person changed`, '0']]
+function everyFile(files: readonly Made[], markFile: string): string[] {
+  const rows = [...files.map((file) => [linkTo(README, file.path, file.path), cell(file.holds), String(file.toWrite)]), [`\`${markFile}\``, `Which files ${NAME.display} wrote, so that a second writing keeps what a person changed`, '0']]
   return ['## Every file, by folder', table(['File', 'What it holds', 'Left to write'], rows)]
 }
 
@@ -155,9 +157,9 @@ export function readme(asked: ReadmeAsked): Made {
     ...whereToBegin(asked),
     ...howWorkTravels(asked),
     ...agents(asked),
-    ...everyFile(files),
+    ...everyFile(files, asked.names.markFile),
     '## docs',
-    docsSays({ design: has(DOCS.design), drawing: DOCS.drawing, decisions: has(DOCS.decisions) }),
+    docsSays({ design: has(DOCS.design), drawing: asked.names.drawingFile, decisions: has(DOCS.decisions) }),
   ]
   return { path: README, text: pageText(blocks), toWrite: 0, holds: 'This page' }
 }

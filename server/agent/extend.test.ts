@@ -110,17 +110,17 @@ describe('a turn of the stand-in agent', () => {
 
 describe('the line the chat shows for each of the four tools', () => {
   it('says what was read and tried', () => {
-    expect(describeToolCall('mcp__arch3d__get_extensions', {})).toEqual({ line: 'Read what is added to the app', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__get_extensions', { kind: 'view' })).toEqual({ line: 'Read how a view is described', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__try_extension', { extension: costs, diagram: 'flow' })).toEqual({ line: 'Tried a view', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__try_extension', { extension: { kind: 'plugin' } })).toEqual({ line: 'Tried an extension', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__get_extensions', {})).toEqual({ line: 'Read what is added to the app', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__get_extensions', { kind: 'view' })).toEqual({ line: 'Read how a view is described', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__try_extension', { extension: costs, diagram: 'flow' })).toEqual({ line: 'Tried a view', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__try_extension', { extension: { kind: 'plugin' } })).toEqual({ line: 'Tried an extension', kind: 'read' })
   })
 
   it('names an extension that was taken out by the name it had', () => {
     shelf.put(costs, 'person', { accept: true })
     shelf.remove('x-costs', 'agent')
-    expect(describeToolCall('@arch3d/remove_extension', { id: 'x-costs' })).toEqual({ line: 'Took out Costs', kind: 'remove' })
-    expect(describeToolCall('@arch3d/set_extension', { id: 'x-nothing', on: true })).toEqual({ line: 'Switched on x-nothing', kind: 'change' })
+    expect(describeToolCall('@superglass/remove_extension', { id: 'x-costs' })).toEqual({ line: 'Took out Costs', kind: 'remove' })
+    expect(describeToolCall('@superglass/set_extension', { id: 'x-nothing', on: true })).toEqual({ line: 'Switched on x-nothing', kind: 'change' })
   })
 })
 

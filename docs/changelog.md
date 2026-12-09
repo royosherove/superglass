@@ -39,6 +39,14 @@
 - "Zoom to 100%" (the keys 0 and Cmd+0) ends at 100% also when it is pressed while the view still moves,
   right after "Zoom to fit" for one. So does a zoom to a percent that a script or an agent asks for. Before,
   such a zoom ended beside the percent asked.
+- `superglass mcp --config`, the skill's `LOCAL.md` and the dialog "Connect your own agent" give the MCP entry
+  under `mcpServers.superglass`. An entry under `mcpServers.arch3d` is this same server and works as it is:
+  add no second one. The chat in the app names its tools `mcp__superglass__<tool>`: where your agent's own
+  settings hold a rule or a hook for the chat's tools, write it for these names. A recipe of yours in
+  `agent.json` that names tools `mcp__arch3d__<tool>` goes on working; one that names no tool gets its file
+  under `mcpServers.superglass`.
+- In 3D the zoom read-out shows the zoom that the view comes to rest at. Before, it could stop a little
+  short of it when the computer was busy: 95% after "Zoom to 100%", for one.
 
 ## 0.1.0
 

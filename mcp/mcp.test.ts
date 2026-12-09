@@ -380,15 +380,15 @@ describe('reading, exporting and opening', () => {
 
   it('exposes diagrams and the catalogue as resources', async () => {
     const { resources } = await client.listResources()
-    expect(resources.map((resource) => resource.uri)).toEqual(['arch3d://catalogue', 'arch3d://diagram/agent-flow', 'arch3d://diagram/checkout-flow', 'arch3d://diagram/layered'])
-    expect(resources.find((resource) => resource.uri === 'arch3d://diagram/agent-flow')).toMatchObject({ name: 'agent-flow', title: 'Agent flow', mimeType: 'text/plain' })
-    const read = await client.readResource({ uri: 'arch3d://diagram/agent-flow' })
+    expect(resources.map((resource) => resource.uri)).toEqual(['superglass://catalogue', 'superglass://diagram/agent-flow', 'superglass://diagram/checkout-flow', 'superglass://diagram/layered'])
+    expect(resources.find((resource) => resource.uri === 'superglass://diagram/agent-flow')).toMatchObject({ name: 'agent-flow', title: 'Agent flow', mimeType: 'text/plain' })
+    const read = await client.readResource({ uri: 'superglass://diagram/agent-flow' })
     expect((read.contents[0] as { text: string }).text).toMatch(/^Diagram "Agent flow"/)
-    const all = await client.readResource({ uri: 'arch3d://catalogue' })
+    const all = await client.readResource({ uri: 'superglass://catalogue' })
     expect((all.contents[0] as { text: string }).text).toContain('- claude-code (')
     const { resourceTemplates } = await client.listResourceTemplates()
-    expect(resourceTemplates.map((template) => template.uriTemplate)).toEqual(['arch3d://diagram/{id}'])
-    await expect(client.readResource({ uri: 'arch3d://diagram/nope' })).rejects.toThrow(/no diagram called "nope"/)
+    expect(resourceTemplates.map((template) => template.uriTemplate)).toEqual(['superglass://diagram/{id}'])
+    await expect(client.readResource({ uri: 'superglass://diagram/nope' })).rejects.toThrow(/no diagram called "nope"/)
   })
 
   it('lists the resources under the scheme that is written, and reads an address under every scheme of the declaration: the list of templates holds one', async () => {

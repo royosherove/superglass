@@ -3,13 +3,15 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { scaffoldOf, scaffoldSays } from '../../src/api/scaffold'
-import { example } from '../../src/api/scaffold/testkit'
+import { readMark } from '../../src/api/scaffold/mark'
+import { example, OTHER_NAMES } from '../../src/api/scaffold/testkit'
 import { createDocument } from '../../src/model/defaults'
 import type { ArchDocument } from '../../src/model/types'
 import { serializeDocument } from '../../src/model/validate'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
+import { writeStarter } from '../scaffoldFolder'
 
 /** `superglass scaffold`: a drawing's file in, a folder out. */
 
@@ -91,6 +93,26 @@ describe('superglass scaffold', () => {
       `Written to ${path.join(root, 'again')}. The README's first paragraph says how to list the places.`,
     ])
     expect((await scaffold(file, '--out', './again', '--force', '--json')).json()).toMatchObject({ written: 44, kept: ['agents/coding-agent/README.md'], nowSaysElse: ['agents/coding-agent/README.md'] })
+  })
+
+  it('writes a starter of the names that are not written again under its own names: the tree, the README and the mark file say them, a dry run says them too, and the folder gains no file', async () => {
+    const doc = example()
+    const file = await saved(doc, 'other names')
+    const out = path.join(root, 'other-names')
+    const made = scaffoldOf(doc, { names: OTHER_NAMES })
+    await writeStarter(out, made.files, false)
+    const before = (await readdir(out, { recursive: true })).sort()
+    const tree = scaffoldSays(made)
+    expect(tree).toEqual(expect.arrayContaining([OTHER_NAMES.markFile, `  ${path.basename(OTHER_NAMES.drawingFile)}`]))
+    expect((await scaffold(file, '--out', out, '--dry-run')).out).toBe([...tree, '', 'A dry run: nothing was written.'].join('\n'))
+    const again = await scaffold(file, '--out', out, '--force')
+    expect([again.code, again.out.split('\n').slice(0, tree.length)]).toEqual([EXIT.ok, tree])
+    expect(again.out.split('\n').slice(tree.length + 1, tree.length + 4)).toEqual(['Written: 45 files.', 'Kept as a person left them: 0 files.', 'Left, though the drawing no longer gives them: 0 files.'])
+    expect((await readdir(out, { recursive: true })).sort()).toEqual(before)
+    const readme = await readFile(path.join(out, 'README.md'), 'utf8')
+    expect(readme).toContain(`| \`${OTHER_NAMES.markFile}\` |`)
+    expect(readme).toContain(`\`${OTHER_NAMES.drawingFile}\` is the drawing whole`)
+    expect(Object.keys(readMark(await readFile(path.join(out, OTHER_NAMES.markFile), 'utf8'))?.files ?? {})).toContain(OTHER_NAMES.drawingFile)
   })
 
   it('says which files it could not write and what to look at, and names them with --json', async () => {

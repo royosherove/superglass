@@ -7,9 +7,7 @@ import type { Kit } from './testing/keptViewStage'
  * A zoom to a per cent (`CameraApi.zoomTo`), on a real rig: it rests at that per cent whatever move is in flight
  * under it, because it is reckoned from what the read-out says where the view comes to rest and not from what it
  * says on the way. Who asks it ("Zoom to 100%", an agent's zoom to a percent) is src/remote/viewReach.test.ts.
- *
- * Through the lens the read-out under a zoom of the person's own is carried frame by frame (`followZoom`): the
- * row of a key's zoom is of the flat view, where the read-out is the camera's own scale.
+ * Through the lens the read-out under a zoom of the person's own is carried frame by frame: zoomGlide.test.ts.
  */
 
 stageForEachCase()
@@ -44,11 +42,15 @@ describe.each(['2d', '3d'] as const)('a zoom to a per cent (%s)', (mode) => {
     made.frames(TO_REST)
     expect(made.inside.camera.scale / scale).toBeCloseTo(100 / shown, 6)
   })
-})
 
-describe('a zoom to a per cent in the flat view', () => {
+  it('asked with the view at rest, says that per cent at rest', () => {
+    const made = farOut(mode)
+    made.cam.zoomTo(100)
+    expect(atRest(made)).toBeCloseTo(100, 6)
+  })
+
   it('asked under a zoom by a key that still glides, rests at that per cent', () => {
-    const made = farOut('2d')
+    const made = farOut(mode)
     made.cam.zoomBy(3)
     made.frames(1)
     made.cam.zoomTo(100)

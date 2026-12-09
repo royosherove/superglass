@@ -25,7 +25,7 @@ Build once (`npm run build`), then add one entry to the MCP client's configurati
 ```json
 {
   "mcpServers": {
-    "arch3d": {
+    "superglass": {
       "command": "node",
       "args": ["/path/to/superglass/cli/bin.js", "mcp"]
     }
@@ -35,7 +35,8 @@ Build once (`npm run build`), then add one entry to the MCP client's configurati
 
 `superglass mcp --config` prints this with the right path for the installation it is run from, and
 `superglass mcp --config --dir ~/diagrams` adds the workspace folder. That entry is all it takes: the server finds
-or starts everything else.
+or starts everything else. An entry that an agent already has for this server under another key works as it is:
+add no second one.
 
 | Option | Environment | |
 | --- | --- | --- |
@@ -413,8 +414,8 @@ such a view by its name and its id.
 
 | Resource | |
 | --- | --- |
-| `arch3d://diagram/<id>` | the outline of a diagram (`text/plain`); every diagram of the workspace is listed |
-| `arch3d://catalogue` | every shape kind and concept, with what each one is, the one line that names AWS's services, and the named colours |
+| `superglass://diagram/<id>` | the outline of a diagram (`text/plain`); every diagram of the workspace is listed |
+| `superglass://catalogue` | every shape kind and concept, with what each one is, the one line that names AWS's services, and the named colours |
 
 | Prompt | Arguments | |
 | --- | --- | --- |

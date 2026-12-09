@@ -2967,7 +2967,7 @@ curl http://127.0.0.1:4317/api/connect
 | `reach` | `"this-computer"` where the server listens on `127.0.0.1`, `localhost` or `::1`; `"network"` where it answers other computers too |
 | `workspace`, `home` | the workspace folder; the home folder of the user the server runs as (the app draws a folder under it from `~`) |
 | `command` | the command line of this installation (`node "<script>" …` runs it from any folder) and whether it has been built |
-| `entry` | the MCP entry that attaches to this server: its `args` carry `--server` and the address |
+| `entry` | the MCP entry that attaches to this server: its `args` carry `--server` and the address. It stands under the key that every version of the app reads; the dialog, `superglass connect-agent` and `superglass mcp --config` give it under `mcpServers.superglass` |
 | `skill` | the folder of [the agent skill](cli.md#the-agent-skill) in the installation, and where this server hands its files out |
 | `open` | the diagrams that a tab of the app has open now: id, name and how many tabs. A diagram that lives only in a browser is not among them: it has no id until it is saved to the workspace |
 | `live` | `true` where this server takes live events for a diagram (`POST /api/diagrams/<id>/live`) and passes them on to the tabs that have it open; an older server has no such field |

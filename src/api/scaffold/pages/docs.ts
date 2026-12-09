@@ -18,7 +18,7 @@ import { pageText } from './shape'
  * day, and the decisions. Nothing of these three is worded here: each is the text its own maker gives.
  */
 
-export const DOCS = { drawing: 'docs/drawing.arch3d.json', design: 'docs/design.md', decisions: 'docs/decisions.md' } as const
+export const DOCS = { design: 'docs/design.md', decisions: 'docs/decisions.md' } as const
 
 /** The sections of the design document that tell the drawing alone: none of them reads the day or runs a scenario. */
 const DESIGN_SECTIONS: readonly SectionId[] = ['glance', 'layers', 'inside']
@@ -53,10 +53,13 @@ function decisions(document: ArchDocument): Made[] {
   return [{ path: DOCS.decisions, text, toWrite: 0, holds: 'The decisions recorded on the drawing' }]
 }
 
-/** The files of `docs`. The drawing's file is the drawing WHOLE, whatever phase was asked: it opens again as it was. */
-export function docsFiles(document: ArchDocument, told: ScaffoldTold): Made[] {
+/**
+ * The files of `docs`. The drawing's file, at the path `drawingFile`, is the drawing WHOLE, whatever phase was
+ * asked: it opens again as it was.
+ */
+export function docsFiles(document: ArchDocument, told: ScaffoldTold, drawingFile: string): Made[] {
   return [
-    { path: DOCS.drawing, text: serializeDocument(document), toWrite: 0, holds: `The drawing whole: it opens again in ${NAME.display} as it was` },
+    { path: drawingFile, text: serializeDocument(document), toWrite: 0, holds: `The drawing whole: it opens again in ${NAME.display} as it was` },
     ...design(document, told),
     ...decisions(document),
   ]

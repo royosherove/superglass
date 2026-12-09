@@ -233,7 +233,7 @@ describe('Claude Code\'s command at each stand, argument for argument', () => {
 
   it('with any of the web the fetch is denied this computer\'s own names, in a folder and out of one; with none of it there is no such rule', () => {
     const denied = (args: string[]): string[] => args.slice(args.indexOf('--disallowedTools') + 1, args.indexOf('--permission-prompts'))
-    const always = ['mcp__arch3d__export_diagram', 'mcp__arch3d__delete_diagram', 'mcp__arch3d__open_in_browser', 'mcp__arch3d__send_live_events']
+    const always = ['mcp__superglass__export_diagram', 'mcp__superglass__delete_diagram', 'mcp__superglass__open_in_browser', 'mcp__superglass__send_live_events']
     for (const inFolder of [false, true]) {
       expect(denied(command(NO_WEB, inFolder))).toEqual(always)
       for (const web of [['example.com'], 'all'] as WebGiven[]) {

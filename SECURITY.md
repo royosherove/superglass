@@ -112,7 +112,7 @@ server that other computers can reach refuses every folder. This road is not tri
 **Kiro CLI, Codex CLI and Gemini CLI** have recipes of their own. Kiro CLI trusts the chat's Superglass tools
 alone (`--trust-tools`). Codex CLI keeps its shell, in a read-only sandbox (`--sandbox read-only`), and is
 never started in a folder of yours. Gemini CLI is allowed the Superglass MCP server alone
-(`--allowed-mcp-server-names arch3d`), and a settings file in the scratch folder excludes its own tools.
+(`--allowed-mcp-server-names superglass`), and a settings file in the scratch folder excludes its own tools.
 None of the three has been tried with a whole message.
 
 [docs/agent.md](docs/agent.md) says more under "Safety rules".

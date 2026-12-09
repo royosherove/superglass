@@ -51,7 +51,7 @@ it with the right path:
 ```json
 {
   "mcpServers": {
-    "arch3d": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp"] }
+    "superglass": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp"] }
   }
 }
 ```
@@ -186,7 +186,7 @@ your model's provider with it, so import a file when the person asked for it. Wh
 is never read. The samples in `src/factory/traces/fixtures/` are made up.
 
 `id` is the diagram's id (`checkout-flow`); its name works too. `diagram` is a sub-diagram (`g1`).
-Resources: `arch3d://diagram/<id>` (the outline) and `arch3d://catalogue`. Prompts: `draw_architecture`,
+Resources: `superglass://diagram/<id>` (the outline) and `superglass://catalogue`. Prompts: `draw_architecture`,
 `review_diagram`.
 
 ---

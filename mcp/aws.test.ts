@@ -107,8 +107,8 @@ describe('get_catalogue with no arguments', () => {
     expect(detailed.replace(BOTH_LINES, '')).toBe(was)
   })
 
-  it('and the resource arch3d://catalogue is what it was, with the two lines', async () => {
-    const read = await client.readResource({ uri: 'arch3d://catalogue' })
+  it('and the resource superglass://catalogue is what it was, with the two lines', async () => {
+    const read = await client.readResource({ uri: 'superglass://catalogue' })
     const first = read.contents[0]
     const text = 'text' in first ? first.text : ''
     const was = `${catalogueText({ kinds: FULL.kinds, concepts: FULL.concepts, groups: FULL.groups, details: true })}\n\n${colourText(FULL)}`

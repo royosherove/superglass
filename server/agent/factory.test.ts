@@ -1006,38 +1006,38 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(CHAT_TOOLS).toEqual(expect.arrayContaining(factoryTools))
     const claude = builtinHarnesses().find((recipe) => recipe.id === 'claude')
     const allowed = claude?.args.slice(claude.args.indexOf('--allowedTools') + 1, claude.args.indexOf('--disallowedTools')) ?? []
-    for (const tool of factoryTools) expect(allowed).toContain(`mcp__arch3d__${tool}`)
-    expect(claude?.resumeArgs).toEqual(expect.arrayContaining(factoryTools.map((tool) => `mcp__arch3d__${tool}`)))
+    for (const tool of factoryTools) expect(allowed).toContain(`mcp__superglass__${tool}`)
+    expect(claude?.resumeArgs).toEqual(expect.arrayContaining(factoryTools.map((tool) => `mcp__superglass__${tool}`)))
     const kiro = builtinHarnesses().find((recipe) => recipe.id === 'kiro')
-    expect(JSON.stringify(kiro?.files)).toContain('@arch3d/run_scenario')
-    expect(kiro?.args.join(' ')).toContain('@arch3d/show_scenario')
+    expect(JSON.stringify(kiro?.files)).toContain('@superglass/run_scenario')
+    expect(kiro?.args.join(' ')).toContain('@superglass/show_scenario')
   })
 
   it('each have a line in the chat, in plain words', () => {
-    expect(describeToolCall('mcp__arch3d__get_factory', { id: 'line' })).toEqual({ line: 'Read how the diagram will run', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__set_scenario', { id: 'line', scenario: 'Ticket to review', steps: [] })).toEqual({ line: 'Wrote the scenario "Ticket to review"', kind: 'change' })
-    expect(describeToolCall('mcp__arch3d__set_scenario', { id: 'line', scenario: 's1', name: 'Ticket to merge' }).line).toBe('Wrote the scenario "Ticket to merge"')
-    expect(describeToolCall('@arch3d/remove_scenario', { id: 'line', scenario: 'A busy day' })).toEqual({ line: 'Removed the scenario "A busy day"', kind: 'remove' })
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line' })).toEqual({ line: 'Ran the first scenario', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'A busy day', compare: 'asDrawn' })).toEqual({ line: 'Ran the scenario "A busy day", compared with the factory as drawn', kind: 'read' })
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'A busy day', asDrawn: true }).line).toBe('Ran the scenario "A busy day" on the factory as drawn')
+    expect(describeToolCall('mcp__superglass__get_factory', { id: 'line' })).toEqual({ line: 'Read how the diagram will run', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__set_scenario', { id: 'line', scenario: 'Ticket to review', steps: [] })).toEqual({ line: 'Wrote the scenario "Ticket to review"', kind: 'change' })
+    expect(describeToolCall('mcp__superglass__set_scenario', { id: 'line', scenario: 's1', name: 'Ticket to merge' }).line).toBe('Wrote the scenario "Ticket to merge"')
+    expect(describeToolCall('@superglass/remove_scenario', { id: 'line', scenario: 'A busy day' })).toEqual({ line: 'Removed the scenario "A busy day"', kind: 'remove' })
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line' })).toEqual({ line: 'Ran the first scenario', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'A busy day', compare: 'asDrawn' })).toEqual({ line: 'Ran the scenario "A busy day", compared with the factory as drawn', kind: 'read' })
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'A busy day', asDrawn: true }).line).toBe('Ran the scenario "A busy day" on the factory as drawn')
     // A run it is set beside is named as the agent named it: another what-if, or a kept run.
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'A busy day', compare: 'Before' }).line).toBe('Ran the scenario "A busy day", compared with "Before"')
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'A busy day', compare: 'Before' }).line).toBe('Ran the scenario "A busy day", compared with "Before"')
     // A kept run is the one thing a run changes in the diagram.
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'A busy day', keep: 'Before' })).toEqual({ line: 'Ran the scenario "A busy day", and kept the run as "Before"', kind: 'change' })
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'A busy day', keep: 'Before' })).toEqual({ line: 'Ran the scenario "A busy day", and kept the run as "Before"', kind: 'change' })
     // The name the agent is told to keep under is said whole: it is how the person finds the run among the kept ones.
     const keptAs = "Before the agent's change: Ticket to merged pull request"
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'Ticket to merged pull request', keep: keptAs }).line).toBe(`Ran the scenario "Ticket to merged pull request", and kept the run as "${keptAs}"`)
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'Ticket to merged pull request', compare: keptAs }).line).toBe(`Ran the scenario "Ticket to merged pull request", compared with "${keptAs}"`)
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', keep: `Before\n${'x'.repeat(300)}` }).line).toHaveLength('Ran the first scenario, and kept the run as ""'.length + 100)
-    expect(describeToolCall('mcp__arch3d__show_scenario', { id: 'line', scenario: 'Ticket to review' })).toEqual({ line: 'Showed you the scenario "Ticket to review"', kind: 'view' })
-    expect(describeToolCall('mcp__arch3d__show_scenario', { id: 'line', scenario: 'Ticket to review', view: 'story', play: true }).line).toBe('Showed you the scenario "Ticket to review" in Story, playing')
-    expect(describeToolCall('mcp__arch3d__show_scenario', { id: 'line', scenario: 'Ticket to review', view: 'observe', beat: 4 }).line).toBe('Showed you the scenario "Ticket to review" in Observe, at step 4')
-    expect(describeToolCall('mcp__arch3d__show_scenario', { id: 'line', scenario: 'A\nbusy   day', beat: 2, play: true }).line).toBe('Showed you the scenario "A busy day", playing from step 2')
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'Ticket to merged pull request', keep: keptAs }).line).toBe(`Ran the scenario "Ticket to merged pull request", and kept the run as "${keptAs}"`)
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'Ticket to merged pull request', compare: keptAs }).line).toBe(`Ran the scenario "Ticket to merged pull request", compared with "${keptAs}"`)
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', keep: `Before\n${'x'.repeat(300)}` }).line).toHaveLength('Ran the first scenario, and kept the run as ""'.length + 100)
+    expect(describeToolCall('mcp__superglass__show_scenario', { id: 'line', scenario: 'Ticket to review' })).toEqual({ line: 'Showed you the scenario "Ticket to review"', kind: 'view' })
+    expect(describeToolCall('mcp__superglass__show_scenario', { id: 'line', scenario: 'Ticket to review', view: 'story', play: true }).line).toBe('Showed you the scenario "Ticket to review" in Story, playing')
+    expect(describeToolCall('mcp__superglass__show_scenario', { id: 'line', scenario: 'Ticket to review', view: 'observe', beat: 4 }).line).toBe('Showed you the scenario "Ticket to review" in Observe, at step 4')
+    expect(describeToolCall('mcp__superglass__show_scenario', { id: 'line', scenario: 'A\nbusy   day', beat: 2, play: true }).line).toBe('Showed you the scenario "A busy day", playing from step 2')
   })
 
   it('a run says the part and the what-if when it has them (12.4)', () => {
-    const run = (args: Record<string, unknown>): string => describeToolCall('mcp__arch3d__run_scenario', { id: 'line', ...args }).line
+    const run = (args: Record<string, unknown>): string => describeToolCall('mcp__superglass__run_scenario', { id: 'line', ...args }).line
     expect(run({ scenario: 'Month-end close', part: 'load', whatIf: 'A second reviewer' })).toBe('Ran the load of "Month-end close" with the what-if "A second reviewer"')
     expect(run({ scenario: 'Month-end close', part: 'lead' })).toBe('Ran the lead of "Month-end close"')
     expect(run({ scenario: 'Month-end close', whatIf: 'A second reviewer', compare: 'noWhatIf' })).toBe('Ran the scenario "Month-end close" with the what-if "A second reviewer", compared with no what-if')
@@ -1046,11 +1046,11 @@ describe('the factory tools of the chat\'s agent', () => {
     // "none" is no what-if, and anything that is not a part or a name is left out.
     expect(run({ scenario: 'Month-end close', whatIf: 'none', part: 'everything' })).toBe('Ran the scenario "Month-end close"')
     expect(run({ scenario: 'Month-end close', whatIf: 7, compare: '  ' })).toBe('Ran the scenario "Month-end close"')
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: 'Month-end close', part: 'load', whatIf: 'A second reviewer' }).kind).toBe('read')
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: 'Month-end close', part: 'load', whatIf: 'A second reviewer' }).kind).toBe('read')
   })
 
   it('showing a scenario says the lens, the piece of work and what it picked (12.4)', () => {
-    const show = (args: Record<string, unknown>): string => describeToolCall('mcp__arch3d__show_scenario', { id: 'line', ...args }).line
+    const show = (args: Record<string, unknown>): string => describeToolCall('mcp__superglass__show_scenario', { id: 'line', ...args }).line
     expect(show({ lens: 'memory' })).toBe('Showed you the scenario in hand, through the lens "Memory and context"')
     expect(show({ scenario: 'Month-end close', view: 'observe', work: 27, pick: 'Reviewer' })).toBe('Showed you the scenario "Month-end close" in Observe, following piece of work 27, pointing at "Reviewer"')
     expect(show({ scenario: 'Month-end close', view: 'simulate', part: 'load', whatIf: 'A second reviewer', lens: 'waiting' })).toBe('Showed you the load of the scenario "Month-end close" with the what-if "A second reviewer" in Simulate, through the lens "Waiting"')
@@ -1060,11 +1060,11 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(show({ scenario: 'Month-end close', whatIf: 'none', lens: 'none', present: true })).toBe('Showed you the scenario "Month-end close" with no what-if, with no lens, presenting')
     // What is not a lens, a piece of work or a name says nothing.
     expect(show({ scenario: 'Month-end close', lens: 'x-ray', work: 'fastest', pick: '', present: 'yes' })).toBe('Showed you the scenario "Month-end close"')
-    expect(describeToolCall('mcp__arch3d__show_scenario', { id: 'line', lens: 'memory' }).kind).toBe('view')
+    expect(describeToolCall('mcp__superglass__show_scenario', { id: 'line', lens: 'memory' }).kind).toBe('view')
   })
 
   it('showing a scenario names the Bottleneck view as its tab does, and the moment it went to (T8.2, T8.4)', () => {
-    const show = (args: Record<string, unknown>): string => describeToolCall('mcp__arch3d__show_scenario', { id: 'line', ...args }).line
+    const show = (args: Record<string, unknown>): string => describeToolCall('mcp__superglass__show_scenario', { id: 'line', ...args }).line
     // The call of T8.4's first row: the view, the what-if, the worst moment in seconds, the shape pointed at.
     expect(show({ scenario: 'One pull request in a busy week', view: 'bottleneck', whatIf: 'Open when work is waiting', time: 431_100, pick: 'Reviewers' })).toBe(
       'Showed you the scenario "One pull request in a busy week" with the what-if "Open when work is waiting" in Bottleneck, 5 days in, pointing at "Reviewers"',
@@ -1087,7 +1087,7 @@ describe('the factory tools of the chat\'s agent', () => {
   })
 
   it('a run says what it was asked of the bottleneck: the things to try, what waits at a moment, the trials (T8.2)', () => {
-    const run = (args: Record<string, unknown>): string => describeToolCall('mcp__arch3d__run_scenario', { id: 'line', ...args }).line
+    const run = (args: Record<string, unknown>): string => describeToolCall('mcp__superglass__run_scenario', { id: 'line', ...args }).line
     const WEEK = 'One pull request in a busy week'
     // T8.4's first row, and check 13's command.
     expect(run({ scenario: WEEK, part: 'load', plays: true })).toBe(`Ran the load of "${WEEK}", with the things to try`)
@@ -1102,14 +1102,14 @@ describe('the factory tools of the chat\'s agent', () => {
     // Asked for none of them, the line is the one it was; and a run still changes nothing unless it is kept.
     expect(run({ scenario: WEEK, plays: false, at: 'never', prove: 'yes' })).toBe(`Ran the scenario "${WEEK}"`)
     expect(run({ scenario: WEEK, at: 1e308 })).toBe(`Ran the scenario "${WEEK}"`)
-    expect(describeToolCall('mcp__arch3d__run_scenario', { id: 'line', scenario: WEEK, plays: true, prove: true }).kind).toBe('read')
+    expect(describeToolCall('mcp__superglass__run_scenario', { id: 'line', scenario: WEEK, plays: true, prove: true }).kind).toBe('read')
     expect(run({ scenario: WEEK, plays: true, keep: 'Before' })).toBe(`Ran the scenario "${WEEK}", with the things to try, and kept the run as "Before"`)
     // On screen an entry of the playbook is a thing to try, never "a play".
     expect(run({ scenario: WEEK, plays: true, at: 'worst', prove: true })).not.toMatch(/\bplays?\b/i)
   })
 
   it('a what-if added to a scenario is said as that, by its name: the scenario was not written anew (T8.2)', () => {
-    const set = (args: Record<string, unknown>): { line: string; kind: string } => describeToolCall('mcp__arch3d__set_scenario', { id: 'line', ...args })
+    const set = (args: Record<string, unknown>): { line: string; kind: string } => describeToolCall('mcp__superglass__set_scenario', { id: 'line', ...args })
     const WEEK = 'One pull request in a busy week'
     expect(set({ scenario: WEEK, addWhatIf: { name: 'Open when work is waiting', changes: [{ preset: 'Works all hours', at: 'Reviewers' }] } })).toEqual({ line: `Wrote the what-if "Open when work is waiting" of the scenario "${WEEK}"`, kind: 'change' })
     // The line a run's text gives for a ready-made change has no name of its own: the what-if then goes by the

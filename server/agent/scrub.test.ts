@@ -78,7 +78,7 @@ describe('a parser whose words reach the sink scrubbed', () => {
     const line = (event: unknown): string => `${JSON.stringify(event)}\n`
     const turn = [
       line({ type: 'system', subtype: 'init', session_id: 's-1', mcp_servers: [{ name: TECH.mcpKey.written, status: 'connected' }] }),
-      line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__arch3d__add_shapes', input: { id: 'flow', shapes: [{ concept: 'queue', label: 'Jobs' }] } }] } }),
+      line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__superglass__add_shapes', input: { id: 'flow', shapes: [{ concept: 'queue', label: 'Jobs' }] } }] } }),
       line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: 'added' }] }] } }),
       delta('Added a queue ').slice(0, 40),
       delta('Added a queue ').slice(40) + delta('called Jobs.'),
@@ -116,7 +116,7 @@ describe('a parser whose words reach the sink scrubbed', () => {
   })
 
   it('lets no beginning of a key stand where a line of activity was cut short', () => {
-    const asked = `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__arch3d__get_diagram', input: {} }] } })}\n`
+    const asked = `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__superglass__get_diagram', input: {} }] } })}\n`
     const failure = `${JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: `${'x'.repeat(190)} ${MARKER}` }] } })}\n`
     const [said] = heard(scrubbedParser, [MARKER], [asked, failure])
     expect(said).toMatch(/^activity other This did not work: .* \(x{190} …\)$/)
@@ -125,7 +125,7 @@ describe('a parser whose words reach the sink scrubbed', () => {
 
 describe('a key that a program prints in pieces around a line of activity', () => {
   const line = (event: unknown): string => `${JSON.stringify(event)}\n`
-  const asked = line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__arch3d__get_diagram', input: {} }] } })
+  const asked = line({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'mcp__superglass__get_diagram', input: {} }] } })
   const failed = line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'there is no such diagram' }] } })
   const ACTIVITY = 'activity other This did not work: read the diagram (there is no such diagram)'
   /** A part of the marker that nothing may say: any six units of it in a row. */

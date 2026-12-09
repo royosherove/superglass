@@ -153,14 +153,14 @@ describe('a prompt that is not on the list, and a resource at an address that is
     expect(await refusal(client.getPrompt({ name: 'constructor' }))).toBe('MCP error -32602: MCP error -32602: There is no prompt called "constructor".')
     expect(await refusal(client.readResource({ uri: `x:${'r'.repeat(999_990)}` }))).toBe(`MCP error -32602: MCP error -32602: There is no resource at "x:${'r'.repeat(58)}…".`)
     expect(await refusal(client.readResource({ uri: HOSTILE }))).toBe(`MCP error -32602: MCP error -32602: There is no resource at ${show(HOSTILE)}.`)
-    expect(await refusal(client.readResource({ uri: 'arch3d://catalog' }))).toBe('MCP error -32602: MCP error -32602: There is no resource at "arch3d://catalog".')
+    expect(await refusal(client.readResource({ uri: 'superglass://catalog' }))).toBe('MCP error -32602: MCP error -32602: There is no resource at "superglass://catalog".')
   })
 
   it('leave every prompt and resource of the list to the library, which answers as it does without this', async () => {
     vi.mocked(sayUnknownNamesShort).mockImplementationOnce(() => {})
     const plain = (await connected()).client
     expect(await refusal(plain.getPrompt({ name: 'review' }))).toBe('MCP error -32602: MCP error -32602: Prompt review not found')
-    expect(await refusal(plain.readResource({ uri: 'arch3d://catalog' }))).toBe('MCP error -32602: MCP error -32602: Resource arch3d://catalog not found')
+    expect(await refusal(plain.readResource({ uri: 'superglass://catalog' }))).toBe('MCP error -32602: MCP error -32602: Resource superglass://catalog not found')
     const { prompts } = await client.listPrompts()
     expect((await plain.listPrompts()).prompts).toEqual(prompts)
     expect(prompts.length).toBeGreaterThan(1)
@@ -168,7 +168,7 @@ describe('a prompt that is not on the list, and a resource at an address that is
       const filled = { name: prompt.name, arguments: Object.fromEntries((prompt.arguments ?? []).map((argument) => [argument.name, 'checkout'])) }
       expect(await client.getPrompt(filled), prompt.name).toEqual(await plain.getPrompt(filled))
     }
-    expect(await client.readResource({ uri: 'arch3d://catalogue' })).toEqual(await plain.readResource({ uri: 'arch3d://catalogue' }))
-    for (const address of ['arch3d://diagram/checkout', 'arch3d://diagram/Checkout%20flow']) expect(await refusal(client.readResource({ uri: address })), address).toBe(await refusal(plain.readResource({ uri: address })))
+    expect(await client.readResource({ uri: 'superglass://catalogue' })).toEqual(await plain.readResource({ uri: 'superglass://catalogue' }))
+    for (const address of ['superglass://diagram/checkout', 'superglass://diagram/Checkout%20flow']) expect(await refusal(client.readResource({ uri: address })), address).toBe(await refusal(plain.readResource({ uri: address })))
   })
 })
