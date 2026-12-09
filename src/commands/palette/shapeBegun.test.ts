@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { chooseShell } from '../../store/shellChoice'
+import type { Shell } from '../../store/shellChoice'
+import { typedKinds } from '../../ui/lean/shapeRows'
+import { registerEveryCommand } from '../defs/everyCommand'
+import { fold } from '../fuzzy'
+import { oldTitlesOf } from '../oldTitles'
+import type { Command } from '../registry'
+import type { ListState } from './firstRows'
+import { listOpened } from './openedFor'
+import { known, whatRowIs } from './order'
+import { enter, offered } from './tableStates'
+import { listed } from './testkit'
+
+/*
+ * THE LIST AS “/” OPENS IT, the key the app teaches for adding a shape by its name, on the real registry: a beginning of a shape's name, of three letters or
+ * more, and the name whole, lead with a shape, but where the typing says a command to the end of a word (`aShapeBegunLeads` of ./order.ts). Walked for the
+ * shapes the list can add, in the classic UI and in the simple one, in AI factory's Build and in Basic: the example “Ticket to merged pull request” on the
+ * stage, nothing selected.
+ *
+ * HOW MUCH A RUN WALKS. A list on the whole registry takes about a twentieth of a second, and the names have some 9,600 different beginnings: all of them, in
+ * the four lists, are most of an hour of one core. So a run walks every beginning that says some command to the end of a word (the rule's own edge: the only
+ * typings it leaves to a command) and one in `ONE_IN` of the others: half a minute in all. SHAPE_BEGINNINGS_ONE_IN=1 walks every one.
+ */
+
+vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../defs/standIns')).interactionStandIn())
+
+beforeAll(async () => {
+  await registerEveryCommand()
+}, 240_000)
+
+// The choice of interface and how the list was last opened outlive a test: every other file of the folder reads the classic UI's list, opened for anything.
+afterEach(() => {
+  chooseShell('full')
+  listOpened({ toAddAShape: false })
+})
+
+const ONE_IN = Number(process.env.SHAPE_BEGINNINGS_ONE_IN ?? 70)
+/** Some 38,000 lists where every beginning is walked: the time of a test is not the measure here. */
+const AS_LONG_AS_IT_TAKES = 3_600_000
+
+/** The four lists: the classic UI and the simple one, each in AI factory's Build and in Basic. */
+const LISTS: ReadonlyArray<[Shell, ListState]> = [
+  ['full', 'B0'],
+  ['full', 'BASIC'],
+  ['lean', 'B0'],
+  ['lean', 'BASIC'],
+]
+
+/** A name is begun from its third letter on. */
+const FEWEST_LETTERS = 3
+/** A mark in a typing: a colon, a bracket, a stroke. */
+const A_MARK = /[^a-z0-9 ]/
+const A_LETTER = /[\p{L}\p{N}]/u
+
+const isShape = (command: Command): boolean => whatRowIs(command.id).kind !== 'command'
+const DATABASE = 'insert.concept.database'
+
+/** The commands the list offers in one of the four lists. */
+function commandsIn(shell: Shell, state: ListState): Command[] {
+  chooseShell(shell)
+  enter(state)
+  return offered()
+}
+
+/** The ids of the list's rows for a typing, as “/” opens the list or as any other door does. */
+const rowsFor = (commands: readonly Command[], typed: string, toAddAShape: boolean): string[] => listed(commands, typed, [], toAddAShape).map((row) => row.command.id)
+
+/**
+ * Every beginning of a shape's name of three letters or more, and the name whole, as a person types them: in small letters, with no blank at the end. A
+ * RESOURCE ICON OF AWS IS LEFT OUT WHERE THE BEGINNING HOLDS A MARK (“aws iot: sen”): the list finds such an icon by no typed word that holds one
+ * (`beginsItsWords` of ./order.ts), in a list opened by any door.
+ */
+function beginningsOf(shape: Command): string[] {
+  const name = fold(shape.title)
+  const from = Math.min(FEWEST_LETTERS, name.length)
+  const typings = Array.from({ length: name.length - from + 1 }, (_, more) => name.slice(0, from + more).trimEnd()).filter((typed) => typed.length >= from)
+  return whatRowIs(shape.id).resource ? typings.filter((typed) => !A_MARK.test(typed)) : typings
+}
+
+/** A title's first word, its first two words and so on to the title whole: every beginning of it that ends with a word. */
+const firstWordsOf = (title: string): string[] => [...title].flatMap((letter, at) => (A_LETTER.test(letter) && !A_LETTER.test(title.charAt(at + 1)) ? [title.slice(0, at + 1)] : []))
+
+/**
+ * Every typing that says a command to the end of a word, as the rule reads it: the first word or words of its title, and every name it goes by whole as the
+ * list gathers them (`known` of ./order.ts): the titles it had, its other names, what it is asked by.
+ */
+function saidToAWordsEnd(command: Command): string[] {
+  const { by } = known(command)
+  return [...firstWordsOf(command.title), ...oldTitlesOf(command.id), ...by.names, ...by.asked, ...by.debuggers]
+}
+
+/** The beginnings a run walks, each once: those that say a command to the end of a word, and one in `ONE_IN` of the others. */
+function walked(commands: readonly Command[]): string[] {
+  const shapes = commands.filter((command) => !command.hidden && isShape(command))
+  const saysACommand = new Set(commands.filter((command) => !isShape(command)).flatMap(saidToAWordsEnd).map(fold))
+  return [...new Set(shapes.flatMap(beginningsOf))].filter((typed, at) => at % ONE_IN === 0 || saysACommand.has(typed))
+}
+
+/** The beginnings walked that do not lead with a shape after “/”, each with the row that leads. */
+function notLedByAShape(shell: Shell, state: ListState): string[] {
+  const commands = commandsIn(shell, state)
+  return walked(commands)
+    .flatMap((typed) => {
+      const first = listed(commands, typed, [], true).at(0)?.command
+      return first && isShape(first) ? [] : [`${typed}: ${first?.id ?? 'nothing found'}`]
+    })
+    .sort()
+}
+
+/**
+ * THE TYPINGS THAT STAY A COMMAND AFTER “/”, one by one: each says a command to the end of a word and is only the beginning of a shape's name. The person sees
+ * the command lit in the first row before Return; one letter more and the shape leads.
+ */
+// ITS OWN NAME WHOLE, a name of its definition. “agent” is the chat's where the list does not read what is meant; where it does, the word is the shape “AI agent”.
+const AGENT = 'agent: agent.chat' // Agent runtime, Agent loop, Agent console, Agent step
+const FACTORY = 'factory: factory.interface.factory' // Factory engineer, Factory stage
+const TRACE = 'trace: edit.mark' // Traces and evals. Greyed with nothing selected: a greyed row stays where its name puts it.
+// A WORD THAT THE TABLES OF ./alsoSaid.ts GIVE IT.
+const CHAT = 'chat: agent.chat' // Chat message, ChatGPT Desktop
+const NEW = 'new: file.new' // New ticket
+const PACK = 'pack: insert.myShapes' // Package
+const SHARE = 'share: file.export' // Shared filesystem
+// THE WHOLE FIRST WORD OF ITS TITLE.
+const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
+const HOLD = 'hold: run.follow' // Holdout scenarios
+const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
+const USE_THE_SIMPLE_UI = 'use: view.shell.lean' // User
+const USE_THE_CLASSIC_UI = 'use: view.shell.full' // User
+const WHAT = 'what: whatIs.open' // WhatsApp
+
+/** Which of them each list holds, in the order of the letters. */
+const STAYS_A_COMMAND: Record<string, readonly string[]> = {
+  'full B0': [CHAT, FACTORY, HAND, HOLD, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_SIMPLE_UI, WHAT],
+  'full BASIC': [AGENT, FACTORY, HAND, OPEN, PACK, TRACE, USE_THE_SIMPLE_UI, WHAT],
+  'lean B0': [CHAT, FACTORY, HAND, HOLD, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
+  'lean BASIC': [CHAT, FACTORY, HAND, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
+}
+
+describe('the list as “/” opens it, the key that adds a shape by its name', () => {
+  it.each(LISTS)('leads with a shape for each beginning walked of a shape’s name, but for a typing that says a command to the end of a word (the %s UI, %s)', (shell, state) => {
+    expect(notLedByAShape(shell, state)).toEqual(STAYS_A_COMMAND[`${shell} ${state}`])
+  }, AS_LONG_AS_IT_TAKES)
+
+  it.each(LISTS)('leads with Database for “data” (the %s UI, %s)', (shell, state) => {
+    expect(rowsFor(commandsIn(shell, state), 'data', true)[0]).toBe(DATABASE)
+  })
+
+  it.each(['data', 'sav', 'sel', 'aws bedrock agentcore'])('moves no row but the shape for “%s”: under it stands the list that any other door opens', (typed) => {
+    const commands = commandsIn('lean', 'BASIC')
+    const [shape, ...rest] = rowsFor(commands, typed, true)
+    const asItWas = rowsFor(commands, typed, false)
+    expect(asItWas.indexOf(shape)).toBeGreaterThan(0)
+    expect(rest).toEqual(asItWas.filter((id) => id !== shape))
+  })
+
+  it.each([
+    ['use', 'view.shell.full', 'user', 'insert.concept.user'],
+    ['open', 'file.open', 'openc', 'insert.concept.opencode'],
+  ])('keeps the command for “%s”, the whole first word of its title (%s), and leads with the shape one letter on: “%s”', (word, command, more, shape) => {
+    const commands = commandsIn('lean', 'BASIC')
+    expect([rowsFor(commands, word, true)[0], rowsFor(commands, more, true)[0]]).toEqual([command, shape])
+  })
+
+  it('gives the row from a command typed whole to a shape of that very name: in Simulate “step” opened by any other door is the command, after “/” the shape', () => {
+    const commands = commandsIn('full', 'SIM')
+    expect([rowsFor(commands, 'step', false)[0], rowsFor(commands, 'step', true)[0]]).toEqual(['run.stepForward', 'insert.concept.step'])
+  })
+})
+
+describe('a list that any other door opens', () => {
+  it('leads for “data” in the simple UI’s Basic with the data flow’s four commands, the shape fifth, as before', () => {
+    expect(rowsFor(commandsIn('lean', 'BASIC'), 'data', false).slice(0, 5)).toEqual(['flow.toggle', 'flow.faster', 'flow.slower', 'flow.stop', DATABASE])
+  })
+
+  it('is the simple UI’s list of shapes behind “Shape…” as it was, also after the list of commands was opened by “/”', () => {
+    const commands = commandsIn('lean', 'BASIC')
+    const shapesFor = (typed: string): string[] => typedKinds(commands, typed).map((row) => row.command.id)
+    const before = shapesFor('sav')
+    listOpened({ toAddAShape: true })
+    expect(shapesFor('sav')).toEqual(before)
+  })
+})

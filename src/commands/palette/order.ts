@@ -668,12 +668,15 @@ function asksToTakeAway(command: Command, typed: string): boolean {
   return [command.title, ...oldTitlesOf(command.id)].some((title) => fold(title) === said)
 }
 
+/** A command's title as it is compared with a typing: the "…" of a title that opens a dialog aside. */
+const titleSaid = (command: Command): string => asTyped(command.title.replace(/…$/, ''))
+
 /**
- * How well a command's title says a typing, on the finder's ladder (the "…" of a title that opens a dialog aside); null where a typed word is not in it.
+ * How well a command's title says a typing, on the finder's ladder; null where a typed word is not in it.
  * @param typed the typing as it is compared (`asTyped`)
  */
 export function titleRung(command: Command, typed: string): Rung | null {
-  return nameRung(asTyped(command.title.replace(/…$/, '')), typed)
+  return nameRung(titleSaid(command), typed)
 }
 
 /**
@@ -870,6 +873,31 @@ export function withoutArticle<Row extends Listed>(typed: string, commands: read
     if (named[0] && isSaidWhole(named[0])) return named
   }
   return search(typed)
+}
+
+/** A letter or a digit: a title that goes on with one after what was typed has a word that is still being typed. */
+const A_LETTER = /[\p{L}\p{N}]/u
+
+/**
+ * AFTER “/” THE SHAPE THAT WAS BEGUN LEADS. “/” is the key the app teaches for adding a shape by its name (./openedFor.ts). In a list opened by it a command
+ * gives the first row to the first shape found that can run and whose name begins with what was typed: “data” and Enter played the data flow, by a whole word
+ * further in a command's title, and laid no Database.
+ *
+ * A COMMAND THAT THE TYPING SAYS TO THE END OF A WORD KEEPS THE ROW: what was typed is its name whole or a word the tables give it (“chat”, “new”), or the
+ * whole first word or words of its title (“open” of “Open diagram”, “use”). The app's hint says “/” finds every command too, and such a word means the
+ * command; one letter more (“opencode”, “user”) is the shape. Such a command gives the row only to a shape whose name is what was typed. No other row moves.
+ *
+ * READ AFTER EVERY OTHER RULE, and only where the list was opened by that key (`searchRows` of ./model.ts): a list opened any other way is for anything.
+ */
+export function aShapeBegunLeads<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
+  const [first] = found
+  if (first?.is.kind !== 'command') return found
+  const said = asTyped(typed)
+  const title = titleSaid(first.row.command)
+  const isSaidToAWordsEnd = first.typedWhole || (title.startsWith(said) && !A_LETTER.test(title.charAt(said.length)))
+  const isBegun = (name: string) => (isSaidToAWordsEnd ? name === said : name.startsWith(said))
+  const at = found.findIndex((f) => f.is.kind !== 'command' && f.row.enabled && isBegun(asTyped(f.row.command.title)))
+  return at > 0 ? withFirst(found, at) : found
 }
 
 /** The words a question opens with, each as its words: what follows them is what is sought. */

@@ -115,7 +115,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   const shapes = useMemo(() => (pull ? shapesToLeadTo(commands) : null), [pull, commands])
   const found = useItemsFound(shapes ? '' : sought)
   const rows = useMemo(
-    () => (pull && shapes ? rowsForPull(pull, shapes, query, recentCommandIds()) : withCfnTypes(withItems(paletteRows(commands, query, recentCommandIds()), found, sought, openedToAddAShape()), query)),
+    () => (pull && shapes ? rowsForPull(pull, shapes, query, recentCommandIds()) : withCfnTypes(withItems(paletteRows(commands, query, recentCommandIds(), openedToAddAShape()), found, sought, openedToAddAShape()), query)),
     [commands, query, found, sought, pull, shapes],
   )
   // The keys of hidden twins, to print with the commands they are twins of.

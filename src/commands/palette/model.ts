@@ -4,7 +4,7 @@ import { FACTORY_VIEW_INFO } from '../../ui/factory/views'
 import { commandHint, commandMeta, commandUnavailable } from '../meta'
 import { COMMAND_GROUPS, isEnabled, isHeldBack } from '../registry'
 import type { Command } from '../registry'
-import { aDebuggersWordLeads, aNameAfter, foundHow, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
+import { aDebuggersWordLeads, aNameAfter, aShapeBegunLeads, foundHow, inOrder, known, solidOnly, steppedAside, takesAwayOnlyWhereAsked, theSetInUseLeads, theViewsOwnFirst, whatCanRunFirst, whatRowIs, withoutArticle, withoutQuestion } from './order'
 import type { Known } from './order'
 import { isCopiedShapeId } from '../../packs/id'
 
@@ -212,10 +212,12 @@ function isConcept(command: Command): boolean {
  * first row steps aside where it is said to; a debugger's word typed whole leads with the first command of its row that can run and takes nothing away; in the simple UI a row that cannot run stands after those that can; a command
  * that takes something away gives the first row away unless what was typed asks for it; the icon set in use takes the first row from another set where what was typed names no set, read last
  * of the rules of one search; what follows "go to" is a name where no row is found that those
- * words are the own words of; and "a" or "an" before a name is left out. A row says the word it was found by, as
+ * words are the own words of; "a" or "an" before a name is left out; and in a list opened to add a shape a command gives the first row to the shape whose name
+ * was begun, read after every other rule. A row says the word it was found by, as
  * the last rule left it, carries the name that was typed after its words, and says where only scattered letters found it.
+ * @param toAddAShape true where the list was opened by the key that adds a shape by its name (./openedFor.ts)
  */
-function searchRows(commands: readonly Command[], query: string): PaletteRow[] {
+function searchRows(commands: readonly Command[], query: string, toAddAShape: boolean): PaletteRow[] {
   const all = commands.map((command) => known(command))
   const foundAs = (one: Known, typed: string) => {
     const how = foundHow(one, typed)
@@ -228,7 +230,9 @@ function searchRows(commands: readonly Command[], query: string): PaletteRow[] {
     return theSetInUseLeads(led, all)
   }
   // The opening words of a question are not part of what is sought (`withoutQuestion` of ./order.ts): read here, once, before every other rule.
-  return withoutArticle(withoutQuestion(query), all, (typed) => aNameAfter(typed, search, find))
+  const sought = withoutQuestion(query)
+  const listed = withoutArticle(sought, all, (typed) => aNameAfter(typed, search, find))
+  return (toAddAShape ? aShapeBegunLeads(listed, sought) : listed)
     .slice(0, MAX_RESULTS)
     .map(({ row, match, also, name }) => ({ ...row, ...(match.loose ? { scattered: true } : {}), ...(also ? { also } : {}), ...(name ? { name } : {}) }))
 }
@@ -264,12 +268,13 @@ function copiedShapeRows(commands: readonly Command[], query: string): PaletteRo
  * The rows of the palette.
  * @param commands every registered command, in registry order
  * @param recent ids of recently run commands, newest first
+ * @param toAddAShape true where the list was opened by the key that adds a shape by its name (./openedFor.ts): the page says so, no other list does
  */
-export function paletteRows(commands: readonly Command[], query: string, recent: readonly string[] = []): PaletteRow[] {
+export function paletteRows(commands: readonly Command[], query: string, recent: readonly string[] = [], toAddAShape = false): PaletteRow[] {
   const listed = commands.filter((c) => !c.hidden && !isOutOfReach(c))
   // The list's own rows are made without the shapes of copied packs, as if no pack were there: no rule of ./order.ts reads one.
   const own = listed.filter((c) => !addsCopiedShape(c))
-  return query.trim() === '' ? browseRows(own, recent) : [...searchRows(own, query), ...copiedShapeRows(listed.filter(addsCopiedShape), query)]
+  return query.trim() === '' ? browseRows(own, recent) : [...searchRows(own, query, toAddAShape), ...copiedShapeRows(listed.filter(addsCopiedShape), query)]
 }
 
 /**

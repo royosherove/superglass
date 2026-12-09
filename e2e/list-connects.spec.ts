@@ -264,3 +264,37 @@ test.describe('where the line stands, measured', () => {
     expect(Math.round(onAShape.rowsBegin - onAShape.fieldEnds)).toBe(LINE_HEIGHT)
   })
 })
+
+const flowPlays = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
+const firstCommand = (page: Page) => page.locator('.palette [data-command]').first().getAttribute('data-command')
+
+test.describe('the beginning of a shape’s name after “/”, on a new diagram in the simple UI', () => {
+  test('“/”, “data” and Return give a Database and play no data flow; the list that Ctrl+K opens still leads with “Play data flow” for “data”; “/” and “use” light the command whose first word that is', async ({ page }) => {
+    // Basic, where the simple UI opens a first drawing and where the data flow's commands can run.
+    await open(page, 'simple', BASIC)
+    await page.keyboard.press('Alt+ControlOrMeta+n')
+    await expect.poll(async () => (await drawn(page)).shapes).toBe(0)
+
+    await listFor(page, 'data')
+    expect(await lit(page)).toBe('insert.concept.database')
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await drawn(page)).inHand).toBe('database')
+    await pressAt(page, { x: 640, y: 320 })
+    await expect.poll(async () => (await drawn(page)).shapes).toBe(1)
+    expect(await flowPlays(page)).toBe(false)
+    await page.keyboard.press('Escape')
+
+    // Any other door: the list is for anything, and “data” may mean the flow.
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.locator(FIELD)).toBeFocused()
+    await page.keyboard.type('data')
+    await expect(page.locator(LIT)).toHaveCount(1)
+    expect(await firstCommand(page)).toBe('flow.toggle')
+    await page.keyboard.press('Escape')
+    await expect(page.locator(FIELD)).toHaveCount(0)
+
+    // A command's first word typed to its end is the command: no Return here, it would leave the simple UI.
+    await listFor(page, 'use')
+    expect(await lit(page)).toBe('view.shell.full')
+  })
+})
