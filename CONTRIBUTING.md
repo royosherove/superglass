@@ -12,7 +12,14 @@ How a change comes in:
 
 ## The product's name
 
-The name is declared once, in `src/name.mjs`, as three words: the name as a person reads it, its article, and the command. Code takes the name from there (`NAME.display` in a sentence, `NAME.command` in a line to type; the file lists the other forms) and does not type its letters. The word inside the spellings that files and other programs know, such as the folder in a person's home, is declared beside the name, as `TECH`: code takes such a spelling from there, and a page, a comment and a test write it with today's word. One command turns the name in pages, comments, tests and files of data when it changes: `npm run name`; the head of `scripts/name-write.mjs` says what it does, and `--dry` writes nothing.
+The name is declared once, in `src/name.mjs`, as three words: the name as a person reads it, its article, and the command. Code takes the name from there (`NAME.display` in a sentence, `NAME.command` in a line to type; the file lists the other forms) and does not type its letters. The word inside the spellings that files and other programs know, such as the folder in a person's home, is declared beside the name, as `TECH`: code takes such a spelling from there, and a page, a comment and a test write it with today's word. On a branch that was started before a rename, `npm run name` with no options replaces the old names that are still there with the current ones; `--dry` prints what it would change and writes nothing. The comment at the top of `scripts/name-write.mjs` explains the rest.
+
+To change the product's name, the technical word (`TECH` in `src/name.mjs`), or both:
+
+1. `npm run name -- --to "<display name>" --command <command> --article <a|an> --word <technical word> --dry` prints what would change and writes nothing. To keep the technical word, leave out `--word`. To keep the name, leave out `--to`, `--command` and `--article`.
+2. Run the same command without `--dry`. It writes the new words into `src/name.mjs`, keeps the old words there, so that the files and settings that people made under the old words still work, and replaces the old names with the new ones wherever docs, comments, tests and data files contain them. It renames no file and changes nothing outside the repository folder.
+3. The command prints a list under the heading "By hand, after this, in this order:". Do what the list says, in that order. If you changed the technical word, the list says: run the `git mv` commands that it prints, change the old word to the new one in the lines of code that it points to, and add one entry to `docs/changelog.md` that lists the new names.
+4. Run `npm run check`.
 
 `npm run guard` holds this, and it is a part of `npm run check`. What it may say, and how to answer it:
 

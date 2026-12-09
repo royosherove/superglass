@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Changes the product's name:
 //   npm run name -- --to "<the name as a person reads it>" --command <word> --article <a|an>
+//   npm run name -- --word <technical word>
 // The name is declared once, in src/name.mjs, and code takes it from there. What still spells it out are the
 // copies: pages, comments, tests, files of data, package.json, package-lock.json and index.html. This command
 // writes the new three words into the declaration, keeps the old three there as an earlier name, and turns
@@ -12,7 +13,9 @@
 // run's and of an extension's, the note of `start`, the two names of a starter, a pack's small file, the MCP
 // server's key, a variable of the environment, the skill's folder, a key of the browser's storage, a trace's
 // own words, the page's handle for a script) it turns in the copies as it turns the name: an earlier word
-// becomes today's. A spelling that does not follow that word yet (the health's name, a header, a mark in a
+// becomes today's. `--word` gives the technical word a new one: the command writes it into the declaration,
+// keeps today's there as the newest of the earlier words, and leaves a form that `notYet` names written with
+// the word that it has. A spelling that does not follow that word yet (the health's name, a header, a mark in a
 // page or in a file) it leaves and counts. It never turns a row of the guard's allowed list, code that runs,
 // a link, a file that has a second name, a file that is not published, or a person's own diagram (`diagrams/`).
 // A new name may be its own command, letter for letter. Its letters then tell no place of the name from one of
@@ -29,8 +32,8 @@
 // neither stop, and each says how the name can be had all the same, or that this command cannot give it.
 // Where the name is its own command, a sentence that says the name right before one of the command line's own
 // words, or the command by itself without marks around it, needs its row in scripts/name-bare-words.tsv.
-// Run without `--to` it turns what is left of an earlier name, or of an earlier technical word: a branch that
-// was written before the change.
+// Run without `--to` and without `--word` it turns what is left of an earlier name, or of an earlier technical
+// word: a branch that was written before the change.
 // A second run changes nothing, and says again what is left and what a person does by hand. `--dry` says what
 // it would turn and writes nothing. It stops, and writes nothing, where the letters of the new name or of the
 // new command already stand in the tree, anywhere and in any capitals, as the guard finds them (a heading's
@@ -62,7 +65,7 @@ import { execFileSync } from 'node:child_process'
 import { accessSync, constants, existsSync, lstatSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { nameForms } from '../src/name.mjs'
+import { nameForms, techForms } from '../src/name.mjs'
 import { anchorsOf, asDeclared, BARE_WORDS, besideTheDeclaration, besideWord, BETWEEN_WORDS, commandWords, DECLARATION, handTurns, isNotRead, isOneWord, KEPT_WORD, linksOf, listsOf, nameFailures, namesLeft, pageOfLink, placesOf, RULED_EITHER, RULED_THE_COMMAND, RULED_THE_NAME, spellingTurns, writerTurns } from './name-guard.mjs'
 import { linesOf, NOT_PUBLISHED, textBytes, trackedFiles, withAnd } from './public-guard.mjs'
 
@@ -129,6 +132,13 @@ function askedOf({ now, earlier }, to) {
   if (oneName(to, now)) return { now: to, earlier, articleWas: now.article }
   return { now: to, earlier: [...earlier.filter((name) => !oneName(name, to)), now], renamed: true }
 }
+
+/**
+ * The technical words as a new word leaves them: the word that it replaces is the newest of the earlier ones,
+ * and the forms of `notYet` stay written with the word that they have. It throws, as the declaration does,
+ * where the word is no technical word.
+ */
+const techWith = ({ word: was, earlier, notYet, notYetWord }, word) => techForms({ word, earlier: [was, ...earlier], notYet, notYetWord: notYet.length === 0 ? undefined : notYetWord })
 
 /**
  * The twin of a new name among the names of a declaration, if any, the newest first: one that has the new
@@ -427,6 +437,9 @@ const edited = (text, edits) => [...edits].sort((one, other) => other.index - on
 /** A path as a line to type has it: between single quotation marks where it holds anything but letters, digits, `.`, `_`, `-` and `/`, and an apostrophe of its own as a shell reads one there. */
 const typedPath = (path) => (/^[\w./-]+$/.test(path) ? path : `'${path.replaceAll("'", String.raw`'\''`)}'`)
 
+/** The path that a file which is named with an earlier technical word has once `word` spells its name: `places` are the places of the earlier word in its path, as the guard's `namesLeft` gives them. */
+const pathWith = ({ path, places }, word) => edited(path, places.map((place) => ({ index: place.index, word: place.word, text: capitalsOf(place.word, word) })))
+
 /**
  * The lines to type that give each file that is named with an earlier technical word (`left`, as the guard's
  * `namesLeft` gives them) the name that `word` spells. From the left, each part of a path that changes is one
@@ -435,8 +448,8 @@ const typedPath = (path) => (/^[\w./-]+$/.test(path) ? path : `'${path.replaceAl
  */
 function renamesOf(left, word) {
   const lines = new Set()
-  for (const { path, places } of left) {
-    const [from, to] = [path, edited(path, places.map((place) => ({ index: place.index, word: place.word, text: capitalsOf(place.word, word) })))].map((whole) => whole.split('/'))
+  for (const file of left) {
+    const [from, to] = [file.path, pathWith(file, word)].map((whole) => whole.split('/'))
     from.forEach((part, nth) => {
       if (part !== to[nth]) lines.add(`git mv ${typedPath([...to.slice(0, nth), part].join('/'))} ${typedPath(to.slice(0, nth + 1).join('/'))}`)
     })
@@ -573,6 +586,9 @@ function listAfter(change) {
   return { rows: [...new Set([...told, ...laid, ...eitherRows])].sort(), laid: laid.length, untold }
 }
 
+/** The rows of the list once a hand has renamed the files that are named with an earlier technical word: a row names its file in its first cell, so it follows its file to the path that the file will have (`paths`, by the path that it has), and the rows stand in their order again. */
+const rowsCarried = (rows, paths) => (paths.size === 0 ? rows : rows.map((row) => row.replace(/^[^\t]*/, (path) => paths.get(path) ?? path)).sort())
+
 /** What the command says, before it writes, of a new name that is its own command: the rows that it lays, and the places that a later change of the name will leave. */
 function oneWordSaid({ laid, untold }) {
   const left = untold.length === 0 ? 'no place' : `${count(untold.length)} ${untold.length === 1 ? 'place' : 'places'}`
@@ -687,13 +703,14 @@ const soughtBy = ({ display, command }) => [display.toLowerCase(), command]
  * any place. `fresh` says that a failing place spells the letters of the first of the names, the one that a
  * change gives. `rows` are the earlier names whose letters alone every failing place spells in no shape, where
  * the guard fails none of the places once their rows are taken out of the declaration; `gone` the commands that
- * no name has then. What else the guard holds to the declaration (the two package files, index.html, the links,
- * its allowed list), the guard says itself.
+ * no name has then. A text is read under the path that its file will have once a hand has renamed it (`paths`,
+ * by the path that it has): the rows of the list that follow the file rule it there. What else the guard holds
+ * to the declaration (the two package files, index.html, the links, its allowed list), the guard says itself.
  */
-function failuresAfter({ texts, next, placed, words, names, tech }) {
+function failuresAfter({ texts, next, placed, words, names, tech, paths }) {
   const after = (path) => next.get(path) ?? texts.get(path) ?? null
   const lists = listsOf(after)
-  const readAs = (asked) => [...placed].flatMap(([path, stood]) => (asked === names && !next.has(path) ? stood : placesOf(path, after(path), words, lists.bare, asked, tech)))
+  const readAs = (asked) => [...placed].flatMap(([path, stood]) => (asked === names && !next.has(path) ? stood : placesOf(paths.get(path) ?? path, after(path), words, lists.bare, asked, tech)))
   const read = readAs(names)
   const places = nameFailures({ places: read, halves: [], lists }).failures
   // Which places they are, the guard says of each by itself: only where it fails at all.
@@ -714,6 +731,12 @@ function spellingsSaid(turned) {
   const sum = [...turned.values()].reduce((all, some) => all + some, 0)
   return sum === 0 ? [] : [`The technical word: ${count(sum)} ${sum === 1 ? 'place' : 'places'}, in the shapes that follow it: ${mostFirst(turned).map(([form, some]) => `${form} ${count(some)}`).join(', ')}.`]
 }
+
+/** What the command says of a new technical word: the word that it replaces stays in the declaration, and under it the forms that are still written with an earlier word, where `notYet` names one. */
+const newWordSaid = ({ word, notYet, notYetWord }, was) => [
+  `The technical word is \`${word}\` now; \`${was}\` stays in ${DECLARATION[0]} as an earlier word, and what was made with it is still read.`,
+  ...(notYet.length === 0 ? [] : [`These forms are still written with \`${notYetWord}\`: ${listed(notYet)} (\`notYet\` in ${DECLARATION[0]}).`]),
+]
 
 /** How many of the places that the guard would fail the stop shows. */
 const FAILING_SHOWN = 3
@@ -774,18 +797,27 @@ function failingSaid({ places, own, rows, gone }) {
  * would land in a file that may lie outside the tree, so neither is ever turned. It writes nothing itself: `writes` are the new
  * texts by their paths, none where it `stopped`; `guardFails` is set where it went on and the guard will not pass once they are written.
  * An earlier technical word is turned too, in the shapes that follow it: the tree's own declaration says the
- * technical words, and every reading of the tree's places is held to them.
+ * technical words, and every reading of the tree's places is held to them. `word` is a new technical word
+ * (nothing, or today's own, to keep it): the tree is then read by the words as the change leaves them, so that
+ * today's word is turned as an earlier one. It stops, with `though` too, before a word that is an earlier
+ * technical word, and before one that is the command of an earlier name while today's name has another.
  */
-export function nameChange(texts, { to, though = false, words = [], links = [], table = { rows: [] } } = {}) {
+export function nameChange(texts, { to, word, though = false, words = [], links = [], table = { rows: [] } } = {}) {
   const declaration = texts.get(DECLARATION[0])
   const declared = declaredIn(declaration)
-  const { tech } = declared
   const said = []
   const stopped = (...lines) => ({ writes: new Map(), said: [...said, ...lines], stopped: true })
   if (to) nameForms(to)
   const { now, earlier, again, articleWas, renamed } = askedOf(declared, to)
   if (again) said.push(`The name is ${now.display} already (its article "${now.article}", its command \`${now.command}\`).`)
+  const reworded = word !== undefined && word !== declared.tech.word
+  if (word !== undefined && !reworded) said.push(`The technical word is \`${word}\` already.`)
+  if (reworded && declared.tech.earlier.includes(word)) return stopped(`\`${word}\` is an earlier technical word of ${DECLARATION[0]}: this command sets a new word and does not go back to an earlier one. Nothing is written.`)
+  const tech = reworded ? techWith(declared.tech, word) : declared.tech
   if (earlier.length === 0 && articleWas === undefined && tech.earlier.length === 0) return { writes: new Map(), said: [...said, `${DECLARATION[0]} declares no earlier name and no earlier technical word: there is nothing to turn.`], stopped: false }
+
+  const holder = reworded && now.command !== word ? earlier.findLast((name) => name.command === word) : undefined
+  if (holder) return stopped(`\`${word}\` is the command of ${holder.display}, an earlier name of ${DECLARATION[0]}: the guard reads that word by itself as the earlier name. Nothing is written.`)
 
   // The places of every text, read as the guard reads them once the change is made: the new name first, then each earlier one.
   const names = [now, ...earlier]
@@ -891,9 +923,13 @@ export function nameChange(texts, { to, though = false, words = [], links = [], 
     if (turned !== text) next.set(path, turned)
   }
 
+  // What a change of the technical word leaves to a hand: the files that are named with an earlier word, each with the path that it will have.
+  const named = namesLeft([...texts.keys()], names, tech)
+  const paths = new Map(named.map((file) => [file.path, pathWith(file, tech.word)]))
   const rows = (texts.get(BARE_WORDS) ?? '').split('\n').filter((row) => row !== '')
   const list = listAfter({ rows, next, editsOf, ruledOf, words, names, tech })
-  if (list.rows.join('\n') !== rows.join('\n')) next.set(BARE_WORDS, list.rows.map((row) => `${row}\n`).join(''))
+  const carried = rowsCarried(list.rows, paths)
+  if (carried.join('\n') !== rows.join('\n')) next.set(BARE_WORDS, carried.map((row) => `${row}\n`).join(''))
 
   if (running.size > 0) {
     const places = [...running.values()].reduce((all, sum) => all + sum, 0)
@@ -903,18 +939,19 @@ export function nameChange(texts, { to, though = false, words = [], links = [], 
     )
     if (!though) return stopped('Nothing is written. With --though the command goes on and leaves that code as it is.')
   }
-  if (renamed || articleWas !== undefined) next.set(DECLARATION[0], declarationWith(declaration, now, earlier))
+  const withNames = renamed || articleWas !== undefined ? declarationWith(declaration, now, earlier) : declaration
+  if (withNames !== declaration || reworded) next.set(DECLARATION[0], reworded ? declarationWithTech(withNames, tech) : withNames)
   // Where the new name is one that the product had before, the names that the declaration lists after it were left for it: their rows may go.
   const returnedTo = renamed ? declared.earlier.findIndex((name) => oneName(name, to)) : -1
   const logged = (placed.get(CHANGELOG) ?? []).filter((place) => place.left && place.kind === 'the allowed list').length
-  // What a change of the technical word leaves to a hand: the files that are named with an earlier word, and the lines of code that name one by its letters.
-  const renames = renamesOf(namesLeft([...texts.keys()], names, tech), tech.word)
+  // The lines to type that rename those files, and the lines of code that name one by its letters.
+  const renames = renamesOf(named, tech.word)
   const lines = [...placed.values()].flatMap((places) => places.filter(handTurns).map(({ path, line }) => `${path}:${line}`))
   const hand = { renames, lines, carried: pagesCarrying(texts, earlier), kept: keptForms(placed, tech), logged, regretted: returnedTo === -1 ? [] : [...declared.earlier.slice(returnedTo + 1), declared.now], was: earlier.at(-1)?.command, old: oldCommands(next.get(MANIFESTS[0]) ?? texts.get(MANIFESTS[0]), now.command) }
   const linksSaid =
     linksLeft.length === 0 ? [] : [`Not written, because this command writes through no link and into no file that has a second name: ${linksLeft.join(', ')}. What a link names, and what such a file holds, still says an earlier name: make the link anew, or turn the file, by hand.`]
   // What the guard would fail once the change is written: a change that writes anything stops there, before it writes.
-  const failures = failuresAfter({ texts, next, placed, words, names, tech })
+  const failures = failuresAfter({ texts, next, placed, words, names, tech, paths })
   const failing = failingSaid(failures)
   if (failing.length > 0 && next.size > 0 && !though) return stopped(...linksSaid, ...failingStops(failures, Boolean(renamed)))
   const ended = { stopped: false, ...(failing.length === 0 ? {} : { guardFails: true }) }
@@ -940,6 +977,7 @@ export function nameChange(texts, { to, though = false, words = [], links = [], 
           ? [`Turned what was left of ${earlier.map((name) => name.display).join(', ')} into ${now.display}.`]
           : []),
     ...(ofTheName ? [`In ${count(next.size)} ${next.size === 1 ? 'file' : 'files'}: the display name ${times(sums.display)} (its article ${times(sums.article)}), the command ${times(sums.command)}, ${count(sums.manifest)} ${sums.manifest === 1 ? 'line' : 'lines'} of package.json and package-lock.json, and ${count(sums.links)} ${sums.links === 1 ? 'link' : 'links'} to headings whose anchors changed.`] : []),
+    ...(reworded ? newWordSaid(tech, declared.tech.word) : []),
     ...spellingsSaid(spellings),
     ...linksSaid,
     ...leftSaid(left, leftIn, leftOfOneWord),
@@ -998,13 +1036,13 @@ export function changeIn(folder, { dry = false, say = () => {}, ...asked } = {})
   return change
 }
 
-const USAGE = 'It takes `--to "<the name as a person reads it>" --command <word> --article <a|an>` for a new name, or none of the three to turn what is left of an earlier name; and `--dry`, `--though`, `--help`.'
+const USAGE = 'It takes `--to "<display name>" --command <command> --article <a|an>` for a new name, or none of the three to turn what is left of an earlier name; `--word <technical word>` for a new technical word; and `--dry`, `--though`, `--help`.'
 
-/** What the command line asks: the new three words, if any, and the two switches. */
+/** What the command line asks: the new three words, if any, a new technical word, if any, and the two switches. */
 function askedBy(args) {
   const given = {}
   for (let at = 0; at < args.length; at += 1) {
-    const option = /^--(to|command|article|dry|though)$/.exec(args[at])?.[1]
+    const option = /^--(to|command|article|word|dry|though)$/.exec(args[at])?.[1]
     if (!option) throw new Error(USAGE)
     if (given[option] !== undefined) throw new Error(`\`--${option}\` is given twice. ${USAGE}`)
     if (option === 'dry' || option === 'though') given[option] = true
@@ -1014,7 +1052,7 @@ function askedBy(args) {
   }
   const words = ['to', 'command', 'article'].filter((option) => given[option] !== undefined)
   if (words.length !== 0 && words.length !== 3) throw new Error(`A new name is three words. ${USAGE}`)
-  return { dry: given.dry === true, though: given.though === true, to: words.length === 3 ? { display: given.to, article: given.article, command: given.command } : undefined }
+  return { dry: given.dry === true, though: given.though === true, to: words.length === 3 ? { display: given.to, article: given.article, command: given.command } : undefined, word: given.word }
 }
 
 function main(args) {

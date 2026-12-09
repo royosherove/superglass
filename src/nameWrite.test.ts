@@ -170,6 +170,20 @@ const namedWith = ({ packFile, skill, extension }: TechForms): Record<string, st
 /** Two files of a made tree that keep the names that they have: a drawing of an older build, and a person's own drawing. */
 const KEEP_THEIR_NAMES = { [`src/persistence/testing/old/tiny.${KEPT_WORD}.json`]: '{}\n', [`diagrams/checkout${FORMS_BEFORE.drawing.written}`]: '{}\n' }
 
+/** A tree as a checkout of its own; where git makes none, the row is skipped. */
+const asCheckout = (context: TestContext, tree: Record<string, string>) => checkedOut(tree) ?? context.skip('git made no checkout to read')
+
+/** What the command says from the first line of its list on. */
+const listOf = (said: string[]) => said.slice(said.indexOf('By hand, after this, in this order:'))
+
+/** The lines to type that give each of those files the name that another word spells: the skill's folder once, for both of its pages. */
+const renamesOf = (from: TechForms, to: TechForms) => [
+  `git mv builtin/hello/${from.packFile.written} builtin/hello/${to.packFile.written}`,
+  `git mv 'builtin/two words/${from.packFile.written}' 'builtin/two words/${to.packFile.written}'`,
+  `git mv skills/${from.skill.written} skills/${to.skill.written}`,
+  `git mv src/extend/view/examples/costs${from.extension.written} src/extend/view/examples/costs${to.extension.written}`,
+]
+
 /** Where the table of what is typed into the list of commands stands in a tree, and a small one for a made tree: TypeScript that imports nothing, some of its rows made by a helper, as the real table's are. */
 const TABLE = 'src/commands/palette/firstRows.ts'
 const MADE_TABLE = [
@@ -972,18 +986,10 @@ describe('the command that changes the name, on a made tree that spells the home
   })
 
   /** The made tree with files that are named with the word before today's, or another tree, as a checkout of its own. */
-  const namedBefore = (context: TestContext, tree: Record<string, string> = { ...spelledBefore(), ...namedWith(FORMS_BEFORE), ...KEEP_THEIR_NAMES }) => checkedOut(tree) ?? context.skip('git made no checkout to read')
+  const namedBefore = (context: TestContext, tree: Record<string, string> = { ...spelledBefore(), ...namedWith(FORMS_BEFORE), ...KEEP_THEIR_NAMES }) => asCheckout(context, tree)
 
-  /** What the command says from the first line of its list on. */
-  const listOf = (said: string[]) => said.slice(said.indexOf('By hand, after this, in this order:'))
-
-  /** The lines to type that give each of those files the name that today's word spells: the skill's folder once, for both of its pages. */
-  const RENAMES = [
-    `git mv builtin/hello/${FORMS_BEFORE.packFile.written} builtin/hello/${FORMS_TODAY.packFile.written}`,
-    `git mv 'builtin/two words/${FORMS_BEFORE.packFile.written}' 'builtin/two words/${FORMS_TODAY.packFile.written}'`,
-    `git mv skills/${FORMS_BEFORE.skill.written} skills/${FORMS_TODAY.skill.written}`,
-    `git mv src/extend/view/examples/costs${FORMS_BEFORE.extension.written} src/extend/view/examples/costs${FORMS_TODAY.extension.written}`,
-  ]
+  /** The lines to type that give each of those files the name that today's word spells. */
+  const RENAMES = renamesOf(FORMS_BEFORE, FORMS_TODAY)
   const BUILD_AGAIN = '  - Build again (`npm run build`): until then the app and the command say the old name.'
 
   it('lists, first among the things by hand, a `git mv` line for each file that is named with an earlier technical word: a folder once for every file under it, a path with a space between quotation marks, and no line for a drawing of an older build or for a person’s drawing under diagrams/', (context) => {
@@ -1059,6 +1065,144 @@ describe('the command that changes the name, on a made tree that spells the home
   })
 })
 
+describe('the command that changes the name, where it is given a new technical word', () => {
+  /** Two made-up technical words, of which the made tree holds no letter, and the forms of the first. */
+  const [NEW_WORD, NEXT_WORD] = ['kit', 'quib']
+  const FORMS_NEW = techForms({ word: NEW_WORD, earlier: [], notYet: [] })
+
+  /** The technical words of the made tree as a change to the new word leaves them: today's word is the newest of the earlier ones. */
+  const WORDS_AFTER = { ...TECH_WORDS, word: NEW_WORD, earlier: [TECH_WORDS.word, ...TECH_WORDS.earlier] }
+
+  /** The made tree as it must stand after that change: its declaration says those words, each copy of a shape that follows says the new word, and what is kept stays. */
+  const reworded = () => madeTree(NAME, NAME, withTechnicalWords(DECLARATION, WORDS_AFTER))
+
+  /** Words as a sentence lists them. */
+  const inWords = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`)
+
+  /** What the command says of the new word: its line, and under it the forms that wait, where the declaration names one. */
+  const WORD_SAID = [
+    `The technical word is \`${NEW_WORD}\` now; \`${TECH_WORDS.word}\` stays in src/name.mjs as an earlier word, and what was made with it is still read.`,
+    ...(TECH_WORDS.notYet.length === 0 ? [] : [`These forms are still written with \`${TECH_WORDS.notYetWord}\`: ${inWords(TECH_WORDS.notYet)} (\`notYet\` in src/name.mjs).`]),
+  ]
+
+  /** What a run says where it turned nothing, behind its first lines. */
+  const NOTHING_TURNED = ['No copy says an earlier name in a shape that this command turns: nothing is changed.', ...closingSaidOfOneName('this run turned none; the run that changed the name named them')]
+
+  it('writes the technical word with --word: the declaration says the new word, today’s as the first of the earlier ones, the keys of notYet as they stood and the word that those forms are written with; every copy says the new word, and what is kept stays', () => {
+    const folder = planted(today())
+    const { writes, stopped } = changeIn(folder, { word: NEW_WORD })
+    expect({ written: [...writes.keys()].sort(), stopped }).toEqual({ written: [...HOME_FILES, 'src/name.mjs'], stopped: false })
+    expect(treeIn(folder)).toEqual(reworded())
+    expect(declaredIn(treeIn(folder)['src/name.mjs']).tech).toMatchObject({ word: NEW_WORD, earlier: [TECH_WORDS.word, ...TECH_WORDS.earlier], notYet: TECH_WORDS.notYet })
+  })
+
+  it('leaves a form that waits written as it was: the health’s name and the word of a mark are after the change what they were before it', () => {
+    // Two forms wait in this tree, whatever this checkout's own declaration lists.
+    const folder = planted(madeTree(NAME, NAME, withTechnicalWords(DECLARATION, { ...TECH_WORDS, notYet: ['healthName', 'fileMark'], notYetWord: WORD_BEFORE })))
+    const forms = () => techForms(declaredIn(treeIn(folder)['src/name.mjs']).tech)
+    const waiting = ({ healthName, fileMark }: TechForms) => [healthName.written, fileMark.written]
+    const before = waiting(forms())
+    expect(before).toEqual([FORMS_BEFORE.healthName.written, FORMS_BEFORE.fileMark.written])
+    changeIn(folder, { word: NEW_WORD })
+    expect(waiting(forms())).toEqual(before)
+    // A second new word leaves them too: the declaration names the word that they are written with.
+    changeIn(folder, { word: NEXT_WORD })
+    expect(waiting(forms())).toEqual(before)
+    const words = [NEXT_WORD, NEW_WORD, TECH_WORDS.word, ...TECH_WORDS.earlier]
+    expect(forms()).toMatchObject({ word: NEXT_WORD, earlier: words.slice(1), notYetWord: WORD_BEFORE, healthName: { read: words }, homeFolder: { written: `${NEXT_WORD}-diagrams` } })
+  })
+
+  it('says the word’s two lines and the count by shape, and writes nothing with --dry', () => {
+    const folder = planted(today())
+    const { said, stopped } = changeIn(folder, { word: NEW_WORD, dry: true })
+    expect({ said, stopped }).toEqual({ said: [...WORD_SAID, techSaid(3), ...closingSaidOfOneName('there is none')], stopped: false })
+    expect(treeIn(folder)).toEqual(today())
+  })
+
+  it('turns the spellings of every earlier word at once: a copy that still spells the word before today’s and a copy of today’s both say the new word', () => {
+    // The test still says the word before today's; the page and the comment say today's.
+    const folder = planted({ ...today(), 'src/home.test.ts': spelledBefore()['src/home.test.ts'] })
+    expect(changeIn(folder, { word: NEW_WORD }).said).toEqual([...WORD_SAID, techSaid(3), ...closingSaidOfOneName('there is none')])
+    expect(treeIn(folder)).toEqual(reworded())
+  })
+
+  it('changes the name and the technical word in one run, and says both', () => {
+    const folder = planted(today())
+    const { said } = changeIn(folder, { to: SHORT, word: NEW_WORD })
+    expect(said.slice(said.findIndex((line) => line.startsWith('The name is ')))).toEqual([
+      `The name is Orb now (its article "an", its command \`orb\`); ${NAME.display} stays in src/name.mjs as an earlier name.`,
+      `In 12 files: the display name 8 times (its article ${NAME.article === SHORT.article ? 0 : 3} times), the command 6 times, 5 lines of package.json and package-lock.json, and 1 link to headings whose anchors changed.`,
+      ...WORD_SAID,
+      techSaid(3),
+      ...closingSaid('orb', 'there is none'),
+    ])
+    expect(treeIn(folder)).toEqual(madeTree(nameForms(SHORT), NAME, declarationWith(withTechnicalWords(DECLARATION, WORDS_AFTER), SHORT, [TODAY])))
+  })
+
+  it('says that the word is today’s already and goes on as with no word: a second run of the same line changes nothing and says the list again', () => {
+    const folder = planted(today())
+    changeIn(folder, { word: NEW_WORD })
+    expect(changeIn(folder, { word: NEW_WORD })).toEqual({ writes: new Map(), said: [`The technical word is \`${NEW_WORD}\` already.`, ...NOTHING_TURNED], stopped: false })
+    expect(treeIn(folder)).toEqual(reworded())
+  })
+
+  it('stops, with though and with dry too, and writes nothing, before an earlier technical word and before a word that is the command of an earlier name', () => {
+    const tree = today()
+    const folder = planted(tree)
+    const earlierWord = `\`${WORD_BEFORE}\` is an earlier technical word of src/name.mjs: this command sets a new word and does not go back to an earlier one. Nothing is written.`
+    // A tree that was Orb's before: that command is no technical word of the tree, and today's name has another.
+    const wasOrbs = madeTree(NAME, NAME, declarationWith(DECLARATION, TODAY, [SHORT]))
+    const other = planted(wasOrbs)
+    const earlierCommand = `\`${SHORT.command}\` is the command of ${SHORT.display}, an earlier name of src/name.mjs: the guard reads that word by itself as the earlier name. Nothing is written.`
+    for (const asked of [{}, { though: true }, { dry: true }]) {
+      expect(changeIn(folder, { word: WORD_BEFORE, ...asked })).toEqual({ writes: new Map(), said: [earlierWord], stopped: true })
+      expect(changeIn(other, { word: SHORT.command, ...asked })).toEqual({ writes: new Map(), said: [earlierCommand], stopped: true })
+    }
+    expect([treeIn(folder), treeIn(other)]).toEqual([tree, wasOrbs])
+  })
+
+  it('refuses a word that is no technical word, as the declaration does, and writes nothing', () => {
+    const folder = planted(today())
+    expect(() => changeIn(folder, { word: 'Two-Words' })).toThrow('"Two-Words" is no technical word: such a word is small letters and digits, with a letter first, so that a variable, a scheme and a property can hold it.')
+    expect(treeIn(folder)).toEqual(today())
+  })
+
+  it('after a change of the word it lists every file that is named with the word that was left and every line that names one; once its lines are run and the word is turned in the lines that it names, a second run lists none and nothing fails', (context) => {
+    const folder = asCheckout(context, { ...today(), ...namedWith(FORMS_TODAY), ...KEEP_THEIR_NAMES })
+    const { said } = changeIn(folder, { word: NEW_WORD })
+    expect(listOf(said).slice(0, 7)).toEqual([
+      'By hand, after this, in this order:',
+      '  - Rename what is named with an earlier technical word. Run each line as it stands (4 lines):',
+      ...renamesOf(FORMS_TODAY, FORMS_NEW).map((line) => `    ${line}`),
+      '  - Change the word in the 2 lines of code that name such a file by its letters: src/art/shippedSets.ts:1, src/extend/icons/contract.ts:1.',
+    ])
+    // The day's hand: each line is run in a shell as the command printed it, and the word is turned in the two lines of code.
+    for (const line of said.filter((line) => line.startsWith('    git mv '))) expect(spawnSync(line, { cwd: folder, shell: true }).status, line).toBe(0)
+    const renamed = { ...reworded(), ...namedWith(FORMS_NEW) }
+    for (const path of ['src/art/shippedSets.ts', 'src/extend/icons/contract.ts']) writeFileSync(join(folder, path), renamed[path])
+    expect(changeIn(folder, {})).toEqual({ writes: new Map(), said: NOTHING_TURNED, stopped: false })
+    expect(treeIn(folder)).toMatchObject(renamed)
+    expect(trackedFiles(folder)).toEqual(Object.keys({ ...renamed, ...KEEP_THEIR_NAMES }).sort())
+  })
+
+  it('carries the rows of the list of bare words to the path that its line gives their file: once the folder is renamed no row is asked for', (context) => {
+    // A page under the skill's folder says the command between backticks in the guide's own line, so that the guide's row, under the page's path, rules it.
+    const [base, list] = [today(), 'scripts/name-bare-words.tsv']
+    const pageUnder = ({ skill }: TechForms) => `skills/${skill.written}/SKILL.md`
+    const line = base['docs/guide.md'].split('\n').find((one) => one.includes(`\`${NAME.command}\` command`))
+    const rows = base[list].split('\n').filter((row) => row !== '')
+    const rowUnder = (forms: TechForms) => rows.find((row) => row.startsWith('docs/guide.md\tthe command\t'))?.replace('docs/guide.md', pageUnder(forms))
+    const listWith = (forms: TechForms) => [...rows, rowUnder(forms)].sort().map((row) => `${row}\n`).join('')
+    const folder = asCheckout(context, { ...base, [pageUnder(FORMS_TODAY)]: `---\nname: ${FORMS_TODAY.skill.written}\n---\n\n${line}\n`, [list]: listWith(FORMS_TODAY) })
+    const { said, writes } = changeIn(folder, { word: NEW_WORD })
+    expect(writes.get(list)).toBe(listWith(FORMS_NEW))
+    expect(listOf(said).slice(1, 3)).toEqual(['  - Rename what is named with an earlier technical word. Run each line as it stands (1 line):', `    git mv skills/${FORMS_TODAY.skill.written} skills/${FORMS_NEW.skill.written}`])
+    expect(spawnSync('git', ['mv', `skills/${FORMS_TODAY.skill.written}`, `skills/${FORMS_NEW.skill.written}`], { cwd: folder }).status).toBe(0)
+    expect(changeIn(folder, {})).toEqual({ writes: new Map(), said: NOTHING_TURNED, stopped: false })
+    expect(treeIn(folder)).toEqual({ ...reworded(), [pageUnder(FORMS_NEW)]: `---\nname: ${FORMS_NEW.skill.written}\n---\n\n${line}\n`, [list]: listWith(FORMS_NEW) })
+  })
+})
+
 describe('the command that changes the name, on this checkout', () => {
   const writer = (...asked: string[]) => spawnSync(process.execPath, [WRITER, ...asked], { encoding: 'utf8' })
 
@@ -1083,6 +1227,36 @@ describe('the command that changes the name, on this checkout', () => {
   it('refuses a word that is given twice, and an option where a word belongs', () => {
     expect(writer('--to', 'Orb', '--to', 'Kit', '--command', 'orb', '--article', 'an', '--dry')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(/^name: `--to` is given twice\. It takes /) })
     expect(writer('--to', '--dry', '--command', 'orb', '--article', 'an')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(/^name: `--to` is followed by `--dry`, an option and no word for it\. It takes /) })
+  })
+
+  it('takes --word beside the name’s three words and alone, and refuses it twice and without a word', () => {
+    // Today's own words: nothing new is asked of this checkout.
+    const already = `The technical word is \`${TECH.word}\` already.\n`
+    expect(writer('--word', TECH.word, '--dry')).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining(`What the command would do:\n${already}`) })
+    expect(writer('--to', NAME.display, '--command', NAME.command, '--article', NAME.article, '--word', TECH.word, '--dry')).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining(`its command \`${NAME.command}\`).\n${already}`) })
+    expect(writer('--word', 'kit', '--word', 'quib', '--dry')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(/^name: `--word` is given twice\. It takes /) })
+    expect(writer('--word')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(/^name: It takes `--to /) })
+    expect(writer('--dry', '--word', '--though')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(/^name: `--word` is followed by `--though`, an option and no word for it\. It takes /) })
+  })
+
+  it('a dry run with a new word ends well on this checkout: it would rename every pack’s small file, every example of an extension and the skill’s folder, and names the two globs and the two imports', (context) => {
+    // The word is put together here, so that no file of the checkout holds its letters.
+    const next = techForms({ word: ['vit', 'ra'].join(''), earlier: [], notYet: [] })
+    const named = (trackedFiles(ROOT) ?? context.skip('this folder is no checkout')).filter((path) => !path.startsWith('diagrams/'))
+    const { status, stdout } = writer('--word', next.word, '--dry')
+    expect(status).toBe(0)
+    const lines = stdout.split('\n')
+    // One line for the skill's folder, whatever it holds, and one for each file that is named as a pack's small file or ends as an extension's does.
+    const renamesOf = (key: 'packFile' | 'extension', files: string[]) => files.map((path) => `    git mv ${path} ${path.slice(0, -TECH[key].written.length)}${next[key].written}`)
+    const renames = [
+      `    git mv skills/${TECH.skill.written} skills/${next.skill.written}`,
+      ...renamesOf('packFile', named.filter((path) => path.endsWith(`/${TECH.packFile.written}`))),
+      ...renamesOf('extension', named.filter((path) => path.endsWith(TECH.extension.written))),
+    ]
+    expect(lines.filter((line) => line.startsWith('    git mv ')).sort()).toEqual(renames.sort())
+    expect(lines).toContain(`  - Rename what is named with an earlier technical word. Run each line as it stands (${renames.length} lines):`)
+    const byLetters = lines.find((line) => line.startsWith('  - Change the word in the 4 lines of code that name such a file by its letters: '))
+    for (const file of ['src/art/shippedSets.ts', 'src/packs/shipped.ts', 'src/extend/icons/contract.ts', 'src/extend/rule/contract.ts']) expect(byLetters).toContain(` ${file}:`)
   })
 
   it('fails on an option that it does not have, and on a new name of fewer than three words', () => {

@@ -22,8 +22,9 @@
  * The word inside the spellings that files on a person's disk and other programs know by their letters is
  * declared here too, under the name, as `TECH`: a file's ending, a mark inside a file, a key of the browser's
  * storage, a variable, a header, the MCP server's key, the skill's folder, the folder in a person's home. It is
- * a word of its own, and no form of the name: it changes only when it is given a new one, and the words that it
- * had before are kept, because what was made with them is still read. `techForms` makes the forms of that word.
+ * a word of its own, and no form of the name: it changes only when it is given a new one, by
+ * `npm run name -- --word <word>`, and the words that it had before are kept, because what was made with them is
+ * still read. `techForms` makes the forms of that word.
  * Each form says how it is `written` and every spelling that is `read`, today's first, and running code that
  * needs a form takes it from `TECH`: it does not type the letters. A spelling that has no form here yet stays
  * where its own code declares it.

@@ -18,15 +18,16 @@ export interface NameChange {
   writes: Map<string, string>
   /** What it says, a line each. */
   said: string[]
-  /** Whether it stopped before it wrote anything: the new name and a name of the declaration have one command and one of the two is that word itself in a way that the command does not carry, the new name is the command of a name of the declaration and has another command itself, the letters of the new words already stand in the tree, running code still types the old name, the guard would not pass once the change is written, or a file that it would write cannot be written. */
+  /** Whether it stopped before it wrote anything: the new technical word is an earlier one, or the command of an earlier name while today's name has another; the new name and a name of the declaration have one command and one of the two is that word itself in a way that the command does not carry, the new name is the command of a name of the declaration and has another command itself, the letters of the new words already stand in the tree, running code still types the old name, the guard would not pass once the change is written, or a file that it would write cannot be written. */
   stopped: boolean
   /** Set where the change went on, with `though` or with nothing to write, and the guard will not pass after it: its last line says in how many places of the name, and the command ends with a failure. */
   guardFails?: true
 }
 
-/** What a new name asks: its three words (nothing, or today's own, to turn only what is left of an earlier name; today's with another article, to turn the article alone), and whether to go on where the command would stop. */
+/** What a change asks: the three words of a new name (nothing, or today's own, to turn only what is left of an earlier name; today's with another article, to turn the article alone), a new technical word (nothing, or today's own, to keep it), and whether to go on where the command would stop. */
 export interface NameAsked {
   to?: NameWords
+  word?: string
   though?: boolean
 }
 
@@ -49,7 +50,7 @@ export const WHOLE_TABLE_ROW: { test: string; title: string }
 /** The widest line that a page's hand wraps its sentences to: the command names each line of a page that a new name pushed past it. */
 export const WRAP: number
 
-/** What a change of the name writes into a tree, and what it says: it turns an earlier name in the copies, and an earlier technical word in the shapes that follow it, by the words that the tree's own declaration holds. `texts` are the tree's text files by their paths, `words` the command line's own command words, `links` the paths among the texts that are links or files with a second name: none of them is turned. It writes nothing itself. */
+/** What a change of the name writes into a tree, and what it says: it turns an earlier name in the copies, and an earlier technical word in the shapes that follow it, by the words that the tree's own declaration holds; a new technical word is written into the declaration, and today's is turned with the earlier ones. `texts` are the tree's text files by their paths, `words` the command line's own command words, `links` the paths among the texts that are links or files with a second name: none of them is turned. It writes nothing itself. */
 export function nameChange(texts: ReadonlyMap<string, string>, asked?: NameAsked & { words?: readonly string[]; links?: readonly string[]; table?: { rows: readonly TypedRow[]; unread?: string } }): NameChange
 
 /** Changes the name in a folder: gives `say` what the change says, and only then writes what the change turns, unless it stopped or `dry` is set. It writes through no link and into no file that has a second name, and stops before the first write where a file that it would write cannot be written. */
