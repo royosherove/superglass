@@ -223,7 +223,9 @@ export function startStoreSync(): () => void {
    * change; null: the selection stays). A selection on a layer that was out of hand all along is left to
    * whoever made it, as on a layer that was locked all along: a going by the finder selects a shape on a faded
    * layer that its camera's move brings back (src/ui/find/go.ts), and the fade gives the layers back a frame
-   * apart where they were not equally faded, so another layer's return is no reason to let that shape go.
+   * apart where they were not equally faded, so another layer's return is no reason to let that shape go. NOR TO
+   * MOVE THE ACTIVE LAYER: the going made that faded layer the active one, and a move to another layer and back
+   * is read out to a screen reader as a layer's name after the sentence of the selection.
    */
   const leaveInertLayers = (before: UIState | null): void => {
     const { doc } = useDoc.getState()
@@ -249,7 +251,7 @@ export function startStoreSync(): () => void {
 
     if (ui.ghostLayerIds.includes(ui.activeLayerId)) {
       const solid = [...doc.layers].reverse().find((l) => l.visible && !inert(l.id))
-      if (solid) {
+      if (solid && !before?.ghostLayerIds.includes(ui.activeLayerId)) {
         patch.activeLayerId = solid.id
         displaced ??= ui.activeLayerId
       }

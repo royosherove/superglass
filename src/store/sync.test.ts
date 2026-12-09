@@ -96,6 +96,21 @@ describe('store sync', () => {
     expect(ui().selection.nodeIds).toEqual([])
   })
 
+  it('leaves the layer in hand on a layer that was a ghost all along while another layer comes back, and moves it on when that layer fades again', () => {
+    const { middle, top, c } = threeLayers()
+    ui().setGhostLayers([top, middle])
+    // a going by the finder: a shape on a faded layer is selected and its layer is in hand
+    ui().select({ nodeIds: [c] })
+    ui().setActiveLayer(top)
+    // the fade gives the layers back a frame apart: the other one first
+    ui().setGhostLayers([top])
+    expect(ui().activeLayerId).toBe(top)
+    ui().setGhostLayers([])
+    expect(ui().activeLayerId).toBe(top)
+    ui().setGhostLayers([top])
+    expect(ui().activeLayerId).toBe(middle)
+  })
+
   it('leaves a selection on a layer that was out of focus all along while another layer joins the focus', () => {
     const { bottom, middle, c } = threeLayers()
     ui().setFocusLayers([bottom])
