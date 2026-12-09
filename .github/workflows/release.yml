@@ -8,7 +8,7 @@
 # the repository otherwise. Two steps are handed it, and no other: the test of the token, and the publishing.
 # Neither runs code of the repository or of its packages: the job that publishes is handed the packed file.
 # The test of the token publishes nothing: it says who the token signs in as and what it may do to the package.
-# It runs at every start, and in a pull request from a branch of this repository (a fork is handed no secret).
+# It runs at every start by hand and by a tag, and never in a pull request: a pull request is handed no secret.
 #
 # It refuses to publish: where a check fails; where the token is missing or refused; where the version is on
 # npm already; where a tag is not `v` and the version of package.json; from a branch other than main; and from
@@ -119,9 +119,8 @@ jobs:
 
   token:
     name: The npm token, who it signs in as and what it may do
-    # A pull request from a fork is handed no secret: there is no token to test in it. That a pull request
-    # from a branch of this repository starts this job is for the first test of the token only.
-    if: ${{ !github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # Never in a pull request: no pull request starts a job that reads the token.
+    if: ${{ !github.event.repository.private && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
