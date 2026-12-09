@@ -5,7 +5,7 @@ browser, flip the diagram from 2D to 3D, and simulate load to find bottlenecks. 
 [edit the same diagrams](#use-it-from-the-command-line) through the command line, MCP or HTTP, and the app
 shows each change live.
 
-![Superglass showing the example diagram "Agent platform 2027" in 3D](docs/agent-platform-2027-in-3d.png)
+![Three shapes are drawn and connected, the view turns to 3D, two shapes move to another layer, and data flows along the connectors](docs/drawn-flat-then-3d-layers-and-flow.gif)
 
 > Early software: tested on Linux with Node 26 only, and the commands, API and file format may still change.
 
@@ -43,7 +43,7 @@ The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` st
 - To look around, open "Browse examples" in the File menu. To learn the app, open "Tutorials" in the Help menu.
 - Press `/` to add a shape by name, or Ctrl+K (Cmd+K on a Mac) to find any command.
 - The app saves your drawing in your browser as you work. "Save diagram" in the File menu writes it to a file.
-- Superglass has two interfaces. The app opens in the classic UI. The screenshot above shows the simple UI,
+- Superglass has two interfaces. The app opens in the classic UI. The animation above shows the simple UI,
   which is still being built. "Simple UI" in the status bar switches to it, and "Classic UI" in the same
   place switches back.
 

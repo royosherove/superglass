@@ -16,6 +16,38 @@ interface Package {
 }
 const PACKAGE = JSON.parse(read('package.json')) as Package
 
+interface AnimationForm {
+  FILM: { file: string; width: number; height: number; most: { seconds: number; bytes: number } }
+}
+// The form of the README's animation is its script's (scripts/record-readme-film.mjs): a script and no module of
+// the app, so it is read here as the script reads it: by its path.
+const { FILM } = (await import(/* @vite-ignore */ new URL('../scripts/lib/readme-film-form.mjs', import.meta.url).href)) as AnimationForm
+
+/** The kinds of picture that the README shows, each by the bytes that its file begins with, and the most bytes that it may have. */
+const KINDS = [
+  { begins: '\x89PNG\r\n\x1a\n', most: 200_000 },
+  { begins: 'GIF89a', most: FILM.most.bytes },
+]
+
+/** What a GIF file says of itself, block by block: its size, how long its frames stand in all, and whether it begins anew for ever. */
+function animationIn(bytes: Buffer): { width: number; height: number; seconds: number; forEver: boolean } {
+  /** The bytes of a colour table, by the flags that say whether one follows and how long it is. */
+  const table = (flags: number) => (flags & 0x80 ? 3 << ((flags & 7) + 1) : 0)
+  /** The place after a chain of sub-blocks, each led by its length, the last one empty. */
+  const after = (chain: number): number => (bytes.readUInt8(chain) === 0 ? chain + 1 : after(chain + bytes.readUInt8(chain) + 1))
+  let hundredths = 0
+  let forEver = false
+  let at = 13 + table(bytes.readUInt8(10))
+  while (bytes.readUInt8(at) !== 0x3b) {
+    if (bytes.readUInt8(at) === 0x21) {
+      if (bytes.readUInt8(at + 1) === 0xf9) hundredths += bytes.readUInt16LE(at + 4)
+      if (bytes.toString('latin1', at + 3, at + 14) === 'NETSCAPE2.0') forEver = bytes.readUInt16LE(at + 16) === 0
+      at = after(at + 2)
+    } else at = after(at + 11 + table(bytes.readUInt8(at + 9)))
+  }
+  return { width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8), seconds: hundredths / 100, forEver }
+}
+
 describe('where the repository lives', () => {
   // One address, written in two files: whoever turns it in one of them is told here to turn the other.
   const address = PACKAGE.repository.url.replace(/^git\+/, '').replace(/\.git$/, '')
@@ -46,16 +78,25 @@ describe('the README in a release', () => {
     expect(PACKAGE.files).toEqual(expect.arrayContaining([...pictures, 'docs/changelog.md']))
   })
 
-  it('shows only pictures that are in the repository, each a PNG file of at most 200 kB: the page comes fast', () => {
+  it('shows only pictures that are in the repository: a still one is a PNG file of at most 200 kB, an animation is a GIF file of at most 4 MB', () => {
     // What is wrong with a picture, in words a failure shows; nothing where it is as it should be.
     const wrongWith = (path: string): string | null => {
       const file = join(ROOT, path)
       if (!existsSync(file)) return `${path} is not there`
       const bytes = readFileSync(file)
-      if (bytes.subarray(0, 8).toString('latin1') !== '\x89PNG\r\n\x1a\n') return `${path} is no PNG file`
-      return bytes.length > 200_000 ? `${path} has ${bytes.length} bytes` : null
+      const kind = KINDS.find(({ begins }) => bytes.subarray(0, begins.length).toString('latin1') === begins)
+      if (!kind) return `${path} is neither a PNG nor a GIF file`
+      return bytes.length > kind.most ? `${path} has ${bytes.length} bytes` : null
     }
     expect(pictures.map(wrongWith).filter(Boolean)).toEqual([])
+  })
+
+  it('shows an animation at its head: 880 px wide, at most 30 seconds long, and it begins anew by itself', () => {
+    expect(pictures[0]).toBe(FILM.file)
+    const { seconds, ...form } = animationIn(readFileSync(join(ROOT, FILM.file)))
+    expect(form).toEqual({ width: FILM.width, height: FILM.height, forEver: true })
+    expect(seconds).toBeGreaterThan(0)
+    expect(seconds).toBeLessThanOrEqual(FILM.most.seconds)
   })
 })
 
