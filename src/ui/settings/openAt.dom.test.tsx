@@ -49,6 +49,12 @@ describe('Settings opened at a part', () => {
     expect(document.activeElement).toBe(document.querySelector(`section[aria-label="${ZONE_WALLS_TITLE}"] .k-select`))
   })
 
+  it('shows the tab that the part stands on: "Look" for "Zone walls", with the part in a panel that is not hidden', () => {
+    act(() => openSettingsAt(ZONE_WALLS_PART))
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Look')
+    expect(document.querySelector(`[data-settings-part="${ZONE_WALLS_PART}"]`)?.closest<HTMLElement>('[role="tabpanel"]')?.hidden).toBe(false)
+  })
+
   it('run by the command "Connections…", brings that part to the top and puts the keyboard on its one button', () => {
     const intoSight = vi.spyOn(Element.prototype, 'scrollIntoView')
 

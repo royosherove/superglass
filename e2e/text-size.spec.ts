@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, toSettingsTab } from './helpers.ts'
 
 /*
  * The size of the interface text (a person can make the text of the page larger or smaller):
@@ -110,6 +110,7 @@ for (const app of INTERFACES) {
       const stage = await stageBox(page)
 
       await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
       await expect(part(page)).toBeAttached()
       // Tab goes from choice to choice until the row of sizes holds the keyboard.
       const usual = option(page, 'Usual')
@@ -159,6 +160,7 @@ for (const app of INTERFACES) {
     test('a size pressed by the pointer stays under the pointer: a second press at the same point lands on the same size', async ({ page }) => {
       await openApp(page, `sample=tiny&mode=2d&app=${app}`)
       await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
       await part(page).scrollIntoViewIfNeeded()
       for (const [name, step] of [
         ['130%', '130'],

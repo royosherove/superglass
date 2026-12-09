@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
  * The start flag and the end flag on the stage. In a real browser: which shapes wear one, where its pole
@@ -143,6 +143,7 @@ test('Settings, by keys alone: "Start and end flags" is reached with Tab, "Shown
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   await expect.poll(async () => (await flags(page)).length).toBe(2)
   await page.keyboard.press('ControlOrMeta+,')
+  await toSettingsTab(page, 'Look')
   await expect(page.getByRole('heading', { name: 'Start and end flags' })).toBeVisible()
   // Tab goes from choice to choice until the part's row "Shown" holds the keyboard: whatever rows stand before it.
   const shown = page.locator('section[data-settings-part="startEnd"] .settings__flag-row', { hasText: 'Shown' })

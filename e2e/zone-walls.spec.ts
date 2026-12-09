@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { nodeCount, nodePosition, openApp } from './helpers.ts'
+import { nodeCount, nodePosition, openApp, toSettingsTab } from './helpers.ts'
 
 /**
  * A zone is a low walled enclosure, and how large its walls are is a person's own setting: a shape that
@@ -101,6 +101,7 @@ test('a zone’s walls are 16 high; Settings changes them by keys alone, the sta
   expect(await drawnTop(page, RUNTIME)).toBe(WALL)
 
   await page.keyboard.press('ControlOrMeta+Comma')
+  await toSettingsTab(page, 'Look')
   const part = page.locator('section[aria-label="Zone walls"]')
   await expect(part).toBeVisible()
   const slider = part.getByRole('slider')

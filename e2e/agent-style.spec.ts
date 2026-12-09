@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { MOST_STYLE, OWN_STYLE, STYLE_CHANGED } from '../src/api/agentStyle.ts'
 import { TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { AGENT_STYLE_PART_ID, AGENT_STYLE_TITLE, PUT_BACK, PUT_BACK_OWN, STYLE_GUIDE_ROW, STYLE_IS_BACK, WAS_PUT_BACK } from '../src/ui/settings/agentStyleWords.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
 import { answerTo, standInServer } from './voice/standIn.ts'
 import type { StandIn } from './voice/standIn.ts'
 
@@ -111,6 +111,7 @@ for (const shell of SHELLS) {
   test(`${shell} UI: Settings holds the agent's style guide; a change is kept when the field is left, and "Put back the app's own" takes it away`, async ({ page }) => {
     const { server, errors } = await open(page, shell)
     await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
     await expect(page.locator(`${PART} .settings__part-head`)).toHaveText(AGENT_STYLE_TITLE)
     // The app's own six lines, and no file made of them by looking.
     await expect(field(page)).toHaveValue(OWN_STYLE)
@@ -129,6 +130,7 @@ for (const shell of SHELLS) {
     await page.keyboard.press('Escape')
     await expect(page.locator(PART)).toHaveCount(0)
     await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
     await expect(field(page)).toHaveValue('Blue for every store.')
 
     await page.locator(PART).getByRole('button', { name: PUT_BACK_OWN }).click()
@@ -178,6 +180,7 @@ for (const shell of SHELLS) {
 
     // Settings shows what the server holds now: the app's own again.
     await page.keyboard.press('ControlOrMeta+Comma')
+    await toSettingsTab(page, 'Agent')
     await expect(field(page)).toHaveValue(OWN_STYLE)
     expect(errors).toEqual([])
   })

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage } from './helpers.ts'
+import { openApp, shapeOnPage, toSettingsTab } from './helpers.ts'
 
 /**
  * The marker on what is selected (src/scene/hereMarker), with a real pointer and real keys: where it stands at
@@ -130,6 +130,7 @@ const idsOf = (page: Page, labels: string[]): Promise<string[]> =>
 /** Opens Settings and walks by Tab to the first row of the marker's part, known by its name: whatever rows stand before it. */
 async function toShown(page: Page): Promise<void> {
   await page.keyboard.press('Control+Comma')
+  await toSettingsTab(page, 'Look')
   const part = page.locator('section[data-settings-part="marker"]')
   await expect(part.locator('.settings__part-head')).toHaveText('Marker on what is selected')
   const shown = part.getByRole('combobox', { name: /^Shown\b/ })

@@ -63,18 +63,62 @@ describe('the dialog', () => {
   })
 
   it('draws every part of the list under its heading: "Mouse and track pad", "Marker on what is selected", "Zone walls", "Start and end flags", "Card of a shape", "Interface text size", "Connections", then "Agent’s style guide"', () => {
-    expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent)).toEqual(SETTINGS_PARTS.map((part) => part.title))
+    expect([...document.querySelectorAll('.settings__part-head')].map((head) => head.textContent).sort()).toEqual(SETTINGS_PARTS.map((part) => part.title).sort())
     expect(SETTINGS_PARTS.map((part) => part.title)).toEqual(['Mouse and track pad', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Card of a shape', 'Interface text size', 'Connections', 'Agent’s style guide'])
   })
 
   it('opens with the keyboard on the first row, and no line under its parts says what Tab, Enter and Esc do', () => {
     expect(document.activeElement).toBe(document.querySelector('.settings__row .k-select'))
-    expect(dialog()?.querySelector('.k-dialog__body')?.lastElementChild?.className).toBe('settings__part')
+    expect([...dialog()!.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.lastElementChild?.className)).toEqual(['settings__part', 'settings__part', 'settings__part'])
   })
 
   it('is not drawn while another dialog, or none, is open', () => {
     act(() => useUI.getState().openDialog('shortcuts'))
     expect(dialog()).toBeNull()
+  })
+})
+
+/** The words on the strip of tabs. */
+const tabs = () => [...document.querySelectorAll<HTMLElement>('.k-dialog [role="tab"]')]
+/** The tab that shows, and the headings of the parts under it that are not hidden. */
+const showing = () => ({
+  tab: tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent,
+  parts: [...document.querySelectorAll('[role="tabpanel"]:not([hidden]) .settings__part-head')].map((head) => head.textContent),
+})
+/** A key pressed where the keyboard is. */
+const key = (name: string): void => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })))
+
+describe('the tabs', () => {
+  it('are "Mouse", "Look" and "Agent" on one strip, and a plain opening shows "Mouse" with its two parts', () => {
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['Mouse', 'Look', 'Agent'])
+    expect(showing()).toEqual({ tab: 'Mouse', parts: ['Mouse and track pad', 'Card of a shape'] })
+  })
+
+  it('keep the six parts of the two tabs that do not show in the page, each in its hidden panel', () => {
+    expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 2], [true, 4], [true, 2]])
+  })
+
+  it('the Right key on the strip shows "Look" with its four parts and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
+    act(() => tabs()[0].focus())
+    key('ArrowRight')
+    expect(showing()).toEqual({ tab: 'Look', parts: ['Marker on what is selected', 'Zone walls', 'Start and end flags', 'Interface text size'] })
+    expect(document.activeElement).toBe(tabs()[1])
+    key('ArrowRight')
+    expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'Agent’s style guide'] })
+    key('ArrowRight')
+    expect(showing().tab).toBe('Mouse')
+    key('ArrowLeft')
+    expect(showing().tab).toBe('Agent')
+  })
+
+  it('a part keeps what it says while another tab shows: the line of what a choice moved stands after Right and Left', () => {
+    pick(2, 'Left-drag on empty space (now: Pan the view)')
+    act(() => tabs()[0].focus())
+    key('ArrowRight')
+    expect(showing().tab).toBe('Look')
+    key('ArrowLeft')
+    expect(showing().tab).toBe('Mouse')
+    expect(line()).toBe('“Pan the view” now has Ctrl + left-drag on empty space.')
   })
 })
 

@@ -1,10 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { useUI } from '../../store/uiStore'
 import { saidInUse } from '../chrome/leanPlace'
-import { Button, Dialog } from '../kit'
+import { Button, Dialog, TabPanel, Tabs } from '../kit'
 import { tabbables } from '../kit/focus'
 import { askedPart, forgetAskedPart } from './openAt'
 import { allAtDefaults, onAnyChange, resetAll, SETTINGS_PARTS } from './parts'
+import { SETTINGS_TABS, tabOf } from './tabs'
 import { DEFAULTS_ARE_BACK, DONE, RESET, SETTINGS, THESE_ARE_THE_DEFAULTS, WHOSE } from './words'
 import './settings.css'
 
@@ -38,31 +39,55 @@ function Foot({ onDone }: { onDone: () => void }) {
 }
 
 /**
+ * The strip of tabs and, under it, the parts of each tab (./tabs.ts), each part under its heading. It is drawn
+ * anew whenever the dialog opens: the tab of the part that Settings was asked to open at shows (./openAt.ts),
+ * else the first. Every part stays in the page while another tab shows, so that it keeps what was typed into it
+ * and what it has read; a tab that does not show takes no room and no key.
+ */
+function Tabbed() {
+  const strip = useId()
+  const [shown, setShown] = useState(() => tabOf(askedPart() ?? '') ?? SETTINGS_TABS[0].id)
+  return (
+    <>
+      <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
+      {SETTINGS_TABS.map((tab) => (
+        <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel">
+          {tab.parts
+            .flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part))
+            .map(({ id, title, Body }) => (
+              <section key={id} className="settings__part" aria-label={title} data-settings-part={id}>
+                <h3 className="settings__part-head">{title}</h3>
+                <Body />
+              </section>
+            ))}
+        </TabPanel>
+      ))}
+    </>
+  )
+}
+
+/**
  * The dialog "Settings" (opened by Cmd+, as in other apps): the app's one place for a
- * person's own choices, which this browser keeps and no drawing carries. It draws the parts of ./parts.ts one
- * under the other, each under its heading; a choice holds at once, so the foot has no "Save": "Reset to
+ * person's own choices, which this browser keeps and no drawing carries. Its parts (./parts.ts) stand on three
+ * tabs, and the dialog is as tall on each; a choice holds at once, so the foot has no "Save": "Reset to
  * defaults" brings every part's defaults back, and "Done" closes.
  */
 export function SettingsDialog() {
   const open = useUI((s) => s.dialog === 'settings')
   const close = (): void => useUI.getState().openDialog(null)
-  // Asked to open at a part (./openAt.ts): that part comes to the top and its first row takes the keyboard. The
-  // dialog's own opening focus is set by a child's effect, so this one runs after it.
+  // The keyboard starts on a row, not on the strip of tabs: on the first row of the part that Settings was asked to
+  // open at (./openAt.ts), which comes to the top of its tab, else of the tab that shows. The dialog's own opening
+  // focus is set by a child's effect, so this one runs after it.
   useEffect(() => {
     if (!open) return forgetAskedPart()
-    const section = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"]`)
-    if (!section) return
-    section.scrollIntoView({ block: 'start' })
-    tabbables(section)[0]?.focus({ preventScroll: true })
+    const asked = document.querySelector<HTMLElement>(`[data-settings-part="${askedPart()}"]`)
+    asked?.scrollIntoView({ block: 'start' })
+    const opensAt = asked ?? document.querySelector<HTMLElement>('.settings__panel:not([hidden])')
+    if (opensAt) tabbables(opensAt)[0]?.focus({ preventScroll: true })
   }, [open])
   return (
     <Dialog open={open} onClose={close} title={SETTINGS} description={saidInUse(WHOSE)} width={600} className="settings" footer={<Foot onDone={close} />}>
-      {SETTINGS_PARTS.map(({ id, title, Body }) => (
-        <section key={id} className="settings__part" aria-label={title} data-settings-part={id}>
-          <h3 className="settings__part-head">{title}</h3>
-          <Body />
-        </section>
-      ))}
+      <Tabbed />
     </Dialog>
   )
 }

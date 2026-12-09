@@ -12,6 +12,11 @@ export const SETTINGS_TITLE = `${SETTINGS}…`
 /** Whose these are, and where what belongs to the drawing is set instead. */
 export const WHOSE = 'Yours, in this browser. They are not part of the drawing: what belongs to the drawing is in the Design tab, with nothing selected.'
 
+/** The tabs across its top: one bare word each, a word the app has for the same thing elsewhere (a heading of the shortcuts sheet, a tab of “Options…”, a menu). */
+export const TAB_MOUSE = 'Mouse'
+export const TAB_LOOK = 'Look'
+export const TAB_AGENT = 'Agent'
+
 export const RESET = 'Reset to defaults'
 
 /** Said beside it while there is nothing to bring back, in any part. */

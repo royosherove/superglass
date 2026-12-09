@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 import { LOOK, LOOK_AGAIN, NO_SERVER_HERE, NOT_LOOKED_YET } from '../src/ui/settings/connectionsWords.ts'
-import { openApp, sideTab } from './helpers.ts'
+import { openApp, sideTab, toSettingsTab } from './helpers.ts'
 
 /*
  * The part "Connections" of Settings, with a real pointer and real keys: that opening Settings asks the server
@@ -126,6 +126,7 @@ const IN_ITS_PLACE = { inWindow: true, inTheMiddle: true, scrollsSideways: false
 /** Opens Settings by its key and brings the part into sight. */
 async function openSettings(page: Page): Promise<void> {
   await page.keyboard.press('Control+Comma')
+  await toSettingsTab(page, 'Agent')
   await expect(part(page).locator('.settings__part-head')).toHaveText('Connections')
   await part(page).scrollIntoViewIfNeeded()
 }

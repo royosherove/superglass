@@ -33,7 +33,11 @@ const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement
 const press = (el: HTMLElement): void => act(() => el.click())
 const key = (name: string): void => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
 const kept = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as unknown
-const draw = (): void => act(() => page.root.render(<SettingsDialog />))
+/** Draws the dialog and shows the tab that the part stands on. */
+const draw = (): void => {
+  act(() => page.root.render(<SettingsDialog />))
+  press([...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Look')!)
+}
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())

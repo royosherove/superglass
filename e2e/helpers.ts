@@ -141,6 +141,23 @@ export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__
  */
 export const sideTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Side panel', exact: true }).getByRole('tab', { name })
 
+/**
+ * With Settings open, shows one of its tabs by keys alone, as a person without a pointer does: Shift+Tab goes back
+ * from the row that holds the keyboard to the strip of tabs, and Right goes along the strip. The keyboard is left
+ * on the tab: the next Tab is on the first row under it.
+ */
+export async function toSettingsTab(page: Page, name: string): Promise<void> {
+  const settings = page.locator('.k-dialog.settings')
+  const tab = settings.getByRole('tab', { name, exact: true })
+  // The dialog takes the keyboard as it opens: a key pressed before that would go to the page behind it.
+  await expect.poll(() => settings.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true)
+  const onTheStrip = () => page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab')
+  for (let back = 0; back < 40 && !(await onTheStrip()); back++) await page.keyboard.press('Shift+Tab')
+  for (let along = 0; along < 3 && (await tab.getAttribute('aria-selected')) !== 'true'; along++) await page.keyboard.press('ArrowRight')
+  await expect(tab).toBeFocused()
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
+}
+
 /** A place on the page. */
 export interface OnPage {
   x: number

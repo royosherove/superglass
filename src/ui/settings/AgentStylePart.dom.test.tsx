@@ -39,8 +39,10 @@ const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement
 const greyed = (name: string) => button(name).getAttribute('aria-disabled') === 'true'
 /** Lets the stand-in's answers arrive. */
 const settle = (): Promise<void> => act(async () => void (await Promise.resolve()))
+/** Draws the dialog and shows the tab that the part stands on. */
 const draw = async (): Promise<void> => {
   act(() => page.root.render(<SettingsDialog />))
+  act(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => tab.textContent === 'Agent')!.click())
   await settle()
 }
 const type = (text: string): void =>

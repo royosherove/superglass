@@ -4,6 +4,46 @@
  * names what a choice moved is the body size in the accent; only what never changes, under the rows, and the
  * line of keys are the small size.
  */
+/*
+ * One height on every tab, so that a change of tab moves nothing but the rows: the height of the window's room
+ * in a window of 720, and no more than the window's room in a lower one (the kit's `max-height`).
+ */
+.k-dialog.settings {
+  height: 672px;
+}
+
+/* The kit's body no longer scrolls as one: the strip of tabs stays, the rows of the tab that shows scroll under it. */
+.settings .k-dialog__body {
+  flex: 1 1 auto;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+/* The strip reaches both edges of the dialog, as the foot's line does: its first word stands under the dialog's name. */
+.settings .k-tabs {
+  margin: 0 calc(-1 * var(--sp-4));
+}
+
+/*
+ * A tab's rows. The panel reaches both edges of the dialog and pads its rows as the kit's body does: the rows are
+ * as wide as the body's, the scroll bar stands at the dialog's edge, and no focus ring is cut at the panel's side.
+ */
+.settings__panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  margin: 0 calc(-1 * var(--sp-4));
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  overflow-y: auto;
+}
+
+/* A part keeps its own height: a tab that holds more than fits scrolls, it never presses its parts together. */
+.settings__panel > .settings__part {
+  flex: none;
+}
+
 .settings__part {
   display: flex;
   flex-direction: column;
