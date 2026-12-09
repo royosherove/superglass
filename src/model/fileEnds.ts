@@ -7,7 +7,7 @@ import { TECH } from '../name.mjs'
  */
 
 /** The kinds of file whose ending follows the technical word. */
-export type FileKind = 'drawing' | 'run'
+export type FileKind = 'drawing' | 'run' | 'extension'
 
 /** How a name is held against an ending: letter for letter, or whatever its capitals. */
 export type Capitals = 'to the letter' | 'in any capitals'

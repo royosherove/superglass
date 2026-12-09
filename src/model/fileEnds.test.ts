@@ -77,3 +77,22 @@ describe('the ending of a run’s file', () => {
     expect(fileNamesRead('run', 'monday')).toContain(fileNameWritten('run', 'monday'))
   })
 })
+
+describe('the ending of an extension’s file', () => {
+  it('gives an extension’s file the ending that the declaration writes, the earlier one while the form waits and today’s once it has turned, and takes every word’s ending off a name', async () => {
+    const words = { word: 'kit', earlier: ['quib', 'zed'] }
+    const waiting = await readerOf({ ...words, notYet: ['extension'] })
+    const turned = await readerOf({ ...words, notYet: [] })
+    expect([waiting, turned].map((reader) => reader.fileEndWritten('extension'))).toEqual(['.quib-ext.json', '.kit-ext.json'])
+    expect([waiting, turned].map((reader) => reader.fileNameWritten('extension', 'x-costs'))).toEqual(['x-costs.quib-ext.json', 'x-costs.kit-ext.json'])
+    // What is read is the same before and after: every word's ending, today's first.
+    const read = ['.kit-ext.json', '.quib-ext.json', '.zed-ext.json']
+    expect([waiting, turned].map((reader) => reader.fileEndsRead('extension'))).toEqual([read, read])
+    expect(read.map((end) => turned.fileNameParts('extension', `x-costs${end}`))).toEqual(read.map((end) => ({ stem: 'x-costs', end })))
+    // A drawing's and a run's ending are no extension's, and an extension's is neither of the two.
+    const others = [turned.fileNameParts('extension', 'x-costs.kit.json'), turned.fileNameParts('extension', 'x-costs.kit-run.json'), turned.fileNameParts('drawing', 'x-costs.kit-ext.json'), turned.fileNameParts('run', 'x-costs.kit-ext.json')]
+    expect(others).toEqual(others.map(() => undefined))
+    // Today's declaration: a new file is written with one of the endings that are read.
+    expect(fileNamesRead('extension', 'x-costs')).toContain(fileNameWritten('extension', 'x-costs'))
+  })
+})

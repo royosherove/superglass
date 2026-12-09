@@ -1,3 +1,5 @@
+import { fileNameParts } from '../model/fileEnds'
+
 /**
  * The examples a kind ships, read from a folder of `*.arch3d-ext.json`: each under the name its file says, in
  * the order of the files' names. One way for every kind, so that File, Extensions names them all alike.
@@ -10,7 +12,9 @@
 /** The name an example is offered under: the `name` its file says, else the file's own name. */
 function nameOf(extension: unknown, path: string): string {
   const name = typeof extension === 'object' && extension !== null && Object.hasOwn(extension, 'name') ? (extension as { name?: unknown }).name : undefined
-  return typeof name === 'string' && name.trim() !== '' ? name.trim() : path.replace(/^.*\//, '').replace(/\.arch3d-ext\.json$/, '')
+  if (typeof name === 'string' && name.trim() !== '') return name.trim()
+  const file = path.replace(/^.*\//, '')
+  return fileNameParts('extension', file)?.stem ?? file
 }
 
 export async function examplesIn(files: Readonly<Record<string, () => Promise<unknown>>>): Promise<{ name: string; extension: unknown }[]> {

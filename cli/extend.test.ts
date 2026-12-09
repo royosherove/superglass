@@ -8,7 +8,7 @@ import { contractOf } from '../src/api/extensions'
 import { kinds } from '../src/extend/kinds'
 import type { Shelf } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.arch3d-ext.json'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { loadSample } from '../src/samples'
 import { EXIT } from './errors'
 import type { Io } from './io'
@@ -243,7 +243,7 @@ describe('mistakes on the command line', () => {
     expect(verb.code).toBe(EXIT.usage)
     expect(verb.err).toContain('"extension" needs one of list, show, contract, try, add, on, off, remove, undo, not "install".')
     expect((await onServer('off')).err).toContain('"extension off" needs the id of an extension (x-costs)')
-    expect((await onServer('add')).err).toContain('Give the file of the extension')
+    expect((await onServer('add')).err).toContain(`Give the file of the extension (costs${TECH.extension.written}), or - for standard input.`)
   })
 })
 

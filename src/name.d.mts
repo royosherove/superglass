@@ -83,6 +83,8 @@ export interface TechForms extends TechWords {
   run: Readonly<TechForm>
   /** The name of the note that `start` leaves in a workspace: where its app answers. */
   startNote: Readonly<TechForm>
+  /** The ending of the file of one extension. */
+  extension: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

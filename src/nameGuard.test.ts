@@ -150,7 +150,7 @@ describe('the shape of a place', () => {
   it.each<[text: string, form: string]>([
     ['checkout.arch3d.json', "a drawing's ending"],
     ['monday.arch3d-run.json', "a run's ending"],
-    ['costs.arch3d-ext.json', "a file's ending or name"],
+    ['costs.arch3d-ext.json', "an extension's ending"],
     ['.arch3d-started.json', 'the note of start'],
     ['.arch3d-starter.json', "a starter's mark file"],
     ['docs/drawing.arch3d.json', "a starter's drawing"],
@@ -300,6 +300,8 @@ describe('the allowed list', () => {
     ["the tests' helper", "await arch3d(['list'])", 'cli/cli.test.ts'],
     ['a drawing of an older build', '{ "format": "arch3d" }', 'src/persistence/testing/old/first.arch3d.json'],
     ['a path to a drawing of an older build', "const FILE = 'src/persistence/testing/old/dev-workflow.arch3d.json'", 'e2e/doc-tabs.spec.ts'],
+    ['an import of a shipped example', "import grammarAlone from './examples/blueprint-grammar.arch3d-ext.json'", 'src/extend/icons/contract.ts'],
+    ['an import of a shipped example', "import example from './examples/gate-before-production.arch3d-ext.json'", 'src/extend/rule/contract.ts'],
     ["an earlier ending named after today's", 'a diagram (.kit.json or .arch3d.json) read, changed or tidied', 'skills/arch3d/SKILL.md'],
     ["the entry of a server's answer", '  "entry": { "mcpServers": { "arch3d": { "command": "node", "args": ["mcp"] } } },', 'docs/api.md'],
     ["the guard's own file", "const KEPT_WORD = 'arch3d'", 'scripts/name-guard.mjs'],
@@ -337,6 +339,25 @@ describe('the allowed list', () => {
     const elsewhere = [reached('src/persistence/testing/dev-workflow.arch3d.json'), reached('src/persistence/testing/older/tiny.arch3d.json'), reached('src/persistence/testing/old/more/tiny.arch3d.json'), "const FILES = ['src/persistence/testing/old/tiny.txt', 'checkout.arch3d.json']\n"]
     expect(elsewhere.map((line) => rows(line, 'src/part.test.ts'))).toEqual(elsewhere.map(() => ['']))
     expect(elsewhere.map((line) => failures(line, 'scripts/lib/part.mjs'))).toEqual(elsewhere.map(() => ["scripts/lib/part.mjs:1  a drawing's ending typed in running code, and no list allows it: take it from src/name.mjs (`TECH.drawing`)"]))
+  })
+
+  it('lets the two imports that bring a shipped example into its kind’s contract stand in running code, with every word of the declaration, and no other import of an example', () => {
+    const failures = (text: string, file: string) => nameFailures({ places: placesOf(file, text), halves: [], lists: listsOf(() => null) }).failures
+    const imported = (path: string, word: string) => `import example from '${path}.${word}-ext.json'\n`
+    const words = [TECH.word, ...TECH.earlier]
+    const two: [file: string, name: string][] = [
+      ['src/extend/icons/contract.ts', 'blueprint-grammar'],
+      ['src/extend/rule/contract.ts', 'gate-before-production'],
+    ]
+    for (const [file, name] of two) {
+      const lines = words.map((word) => imported(`./examples/${name}`, word))
+      expect(lines.map((line) => rows(line, file)), file).toEqual(lines.map(() => ['an import of a shipped example']))
+      expect(lines.flatMap((line) => failures(line, file)), file).toEqual([])
+    }
+    // The same file by a longer path, as a test has it, and another example of the same folder.
+    const elsewhere = words.flatMap((word) => [imported('../extend/icons/examples/blueprint-grammar', word), imported('./examples/blueprint', word)])
+    expect(elsewhere.map((line) => rows(line, 'src/extend/icons/part.test.ts'))).toEqual(elsewhere.map(() => ['']))
+    expect(elsewhere.map((line) => failures(line, 'src/extend/icons/part.ts'))).toEqual(elsewhere.map(() => ["src/extend/icons/part.ts:1  an extension's ending typed in running code, and no list allows it: take it from src/name.mjs (`TECH.extension`)"]))
   })
 })
 
@@ -553,14 +574,11 @@ describe('a spelling that follows the technical word', () => {
     expect(copies.map(([path, line]) => failed(line('zorb'), path, ENDING_WAITS))).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
   })
 
-  it('reads an extension’s and a pack’s file as an ending that stays, also with a drawing’s ending of today’s word behind it', () => {
+  it('reads a pack’s file as an ending that stays', () => {
     const inAPage = (file: string) => `The file \`${file}\`.\n`
-    const stay = [`costs.${KEPT_WORD}-ext.json`, `${KEPT_WORD}-pack.json`]
+    const stay = [`${KEPT_WORD}-pack.json`]
     expect(stay.map((file) => shaped(inAPage(file), ENDINGS_OF_THE_KEPT_WORD))).toEqual(stay.map(() => [AN_ENDING_THAT_STAYS]))
-    // A drawing that is named after an extension's file: the ending that stays, then the drawing's.
-    const named = [`costs.${KEPT_WORD}-ext.zorb.json`]
-    expect(named.map((file) => shaped(inAPage(file), ENDINGS_OF_THE_KEPT_WORD))).toEqual(named.map(() => [AN_ENDING_THAT_STAYS, A_DRAWING]))
-    expect([...stay, ...named].flatMap((file) => failed(inAPage(file), 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual([])
+    expect(stay.flatMap((file) => failed(inAPage(file), 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual([])
     // The ending without its dot is a drawing's alone: the kept word so, under technical words that it is not among, is no ending that stays.
     expect(shaped(`extension: '${KEPT_WORD}.json'`, FOLLOWS)).toEqual([{ shape: 'no shape', form: '', tech: undefined }])
   })
@@ -642,14 +660,14 @@ describe('a spelling that follows the technical word', () => {
   /** The note of start as a word spells it. */
   const noteOf = (word: string) => `.${word}-started.json`
 
-  it('reads the note of start of today’s word and of an earlier one as one shape, behind a dot, in any capitals and inside a pattern, and an extension’s file beside it as an ending that stays', () => {
+  it('reads the note of start of today’s word and of an earlier one as one shape, behind a dot, in any capitals and inside a pattern, and a pack’s small file beside it as an ending that stays', () => {
     const lines = (word: string) => [`The file \`${noteOf(word)}\`.\n`, `W/${noteOf(word).toUpperCase()}`, `/^\\.${word}-started\\.json$/`]
     const told = (word: string) => lines(word).map((line) => read(line).map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead })))
     expect(told('zorb')).toEqual(lines('zorb').map(() => [{ ...THE_NOTE, left: false, ahead: false }]))
     expect(told('quib')).toEqual(lines('quib').map(() => [{ ...THE_NOTE, left: true, ahead: false }]))
     // With no dot before it the word begins no note: it stands in no shape.
     expect(shaped('zorb-started.json', FOLLOWS)).toEqual([{ shape: 'no shape', form: '', tech: undefined }])
-    expect(shaped(`The files \`${noteOf('zorb')}\` and \`costs.${KEPT_WORD}-ext.json\`.\n`, FOLLOWS)).toEqual([THE_NOTE, AN_ENDING_THAT_STAYS])
+    expect(shaped(`The files \`${noteOf('zorb')}\` and \`${KEPT_WORD}-pack.json\`.\n`, FOLLOWS)).toEqual([THE_NOTE, AN_ENDING_THAT_STAYS])
     // The declaration's own words, each as the note is spelled with it.
     expect(TECH.startNote.read.map((name) => shapes(name))).toEqual(TECH.startNote.read.map(() => [['a kept shape', 'the note of start']]))
   })
@@ -668,6 +686,40 @@ describe('a spelling that follows the technical word', () => {
     expect(failedIn('quib', NOTE_WAITS)).toEqual(copies.map(() => []))
     const ahead = "the note of start spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
     expect(failedIn('zorb', NOTE_WAITS)).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
+  })
+
+  /** A made-up declaration in which an extension's ending still waits: it is written with the earlier word. */
+  const EXTENSION_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['extension'] })
+  const AN_EXTENSION = { shape: 'a kept shape', form: "an extension's ending", tech: 'extension' }
+
+  it('reads an extension’s ending of today’s word and of an earlier one as one shape: behind a dot, in any capitals, inside a pattern and inside a glob, and before a drawing’s ending', () => {
+    const lines = (word: string) => [`costs.${word}-ext.json`, `Costs.${word.toUpperCase()}-EXT.JSON`, `/\\.${word}-ext\\.json$/`, `import.meta.glob('./*.${word}-ext.json', { import: 'default' })`]
+    const told = (word: string) => lines(word).map((line) => read(line).map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead })))
+    expect(told('zorb')).toEqual(lines('zorb').map(() => [{ ...AN_EXTENSION, left: false, ahead: false }]))
+    expect(told('quib')).toEqual(lines('quib').map(() => [{ ...AN_EXTENSION, left: true, ahead: false }]))
+    // A drawing that is named after an extension's file, in capitals too: the extension's ending stands before the drawing's.
+    const named = ['costs.quib-ext.zorb.json', 'Costs.QUIB-EXT.ZORB.JSON']
+    expect(named.map((file) => shaped(file, FOLLOWS))).toEqual(named.map(() => [AN_EXTENSION, A_DRAWING]))
+    // The declaration's own words, each as an extension's file is spelled with it.
+    expect(TECH.extension.read.map((ending) => shapes(`costs${ending}`))).toEqual(TECH.extension.read.map(() => [['a kept shape', "an extension's ending"]]))
+  })
+
+  it('fails an extension’s ending that running code types, with either word, and an earlier one in a page, a comment and a test, and holds a copy to the earlier word while the form waits in notYet', () => {
+    const typedEnding = "an extension's ending typed in running code, and no list allows it: take it from src/name.mjs (`TECH.extension`)"
+    const code = "const file = id + '.zorb-ext.json'\nconst before = id + '.quib-ext.json'\n"
+    const typed = [1, 2].map((line) => `src/part.ts:${line}  ${typedEnding}`)
+    expect(failed(code, 'src/part.ts')).toEqual(typed)
+    expect(failed(code, 'src/part.ts', EXTENSION_WAITS)).toEqual(typed)
+    const copies: [path: string, line: (word: string) => string][] = [
+      ['docs/page.md', (word) => `An extension is a file, \`costs.${word}-ext.json\`.\n`],
+      ['src/part.ts', (word) => `// Reads \`costs.${word}-ext.json\`.\nexport const one = 1\n`],
+      ['src/part.test.ts', (word) => `expect(file).toBe('costs.${word}-ext.json')\n`],
+    ]
+    expect(copies.map(([path, line]) => failed(line('quib'), path))).toEqual(copies.map(([path]) => [`${path}:1  an earlier spelling of an extension's ending: \`npm run name\` turns it`]))
+    expect(copies.map(([path, line]) => failed(line('zorb'), path))).toEqual(copies.map(() => []))
+    expect(copies.map(([path, line]) => failed(line('quib'), path, EXTENSION_WAITS))).toEqual(copies.map(() => []))
+    const ahead = "an extension's ending spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
+    expect(copies.map(([path, line]) => failed(line('zorb'), path, EXTENSION_WAITS))).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
   })
 
   it('lets a sentence name an earlier ending of a drawing’s file after today’s, in a page, a comment and a test, and no earlier ending that stands by itself or after other words', () => {
@@ -872,7 +924,7 @@ describe('the list of the small word by itself, and running code that types the 
     // The list that once held a count for a file is not read: its row allows nothing.
     expect(heldBy(TYPED, (asked) => (asked === 'scripts/name-not-turned.tsv' ? `${FILE}\t1\t1\n` : null)).failures).toEqual(TYPED_FAILS)
     expect(held(`const STACK = '${FIRST.command}-demo-agent'\n`).failures).toEqual([typedOn(1, 'the command')])
-    expect(held(`// ${FIRST.display}\nconst a = 'costs.arch3d-ext.json'\n`)).toMatchObject({ failures: [], said: [] })
+    expect(held(`// ${FIRST.display}\nconst a = 'arch3d-pack.json'\n`)).toMatchObject({ failures: [], said: [] })
     expect(held(TYPED, '', 'src/ui/part.test.ts')).toMatchObject({ failures: [], said: [] })
   })
 
@@ -1171,7 +1223,7 @@ describe('an earlier name of the product', () => {
   })
 
   it('lets a spelling that outlives the name stand after the name has changed', () => {
-    expect(said('open costs.arch3d-ext.json', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
+    expect(said('open arch3d-pack.json', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
   })
 })
 
@@ -1338,6 +1390,21 @@ describe('the guard on the files that git tracks', () => {
     expect(copies.length).toBeGreaterThan(0)
     expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine)).toEqual([])
     expect(places.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds an extension’s ending in the copies of this checkout, each with the word that the form is written with, and none that running code types', (context) => {
+    const endings = walkedOrSkip(context).places.filter((place) => place.tech === 'extension')
+    const written = TECH.notYet.includes('extension') ? TECH.earlier[0] : TECH.word
+    const copies = endings.filter((place) => place.kind === 'a copy')
+    expect(copies.length).toBeGreaterThan(0)
+    expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine)).toEqual([])
+    expect(endings.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('names every tracked file of an extension with the ending that the declaration writes', (context) => {
+    const files = walkedOrSkip(context).tracked.filter((path) => TECH.extension.read.some((end) => path.endsWith(end)))
+    expect(files.length).toBeGreaterThan(0)
+    expect(files.filter((path) => !path.endsWith(TECH.extension.written))).toEqual([])
   })
 
   it('finds the heading of each link of this checkout’s pages', (context) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TECH } from '../name.mjs'
 import { examplesIn } from './examples'
 
 describe('the examples a kind ships', () => {
@@ -17,5 +18,10 @@ describe('the examples a kind ships', () => {
   it('fall back on the file\'s own name where the file says none', async () => {
     const files = { './folder/plain.arch3d-ext.json': async () => ({ name: 7 }), './bare.arch3d-ext.json': async () => 'no object' }
     expect((await examplesIn(files)).map((one) => one.name)).toEqual(['bare', 'plain'])
+  })
+
+  it('names an example after its file under every ending of an extension’s file, where the file says no name', async () => {
+    const files = Object.fromEntries(TECH.extension.read.map((end, at) => [`./folder/plain-${at}${end}`, async () => ({})]))
+    expect((await examplesIn(files)).map((one) => one.name)).toEqual(TECH.extension.read.map((_end, at) => `plain-${at}`))
   })
 })

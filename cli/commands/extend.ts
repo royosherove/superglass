@@ -5,7 +5,7 @@ import type { ExtensionsPort, Said } from '../../src/api/extensions'
 import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
 import { kinds, noSuchKind } from '../../src/extend/kinds'
 import type { KindRow } from '../../src/extend/kinds'
-import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
+import { NAME as PRODUCT_NAME, TECH } from '../../src/name.mjs'
 import { flag, text } from '../args'
 import type { Parsed } from '../args'
 import type { ArchClient } from '../client'
@@ -72,7 +72,7 @@ function outcome(said: Said): Outcome {
 
 /** An extension as a file has it. What is not JSON is no extension, and the door is not asked. */
 async function readExtension(ctx: Context, file: string | undefined): Promise<unknown> {
-  if (file === undefined) usage('Give the file of the extension (costs.arch3d-ext.json), or - for standard input.')
+  if (file === undefined) usage(`Give the file of the extension (costs${TECH.extension.written}), or - for standard input.`)
   const source = await readSource(ctx.io, file)
   try {
     return JSON.parse(source.text) as unknown
@@ -161,8 +161,8 @@ Options
 
 Examples
   ${PRODUCT_NAME.command} extension contract view
-  ${PRODUCT_NAME.command} extension try costs.arch3d-ext.json --diagram "Ticket to merged pull request"
-  ${PRODUCT_NAME.command} extension add costs.arch3d-ext.json
+  ${PRODUCT_NAME.command} extension try costs${TECH.extension.written} --diagram "Ticket to merged pull request"
+  ${PRODUCT_NAME.command} extension add costs${TECH.extension.written}
   ${PRODUCT_NAME.command} extension off x-costs`
 }
 

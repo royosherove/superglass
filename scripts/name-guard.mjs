@@ -15,8 +15,8 @@
 //     does not have; where an earlier name of the product is left (`npm run name` turns it);
 //   - where a spelling that follows the technical word of the declaration (`TECH`) is typed in running code,
 //     and where a copy spells it with another word than the one that is written; the changelog may say an
-//     earlier one, a sentence may name an earlier ending after today's, and a path may name a drawing of an
-//     older build as that build named it;
+//     earlier one, a sentence may name an earlier ending after today's, a path may name a drawing of an older
+//     build as that build named it, and an import may name a shipped example by its file;
 //   - where a copy that no build writes says something else than the declaration (package.json,
 //     package-lock.json, index.html, the skill's first page), where the declaration imports anything, and
 //     where its own files spell the name beside the declaration itself and the list of the earlier names.
@@ -370,18 +370,19 @@ const ENDS_A_STARTERS_DRAWING = new RegExp(`^${ENDS_AS_JSON}`, 'i')
 const ENDS_THE_NOTE_OF_START = new RegExp(`^-started${ENDS_AS_JSON}`, 'i')
 
 /**
- * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: the
- * kind of file or none, a second ending or none, and how the ending ends. `drawing`,
- * behind a technical word: a second ending or none, and how the ending ends. `run`, behind a technical word:
- * `-run`, a second ending or none, and how the ending ends. A second ending is a dot, the kept
- * word or a technical word, and the kind of a run or of an extension, or none: a file that is named after
- * another file has that file's ending before its own. Made once for each list of technical words.
+ * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: a
+ * second ending or none, and how the ending ends. `drawing`, behind a technical word: a second ending or none,
+ * and how the ending ends. `run`, behind a technical word: `-run`, a second ending or none, and how the ending
+ * ends. `extension`, behind a technical word: `-ext`, a second ending or none, and how the ending ends. A second
+ * ending is a dot, the kept word or a technical word, and the kind of a run or of an extension, or none: a file
+ * that is named after another file has that file's ending before its own. Made once for each list of technical
+ * words.
  */
 const afterADot = new Map()
 function afterADotOf(tech) {
   if (!afterADot.has(tech)) {
     const second = String.raw`(?:\.(?:${[...new Set([KEPT_WORD, tech.word, ...tech.earlier])].join('|')})(?:-(?:run|ext))?)?`
-    afterADot.set(tech, { kept: new RegExp(String.raw`^(?:-ext)?${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i'), run: new RegExp(String.raw`^-run${second}${ENDS_AS_JSON}`, 'i') })
+    afterADot.set(tech, { kept: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i'), drawing: new RegExp(`^${second}${ENDS_AS_JSON}`, 'i'), run: new RegExp(String.raw`^-run${second}${ENDS_AS_JSON}`, 'i'), extension: new RegExp(String.raw`^-ext${second}${ENDS_AS_JSON}`, 'i') })
   }
   return afterADot.get(tech)
 }
@@ -446,7 +447,9 @@ const KEPT_SHAPES = [
   // The note that `start` leaves in a workspace: a dot, a technical word and `-started.json`, in any capitals and
   // inside a pattern.
   { form: 'the note of start', tech: 'startNote', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_THE_NOTE_OF_START.test(after) },
-  // The endings that stay: an extension, a pack's small file. In any capitals and inside a pattern.
+  // An extension's file ends with a dot, a technical word, `-ext` and `.json`. In any capitals, inside a pattern and before a second ending.
+  { form: "an extension's ending", tech: 'extension', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && afterADotOf(tech).extension.test(after) },
+  // The ending that stays: a pack's small file. In any capitals and inside a pattern.
   {
     form: "a file's ending or name",
     is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && ((before.endsWith('.') && afterADotOf(tech).kept.test(after)) || /^-pack\.json(?!\w)/i.test(after)),
@@ -602,6 +605,13 @@ const ALLOWED = [
     why: 'These lines reach such a drawing by its path, and the file keeps the name that an older build gave it.',
     beforeKept: true,
     spellings: [spelled('testing/old/<name>.arch3d.json', { before: /testing\/old\/[^/\s'"`]+\.$/, after: /^\.json(?!\w)/ })],
+  },
+  // Each spelling names one file, under every technical word of the declaration: the row stands through a change of that word.
+  {
+    row: 'an import of a shipped example',
+    why: "An import names its file by its letters, which no code can make. These two lines of running code bring a shipped example into its kind's contract, and a hand turns them with the file.",
+    beforeKept: true,
+    spellings: ['blueprint-grammar', 'gate-before-production'].map((name) => ({ said: `from './examples/${name}.<word>-ext.json'`, tests: false, is: ({ word, before, after }) => isTechWord(word, TECH) && before.endsWith(` from './examples/${name}.`) && after.startsWith("-ext.json'") })),
   },
   // A spelling is not handed the technical words: the ending that stands first is any word between two dots.
   {

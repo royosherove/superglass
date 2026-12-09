@@ -1,3 +1,4 @@
+import { fileEndWritten } from '../model/fileEnds'
 import { isMark } from '../model/formatMarks'
 import { cutTo } from '../model/line'
 import { NAME } from '../name.mjs'
@@ -29,8 +30,8 @@ import type { KindRow } from './kinds'
 
 export const EXTENSION_FORMAT = 'arch3d-extension'
 export const EXTENSION_VERSION = 1
-/** How a file of one extension ends. Its name is `<id>.arch3d-ext.json`, made from the checked id. */
-export const EXTENSION_SUFFIX = '.arch3d-ext.json'
+/** The ending that a new extension's file gets. Its name is the checked id and this ending. */
+export const EXTENSION_SUFFIX = fileEndWritten('extension')
 
 export { isExtensionId }
 

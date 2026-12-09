@@ -172,6 +172,8 @@ const TECH_SPELLINGS = {
   run: (word) => `.${word}-run.json`,
   /** The name of the note that `start` leaves in a workspace: where its app answers. */
   startNote: (word) => `.${word}-started.json`,
+  /** The ending of the file of one extension. */
+  extension: (word) => `.${word}-ext.json`,
 }
 
 /** Why three words may not be the technical words, or nothing. */
@@ -209,5 +211,5 @@ export function techForms({ word, earlier, notYet }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix'],
+  notYet: ['healthName', 'header', 'pageMark', 'fileMark', 'browserPrefix', 'extension'],
 })

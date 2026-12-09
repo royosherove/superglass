@@ -134,7 +134,7 @@ async function commandLineSays(notYet: readonly string[]) {
   const top = topHelp()
   const helps = new Map(COMMANDS.map((command) => [command.name, commandHelp(command)]))
   const help = (command: string): string => helps.get(command) ?? ''
-  return { ending: tech.drawing.written, head: tech.variable.written, skill: tech.skill.written, note: tech.startNote.written, top, refusal, show: help('show'), start: help('start'), stop: help('stop'), texts: [top, refusal, ...helps.values()] }
+  return { ending: tech.drawing.written, head: tech.variable.written, skill: tech.skill.written, note: tech.startNote.written, extensionEnd: tech.extension.written, top, refusal, show: help('show'), start: help('start'), stop: help('stop'), extension: help('extension'), texts: [top, refusal, ...helps.values()] }
 }
 
 describe('made-up technical words in the declaration’s place', () => {
@@ -201,5 +201,15 @@ describe('made-up technical words in the declaration’s place', () => {
     expect(waiting.stop).toContain(`${waiting.note}, is read in`)
     expect(linesWith([turned.note], waiting.texts)).toEqual([])
     expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.note, turned.note)))
+  })
+
+  it('the help of extension says an extension’s ending as the declaration writes it: the earlier one while the form waits, the new one once it has turned, and no other letter turns with it', async () => {
+    const waiting = await commandLineSays(['extension'])
+    const turned = await commandLineSays([])
+    // A text that types an ending by its letters says that ending under any declaration.
+    expect(linesWith(TECH.extension.read, [...waiting.texts, ...turned.texts])).toEqual([])
+    expect(linesWith([waiting.extensionEnd], [waiting.extension])).toHaveLength(2)
+    expect(linesWith([turned.extensionEnd], waiting.texts)).toEqual([])
+    expect(turned.texts).toEqual(waiting.texts.map((text) => text.replaceAll(waiting.extensionEnd, turned.extensionEnd)))
   })
 })
