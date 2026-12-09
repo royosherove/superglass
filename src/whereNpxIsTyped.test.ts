@@ -155,6 +155,20 @@ describe.skipIf(!existsSync(join(ROOT, '.git')))('the line `npx superglass`, in 
   })
 })
 
+/**
+ * npm sets the executable bit of a "bin" file the first time it runs the command from a clone. Git tracks that
+ * bit, so a "bin" file that git tracks as a plain file shows as changed from then on.
+ */
+describe.skipIf(!existsSync(join(ROOT, '.git')))('every file that package.json names under "bin"', () => {
+  it('is tracked by git as a program (mode 100755)', () => {
+    const { bin } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { bin: Record<string, string> }
+    const programs = [...new Set(Object.values(bin))]
+    const mode = (file: string): string => execFileSync('git', ['ls-files', '-s', '--', file], { cwd: ROOT, encoding: 'utf8' }).slice(0, 6)
+    expect(programs).not.toEqual([])
+    expect(programs.map((file) => `${mode(file)} ${file}`)).toEqual(programs.map((file) => `100755 ${file}`))
+  })
+})
+
 describe('how a place is held to say its folder', () => {
   const page = (...lines: string[]): number[] => placesWithoutFolder('page.md', lines.join('\n'))
 
