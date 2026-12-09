@@ -203,6 +203,16 @@ describe('superglass extension, on a workspace folder with no server', () => {
   it('an id that is not there exits with 3, in the shelf\'s sentence', async () => {
     expect(await onFolder('show', 'x-cost')).toMatchObject({ code: EXIT.notFound, err: 'superglass: There is no extension "x-cost". Extensions: none.' })
   })
+
+  it('list says an id that has two files in one line that names both, and off answers that there is no such extension', async () => {
+    await onFolder('add', file, '--accept')
+    const names = TECH.extension.read.map((end) => `x-costs${end}`)
+    const text = await readFile(path.join(dir, 'extensions', `x-costs${TECH.extension.written}`), 'utf8')
+    for (const name of names) await writeFile(path.join(dir, 'extensions', name), text)
+    const line = `- x-costs: its file is not read. It has 2 files in the workspace's folder "extensions", ${names.join(' and ')}: the app reads none of them until only one is left (move the others out or rename them).`
+    expect((await onFolder('list')).out.split('\n')).toContain(line)
+    expect(await onFolder('off', 'x-costs')).toMatchObject({ code: EXIT.notFound, err: 'superglass: There is no extension "x-costs". Extensions: none.' })
+  })
 })
 
 describe('one list, whether a server or the folder is asked', () => {

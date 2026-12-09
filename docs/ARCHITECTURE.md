@@ -2391,7 +2391,11 @@ the command line, the bounds and the contract of each kind in full. The app regi
   temporary file and a rename, so a reader never sees half of one. The folder is looked at again at every
   question and a file is read again when its time or size changed, so a file laid there by hand is seen at the
   next question: one that does not pass the door is listed with its fault, taken in nowhere and never written
-  over; one whose name is not its id is passed over. `openExtensionShelf(workspaceDir)` is how the server, and
+  over; one whose name is not its id is passed over. A file is found under every ending that is read
+  (`src/model/fileEnds.ts`) and is written and removed under the name that it has; a new one gets the ending
+  that is written. An id that has a file under more than one ending is listed once, with a fault that names
+  its files, and none of them is read or written: the earlier states are kept by id.
+  `openExtensionShelf(workspaceDir)` is how the server, and
   the command line on a folder with no server, open it: the kinds are registered, the work of each is at hand
   (the shelf asks the door at every put and does not wait for it), and the process's own list (`known()`)
   follows the shelf from then on, so that what the server answers of views and of icon sets is what a tab

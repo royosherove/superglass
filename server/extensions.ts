@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
@@ -7,7 +7,7 @@ import { listingOf, tryExtension } from '../src/api/extensions'
 import { isRecord } from '../src/api/fields'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { takeIconSetsHere } from '../src/extend/icons/here'
-import { EXTENSION_SUFFIX, isExtensionId, parseExtension, serializeExtension, tooLongToRead } from '../src/extend/format'
+import { isExtensionId, parseExtension, serializeExtension, tooLongToRead } from '../src/extend/format'
 import type { Extension } from '../src/extend/format'
 import { kinds, workOf } from '../src/extend/kinds'
 import { lookBeforeKnown, setKnown } from '../src/extend/known'
@@ -15,6 +15,7 @@ import type { Known, TakenOut } from '../src/extend/known'
 import { faultsSaid, Shelf } from '../src/extend/shelf'
 import type { Asker, Pile, ShelfAnswer, ShelfKeeper, StreamNews } from '../src/extend/shelf'
 import { settle } from '../src/extend/taking'
+import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument } from '../src/model/types'
 import { HISTORY_FOLDER } from './history'
 
@@ -34,6 +35,10 @@ import { HISTORY_FOLDER } from './history'
  *   one laid there by hand is seen at the next question, by the shelf and by this process's own list (which
  *   looks before it is read, once in a turn of the process). One that does not pass the door is listed with
  *   its fault and taken in nowhere; one whose name is not its id is passed over.
+ * - A file is found under every ending that is read (src/model/fileEnds.ts) and is written and removed under the
+ *   name that it has; a new one gets the ending that is written. An id that has more than one file is listed
+ *   once, with a fault that names its files, and none of them is read or written: the earlier states are kept
+ *   by id.
  * - Every step is done when it returns (the files are read and written in place), so two requests never
  *   interleave a read and a write of one extension.
  */
@@ -58,6 +63,11 @@ function drop(file: string): void {
   }
 }
 
+/** The id that a name of the folder holds: none for a name that begins with a dot, or that has no ending of an extension's file. */
+function idOfFile(name: string): string | undefined {
+  return name.startsWith('.') ? undefined : fileNameParts('extension', name)?.stem
+}
+
 /** What a kept file's text is, under the id its name gives: null for a file whose name is not its id. */
 function entryOf(id: string, text: string): Known | null {
   const read = parseExtension(text, { kept: true })
@@ -73,6 +83,14 @@ function byArrival(a: Known, b: Known): number {
 
 /** What the keeper answers where the folder cannot take a file: the machine's own error and path stay out of it. */
 const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDER}" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.`
+
+/**
+ * What is said of an id that has more than one file in the folder: its files as they lie, and a way on that loses
+ * none of them. `whose` is what the sentence is said of: "It" behind the id in a list, or the id between
+ * quotation marks.
+ */
+const severalFiles = (whose: string, names: readonly string[]): string =>
+  `${whose} has ${names.length} files in the workspace's folder "${EXTENSIONS_FOLDER}", ${names.slice(0, -1).join(', ')} and ${names.at(-1)}: the app reads none of them until only one is left (move the others out or rename them).`
 
 /** How the file of a state ends, by its pile: both piles of an id lie in `.history/<id>/`. */
 const PILE_SUFFIX: Record<Pile, string> = { behind: '.json', ahead: '.ahead.json' }
@@ -145,13 +163,8 @@ class FolderKeeper implements ShelfKeeper {
   }
 
   entries(): Known[] {
-    const found: Known[] = []
-    for (const name of namesIn(this.dir)) {
-      if (!name.endsWith(EXTENSION_SUFFIX) || name.startsWith('.')) continue
-      const entry = this.look(name.slice(0, -EXTENSION_SUFFIX.length))?.entry
-      if (entry) found.push(entry)
-    }
-    return found.sort(byArrival)
+    const ids = new Set(namesIn(this.dir).flatMap((name) => idOfFile(name) ?? []))
+    return [...ids].flatMap((id) => this.look(id)?.entry ?? []).sort(byArrival)
   }
 
   read(id: string): Extension | undefined {
@@ -166,7 +179,9 @@ class FolderKeeper implements ShelfKeeper {
 
   write(extension: Extension): string | null {
     if (!isExtensionId(extension.id)) throw new Error(`"${extension.id}" cannot be a file of this shelf.`)
-    const file = this.fileOf(extension.id)
+    const lying = this.lying(extension.id)
+    if (lying.length > 1) return severalFiles(`"${extension.id}"`, lying)
+    const file = this.fileOf(extension.id, lying)
     const text = serializeExtension(extension)
     const temporary = path.join(this.dir, `.${extension.id}.${randomBytes(6).toString('hex')}.tmp`)
     try {
@@ -183,7 +198,9 @@ class FolderKeeper implements ShelfKeeper {
 
   remove(id: string): string | null {
     if (!isExtensionId(id)) return null
-    const file = this.fileOf(id)
+    const lying = this.lying(id)
+    if (lying.length > 1) return severalFiles(`"${id}"`, lying)
+    const file = this.fileOf(id, lying)
     try {
       rmSync(file, { force: true })
     } catch {
@@ -242,8 +259,14 @@ class FolderKeeper implements ShelfKeeper {
     this.tidy(id)
   }
 
-  private fileOf(id: string): string {
-    return path.join(this.dir, `${id}${EXTENSION_SUFFIX}`)
+  /** The names of an id's files that lie in the folder, in the order in which the endings are read. The disk is asked at each call. */
+  private lying(id: string): string[] {
+    return fileNamesRead('extension', id).filter((name) => existsSync(path.join(this.dir, name)))
+  }
+
+  /** The file of an id as it lies: the first of its files that are there, else the name that a new file is written with. */
+  private fileOf(id: string, lying: readonly string[]): string {
+    return path.join(this.dir, lying[0] ?? fileNameWritten('extension', id))
   }
 
   /** The folder that holds both piles of an id. */
@@ -279,9 +302,14 @@ class FolderKeeper implements ShelfKeeper {
     }
   }
 
-  /** What the file of an id is now: an extension or a fault, with the mark of its text; undefined where no file is there. */
+  /**
+   * What the file of an id is now: an extension or a fault, with the mark of its text; undefined where no file is
+   * there. Where more than one file lies, none is read: the fault names them.
+   */
   private look(id: string): { entry: Known | null; mark: string } | undefined {
-    const file = this.fileOf(id)
+    const lying = this.lying(id)
+    if (lying.length > 1) return { entry: { id, extension: null, fault: severalFiles('It', lying) }, mark: '' }
+    const file = this.fileOf(id, lying)
     return this.seen.look(file, (size) => {
       const unread = tooLongToRead(size, 'bytes')
       if (unread) return { entry: { id, extension: null, fault: unread }, mark: '' }

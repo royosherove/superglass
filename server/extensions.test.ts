@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +10,7 @@ import type { News } from '../src/extend/shelf'
 import { forgetTaking, registerTaker, takenIds } from '../src/extend/taking'
 import { askWorkspace, holdsNothing } from '../src/extend/workspace'
 import costs from '../src/extend/view/examples/costs.arch3d-ext.json'
+import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { openExtensionShelf } from './extensions'
@@ -477,6 +478,114 @@ describe('the folder', () => {
     expect(states).toHaveLength(10)
     const abouts = await Promise.all(states.map(async (name) => JSON.parse(await readFile(path.join(folder, '.history', 'x-costs', name), 'utf8')).about))
     expect(abouts).toEqual(['State 2.', 'State 3.', 'State 4.', 'State 5.', 'State 6.', 'State 7.', 'State 8.', 'State 9.', 'State 10.', 'State 11.'])
+  })
+})
+
+describe('the folder, where a file has either ending of an extension\'s file', () => {
+  /** The ending that a new file gets, and the one that is read and never written. */
+  const WRITTEN = TECH.extension.written
+  const OTHER = TECH.extension.read.find((end) => end !== WRITTEN) as string
+  const written = (id: string): string => path.join(folder, `${id}${WRITTEN}`)
+  const other = (id: string): string => path.join(folder, `${id}${OTHER}`)
+  /** The names of the extensions' files: what lies in the folder but its hidden names. */
+  const files = async (): Promise<string[]> => (await names(folder)).filter((name) => !name.startsWith('.'))
+  /** The fault of an id that has a file under both endings: the names in the order in which the endings are read. */
+  const twoFiles = (id: string): string =>
+    `It has 2 files in the workspace's folder "extensions", ${TECH.extension.read.map((end) => `${id}${end}`).join(' and ')}: the app reads none of them until only one is left (move the others out or rename them).`
+
+  /** An extension that was added and changed once, in a file of the ending that is not written. */
+  async function keptUnderTheOther(id = 'x-costs'): Promise<void> {
+    await call('PUT', `/api/extensions/${id}?accept=1`, view(id), 'cli')
+    await call('PUT', `/api/extensions/${id}`, view(id, 'Costs', 'Changed.'), 'cli')
+    await rename(written(id), other(id))
+  }
+
+  it('lists an extension whose file has the ending that is not written, under its id, and reads it, switches it, changes it and puts it back in that file: the folder holds one file for it, under the name that it had', async () => {
+    await keptUnderTheOther()
+    const inItsFile = async (): Promise<any> => JSON.parse(await readFile(other('x-costs'), 'utf8'))
+    expect((await call('GET', '/api/extensions')).body.extensions).toEqual([expect.objectContaining({ id: 'x-costs', kind: 'view', about: 'Changed.', accepted: true, canPutBack: true })])
+    expect((await call('GET', '/api/extensions/x-costs')).body).toEqual(await inItsFile())
+    expect((await call('POST', '/api/extensions/x-costs/state', { on: false }, 'mcp')).body).toMatchObject({ ok: true, what: 'off' })
+    expect(await inItsFile()).toMatchObject({ on: false })
+    expect((await call('PUT', '/api/extensions/x-costs', view('x-costs', 'Costs', 'Changed again.'), 'cli')).body).toMatchObject({ ok: true, what: 'changed' })
+    expect(await inItsFile()).toMatchObject({ about: 'Changed again.' })
+    const back = await call('POST', '/api/extensions/x-costs/undo', undefined, 'cli')
+    expect(back.body).toMatchObject({ ok: true, what: 'back', extension: { about: 'Changed.', on: false } })
+    expect(await inItsFile()).toEqual(back.body.extension)
+    expect(await files()).toEqual([`x-costs${OTHER}`])
+  })
+
+  it('gives a new id the ending that is written, and lays no second file at a put on an id that is there under either ending', async () => {
+    await call('PUT', '/api/extensions/x-new', view('x-new'), 'mcp')
+    await keptUnderTheOther('x-old')
+    expect(await files()).toEqual([`x-new${WRITTEN}`, `x-old${OTHER}`])
+    for (const id of ['x-new', 'x-old']) expect((await call('PUT', `/api/extensions/${id}`, view(id, 'Costs', 'Put again.'), 'mcp')).body, id).toMatchObject({ ok: true, extension: { about: 'Put again.' } })
+    expect(await files()).toEqual([`x-new${WRITTEN}`, `x-old${OTHER}`])
+  })
+
+  it('lists an id that has a file under both endings once, with the sentence that names both files, and reads, changes, switches, takes out and puts back nothing of it: both files and the kept states are as they were', async () => {
+    await keptUnderTheOther()
+    await copyFile(other('x-costs'), written('x-costs'))
+    const asItLies = async (): Promise<unknown> => ({
+      files: await Promise.all([written('x-costs'), other('x-costs')].map((file) => readFile(file, 'utf8'))),
+      states: await names(path.join(folder, '.history', 'x-costs')),
+    })
+    const before = await asItLies()
+    const { body } = await call('GET', '/api/extensions')
+    expect(body.extensions).toEqual([{ id: 'x-costs', kind: null, name: 'x-costs', about: '', by: null, made: '', changed: '', accepted: false, on: false, fault: twoFiles('x-costs'), canPutBack: false, canPutNewer: false }])
+    expect(body.takenOut).toEqual([])
+    const notThere = { status: 404, body: { error: 'There is no extension "x-costs". Extensions: none.' } }
+    expect(await call('GET', '/api/extensions/x-costs')).toEqual(notThere)
+    expect(await call('POST', '/api/extensions/x-costs/state', { on: false })).toEqual(notThere)
+    expect(await call('DELETE', '/api/extensions/x-costs')).toEqual(notThere)
+    const notRead = { status: 409, body: { error: `"x-costs" is kept here as a file that this app does not read: ${twoFiles('x-costs')} Mend that file or remove it, then send this again.` } }
+    expect(await call('PUT', '/api/extensions/x-costs', view('x-costs', 'Costs', 'Put over two files.'), 'mcp')).toEqual(notRead)
+    expect(await call('POST', '/api/extensions/x-costs/undo')).toEqual(notRead)
+    expect(await asItLies()).toEqual(before)
+  })
+
+  it('once one of the two files is moved out, the other is the extension again, with its earlier states', async () => {
+    for (const [goes, stays] of [
+      [written, other],
+      [other, written],
+    ]) {
+      await rm(folder, { recursive: true, force: true })
+      await keptUnderTheOther()
+      await copyFile(other('x-costs'), written('x-costs'))
+      expect((await call('GET', '/api/extensions')).body.extensions).toMatchObject([{ id: 'x-costs', kind: null }])
+      await rename(goes('x-costs'), path.join(root, 'moved-out.json'))
+      expect((await call('GET', '/api/extensions')).body.extensions).toMatchObject([{ id: 'x-costs', kind: 'view', about: 'Changed.', canPutBack: true }])
+      expect((await call('POST', '/api/extensions/x-costs/undo')).body).toMatchObject({ ok: true, what: 'back', extension: { about: 'What each shape costs in a run.' } })
+      expect(await files()).toEqual([path.basename(stays('x-costs'))])
+    }
+  })
+
+  it('takes out an extension whose file has the ending that is not written by removing that file, and puts it back as a file of the ending that is written', async () => {
+    await keptUnderTheOther()
+    expect((await call('DELETE', '/api/extensions/x-costs', undefined, 'mcp')).body).toMatchObject({ ok: true, what: 'removed' })
+    expect(await files()).toEqual([])
+    expect((await call('GET', '/api/extensions')).body).toMatchObject({ extensions: [], takenOut: [{ id: 'x-costs' }] })
+    expect((await call('POST', '/api/extensions/x-costs/undo', undefined, 'cli')).body).toMatchObject({ ok: true, what: 'back', extension: { about: 'Changed.' } })
+    expect(await files()).toEqual([`x-costs${WRITTEN}`])
+  })
+
+  it('says an id that has three files in the same sentence, with its count and every name, where the declaration reads three endings', async () => {
+    vi.resetModules()
+    vi.doMock('../src/name.mjs', async (theDeclaration) => {
+      const real = await theDeclaration<typeof import('../src/name.mjs')>()
+      return { ...real, TECH: real.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet: [] }) }
+    })
+    try {
+      const { TECH: madeUp } = await import('../src/name.mjs')
+      const shelf = await (await import('./extensions')).openExtensionShelf(dir)
+      const lying = madeUp.extension.read.map((end) => `x-costs${end}`)
+      await mkdir(folder, { recursive: true })
+      for (const name of lying) await writeFile(path.join(folder, name), JSON.stringify(view()))
+      expect(shelf.list()).toEqual([{ id: 'x-costs', extension: null, fault: `It has 3 files in the workspace's folder "extensions", ${lying[0]}, ${lying[1]} and ${lying[2]}: the app reads none of them until only one is left (move the others out or rename them).` }])
+    } finally {
+      vi.doUnmock('../src/name.mjs')
+      vi.resetModules()
+    }
   })
 })
 
