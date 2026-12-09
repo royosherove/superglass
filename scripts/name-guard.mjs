@@ -647,7 +647,7 @@ const ALLOWED = [
   { row: 'an earlier spelling in the changelog', why: 'The changelog says which spellings of an earlier word are still read, so it writes them. The name and the command are held there as in every page.', left: /^docs\/changelog\.md$/ },
   {
     row: "the debug handle's earlier name",
-    why: 'The app hangs its debug handle under this name too, and the export looks for it there: a script and a page from before the handle had its own name go on working.',
+    why: 'The app hangs its debug handle under this name too, and the export looks for it there, so an older script and an older build of the page still work.',
     spellings: [
       spelled('<the window>.__arch3d = debug', { before: /\)\.__$/, after: /^ = debug(?![\w$])/ }),
       spelled('?? <the window>.__arch3d', { before: /\?\? \w+\.__$/, after: /^(?![\w$])/ }),
