@@ -23,7 +23,7 @@ import type { Choices } from './store'
 
 /** What the picker offers first. Every file can be chosen: what a file is, is told from what is in it. */
 export const TRACE_FILES: FileSort = {
-  id: 'arch3d-trace',
+  id: 'trace',
   types: [{ description: 'Trace file', accept: { 'application/json': ['.json', '.jsonl', '.ndjson'] } }],
   accept: '.json,.jsonl,.ndjson,application/json,application/x-ndjson',
 }

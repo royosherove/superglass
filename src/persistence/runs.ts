@@ -18,7 +18,7 @@ import { notify, reason } from './notify'
  */
 
 const RUN_FILES: FileSort = {
-  id: 'arch3d-run',
+  id: 'run',
   types: [{ description: `${NAME.display} run`, accept: { 'application/json': ['.json'] } }],
   accept: `.json,${RUN_FILE_EXTENSION},application/json`,
 }

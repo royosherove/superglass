@@ -11,7 +11,7 @@ import { FILE_EXTENSION, fileNameFor } from './fileName'
 import { isNotADiagram, logRefusal, notify, notOpened, reason, repairList } from './notify'
 import { fileOf, forgetFileHandle, rememberFile, rememberFileName } from './openFile'
 import { fileNoted } from './opened'
-import { BACKUP_KEY, BACKUP_UNREAD_KEY, readItem } from './storage'
+import { BACKUP_KEY, BACKUP_UNREAD_KEY, readItem, wordInUse } from './storage'
 import { useKeeping } from './status'
 import { sameContent } from './wholeDocument'
 
@@ -36,7 +36,10 @@ interface PickerHost {
 
 /** A sort of file the dialogs can be asked for: a diagram, or a run in a file of its own (`runs.ts`). */
 export interface FileSort {
-  /** Lets the browser reopen the dialogs in the folder used last time for this sort of file. */
+  /**
+   * The sort's own part of the id that lets the browser reopen the dialogs in the folder used last time for this
+   * sort of file: `dialogId` puts the word that the browser is on before it.
+   */
   id: string
   // Only the last extension is named: compound ones (".superglass.json") are not accepted by every browser version.
   types: PickerFileType[]
@@ -45,7 +48,7 @@ export interface FileSort {
 }
 
 const DIAGRAM_FILES: FileSort = {
-  id: 'arch3d-diagram',
+  id: 'diagram',
   types: [{ description: `${NAME.display} diagram`, accept: { 'application/json': ['.json'] } }],
   accept: ['.json', ...fileEndsRead('drawing'), 'application/json'].join(','),
 }
@@ -56,6 +59,9 @@ function pickers(): PickerHost | null {
   if (typeof window === 'undefined' || navigator.webdriver) return null
   return window as unknown as PickerHost
 }
+
+/** The id that a dialog is handed: the technical word that the browser is on, a dash and the sort's own part. Asked at every dialog. */
+const dialogId = (sort: FileSort): string => `${wordInUse()}-${sort.id}`
 
 function errorName(error: unknown): string {
   return typeof error === 'object' && error !== null ? String((error as { name?: unknown }).name) : ''
@@ -86,7 +92,7 @@ export async function pickSaveLocation(suggestedName: string, sort: FileSort = D
   const host = pickers()
   if (!host?.showSaveFilePicker) return null
   try {
-    return await host.showSaveFilePicker({ id: sort.id, suggestedName, types: sort.types })
+    return await host.showSaveFilePicker({ id: dialogId(sort), suggestedName, types: sort.types })
   } catch (error) {
     // Dismissing the dialog is a decision. Anything else (the page may not show dialogs right now, or runs
     // inside a frame that may not) means there is no dialog to be had: download instead.
@@ -210,7 +216,7 @@ export async function pickFile(sort: FileSort = DIAGRAM_FILES): Promise<PickedFi
   const host = pickers()
   if (host?.showOpenFilePicker) {
     try {
-      const [handle] = await host.showOpenFilePicker({ id: sort.id, multiple: false, types: sort.types })
+      const [handle] = await host.showOpenFilePicker({ id: dialogId(sort), multiple: false, types: sort.types })
       return handle ? { file: await handle.getFile(), handle } : null
     } catch (error) {
       if (errorName(error) === 'AbortError') return null

@@ -39,6 +39,13 @@ const HEARS_THE_STORAGE = /\baddEventListener\(\s*'storage'/
 const OPENS_A_DATABASE = /\bindexedDB\.open\(([^,)]*)/g
 /** A name that the door made: the key under which the browser holds a key of the app, or the word that the browser is on. */
 const ASKS_THE_DOOR = /\b(?:storedKey|wordInUse)\(/
+/** An opening of a channel between tabs, and the name that it is handed. */
+const OPENS_A_CHANNEL = /\bnew BroadcastChannel\(([^,)]*)/g
+/** A file dialog that is shown, and what it is handed. */
+const SHOWS_A_DIALOG = /FilePicker\(\{([^}]*)\}/g
+
+/** Every place of the sources that a pattern finds: its file, and what the pattern's group holds there. */
+const placesOf = (pattern: RegExp) => SOURCES.flatMap(([file, text]) => [...text.matchAll(pattern)].map(([, handed]) => [file, handed] as const))
 
 /** Whether a file takes `declaredKey` from the door, or from where persistence passes it on, and calls it. */
 function asksWhoseKey(file: string, text: string): boolean {
@@ -77,5 +84,14 @@ describe('the one door to what the browser remembers, held by the sources', () =
     const openings = SOURCES.flatMap(([file, text]) => [...text.matchAll(OPENS_A_DATABASE)].map(([, name]) => [file, name] as const))
     expect(openings.map(([file]) => file)).toEqual(['src/persistence/handles.ts', 'src/persistence/pictures.ts'])
     expect(openings.filter(([, name]) => !ASKS_THE_DOOR.test(name) || /['"`]/.test(name))).toEqual([])
+  })
+
+  it('every file of src that opens a channel between tabs or shows a file dialog names it by the word in use: two files', () => {
+    const channels = placesOf(OPENS_A_CHANNEL)
+    expect(channels.map(([file]) => file)).toEqual(['src/tutorials/address.ts', 'src/tutorials/address.ts'])
+    expect(channels.filter(([, name]) => !name.startsWith('storedKey('))).toEqual([])
+    const dialogs = placesOf(SHOWS_A_DIALOG)
+    expect(dialogs.map(([file]) => file)).toEqual(['src/persistence/files.ts', 'src/persistence/files.ts'])
+    expect(dialogs.filter(([, options]) => !/\bid: dialogId\(sort\)/.test(options))).toEqual([])
   })
 })

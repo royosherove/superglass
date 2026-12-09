@@ -463,7 +463,6 @@ describe('a spelling that follows the technical word', () => {
     ['a word of a trace', `scope: { name: '${KEPT_WORD}.made-up' }`],
     ['the page’s handle', `'${KEPT_WORD}.flow.connect("ws://localhost:8787") for a WebSocket, or ${KEPT_WORD}.flow.emit({ from: "A" })'`],
     ['a field of a name in code', `const resolved = new Map(Object.entries(${KEPT_WORD}.names))`],
-    ['the name of a channel', `const OPENED = '${KEPT_WORD}.tutorial.opened'`],
   ])('tells a key of the browser from %s: %s', (_what, text) => {
     expect(new Set(shaped(text, KEYS_OF_THE_KEPT_WORD, 'src/part.ts').map(({ form, tech }) => `${form}, ${tech}`))).toEqual(new Set(['arch3d.<key>, undefined']))
     expect(failed(text, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([])
@@ -493,6 +492,12 @@ describe('a spelling that follows the technical word', () => {
     const code = "const DATABASE = 'zorb.handles'\nconst BEFORE = 'quib.handles'\n"
     expect(failed(code, 'src/part.ts', KEYS_WAIT)).toEqual([1, 2].map((line) => `src/part.ts:${line}  ${TYPED_KEY}`))
     expect(failed(`const DATABASE = '${KEPT_WORD}.handles'\n`, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([`src/part.ts:1  ${TYPED_KEY}`])
+  })
+
+  it('fails the name of a channel that running code types as a key of the browser is spelled, with either word', () => {
+    const code = "const OPENED = 'zorb.tutorial.opened'\nconst BEFORE = 'quib.tutorial.opened'\n"
+    expect(failed(code, 'src/part.ts', KEYS_WAIT)).toEqual([1, 2].map((line) => `src/part.ts:${line}  ${TYPED_KEY}`))
+    expect(failed(`const OPENED = '${KEPT_WORD}.tutorial.opened'\n`, 'src/part.ts', KEYS_OF_THE_KEPT_WORD)).toEqual([`src/part.ts:1  ${TYPED_KEY}`])
   })
 
   it('takes today’s word before .git, and at a sentence’s end before a closing mark, for no key of the browser', () => {

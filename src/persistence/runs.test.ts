@@ -567,7 +567,7 @@ describe('a run as a file', () => {
     const file = diskFile('Monday.superglass-run.json')
     const { save } = installPickers({ save: file.handle })
     expect(await saveRunToFile(RUN)).toBe(true)
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: 'arch3d-run', suggestedName: 'Ticket to merged pull request.superglass-run.json' }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: `${[TECH.word, ...TECH.earlier][TECH.browserPrefix.read.indexOf(TECH.browserPrefix.written)]}-run`, suggestedName: 'Ticket to merged pull request.superglass-run.json' }))
     expect(file.writes).toEqual([serializeRun(RUN)])
     expect(downloads).toHaveLength(0)
     expect(toasts.messages()).toEqual(['Saved “Monday.superglass-run.json”.'])

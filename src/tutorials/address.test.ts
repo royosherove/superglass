@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TECH } from '../name.mjs'
 import { useKeeping } from '../persistence/status'
 import { useDoc } from '../store/docStore'
 import { storedElsewhere } from '../store/doorTestkit'
 import { useUI } from '../store/uiStore'
-import { FROM_KEY, goBack, goToTutorial, hearNewTab, holdsNothingOfAPersons, runsWhere, tutorialAddress, wayBack } from './address'
+import { FROM_KEY, goBack, goToTutorial, hearNewTab, holdsNothingOfAPersons, runsWhere, sayOpened, tutorialAddress, wayBack } from './address'
 import { TUTORIALS_KEY } from './progress'
 import { fillRunning } from './running'
 
@@ -25,6 +26,10 @@ vi.mock('../store/browserMemory', async (original) =>
   (await import('../store/doorTestkit')).doorHearingElsewhere(await original<typeof import('../store/browserMemory')>(), () => door.elsewhere),
 )
 
+/** What a key of the app begins with as it is declared, and under the first other word that is read. */
+const WRITTEN = TECH.browserPrefix.written
+const OTHER = TECH.browserPrefix.read.find((prefix) => prefix !== WRITTEN) ?? WRITTEN
+
 const firstRun = (): void => {
   useKeeping.setState({ firstRunSample: 'agent-platform-2027', browserCopy: 'kept', restored: false, fileName: null })
   useDoc.setState({ past: [], future: [], dirty: false })
@@ -33,6 +38,7 @@ const firstRun = (): void => {
 beforeEach(() => {
   session.practice = false
   window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
   window.sessionStorage.clear()
   useTraces?.setState({ inHand: null })
   useUI.setState({ toasts: [] })
@@ -41,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   door.elsewhere = false
 })
 
@@ -144,5 +151,24 @@ describe('hearing the new tab', () => {
     expect(useUI.getState().toasts).toHaveLength(0)
     window.dispatchEvent(new StorageEvent('storage', { key: storedElsewhere(TUTORIALS_KEY), ...note }))
     expect(useUI.getState().toasts).toHaveLength(1)
+  })
+
+  it('the tab that listens and the tab that speaks open one channel, named by the word in use: the prefix of that word and the channel\'s own part', () => {
+    // The browser keeps its tutorials' note under the word that is not written, and holds no other key.
+    window.localStorage.setItem(`${OTHER}${TUTORIALS_KEY.slice(WRITTEN.length)}`, '{}')
+    const opened: string[] = []
+    /** A channel as far as the two tabs ask it: it notes the name that it is opened with. */
+    class StandInChannel {
+      constructor(name: string) {
+        opened.push(name)
+      }
+      postMessage = (): void => undefined
+      close = (): void => undefined
+    }
+    vi.stubGlobal('BroadcastChannel', StandInChannel)
+
+    hearNewTab('firstSteps', 'First steps')
+    sayOpened('firstSteps')
+    expect(opened).toEqual([`${OTHER}tutorial.opened`, `${OTHER}tutorial.opened`])
   })
 })

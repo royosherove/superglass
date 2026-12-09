@@ -1,7 +1,7 @@
 import { toast } from '../commands/context'
 import { inPractice } from '../persistence/practice'
 import { useKeeping } from '../persistence/status'
-import { browserKey, declaredKey, readTabItem, writeTabItem } from '../store/browserMemory'
+import { browserKey, declaredKey, readTabItem, storedKey, writeTabItem } from '../store/browserMemory'
 import { useDoc } from '../store/docStore'
 import { doorOf } from './doors'
 import { parseProgress, TUTORIALS_KEY } from './progress'
@@ -79,8 +79,11 @@ export function goBack(): boolean {
   return true
 }
 
-/** Where a tab that opens a tutorial says so to the other tabs of this browser. Nothing is kept by it. */
-const OPENED = 'arch3d.tutorial.opened'
+/**
+ * Where a tab that opens a tutorial says so to the other tabs of this browser. Nothing is kept by it. It is named
+ * as a key of the app is, under the word that the browser is on.
+ */
+const OPENED = browserKey('tutorial.opened')
 
 let stopHearing: (() => void) | null = null
 
@@ -105,7 +108,7 @@ export function hearNewTab(id: string, title: string): void {
   // its first task once more): the tab's own word always is.
   let channel: BroadcastChannel | null = null
   try {
-    channel = new BroadcastChannel(OPENED)
+    channel = new BroadcastChannel(storedKey(OPENED))
     channel.onmessage = (event: MessageEvent) => {
       if ((event.data as { opened?: unknown } | null)?.opened === id) heard()
     }
@@ -122,7 +125,7 @@ export function hearNewTab(id: string, title: string): void {
 export function sayOpened(id: string): void {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return
   try {
-    const channel = new BroadcastChannel(OPENED)
+    const channel = new BroadcastChannel(storedKey(OPENED))
     channel.postMessage({ opened: id })
     channel.close()
   } catch {

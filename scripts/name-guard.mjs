@@ -397,10 +397,9 @@ const beforeADotAndALetter = (after) => /^\.[A-Za-z]/.test(after) && !/^\.(?:cmd
 
 /**
  * What stands behind the word and its dot and is no key of the browser, each as the whole of it: a word of a
- * trace, the name of the tutorials' channel, and the page's handle in a line of
- * script, which goes on with a dot or a bracket.
+ * trace, and the page's handle in a line of script, which goes on with a dot or a bracket.
  */
-const NO_KEY_AFTER_THE_DOT = /^\.(?:(?:shape|why|added|cost|made[_-]up|tutorial\.opened)(?![\w.-])|flow[.(])/
+const NO_KEY_AFTER_THE_DOT = /^\.(?:(?:shape|why|added|cost|made[_-]up)(?![\w.-])|flow[.(])/
 
 /**
  * Whether the word stands as a key of the browser's storage does. Right after a quotation mark or a backtick,
@@ -474,7 +473,7 @@ const KEPT_SHAPES = [
   { form: "an agent's profile", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && ((before.endsWith('agents/') && /^\.json(?!\w)/.test(after)) || before.endsWith('--agent ')) },
   { form: 'a key of the browser', tech: 'browserPrefix', is: ({ word, before, after }, tech) => isTechWord(word, tech) && standsAsAKeyOfTheBrowser(before, after) },
   // What else stands as the word, a dot and a letter: a word of a trace, the page's handle in a line of script, a
-  // field of a name in code, the name of a channel, and a key where no mark and no sentence shows it.
+  // field of a name in code, and a key where no mark and no sentence shows it.
   { form: 'arch3d.<key>', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && beforeADotAndALetter(after) },
   { form: 'a word of a trace', is: ({ word, before, after }) => word === KEPT_WORD && !/[\w.-]$/.test(before) && /^:[a-z]/.test(after) },
   // The word after a dot in code: a field of a file, of a settings file, of `window`. No change of the name can turn it by its letters.
@@ -621,7 +620,7 @@ const ALLOWED = [
   {
     row: 'an inner name',
     why: 'A name inside the code that no person and no other program reads.',
-    spellings: ['isArch3dRoot', 'isArch3dSkill', 'isArch3dTool', 'arch3dServerIsUp', 'arch3dEdgeFaded', 'arch3dEdgeRamped', 'arch3dEdgeGlowing', 'arch3dEdgeLine', 'arch3dEdgeTinted', 'arch3d-own-parts-at-start', 'arch3d-ignore-output', 'arch3d-worker-without-artwork', 'arch3d-packs-without-spaces', 'arch3d-handle-cursor', 'arch3d-frames', 'arch3d-diagram', 'arch3d-trace'].map(whole),
+    spellings: ['isArch3dRoot', 'isArch3dSkill', 'isArch3dTool', 'arch3dServerIsUp', 'arch3dEdgeFaded', 'arch3dEdgeRamped', 'arch3dEdgeGlowing', 'arch3dEdgeLine', 'arch3dEdgeTinted', 'arch3d-own-parts-at-start', 'arch3d-ignore-output', 'arch3d-worker-without-artwork', 'arch3d-packs-without-spaces', 'arch3d-handle-cursor', 'arch3d-frames'].map(whole),
   },
   { row: "the tests' helper", why: 'The tests call the command line through a helper of this name.', spellings: [{ said: 'arch3d(…)', tests: true, is: (place) => place.word === KEPT_WORD && aloneBefore(place) && place.after.startsWith('(') }] },
   {

@@ -8,7 +8,8 @@ import { STRANGERS_NAME_ALONE, strangersName } from '../testing/strangersName'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
 import { openDocumentFromText } from './documents'
-import { openDocumentFromFile, saveDocumentToFile } from './files'
+import { openDocumentFromFile, pickFile, pickSaveLocation, saveDocumentToFile } from './files'
+import type { FileSort } from './files'
 import { initPersistence, openFromFile, reopenPrevious, saveToFile, shutdownPersistence, startNewDocument, useKeeping } from './index'
 import { repairList } from './notify'
 import { noteFile } from './opened'
@@ -38,6 +39,12 @@ vi.mock('../samples', async () => (await import('./testing/app')).fakeSamplesMod
 /** The ending that a new file of a drawing gets, and the one that only a file that is there can have. */
 const WRITTEN = TECH.drawing.written
 const OTHER = TECH.drawing.read.find((end) => end !== WRITTEN) ?? WRITTEN
+
+/** What a key of the app begins with as it is declared, and under the first other word that is read. */
+const KEYS_WRITTEN = TECH.browserPrefix.written
+const KEYS_OTHER = TECH.browserPrefix.read.find((prefix) => prefix !== KEYS_WRITTEN) ?? KEYS_WRITTEN
+/** The technical word that such a prefix is made of. */
+const wordOf = (prefix: string): string => [TECH.word, ...TECH.earlier][TECH.browserPrefix.read.indexOf(prefix)]
 
 let toasts: ReturnType<typeof recordToasts>
 let downloads: Download[]
@@ -191,6 +198,29 @@ describe('saving where the browser can write files in place', () => {
     expect(labels(parseDocument(file.contents).doc)).toEqual(expect.arrayContaining(['First', 'Second']))
     expect(downloads).toEqual([])
     expect(toasts.messages()).toEqual(['Saved “Welcome example.superglass.json”.', 'Saved “Welcome example.superglass.json”.'])
+  })
+
+  it.each<[browser: string, prefix: string, held: string[]]>([
+    ['a browser of the word that is not written', KEYS_OTHER, [`${KEYS_OTHER}names`]],
+    ['a browser that holds no key', KEYS_WRITTEN, []],
+  ])('hands the dialogs of Save and of Open the id of the word in use, a dash and the sort’s own part: in %s', async (_browser, prefix, held) => {
+    localStorage.clear()
+    for (const key of held) localStorage.setItem(key, 'on')
+    const saved = diskFile(`Welcome example${WRITTEN}`)
+    const opened = diskFile(`Payments${WRITTEN}`, serializeDocument(diagram('Payments')))
+    const { save, open } = installPickers({ save: saved.handle, open: opened.handle })
+    const notes: FileSort = { id: 'notes', types: [], accept: '.txt' }
+
+    await pickSaveLocation('notes.txt', notes)
+    await pickFile(notes)
+    edit()
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(await openDocumentFromFile()).toBe(true)
+
+    for (const dialog of [save, open]) {
+      expect(dialog).toHaveBeenNthCalledWith(1, expect.objectContaining({ id: `${wordOf(prefix)}-notes` }))
+      expect(dialog).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: `${wordOf(prefix)}-diagram` }))
+    }
   })
 
   it('does nothing at all when the dialog is dismissed', async () => {
