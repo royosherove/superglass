@@ -38,7 +38,7 @@ const NAME = 'walk-extend'
 const DIAGRAM = 'ticket-to-pull-request'
 /** The shipped example the stand-in sends: its id and the name its tab wears. */
 const COSTS = { id: 'x-costs', name: 'Costs' }
-const BUILT_IN_TABS = ['Build', 'Story', 'Simulate', 'Observe', 'Bottleneck']
+const BUILT_IN_TABS = ['Build', 'Story', 'Simulate', 'Observe', 'Bottleneck', 'Movie', 'Phases']
 const VIEWPORT = { width: 1600, height: 1000 }
 /** The stand-in as the walk's agent config names it: the server must list exactly this as its default. */
 const STAND_IN = { id: 'fake', name: 'Stand-in agent of the walk' }
@@ -384,13 +384,13 @@ const STEPS = {
     expect('the stand-in answered: its turn says what the shelf answered', words.includes('The shelf answered 200'), words)
     expect('the chat\'s activity line says "Offered a view: Costs"', words.includes(`Offered a view: ${COSTS.name}`), words)
     if (expect('the card stands', ms !== null)) timeAt(step, 'the card after Enter', ms, 2000)
-    expect('there is no sixth tab', JSON.stringify(await tabs(page)) === JSON.stringify(BUILT_IN_TABS), await tabs(page))
+    expect('there is no tab after the built-in views', JSON.stringify(await tabs(page)) === JSON.stringify(BUILT_IN_TABS), await tabs(page))
     expect('the folder holds one file, and it says accepted false', folder() === `${COSTS.id}.superglass-ext.json` && kept()?.accepted === false && kept()?.by === 'agent', `${folder()}; ${stamps()}`)
   },
 
   async W3({ page, expect }) {
     await card(page).getByRole('button', { name: 'Add to my app' }).click()
-    expect(`the tab "${COSTS.name}" is on the strip, after the five`, (await hasTab(page)) && JSON.stringify(await tabs(page)) === JSON.stringify([...BUILT_IN_TABS, COSTS.name]), await tabs(page))
+    expect(`the tab "${COSTS.name}" is on the strip, after the built-in views`, (await hasTab(page)) && JSON.stringify(await tabs(page)) === JSON.stringify([...BUILT_IN_TABS, COSTS.name]), await tabs(page))
     expect('a toast says it is added', (await toasts(page)).some((message) => message.startsWith(`${COSTS.name} is added.`)), await toasts(page))
     expect('the file says accepted true', kept()?.accepted === true, stamps())
   },
@@ -523,7 +523,7 @@ async function takeAllOut(page, errors) {
   await openDialog(page)
   await dialogRow(page).getByRole('button', { name: /^Take out/ }).click()
   await closeDialog(page)
-  expect('all is taken out: the strip is the five', (await hasTab(page, false)) && JSON.stringify(await tabs(page)) === JSON.stringify(BUILT_IN_TABS), await tabs(page))
+  expect('all is taken out: the strip is the built-in views', (await hasTab(page, false)) && JSON.stringify(await tabs(page)) === JSON.stringify(BUILT_IN_TABS), await tabs(page))
   expect('the page raised no error in the whole walk', errors.length === 0, errors.join(' | '))
   expect('the folder holds only .history/', folder() === '.history', folder())
 }

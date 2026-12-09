@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Gauge } from 'lucide-react'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FACTORY_VIEWS, isAddedView, isBuiltInView, useUI, withView } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
@@ -166,6 +167,14 @@ describe('the five', () => {
     expect(() => registerViewRow({ ...viewRow('story')! })).toThrow('The view story is on the list already.')
     expect(() => replaceViewRow({ ...viewRow('story')!, name: 'Tale' })).toThrow('Story is one of the five: its row stays as it is.')
     expect(viewName('story')).toBe('Story')
+  })
+})
+
+describe('the walk of the extensions (scripts/walk-extend.mjs)', () => {
+  it('expects the tabs of the built-in views on the strip by the names and in the order that the app gives them', () => {
+    // The walk is a plain script that runs as soon as it is loaded, so its list is read from its text.
+    const [, list = '[]'] = /^const BUILT_IN_TABS = (\[.*\])$/m.exec(readFileSync('scripts/walk-extend.mjs', 'utf8')) ?? []
+    expect(JSON.parse(list.replace(/'/g, '"')), 'BUILT_IN_TABS of scripts/walk-extend.mjs').toEqual(viewsWithTab().map(viewName))
   })
 })
 
