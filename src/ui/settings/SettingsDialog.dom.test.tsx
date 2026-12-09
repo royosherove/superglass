@@ -69,7 +69,7 @@ describe('the dialog', () => {
 
   it('opens with the keyboard on the first row, and no line under its parts says what Tab, Enter and Esc do', () => {
     expect(document.activeElement).toBe(document.querySelector('.settings__row .k-select'))
-    expect([...dialog()!.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.lastElementChild?.className)).toEqual(['settings__part', 'settings__part', 'settings__part'])
+    expect([...dialog()!.querySelectorAll('[role="tabpanel"]')].map((panel) => panel.lastElementChild?.className)).toEqual(['settings__part', 'settings__part', 'settings__part', 'settings-packs'])
   })
 
   it('is not drawn while another dialog, or none, is open', () => {
@@ -89,13 +89,13 @@ const showing = () => ({
 const key = (name: string): void => act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })))
 
 describe('the tabs', () => {
-  it('are "Mouse", "Look" and "Agent" on one strip, and a plain opening shows "Mouse" with its two parts', () => {
-    expect(tabs().map((tab) => tab.textContent)).toEqual(['Mouse', 'Look', 'Agent'])
+  it('are "Mouse", "Look", "Agent" and "Icon packs" on one strip, and a plain opening shows "Mouse" with its two parts', () => {
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['Mouse', 'Look', 'Agent', 'Icon packs'])
     expect(showing()).toEqual({ tab: 'Mouse', parts: ['Mouse and track pad', 'Card of a shape'] })
   })
 
-  it('keep the six parts of the two tabs that do not show in the page, each in its hidden panel', () => {
-    expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 2], [true, 4], [true, 2]])
+  it('keep the six parts of the two tabs that do not show, and the one section of "Icon packs", in the page, each in its hidden panel', () => {
+    expect([...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')].map((panel) => [panel.hidden, panel.querySelectorAll('[data-settings-part]').length])).toEqual([[false, 2], [true, 4], [true, 2], [true, 1]])
   })
 
   it('the Right key on the strip shows "Look" with its four parts and keeps the keyboard on the strip; Left and Right go round at the ends', () => {
@@ -106,9 +106,11 @@ describe('the tabs', () => {
     key('ArrowRight')
     expect(showing()).toEqual({ tab: 'Agent', parts: ['Connections', 'Agent’s style guide'] })
     key('ArrowRight')
+    expect(showing()).toEqual({ tab: 'Icon packs', parts: [] })
+    key('ArrowRight')
     expect(showing().tab).toBe('Mouse')
     key('ArrowLeft')
-    expect(showing().tab).toBe('Agent')
+    expect(showing().tab).toBe('Icon packs')
   })
 
   it('a part keeps what it says while another tab shows: the line of what a choice moved stands after Right and Left', () => {

@@ -4,14 +4,14 @@ import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
- * The tabs of the dialog "Settings": "Mouse", "Look" and "Agent" across its top. A person opens the dialog with
+ * The tabs of the dialog "Settings": "Mouse", "Look", "Agent" and "Icon packs" across its top. A person opens the dialog with
  * its key in a window of 1280 x 720, in the classic and in the simple interface, and moves in it by real keys.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=tiny&mode=2d', simple: 'sample=tiny&mode=2d&shell=lean' }
-const TABS = ['Mouse', 'Look', 'Agent']
+const TABS = ['Mouse', 'Look', 'Agent', 'Icon packs']
 /** The command that makes the words of the window one step larger. */
 const TEXT_LARGER = 'settings.textLarger'
 
@@ -36,7 +36,7 @@ const keyboardOn = (page: Page): Promise<string> =>
 
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
-    test('the three tabs stand on one line and no word of them is cut, at each of the four interface text sizes', async ({ page }) => {
+    test('the tabs stand on one line and no word of them is cut, at each of the four interface text sizes', async ({ page }) => {
       await openSettings(page, query)
       for (const { step, said } of TEXT_STEPS) {
         const strip = await dialog(page).getByRole('tablist').evaluate((list) => {
@@ -60,7 +60,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // The dialog comes up growing for a moment: it is read once it has its place.
       await expect.poll(() => boxOf(dialog(page))).toEqual({ left: 340, top: 24, width: 600, height: 672 })
       const first = await stands()
-      for (const words of ['Look', 'Agent', 'Mouse']) {
+      for (const words of ['Look', 'Agent', 'Icon packs', 'Mouse']) {
         await toSettingsTab(page, words)
         expect(await stands(), words).toEqual(first)
         // The rows that show are that tab's alone, under the strip and over the foot.

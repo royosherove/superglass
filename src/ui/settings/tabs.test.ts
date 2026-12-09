@@ -9,11 +9,12 @@ describe('the tabs of Settings', () => {
     expect(SETTINGS_TABS.flatMap((tab) => tab.parts).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
   })
 
-  it('are "Mouse" with the mouse and the card of a shape; "Look" with the marker, the zone walls, the flags and, last, the text size; "Agent" with the connections and the style guide', () => {
+  it('are "Mouse" with the mouse and the card of a shape; "Look" with the marker, the zone walls, the flags and, last, the text size; "Agent" with the connections and the style guide; "Icon packs" with no part of the list', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, ...tab.parts.map(headingOf)])).toEqual([
       ['Mouse', 'Mouse and track pad', 'Card of a shape'],
       ['Look', 'Marker on what is selected', 'Zone walls', 'Start and end flags', 'Interface text size'],
       ['Agent', 'Connections', 'Agent’s style guide'],
+      ['Icon packs'],
     ])
   })
 

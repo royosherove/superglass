@@ -39,6 +39,11 @@
   overflow-y: auto;
 }
 
+/* The panel of the icon packs is a stop of the Tab key; the ring sits inside, so that the dialog does not cut it. */
+.settings__panel:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 /* A part keeps its own height: a tab that holds more than fits scrolls, it never presses its parts together. */
 .settings__panel > .settings__part {
   flex: none;
@@ -55,7 +60,8 @@
   margin-top: var(--sp-5);
 }
 
-.settings__part-head {
+.settings__part-head,
+.settings-packs__head {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 600;
@@ -189,4 +195,92 @@
   grid-column: 2;
   grid-row: 1 / span 2;
   border-radius: var(--radius-sm);
+}
+
+/*
+ * The tab "Icon packs": rows of words under their headings. A row's name is the size a room reads; what it holds
+ * and its folder's name stand after it, quieter, and every folder's name begins at the same place.
+ */
+.settings-packs {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+
+.settings-packs__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.settings-packs__group {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.settings-packs__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0 0 0 var(--sp-4);
+  list-style: none;
+}
+
+.settings-packs__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 11em);
+  column-gap: var(--sp-3);
+  align-items: baseline;
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+
+.settings-packs__holds {
+  grid-column: 2;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+/* A folder's name is said whole: a long one breaks, it is never cut. */
+.settings-packs__folder {
+  grid-column: 3;
+  color: var(--text-muted);
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+/* A line that keeps rows behind it (./Fold.tsx): one button over the tab's width, marked by which way it is. */
+.settings-fold__line {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--sp-1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-lg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.settings-fold__mark::before {
+  content: '▸';
+  color: var(--text-muted);
+}
+
+.settings-fold__line[aria-expanded='true'] .settings-fold__mark::before {
+  content: '▾';
+}
+
+.settings-fold__rows {
+  padding-top: var(--sp-1);
 }
