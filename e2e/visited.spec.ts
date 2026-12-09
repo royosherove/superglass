@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { nodePosition, openApp, shapeOnPage, stageCentre } from './helpers.ts'
+import { nodePosition, openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 
 /**
  * A person pages back and forward between the places they visited, as in a browser's history, by two arrows
@@ -278,6 +278,7 @@ async function openExample(page: Page, name: string): Promise<void> {
   await expect.poll(async () => (await drawing(page)).name).toBe(name)
   await page.keyboard.press('2')
   await page.waitForFunction(() => window.__arch3d.useUI.getState().viewMode === '2d')
+  await viewAtRest(page)
 }
 
 /** A click on a shape of a drawing that has just come onto the stage: pressed until it lands. */
