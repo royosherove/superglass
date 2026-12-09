@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { placesOf } from '../scripts/name-guard.mjs'
 import { CHECKS_VARIABLES, variableNames, VARIABLES } from './api/variables.mjs'
@@ -91,5 +91,17 @@ describe('who reads a variable of the product', () => {
     const said = text.indexOf('setTwiceSaid(process.env)')
     expect(said).toBeGreaterThan(-1)
     expect(text.indexOf('startServer(')).toBeGreaterThan(said)
+  })
+
+  it('the scripts’ shared harness, started by itself, takes the renderer from its variable under today’s name before the earlier one and under the earlier one where it alone is set, and refuses a word under the name that was set', () => {
+    // The harness by itself, in an environment of the row's own: this process sets no name.
+    const harness = pathToFileURL(join(ROOT, 'scripts/lib/harness.mjs')).href
+    const started = (env: Record<string, string>) => spawnSync(process.execPath, ['--input-type=module', '-e', 'process.stdout.write((await import(process.argv[1])).CHROMIUM_ARGS[0])', harness], { env, encoding: 'utf8' })
+    const [todays, earlier] = variableNames('ANGLE')
+    expect(started({ [earlier]: 'gl-egl' })).toMatchObject({ status: 0, stdout: '--use-angle=gl-egl' })
+    expect(started({ [earlier]: 'gl-egl', [todays]: 'vulkan' })).toMatchObject({ status: 0, stdout: '--use-angle=vulkan' })
+    const refused = started({ [earlier]: 'no!' })
+    expect(refused.status).not.toBe(0)
+    expect(refused.stderr).toContain(`${earlier} is "no!"`)
   })
 })

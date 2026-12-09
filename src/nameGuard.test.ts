@@ -159,8 +159,8 @@ describe('the shape of a place', () => {
     ['arch3d-model:abc', 'a format id or mark'],
     ["'arch3d.names'", 'a key of the browser'],
     ["'arch3d.shape'", 'arch3d.<key>'],
-    ['ARCH3D_PORT', 'ARCH3D_<NAME>'],
-    ['process.env.ARCH3D_DIR', 'ARCH3D_<NAME>'],
+    ['ARCH3D_PORT', "a variable's name"],
+    ['process.env.ARCH3D_DIR', "a variable's name"],
     ['X-Arch3D-Client', 'X-Arch3D-<Word>'],
     ['x-arch3d-client', 'X-Arch3D-<Word>'],
     ['mcp__arch3d__add_shape', "a tool's name"],
@@ -179,7 +179,7 @@ describe('the shape of a place', () => {
     ['<meta name="arch3d-packs" content="1">', 'a format id or mark'],
     ['{ arch3dChat: 1 }', 'a format id or mark'],
     ["tools: ['@arch3d']", "a tool's name"],
-    ['/`(ARCH3D_[A-Z_]+)=<address>`/', 'ARCH3D_<NAME>'],
+    ['/`(ARCH3D_[A-Z_]+)=<address>`/', "a variable's name"],
     ['mcp_servers.arch3d.command', "the MCP server's key"],
     ['entry.mcpServers.arch3d', "the MCP server's key"],
     ['gemini --allowed-mcp-server-names arch3d -p <prompt>', "the MCP server's key"],
@@ -272,7 +272,7 @@ describe('the shape of a place', () => {
 
   it('names each place by its file, its line, its kind and its shape, in the order it is read', () => {
     const text = `${NAME.display}\na plain line\n${NAME.npx} serve and ARCH3D_PORT`
-    expect(placesOf('docs/page.md', text, ['serve']).map(placeLine)).toEqual(['docs/page.md:1  a copy, a page  the display name', 'docs/page.md:3  a copy, a page  the command, after npx', 'docs/page.md:3  a copy, a page  a kept shape, ARCH3D_<NAME>'])
+    expect(placesOf('docs/page.md', text, ['serve']).map(placeLine)).toEqual(['docs/page.md:1  a copy, a page  the display name', 'docs/page.md:3  a copy, a page  the command, after npx', "docs/page.md:3  a copy, a page  a kept shape, a variable's name"])
   })
 
   it('says nothing of a text that does not hold the name', () => {
@@ -568,6 +568,43 @@ describe('a spelling that follows the technical word', () => {
     expect(alone.map((text) => failed(text, 'docs/page.md', ENDINGS_OF_THE_KEPT_WORD))).toEqual(alone.map(() => ["docs/page.md:1  an earlier spelling of a drawing's ending: `npm run name` turns it"]))
   })
 
+  /** A made-up declaration in which a variable's name still waits: it is written with the earlier word. */
+  const VARIABLE_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['variable'] })
+  const A_VARIABLE = { shape: 'a kept shape', form: "a variable's name", tech: 'variable' }
+
+  it('reads a variable’s name of today’s word and of an earlier one as one shape: in capitals before an underscore and a capital or a digit, behind `process.env.` and inside a pattern; the word in small letters before an underscore is none', () => {
+    const lines = (word: string) => [`${word}_PORT`, `${word}_3D`, `process.env.${word}_DIR`, `/\`(${word}_[A-Z_]+)=<address>\`/`, `/^(?:${word}_)?PORT$/`]
+    const told = (word: string, tech = FOLLOWS) => lines(word).map((line) => read(line, 'docs/page.md', tech).map(({ shape, form, tech: key, left, ahead }) => ({ shape, form, tech: key, left, ahead })))
+    expect(told('ZORB')).toEqual(lines('ZORB').map(() => [{ ...A_VARIABLE, left: false, ahead: false }]))
+    expect(told('QUIB')).toEqual(lines('QUIB').map(() => [{ ...A_VARIABLE, left: true, ahead: false }]))
+    // While the form waits, the earlier word is the one that is written: it is not left, and today's is ahead.
+    expect(told('QUIB', VARIABLE_WAITS)).toEqual(lines('QUIB').map(() => [{ ...A_VARIABLE, left: false, ahead: false }]))
+    expect(told('ZORB', VARIABLE_WAITS)).toEqual(lines('ZORB').map(() => [{ ...A_VARIABLE, left: false, ahead: true }]))
+    // In small letters, or with one capital, the word before an underscore is found and is no variable; before two underscores it is a tool's name.
+    expect(['zorb_PORT', 'quib_port', 'Zorb_PORT'].map((line) => read(line).map(({ tech }) => tech))).toEqual([[undefined], [undefined], [undefined]])
+    expect(shaped('zorb__open', FOLLOWS)).toEqual([{ shape: 'a kept shape', form: "a tool's name", tech: 'mcpKey' }])
+    // The declaration's own heads, each with a variable's own name behind it.
+    expect(TECH.variable.read.map((head) => shapes(`${head}PORT`))).toEqual(TECH.variable.read.map(() => [['a kept shape', "a variable's name"]]))
+  })
+
+  it('fails a variable’s name that running code types, with either word, and an earlier one in a page, a comment and a test, and holds a copy to the earlier word while the form waits in notYet', () => {
+    const typedName = "a variable's name typed in running code, and no list allows it: take it from src/name.mjs (`TECH.variable`)"
+    const code = "const port = process.env.ZORB_PORT\nconst before = process.env['QUIB_PORT']\nconst said = 'set QUIB_DIR'\n"
+    const typed = [1, 2, 3].map((line) => `src/part.ts:${line}  ${typedName}`)
+    expect(failed(code, 'src/part.ts')).toEqual(typed)
+    expect(failed(code, 'src/part.ts', VARIABLE_WAITS)).toEqual(typed)
+    const copies: [path: string, line: (word: string) => string][] = [
+      ['docs/page.md', (word) => `Set \`${word}_PORT\` to another port.\n`],
+      ['src/part.ts', (word) => `// Reads ${word}_PORT.\nexport const one = 1\n`],
+      ['src/part.test.ts', (word) => `expect(said).toBe('set ${word}_PORT')\n`],
+    ]
+    expect(copies.map(([path, line]) => failed(line('QUIB'), path))).toEqual(copies.map(([path]) => [`${path}:1  an earlier spelling of a variable's name: \`npm run name\` turns it`]))
+    expect(copies.map(([path, line]) => failed(line('ZORB'), path))).toEqual(copies.map(() => []))
+    expect(copies.map(([path, line]) => failed(line('QUIB'), path, VARIABLE_WAITS))).toEqual(copies.map(() => []))
+    const ahead = "a variable's name spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
+    expect(copies.map(([path, line]) => failed(line('ZORB'), path, VARIABLE_WAITS))).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
+  })
+
   /** A made-up declaration in which the MCP server's key still waits: it is written with the earlier word. */
   const KEY_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['mcpKey'] })
   /** Lines that spell the MCP server's key with a word, each with the shape that the word stands in. */
@@ -665,7 +702,7 @@ describe('the list of the small word by itself, and running code that types the 
     // The list that once held a count for a file is not read: its row allows nothing.
     expect(heldBy(TYPED, (asked) => (asked === 'scripts/name-not-turned.tsv' ? `${FILE}\t1\t1\n` : null)).failures).toEqual(TYPED_FAILS)
     expect(held(`const STACK = '${FIRST.command}-demo-agent'\n`).failures).toEqual([typedOn(1, 'the command')])
-    expect(held(`// ${FIRST.display}\nconst a = 'ARCH3D_PORT'\n`)).toMatchObject({ failures: [], said: [] })
+    expect(held(`// ${FIRST.display}\nconst a = 'monday.arch3d-run.json'\n`)).toMatchObject({ failures: [], said: [] })
     expect(held(TYPED, '', 'src/ui/part.test.ts')).toMatchObject({ failures: [], said: [] })
   })
 
@@ -964,7 +1001,7 @@ describe('an earlier name of the product', () => {
   })
 
   it('lets a spelling that outlives the name stand after the name has changed', () => {
-    expect(said('open monday.arch3d-run.json with ARCH3D_PORT set', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
+    expect(said('open monday.arch3d-run.json', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
   })
 })
 
@@ -1081,6 +1118,12 @@ describe('the guard on the files that git tracks', () => {
     expect(copies.length).toBeGreaterThan(0)
     expect(copies.filter((place) => place.word.toLowerCase() !== TECH.word).map(placeLine)).toEqual([])
     expect(endings.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds a variable’s name in the copies of this checkout, and none that running code types', (context) => {
+    const names = walkedOrSkip(context).places.filter((place) => place.tech === 'variable')
+    expect(names.filter((place) => place.kind === 'a copy').length).toBeGreaterThan(0)
+    expect(names.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
   })
 
   it('finds the heading of each link of this checkout’s pages', (context) => {

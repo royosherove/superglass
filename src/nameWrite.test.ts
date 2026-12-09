@@ -63,11 +63,11 @@ const treeIn = (folder: string) => Object.fromEntries(textsIn(folder))
 /** What the command says that it left in the made tree: the small word by itself in a test, while that word is the command too. */
 const LEFT_SAID = NAME.command === KEPT_WORD ? ['Left as it is: the small word by itself, in 1 place of tests. By its letters it may be a spelling that stays, so read each once:', '  src/part.test.ts  1'] : []
 
-/** The line of the spellings that stay, as the made tree has them: the variable twice and the file's ending once, by their shapes; and, while the small word is the command too, the two that a row rules kept: where it is not, the made tree writes its three places of that word in shapes that need no row. */
+/** The line of the spellings that stay, as the made tree has them: a mark inside a file twice and the file's ending once, by their shapes; and, while the small word is the command too, the two that a row rules kept: where it is not, the made tree writes its three places of that word in shapes that need no row. */
 const KEPT_SAID =
   NAME.command === KEPT_WORD
-    ? /^ {2}- Kept as they are, by design: 5 places of spellings that files and other programs know: [A-Z0-9]+_<NAME> 2, a file's ending or name 1, a format id or mark 1, the skill's name 1\.$/
-    : /^ {2}- Kept as they are, by design: 6 places of spellings that files and other programs know: [A-Z0-9]+_<NAME> 2, the skill's folder 2, a file's ending or name 1, a format id or mark 1\.$/
+    ? /^ {2}- Kept as they are, by design: 5 places of spellings that files and other programs know: a format id or mark 3, a file's ending or name 1, the skill's name 1\.$/
+    : /^ {2}- Kept as they are, by design: 6 places of spellings that files and other programs know: a format id or mark 3, the skill's folder 2, a file's ending or name 1\.$/
 
 /** The lines of a made tree's pages that a change pushed past the wrap: longer than it after the change, and not before. */
 function pushedPast(before: Record<string, string>, turned: Record<string, string>): string[] {
@@ -300,7 +300,7 @@ describe('the command that changes the name, on a small made tree', () => {
     changeIn(folder, { to: SHORT })
     const comments = treeIn(folder)['src/part.ts'].split('\n').filter((line) => line.startsWith('//'))
     // The third says the kept small word, as the made tree writes it for this checkout: it stays to the letter.
-    expect(comments).toEqual(['// The title of an Orb window; the port comes from ARCH3D_PORT.', '// The `orb` command opens one.', today()['src/part.ts'].split('\n')[4]])
+    expect(comments).toEqual(["// The title of an Orb window; the port comes from --port, and a run's file is marked arch3d-run.", '// The `orb` command opens one.', today()['src/part.ts'].split('\n')[4]])
   })
 
   it('changes nothing at a second run, with the same words and with none, and says again what is left and what a person does by hand', () => {
@@ -885,7 +885,7 @@ describe('the command that changes the name, on a made tree that spells the home
     const { writes, said } = changeIn(folder, {})
     expect(writes).toEqual(new Map())
     expect(said[0]).toBe('No copy says an earlier name in a shape that this command turns: nothing is changed.')
-    expect(keptLine(said)).toMatch(/ of spellings that files and other programs know: the home folder 3, /)
+    expect(keptLine(said)).toMatch(/[:,] the home folder 3[,.]/)
     expect(treeIn(folder)).toEqual(waits)
   })
 

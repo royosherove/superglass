@@ -413,8 +413,10 @@ function standsAsAKeyOfTheBrowser(before, after) {
  */
 const KEPT_SHAPES = [
   { form: 'the debug handle', is: ({ word, before }) => word === KEPT_WORD && /(?:^|\W)__$/.test(before) },
-  // Also inside a pattern, where a class or a closing bracket follows the underscore.
-  { form: 'ARCH3D_<NAME>', is: ({ word, after }) => word === KEPT_WORD.toUpperCase() && /^_(?:[A-Z0-9[]|\)\?)/.test(after) },
+  // A variable of the environment: a technical word in capitals, an underscore, and a capital or a digit. Also
+  // inside a pattern, where a class or a closing bracket follows the underscore. The word in small letters
+  // before an underscore stays what it is.
+  { form: "a variable's name", tech: 'variable', is: ({ word, after }, tech) => word === word.toUpperCase() && isTechWord(word.toLowerCase(), tech) && /^_(?:[A-Z0-9[]|\)\?)/.test(after) },
   { form: 'X-Arch3D-<Word>', is: ({ before, after }) => /(?<![\w-])x-$/i.test(before) && /^-[a-z]/i.test(after) },
   // A tool of the MCP server as an agent's program names it: its key after `mcp__`, with two or three underscores after it, or as a scope.
   { form: "a tool's name", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (before.endsWith('mcp__') || /^_[_{]/.test(after) || (before.endsWith('@') && !/^[\w.-]/.test(after))) },
