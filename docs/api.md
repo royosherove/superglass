@@ -2682,6 +2682,10 @@ is looked at again at every question, so a pack is there at the next one after t
 `examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
 folder `packs/` when it starts, where nothing stands under that name.
 In the app, "My shapes" in the Insert menu shows the icons of each pack.
+**Settings** (Cmd/Ctrl+,), under **Icon packs**, lists what is installed: the icon sets and packs that come with
+Superglass, your packs, and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
+shows its folder, with a button that copies the path, and the tab says how to add more. In the list of commands
+(Cmd/Ctrl+K), type "icon pack".
 
 - **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "arch3d-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
