@@ -76,6 +76,12 @@ export const PLACE_SAYS = {
 /** The same of the app's plain interface, which has no places. */
 export const BASIC_SAYS = 'Basic: boxes and arrows. Play shows how data flows.'
 
+/**
+ * The one pressed shape, where the place line counts the drawing while none is pressed: its name, as a sentence
+ * says a name, then the name of its kind. Either stands alone where the other is not said.
+ */
+export const pressedShape = (name: string, kind: string): string => [name, kind].filter((part) => part !== '').join(', ')
+
 /*
  * Words the classic UI writes inside its own components, where nothing else can read them, written here a
  * second time: "Agent", its name for speech and what it says at a rest (src/ui/chrome/TopActions.tsx); the two

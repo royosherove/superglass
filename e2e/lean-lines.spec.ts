@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
-import { AGENT, AI_FACTORY, BASIC, BASIC_SAYS, bringsItBack, EXAMPLE_IN_FRONT, INSIDE, MENU, MENU_SAYS, MORE, NAME_LIST, NAME_SAYS, OUT, PLACE_SAYS, SAVES_A_FILE, THE_NAME } from '../src/factory/words/leanLines.ts'
+import { AGENT, AI_FACTORY, BASIC, BASIC_SAYS, bringsItBack, EXAMPLE_IN_FRONT, INSIDE, MENU, MENU_SAYS, MORE, NAME_LIST, NAME_SAYS, OUT, PLACE_SAYS, pressedShape, SAVES_A_FILE, THE_NAME } from '../src/factory/words/leanLines.ts'
 import { NOW_SIMPLE, NOW_SIMPLE_AGAIN, SIMPLE_DID_NOT_LOAD, TO_CLASSIC, TO_SIMPLE, USE_CLASSIC } from '../src/factory/words/shellSwitch.ts'
 import { keeping } from '../src/ui/chrome/keeping.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
@@ -919,5 +919,86 @@ test('Shift+0: both lines stand in Basic: six controls in the top line with “B
   const observe = SEVEN.find((one) => one.view === 'observe')!
   await expect(place(page, observe.name)).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator(SAYS)).toHaveText(observe.says)
+  expect(errors).toEqual([])
+})
+
+test('with one shape pressed in Build the place line says its name and its kind where it counts the drawing, and the stage’s own region says the press once for a screen reader; the keys that walk the window’s parts stand on the first word of what is pressed, backwards from the drawing in one step and forwards after the top line and the place line; with nothing pressed they stand on the tool line’s first control', async ({ page }) => {
+  const errors = await opened(page, `${BUILD}&shell=lean`)
+  await twoLinesStand(page)
+  const said = page.locator(`${PLACE} .lean-place__counts`)
+  const words = page.locator(`${TOOL_LINE} [data-testid="lean-pressed"] button`)
+  // The sample's agent, and its kind as the catalogue of shapes names it.
+  const named = `${pressedShape('“Review agent”', 'Ephemeral agent')}.`
+  /** The cell of the window that the keyboard is in, or the drawing. */
+  const where = () =>
+    page.evaluate(() => {
+      const active = document.activeElement
+      if (!active || active === document.body) return 'the drawing'
+      return String(active.closest('.app__top, .app__strip, .app__rail, .app__overlay, .app__dock, .app__side, .app__status')?.className ?? 'elsewhere').split(' ')[0]
+    })
+  /** One step of the round by its chord, forwards or backwards: the keyboard has moved, and where it then is. */
+  const round = async (chord: 'Alt+ControlOrMeta+.' | 'Alt+ControlOrMeta+,'): Promise<string> => {
+    const was = await page.evaluateHandle(() => document.activeElement)
+    await page.keyboard.press(chord)
+    await page.waitForFunction((before) => document.activeElement !== before, was)
+    await settled(page)
+    return where()
+  }
+  /** A press of the pointer on the sample's agent, as a hand makes it. */
+  const pressTheAgent = async (): Promise<void> => {
+    const at = await shapeOnPage(page, await shapeCalled(page, 'Review agent'))
+    await page.mouse.move(at.x - 40, at.y - 30, { steps: 3 })
+    await page.mouse.move(at.x, at.y, { steps: 5 })
+    await page.mouse.down()
+    await page.mouse.up()
+  }
+  // Every sentence that the stage's region is told from here on (src/ui/chrome/StageStatus.tsx).
+  await page.evaluate(() => {
+    const told: string[] = []
+    ;(window as unknown as { __told: string[] }).__told = told
+    const region = document.querySelector('[data-testid="stage-status"]')!
+    new MutationObserver(() => told.push(region.textContent ?? '')).observe(region, { childList: true, characterData: true, subtree: true })
+  })
+  const toldOfTheAgent = () => page.evaluate(() => (window as unknown as { __told: string[] }).__told.filter((sentence) => sentence.includes('Review agent')))
+
+  // Nothing is pressed: the line counts the drawing, and backwards from the drawing the round's first stop is the tool line's first control.
+  await expect(said).toHaveText(/^\d+ shapes, \d+ connectors\.$/)
+  expect(await round('Alt+ControlOrMeta+,')).toBe('app__status')
+  await expect(page.locator(`${TOOL_LINE} button`).first()).toBeFocused()
+  expect(await round('Alt+ControlOrMeta+.'), 'one step on').toBe('the drawing')
+
+  await pressTheAgent()
+  await expect(said).toHaveText(named)
+  const [x, , width] = await box(said)
+  expect([await said.evaluate((part) => part.scrollWidth <= part.clientWidth + 1), x + width <= 1280], 'the name and the kind are whole, inside the window').toEqual([true, true])
+  // A screen reader hears the press from the stage's region; the line's words are no live region and stand inside none.
+  await expect.poll(toldOfTheAgent).toHaveLength(1)
+  expect(await said.evaluate((part) => part.closest('[aria-live], [role="status"], [role="alert"], [role="log"]') === null), 'the line reads nothing out by itself').toBe(true)
+
+  // Backwards from the drawing, one step: the keyboard stands on the first word of what is pressed, seen there, and the shape stays pressed.
+  expect(await round('Alt+ControlOrMeta+,')).toBe('app__status')
+  await expect(words.first()).toBeFocused()
+  await expect(words.first()).toHaveText(await titleOf(page, 'edit.text'))
+  expect(await words.first().evaluate((word) => word.matches(':focus-visible')), 'the keyboard is seen on the word').toBe(true)
+  await expect(said).toHaveText(named)
+  // One step on the keyboard is the drawing's again; forwards from there the round walks the top line and the place line, and comes to that word.
+  expect(await round('Alt+ControlOrMeta+.'), 'one step on').toBe('the drawing')
+  const stops: string[] = []
+  for (let n = 0; n < 10 && stops[stops.length - 1] !== 'app__status'; n++) stops.push(await round('Alt+ControlOrMeta+.'))
+  expect([stops[0], stops[1], stops[stops.length - 1]], stops.join(', ')).toEqual(['app__top', 'app__strip', 'app__status'])
+  await expect(words.first()).toBeFocused()
+
+  // The same shape pressed again: the line says what it said, and the region is told nothing anew, for longer than it waits before it speaks.
+  await pressTheAgent()
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const until = performance.now() + 1000
+        const look = () => (performance.now() < until ? requestAnimationFrame(look) : done())
+        requestAnimationFrame(look)
+      }),
+  )
+  await expect(said).toHaveText(named)
+  expect(await toldOfTheAgent(), 'the region was told of the shape once').toHaveLength(1)
   expect(errors).toEqual([])
 })

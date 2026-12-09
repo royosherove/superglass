@@ -178,3 +178,42 @@ describe('the round and the place line of the simple UI', () => {
     expect([f6(-1), f6(-1), f6(-1), f6(-1), f6(-1), f6(-1), f6(-1)]).toEqual(['status', 'layer', 'row', 'bar', 'tool', 'menu', 'stage'])
   })
 })
+
+/*
+ * The simple UI holds the words of what is pressed at the right end of its tool line, in the status bar's cell
+ * (src/ui/lean/PressedTools.tsx): there the round lands on the first of them. No classic page holds their holder.
+ */
+describe('the round and the words of what is pressed, in the simple UI', () => {
+  const WORDS = '<button id="rename">Rename</button><button id="delete">Delete</button><button id="more">More</button>'
+
+  /** The status bar's cell as the simple UI lays it: the tool line, which ends in what is handed in, over the foot line. */
+  function pressedShell(atTheEnd: string): void {
+    document.body.innerHTML = `
+      <div class="app">
+        <div class="app__top"><button id="menu">Menu</button></div>
+        <div class="app__status">
+          <div class="lean-tools"><button id="shape">Shape…</button><button id="play">Play</button>${atTheEnd}</div>
+          <div class="lean-foot"><button id="fit">Fit</button></div>
+        </div>
+      </div>`
+  }
+
+  it('the round lands on the pressed thing’s first word where the words stand, and on the line’s first control where they do not (a guard)', () => {
+    pressedShell(`<div class="lean-pressed" role="group">${WORDS}</div>`)
+    expect([f6(), f6(), f6()]).toEqual(['menu', 'rename', 'stage'])
+    // Backwards from the drawing the words are the first stop.
+    expect(f6(-1)).toBe('rename')
+    // The cell is one part still: from any control of its two lines the next stop is the drawing.
+    document.getElementById('fit')!.focus()
+    expect(f6()).toBe('stage')
+    // Where a run is read one word stands, and it is the first.
+    pressedShell('<div class="lean-pressed" role="group"><button id="more">More</button></div>')
+    expect(f6(-1)).toBe('more')
+    // Nothing is pressed: no holder stands in the line.
+    pressedShell('')
+    expect([f6(), f6()]).toEqual(['menu', 'shape'])
+    // The words rest, under a dialog or while a diagram is on its way: a resting word takes no keyboard.
+    pressedShell(`<div class="lean-pressed" role="group" inert>${WORDS}</div>`)
+    expect([f6(), f6()]).toEqual(['menu', 'shape'])
+  })
+})

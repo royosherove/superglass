@@ -3042,7 +3042,9 @@ window" says which file holds what.
   top line in the top bar's (`src/ui/lean/TopLine.tsx`: "Menu", the drawing's name with its list, the places,
   "Present", "Agent") and the place line in the strip's (`PlaceLine.tsx`: what the open place is for, in Build
   and in Basic with the counts of shapes and connectors, "Inside …" with "Out", then the classic scenario's
-  picker, in every place but Build, and run's chip, and at its right what the app last said). The parts stay "shown", so
+  picker, in every place but Build, and run's chip, and at its right what the app last said). While one shape is
+  pressed the line says that shape's name and its kind where it says the counts, and the round of the window's
+  parts lands on the shape's first word in the tool line (`src/commands/defs/focus.ts`). The parts stay "shown", so
   every asker of `partShown` is true as written, and the modes take the cells as they take the classic parts'.
   The strip of open diagrams stands there too, under the top line (`src/ui/docTabs/Strip.tsx`), and the other
   open drawings are rows of the name's list as well

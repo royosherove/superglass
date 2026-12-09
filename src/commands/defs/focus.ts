@@ -46,7 +46,10 @@ const REGIONS: Region[] = [
   { id: 'layers', name: 'the layers', selector: '.app__side .layers' },
   { id: 'properties', name: 'the properties', selector: '.app__side .insp' },
   { id: 'agent', name: 'the agent chat', selector: '.app__side [data-agent-panel]' },
-  { id: 'status', name: 'the status bar', selector: '.app__status' },
+  // In the simple UI the cell holds the tool line, which ends in the words of what is pressed
+  // (src/ui/lean/PressedTools.tsx): the keyboard lands on the first of them where they stand and do not rest,
+  // else on the cell's first control. In the classic UI no such holder is in the page.
+  { id: 'status', name: 'the status bar', selector: '.app__status', enterAt: '.lean-pressed:not([inert])' },
 ]
 
 /** The first control inside the first of the elements that has one. */

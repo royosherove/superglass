@@ -53,6 +53,7 @@ describe('the words of the simple UI’s two lines', () => {
         movie: 'Movie: film a story, to send or to play before a room.',
       },
       BASIC_SAYS: 'Basic: boxes and arrows. Play shows how data flows.',
+      pressedShape: expect.any(Function),
       AGENT: 'Agent',
       AGENT_NAME: 'Agent chat',
       SHEET_NAMES: { layers: 'Layers', properties: 'Properties', agent: 'Agent' },
@@ -295,5 +296,9 @@ describe('the words of the simple UI’s two lines', () => {
 
   it('says at which shape the work would start and that it has nowhere to go, to the letter, around the shape as it is handed', () => {
     expect(words.nothingToPlayFrom('“Planner”')).toBe('Nothing to play yet: work starts at “Planner” and has nowhere to go.')
+  })
+
+  it('says of the one pressed shape its name and then the name of its kind, each as it is handed; and either alone where the other is not said', () => {
+    expect([words.pressedShape('“Planner”', 'AI agent'), words.pressedShape('', 'AI agent'), words.pressedShape('“AI agent”', '')]).toEqual(['“Planner”, AI agent', 'AI agent', '“AI agent”'])
   })
 })

@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp, sampleDocument } from '../../commands/defs/testkit'
 import { getCommand, isEnabled, registerCommands, runCommand } from '../../commands/registry'
+import { saidName } from '../../drop/words'
 import { BASIC_SAYS, INSIDE, MORE, OUT, PLACE_SAYS } from '../../factory/words/leanLines'
 import { createDocument } from '../../model/defaults'
+import { kindName } from '../../model/shapeWords'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -260,5 +262,42 @@ describe('the place line of the simple UI', () => {
     act(() => useUI.setState({ appMode: 'factory', factoryView: 'build' }))
     expect([says(), counts()]).toEqual([PLACE_SAYS.build, null])
     expect(line().querySelectorAll('[role="radio"]').length).toBe(0)
+  })
+
+  it('with one shape pressed the line names it and its kind, by the house’s own words for both; a name of two lines is said on one; several things are counted as today', () => {
+    draw()
+    const place = () => line().querySelector('.lean-place__counts')
+    const pressed = (nodeIds: string[], edgeIds: string[] = []) => {
+      act(() => useUI.getState().select({ nodeIds, edgeIds }))
+      return place()?.textContent ?? null
+    }
+    const shape = (id: string) => useDoc.getState().doc.nodes[id]
+    const becomes = (id: string, patch: { concept?: string; label?: string }) => {
+      act(() => useDoc.getState().updateNode(id, patch))
+      return place()?.textContent ?? null
+    }
+    // The name as a sentence says a name (src/drop/words.ts), the kind as the card and Find say it (src/model/shapeWords.ts).
+    expect(pressed(['b'])).toBe(`${saidName(shape('b').label, '')}, ${kindName(shape('b'))}.`)
+    expect(pressed(['b'])).toBe('“Route”, Diamond.')
+    expect(becomes('b', { concept: 'agent', label: 'Review\nagent' })).toBe('“Review agent”, AI agent.')
+    // A shape that still carries the name of its kind says it once, and one with no name says its kind.
+    expect([becomes('b', { label: 'AI agent' }), becomes('b', { label: 'ai  agent' }), becomes('b', { label: '' })]).toEqual(['“AI agent”.', '“ai agent”.', 'AI agent.'])
+    // Several things, and a connector, are counted as before; with nothing pressed, the drawing.
+    expect([pressed(['a', 'b']), pressed(['a'], ['ab']), pressed([], ['ab']), pressed([])]).toEqual(['2 shapes selected.', '2 selected.', '1 connector selected.', '4 shapes, 2 connectors.'])
+    // In Basic as in Build; no other place has the words.
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(pressed(['c'])).toBe('“Store”, Cylinder.')
+    act(() => useUI.setState({ appMode: 'factory', factoryView: 'observe' }))
+    expect(place()).toBeNull()
+    act(() => useUI.setState({ factoryView: 'build' }))
+    expect(place()?.textContent).toBe('“Store”, Cylinder.')
+    // A screen reader hears a press from the stage's own region (../chrome/announce.ts), once: the line reads
+    // nothing out by itself, and the same shape pressed again leaves its words as they are.
+    expect(place()!.closest('[aria-live], [role="status"], [role="alert"], [role="log"]')).toBeNull()
+    const changes = new MutationObserver(() => {})
+    changes.observe(line(), { subtree: true, childList: true, characterData: true })
+    expect(pressed(['c'])).toBe('“Store”, Cylinder.')
+    expect(changes.takeRecords()).toEqual([])
+    changes.disconnect()
   })
 })

@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { BASIC_SAYS, OUT } from '../../factory/words/leanLines'
+import { nameOnOneLine, saidName } from '../../drop/words'
+import { BASIC_SAYS, OUT, pressedShape } from '../../factory/words/leanLines'
+import { kindName } from '../../model/shapeWords'
+import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
@@ -25,7 +28,8 @@ import { SaidEarlier } from './SaidEarlier'
  * The place line of the simple UI (UI-v2): where a person is. At its left the open place's name and what it is
  * for, one sentence, the same whatever the drawing holds: what a place needs is said as in the classic UI, by
  * the run's chip on this line and by the view's own card. Build's sentence, and Basic's, is followed by the
- * counts of the drawing. Inside a shape's diagram a chip follows, with the
+ * counts of the drawing, and while one shape is pressed by that shape's name and its kind in their place.
+ * Inside a shape's diagram a chip follows, with the
  * way out, and after it the chips of what stands for a while (./Chips.tsx). Then the classic UI's own parts
  * until their spots are built: the scenario's picker, in every place but Build (there the scenario is a row of
  * "More", and the picker stands in the tool line once it is asked for: ./scenarioAsked.ts), the words of a
@@ -101,15 +105,35 @@ function Inside() {
   )
 }
 
+/** The one pressed shape: there while one shape and nothing else is selected. */
+function usePressedShape(): NodeItem | undefined {
+  const only = useUI(({ selection }) => (selection.nodeIds.length === 1 && selection.edgeIds.length === 0 ? selection.nodeIds[0] : undefined))
+  return useDoc((s) => (only === undefined ? undefined : s.doc.nodes[only]))
+}
+
 /**
- * The counts that follow Build's sentence, and Basic's: the drawing's shapes and connectors, or what is
- * selected, in the status bar's own words. Never the figure of "show only", which a chip says; nothing on a
- * drawing that holds no shape.
+ * The pressed shape in the house's own words for both: its name as a sentence says a name (on one line, cut
+ * where it is long, in quotation marks: ../../drop/words.ts), then the name of its kind
+ * (../../model/shapeWords.ts). A shape with no name is said by its kind alone; one that still carries the name
+ * of its kind says it once, as the stage's sentence for a screen reader does (../chrome/announce.ts).
+ */
+function pressedSays(shape: NodeItem): string {
+  const kind = kindName(shape)
+  const carriesItsKind = nameOnOneLine(shape.label).toLowerCase() === kind.toLowerCase()
+  return pressedShape(saidName(shape.label, ''), carriesItsKind ? '' : kind)
+}
+
+/**
+ * What follows Build's sentence, and Basic's: the one pressed shape by its name and its kind; else the counts of
+ * the drawing's shapes and connectors, or of what is selected, in the status bar's own words. Never the figure
+ * of "show only", which a chip says; nothing on a drawing that holds no shape. The words are no live region: a
+ * screen reader hears a press from the stage's own (../chrome/StageStatus.tsx), once.
  */
 function Counts() {
   const counts = useCounts()
+  const pressed = usePressedShape()
   if (counts.nodes === 0) return null
-  return <span className="lean-place__counts">{countsLabel({ ...counts, shownNodes: null })}.</span>
+  return <span className="lean-place__counts">{pressed ? pressedSays(pressed) : countsLabel({ ...counts, shownNodes: null })}.</span>
 }
 
 /**
