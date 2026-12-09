@@ -40,6 +40,10 @@ export const serverSays = (pack: Pick<Pack, 'faults' | 'left'>): string[] => (pa
 /** The line that ends in the button "My shapes…", while a pack is listed. */
 export const PLACE_FROM = 'Place their icons from'
 
+/** The heading over the icon sets that a person added, and what the row of one that is switched off says. */
+export const YOUR_SETS = 'Your icon sets'
+export const SWITCHED_OFF = 'switched off'
+
 /** The heading over the two ways to add, and each way's line: it ends in the button that does its last step. */
 export const ADD_MORE = 'Add more'
 export const ADD_A_PACK = 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then'

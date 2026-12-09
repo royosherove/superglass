@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { mcpEntry } from '../src/api/connect.ts'
@@ -8,8 +9,8 @@ import { NAME } from '../src/name.mjs'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
- * The tab "Icon packs" of the dialog "Settings": what comes with the app, the packs of the workspace, each by
- * name and folder, and how to add more. A person opens the dialog with its key in a window of 1280 x 720, in the
+ * The tab "Icon packs" of the dialog "Settings": what comes with the app, the packs of the workspace and the
+ * icon sets that a person added, each by name and where it lies, and how to add more. A person opens the dialog with its key in a window of 1280 x 720, in the
  * classic and in the simple interface, and reaches, reads and uses the tab by real keys alone. The server that
  * reads packs is stood in: the page's mark and the list it answers, and its own facts where a case reads the
  * home folder.
@@ -46,6 +47,8 @@ function packRequests(page: Page): string[] {
 const FOLDER = '/home/me/diagrams/packs'
 /** The two other folders that a server of today names: the app's own, and the workspace's extensions. */
 const FOLDERS = { shipped: '/home/me/app/builtin', extensions: '/home/me/diagrams/extensions' }
+/** An icon set as a person has one in a file: the example that the app ships of the kind. */
+const BLUEPRINT = fileURLToPath(new URL('../src/extend/icons/examples/blueprint.superglass-ext.json', import.meta.url))
 const SCRIPT = '/home/me/app/cli/bin.js'
 /** What the stood-in server says of itself: these cases read the home folder of it. */
 const FACTS: ConnectFacts = { address: 'http://127.0.0.1:4317', reach: 'this-computer', workspace: '/home/me/diagrams', home: '/home/me', command: { script: SCRIPT, built: true }, entry: mcpEntry(SCRIPT), skill: { folder: '/home/me/app/skills' }, open: [] }
@@ -264,6 +267,43 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(list(page).getByRole('button', { name: 'My shapes…', exact: true })).toBeVisible()
       await expect(look).toBeFocused()
       expect(asked).toEqual(['/api/packs', '/api/packs', '/api/packs'])
+    })
+
+    test('an icon set added in File, Extensions stands under “Your icon sets” by its name and its file’s name, and reads “switched off” once it is switched off there; no such group before', async ({ page }) => {
+      // A page that keeps what is added itself, wherever these cases run.
+      await pageMarked(page, false, ['packs', 'extensions', 'server'])
+      await openSettings(page, query)
+      await toSettingsTab(page, PACKS)
+      const head = list(page).getByRole('heading', { name: 'Your icon sets', exact: true })
+      const yours = list(page).getByRole('list', { name: 'Your icon sets', exact: true })
+      await expect(head).toHaveCount(0)
+
+      // Tab: the list, the fold, then “Add from a file…”: File, Extensions opens on the file chooser and adds the chosen set.
+      for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
+      const chooser = page.waitForEvent('filechooser')
+      await page.keyboard.press('Enter')
+      await (await chooser).setFiles(BLUEPRINT)
+      const on = page.getByRole('dialog', { name: 'Extensions' }).getByRole('switch', { name: 'Blueprint: on', exact: true })
+      await expect(on).toBeChecked()
+
+      await page.keyboard.press('Escape')
+      await showSettings(page)
+      await toSettingsTab(page, PACKS)
+      await expect(head).toBeVisible()
+      await expect.poll(() => rowsOf(yours)).toEqual(['Blueprint x-blueprint'])
+      // The browser keeps what was added on this page, so there is no folder to name.
+      await expect(list(page).locator('.k-copyline')).toHaveCount(0)
+
+      await page.keyboard.press('Escape')
+      await page.evaluate(() => window.__app.runCommand('extend.manage'))
+      // The switch of its row there, by the keyboard: the kit draws a track over a box that takes the keys.
+      await on.focus()
+      await page.keyboard.press('Space')
+      await expect(on).not.toBeChecked()
+      await page.keyboard.press('Escape')
+      await showSettings(page)
+      await toSettingsTab(page, PACKS)
+      await expect.poll(() => rowsOf(yours)).toEqual(['Blueprint switched off x-blueprint'])
     })
 
     test('with no server behind the page the tab says so, shows no folder and no “Look again”; “Add from a file…” opens the file chooser of File, Extensions', async ({ page }) => {

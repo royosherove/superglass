@@ -7,6 +7,8 @@ import { SHIPPED_SETS } from '../../art/shippedSets'
 import { customCommands } from '../../commands/defs/custom'
 import { splitDefs } from '../../commands/meta'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
+import type { Extension } from '../../extend/format'
+import { setKnown } from '../../extend/known'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { NAME } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
@@ -20,13 +22,18 @@ import { SettingsDialog } from './SettingsDialog'
 
 /**
  * The tab "Icon packs" of the dialog "Settings" as the app draws it: what comes with the app, each row read
- * from the app's own lists; the packs of the workspace as a stood-in server answers them; how to add more; and
- * a foot that has nothing of it to reset.
+ * from the app's own lists; the packs of the workspace as a stood-in server answers them; the icon sets that a
+ * person added, as the app's list of extensions holds them; how to add more; and a foot that has nothing of it
+ * to reset.
  */
 
 /** Whether the page says that a server which reads packs handed it out. */
 const mark = vi.hoisted(() => ({ laid: false }))
 vi.mock('../../extend/packs/marked', () => ({ packsAreMarked: () => mark.laid }))
+
+/** The label that the tab has once the workspace's shelf of extensions has answered: none while the page keeps what was added itself. */
+const shelf = vi.hoisted(() => ({ label: null as string | null }))
+vi.mock('../../extend/workspace', async (original) => ({ ...(await original<object>()), workspaceLabel: () => shelf.label }))
 
 /** The laying of a list's shapes into the list of commands: its own rows hold what it does. */
 const laying = vi.hoisted(() => ({ layCopiedShapes: vi.fn(async (_list: unknown) => undefined) }))
@@ -67,6 +74,13 @@ const NOT_JSON = 'Its small file is not JSON: line 3.'
 const BROKEN = aPack('broken', 'Broken', [], [], { faults: [NOT_JSON] })
 const listOf = (listed: unknown[], more: { left?: string[]; unread?: string | null } = {}) => ({ folder: FOLDER, packs: listed, left: more.left ?? [], unread: more.unread ?? null })
 
+/** Something that the app's list of extensions holds: an icon set that was added and is on, but for what `more` says. */
+const onShelf = (id: string, name: string, more: Partial<Extension> = {}) => ({ id, extension: { id, kind: 'icons', name, accepted: true, on: true, ...more } as Extension })
+const BLUEPRINT = onShelf('x-blueprint', 'Blueprint')
+const COSTS = onShelf('x-costs', 'Costs', { kind: 'view' })
+/** The tab's headings, in its order. */
+const heads = () => [...packs().querySelectorAll('h3')].map((head) => head.textContent)
+
 /** Every request for the packs that the page made of the stood-in server, and what that server answers them. Nothing else is answered. */
 let asked: string[]
 let answer: () => Promise<Response>
@@ -84,6 +98,7 @@ const COMMANDS = [...customCommands(), ...extendCommands()]
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())
   mark.laid = false
+  shelf.label = null
   asked = []
   answer = answers(listOf([]))
   vi.stubGlobal('fetch', (address: string) => {
@@ -102,6 +117,7 @@ beforeEach(() => {
 
 afterEach(() => {
   takeOutOfPage(page)
+  act(() => setKnown([]))
   act(() => useUI.getState().openDialog(null))
   unregisterCommands(COMMANDS.map((command) => command.id))
   useConnect.setState({ facts: null })
@@ -250,6 +266,55 @@ describe('your packs', () => {
     await answered()
     expect(says()).toEqual([])
     expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+  })
+})
+
+describe('your icon sets', () => {
+  it('are no group of the tab while no icon set is added: an offer that nobody added makes none, nor does an added view', () => {
+    act(() => setKnown([onShelf('x-offered', 'Offered', { accepted: false }), COSTS]))
+    press(tab('Icon packs'))
+    expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
+  })
+
+  it('stand between “Your packs” and “Add more” once one is added, in the order of the app’s list: a row says the set’s name and its id, which its file’s name begins with, and “switched off” where it is; the group follows the list, and goes with its last set', () => {
+    press(tab('Icon packs'))
+    act(() => setKnown([BLUEPRINT, COSTS, onShelf('x-sketch', 'Sketch', { on: false })]))
+    expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Your icon sets', 'Add more'])
+    expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint', 'Sketch switched off x-sketch'])
+
+    act(() => setKnown([onShelf('x-sketch', 'Sketch')]))
+    expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Sketch x-sketch'])
+    act(() => setKnown([COSTS]))
+    expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
+  })
+
+  it('stand under the folder that the workspace keeps them in, a line to copy drawn from the home folder’s sign, where the server says that folder and what was added is kept in the workspace; where the server says none, or the page keeps what was added itself, the rows stand with no folder', async () => {
+    const EXTENSIONS = '/home/me/diagrams/extensions'
+    act(() => setKnown([BLUEPRINT]))
+    shelf.label = 'this tab'
+    await shownWith({ ...listOf([]), extensions: EXTENSIONS })
+    expect(folderLines()).toEqual(['~/diagrams/packs', '~/diagrams/extensions'])
+    expect(listUnder('Your icon sets')?.previousElementSibling?.querySelector('.k-copyline__text')?.textContent).toBe('~/diagrams/extensions')
+
+    answer = answers(listOf([]))
+    press(button('Look again'))
+    await answered()
+    expect(folderLines()).toEqual(['~/diagrams/packs'])
+
+    shelf.label = null
+    answer = answers({ ...listOf([]), extensions: EXTENSIONS })
+    press(button('Look again'))
+    await answered()
+    expect(folderLines()).toEqual(['~/diagrams/packs'])
+    expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint'])
+  })
+
+  it('stand on a page with no server behind it too, where the browser keeps what was added: the rows, and no folder', () => {
+    act(() => setKnown([BLUEPRINT]))
+    press(tab('Icon packs'))
+    expect(heads()).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Your icon sets', 'Add more'])
+    expect(rowsOf(listUnder('Your icon sets'))).toEqual(['Blueprint x-blueprint'])
+    expect(folderLines()).toEqual([])
   })
 })
 

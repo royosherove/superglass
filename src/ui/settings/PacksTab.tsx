@@ -1,11 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { shownPath } from '../../api/connect'
 import { SHIPPED_SETS } from '../../art/shippedSets'
 import { runCommand } from '../../commands/registry'
+import { iconsKind } from '../../extend/icons/kind'
+import { known, onKnownChanged } from '../../extend/known'
 import { askPacks } from '../../extend/packs/client'
 import type { Pack, PackList } from '../../extend/packs/client'
 import { packsAreMarked } from '../../extend/packs/marked'
+import { workspaceLabel } from '../../extend/workspace'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { useConnect } from '../connect/store'
 import { Button } from '../kit'
@@ -14,7 +17,7 @@ import { layCopiedShapes } from '../myShapes/copiedShapes'
 import { MY_SHAPES } from '../myShapes/kept'
 import { packBrings, packNameOf } from '../myShapes/packs'
 import { Fold } from './Fold'
-import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, LOOK_AGAIN, LOOKING, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, YOUR_PACKS } from './packsWords'
+import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, LOOK_AGAIN, LOOKING, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, YOUR_PACKS, YOUR_SETS } from './packsWords'
 import { PACKS_TAB } from './tabs'
 import { TAB_PACKS } from './words'
 
@@ -42,21 +45,21 @@ function Block({ title, id, children }: BlockProps) {
 
 interface RowProps {
   name: string
-  /** What it holds, in a list whose rows differ in that. */
-  holds?: string
-  /** Its folder's name. */
-  folder: string
+  /** What is said beside the name, in a list whose rows differ in it: what a pack holds; that an added icon set is switched off. */
+  note?: string
+  /** Where it lies: its folder's name; for an added icon set, what its file's name begins with. */
+  where: string
   /** What is said of it under the row. */
   children?: ReactNode
 }
 
-/** A row of words, not a control: what a thing is called, what it holds, and the folder it lies in. */
-function Row({ name, holds, folder, children }: RowProps) {
+/** A row of words, not a control: what a thing is called, what is said of it, and where it lies. */
+function Row({ name, note, where, children }: RowProps) {
   return (
     <li className="settings-packs__row">
       <span className="settings-packs__name">{name}</span>
-      {holds && <span className="settings-packs__holds">{holds}</span>}
-      <code className="settings-packs__folder">{folder}</code>
+      {note && <span className="settings-packs__holds">{note}</span>}
+      <code className="settings-packs__folder">{where}</code>
       {children}
     </li>
   )
@@ -99,13 +102,13 @@ function ComesWith({ folder }: { folder?: string }) {
       </h4>
       <ul className="settings-packs__rows" aria-labelledby={sets}>
         {SHIPPED_SETS.map((set) => (
-          <Row key={set.id} name={set.name} folder={folderSays(set.id)} />
+          <Row key={set.id} name={set.name} where={folderSays(set.id)} />
         ))}
       </ul>
       <Fold says={shapesInPacks(shapes, PACKS_OF_SHAPES.length)}>
         <ul className="settings-packs__rows">
           {PACKS_OF_SHAPES.map((pack) => (
-            <Row key={pack.id} name={pack.name} holds={shapesSay(pack.shapes.length)} folder={folderSays(pack.id)} />
+            <Row key={pack.id} name={pack.name} note={shapesSay(pack.shapes.length)} where={folderSays(pack.id)} />
           ))}
         </ul>
       </Fold>
@@ -164,7 +167,7 @@ function usePacks(shown: boolean): Looked {
 /** A pack of the workspace as a row, and under it what the server says of it, whole. */
 function PackRow({ pack }: { pack: Pack }) {
   return (
-    <Row name={packNameOf(pack)} holds={packBrings(pack)} folder={folderSays(pack.id)}>
+    <Row name={packNameOf(pack)} note={packBrings(pack)} where={folderSays(pack.id)}>
       {serverSays(pack).map((sentence, index) => (
         <span key={index} className="settings-packs__why">
           {sentence}
@@ -214,6 +217,32 @@ function YourPacks({ list }: Pick<Looked, 'list'>) {
 }
 
 /**
+ * The icon sets that a person added (File, Extensions): a group that is in the page only while there is one. A
+ * row a set: its name, that it is switched off where it is, and its id, which its file's name begins with. Over
+ * the rows stands the folder that the workspace keeps them in, where a server says it (`folder`) and what was
+ * added is kept there: a page that keeps it itself has no folder to name.
+ *
+ * The sets are read from the app's own list of extensions, which is loaded as the app starts. What follows that
+ * list for File, Extensions (../extend/follow.ts) is loaded with a person's first extension, and would be
+ * loaded at every start if this tab named it.
+ */
+function YourSets({ folder }: { folder?: string }) {
+  const head = useId()
+  const sets = useSyncExternalStore(onKnownChanged, known).flatMap(({ extension }) => (extension?.kind === iconsKind.id && extension.accepted ? extension : []))
+  if (sets.length === 0) return null
+  return (
+    <Block title={YOUR_SETS} id={head}>
+      {folder && workspaceLabel() !== null && <FolderLine folder={folder} />}
+      <ul className="settings-packs__rows" aria-labelledby={head}>
+        {sets.map((set) => (
+          <Row key={set.id} name={set.name} note={set.on ? undefined : SWITCHED_OFF} where={set.id} />
+        ))}
+      </ul>
+    </Block>
+  )
+}
+
+/**
  * How to add more, each way a line that ends in the button that does its last step. The way of a pack of icons
  * ends at the server, so it is left out on a page that has none: `packs` is given only where one is.
  */
@@ -237,22 +266,24 @@ function AddMore({ packs }: { packs?: Pick<Looked, 'looking' | 'look'> }) {
   )
 }
 
-/** The tab on a page that a server which reads packs handed out: what comes with the app under the folder that server says, the workspace's packs, and both ways to add. */
+/** The tab on a page that a server which reads packs handed out: what comes with the app under the folder that server says, the workspace's packs, the added icon sets, and both ways to add. */
 function OfWorkspace({ shown }: { shown: boolean }) {
   const { list, looking, look } = usePacks(shown)
   return (
     <>
       <ComesWith folder={list?.shipped} />
       <YourPacks list={list} />
+      <YourSets folder={list?.extensions} />
       <AddMore packs={{ looking, look }} />
     </>
   )
 }
 
 /**
- * The tab "Icon packs" of Settings: which icon sets and packs of shapes the app has, which packs a person added,
- * each by name and folder, and how to add more. It holds no setting, so it is no part of the list (./parts.ts)
- * and the dialog's foot has nothing of it to reset. `shown` says whether the tab is the one that shows.
+ * The tab "Icon packs" of Settings: which icon sets and packs of shapes the app has, which packs and icon sets a
+ * person added, each by name and where it lies, and how to add more. It holds no setting, so it is no part of
+ * the list (./parts.ts) and the dialog's foot has nothing of it to reset. `shown` says whether the tab is the
+ * one that shows.
  */
 export function PacksTab({ shown }: { shown: boolean }) {
   return (
@@ -265,6 +296,7 @@ export function PacksTab({ shown }: { shown: boolean }) {
           <Block title={YOUR_PACKS}>
             <Says>{NO_SERVER}</Says>
           </Block>
+          <YourSets />
           <AddMore />
         </>
       )}
