@@ -176,6 +176,25 @@ const MOMENTS: Array<[moment: string, comes: () => void | Promise<void>]> = [
       expect(downloads.map((download) => download.name)).toEqual([`${openDocument().name}${END}`])
     },
   ],
+  [
+    'a kept drawing that is put away with no room for two copies, where the word in use holds its two keys and no other',
+    () => {
+      edit('A change of mine')
+      pause()
+      const mine = openDocument().id
+      // The one other key of the word in use goes: a choice that is the usual again.
+      localStorage.removeItem(under(IN_USE, browserKey('names')))
+      const size = storageContents()[under(IN_USE, AUTOSAVE_KEY)].length
+      // Room for the drawing once more, not twice: the browser takes half of it more than it holds.
+      const used = () => Object.values(storageContents()).reduce((sum, value) => sum + value.length, 0)
+      const room = used() + size / 2
+      fillStorage((key, value) => used() - (localStorage.getItem(key)?.length ?? 0) + value.length > room)
+      startNewDocument()
+      // The kept copy was moved: the word in use holds the drawing and its list, and its two keys are gone.
+      const ofTheWordInUse = Object.keys(storageContents()).filter((key) => key.startsWith(IN_USE))
+      expect(ofTheWordInUse.sort()).toEqual([under(IN_USE, RECENT_KEY), under(IN_USE, recentKey(mine))].sort())
+    },
+  ],
 ]
 
 describe('a browser that holds keys of two words', () => {

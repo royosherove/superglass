@@ -37,15 +37,12 @@ const WORDS = [TECH.word, ...TECH.earlier]
 export const browserKey = (rest: string): string => `${APP_PREFIX}${rest}`
 
 /**
- * What a key of the app begins with in this browser: the prefix of the newest word that a key of its local
- * storage begins with, and the prefix that the declaration writes where none begins with any. It reads how many
- * keys the storage holds and their names, and nothing else of it: no value, and none of the calls that read,
- * write or remove one. A storage that is not there, or that cannot be listed, holds no key. Asked anew at every
- * call, so every tab of a browser answers alike at every moment.
+ * The prefix of the newest word that a key of a storage begins with; null where none begins with any. It reads
+ * how many keys the storage holds and their names, and nothing else of it: no value, and none of the calls that
+ * read, write or remove one. A storage that is not there, or that cannot be listed, holds no key.
  */
-function prefixInUse(): string {
+function newestPrefixIn(store: Storage | null): string | null {
   try {
-    const store = storage()
     const count = store?.length ?? 0
     let newest = PREFIXES.length
     // A key of today's word settles it.
@@ -54,11 +51,24 @@ function prefixInUse(): string {
       const word = PREFIXES.findIndex((prefix) => name.startsWith(prefix))
       if (word !== -1 && word < newest) newest = word
     }
-    return newest < PREFIXES.length ? PREFIXES[newest] : APP_PREFIX
+    return newest < PREFIXES.length ? PREFIXES[newest] : null
   } catch {
     // The storage is blocked, or does not list its keys.
-    return APP_PREFIX
+    return null
   }
+}
+
+/**
+ * What a key of the app begins with in this browser: the prefix of the newest word that a key of its local
+ * storage begins with. Where the local storage holds no key of the app the tab's own keys tell it, the same
+ * way: the app can take a browser's last key off by itself (a kept drawing that is put away where there is no
+ * room for two copies of it), and a tab that keeps a drawing holds a key of its own under the browser's word.
+ * Where neither storage holds a key of the app it is the prefix that the declaration writes. Asked anew at
+ * every call, and nothing is kept between two: every tab of a browser answers alike wherever the local storage
+ * holds a key of the app.
+ */
+function prefixInUse(): string {
+  return newestPrefixIn(storage()) ?? newestPrefixIn(session()) ?? APP_PREFIX
 }
 
 /**
@@ -238,7 +248,7 @@ function session(): Storage | null {
 
 /*
  * By a key as it is declared: a tab's key is stored under the word that the browser is on, which the keys kept
- * between visits tell.
+ * between visits tell, and the tab's own keys where none is kept.
  */
 
 /** A value kept for this tab only (it survives a reload, not the tab). Null when there is none or it cannot be read. */

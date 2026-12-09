@@ -455,6 +455,30 @@ describe('a diagram that fills most of the storage', () => {
     expect(openDocument()).toEqual(mine)
   })
 
+  it('a browser of the word that is not written, which holds its kept drawing\'s two keys and no other, goes on with its word when that drawing is put away with no room for it twice: every key of its local storage lies under its word', () => {
+    const written = TECH.browserPrefix.written
+    const browsers = TECH.browserPrefix.read.find((prefix) => prefix !== written) ?? written
+    /** The key under which this browser holds a key of the app. */
+    const under = (key: string): string => `${browsers}${key.slice(written.length)}`
+    // A choice that is not the usual puts the browser on its word, until it is the usual again.
+    localStorage.setItem(`${browsers}choice`, 'not the usual')
+    initPersistence()
+    edit('Big work')
+    pause()
+    localStorage.removeItem(`${browsers}choice`)
+    const mine = openDocument()
+    expect(Object.keys(storageContents()).sort()).toEqual([under(AUTOSAVE_KEY), under(AUTOSAVE_META_KEY)].sort())
+    const size = storageContents()[under(AUTOSAVE_KEY)].length
+    // Room for the diagram once, not twice: the storage takes half of it more.
+    const used = () => Object.values(storageContents()).reduce((sum, value) => sum + value.length, 0)
+    fillStorage((key, value) => used() - (localStorage.getItem(key)?.length ?? 0) + value.length > size * 1.5)
+
+    startNewDocument()
+    expect(recentDiagrams()).toEqual([expect.objectContaining({ id: mine.id, where: 'stored' })])
+    // The kept copy was moved: its two keys are gone, and the drawing and the list lie under the browser's word.
+    expect(Object.keys(storageContents()).sort()).toEqual([under(RECENT_KEY), under(recentKey(mine.id))].sort())
+  })
+
   it('gives up diagrams that can be had again before settling for this tab\'s memory', () => {
     initPersistence()
     useDoc.getState().setDocument(diagram('Example one'))

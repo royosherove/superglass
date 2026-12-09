@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as declared from '../name.mjs'
+import { blocked } from './doorTestkit'
 import { memoryStorage } from './testkit'
 
 /*
  * The word that a browser is on (browserMemory.ts). A key is declared with the word that the name's declaration
  * writes and stored under the word in use: the newest word of the declaration that a key of the browser's local
- * storage begins with, or the word that is written where no key begins with any. Held over a made-up declaration
- * of three words in the declaration's place, its form of a key's prefix waiting or turned, so that the rows hold
- * whatever today's word is and whichever word is written. The door is loaded anew for each browser.
+ * storage begins with, then that a key of the tab's own storage begins with where the local storage holds no key
+ * of the app, or the word that is written where no key begins with any. Held over a made-up declaration of three
+ * words in the declaration's place, its form of a key's prefix waiting or turned, so that the rows hold whatever
+ * today's word is and whichever word is written. The door is loaded anew for each browser.
  */
 
 type Door = typeof import('./browserMemory')
@@ -233,5 +235,74 @@ describe('the word that a browser is on, by the declaration itself', () => {
 
     expect(door.declaredKey(`${ONE_BEFORE}theme`)).toBe(theme)
     expect([...local.items.keys(), ...tab.items.keys()].filter((name) => name.startsWith(NEWEST))).toEqual([])
+  })
+})
+
+/*
+ * A moment at which the local storage holds no key of the app: the app took the browser's last key off by itself.
+ * The tab's own keys then tell the word, and where the tab holds none either the browser is a new one. Held over
+ * the declaration whose written word is the newest.
+ */
+describe('the word that a browser is on while its local storage holds no key of the app', () => {
+  it.each([BEFORE, OLDER])(
+    'a browser of an earlier word goes on with that word through a moment at which its local storage holds no key of the app: what the page lays next lies under that word: its keys begin %s',
+    async (held) => {
+      const door = await doorOf('has turned')
+      const { local, tab } = browser({ [THEIRS]: 'theirs', [`${held}theme`]: 'light' }, { [THEIRS]: 'theirs' })
+      // The tab keeps something of its own while the browser holds a key: it lies under the browser's word.
+      door.writeTabItem(door.browserKey('tab'), 'd_1')
+      // The browser's last key goes.
+      door.removeItem(door.browserKey('theme'))
+      expect(door.wordInUse()).toBe(wordOfPrefix(held))
+      expect(door.writeItem(door.browserKey('recent'), 'kept')).toBe('ok')
+      door.writeTabItem(door.browserKey('file'), 'named')
+      expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${held}recent`]: 'kept' })
+      expect(Object.fromEntries(tab.items)).toEqual({ [THEIRS]: 'theirs', [`${held}tab`]: 'd_1', [`${held}file`]: 'named' })
+    },
+  )
+
+  it('where the tab holds keys of two words through such a moment, the newer word is in use, as between visits', async () => {
+    const door = await doorOf('has turned')
+    const { local } = browser({ [THEIRS]: 'theirs' }, { [`${OLDER}tab`]: 'd_1', [`${BEFORE}file`]: 'named' })
+    door.writeItem(door.browserKey('recent'), 'kept')
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${BEFORE}recent`]: 'kept' })
+  })
+
+  it.each<[form: Form, written: string]>([
+    ['waits', BEFORE],
+    ['has turned', TODAY],
+  ])('a browser that holds no key in either storage keeps its work under the word that is written: the form %s, its keys begin %s', async (form, written) => {
+    const door = await doorOf(form)
+    // Another page of the same site keeps a key of its own in each storage.
+    const { local, tab } = browser({ [THEIRS]: 'theirs' }, { [THEIRS]: 'theirs' })
+    expect(door.wordInUse()).toBe(wordOfPrefix(written))
+    door.writeItem(door.browserKey('theme'), 'light')
+    door.writeTabItem(door.browserKey('tab'), 'd_1')
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${written}theme`]: 'light' })
+    expect(Object.fromEntries(tab.items)).toEqual({ [THEIRS]: 'theirs', [`${written}tab`]: 'd_1' })
+  })
+
+  it('a browser that holds no key between visits and blocks the tab’s storage for the site keeps its work under the word that is written', async () => {
+    const door = await doorOf('has turned')
+    const { local } = browser({ [THEIRS]: 'theirs' })
+    blocked('sessionStorage')
+    door.writeItem(door.browserKey('theme'), 'light')
+    expect(Object.fromEntries(local.items)).toEqual({ [THEIRS]: 'theirs', [`${TODAY}theme`]: 'light' })
+  })
+
+  it('where the local storage holds a key of the app the tab’s own keys are not asked: no name of the session storage is read', async () => {
+    const door = await doorOf('has turned')
+    // The tab holds a key of today's word; the keys between visits are of the word before it alone.
+    const { tab } = browser(keptUnder([BEFORE]), { [`${TODAY}file`]: 'under today’s word' })
+    const names = [vi.spyOn(tab, 'length', 'get'), vi.spyOn(tab, 'key')]
+    expect(door.wordInUse()).toBe(wordOfPrefix(BEFORE))
+    door.readItem(door.browserKey('theme'))
+    door.writeItem(door.browserKey('names'), 'on')
+    door.removeItem(door.browserKey('dock'))
+    door.readTabItem(door.browserKey('file'))
+    door.writeTabItem(door.browserKey('tab'), 'd_1')
+    door.declaredKey(`${BEFORE}theme`)
+    door.wordsNotInUse()
+    for (const name of names) expect(name).not.toHaveBeenCalled()
   })
 })

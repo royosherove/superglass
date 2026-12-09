@@ -258,7 +258,11 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   hands a store the two storages in a storage's shape (`localMemory`, `tabMemory`). A key is made by
   `browserKey`, of the prefix that `src/name.mjs` declares and the key's own part: no file types a key's first
   word. A key is stored under the word in use (`storedKey`): the newest word of the declaration that a key of
-  the browser's local storage begins with, or the word that is written where no key begins with any. The door
+  the browser's local storage begins with, or the word that is written where no key begins with any. Where the
+  local storage holds no key of the app, the door looks at the keys of the tab's own storage in the same way
+  before it uses the written word: the app can remove a browser's last key itself (it moves a kept drawing to
+  the recent diagrams when there is no room for two copies), and a tab that keeps a drawing has a key of its
+  own, so the browser stays on its word. The door
   asks at every call and keeps nothing, so every tab of a browser is on one word, and a browser whose keys are
   of an earlier word alone reads and writes those: nothing is copied or moved from one word's keys to
   another's. Where the local storage holds keys of two words, File, Recent diagrams also lists the drawings that

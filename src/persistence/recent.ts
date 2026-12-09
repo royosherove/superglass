@@ -201,9 +201,9 @@ function readStored(): Entry[] {
   return entries
 }
 
-function writeStored(entries: Entry[]): boolean {
+function writeStored(entries: Entry[], under: string = storedKey(RECENT_KEY)): boolean {
   if (!usesStorage) return false
-  return writeItem(RECENT_KEY, JSON.stringify(entries)) === 'ok'
+  return writeStoredItem(under, JSON.stringify(entries)) === 'ok'
 }
 
 function removeText(entry: Entry): void {
@@ -565,9 +565,11 @@ export function keepRecentText(text: string, about: About, options: KeepOptions 
 
   let where: Kept = 'here'
   let whole: string | null = null
+  // The keys of the text and of the list are decided once, before anything makes room: making room can take the
+  // last key of the word that the browser is on off, and both are still written under that word.
+  const [key, list] = [storedKey(recentKey(about.id)), storedKey(RECENT_KEY)]
   if (usesStorage) {
-    const key = recentKey(about.id)
-    let result = writeItem(key, text)
+    let result = writeStoredItem(key, text)
     // No room: diagrams that can be had again make way, oldest first. Unsaved ones stay.
     const madeWay: Array<{ entry: Entry; text: string | null }> = []
     while (result === 'full') {
@@ -576,12 +578,12 @@ export function keepRecentText(text: string, about: About, options: KeepOptions 
       madeWay.push({ entry: out, text: out.key ? readStoredItem(out.key) : null })
       removeText(out)
       stored = stored.filter((candidate) => candidate !== out)
-      result = writeItem(key, text)
+      result = writeStoredItem(key, text)
     }
-    if (result === 'full' && options.makeRoom?.()) result = writeItem(key, text)
+    if (result === 'full' && options.makeRoom?.()) result = writeStoredItem(key, text)
     if (result === 'full') {
       const slim = options.slimmer?.() ?? null
-      if (slim !== null && writeItem(key, slim) === 'ok') {
+      if (slim !== null && writeStoredItem(key, slim) === 'ok') {
         result = 'ok'
         entry.withoutPictures = true
         // This tab still has all of it, for as long as it is open.
@@ -589,11 +591,11 @@ export function keepRecentText(text: string, about: About, options: KeepOptions 
       }
     }
     if (result === 'ok') {
-      entry.key = storedKey(key)
+      entry.key = key
       where = 'stored'
     } else {
       // Nothing of a failed write may stay behind to be mistaken for the diagram later.
-      removeItem(key)
+      removeStoredItem(key)
       // And what made way for nothing goes back where it was.
       for (const { entry: back, text: was } of madeWay) {
         if (back.key && was !== null && writeStoredItem(back.key, was) === 'ok') stored = [...stored, back]
@@ -602,17 +604,17 @@ export function keepRecentText(text: string, about: About, options: KeepOptions 
   }
 
   if (entry.key) {
-    if (!writeStored([entry, ...stored])) {
+    if (!writeStored([entry, ...stored], list)) {
       // An entry nobody can find is no entry: the text stays in memory instead.
       removeStoredItem(entry.key)
       delete entry.key
       // In memory it is the text as it was given, whatever was left out of it for storage.
       if (!about.withoutPictures) delete entry.withoutPictures
       where = 'here'
-      writeStored(stored)
+      writeStored(stored, list)
     }
   } else {
-    writeStored(stored)
+    writeStored(stored, list)
   }
   if (!entry.key) {
     held = [entry, ...held]
