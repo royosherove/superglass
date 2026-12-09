@@ -310,6 +310,8 @@ async function shapesDropped(page: Page, shell: 'classic' | 'simple', picks: rea
     await listAfterSlash(page, words)
     await page.keyboard.press('Enter')
     await expect(page.locator('[role="option"]').first()).toBeHidden()
+    // The list opened under the pointer, and the stage hears of the pointer again a moment after the list has gone: a Return before that drops the shape mid-stage, not beside the one under the pointer.
+    await page.waitForFunction(() => window.__app.bridge.pointer.overStage)
     await page.keyboard.press('Enter')
     await expect.poll(() => nodeCount(page)).toBe(index + 1)
     if (name !== null) {
