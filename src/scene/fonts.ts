@@ -38,6 +38,19 @@ export function labelFont(isBold: boolean, isItalic: boolean, font?: ShapeFont):
   return fonts.regular
 }
 
+/** The font files that a text on the stage has been drawn with since the page opened: the text renderer has read them. */
+const fontsRead = new Set<string>()
+
+/** A text in this font file is on the stage, so the file is read. */
+export function noteFontRead(file: string): void {
+  fontsRead.add(file)
+}
+
+/** Whether a text in this font file can go on the stage at once. The first text of a file waits until it is read. */
+export function fontIsRead(file: string): boolean {
+  return fontsRead.has(file)
+}
+
 /** CSS font-family matching the 3D label font, for HTML that must line up with it (the inline label editor). */
 export const LABEL_FONT_FAMILY = "'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif"
 

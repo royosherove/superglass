@@ -1,6 +1,6 @@
 import { Billboard, Text } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { Shape, ShapeGeometry, Vector3 } from 'three'
 import type { Camera, Group, Material, MeshBasicMaterial, Object3D } from 'three'
@@ -8,7 +8,7 @@ import type { LabelPlacement } from '../../model/defaults'
 import type { Color, ID, NodeStyle, ShapeKind, Size3 } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { stageFrame } from '../factory/frame'
-import { labelFont } from '../fonts'
+import { fontIsRead, labelFont, noteFontRead } from '../fonts'
 import { registerSmallName } from '../names'
 import type { SmallName } from '../names'
 import { seenAcross } from '../names/nameRules'
@@ -111,6 +111,9 @@ interface TextObject extends LaidOutText {
 /** Text in the label font. Suspends while its font loads. */
 function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync }: LabelTextProps) {
   const object = useRef<TextObject>(null)
+  const font = labelFont(style.bold, style.italic, style.font)
+  // This text is on the stage, so its font is read: the next text in it has nothing to wait for.
+  useLayoutEffect(() => noteFontRead(font), [font])
   const frames = drawsFrames(text, style.font)
   usePresencePaint((presence) => {
     const shown = opacity * presence
@@ -128,7 +131,7 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
   return (
     <Text
       ref={object}
-      font={labelFont(style.bold, style.italic, style.font)}
+      font={font}
       fontSize={fontSize}
       lineHeight={lineHeightOf(text, style.font)}
       color={color}
@@ -156,7 +159,13 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
  */
 function LabelText(props: LabelTextProps) {
   const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync } = props
-  if (needsSystemFont(text, style.font)) {
+  const painted = needsSystemFont(text, style.font)
+  // The first text of a font waits for the font's file, and React puts what replaces a shown fallback on the
+  // stage no sooner than 300 ms after the fallback came. So such words do not start behind the fallback: the
+  // place-holder is the boundary's content first, and the words come in a later pass of their own, which React
+  // holds back only until the file is read.
+  const words = useDeferredValue(true, painted || fontIsRead(labelFont(style.bold, style.italic, style.font)) ? undefined : false)
+  if (painted) {
     return (
       <SystemText
         text={text}
@@ -176,9 +185,7 @@ function LabelText(props: LabelTextProps) {
   return (
     // The text renderer suspends while its font loads; the rest of the shape must not wait for it. A picture of
     // the stage must: what stands here meanwhile says that words are still to come.
-    <Suspense fallback={<WordsToCome />}>
-      <TextBody {...props} />
-    </Suspense>
+    <Suspense fallback={<WordsToCome />}>{words ? <TextBody {...props} /> : <WordsToCome />}</Suspense>
   )
 }
 
