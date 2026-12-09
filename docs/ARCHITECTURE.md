@@ -267,14 +267,17 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   and none beside a copy of the same drawing that the list of the word in use holds. A press on such a row opens
   the drawing as it lies there and leaves the key as it is; the open drawing is then kept under the word in use,
   as every open drawing is. "Clear this list" removes the key of such a row where the drawing can be had again.
-  No other part of the app reads, writes or removes what lies under a key of a word that is not in use. The two
-  databases that the browser keeps for the app are opened under the word in use too, asked at every opening: the
-  pictures that did not fit a kept drawing (`persistence/pictures.ts`, named by `wordInUse`) and the handles of
-  the files of recent diagrams (`persistence/handles.ts`, named as a key is and opened under `storedKey` of it).
-  So a drawing's pictures lie under the word that its text lies under. A drawing that is opened from a row of
-  another word gets its pictures from that word's database (`wordOf` tells the word of a stored key). The
-  channel on which a tab says that it opened a tutorial (`tutorials/address.ts`) and the id by which a file
-  dialog finds the folder used last (`persistence/files.ts`) are named with the word in use too.
+  Where the word in use knows no file for a drawing, Save looks in the list of opened files of a word that is
+  not in use (`fileNotedByOtherWords`) and proposes the drawing's name with the ending of the file named there,
+  so that the drawing keeps one file. No other part of the app reads, writes or removes what lies under a key of
+  a word that is not in use. The two databases that the browser keeps for the app are opened under the word in
+  use too, asked at every opening: the pictures that did not fit a kept drawing (`persistence/pictures.ts`,
+  named by `wordInUse`) and the handles of the files of recent diagrams (`persistence/handles.ts`, named as a
+  key is and opened under `storedKey` of it). So a drawing's pictures lie under the word that its text lies
+  under. A drawing that is opened from a row of another word gets its pictures from that word's database
+  (`wordOf` tells the word of a stored key). The channel on which a tab says that it opened a tutorial
+  (`tutorials/address.ts`) and the id by which a file dialog finds the folder used last (`persistence/files.ts`)
+  are named with the word in use too.
 - In React components select narrow slices (`useDoc((s) => s.doc.layers)`) to avoid needless re-renders.
 
 ---

@@ -4,10 +4,11 @@ import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { AUTOSAVE_DELAY_MS } from './autosave'
+import { saveDocumentToFile } from './files'
 import { canReopenPrevious, forgetRecent, initPersistence, openFromFile, openRecent, shutdownPersistence, startNewDocument } from './index'
 import { hasRecent, listRecent, readRecent, RECENT_LIMIT, recentPicturesId, removeRecent } from './recent'
-import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, browserKey, PREVIOUS_KEY, PREVIOUS_META_KEY, RECENT_KEY, recentKey } from './storage'
-import { diagram, edit, fakeSamples, fillStorage, jsonFile, openDocument, otherTabWrites, recordToasts, showPage, storageContents, visit } from './testing/app'
+import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, browserKey, OPENED_KEY, PREVIOUS_KEY, PREVIOUS_META_KEY, RECENT_KEY, recentKey } from './storage'
+import { catchDownloads, diagram, edit, fakeSamples, fillStorage, jsonFile, openDocument, otherTabWrites, recordToasts, showPage, storageContents, visit } from './testing/app'
 
 /*
  * A browser that holds keys of two words of the declaration. The newer word is in use, and the drawings that
@@ -22,6 +23,9 @@ vi.mock('../samples', async () => (await import('./testing/app')).fakeSamplesMod
 const [IN_USE, OTHER] = TECH.browserPrefix.read
 /** What a key begins with as it is declared. */
 const DECLARED = TECH.browserPrefix.written
+/** The ending that a new file of a drawing gets, and the one that only a file that is there can have. */
+const END = TECH.drawing.written
+const OTHER_END = TECH.drawing.read.find((end) => end !== END) ?? END
 
 /** The key under which a word holds a key of the app. */
 const under = (word: string, key: string): string => `${word}${key.slice(DECLARED.length)}`
@@ -36,7 +40,7 @@ const SAVED = drawing('Saved under the other word', 'd_other_saved')
 const PREVIOUS = drawing('Previous under the other word', 'd_other_previous')
 const OF_THE_OTHER_WORD = [KEPT, NEVER_SAVED, SAVED, PREVIOUS]
 
-/** Every key of the other word, with what it holds. */
+/** Every key of the other word, with what it holds: its drawings, and its list of opened files, which names a file of the saved one. */
 const LAID: Record<string, string> = {
   [under(OTHER, AUTOSAVE_KEY)]: textOf(KEPT),
   [under(OTHER, AUTOSAVE_META_KEY)]: JSON.stringify({ dirty: true, withoutPictures: false, id: KEPT.id, rev: 'other-tab:1' }),
@@ -48,6 +52,7 @@ const LAID: Record<string, string> = {
   [under(OTHER, recentKey(SAVED.id))]: textOf(SAVED),
   [under(OTHER, PREVIOUS_KEY)]: textOf(PREVIOUS),
   [under(OTHER, PREVIOUS_META_KEY)]: '{"unsaved":true}',
+  [under(OTHER, OPENED_KEY)]: JSON.stringify([{ id: SAVED.id, name: SAVED.name, lives: 'file', place: `${SAVED.name}${OTHER_END}`, at: 1000 }]),
 }
 
 /** The keys that begin with the other word, each with what it holds now. */
@@ -160,6 +165,15 @@ const MOMENTS: Array<[moment: string, comes: () => void | Promise<void>]> = [
       openRecent(second)
       expect(openDocument().id).toBe(second)
       expect(listRecent()).toEqual([])
+    },
+  ],
+  [
+    'a Save to a file',
+    async () => {
+      const downloads = catchDownloads()
+      edit('A change of mine')
+      expect(await saveDocumentToFile()).toBe('downloaded')
+      expect(downloads.map((download) => download.name)).toEqual([`${openDocument().name}${END}`])
     },
   ],
 ]

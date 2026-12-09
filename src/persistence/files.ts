@@ -11,6 +11,7 @@ import { FILE_EXTENSION, fileNameFor } from './fileName'
 import { isNotADiagram, logRefusal, notify, notOpened, reason, repairList } from './notify'
 import { fileOf, forgetFileHandle, rememberFile, rememberFileName } from './openFile'
 import { fileNoted } from './opened'
+import { fileNotedByOtherWords } from './otherWords'
 import { BACKUP_KEY, BACKUP_UNREAD_KEY, readItem, wordInUse } from './storage'
 import { useKeeping } from './status'
 import { sameContent } from './wholeDocument'
@@ -131,9 +132,10 @@ function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info'
 /**
  * Saves the document as a file named after it: back to its file when it has one, else to a place the person
  * picks, else as a download. The name that is proposed, and that a download gets, has the ending of the file
- * that the document is known to live in (by the tab's memory, then by the list of opened files), so that one
- * file is kept for it; a document that is known to live in no file gets the ending of a newly saved diagram.
- * The file holds the whole document, whichever of its diagrams is open on the stage.
+ * that the document is known to live in (by the tab's memory, then by the list of opened files, then by that
+ * list under the keys of a word that is not in use), so that one file is kept for it; a document that is known
+ * to live in no file gets the ending of a newly saved diagram. The file holds the whole document, whichever of
+ * its diagrams is open on the stage.
  *
  * @param options.as Save as: always ask where the file goes, even when the diagram has a file already. The new
  *   file becomes the diagram's file, as in any editor, and is proposed with the ending of a newly saved diagram.
@@ -141,7 +143,7 @@ function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info'
 export async function saveDocumentToFile(options: { as?: boolean } = {}): Promise<SaveOutcome> {
   const { doc } = useDoc.getState()
   const text = serializeDocument(doc)
-  const fileName = fileNameFor(doc.name, options.as ? null : (useKeeping.getState().fileName ?? fileNoted(doc.id)))
+  const fileName = fileNameFor(doc.name, options.as ? null : (useKeeping.getState().fileName ?? fileNoted(doc.id) ?? fileNotedByOtherWords(doc.id)))
 
   let handle = options.as ? null : fileOf(doc.id)
   if (!handle) {

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { PNG } from '../src/model/testing/pictures.ts'
 import { TECH } from '../src/name.mjs'
+import { viewAtRest } from './helpers.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
@@ -20,6 +21,10 @@ const OTHER = TECH.browserPrefix.read.find((prefix) => prefix !== WRITTEN) ?? WR
 
 /** What a key begins with under today's word and under the word before it: where keys of both lie, today's is in use. */
 const [NEWEST, EARLIER] = TECH.browserPrefix.read
+
+/** How the name of a drawing's file ends: as a new file gets it, and an ending that only a file that is there can have. */
+const END = TECH.drawing.written
+const OTHER_END = TECH.drawing.read.find((end) => end !== END) ?? END
 
 /** A key of this file's own, which no word of the app begins: set once the keys of a browser are laid. */
 const LAID = 'e2e.kept-work.laid'
@@ -109,6 +114,26 @@ async function recentRows(page: Page) {
   await expect(rows.last()).toHaveText(/^Clear this list/)
   return rows
 }
+
+/** File, Open diagram by its keys, answered with a file of that name which holds the stage's drawing under an id and a name of its own. */
+async function openFile(page: Page, file: string, id: string, name: string): Promise<void> {
+  const text = await page.evaluate(([as, named]) => JSON.stringify({ ...window.__arch3d.useDoc.getState().doc, id: as, name: named }), [id, name])
+  const chooser = page.waitForEvent('filechooser')
+  // A scripted browser closes a dialog by itself until the page has had the word to hand it over: the page answers the view's rest after it.
+  await viewAtRest(page)
+  await page.keyboard.press('ControlOrMeta+o')
+  await (await chooser).setFiles({ name: file, mimeType: 'application/json', buffer: Buffer.from(text) })
+}
+
+/** Save by its keys, and the name of the file that it downloads: a scripted browser is shown no file dialog, and a download gets the name that a dialog would be proposed. */
+async function saved(page: Page): Promise<string> {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')])
+  return download.suggestedFilename()
+}
+
+/** The files that a browser notes for drawings under a word's keys, each as a drawing's id and its file's name (`OPENED_KEY` of src/persistence/storage.ts). */
+const filesNoted = (held: Record<string, string>, prefix: string): Array<[id: string, file: string]> =>
+  (JSON.parse(held[`${prefix}opened.v1`] ?? '[]') as Array<{ id: string; place: string }>).map(({ id, place }) => [id, place])
 
 /** The technical word that a key's prefix is made of: the pictures that did not fit a kept drawing lie in a database of that name. */
 const wordOf = (prefix: string): string => [TECH.word, ...TECH.earlier][TECH.browserPrefix.read.indexOf(prefix)]
@@ -308,6 +333,43 @@ test('a browser that an older copy filled and that holds one key of today’s wo
     await expect.poll(() => inSlot(fresh, NEWEST), { timeout: 60_000 }).toBe('Second drawing')
     await expect((await recentRows(fresh)).filter({ hasText: 'Second drawing' })).toHaveText(/^Second drawing\s*not saved · open now$/)
 
+    expect(await keptUnder(fresh, EARLIER)).toEqual(laid)
+    expect(said).toEqual([])
+  } finally {
+    await context.close()
+  }
+})
+
+test('a browser that an older copy filled and that holds one key of today’s word saves a drawing that it opens from File, Recent diagrams under the ending of the file that its earlier keys name for it, and its earlier keys are as they were', async ({
+  page,
+  browser,
+  baseURL,
+  viewport,
+}) => {
+  // A browser that kept nothing opens a file of the ending that is not written, and keeps its drawing.
+  const errors = await at(page)
+  const file = `Filed drawing${OTHER_END}`
+  await openFile(page, file, 'd_filed', 'Filed drawing')
+  await expect.poll(() => inSlot(page, WRITTEN), { timeout: 60_000 }).toBe('Filed drawing')
+  const written = await kept(page)
+  expect(filesNoted(written, WRITTEN)).toEqual([['d_filed', file]])
+  expect(errors).toEqual([])
+
+  // A browser that was never here holds all of it under the earlier word, and one key of today's word: the classic interface.
+  const context = await browser.newContext({ baseURL, viewport })
+  try {
+    const fresh = await context.newPage()
+    await lay(fresh, written, EARLIER, NEWEST, 'full')
+    const said = await at(fresh)
+    const laid = await keptUnder(fresh, EARLIER)
+    expect(filesNoted(laid, EARLIER)).toEqual([['d_filed', file]])
+
+    // Today's word is in use and names no file for the drawing: a press on its row puts it on the stage.
+    expect(await onStage(fresh)).not.toBe('Filed drawing')
+    await (await recentRows(fresh)).filter({ hasText: 'Filed drawing' }).click()
+    await expect.poll(() => onStage(fresh)).toBe('Filed drawing')
+
+    expect(await saved(fresh)).toBe(file)
     expect(await keptUnder(fresh, EARLIER)).toEqual(laid)
     expect(said).toEqual([])
   } finally {

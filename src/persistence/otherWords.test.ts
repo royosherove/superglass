@@ -5,13 +5,14 @@ import { serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
 import { AUTOSAVE_DELAY_MS } from './autosave'
-import { forgetRecent, initPersistence, openFromFile, pausePersistence, shutdownPersistence, startNewDocument } from './index'
+import { saveDocumentToFile } from './files'
+import { forgetRecent, initPersistence, openFromFile, pausePersistence, shutdownPersistence, startNewDocument, useKeeping } from './index'
 import { noteWorkspaceDiagram, noteWorkspaceLeft } from './opened'
-import { listOfOtherWords, removeListed } from './otherWords'
+import { fileNotedByOtherWords, listOfOtherWords, removeListed } from './otherWords'
 import { clearRecentList, openRecentRow, recentRows } from './recentList'
 import type { RecentRow } from './recentList'
-import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, browserKey, PREVIOUS_KEY, PREVIOUS_META_KEY, RECENT_KEY, recentKey } from './storage'
-import { diagram, edit, jsonFile, labels, openDocument, recordToasts, showPage, storageContents, visit } from './testing/app'
+import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, browserKey, OPENED_KEY, PREVIOUS_KEY, PREVIOUS_META_KEY, RECENT_KEY, recentKey } from './storage'
+import { catchDownloads, diagram, diskFile, edit, installPickers, jsonFile, labels, leavePage, openDocument, recordToasts, removePickers, showPage, storageContents, visit } from './testing/app'
 
 /*
  * A browser that holds keys of two words of the declaration: the newer word is in use, and File, Recent diagrams
@@ -42,8 +43,9 @@ vi.mock('./pictures', async (original) => ({
 const [IN_USE, OTHER] = TECH.browserPrefix.read
 /** What a key begins with as it is declared. */
 const DECLARED = TECH.browserPrefix.written
-/** How the name of a drawing's file ends. */
+/** How the name of a drawing's file ends, and an ending that only a file that is there can have. */
 const END = TECH.drawing.written
+const OTHER_END = TECH.drawing.read.find((end) => end !== END) ?? END
 
 /** The key under which a word holds a key of the app. */
 const under = (word: string, key: string): string => `${word}${key.slice(DECLARED.length)}`
@@ -78,10 +80,12 @@ interface Keeps {
   rows?: Listed[]
   /** Its previous drawing, never saved. */
   previous?: ArchDocument
+  /** The files that its list of opened files names: each a drawing and the name of its file. */
+  files?: Array<{ doc: ArchDocument; place: string }>
 }
 
 /** Lays under a word what a copy of the app on that word keeps, and answers every key that it laid with what the key holds. */
-function keeps(word: string, { slot, rows = [], previous }: Keeps): Record<string, string> {
+function keeps(word: string, { slot, rows = [], previous, files = [] }: Keeps): Record<string, string> {
   const laid: Record<string, string> = {}
   if (slot) {
     laid[under(word, AUTOSAVE_KEY)] = textOf(slot.doc)
@@ -93,6 +97,7 @@ function keeps(word: string, { slot, rows = [], previous }: Keeps): Record<strin
     laid[under(word, PREVIOUS_KEY)] = textOf(previous)
     laid[under(word, PREVIOUS_META_KEY)] = '{"unsaved":true}'
   }
+  if (files.length > 0) laid[under(word, OPENED_KEY)] = JSON.stringify(files.map(({ doc, place }) => ({ id: doc.id, name: doc.name, lives: 'file', place, at: Date.now() })))
   for (const [key, value] of Object.entries(laid)) localStorage.setItem(key, value)
   return laid
 }
@@ -138,6 +143,7 @@ afterEach(() => {
   shutdownPersistence()
   noteWorkspaceLeft()
   toasts.stop()
+  removePickers()
   vi.restoreAllMocks()
   vi.useRealTimers()
   showPage()
@@ -166,6 +172,25 @@ const choose = (name: string): Promise<void> => openRecentRow(rowOf(name), noWor
 
 /** "Open diagram" of a file that holds `doc`, in a browser that hands out no handle. */
 const openFileOf = (doc: ArchDocument): Promise<void> => openFromFile(jsonFile(`${doc.name}${END}`, serializeDocument(doc)))
+
+/** The browsers in which nothing of another word is asked: one that holds keys of one word, and a session that keeps nothing. */
+const oneWordOrNothingKept = (earlier: Keeps): Array<[which: string, arrange: () => void]> => [
+  ['the word in use alone', () => initPersistence()],
+  [
+    'the other word alone',
+    () => {
+      localStorage.clear()
+      startBeside(earlier)
+    },
+  ],
+  [
+    'two words, in a session that keeps nothing',
+    () => {
+      visit('?sample=tiny')
+      startBeside(earlier)
+    },
+  ],
+]
 
 describe('File, Recent diagrams in a browser that holds keys of two words', () => {
   it('File, Recent diagrams lists what the other word’s keys hold of drawings behind the stage’s row, each once and each said as a kept copy is: the rows of its recent diagrams with their times, then its kept drawing and its previous drawing, which have none', () => {
@@ -297,26 +322,124 @@ describe('File, Recent diagrams in a browser that holds keys of two words', () =
     expect(picturesAskedUnder).toEqual([asksUnder])
   })
 
-  it.each<[which: string, arrange: () => void]>([
-    ['the word in use alone', () => initPersistence()],
-    [
-      'the other word alone',
-      () => {
-        localStorage.clear()
-        startBeside(EARLIER)
-      },
-    ],
-    [
-      'two words, in a session that keeps nothing',
-      () => {
-        visit('?sample=tiny')
-        startBeside(EARLIER)
-      },
-    ],
-  ])('a browser that holds keys of one word, and a session that keeps nothing, list nothing of another word and read no value for the asking: %s', (_, arrange) => {
+  it.each(oneWordOrNothingKept(EARLIER))('a browser that holds keys of one word, and a session that keeps nothing, list nothing of another word and read no value for the asking: %s', (_, arrange) => {
     arrange()
     const reads = vi.spyOn(Storage.prototype, 'getItem')
     expect(listOfOtherWords()).toEqual([])
     expect(reads).not.toHaveBeenCalled()
+  })
+})
+
+describe('Save in a browser that holds keys of two words', () => {
+  /** The file that the other word’s list of opened files names for the drawing “Earlier saved”. */
+  const FILE = `${SAVED.name}${OTHER_END}`
+  /** What the other word keeps in these rows: its drawings, and the file of the saved one. */
+  const FILED: Keeps = { ...EARLIER, files: [{ doc: SAVED, place: FILE }] }
+
+  it.each<[how: string, saves: (laid: Record<string, string>) => Promise<void>]>([
+    [
+      'as the name of a download, and the file is then noted under the word in use while every key of the other word holds what it held',
+      async (laid) => {
+        const downloads = catchDownloads()
+        expect(await saveDocumentToFile()).toBe('downloaded')
+        expect(downloads.map((download) => download.name)).toEqual([FILE])
+        expect(JSON.parse(localStorage.getItem(under(IN_USE, OPENED_KEY)) ?? '[]')).toMatchObject([{ id: SAVED.id, lives: 'file', place: FILE }])
+        expect(underTheOtherWord()).toEqual(laid)
+      },
+    ],
+    [
+      'to the system’s dialog, which is asked once before a file is written',
+      async () => {
+        const file = diskFile(FILE)
+        const { save } = installPickers({ save: file.handle })
+        expect(await saveDocumentToFile()).toBe('saved')
+        expect(save.mock.calls.map(([asked]) => asked.suggestedName)).toEqual([FILE])
+        expect(file.writes).toHaveLength(1)
+      },
+    ],
+  ])('Save proposes for a drawing that was opened from a row of another word the ending of the file that that word’s list of opened files names for it: %s', async (_, saves) => {
+    const laid = startBeside(FILED)
+    await choose('Earlier saved')
+    await saves(laid)
+  })
+
+  it('names the file that a word that is not in use notes for a drawing by the drawing’s id, and none for a drawing that its list of opened files does not hold, for a row of that list that is no file’s, and where that list cannot be read', () => {
+    startBeside(FILED)
+    expect(fileNotedByOtherWords(SAVED.id)).toBe(FILE)
+    expect(fileNotedByOtherWords(NEVER_SAVED.id)).toBeNull()
+
+    const list = under(OTHER, OPENED_KEY)
+    const row = { id: SAVED.id, name: SAVED.name, lives: 'file', place: FILE, at: at(11, 40) }
+    const noFiles = [{ ...row, lives: 'workspace' }, { ...row, place: '' }, null]
+    for (const held of [JSON.stringify(noFiles), JSON.stringify(row), '[{']) {
+      localStorage.setItem(list, held)
+      expect(fileNotedByOtherWords(SAVED.id), held).toBeNull()
+    }
+    // The rows that are no file's are passed over for the one that is.
+    localStorage.setItem(list, JSON.stringify([...noFiles, row]))
+    expect(fileNotedByOtherWords(SAVED.id)).toBe(FILE)
+  })
+
+  it.each(oneWordOrNothingKept(FILED))('a browser that holds keys of one word, and a session that keeps nothing, name no file of another word and read no value for the asking: %s', (_, arrange) => {
+    arrange()
+    const reads = vi.spyOn(Storage.prototype, 'getItem')
+    expect(fileNotedByOtherWords(SAVED.id)).toBeNull()
+    expect(reads).not.toHaveBeenCalled()
+  })
+
+  it('the word in use is asked first, and Save as asks no word: where the tab’s memory or its own list of opened files names a file for the drawing, Save proposes that file’s ending and reads no value of another word; Save as proposes the ending that the declaration writes', async () => {
+    startBeside(FILED)
+    const downloads = catchDownloads()
+    const reads = vi.spyOn(Storage.prototype, 'getItem')
+    /** The keys of the other word whose values were read since this was asked last. */
+    const readOfTheOtherWord = (): string[] => {
+      const keys = reads.mock.calls.map(([key]) => key).filter((key) => key.startsWith(OTHER))
+      reads.mockClear()
+      return keys
+    }
+
+    // Save as, of the drawing of a pressed row, which the other word's list alone names a file for: a new file, which is the drawing's from then on.
+    await choose('Earlier saved')
+    readOfTheOtherWord()
+    expect(await saveDocumentToFile({ as: true })).toBe('downloaded')
+    expect(readOfTheOtherWord()).toEqual([])
+
+    // The tab's memory names that file.
+    edit('A change')
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(readOfTheOtherWord()).toEqual([])
+
+    // A new tab of the browser shows the same drawing and remembers no file: the list of the word in use names it.
+    leavePage()
+    shutdownPersistence()
+    sessionStorage.clear()
+    initPersistence()
+    expect([openDocument().id, useKeeping.getState().fileName]).toEqual([SAVED.id, null])
+    edit('Another change')
+    readOfTheOtherWord()
+    expect(await saveDocumentToFile()).toBe('downloaded')
+    expect(readOfTheOtherWord()).toEqual([])
+
+    expect(downloads.map((download) => download.name)).toEqual([`${SAVED.name}${END}`, `${SAVED.name}${END}`, `${SAVED.name}${END}`])
+  })
+
+  it('a press on a row of another word cuts the link to the file of the drawing that was on the stage: Save of the reopened drawing asks where it goes, and that file holds what it held', async () => {
+    startBeside(FILED)
+    // The drawing on the stage is saved to a file of its own.
+    const mine = diskFile(`${openDocument().name}${END}`)
+    const { save } = installPickers({ save: mine.handle })
+    edit('Mine')
+    expect(await saveDocumentToFile()).toBe('saved')
+    const held = mine.contents
+    const theirs = diskFile(FILE)
+    save.mockImplementation(async () => theirs.handle)
+    save.mockClear()
+
+    await choose('Earlier saved')
+    edit('Changed since it was reopened')
+    expect(await saveDocumentToFile()).toBe('saved')
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(theirs.contents).toBe(serializeDocument(openDocument()))
+    expect([mine.writes.length, mine.contents]).toEqual([1, held])
   })
 })

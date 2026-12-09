@@ -5,6 +5,7 @@ import type { RecentDiagram } from './status'
 import {
   AUTOSAVE_KEY,
   AUTOSAVE_META_KEY,
+  OPENED_KEY,
   PREVIOUS_KEY,
   PREVIOUS_META_KEY,
   readStoredItem,
@@ -20,7 +21,9 @@ import type { WordNotInUse } from './storage'
  * of the name's declaration: another copy of the app, which was on the other word, kept something in the
  * browser's local storage. Every read and write of the app goes to the word in use (src/store/browserMemory.ts),
  * so the list of recent diagrams holds nothing of the other word. What lies there is a person's work all the
- * same: File, Recent diagrams lists it, and a person opens it from there.
+ * same: File, Recent diagrams lists it, and a person opens it from there. Where such a drawing lives in a file,
+ * that word's list of opened files still names the file: Save asks here for the name (`fileNotedByOtherWords`),
+ * so that it proposes the file's ending again.
  *
  * Nothing here writes, and nothing is carried from one word's keys to another's. A drawing that a person opens
  * is kept from then on as every open drawing is, under the word in use, and the key that it was read from holds
@@ -142,4 +145,37 @@ export function listedPicturesIn(id: ID): string | null {
 export function removeListed(id: ID): void {
   const row = lyingBy(id)
   if (row && !row.unsaved) removeStoredItem(row.key)
+}
+
+/** The file that a word's list of opened files names for a drawing, by the drawing's id; null where it names none or cannot be read. */
+function fileNotedUnder(word: WordNotInUse, id: ID): string | null {
+  let rows: unknown
+  try {
+    rows = JSON.parse(readStoredItem(word.under(OPENED_KEY)) ?? '[]')
+  } catch {
+    // A list that cannot be read names nothing.
+    return null
+  }
+  if (!Array.isArray(rows)) return null
+  const namesItsFile = (row: unknown): row is { place: string } => {
+    if (typeof row !== 'object' || row === null) return false
+    const { id: of, lives, place } = row as Record<string, unknown>
+    return lives === 'file' && of === id && typeof place === 'string' && place !== ''
+  }
+  return rows.find(namesItsFile)?.place ?? null
+}
+
+/**
+ * The name of the file that a drawing was opened from or saved to last, as the list of opened files under the
+ * keys of a word that is not in use holds it by the drawing's id, a newer word before an older one; null where
+ * none holds one, and in a session that leaves the browser's stored work alone. Save asks it where the word in
+ * use names no file for the drawing, so that the name that it proposes has that file's ending.
+ */
+export function fileNotedByOtherWords(id: ID): string | null {
+  if (!usesRecentStorage()) return null
+  for (const word of wordsNotInUse()) {
+    const place = fileNotedUnder(word, id)
+    if (place !== null) return place
+  }
+  return null
 }
