@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { pageMarkNames } from '../src/api/wire.mjs'
 import { NAME } from '../src/name.mjs'
 import { openApp, toSettingsTab } from './helpers.ts'
 
 /**
- * The tab "Icon packs" of the dialog "Settings": what comes with the app, by name and folder. A person opens the
- * dialog with its key in a window of 1280 x 720, in the classic and in the simple interface, and reaches and
- * reads the tab by real keys alone.
+ * The tab "Icon packs" of the dialog "Settings": what comes with the app, the packs of the workspace, each by
+ * name and folder, and how to add more. A person opens the dialog with its key in a window of 1280 x 720, in the
+ * classic and in the simple interface, and reaches, reads and uses the tab by real keys alone. The server that
+ * reads packs is stood in: the page's mark and the list it answers.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -33,15 +35,71 @@ function packRequests(page: Page): string[] {
   return asked
 }
 
-async function openSettings(page: Page, query: string): Promise<void> {
-  await openApp(page, query)
+const FOLDER = '/home/me/diagrams/packs'
+const HELLO = { id: 'hello', name: 'Hello pack', about: '', release: '1.0.0', from: null, mark: '1', icons: ['router', 'trap', 'gate'], shapes: [], left: [], faults: [] }
+
+/** The page as a server that reads packs hands it out, with that server's mark (server/static.ts), or as plain files give it: without. */
+async function pageMarked(page: Page, marked: boolean): Promise<void> {
+  const marks = pageMarkNames('packs').map((name) => `<meta name="${name}" content="1">`)
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch()
+      const plain = marks.reduce((body, mark) => body.replaceAll(mark, ''), await response.text())
+      await route.fulfill({ response, body: marked ? plain.replace('<head>', `<head>${marks.join('')}`) : plain })
+    },
+  )
+}
+
+/** What the stood-in server lists at this moment, and what it waits for before it answers. */
+interface Listed {
+  packs: unknown[]
+  wait?: Promise<void>
+}
+
+/** The server's list of packs stood in: each request is answered with what `listed` holds when its wait is over. */
+async function packsAnswered(page: Page, listed: Listed): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/api/packs',
+    async (route) => {
+      await listed.wait
+      await route.fulfill({ json: { folder: FOLDER, packs: listed.packs, left: [], unread: null } })
+    },
+  )
+}
+
+async function showSettings(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+Comma')
   await expect(dialog(page)).toBeVisible()
 }
 
+async function openSettings(page: Page, query: string): Promise<void> {
+  await openApp(page, query)
+  await showSettings(page)
+}
+
+/** Settings open at "Icon packs" on a page with a server that reads packs behind it, once the tab has its answer. `asked` holds the requests so far. */
+async function openPacksOf(page: Page, query: string, listed: Listed): Promise<string[]> {
+  await pageMarked(page, true)
+  await packsAnswered(page, listed)
+  const asked = packRequests(page)
+  // The app asks once as it starts; opening Settings asks nothing more.
+  await openApp(page, query)
+  await expect.poll(() => asked).toEqual(['/api/packs'])
+  await showSettings(page)
+  await expect(dialog(page).getByRole('combobox', { name: /^Pan the view\b/ })).toBeFocused()
+  expect(asked).toEqual(['/api/packs'])
+  await toSettingsTab(page, PACKS)
+  await expect(list(page).locator('.k-copyline__text')).toHaveText(FOLDER)
+  expect(asked).toEqual(['/api/packs', '/api/packs'])
+  return asked
+}
+
+
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
     test('by keys alone to “Icon packs”: the seven icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs', async ({ page }) => {
+      await pageMarked(page, false)
       const asked = packRequests(page)
       await openSettings(page, query)
       await toSettingsTab(page, PACKS)
@@ -95,6 +153,71 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.keyboard.press('Space')
       await expect(fold(page)).toHaveAttribute('aria-expanded', 'false')
       await expect(behind).toBeHidden()
+    })
+
+    test('with a pack in the workspace: the server is asked when the tab shows, not as Settings opens; the pack is a row; “Copy” puts the folder’s whole path on the clipboard; “My shapes…” opens that dialog', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await openPacksOf(page, query, { packs: [HELLO] })
+      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 icons hello/'])
+
+      // Tab: the list, the fold, then the button that copies the folder.
+      for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
+      await expect(list(page).getByRole('button', { name: 'Copy this folder’s path', exact: true })).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(FOLDER)
+
+      await page.keyboard.press('Tab')
+      await expect(list(page).getByRole('button', { name: 'My shapes…', exact: true })).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('dialog', { name: 'My shapes' })).toBeVisible()
+      await expect(dialog(page)).toBeHidden()
+    })
+
+    test('a pack laid into the folder is listed after “Look again”: “None yet.” before it; the button reads “Looking”, greyed, and keeps the keyboard while the server is asked, and a press meanwhile asks nothing more', async ({ page }) => {
+      const listed: Listed = { packs: [] }
+      const asked = await openPacksOf(page, query, listed)
+      await expect(list(page).getByText('None yet.', { exact: true })).toBeVisible()
+      await expect(list(page).getByRole('button', { name: 'My shapes…', exact: true })).toHaveCount(0)
+
+      // The folder gets a pack, and the server is slow to say so.
+      let answerNow = (): void => {}
+      listed.packs = [HELLO]
+      listed.wait = new Promise((over) => (answerNow = over))
+      // Tab: the list, the fold, the copy button, then the button that looks again.
+      for (let stop = 0; stop < 4; stop++) await page.keyboard.press('Tab')
+      const look = list(page).getByRole('button', { name: /^Look(ing| again)$/ })
+      await expect(look).toBeFocused()
+      await expect(look).toHaveText('Look again')
+      await page.keyboard.press('Enter')
+      await expect(look).toHaveText('Looking')
+      await expect(look).toHaveAttribute('aria-disabled', 'true')
+      await page.keyboard.press('Enter')
+      await expect(look).toBeFocused()
+
+      answerNow()
+      await expect(look).toHaveText('Look again')
+      await expect(look).not.toHaveAttribute('aria-disabled')
+      expect(await rowsOf(list(page).getByRole('list', { name: 'Your packs', exact: true }))).toEqual(['Hello pack 3 icons hello/'])
+      await expect(list(page).getByRole('button', { name: 'My shapes…', exact: true })).toBeVisible()
+      await expect(look).toBeFocused()
+      expect(asked).toEqual(['/api/packs', '/api/packs', '/api/packs'])
+    })
+
+    test('with no server behind the page the tab says so, shows no folder and no “Look again”; “Add from a file…” opens the file chooser of File, Extensions', async ({ page }) => {
+      await pageMarked(page, false)
+      await openSettings(page, query)
+      await toSettingsTab(page, PACKS)
+      await expect(list(page).getByText('Packs are read by the app’s server, and this page has none behind it.', { exact: true })).toBeVisible()
+      await expect(list(page).locator('.k-copyline')).toHaveCount(0)
+      await expect(list(page).getByRole('button', { name: 'Look again', exact: true })).toHaveCount(0)
+
+      // Tab: the list, the fold, then the one button of “Add more”.
+      for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
+      await expect(list(page).getByRole('button', { name: 'Add from a file…', exact: true })).toBeFocused()
+      const chooser = page.waitForEvent('filechooser')
+      await page.keyboard.press('Enter')
+      await chooser
+      await expect(dialog(page)).toBeHidden()
     })
   })
 }

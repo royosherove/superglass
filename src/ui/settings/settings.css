@@ -255,6 +255,42 @@
   overflow-wrap: anywhere;
 }
 
+/* What the server says of a pack, under the pack's row, over the row's whole width. */
+.settings-packs__why {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+/* A sentence that is no row's: a state, or the server's own words, which may hold a long path. */
+.settings-packs__says {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A line that ends in the button that does its last step: the words take the room, the button stands at the end
+ * of their last line, on its baseline where the browser can (at its foot where it cannot).
+ */
+.settings-packs__step {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-end;
+  align-items: last baseline;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.settings-packs__step > .k-btn {
+  flex: none;
+}
+
 /* A line that keeps rows behind it (./Fold.tsx): one button over the tab's width, marked by which way it is. */
 .settings-fold__line {
   display: flex;

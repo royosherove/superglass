@@ -2,19 +2,35 @@
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ConnectFacts } from '../../api/connect'
 import { SHIPPED_SETS } from '../../art/shippedSets'
+import { customCommands } from '../../commands/defs/custom'
+import { splitDefs } from '../../commands/meta'
+import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { SHIPPED_PACKS } from '../../model/defaults'
 import { NAME } from '../../name.mjs'
 import { useUI } from '../../store/uiStore'
 import { memoryStorage } from '../../store/testkit'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { useConnect } from '../connect/store'
+import { extendCommands } from '../extend/commands'
+import { useExtendUi } from '../extend/open'
 import { SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 
 /**
  * The tab "Icon packs" of the dialog "Settings" as the app draws it: what comes with the app, each row read
- * from the app's own lists, and a foot that has nothing of it to reset.
+ * from the app's own lists; the packs of the workspace as a stood-in server answers them; how to add more; and
+ * a foot that has nothing of it to reset.
  */
+
+/** Whether the page says that a server which reads packs handed it out. */
+const mark = vi.hoisted(() => ({ laid: false }))
+vi.mock('../../extend/packs/marked', () => ({ packsAreMarked: () => mark.laid }))
+
+/** The laying of a list's shapes into the list of commands: its own rows hold what it does. */
+const laying = vi.hoisted(() => ({ layCopiedShapes: vi.fn(async (_list: unknown) => undefined) }))
+vi.mock('../myShapes/copiedShapes', async (original) => ({ ...(await original<object>()), ...laying }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -27,14 +43,55 @@ const packs = () => document.querySelector<HTMLElement>('[data-settings-part="pa
 /** The rows of a list, each as its words with one space between them. */
 const rowsOf = (list: Element | null | undefined) => [...(list?.querySelectorAll('.settings-packs__row') ?? [])].map((row) => [...row.children].map((cell) => cell.textContent).join(' '))
 /** The list that a heading of the tab names. */
-const listUnder = (heading: string) => document.querySelector(`[aria-labelledby="${[...packs().querySelectorAll('h4')].find((head) => head.textContent === heading)?.id}"]`)
+const listUnder = (heading: string) => document.querySelector(`[aria-labelledby="${[...packs().querySelectorAll('h3, h4')].find((head) => head.textContent === heading)?.id}"]`)
 /** The line that folds the packs of shapes, and the rows behind it. */
 const fold = () => packs().querySelector<HTMLButtonElement>('button[aria-expanded]')!
 const folded = () => document.getElementById(fold().getAttribute('aria-controls')!)!
 const foot = () => [...document.querySelectorAll('.k-dialog__foot > *')].map((one) => one.textContent)
+/** The sentences of the tab that are no row's, and its lines that end in a button, each with that button's words last. */
+const says = () => [...packs().querySelectorAll('.settings-packs__says')].map((one) => one.textContent)
+const steps = () => [...packs().querySelectorAll('.settings-packs__step')].map((one) => [...one.children].map((part) => part.textContent).join(' | '))
+const button = (name: string) => [...packs().querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent === name)!
+/** The folder's line: what is drawn, and the name of the button that copies it. */
+const folderLine = () => [packs().querySelector('.k-copyline__text')?.textContent, packs().querySelector('.k-copyline button')?.getAttribute('aria-label')]
+/** Lets what the page asked be answered and drawn. */
+const answered = (): Promise<void> => act(async () => void (await new Promise((turn) => setTimeout(turn))))
+
+const FOLDER = '/home/me/diagrams/packs'
+const aPack = (id: string, name: string, icons: string[], shapes: string[], more: { faults?: string[]; left?: string[] } = {}) => ({ id, name, about: '', release: '1.0.0', from: null, mark: '1', icons, shapes, left: more.left ?? [], faults: more.faults ?? [] })
+const HELLO = aPack('hello', 'Hello pack', ['router', 'trap', 'gate'], ['crate', 'lambda'])
+/** What a server says of a pack whose small file it could not read: one sentence, whose first clause the row says. */
+const NOT_JSON = 'Its small file is not JSON: line 3.'
+const BROKEN = aPack('broken', 'Broken', [], [], { faults: [NOT_JSON] })
+const listOf = (listed: unknown[], more: { left?: string[]; unread?: string | null } = {}) => ({ folder: FOLDER, packs: listed, left: more.left ?? [], unread: more.unread ?? null })
+
+/** Every request for the packs that the page made of the stood-in server, and what that server answers them. Nothing else is answered. */
+let asked: string[]
+let answer: () => Promise<Response>
+const answers = (list: unknown) => (): Promise<Response> => Promise.resolve(new Response(JSON.stringify(list)))
+/** The tab shown on a page that a server which reads packs handed out, once that server has answered. */
+async function shownWith(list: unknown): Promise<void> {
+  mark.laid = true
+  answer = answers(list)
+  press(tab('Icon packs'))
+  await answered()
+}
+
+const COMMANDS = [...customCommands(), ...extendCommands()]
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage())
+  mark.laid = false
+  asked = []
+  answer = answers(listOf([]))
+  vi.stubGlobal('fetch', (address: string) => {
+    if (!address.startsWith('/api/packs')) return Promise.reject(new Error('not stood in'))
+    asked.push(address)
+    return answer()
+  })
+  laying.layCopiedShapes.mockClear()
+  registerCommands(splitDefs(COMMANDS))
+  useConnect.setState({ facts: { home: '/home/me' } as ConnectFacts })
   countWhatIsInThePageAsOnScreen()
   page = placeInPage()
   act(() => useUI.getState().openDialog('settings'))
@@ -44,13 +101,15 @@ beforeEach(() => {
 afterEach(() => {
   takeOutOfPage(page)
   act(() => useUI.getState().openDialog(null))
+  unregisterCommands(COMMANDS.map((command) => command.id))
+  useConnect.setState({ facts: null })
   vi.unstubAllGlobals()
 })
 
 describe('what comes with the app', () => {
   it('stands under a heading that says the app’s name: the seven icon sets in the order of the chooser of icon sets, each with its folder’s name', () => {
     press(tab('Icon packs'))
-    expect(packs().querySelector('h3')?.textContent).toBe(`Comes with ${NAME.display}`)
+    expect([...packs().querySelectorAll('h3')].map((head) => head.textContent)).toEqual([`Comes with ${NAME.display}`, 'Your packs', 'Add more'])
     expect(rowsOf(listUnder('Icon sets'))).toEqual(['Icon tiles tiles/', 'Notation notation/', 'Schematic schematic/', 'Slate slate/', 'Pictograms pictograms/', 'Factory floor factory-floor/', 'Silhouettes silhouettes/'])
     expect(rowsOf(listUnder('Icon sets'))).toEqual(SHIPPED_SETS.map((set) => `${set.name} ${set.id}/`))
   })
@@ -72,6 +131,120 @@ describe('what comes with the app', () => {
 
     press(fold())
     expect(folded().hidden).toBe(true)
+  })
+})
+
+describe('your packs', () => {
+  it('are asked of the server when the tab comes to show and each time it shows again, never as Settings opens; each list that comes is handed on, so that its shapes stand in the list of commands', async () => {
+    mark.laid = true
+    answer = answers(listOf([HELLO]))
+    await answered()
+    expect(asked).toEqual([])
+
+    press(tab('Icon packs'))
+    await answered()
+    expect(asked).toEqual(['/api/packs'])
+    press(tab('Mouse'))
+    await answered()
+    expect(asked).toEqual(['/api/packs'])
+    press(tab('Icon packs'))
+    await answered()
+    expect(asked).toEqual(['/api/packs', '/api/packs'])
+    expect(laying.layCopiedShapes.mock.calls.map(([list]) => (list as { folder: string }).folder)).toEqual([FOLDER, FOLDER])
+  })
+
+  it('stand under their folder, a line to copy that is drawn from the home folder’s sign and copied whole; a pack is a row: its name, what it holds, its folder’s name', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (written: string) => void copied.push(written) } })
+    await shownWith(listOf([HELLO]))
+    expect(folderLine()).toEqual(['~/diagrams/packs', 'Copy this folder’s path'])
+    await act(async () => packs().querySelector<HTMLButtonElement>('.k-copyline button')!.click())
+    expect(copied).toEqual([FOLDER])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+    expect(says()).toEqual([])
+  })
+
+  it('a pack that is not read says so in its row, with the server’s sentence whole under it', async () => {
+    await shownWith(listOf([HELLO, BROKEN]))
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/', `Broken not read: Its small file is not JSON broken/ ${NOT_JSON}`])
+  })
+
+  it('say “None yet.” where the workspace has none, and offer “My shapes…” only while a pack is listed: it opens that dialog', async () => {
+    await shownWith(listOf([]))
+    expect(says()).toEqual(['None yet.'])
+    expect(steps()).toEqual(['A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+
+    answer = answers(listOf([HELLO]))
+    press(button('Look again'))
+    await answered()
+    expect(says()).toEqual([])
+    expect(steps()[0]).toBe('Place their icons from | My shapes…')
+    press(button('My shapes…'))
+    expect(useUI.getState().dialog).toBe('myShapes')
+  })
+
+  it('say what the server says of the folder itself as it comes: why no pack is read in place of the rows, and under them what lies loose in it', async () => {
+    const LOOSE = '2 pictures lie loose in "packs". Put them in a folder of their own.'
+    await shownWith(listOf([HELLO], { left: [LOOSE] }))
+    expect(says()).toEqual([LOOSE])
+    expect(rowsOf(listUnder('Your packs'))).toHaveLength(1)
+
+    const NO_FOLDER = '"packs" of this workspace is a link, not a folder of its own: no pack is read.'
+    answer = answers(listOf([], { unread: NO_FOLDER }))
+    press(button('Look again'))
+    await answered()
+    expect(says()).toEqual([NO_FOLDER])
+    expect(listUnder('Your packs')).toBeNull()
+  })
+
+  it('with no server behind the page say so, with no folder line, ask nothing, and keep of “Add more” the icon set’s line alone', async () => {
+    press(tab('Icon packs'))
+    await answered()
+    expect(says()).toEqual(['Packs are read by the app’s server, and this page has none behind it.'])
+    expect(folderLine()).toEqual([undefined, undefined])
+    expect(steps()).toEqual(['An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+    expect(asked).toEqual([])
+  })
+
+  it('where the server gives no answer say that the packs could not be read, with no folder line, and “Look again” asks once more', async () => {
+    mark.laid = true
+    answer = () => Promise.reject(new Error('no answer'))
+    press(tab('Icon packs'))
+    await answered()
+    expect(says()).toEqual(['The packs of this workspace could not be read: the server did not answer.'])
+    expect(folderLine()).toEqual([undefined, undefined])
+
+    answer = answers(listOf([HELLO]))
+    press(button('Look again'))
+    await answered()
+    expect(says()).toEqual([])
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+  })
+})
+
+describe('add more', () => {
+  it('“Look again” reads “Looking” and is greyed, not switched off, while the server is asked: a press meanwhile asks nothing more, and the answer’s new pack is listed', async () => {
+    await shownWith(listOf([]))
+    let answerNow = (): void => {}
+    answer = () => new Promise((resolve) => (answerNow = () => resolve(new Response(JSON.stringify(listOf([HELLO]))))))
+    press(button('Look again'))
+    expect(asked).toHaveLength(2)
+    const looking = button('Looking')
+    expect([looking.getAttribute('aria-disabled'), looking.disabled]).toEqual(['true', false])
+    press(looking)
+    expect(asked).toHaveLength(2)
+
+    await act(async () => answerNow())
+    await answered()
+    expect(button('Look again').getAttribute('aria-disabled')).toBeNull()
+    expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+  })
+
+  it('“Add from a file…” runs the command that File, Extensions has for it: that dialog opens on the file chooser', async () => {
+    press(tab('Icon packs'))
+    press(button('Add from a file…'))
+    expect(useUI.getState().dialog).toBe('extensions')
+    expect(useExtendUi.getState().pick).toBe(true)
   })
 })
 

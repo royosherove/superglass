@@ -62,7 +62,7 @@ function Opened({ onClose }: { onClose: () => void }) {
       <Tabs id={strip} value={shown} tabs={SETTINGS_TABS.map(({ id, title }) => ({ value: id, label: title }))} onChange={setShown} aria-label={SETTINGS} />
       {SETTINGS_TABS.map((tab) => (
         <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel" tabIndex={tab.id === PACKS_TAB ? 0 : undefined}>
-          {tab.id === PACKS_TAB && <PacksTab />}
+          {tab.id === PACKS_TAB && <PacksTab shown={shown === PACKS_TAB} />}
           {tab.parts
             .flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part))
             .map(({ id, title, Body }) => (
