@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, viewAtRest } from './helpers.ts'
 
 /**
  * A shape stands for a thing in an AWS account (docs/live-aws.md): events of the account are mapped onto the
@@ -78,6 +78,7 @@ const letGo = (page: Page): Promise<void> => page.evaluate(() => window.__arch3d
 
 /** Goes to the row of a shape by a press on its sign: the keyboard is then in the row. */
 async function toRow(page: Page, label: string): Promise<void> {
+  await viewAtRest(page)
   const sign = await signOf(page, label)
   await page.mouse.click(sign.x, sign.y)
   await expect(field(page)).toBeFocused()
