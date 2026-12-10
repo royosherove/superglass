@@ -1045,7 +1045,8 @@
  * in the row's measure they, and the claim under them, count for their width less the button's (said on the
  * line by ./FootLine.tsx) and less the row's gap. So the row is as wide with the button as without it: the line
  * takes the form that it takes flat, no part after the button moves when "3D" is pressed, and the words end
- * that much sooner. Where the sentence has less room than the button needs, the line gives as it always does.
+ * that much sooner, inside the first clause where the room is that short. Where the sentence has less room than
+ * the button needs, the line gives as it always does.
  */
 .lean-foot__row:has(> .lean-foot__sheets) .lean-foot__words {
   display: block;

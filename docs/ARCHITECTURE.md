@@ -3206,8 +3206,8 @@ window" says which file holds what.
   events, the chip of AWS, the dimmed layers; how far the run has played only where no bar on the drawing says
   it; no counts, which stand in the place line), then what never gives way: in 3D "Sheets" (lit while the
   drawing shows its layer sheets; a press runs `view.sheets`; its room comes out of the sentence, which ends that
-  much sooner, so the line keeps the form that it has flat and no button moves when "3D" is pressed; the flat
-  line has no such button), the layer in hand after "Layer:",
+  much sooner (in 3D it may so end inside its first clause), so the line keeps the form that it has flat and no
+  button moves when "3D" is pressed; the flat line has no such button), the layer in hand after "Layer:",
   on a button that opens the list of layers upward (`LayerList.tsx`),
   "Fit" with the zoom, "3D" (lit while the view is 3D: the place line has no switch of 2D and 3D), "Find" with
   the key of "Find a command", where the work is kept, "Classic UI", the pair "A− A+", and in the
