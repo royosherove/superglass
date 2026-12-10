@@ -9,7 +9,7 @@ import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { IMPORT_WORDS, importRun } from '../src/api/traces'
 import { sayTooLarge, TRACE_LIMITS, TRACE_NAMES_FACT } from '../src/factory/traces'
-import { NAME } from '../src/name.mjs'
+import { NAME, TECH } from '../src/name.mjs'
 import { Backend } from './backend'
 import { createMcpServer, importPath, importSource, INSTRUCTIONS } from './server'
 
@@ -199,6 +199,8 @@ describe('run_scenario with "import": a recorded run through the tool', () => {
     expect((await call('run_scenario', { id: 'support-desk', import: { text: await sample(FIRST), name: FIRST } })).text).toBe(answer.text)
     expect(importPath(dir, 'traces/a.JSON')).toBe(path.join(dir, 'traces', 'a.JSON'))
     expect(importPath(dir, '~/traces/a.ndjson', '/home/someone')).toBe('/home/someone/traces/a.ndjson')
+    // Where the workspace is not on this computer, a relative path is taken from the app's own folder in the system's temporary folder.
+    expect(importPath('/no/such/workspace', 'traces/a.json')).toBe(path.join(tmpdir(), TECH.temporary.written, 'traces', 'a.json'))
   })
 
   it('a path that is not there, a folder, another ending: one fixed sentence each, with the path as it was given', async () => {

@@ -1702,7 +1702,7 @@ that are not served from this machine. On top of that:
    what was seen, not design), and the agent has no tool that removes one. The standing instructions hold it to
    one name for each scenario for that reason (see "Before you use it").
 5. **A working folder of its own, outside your projects.** Each chat has a folder of its own inside a
-   scratch folder the server makes for itself in the system's temporary folder (`arch3d-chats-…/<chatId>/`,
+   scratch folder the server makes for itself in the system's temporary folder (`superglass-chats-…/<chatId>/`,
    readable by you only; a capital letter of the id is written as `+` and its small letter, as in the chat's
    file in `.chats`, so two ids never share a folder on a disk that ignores case). The temporary folder is
    every account's and the system sweeps it, so the server looks at its folders before each use: before it
@@ -1738,12 +1738,12 @@ that are not served from this machine. On top of that:
    (Should your temporary folder itself lie inside a git repository, which is unusual, Claude Code would show
    the agent that repository's git status.) What the harness keeps for itself is the harness's: Claude Code
    saves a transcript of each chat under `~/.claude/projects/`, in a folder named after the chat's working
-   folder (`…-arch3d-chats-…-<chatId>`), which is how it continues a chat on the next message. Started in a
+   folder (`…-superglass-chats-…-<chatId>`), which is how it continues a chat on the next message. Started in a
    folder you set, it files the transcript in a folder named after YOUR folder, among your own sessions of that
    project. Superglass does
    not remove those; they are yours to delete. A server that is killed outright (`kill -9`) cannot tidy up:
    its scratch folder stays in the temporary folder, with the pictures of its chats in it, until the system
-   clears it or you remove it (`arch3d-chats-…` there), and an agent it was running
+   clears it or you remove it (`superglass-chats-…` there), and an agent it was running
    is not stopped by anyone (Claude Code ended by itself within about half a minute, tried twice: after 17 and
    after 28 seconds). Stop the server with Ctrl+C or `kill` and neither happens; a terminal
    window that is closed and an SSH session that drops end it the same way, however it was started (`superglass
@@ -1752,7 +1752,7 @@ that are not served from this machine. On top of that:
    and where the process ends without closing (an error nobody caught) its
    exit still takes the scratch folder away, where it still stands as the server made it.
    Known of this folder now that it holds your pictures: no start of a server removes an older
-   `arch3d-chats-…` (it cannot tell the folder a killed server left from that of a second server you run on
+   `superglass-chats-…` (it cannot tell the folder a killed server left from that of a second server you run on
    another port); the bound is of a chat, and nothing holds the pictures of a whole server to a size: 200 chats
    that nobody listens to hold 6.4 GB between them, a chat that a tab or a program listens to never makes room
    for another, and a message that waits behind another keeps its pictures in memory until it is written, so a program

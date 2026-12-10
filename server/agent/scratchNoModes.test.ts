@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PNG } from '../../src/model/testing/pictures'
 import type { RunningServer } from '../app'
 import { standInServer, turnEnded } from '../testing/standInServer'
+import { SCRATCH_PREFIX } from './index'
 
 /**
  * A temporary folder on a disk that keeps no permissions (FAT, exFAT, some shares and bound folders): whatever the
@@ -15,7 +16,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
   const lstat = async (file: string): Promise<unknown> => {
     const there = await real.lstat(file)
-    if (file.includes('arch3d-chats-')) there.mode |= 0o077
+    if (file.includes(SCRATCH_PREFIX)) there.mode |= 0o077
     return there
   }
   return { ...real, default: { ...real, lstat }, lstat }

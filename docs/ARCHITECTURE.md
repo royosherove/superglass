@@ -9,6 +9,7 @@ alike. To see what the product does, read the [README](../README.md); to send a 
 - [The model](#the-model)
 - [The folders](#the-folders)
 - [The rules a change keeps](#the-rules-a-change-keeps)
+- [The product's name](#the-products-name)
 - [1. Stack and rules](#1-stack-and-rules)
 - [2. Model and coordinates](#2-model-and-coordinates)
 - [3. Modules and file ownership](#3-modules-and-file-ownership)
@@ -129,8 +130,9 @@ hold:
 - **No tracked file** holds what looks private: a home folder, an account number, a mailbox, a key, a
   bucket. `scripts/public-guard.mjs` is the first half of `npm run guard`.
 - **The product's name** is declared once, in `src/name.mjs`: code takes it from there and never types its
-  letters. `scripts/name-guard.mjs` is the second half of the guard, and
-  [CONTRIBUTING.md](../CONTRIBUTING.md) says how to answer it.
+  letters. `scripts/name-guard.mjs` is the second half of the guard, and when the guard fails, it names
+  each place and says what to do there. [The product's name](#the-products-name) says how the name is declared and
+  how it is changed.
 - **In a Markdown page** a link leads to a file that the repository holds (`src/publicGuard.test.ts`) and to
   a heading that is there (`src/nameGuard.test.ts`), and a line that types the app's own command after `npx`
   says in which folder it is typed (`src/whereNpxIsTyped.test.ts`).
@@ -145,6 +147,32 @@ Product principles, in priority order:
 3. **Keyboard for everything.** Every action is a command in the registry with a shortcut; the palette (⌘K) and
    the cheat sheet (?) expose them all. Tooltips and menus show the shortcut.
 4. **Honest, quiet interface.** The stage is the hero. Chrome is compact and flat. Copy is plain, sentence case.
+
+## The product's name
+
+The name is declared once, in `src/name.mjs`, as three words: the name as a person reads it, its article, and
+the command. Code takes the name from there (`NAME.display` in a sentence, `NAME.command` in a line to type;
+the file lists the other forms) and does not type its letters. The word inside the spellings that files and
+other programs know, such as the folder in a person's home, is declared beside the name, as `TECH`: code takes
+such a spelling from there, and a page, a comment and a test write it with today's word. On a branch that was
+started before a rename, `npm run name` with no options replaces the old names that are still there with the
+current ones; `--dry` prints what it would change and writes nothing. The comment at the top of
+`scripts/name-write.mjs` explains the rest.
+
+To change the product's name, the technical word (`TECH` in `src/name.mjs`), or both:
+
+1. `npm run name -- --to "<display name>" --command <command> --article <a|an> --word <technical word> --dry`
+   prints what would change and writes nothing. To keep the technical word, leave out `--word`. To keep the
+   name, leave out `--to`, `--command` and `--article`.
+2. Run the same command without `--dry`. It writes the new words into `src/name.mjs`, keeps the old words
+   there, so that the files and settings that people made under the old words still work, and replaces the old
+   names with the new ones wherever docs, comments, tests and data files contain them. It renames no file and
+   changes nothing outside the repository folder.
+3. The command prints a list under the heading "By hand, after this, in this order:". Do what the list says,
+   in that order. If you changed the technical word, the list says: run the `git mv` commands that it prints,
+   change the old word to the new one in the lines of code that it points to, and add one entry to
+   `docs/changelog.md` that lists the new names.
+4. Run `npm run check`.
 
 ---
 

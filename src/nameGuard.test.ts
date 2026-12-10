@@ -172,6 +172,9 @@ describe('the shape of a place', () => {
     ['skills/arch3d/SKILL.md', "the skill's folder"],
     ['name: arch3d', "the skill's name"],
     ['~/superglass-diagrams', 'the home folder'],
+    ['/tmp/superglass-chats-Ab12Cd/c1', 'a name in the temporary folder'],
+    ['superglass-serve-<time>.log', 'a name in the temporary folder'],
+    ['into `superglass/exports` there', 'a name in the temporary folder'],
     ['window.arch3d.run()', "the page's handle"],
     ["'arch3d:none'", "a trace's word"],
     ["'arch3d:views'", 'the word before a colon'],
@@ -303,7 +306,6 @@ describe('the allowed list', () => {
     ['an inner name', 'if (isArch3dRoot(dir)) return dir', 'cli/paths.ts'],
     ['an inner name', "const STYLE_ID = 'arch3d-handle-cursor'", 'src/scene/handles/cursor.ts'],
     ["a file's name", "import { words } from './howArch3dIsBuiltWords'", 'src/samples/index.ts'],
-    ['a name in the temporary folder', 'the folder `arch3d-chats-…/<chatId>/`', 'docs/agent.md'],
     ["the repository's address", 'git clone https://github.com/royosherove/superglass.git', 'README.md'],
     ["the repository's address", 'git clone https://github.com/royosherove/superglass.git\ncd superglass\nnpm install', 'README.md'],
     ["the repository's address", '"homepage": "https://github.com/royosherove/superglass#readme",', 'package.json'],
@@ -924,6 +926,37 @@ describe('a spelling that follows the technical word', () => {
     expect(copies.map(([path, line]) => failed(line('quib'), path, PACK_WAITS))).toEqual(copies.map(() => []))
     const ahead = "a pack's small file spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
     expect(copies.map(([path, line]) => failed(line('zorb'), path, PACK_WAITS))).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
+  })
+
+  /** A made-up declaration in which the names of the temporary folder still wait: they are written with the earlier word. */
+  const TEMPORARY_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['temporary'] })
+  const A_TEMPORARY_NAME = { shape: 'a kept shape', form: 'a name in the temporary folder', tech: 'temporary' }
+  /** What the app makes in the system's temporary folder, as a word spells each: the chats' folder, the log of a server in the background, the folder of a render alone, and the folder that an export falls back to. */
+  const temporaryNames = (word: string) => [`${word}-chats-Ab12Cd`, `${word}-serve-1795707146830.log`, `${word}-render-only`, `${word}/exports`]
+
+  it('reads the four names of the temporary folder of today’s word and of an earlier one as one shape, and a longer name, a folder inside a path and the word by itself as none of it', () => {
+    const told = (word: string) => temporaryNames(word).map((name) => readAs(`It is \`${name}\` there.\n`))
+    expect(told('zorb')).toEqual(temporaryNames('zorb').map(() => [{ ...A_TEMPORARY_NAME, left: false, ahead: false }]))
+    expect(told('quib')).toEqual(temporaryNames('quib').map(() => [{ ...A_TEMPORARY_NAME, left: true, ahead: false }]))
+    for (const other of ['zorb-server', 'zorb-serves', 'zorb-render-only-then', '/opt/zorb/exports', 'zorb/exports-old', 'zorb']) expect(readAs(`It is \`${other}\` there.\n`).map(({ form }) => form), other).not.toContain(A_TEMPORARY_NAME.form)
+    // The declaration's own words, each as the chats' folder is spelled with it.
+    expect(TECH.temporary.read.map((word) => shapes(`${word}-chats-Ab12Cd`))).toEqual(TECH.temporary.read.map(() => [['a kept shape', 'a name in the temporary folder']]))
+  })
+
+  it('fails a name of the temporary folder that running code types, with either word, and an earlier one in a page, a comment and a test; holds a copy to the earlier word while the form waits in notYet', () => {
+    const typed = ['src/part.ts:1  a name in the temporary folder typed in running code, and no list allows it: take it from src/name.mjs (`TECH.temporary`)']
+    for (const word of ['zorb', 'quib']) for (const tech of [FOLLOWS, TEMPORARY_WAITS]) expect(failed(`const PREFIX = '${word}-chats-'\n`, 'src/part.ts', tech), `${word}, ${tech.notYet.length} waiting`).toEqual(typed)
+    const copies: [path: string, line: (word: string) => string][] = [
+      ['docs/page.md', (word) => `The log is \`${word}-serve-<time>.log\`.\n`],
+      ['src/part.ts', (word) => `// Makes \`${word}-chats-…\`.\nexport const one = 1\n`],
+      ['src/part.test.ts', (word) => `expect(folder).toBe('/tmp/${word}-chats-Ab12Cd/c1')\n`],
+    ]
+    const failedIn = (word: string, tech = FOLLOWS) => copies.map(([path, line]) => failed(line(word), path, tech))
+    expect(failedIn('quib')).toEqual(copies.map(([path]) => [`${path}:1  an earlier spelling of a name in the temporary folder: \`npm run name\` turns it`]))
+    expect(failedIn('zorb')).toEqual(copies.map(() => []))
+    expect(failedIn('quib', TEMPORARY_WAITS)).toEqual(copies.map(() => []))
+    const ahead = "a name in the temporary folder spelled with today's word, which src/name.mjs does not write that form with yet (`notYet` of `TECH` names it): a copy holds the word that is written"
+    expect(failedIn('zorb', TEMPORARY_WAITS)).toEqual(copies.map(([path]) => [`${path}:1  ${ahead}`]))
   })
 
   it('lets a sentence name an earlier ending of a drawing’s file after today’s, in a page, a comment and a test, and no earlier ending that stands by itself or after other words', () => {
@@ -1627,6 +1660,15 @@ describe('the guard on the files that git tracks', () => {
   it('finds a pack’s small file in the copies of this checkout, each with the word that the form is written with, and none that running code types', (context) => {
     const names = walkedOrSkip(context).places.filter((place) => place.tech === 'packFile')
     const written = TECH.notYet.includes('packFile') ? TECH.earlier[0] : TECH.word
+    const copies = names.filter((place) => place.kind === 'a copy')
+    expect(copies.length).toBeGreaterThan(0)
+    expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine)).toEqual([])
+    expect(names.filter((place) => place.kind === 'code that runs').map(placeLine)).toEqual([])
+  })
+
+  it('finds the names of the temporary folder in the copies of this checkout, each with the word that the form is written with, and none that running code types', (context) => {
+    const names = walkedOrSkip(context).places.filter((place) => place.tech === 'temporary')
+    const written = TECH.notYet.includes('temporary') ? TECH.earlier[0] : TECH.word
     const copies = names.filter((place) => place.kind === 'a copy')
     expect(copies.length).toBeGreaterThan(0)
     expect(copies.filter((place) => place.word.toLowerCase() !== written).map(placeLine)).toEqual([])

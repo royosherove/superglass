@@ -6,7 +6,7 @@ import { runMcpServer } from '../../mcp/run'
 import { startServer } from '../../server'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
 import { setTwiceSaid, variableValue, variableWritten } from '../../src/api/variables.mjs'
-import { NAME } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
 import { asTyped, flag, number, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
@@ -55,7 +55,7 @@ export const serveBesideWith = (folder: string): string => {
 }
 
 async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
-  const log = path.join(tmpdir(), `arch3d-serve-${Date.now()}.log`)
+  const log = path.join(tmpdir(), `${TECH.temporary.written}-serve-${Date.now()}.log`)
   const passed = ['serve']
   for (const name of ['port', 'host', 'app', 'max-body', 'max-files', 'agent-config'] as const) {
     const value = text(args, name)

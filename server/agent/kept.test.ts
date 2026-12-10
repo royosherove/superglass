@@ -101,7 +101,7 @@ describe('what is kept, and where', () => {
 
   it('reads a planted card cut and cleaned: no kind that is none, no size that is no whole number or is over the bound, no fourth card, and no other field of a card', () => {
     const cards = [
-      { type: 'image/png', bytes: 68, path: '/tmp/arch3d-chats-Ab12Cd/c1/picture-1-1.png', name: 'plan.png' },
+      { type: 'image/png', bytes: 68, path: '/tmp/superglass-chats-Ab12Cd/c1/picture-1-1.png', name: 'plan.png' },
       { type: 'image/svg+xml', bytes: 10 },
       { type: 'image/gif', bytes: 1.5 },
       { type: 'image/gif', bytes: 3 * 1024 * 1024 },

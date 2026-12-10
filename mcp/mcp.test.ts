@@ -544,7 +544,7 @@ describe('the pure parts', () => {
     // It cannot be pointed at a file of another kind.
     expect(exportPath(dir, '/home/ada/.zshrc', 'x.svg', 'svg')).toBe('/home/ada/.zshrc.svg')
     expect(exportPath(dir, '/repo/package.json', 'x.superglass.json', 'json')).toBe('/repo/package.json.superglass.json')
-    expect(exportPath('/no/such/workspace', undefined, 'x.svg', 'svg')).toBe(path.join(tmpdir(), 'arch3d', 'exports', 'x.svg'))
+    expect(exportPath('/no/such/workspace', undefined, 'x.svg', 'svg')).toBe(path.join(tmpdir(), TECH.temporary.written, 'exports', 'x.svg'))
   })
 
   it('exportPath: a path of either ending of a drawing\'s file gets no second ending, whatever its capitals; a path of another kind still gets the export\'s own', () => {

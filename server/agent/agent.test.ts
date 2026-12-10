@@ -17,7 +17,7 @@ import { describeOps, describeToolCall, lookOf, makesDiagram } from './activity'
 import { readUi, systemPrompt, turnPrompt } from './context'
 import { builtinHarnesses, CHAT_TOOLS, DENIED_TOOLS, detect, expandHome, fill, loadConfig, parseConfig, stripAnsi } from './harnesses'
 import type { PlaceValues } from './harnesses'
-import { size } from './index'
+import { SCRATCH_PREFIX, size } from './index'
 import { fileOf, KEPT_CHATS } from './kept'
 import { createParser } from './streams'
 
@@ -841,7 +841,8 @@ describe('the working folder', () => {
     const scratch = path.dirname(cwd)
     // In the system's temporary folder, in a folder of this server's own that only this user can open…
     expect(path.dirname(scratch)).toBe(await realpath(tmpdir()))
-    expect(path.basename(scratch)).toMatch(/^arch3d-chats-/)
+    expect(path.basename(scratch).startsWith(SCRATCH_PREFIX)).toBe(true)
+    expect(SCRATCH_PREFIX).toBe(`${TECH.temporary.written}-chats-`)
     if (process.platform !== 'win32') expect((await stat(scratch)).mode & 0o077).toBe(0)
     // …and so not in the workspace, which is usually inside a project of the person's. Of a chat the workspace
     // holds what was said, in `.chats`, and nothing else: no working folder, no file of the harness's.
@@ -964,7 +965,7 @@ describe('the chats that are kept', () => {
       expect(text).not.toContain('tool_use')
       expect(text.toLowerCase()).not.toContain('session')
       expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)
-      expect(text).not.toContain('arch3d-chats-')
+      expect(text).not.toContain(SCRATCH_PREFIX)
       expect(text).not.toContain(tmpdir())
       expect(text).not.toContain('mcp.json')
       // …and of the request nothing but the message: not what the person was looking at, not a field no turn reads.

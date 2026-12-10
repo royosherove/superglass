@@ -153,7 +153,7 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 | `.superglass-started.json` | The address of the app that `start` last started for this folder. `start` also writes the same address to a second file, under the file's earlier name. |
 | `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
 
-**The system's temporary folder.** The log of `start` (`arch3d-serve-<time>.log`), which Superglass never
+**The system's temporary folder.** The log of `start` (`superglass-serve-<time>.log`), which Superglass never
 removes and writes with the mode your system gives a new file: another user of this computer may be able to
 read it. Each chat's working folder: the agent's MCP configuration, the agent program's own settings files and the pictures of a message.
 It is your user's alone (mode `0700`) and is removed when the server stops.
@@ -175,7 +175,7 @@ folders that were written last.
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
 earlier name, and overwrites the skill's files in it; it deletes nothing. An export through the MCP server
-is written into the workspace's `exports` folder (into `arch3d/exports` in the system's temporary folder
+is written into the workspace's `exports` folder (into `superglass/exports` in the system's temporary folder
 where the workspace is not on this computer), or to the path the agent names; the file always gets the
 extension of the export's own kind.
 

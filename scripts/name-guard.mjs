@@ -45,6 +45,24 @@
 // rows that rule a place: run it when a ruled line is gone. It lays no row for a new place: a person rules it.
 // `--get display|article|command` prints one word, for a shell tool. Its test is src/nameGuard.test.ts.
 // The command that changes the name, scripts/name-write.mjs, turns the copies by the shapes of this file.
+// The makers that give each spelling, by the line of the guard that asks for one:
+//   - "the home folder typed in running code", "a drawing's ending typed in running code", "a run's ending typed in
+//     running code", "the skill's folder typed in running code", "the skill's name typed in running code", "the note
+//     of start typed in running code", or "an extension's ending typed in running code": code typed a spelling that
+//     follows the word of `TECH`. Take it from `src/name.mjs` (`TECH.homeFolder`, `TECH.skill`), or ask
+//     `src/model/fileEnds.ts` for a file's ending. No list allows such a place. The MCP server's key, a tool's name,
+//     a resource's scheme and an agent's profile are made of `TECH.mcpKey`. A starter's mark file and a starter's
+//     drawing are named by `src/api/scaffold/mark.ts`. The note of `start` is named by `noteNames` of
+//     `cli/host/found.ts`. A trace's own words are made by `src/model/traceWords.ts`, and the page's handle for a
+//     script is named and laid by `src/sim/handle.ts`. A pack's small file is named by
+//     `src/extend/packs/manifest.ts`.
+//   - "a key of the browser typed in running code": code typed a key of the browser's storage. Make it with
+//     `browserKey` (`src/store/browserMemory.ts`). A database or a channel between tabs whose name begins like a key
+//     is named the same way, and opened under `storedKey` of that name. A page, a comment and a test spell a key with
+//     today's word.
+//   - "a variable's name typed in running code": code typed the name of a variable of the environment. Ask
+//     `src/api/variables.mjs`: `variableValue` reads a variable under every word, and `variableWritten` gives the
+//     name that a help or a sentence says. A page, a comment and a test spell a variable as the app says it.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
@@ -382,6 +400,9 @@ const ENDS_THE_NOTE_OF_START = new RegExp(`^-started${ENDS_AS_JSON}`, 'i')
 /** What stands behind the word in the name of a pack's small file. */
 const ENDS_A_PACKS_SMALL_FILE = new RegExp(`^-pack${ENDS_AS_JSON}`, 'i')
 
+/** What stands behind the word in a name of the system's temporary folder: the chats' folder, the log of a server in the background, the folder of a render alone. */
+const ENDS_A_TEMPORARY_NAME = /^-(?:chats-|serve-|render-only(?![\w-]))/
+
 /**
  * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: a
  * second ending or none, and how the ending ends. `drawing`, behind a technical word: a second ending or none,
@@ -480,6 +501,8 @@ const KEPT_SHAPES = [
   // by its own key right before the quotation mark: the same letters between the marks of a sentence are the command.
   { form: "a made file's mark", is: ({ word, before, after }) => word === KEPT_WORD && /(?:MADE_BY = |madeBy"?: ?)['"]$/.test(before) && /^ scaffold['"]/.test(after) },
   { form: 'the home folder', tech: 'homeFolder', is: ({ word, after }, tech) => isTechWord(word, tech) && /^-diagrams(?![\w-])/.test(after) },
+  // What the app makes in the system's temporary folder, and the folder there that holds `exports`.
+  { form: 'a name in the temporary folder', tech: 'temporary', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (ENDS_A_TEMPORARY_NAME.test(after) || (!/[\w/]$/.test(before) && /^\/exports(?![\w-])/.test(after))) },
   // Also where a sentence says the folder that the skill goes into.
   { form: "the skill's folder", tech: 'skill', is: ({ word, before, after }, tech) => isTechWord(word, tech) && !/^[\w-]/.test(after) && (before.endsWith('skills/') || /\bskill (?:goes into|ends up in:) [`<>\w…]*\/$/.test(before)) },
   // The name in the head of the skill's first page: right behind `name: ` where a line begins, as a page has it,
@@ -679,11 +702,6 @@ const ALLOWED = [
     why: 'A tracked file is named so, and these lines reach it by its letters.',
     spellings: [spelled('howArch3dIsBuilt…', { word: 'Arch3d', before: /(?<![\w$])how$/, after: /^IsBuilt/ }), spelled('how-superglass-is-built.md', { word: 'superglass', before: /how-$/, after: /^-is-built\.md/ })],
   },
-  {
-    row: 'a name in the temporary folder',
-    why: "A server finds what it left in the system's temporary folder by these letters.",
-    spellings: [spelled('arch3d-chats-…', { after: /^-chats-/ }), spelled('arch3d-serve-…', { after: /^-serve-/ }), whole('arch3d-render-only'), spelled('arch3d/exports', { before: /(?<![\w/])$/, after: /^\/exports(?![\w-])/ })],
-  },
   { row: "the repository's address", why: 'A repository is renamed by hand, and src/publicRepository.test.ts holds the pages to package.json.', spellings: [spelled('royosherove/superglass', { word: 'superglass', before: /royosherove\/$/, after: /^(?:\.git|#readme|\/issues)(?![\w-])/ }), spelled('cd superglass', { word: 'superglass', before: /\.git\ncd $/, after: /^\n/ })] },
   {
     row: 'a made-up value',
@@ -760,7 +778,7 @@ const RULED_KEPT = 'kept: '
  * The families that a row may name after "kept: ": the kept shapes' own (but for the one that says only where
  * the word stands), and those that no shape can tell by what stands around the word.
  */
-const FAMILIES = [...KEPT_SHAPES.map(({ form }) => form).filter((form) => form !== A_PROPERTY), "the health's name", 'the User-Agent', 'a name in the temporary folder']
+const FAMILIES = [...KEPT_SHAPES.map(({ form }) => form).filter((form) => form !== A_PROPERTY), "the health's name", 'the User-Agent']
 
 /**
  * The copies that npm reads. The guard holds their `name`s and the first key of their `bin` to the command, and

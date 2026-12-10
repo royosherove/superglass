@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PNG } from '../../src/model/testing/pictures'
 import type { RunningServer } from '../app'
 import { standInServer, turnEnded } from '../testing/standInServer'
+import { SCRATCH_PREFIX } from './index'
 
 /**
  * Looks at the scratch folder that nothing a test lays on a disk can make: a look that is still under way when
@@ -25,7 +26,7 @@ const look = vi.hoisted(() => ({
 vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>()
   const lstat = async (file: string): Promise<unknown> => {
-    if (!file.includes('arch3d-chats-')) return real.lstat(file)
+    if (!file.includes(SCRATCH_PREFIX)) return real.lstat(file)
     if (look.held !== null && look.after-- <= 0) {
       const held = look.held
       look.held = null

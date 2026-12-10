@@ -386,7 +386,7 @@ describe('the pictures of a message, as the server says them', () => {
   })
 
   it('a turn\'s cards are read cut: three at the most, a kind of the table, a whole number of bytes; a turn with none has no such key', () => {
-    const pictures = [{ type: 'image/png', bytes: 68, path: '/tmp/arch3d-chats-x/c1/picture-1-1.png' }, { type: 'image/svg+xml', bytes: 5 }, { type: 'image/gif', bytes: 1.5 }, { type: 'image/jpeg', bytes: 9 }, { type: 'image/webp', bytes: 10 }, { type: 'image/webp', bytes: 11 }]
+    const pictures = [{ type: 'image/png', bytes: 68, path: '/tmp/superglass-chats-x/c1/picture-1-1.png' }, { type: 'image/svg+xml', bytes: 5 }, { type: 'image/gif', bytes: 1.5 }, { type: 'image/jpeg', bytes: 9 }, { type: 'image/webp', bytes: 10 }, { type: 'image/webp', bytes: 11 }]
     const record = parseChatRecord('c1', { turns: [{ turn: 1, message: 'a', done: true, ok: true, pictures }, { turn: 2, message: 'b', done: true, ok: true }, { turn: 3, message: 'c', done: true, ok: true, pictures: 'two' }] })
     expect(record.turns[0].pictures).toEqual([
       { type: 'image/png', bytes: 68 },

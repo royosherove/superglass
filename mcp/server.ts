@@ -1533,7 +1533,7 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
  */
 export function exportPath(workspace: string, wanted: string | undefined, filename: string, format: ExportFormat, home: string = homedir()): string {
   // The workspace is a path on the server's machine; when that is not this machine, fall back to a folder that is.
-  const base = existsSync(workspace) ? workspace : path.join(tmpdir(), 'arch3d')
+  const base = existsSync(workspace) ? workspace : path.join(tmpdir(), TECH.temporary.written)
   if (wanted === undefined || wanted.trim() === '') return path.join(base, 'exports', filename)
   const target = path.resolve(base, expandHome(wanted.trim(), home))
   const extension = EXPORT_FORMATS[format].extension
@@ -1560,7 +1560,7 @@ function endingsOf(format: ExportFormat): readonly string[] {
 export function importPath(workspace: string, wanted: string, home: string = homedir()): string {
   if (!hasImportEnding(wanted)) throw new Error(IMPORT_WORDS.ending)
   // As for an export: the workspace is a path on the server's machine; when that is not this machine, a folder that is.
-  const base = existsSync(workspace) ? workspace : path.join(tmpdir(), 'arch3d')
+  const base = existsSync(workspace) ? workspace : path.join(tmpdir(), TECH.temporary.written)
   return path.resolve(base, expandHome(wanted.trim(), home))
 }
 

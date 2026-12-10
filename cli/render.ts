@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Exporter, isExportFormat, startServer } from '../server'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import type { ArchDocument } from '../src/model/types'
+import { TECH } from '../src/name.mjs'
 import { appDir } from './paths'
 
 /**
@@ -20,7 +21,7 @@ export async function exportLocally(document: ArchDocument, format: string, opti
     return new Exporter({ appUrl: () => null }).export(document, format, options)
   }
   // The folder is never written to (the document is handed to the exporter directly) and never created.
-  const running = await startServer({ port: 0, dir: path.join(tmpdir(), 'arch3d-render-only'), watch: false, appDir: appDir() })
+  const running = await startServer({ port: 0, dir: path.join(tmpdir(), `${TECH.temporary.written}-render-only`), watch: false, appDir: appDir() })
   try {
     return await running.exporter.export(document, format, options)
   } finally {

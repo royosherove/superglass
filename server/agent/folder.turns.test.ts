@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
 import { becomesProgram, NODE_OPTIONS_CARRIED } from './folderRule'
+import { SCRATCH_PREFIX } from './index'
 
 /**
  * A turn that names the folder its agent is started in, end to end: a real server on a free port, a throwaway
@@ -275,7 +276,7 @@ async function standsWhileItHangs(chatId: string, more: Record<string, unknown>,
 
 /** A chat's working folder, which this server made in its own scratch folder: found by the chat's id. */
 async function workingFolderOf(chatId: string): Promise<string | undefined> {
-  const made = (await readdir(tmpdir())).filter((name) => name.startsWith('arch3d-chats-')).map((name) => path.join(tmpdir(), name, chatId))
+  const made = (await readdir(tmpdir())).filter((name) => name.startsWith(SCRATCH_PREFIX)).map((name) => path.join(tmpdir(), name, chatId))
   return made.find((folder) => existsSync(folder))
 }
 
@@ -370,7 +371,7 @@ describe('a turn that names a folder', () => {
     ] as const) {
       const cwd = await standsWhileItHangs(chatId, more)
       expect(path.basename(cwd), chatId).toBe(chatId)
-      expect(path.basename(path.dirname(cwd)), chatId).toMatch(/^arch3d-chats-/)
+      expect(path.basename(path.dirname(cwd)).startsWith(SCRATCH_PREFIX), chatId).toBe(true)
       const args = argsOf(textOf(await turn(`${chatId}-args`, { message: 'fake:started', ...more })))
       // What the stand-in was handed after its own file: the recipe's arguments, with a session of the chat's own.
       expect(args.slice(0, 3), chatId).toEqual(['--system', '…', '--session-id'])
@@ -719,7 +720,7 @@ describe('GET /api/agent/harnesses', () => {
     for (const id of ['fake', 'fake-text', 'fake-files', 'kiro', 'codex', 'gemini']) expect(byId[id].folderNote, id).toBeUndefined()
     // Nothing of where anything is leaves the server: no folder of this file's, not the server's own.
     const whole = JSON.stringify(body)
-    for (const folder of [root, tmpdir(), 'arch3d-chats-']) expect(whole).not.toContain(folder)
+    for (const folder of [root, tmpdir(), SCRATCH_PREFIX]) expect(whole).not.toContain(folder)
   })
 })
 

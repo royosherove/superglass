@@ -33,7 +33,6 @@ docs/running.md	the command	named `superglass`, and nothi
 docs/traces.md	kept: a format id or mark	| `format: 'arch3d'` | A diagr
 mcp/server.ts	kept: a format id or mark	"parts": { "arch3d": "shape/1"
 mcp/server.ts	kept: a format id or mark	concept: { "arch3d": "shape/1"
-mcp/server.ts	kept: a name in the temporary folder	(tmpdir(), 'arch3d')
 server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
 skills/superglass/SKILL.md	the command	2. **The `superglass` command**
 skills/superglass/SKILL.md	the command	If `superglass` is not on

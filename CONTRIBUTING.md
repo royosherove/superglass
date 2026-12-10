@@ -2,41 +2,36 @@
 
 How a change comes in:
 
-1. Open an issue first. Say what you met or what you miss, and how to see it. Issues are open to everyone.
-2. Run it from the sources: `npm install`, then `npm run dev`. Alone, that shows the page with no API and no agent behind it: for those, run `npm run build:server` once and `npx superglass serve` beside it, in this repository's folder. `docs/ARCHITECTURE.md` says how the code is laid out.
-   To pick up a change in `cli/`, `mcp/`, `server/` or `src/api/`, run `npm run build:server` again. A server and an MCP server that were running stay the old build until you start them again.
-3. Keep a change small and give it a test. `npm run check` must pass: it runs the type check, the linter and the tests, and reads the tracked files for private-looking shapes. Its server tests may ask an agent program that is installed on your computer for its version (`claude --version` and the like, and `kiro-cli whoami`); they send no message to one. The check is long and loud: the unit tests alone take about fourteen minutes with six workers, and the lines `[THREE_CJS_DEPRECATED]` and `localStorage is not available` in their output, like the linter's warnings (at exit 0), are known and are no faults. The tests (`npm run check`) want more of Node than the app does: 22.22.2 or newer of 22, 24.15 or newer of 24, or 26 and newer. They pass on Linux with Node 22.22, 24.22 and 26. `npm run e2e` runs the browser tests, which need Chromium; `playwright.config.ts` says how they draw on a Mac and on Linux. `npm run test:mcp` is no part of that check: its `mcp/smoke.mjs` starts `superglass mcp` as an MCP client does, on a throwaway workspace, goes through a whole session of the tools and ends with 1 where an answer is not what it holds; `mcp/mcp.test.ts`, a part of the check, holds the same tools inside one process. It needs `npm run build`, and it skips its pictures, saying so, where the web app is not built or Chromium is not installed.
-4. Send a pull request. It is read. A change that is taken comes with the next version; the request itself is not merged.
-5. Never report a security fault in an issue or a pull request: [SECURITY.md](SECURITY.md) says how.
-6. Superglass is under the MIT licence ([LICENSE](LICENSE)). Send only work that you may give under it.
+1. **Open an issue first.** Say what went wrong or what is missing, and how to see it. Issues are open to
+   everyone.
+2. **Run it from the sources**: `npm install`, then `npm run dev`. That shows the page with no API and no
+   agent behind it. For those, run `npm run build:server` once, then `npx superglass serve` in a second
+   terminal, in this repository's folder. After a change in `cli/`, `mcp/`, `server/` or `src/api/`, run
+   `npm run build:server` again, and start the server and the MCP server again: until then they run the old
+   build. `docs/ARCHITECTURE.md` says how the code is laid out.
+3. **Keep a change small and give it a test.** `npm run check` must pass: it runs the type check, the linter,
+   the tests and the guard, which reads the tracked files for text that looks private. When `npm run guard`
+   fails, it names each place and says what to do there. The check takes a while: the unit tests alone need
+   about fourteen minutes with six workers. In its output, the lines `[THREE_CJS_DEPRECATED]` and
+   `localStorage is not available` and the linter's warnings are known and are no faults. While you work,
+   `npm test -- src/<path>` runs the unit tests under one path. The tests need a newer Node than the app:
+   22.22.2 or newer of 22, 24.15 or newer of 24, or 26 and newer. They pass on Linux with Node 22.22, 24.22
+   and 26. The server's tests may ask an agent program that is installed on your computer for its version
+   (`claude --version` and the like, and `kiro-cli whoami`); they send no message to one.
+4. **The browser tests** are not part of `npm run check`. Run `npm run e2e:install` once: it downloads
+   Chromium for Playwright, and on Linux it also installs system libraries and may ask for your password. Then
+   `npm run e2e:smoke` runs the tests that walk every part of the app once, in about twelve minutes on a
+   machine with no graphics card. `npm run e2e` runs the whole suite, which takes hours there.
+   `npm run test:mcp` is separate too, and needs `npm run build` first.
+5. **Send a pull request.** It is read. A change that is taken lands through the same checks; a maintainer
+   may bring it in as a commit of their own and close the request, without the Merge button.
+6. **Never report a security fault in an issue or a pull request**: [SECURITY.md](SECURITY.md) says how.
+7. Superglass is under the MIT licence ([LICENSE](LICENSE)). Send only work that you may give under it.
 
-## The product's name
+To change the product's name, follow [The product's name](docs/ARCHITECTURE.md#the-products-name).
 
-The name is declared once, in `src/name.mjs`, as three words: the name as a person reads it, its article, and the command. Code takes the name from there (`NAME.display` in a sentence, `NAME.command` in a line to type; the file lists the other forms) and does not type its letters. The word inside the spellings that files and other programs know, such as the folder in a person's home, is declared beside the name, as `TECH`: code takes such a spelling from there, and a page, a comment and a test write it with today's word. On a branch that was started before a rename, `npm run name` with no options replaces the old names that are still there with the current ones; `--dry` prints what it would change and writes nothing. The comment at the top of `scripts/name-write.mjs` explains the rest.
+The main branch takes a commit only after its check is green. Changes arrive as small commits from the
+maintainers' own work and from pull requests that were taken.
 
-To change the product's name, the technical word (`TECH` in `src/name.mjs`), or both:
-
-1. `npm run name -- --to "<display name>" --command <command> --article <a|an> --word <technical word> --dry` prints what would change and writes nothing. To keep the technical word, leave out `--word`. To keep the name, leave out `--to`, `--command` and `--article`.
-2. Run the same command without `--dry`. It writes the new words into `src/name.mjs`, keeps the old words there, so that the files and settings that people made under the old words still work, and replaces the old names with the new ones wherever docs, comments, tests and data files contain them. It renames no file and changes nothing outside the repository folder.
-3. The command prints a list under the heading "By hand, after this, in this order:". Do what the list says, in that order. If you changed the technical word, the list says: run the `git mv` commands that it prints, change the old word to the new one in the lines of code that it points to, and add one entry to `docs/changelog.md` that lists the new names.
-4. Run `npm run check`.
-
-`npm run guard` holds this, and it is a part of `npm run check`. What it may say, and how to answer it:
-
-- **"the name stands here in no shape that the guard knows"**: in code, take the name from `src/name.mjs`; in a page or a test, write it the way a sentence or a line to type has it. A test, a script or a page that names the app's debug handle writes `window.__app`.
-- **"the display name typed in running code"**, or **"the command typed in running code"**: code typed the letters. Take the name from `src/name.mjs` (`NAME`). No list allows such a place, and no command makes the guard pass over one.
-- **"the home folder typed in running code"**, **"a drawing's ending typed in running code"**, **"a run's ending typed in running code"**, **"the skill's folder typed in running code"**, **"the skill's name typed in running code"**, **"the note of start typed in running code"**, or **"an extension's ending typed in running code"**: code typed a spelling that follows the word of `TECH`. Take it from `src/name.mjs` (`TECH.homeFolder`, `TECH.skill`), or ask `src/model/fileEnds.ts` for a file's ending. No list allows such a place. The MCP server's key, a tool's name, a resource's scheme and an agent's profile are made of `TECH.mcpKey`. A starter's mark file and a starter's drawing are named by `src/api/scaffold/mark.ts`. The note of `start` is named by `noteNames` of `cli/host/found.ts`. A trace's own words are made by `src/model/traceWords.ts`, and the page's handle for a script is named and laid by `src/sim/handle.ts`. A pack's small file is named by `src/extend/packs/manifest.ts`.
-- **"a key of the browser typed in running code"**: code typed a key of the browser's storage. Make it with `browserKey` (`src/store/browserMemory.ts`). A database or a channel between tabs whose name begins like a key is named the same way, and opened under `storedKey` of that name. A page, a comment and a test spell a key with today's word.
-- **"a variable's name typed in running code"**: code typed the name of a variable of the environment. Ask `src/api/variables.mjs`: `variableValue` reads a variable under every word, and `variableWritten` gives the name that a help or a sentence says. A page, a comment and a test spell a variable as the app says it.
-- **"an earlier spelling of the home folder"**, **"of a drawing's ending"**, **"of a run's ending"**, **"of a variable's name"**, **"of the skill's folder"**, **"of the skill's name"**, **"of the note of start"** or **"of an extension's ending"**: a page, a comment or a test spells it with a word that came before today's. Run `npm run name`: it turns each such place to today's word. The same holds of an earlier spelling of the MCP server's key, of a tool's name, of a resource's scheme, of an agent's profile, of a starter's mark file, of a starter's drawing, of a key of the browser, of a trace's word, of the page's handle and of a pack's small file. A test that needs an earlier spelling takes it from `TECH` (the form's `read` list) and does not type it. `docs/changelog.md` may say an earlier spelling, and so may a sentence that names an earlier ending of a drawing's file after today's.
-- **"a file named with an earlier spelling"**, or **"in a line that names a file by its letters"**: the word of `TECH` changed, and a file's name, or a line of code that names such a file, still spells the word before. Run `npm run name`: it lists a `git mv` line for each such file and names each such line of code: change the word there when you rename the file.
-- **"the small word by itself"**: the small word is the command, or the word that stands inside spellings that stay when the name changes (the health's name), which was the first name's command. Each such place of code, of a comment in code and of a page is ruled once in `scripts/name-bare-words.tsv`: the file, then `the command` or `kept: ` with what it is, then the few letters beside the word, with a tab between them. The guard's message gives the row to lay.
-- **"the name's two halves side by side"**: a word that code puts together from two parts is the word typed. Take it from `src/name.mjs`.
-- **"write the list anew with `node scripts/name-guard.mjs --recount`"**: this is no failure. A line that a row of `scripts/name-bare-words.tsv` ruled is gone: run the command, and send the list with your change. The command lays no row for a new place: that one is ruled by hand, in `scripts/name-bare-words.tsv`.
-- **"a page that speaks of itself"**, **"the writers of the page"**, **"how a thing came to be, and the builders"** or **"a promise or a denial"**: a page (a file whose name ends in `.md`) holds a sentence of one of these four kinds, at the line that the guard names. Write what the guard says instead: the thing, the state as a fact, what it does today, what is there. Where the sentence is the app's own, quoted to the letter, give it a row in `ALLOWED_SENTENCES` of `scripts/public-guard.mjs`.
-- **"the list of parts at the head of the page"**: a page that lists its parts before its first `## ` heading, as items that begin with a link to a heading of the page, names every `## ` heading there once, in the page's order, and links no heading that the page does not have. Do what the guard says: add the row that is left out, take out the row that stands twice, put the rows in the page's order. **"a page of docs/ that docs/README.md does not link"**: add its row to `docs/README.md`.
-- **"a file or a folder that is not published"**: code imports or opens a file that `NOT_PUBLISHED` of `scripts/public-guard.mjs` lists, or a page names or links one. Leave it out, or use a file that is published.
-
-This repository is published from a working repository, so each commit here is one publication and may hold
-several changes. Comments in the code name sections of design papers under `docs/design/`. Those papers are
-working notes that are not published: `docs/ARCHITECTURE.md` says what each part does.
+Comments in the code name sections of design papers under `docs/design/`. Those papers are working notes that
+are not published: `docs/ARCHITECTURE.md` says what each part does.

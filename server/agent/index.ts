@@ -18,7 +18,7 @@ import type { ActivityKind } from './activity'
 import { causeOf, TOOLS_NOT_BUILT } from './causes'
 import { addressVariables } from './childEnv'
 import { STYLE_CHANGED } from '../../src/api/agentStyle'
-import { NAME } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
 import { readTutorial, readUi, systemPrompt, turnPrompt, tutorialPrompt } from './context'
 import type { EarlierTurn, TurnPictures, UiState } from './context'
 import { folderAtStart, folderChanged, homeFolders, saidFromFolder, startFolder } from './folder'
@@ -111,7 +111,7 @@ export interface AgentService {
  * what it removes with a chat and when it closes. An agent is started there too unless its turn names a folder of the person's (`Turn.folder`): that
  * folder is only ever where the process stands, and never a chat's working folder.
  */
-const SCRATCH_PREFIX = 'arch3d-chats-'
+export const SCRATCH_PREFIX = `${TECH.temporary.written}-chats-`
 /**
  * A turn's request is a message, some ids, at the most what a tab says of a tutorial, and at the most three
  * pictures of 2 MiB each, which are 8,388,612 characters as the base64 they come in: this leaves 2 MiB for the rest.

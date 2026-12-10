@@ -93,6 +93,8 @@ export interface TechForms extends TechWords {
   pageHandle: Readonly<TechForm>
   /** The name of the small file at the top of a pack's folder, which says what the pack is called and what it brings. */
   packFile: Readonly<TechForm>
+  /** The word that begins each name the app makes in the system's temporary folder: by itself for the folder that an export of the MCP process falls back to, else with a hyphen and the name's own part behind it. */
+  temporary: Readonly<TechForm>
 }
 
 /** The technical words, and every form of them. It throws, saying why, where the words may not be held. */

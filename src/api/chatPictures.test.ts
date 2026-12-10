@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { FILE_TYPES, isPicture } from '../files/kinds'
+import { TECH } from '../name.mjs'
 import { isPictureKind, PICTURE_BYTES, PICTURE_ENDINGS, PICTURE_KINDS_SAID, PICTURES_A_MESSAGE, picturesBlock, picturesRead, placesSaid, readPicturesBlock } from './chatPictures.mjs'
 
 /** The pictures of a message of the app's chat: the one list of bounds and kinds, and the block a turn's prompt says of them with its reader. */
 
 const CHAT = 'c3fk2m9x0aaq'
-const FOLDER = '/tmp/arch3d-chats-Ab12Cd/c3fk2m9x0aaq'
+/** A made-up scratch folder of the server, named as the server names its own. */
+const SCRATCH = `${TECH.temporary.written}-chats-Ab12Cd`
+const FOLDER = `/tmp/${SCRATCH}/c3fk2m9x0aaq`
 const KINDS = ['image/jpeg', 'image/png', 'image/webp'] as const
 const ENDINGS = ['jpg', 'png', 'webp']
 /** So many pictures of a third turn, each told by its path in the chat's working folder. */
@@ -21,7 +24,7 @@ describe('the block a prompt says of a message\'s pictures', () => {
     expect(picturesBlock(CHAT, 3, told(1))).toEqual([
       '',
       'The person attached 1 picture to the message below. Look at it before you do anything else: call get_message_pictures with "chat": "c3fk2m9x0aaq", "turn": 3 and "picture": 1. It is also a file on this computer, for a program that opens a picture by its path:',
-      '- Picture 1: "/tmp/arch3d-chats-Ab12Cd/c3fk2m9x0aaq/picture-3-1.jpg" (image/jpeg, 348211 bytes)',
+      `- Picture 1: "${FOLDER}/picture-3-1.jpg" (image/jpeg, 348211 bytes)`,
       LAST('it'),
     ])
   })
@@ -31,13 +34,13 @@ describe('the block a prompt says of a message\'s pictures', () => {
     expect(two[1]).toBe(
       'The person attached 2 pictures to the message below. Look at them before you do anything else: call get_message_pictures once for each, with "chat": "c3fk2m9x0aaq", "turn": 3 and "picture": 1 and 2. Each is also a file on this computer, for a program that opens a picture by its path:',
     )
-    expect(two.slice(2)).toEqual(['- Picture 1: "/tmp/arch3d-chats-Ab12Cd/c3fk2m9x0aaq/picture-3-1.jpg" (image/jpeg, 348211 bytes)', '- Picture 2: "/tmp/arch3d-chats-Ab12Cd/c3fk2m9x0aaq/picture-3-2.png" (image/png, 348212 bytes)', LAST('them')])
+    expect(two.slice(2)).toEqual([`- Picture 1: "${FOLDER}/picture-3-1.jpg" (image/jpeg, 348211 bytes)`, `- Picture 2: "${FOLDER}/picture-3-2.png" (image/png, 348212 bytes)`, LAST('them')])
     const three = picturesBlock(CHAT, 3, told(3))
     expect(three[1]).toBe(
       'The person attached 3 pictures to the message below. Look at them before you do anything else: call get_message_pictures once for each, with "chat": "c3fk2m9x0aaq", "turn": 3 and "picture": 1, 2 and 3. Each is also a file on this computer, for a program that opens a picture by its path:',
     )
     expect(three).toHaveLength(6)
-    expect(three[4]).toBe('- Picture 3: "/tmp/arch3d-chats-Ab12Cd/c3fk2m9x0aaq/picture-3-3.webp" (image/webp, 348213 bytes)')
+    expect(three[4]).toBe(`- Picture 3: "${FOLDER}/picture-3-3.webp" (image/webp, 348213 bytes)`)
     expect(three[5]).toBe(LAST('them'))
   })
 
@@ -49,7 +52,8 @@ describe('the block a prompt says of a message\'s pictures', () => {
     const three = picturesBlock(CHAT, 3, untold(3))
     expect(three[1]).toBe('The person attached 3 pictures to the message below. Look at them before you do anything else: call get_message_pictures once for each, with "chat": "c3fk2m9x0aaq", "turn": 3 and "picture": 1, 2 and 3.')
     expect(three.slice(2, 5)).toEqual(['- Picture 1 (image/jpeg, 348211 bytes)', '- Picture 2 (image/png, 348212 bytes)', '- Picture 3 (image/webp, 348213 bytes)'])
-    expect(three.join('\n')).not.toMatch(/picture-|arch3d-chats-| file on this computer/)
+    expect(three.join('\n')).not.toMatch(/picture-| file on this computer/)
+    expect(three.join('\n')).not.toContain(SCRATCH)
   })
 
   it.each([1, 2, 3])('is read back as it was written: %i with their paths, and without', (count) => {

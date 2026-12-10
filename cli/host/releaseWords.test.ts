@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { realpathSync, writeSync } from 'node:fs'
+import { existsSync, realpathSync, writeSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { variableNames } from '../../src/api/variables.mjs'
-import { NAME } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
 import type { RunningServer } from '../../server'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
@@ -115,6 +115,17 @@ describe('a start in the background', () => {
     const ran = await arch3d(['serve', '--background', '--port', '0', '--dir', path.join(root, 'background-two-names')], twoFolders())
     expect(ran.err).toBe(LINE)
     expect(ran.out.split('\n').at(-1)?.trim()).toBe(`Stop it with: ${NAME.npx} stop --server ${server.url}`)
+  })
+
+  it('names its log in the system’s temporary folder after the product’s technical word, and the file is there', async () => {
+    const { arch3d, serve } = await installation(false)
+    server = await serve('background-log')
+    started.url = server.url
+    const ran = await arch3d(['serve', '--background', '--port', '0', '--dir', path.join(root, 'background-log')])
+    const log = /^ {2}Log {8}(.+)$/m.exec(ran.out)?.[1] ?? ''
+    expect(path.dirname(log)).toBe(tmpdir())
+    expect(path.basename(log).startsWith(`${TECH.temporary.written}-serve-`)).toBe(true)
+    expect(existsSync(log)).toBe(true)
   })
 
   it('`start` says that line once as well, where it starts the app, and goes on to say where the app is running', async () => {
