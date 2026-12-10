@@ -1,6 +1,7 @@
 import { createServer, request } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { Duplex } from 'node:stream'
 import { dialOptions } from './outside'
 import type { Checked, OutsideParts } from './outside'
 
@@ -26,6 +27,11 @@ export interface StandIn {
   port: number
   /** How the stand-in answers a request, until a case says otherwise: with `body`, and no word of its type. */
   answerWith: (answer: (asked: IncomingMessage, response: ServerResponse) => void) => void
+  /**
+   * Answers every request from here on with a body of this many bytes, each a piece of its own, and counts them
+   * in `sent`. Such a request is dialled and reaches no web server, so `got` does not hold it.
+   */
+  sendCrumbs: (bytes: number, sent?: { pieces: number }) => void
   /** What each lookup answers, in their order; the last one stands for every lookup after it. An `Error` is a lookup that fails. */
   leadsTo: (...answers: (readonly string[] | Error | Promise<readonly string[]>)[]) => void
   /** Every name that was looked up, every checked address a request was begun to, and every request that arrived. */
@@ -40,22 +46,28 @@ export interface StandIn {
 }
 
 /**
- * Answers a request with a body of this many bytes, each sent as a piece of its own, and counts them in `sent`.
- * The pieces are written as the wire carries them, since Node's own server joins what is written in one turn.
- * It sends a few thousand a turn and stops when the asker has gone.
+ * A connection whose host answers with a body of this many bytes, each a piece of its own, and counts them in
+ * `sent`. Node hands a body over in the pieces its reads of the connection hold: since 26.14 it joins the pieces
+ * of one read, and how many bytes a read of loopback holds is the system's to say. So no socket carries these:
+ * each read of this connection holds one piece. It reads nothing of the request, and stops when the asker has gone.
  */
-export function sendCrumbs(asked: IncomingMessage, bytes: number, sent: { pieces: number } = { pieces: 0 }): void {
-  const { socket } = asked
-  socket.write('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n')
-  const some = (): void => {
-    if (socket.destroyed) return
-    const now = Math.min(4096, bytes - sent.pieces)
-    socket.write('1\r\na\r\n'.repeat(now))
-    sent.pieces += now
-    if (sent.pieces < bytes) setImmediate(some)
-    else socket.end('0\r\n\r\n')
-  }
-  some()
+function crumbConnection(bytes: number, sent: { pieces: number }): Duplex {
+  let begun = false
+  return new Duplex({
+    write: (_piece, _encoding, done) => done(),
+    read() {
+      if (!begun) {
+        begun = true
+        this.push('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n')
+      } else if (sent.pieces < bytes) {
+        sent.pieces += 1
+        this.push('1\r\na\r\n')
+      } else {
+        this.push('0\r\n\r\n')
+        this.push(null)
+      }
+    },
+  })
 }
 
 export async function startStandIn(): Promise<StandIn> {
@@ -64,6 +76,7 @@ export async function startStandIn(): Promise<StandIn> {
   const lookedUp: string[] = []
   const dialled: Checked[] = []
   const got: Got[] = []
+  let crumbs: (() => Duplex) | undefined
 
   const server = createServer((asked, response) => {
     const headers: Record<string, string> = {}
@@ -78,6 +91,9 @@ export async function startStandIn(): Promise<StandIn> {
     port,
     answerWith(next) {
       answer = next
+    },
+    sendCrumbs(bytes, sent = { pieces: 0 }) {
+      crumbs = () => crumbConnection(bytes, sent)
     },
     leadsTo(...next) {
       answers = next
@@ -94,12 +110,14 @@ export async function startStandIn(): Promise<StandIn> {
       },
       dial(target, checked) {
         dialled.push(checked)
-        return request({ ...dialOptions(target, checked), host: '127.0.0.1', port })
+        // Node asks `createConnection` for the connection only where the request has no agent.
+        return request({ ...dialOptions(target, checked), ...(crumbs ? { agent: undefined, createConnection: crumbs } : { host: '127.0.0.1', port }) })
       },
     },
     reset() {
       answer = (_asked, response) => response.end()
       answers = [[PUBLIC]]
+      crumbs = undefined
       lookedUp.length = 0
       dialled.length = 0
       got.length = 0
