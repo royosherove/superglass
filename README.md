@@ -17,7 +17,22 @@ decision models and LLM gateways, next to basics like services, databases and qu
 
 ## Quick start
 
-You need git, [Node.js](https://nodejs.org) 22.12 or newer, and a browser with WebGL.
+You need [Node.js](https://nodejs.org) 22.12 or newer and a browser with WebGL.
+
+```bash
+npm install @inceptionstack/superglass
+npx superglass start
+```
+
+The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` stops it.
+
+- Type `npx superglass` in the folder where Superglass is installed. To type `superglass` in any folder,
+  install it with `npm install -g @inceptionstack/superglass` instead.
+- `npx superglass doctor` shows what works and what is missing.
+
+### Install from source
+
+You also need git.
 
 ```bash
 git clone https://github.com/royosherove/superglass.git
@@ -27,11 +42,7 @@ npm run build
 npx superglass start
 ```
 
-The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` stops it.
-
-- `npx superglass doctor` shows what works and what is missing.
-- Superglass is not on npm, so `npx superglass` works only in the Superglass folder. Run `npm link` there
-  once, and `superglass start` works in any folder.
+Run `npm link` once in the Superglass folder, and `superglass start` works in any folder.
 
 ## Features
 
@@ -55,8 +66,8 @@ The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` st
 
 ## Use it from the command line
 
-After the [quick start](#quick-start), run `npm link` once in the Superglass folder. Then, with the app
-running, type in any folder:
+Install Superglass with `npm install -g @inceptionstack/superglass` (or run `npm link` once in the Superglass
+folder, from source). Then, with the app running, type in any folder:
 
 ```bash
 superglass new "Checkout"
@@ -77,11 +88,12 @@ text. `export` takes the format from the file extension.
 - **No app running**: the commands work on files in `./diagrams`, in the folder where you run them.
 - **Headless**: `superglass start --no-open` starts the app without opening a browser.
 - **Chromium**: commands and MCP tools need it to export PNG, PDF, video and 3D models. SVG, PowerPoint and
-  JSON work without it. Add it in the Superglass folder: `npx playwright-core install chromium`.
+  JSON work without it. Add it in the folder where Superglass is installed:
+  `npx playwright-core install chromium`.
 
 ## Use it from an AI agent (MCP)
 
-Run `npm link` in the Superglass folder first, as above. Then, in any folder:
+Install Superglass globally or link it first, as above. Then, in any folder:
 
 ```bash
 superglass mcp --config
