@@ -17,9 +17,12 @@ import { WINDOW_PACKAGES } from './testing/windowPackages'
  * the file and what it imports; a line of types ends in `: types`, or in the types themselves where the rule is
  * those and no other (`: type { Constraint }`). A row is green while its crossings are the ones named: a new one
  * fails it, and so does a named one that is gone, so the move that cures a crossing deletes its line here.
+ *
+ * A row may also say who ALONE may import what is its own (`readBy`): a cell is how the path of the importing
+ * file begins. The row's own files read each other; test files are not asked.
  */
 
-type Row = { who: string; rule: string; crossings?: readonly string[] } & ({ never: readonly string[] } | { only: readonly string[] })
+type Row = { who: string; rule: string; crossings?: readonly string[]; readBy?: readonly string[] } & ({ never: readonly string[] } | { only: readonly string[] })
 
 /** What stands on a screen or is kept by a browser, and the packages that draw it. */
 const WINDOW = ['src/ui/', 'src/scene/', 'src/commands/', 'src/store/', 'src/remote/', 'src/export/', 'src/persistence/', 'src/app/', 'src/sim/', 'src/App.tsx', 'src/main.tsx', ...WINDOW_PACKAGES]
@@ -64,6 +67,13 @@ const ROWS: Row[] = [
   { who: 'src/voice', rule: PURE, never: EITHER_SIDE },
   { who: 'src/packs', rule: PURE, never: EITHER_SIDE },
   { who: 'src/look', rule: PURE, never: EITHER_SIDE },
+  {
+    who: 'src/definition',
+    rule: 'is pure: of the model it reads types alone and nothing else outside itself; the interface, the commands, the API, the server, the command line and MCP alone read it',
+    only: ['src/definition/'],
+    crossings: ['src/definition/words.ts -> src/model/types.ts: types'],
+    readBy: ['src/ui/', 'src/commands/', 'src/api/', 'server/', 'cli/', 'mcp/'],
+  },
   {
     who: 'src/geometry',
     rule: PURE,
@@ -268,6 +278,22 @@ function judge(row: Row): { unnamed: string[]; gone: string[] } {
   }
 }
 
+/** Every source file of the app and of what runs in Node. */
+function everySource(): string[] {
+  return ['src', ...NODE_SIDE.map((side) => side.slice(0, -1))].flatMap(sourcesOf)
+}
+
+/** Whether a file is the row's own: the one it names, or any file under the folder it names, whatever its kind. */
+function isOf(row: Row, file: string): boolean {
+  return /\.tsx?$/.test(row.who) ? file === row.who : file.startsWith(`${row.who}/`)
+}
+
+/** The source files that import what is the row's own though they are none of its files and begin as no cell of its `readBy`. */
+function strangersReading(row: Row): string[] {
+  const mayRead = (file: string) => isOf(row, file) || (row.readBy ?? []).some((cell) => file.startsWith(cell))
+  return everySource().filter((file) => !mayRead(file) && importsOf(file).some(({ from }) => isOf(row, fileOf(from, file) ?? '')))
+}
+
 describe('which folder may import which', () => {
   for (const row of ROWS) {
     it(`${row.who} ${row.rule}`, () => {
@@ -277,6 +303,12 @@ describe('which folder may import which', () => {
     it(`${row.who} is read: it has source files, and they import something`, () => {
       expect(filesOf(row).flatMap(importsOf).length).toBeGreaterThan(0)
     })
+
+    if (row.readBy) {
+      it(`${row.who} is imported by its own files and by those under ${row.readBy.join(', ')}, and by no other source file`, () => {
+        expect(strangersReading(row)).toEqual([])
+      })
+    }
   }
 
   it('every folder of src/factory is a row, so that a new one says which rule it keeps', () => {
@@ -305,6 +337,11 @@ describe('how a row is judged, tried on the entry of src/testing/sample', () => 
 
   it('a line of types that the table names by other types is not named', () => {
     expect(judge({ who: entry, rule: '', never: [sample], crossings: [code, `${types}: type { Other }`] })).toEqual({ unnamed: [`${types}: type { Kind }`], gone: [`${types}: type { Other }`] })
+  })
+
+  it('`readBy`: a file that imports the row’s and begins as no cell is found; one that begins as a cell is not', () => {
+    expect(strangersReading({ who: `${sample}next.ts`, rule: '', never: [], readBy: [] })).toEqual([entry])
+    expect(strangersReading({ who: `${sample}next.ts`, rule: '', never: [], readBy: [sample] })).toEqual([])
   })
 
   it('a crossing that the table names and that is not there is gone', () => {

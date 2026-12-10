@@ -1,0 +1,172 @@
+import type { NodeItem } from '../model/types'
+import { CARD_SHAPE, PACK_PREFIX, entryOf, isOfShape } from './map'
+import type { DefinitionMap } from './map'
+
+/**
+ * Every word of a definition file, each spelled here and nowhere else: its keys, the values that are words of
+ * the form, and the names of the facts that carry them on a drawing. A key of the file is a fact of the shape
+ * under the same name, so a fact's name is read from its key. Whoever writes the file, reads it or shows it asks
+ * here: the code's own name for a word stays when the form spells it another way.
+ *
+ * And what a slot is on a drawing: which shapes are slots, what a slot is, its key and its block.
+ */
+
+/** The keys of the head, in the order the file writes them. */
+export const HEAD = {
+  definition: 'definition',
+  factory: 'factory',
+  name: 'name',
+  map: 'map',
+  revision: 'revision',
+  constraints: 'constraints',
+  prefer: 'prefer',
+  scopes: 'scopes',
+  line: 'line',
+  gates: 'gates',
+  platform: 'platform',
+  product: 'product',
+  invariants: 'invariants',
+} as const
+
+/** An item of the line names a station, with the keys of its slot beside it, or a gate that stands between two stations. */
+export const ITEM = { station: 'station', gate: 'gate' } as const
+
+/** The keys of a slot, in the order the file writes them. */
+export const SLOT = {
+  is: 'is',
+  kind: 'kind',
+  about: 'about',
+  needs: 'needs',
+  prefer: 'prefer',
+  arity: 'arity',
+  per: 'per',
+  forms: 'forms',
+  parts: 'parts',
+  without: 'without',
+  uses: 'uses',
+  holds: 'holds',
+} as const
+
+/** The keys of a form of a station. */
+export const FORM = { admit: 'admit', about: 'about' } as const
+
+/** How many may fill a slot. */
+export const ARITY = { one: 'one', ladder: 'ladder', set: 'set', split: 'split' } as const
+export type Arity = (typeof ARITY)[keyof typeof ARITY]
+
+/** The axes of a scope: along what the thing that fills a slot may differ. */
+export const AXIS = { environment: 'environment', lane: 'lane', tenant: 'tenant', region: 'region' } as const
+export type Axis = (typeof AXIS)[keyof typeof AXIS]
+
+/** What a slot says it `is` where the map names nothing for it: a service of the product's own, a step of the line. */
+export const OPEN = { externalService: 'external-service', openStation: 'open-station' } as const
+
+/** The blocks that slots are written under: each is that key of the head. */
+export const BLOCK = { line: HEAD.line, gates: HEAD.gates, platform: HEAD.platform, product: HEAD.product } as const
+export type Block = (typeof BLOCK)[keyof typeof BLOCK]
+
+/** The facts of a slot's shape: its keys that are said and not drawn, what lets the work of a form in, and the slot's key where its label is another word. */
+export const FACT = {
+  is: SLOT.is,
+  kind: SLOT.kind,
+  about: SLOT.about,
+  arity: SLOT.arity,
+  per: SLOT.per,
+  prefer: SLOT.prefer,
+  holds: SLOT.holds,
+  without: SLOT.without,
+  admit: FORM.admit,
+  key: 'key',
+} as const
+
+/** The facts of the card, the shape that stands for the head: the head's keys that are said, and what of a file the drawing does not show. */
+export const CARD_FACT = { factory: HEAD.factory, map: HEAD.map, revision: HEAD.revision, prefer: HEAD.prefer, leftOut: 'left-out' } as const
+
+/** On a drawing: the last word of a gate's label ("Merge gate"), and the name of the layer whose slots are the platform's. */
+const GATE_WORD = 'gate'
+const PLATFORM_LAYER = 'Platform'
+
+const under = (group: string, name: string): string => `${group}.${name}`
+
+/** What a dotted name says under a group; nothing where it stands under another or says nothing. */
+function nameUnder(group: string, fact: string): string | undefined {
+  return fact.startsWith(`${group}.`) && fact.length > group.length + 1 ? fact.slice(group.length + 1) : undefined
+}
+
+/** The fact that carries one need of a slot: `needs.egress-cost`. */
+export const needFact = (key: string): string => under(SLOT.needs, key)
+/** The need that a fact carries; nothing for any other fact. */
+export const needOf = (fact: string): string | undefined => nameUnder(SLOT.needs, fact)
+
+/** The fact of the card that carries one constraint of the head: `constraints.data-residency`. */
+export const constraintFact = (key: string): string => under(HEAD.constraints, key)
+/** The constraint that a fact carries; nothing for any other fact. */
+export const constraintOf = (fact: string): string | undefined => nameUnder(HEAD.constraints, fact)
+
+/** The fact that carries a fact of one part of a slot: `parts.inference.is`, `parts.inference.needs.spend-cap`. */
+export const partFact = (part: string, fact: string): string => under(SLOT.parts, under(part, fact))
+/** The part and its own fact that a fact carries; nothing for any other fact. */
+export function partOf(fact: string): { part: string; fact: string } | undefined {
+  const rest = nameUnder(SLOT.parts, fact)
+  const dot = rest?.indexOf('.') ?? -1
+  return rest !== undefined && dot > 0 && dot < rest.length - 1 ? { part: rest.slice(0, dot), fact: rest.slice(dot + 1) } : undefined
+}
+
+/** What these rules read of a shape of the model. */
+export type SlotShape = Pick<NodeItem, 'id' | 'concept' | 'label' | 'factory'>
+
+/** What a shape says under a fact's name; nothing where the fact is missing or blank. */
+function said(shape: SlotShape, fact: string): string | undefined {
+  return shape.factory?.facts?.[fact]?.trim() || undefined
+}
+
+/** Whether the shape is the card: the pack's shape that stands for the head of the file. */
+export function isCard(shape: SlotShape): boolean {
+  return shape.concept === CARD_SHAPE
+}
+
+/** Whether the shape is a slot: a shape of the pack other than the card, or any shape that says what it is. */
+export function isSlot(shape: SlotShape): boolean {
+  return said(shape, FACT.is) !== undefined || (shape.concept?.startsWith(PACK_PREFIX) === true && !isCard(shape))
+}
+
+/** What the slot is: what its fact `is` says, else the `is` that its shape stands for; nothing where neither says. */
+export function slotIs(shape: SlotShape, map: DefinitionMap): string | undefined {
+  return said(shape, FACT.is) ?? isOfShape(map, shape.concept)
+}
+
+/** A text as a key: its small letters and digits, with one hyphen wherever something else stood between them. */
+function asKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+/**
+ * The slot's key in the file: its fact `key`, else its label, in small letters with hyphens. A gate is "Merge
+ * gate" on a drawing and `merge` under `gates`: there a label's key goes without that last word. `slot` where
+ * neither gives a key.
+ */
+export function keyOf(shape: SlotShape, block: Block): string {
+  const fromLabel = asKey(shape.label)
+  const lastWord = `-${GATE_WORD}`
+  const ofGate = block === BLOCK.gates && fromLabel.endsWith(lastWord) ? fromLabel.slice(0, -lastWord.length) : fromLabel
+  return asKey(said(shape, FACT.key) ?? '') || ofGate || 'slot'
+}
+
+/**
+ * The block that the slot is written under. A station and a gate stand where the map puts them. A slot whose
+ * `is` the map does not know keeps the block that its id begins with: a file that was read leaves it so. Any
+ * other slot is the platform's on a layer named Platform, else stands where the map puts it, else is the product's.
+ */
+export function blockOf(shape: SlotShape, layerName: string, map: DefinitionMap): Block {
+  const is = slotIs(shape, map)
+  if (is === OPEN.openStation) return BLOCK.line
+  const entry = is === undefined ? undefined : entryOf(map, is)
+  if (entry?.block === BLOCK.line || entry?.block === BLOCK.gates) return entry.block
+  const kept = entry ? undefined : Object.values(BLOCK).find((block) => shape.id.startsWith(`${block}.`))
+  if (kept) return kept
+  if (layerName.trim().toLowerCase() === PLATFORM_LAYER.toLowerCase()) return BLOCK.platform
+  return entry?.block ?? BLOCK.product
+}
