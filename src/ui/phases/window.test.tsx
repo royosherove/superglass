@@ -9,6 +9,7 @@ import { doc, resetApp, sampleDocument, select, ui } from '../../commands/defs/t
 import { commandUnavailable } from '../../commands/meta'
 import { getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { useRun } from '../../factory/runStore'
+import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useUI } from '../../store/uiStore'
@@ -94,6 +95,20 @@ describe('the phases’ window: what it is', () => {
     stop()
     expect(fact?.textContent).toBe(whole)
     expect(fact?.getAttribute('title')).toBe(whole)
+  })
+
+  it('says no fact in its head for a drawing marked as a picture, whatever is told: the phase’s name and its place alone', () => {
+    const stop = registerPhaseFact(() => ({ say: 'No number: this drawing is marked as a picture.' }))
+    act(() => root.unmount())
+    host.remove()
+    const marked = phasesFixture()
+    markNotMeantToRun(marked.factory!, true)
+    mount(marked)
+    act(() => radios()[1].click())
+    const named = find('phase-named')!
+    stop()
+    expect(named.querySelector('.ph-plate__fact')).toBeNull()
+    expect(named.textContent).toBe('Pilot2 of 3')
   })
 
   it('names the phase in hand in its head by the plate’s own part, with its place; its sentence is the head’s tooltip and no row', () => {

@@ -49,13 +49,14 @@ export function Plate({ phases }: { phases: readonly Phase[] }) {
 /**
  * THE PHASE NAMED: its name, its place among the phases and its one fact, at a room's sizes on the plate and at
  * the app's own in the window's head (./phases.css). ONE part: the plate mounts it, and so does the head of the phases' window (./PhaseBar.tsx),
- * which leaves out what the number is from (`from`): the dock of the view "Phases" says that once.
+ * which leaves out what the number is from (`from`): the dock of the view "Phases" says that once. The window also
+ * leaves the fact out where it draws none (`factDrawn`: ./factDrawn.ts).
  */
-export function PhaseNamed({ phase, phases, from = false }: { phase: Phase; phases: readonly Phase[]; from?: boolean }) {
+export function PhaseNamed({ phase, phases, factDrawn = true, from = false }: { phase: Phase; phases: readonly Phase[]; factDrawn?: boolean; from?: boolean }) {
   const [, drawAgain] = useReducer((times: number) => times + 1, 0)
   // The fact is worked out off the frame: whoever tells it says when it may read otherwise.
   useEffect(() => onPhaseFactChanged(drawAgain), [])
-  const fact = phaseFact(phase.id)
+  const fact = factDrawn ? phaseFact(phase.id) : null
   return (
     <>
       <div className="ph-plate__head">

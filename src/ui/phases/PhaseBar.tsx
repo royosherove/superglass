@@ -15,6 +15,7 @@ import type { MenuItem } from '../kit'
 import { comeInWith, keepFresh, nameIt, removePhase, showPhase, takeBackFresh } from './actions'
 import { namesRow, plannedFromTheFirst } from './barMath'
 import { barParts, onBarPartsChanged } from './barParts'
+import { useFactDrawn } from './factDrawn'
 import { phaseHoldsIn } from './hold'
 import { COMES_IN_ID, GONE_FROM_ID, pressedByKey, useKeyboardAsked } from './keyboardAsked'
 import { ComesInField, GoneFromField } from './marks'
@@ -183,10 +184,11 @@ function hideWindow(press: MouseEvent): void {
  * row). With none in hand, that every phase is drawn (the row of the news says what that means).
  */
 function Named({ phase, phases }: { phase: Phase | undefined; phases: readonly Phase[] }) {
+  const factDrawn = useFactDrawn()
   return (
     <div className="ph-named" title={phase?.about} onDoubleClick={phase && ((press) => renameByItsName(press, phase.id))} data-testid="phase-named">
       {phase ? (
-        <PhaseNamed phase={phase} phases={phases} />
+        <PhaseNamed phase={phase} phases={phases} factDrawn={factDrawn} />
       ) : (
         <div className="ph-plate__head">
           <span className="ph-plate__name">{ALL_PHASES_AT_ONCE}</span>

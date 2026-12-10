@@ -9,6 +9,7 @@ import { getCommand } from '../../commands/registry'
 import { registerAllCommands } from '../../commands/defs'
 import { planRoadmap } from '../../api/roadmap'
 import { createDocument } from '../../model/defaults'
+import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -28,6 +29,12 @@ const part = (id: string) => barParts().find((one) => one.id === id)!
 const draw = (node: ReactNode) => act(async () => root.render(node))
 const number = () => host.querySelector<HTMLElement>('[data-roadmap="number"]')
 const hold = (phase: string | null) => act(() => useUI.setState({ phaseHolds: phase === null ? null : { phase, shapes: [], gone: [] } }))
+/** The model's fixture of three phases, marked as a picture: it has no numbers. */
+function markedFixture() {
+  const marked = phasesFixture()
+  markNotMeantToRun(marked.factory!, true)
+  return marked
+}
 
 beforeEach(async () => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -104,6 +111,21 @@ describe('the roadmap on the phases’ bar', () => {
     act(() => useRoadmapChoice.getState().choose('done'))
     expect(number()!.textContent).toBe('Done 42 a day, was 16 a day (better)')
     expect(localStorage.getItem('superglass.phaseNumber')).toBe('done')
+  })
+
+  it('draws nothing in the number’s place for a drawing marked as a picture, from the moment it is marked', async () => {
+    useDoc.getState().setDocument(markedFixture())
+    hold(PILOT)
+    await draw(part('roadmap.number').render())
+    expect(number()).toBeNull()
+    await act(() => readNumbersNow())
+    expect(number()).toBeNull()
+  })
+
+  it('still tells the plate before a room why a drawing marked as a picture has no number', async () => {
+    useDoc.getState().setDocument(markedFixture())
+    await readNumbersNow()
+    expect(phaseFact(PILOT)).toEqual({ say: 'No number: this drawing is marked as a picture.' })
   })
 
   it('tells the same sentence as the fact of a phase, with what the number is from', () => {

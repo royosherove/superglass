@@ -1018,3 +1018,33 @@ for (const { ui } of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+/**
+ * The window's lower line of news: its words, and whether its last letters are cut. The row takes less than a pixel
+ * from the news for a neighbour that has no room, which draws the three dots while the line's whole pixels still
+ * say that it fits: so the text's own box is held against the line's as well.
+ */
+const newsRead = (page: Page) =>
+  win(page)
+    .getByTestId('phase-news')
+    .evaluate((line) => {
+      const words = document.createRange()
+      words.selectNodeContents(line)
+      return { says: line.textContent, scrolls: line.scrollWidth - line.clientWidth, cut: words.getBoundingClientRect().right > line.getBoundingClientRect().right }
+    })
+
+for (const { ui } of INTERFACES) {
+  test(`in the ${ui} UI at 1280 x 720, on a drawing marked as a picture, the window says what the phase brings, whole, and nothing about a number; the top bar still says the mark`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, EXAMPLE)
+    await inInterface(page, ui)
+    await page.evaluate(() => window.__app.useDoc.getState().updateFactory({ picture: true }))
+    await win(page).locator('[role="radio"]', { hasText: PHASES[0] }).click()
+    await viewAtRest(page)
+    await expect(page.getByText('A picture, not a factory', { exact: true })).toBeVisible()
+    await expect(win(page).locator('.ph-plate__fact, [data-roadmap="number"]')).toHaveCount(0)
+    await expect(win(page)).not.toContainText('No number')
+    expect(await newsRead(page)).toEqual({ says: expect.stringMatching(/^Today: \d+ shapes and \d+ connectors$/), scrolls: 0, cut: false })
+    expect(errors).toEqual([])
+  })
+}
