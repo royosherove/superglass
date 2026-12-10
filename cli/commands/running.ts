@@ -54,8 +54,28 @@ export const serveBesideWith = (folder: string): string => {
   return `Start this one on a free port and use the address it prints: ${commandName()} serve ${dir} --port 0 --background (then add --server <that address> to your commands), or work on the folder without a server: ${dir}.`
 }
 
+/** How many names the log of a server in the background is tried under: the one of this millisecond, then the ones after it. */
+const LOG_NAMES = 5
+
+/**
+ * The log of a server in the background: a new file in the system's temporary folder, for this user alone.
+ * A name that stands there already, as a file, a folder or a link, is left as it is, and the next one is tried.
+ */
+function newLog(): { log: string; out: number } {
+  const first = Date.now()
+  const named = (moment: number): string => path.join(tmpdir(), `${TECH.temporary.written}-serve-${moment}.log`)
+  for (let moment = first; moment < first + LOG_NAMES; moment += 1) {
+    try {
+      // 'ax' makes the file and never opens one that is there: nothing is written through a link laid at the name.
+      return { log: named(moment), out: openSync(named(moment), 'ax', 0o600) }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    }
+  }
+  throw new CliError(`The server was not started, because its log could not be made: ${pathSaid(named(first))} and the ${LOG_NAMES - 1} names after it are taken.`)
+}
+
 async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
-  const log = path.join(tmpdir(), `${TECH.temporary.written}-serve-${Date.now()}.log`)
   const passed = ['serve']
   for (const name of ['port', 'host', 'app', 'max-body', 'max-files', 'agent-config'] as const) {
     const value = text(args, name)
@@ -63,7 +83,7 @@ async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
   }
   const dir = workspaceOption(ctx)
   if (dir !== undefined) passed.push(`--dir=${dir}`)
-  const out = openSync(log, 'a')
+  const { log, out } = newLog()
   const child = spawn(process.execPath, [process.argv[1], ...passed], { cwd: ctx.io.cwd, env: ctx.io.env, detached: true, stdio: ['ignore', out, out] })
   let exited: number | null = null
   child.on('exit', (code) => {

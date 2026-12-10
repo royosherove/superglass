@@ -154,13 +154,13 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 | `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
 
 **The system's temporary folder.** The log of `start` (`superglass-serve-<time>.log`), which Superglass never
-removes and writes with the mode your system gives a new file: another user of this computer may be able to
-read it. Each chat's working folder: the agent's MCP configuration, the agent program's own settings files and the pictures of a message.
+removes. It is a new file at every start and your user's alone (mode `0600`): a file, a folder or a link that
+already has its name is left as it is. Each chat's working folder: the agent's MCP configuration, the agent program's own settings files and the pictures of a message.
 It is your user's alone (mode `0700`) and is removed when the server stops.
 `superglass export` and `superglass screenshot` start a server of their own when a picture, PDF, video or 3D
-model, or a PowerPoint with a picture of the view, has no running server to draw it. That server's workspace
-is an empty folder here, `superglass-render-…`: your user's alone, and removed when the command ends. If the
-command is stopped in its first moments, the empty folder may stay.
+model, or a PowerPoint with a picture of the view, has no running server to draw it. That server offers no
+agents, and its workspace is an empty folder here, `superglass-render-…`: your user's alone, and removed when
+the command ends. If the command is stopped in its first moments, the empty folder may stay.
 
 **Your browser.** Its storage for the app's address keeps how the window looks (the theme, the recent
 diagrams) and the drawings you have not saved to the workspace. A copy of a linked diagram that you opened

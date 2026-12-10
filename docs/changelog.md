@@ -26,10 +26,15 @@
   an empty folder of its own in the system's temporary folder, and removes it when the export ends;
   `superglass screenshot` and a PowerPoint with a picture of the view do the same. Before, each used a folder
   with a fixed name there, which another user of the same computer could have prepared.
+- The server that `superglass export` or `superglass screenshot` starts for one export no longer offers the
+  agent chat. Before, another program on this computer could have started your agent through it.
 - Where the app runs on another computer than the MCP server, an export with no path now goes into a folder
   that the MCP server makes for itself in the system's temporary folder, and the answer names the whole path.
   A relative path of an import is refused there: give the file's whole path. Before, both used a folder with
   a fixed name, which another user of the same computer could have prepared.
+- The log of `superglass start` is now a new file at every start that only your user can read. Before,
+  another user of the same computer might have been able to read it, and `start` wrote into a file or a link
+  that already had the log's name.
 
 ### If you used the app under its earlier name
 

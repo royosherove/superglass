@@ -26,7 +26,9 @@ export async function exportLocally(document: ArchDocument, format: string, opti
   // Nothing is written into it (the document is handed to the exporter directly), and it goes with the export.
   const dir = await mkdtemp(path.join(tmpdir(), `${TECH.temporary.written}-render-`))
   try {
-    const running = await startServer({ port: 0, dir, watch: false, appDir: appDir() })
+    // The export asks no agent for anything, so its server is started with none: while the export runs, no
+    // other program of this computer can have an agent started through this server.
+    const running = await startServer({ port: 0, dir, watch: false, appDir: appDir(), agents: false })
     try {
       return await running.exporter.export(document, format, options)
     } finally {

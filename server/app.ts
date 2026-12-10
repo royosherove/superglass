@@ -38,6 +38,7 @@ import { hasLoad } from '../src/model/factory'
 import { isMark } from '../src/model/formatMarks'
 import { NAME } from '../src/name.mjs'
 import { createAgentService } from './agent'
+import { noAgents } from './agent/none'
 import { createVoiceService } from './voice'
 import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, pagesSaid } from './viewReach'
 import { connectRoutes } from './connect'
@@ -90,6 +91,12 @@ export interface ServerOptions {
    * else `agent.json` in the workspace folder.
    */
   agentConfig?: string
+  /**
+   * False starts a server with no agents, for a program that needs a server for one job of its own (the command
+   * line's export): no agent config is read, no installed agent is looked for, no program is started, and every
+   * request under `/api/agent` is answered 501. Default true.
+   */
+  agents?: boolean
   /**
    * The program that started this server for its own use, when it was not a person: `mcp` for the server an
    * MCP process starts when none is running. Reported by `/api/health`, so that another such process can tell
@@ -255,9 +262,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return tabsOn(id)
   }
   const viewAnswers = createViewAnswers()
+  const fail = (status: number, message: string): never => {
+    throw new HttpError(status, message)
+  }
   // The agent chat (everything under /api/agent) lives in ./agent; it is handed its requests after the checks
-  // every API request goes through.
-  const agent = createAgentService({
+  // every API request goes through. A server that was started with no agents makes no such service.
+  const agent = options.agents === false ? noAgents(fail) : createAgentService({
     workspace,
     serverUrl: () => url,
     // An empty name (`--agent-config=$UNSET`) names nothing: the variable, then the workspace's own file, apply.
@@ -266,9 +276,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     send,
     readJson,
     thisComputerOnly: LOCAL_HOST.test(boundName),
-    fail: (status, message) => {
-      throw new HttpError(status, message)
-    },
+    fail,
   })
 
   // Speech (everything under /api/voice) lives in ./voice: the page hands over what was said, and it is passed to Whisper.
