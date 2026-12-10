@@ -90,5 +90,9 @@
   },
   "bugs": {
     "url": "https://github.com/royosherove/superglass/issues"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "dompurify": "3.5.1"
   }
 }
