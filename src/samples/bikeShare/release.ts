@@ -17,10 +17,9 @@ import { background, layerTint } from '../palette'
  * line, the new ones the row south of it. Only the servers say a phase: a connector comes and goes with the
  * shapes it joins.
  *
- * Requests go out on the outside and answers come back in the middle: the old servers are reached along a line
- * north of their row, the new ones along a line south of theirs, and every server answers to the database on the
- * middle line. So two connectors run along one line only where they leave or reach the same shape, and each can
- * be followed.
+ * Requests go out on the outside and end in the middle: the old servers are reached along a line north of their
+ * row, the new ones along a line south of theirs, and every server reaches the database along the middle line.
+ * So two connectors run along one line only where they leave or reach the same shape, and each can be followed.
  *
  * The drawing is marked as a picture: it shows what is in use, and is no factory to run.
  */
@@ -84,7 +83,7 @@ export function releaseInSteps(theme?: string): ArchDocument {
     d.shape('rentals', `new_${n}`, { concept: 'service', label: `New server ${n}`, at: [x, Z.fresh], phase })
     d.link('balancer', `old_${n}`, linkSpec(request, { from: 'n', to: 'n', via: [[col(1), Z.above], [x, Z.above]] }))
     d.link('balancer', `new_${n}`, linkSpec(request, { from: 'e', to: 'w', via: toNewServer(west) }))
-    // The answers: an old server's down the lane east of it, a new server's straight up, both onto the middle line.
+    // On to the database: from an old server down the lane east of it, from a new server straight up, both onto the middle line.
     d.link(`old_${n}`, 'database', linkSpec(request, { from: 'e', to: 'w', via: [[east, Z.old], [east, Z.line]] }))
     d.link(`new_${n}`, 'database', linkSpec(request, { from: 'n', to: 'w', via: [[x, Z.line]] }))
   })

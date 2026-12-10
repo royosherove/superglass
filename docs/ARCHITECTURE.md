@@ -838,8 +838,8 @@ Exports in the AI factory interface (§4.20):
   `agent-platform-2027`, `ticket-to-pull-request`, `review-bottleneck`, `emails-filtered`, `alarm-at-night`,
   `agentcore-on-aws` and `ticket-in-three-phases` (and, on one grid, `built-the-old-way` and
   `built-the-fast-lane`: `docs/how-superglass-is-built.md`);
-  `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`,
-  `whiteboard-workflow`, `layered-system` and `event-pipeline`; `line-to-finish` ("A line to finish", a
+  `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `whiteboard-workflow`,
+  `layered-system`, `event-pipeline` and `release-in-steps`; `line-to-finish` ("A line to finish", a
   drawing with three things left to fix on purpose, which ships with no scenario of its own); and for tests and
   screenshots `tiny`, `kitchen` and `art-test` (the examples browser leaves those three out). The examples browser
   shows its cards in tabs (`tabsOf` in `samples/browser/catalog.ts`): "Start here", with the first example of each

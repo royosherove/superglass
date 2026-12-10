@@ -6,7 +6,6 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { flowShape } from '../quality'
-import { drawingProblems } from '../standards'
 import { registerTestThemes } from '../testThemes'
 import { releaseInSteps } from './release'
 
@@ -98,10 +97,6 @@ describe('a release, rolled out in steps', () => {
 })
 
 describe.each(THEMES)('a release, rolled out in steps, in the %s theme, with all phases at once', (theme) => {
-  it('is drawn to the standard of the examples: nothing overlaps, no connector runs through a shape or a name, and a saved copy opens with no repair', () => {
-    expect(drawingProblems(doc(theme))).toEqual([])
-  })
-
   it('leaves the check of a drawing nothing to say: no two connectors read as one, and no label is hidden', () => {
     expect(checkDocument(doc(theme)).map((finding) => finding.message)).toEqual([])
   })

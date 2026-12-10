@@ -5,6 +5,7 @@ import { NAME } from '../name.mjs'
 import { artTest } from './artTest'
 import type { CategoryId } from './categories'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
+import { releaseInSteps } from './bikeShare/release'
 import { eventPipeline } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
 import { alarmAtNight } from './factory/alarmAtNight'
@@ -220,6 +221,15 @@ const REGISTRY: Sample[] = [
     description: 'Producers publish to a stream that fans every event out to three consumers and their stores.',
     category: 'data',
     build: eventPipeline,
+  },
+  {
+    id: 'release-in-steps',
+    name: 'A release, rolled out in steps',
+    description: 'A new version takes over from the old one in phases: one server first, then half of them, then all.',
+    category: 'operations',
+    // One sheet whose servers come and go by phase: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: releaseInSteps,
   },
   {
     id: 'line-to-finish',

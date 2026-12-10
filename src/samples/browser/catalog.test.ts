@@ -65,9 +65,9 @@ describe('the tabs of the examples, by their rule', () => {
 describe('the tabs of the examples, as they are today', () => {
   const tabs = exampleTabs()
 
-  it('are “Start here” with one example of each kind and the blank diagram, then AI factories, Architecture, Data and Process', () => {
+  it('are “Start here” with one example of each kind and the blank diagram, then AI factories, Architecture, Data, Process and Operations', () => {
     expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
-      ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', BLANK]],
+      ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', BLANK]],
       [
         'AI factories',
         [
@@ -88,6 +88,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Architecture', ['layered-system']],
       ['Data', ['event-pipeline']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
+      ['Operations', ['release-in-steps']],
     ])
   })
 
@@ -108,6 +109,7 @@ describe('the tabs of the examples, as they are today', () => {
       'Architecture. 3 layers, N shapes',
       'Data. 2 layers, N shapes',
       'Process. 3 layers, N shapes, 3 diagrams inside',
+      'Operations. 4 phases, 1 layer, N shapes',
       '',
     ])
   })

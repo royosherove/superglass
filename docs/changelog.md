@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New example: "A release, rolled out in steps". A new version takes over from the old one in four phases.
+  Find it in "Browse examples" under "Operations".
 - "Browse examples" now has a tab for each kind of example. It opens on "Start here", which shows one example
   of each kind and "Blank diagram"; "Patterns" is the last tab. The arrow keys move between the cards of one
   tab: press Shift+Tab to reach the tabs, then Left or Right.

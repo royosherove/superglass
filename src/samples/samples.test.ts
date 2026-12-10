@@ -221,6 +221,7 @@ describe('sample registry', () => {
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
+      'release-in-steps',
       'line-to-finish',
       'tiny',
       'kitchen',
@@ -261,9 +262,10 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the flat view would say little: the reference in 3D, on its saved view of the whole', () => {
+  it('says how an example opens where the stage it finds would say little: the reference in 3D, on its saved view of the whole, and the release in steps in the flat view', () => {
     expect(SAMPLES.find((s) => s.id === FIRST_RUN_SAMPLE)?.opens).toEqual({ mode: '3d', view: 'Overview' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027'])
+    expect(SAMPLES.find((s) => s.id === 'release-in-steps')?.opens).toEqual({ mode: '2d' })
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'release-in-steps'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue

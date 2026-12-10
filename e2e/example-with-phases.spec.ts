@@ -52,9 +52,10 @@ const place = (page: Page): Promise<Place> =>
     }
   })
 
-/** The key of "Browse examples", and a press on the example's card. */
-async function openExample(page: Page, name: string): Promise<void> {
+/** The key of "Browse examples", and a press on the example's card: under `tab` where one is named, else under the first tab that holds it. */
+async function openExample(page: Page, name: string, tab?: string): Promise<void> {
   await page.keyboard.press('ControlOrMeta+Alt+o')
+  if (tab) await page.locator('.ex-dialog').getByRole('tab', { name: tab, exact: true }).click()
   await (await exampleCard(page, name)).click()
   await expect(page.locator('.ex-dialog')).toHaveCount(0)
   await expect.poll(async () => (await place(page)).drawing).toBe(name)
@@ -101,6 +102,45 @@ for (const { ui, start, query, from, says } of STARTS) {
     await openExample(page, PLAIN)
     expect(await place(page)).toEqual({ drawing: PLAIN, ...from, inHand: null, there: null, kept: [null, null] })
     await expect(onScreen(page, `Opened ${PLAIN}`)).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
+const RELEASE = 'A release, rolled out in steps'
+
+/** The phases' window: the phase at its head with its place, and its lower line with the px its words are cut by. */
+const windowSays = (page: Page) =>
+  win(page).evaluate((bar) => {
+    const head = bar.querySelector('[data-testid="phase-named"]')
+    const news = bar.querySelector('[data-testid="phase-news"]')!
+    return {
+      phase: head?.querySelector('.ph-plate__name')?.textContent,
+      place: head?.querySelector('.ph-plate__at')?.textContent,
+      brings: news.textContent,
+      cut: news.scrollWidth - news.clientWidth,
+    }
+  })
+
+for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI the release rolled out in steps, opened by its card under “Operations”, stands in the view “Phases” on “Before”, 1 of 4: the window says what the phase brings, whole, and nothing about a number; three presses on the arrow bring “After”, 4 of 4`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, RELEASE, 'Operations')
+    expect(await place(page)).toMatchObject({ drawing: RELEASE, appMode: 'factory', factoryView: 'phases', inHand: 'Before' })
+    const opened = says.replace(OPENED, `Opened ${RELEASE} on “Before”, phase 1 of 4`)
+    await expect(onScreen(page, opened)).toBeVisible()
+    expect(await cut(page, opened), 'the message stands whole').toBe(0)
+    expect(await windowSays(page)).toEqual({ phase: 'Before', place: '1 of 4', brings: 'Before: 8 shapes and 10 connectors', cut: 0 })
+    // The drawing is marked as a picture: the window has no number, and no sentence in a number's place.
+    await expect(win(page).locator('.ph-plate__fact, [data-roadmap="number"]')).toHaveCount(0)
+    await expect(win(page)).not.toContainText('No number')
+
+    const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
+    for (const phase of ['Canary', 'Midway', 'After']) {
+      await next.click()
+      await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText(phase)
+    }
+    expect(await windowSays(page)).toMatchObject({ phase: 'After', place: '4 of 4', cut: 0 })
     expect(errors).toEqual([])
   })
 }

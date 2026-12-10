@@ -338,10 +338,12 @@ describe('showOpeningView', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('is asked for by one example, whose view was saved in the view mode it opens in', () => {
+  it('is asked for by two examples, and a view that one names was saved in the view mode it opens in', () => {
     const saying = SAMPLES.filter((sample) => sample.opens)
-    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE])
+    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE, 'release-in-steps'])
     for (const sample of saying) {
+      // The release in steps names no view: it opens in the flat view, and the stage frames it.
+      if (sample.opens?.view === undefined) continue
       const view = loadSample(sample.id)?.views.find((saved) => saved.name === sample.opens?.view)
       expect(view, sample.id).toBeDefined()
       // A saved view carries its own view mode (the pose says which): the two must agree, or the pose would win.

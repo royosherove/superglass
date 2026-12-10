@@ -5,9 +5,10 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { registerCommands } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
+import { phasesOf } from '../../model/phases'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
-import { useUI } from '../../store/uiStore'
+import { useUI, withView } from '../../store/uiStore'
 import { ExamplesDialog } from '../../ui/ExamplesDialog'
 import { useGallery } from '../../ui/patterns/store'
 import { exampleTabs, loadThumbnails, START } from './catalog'
@@ -24,7 +25,7 @@ const FACTORIES = ['agent-platform-2027', 'ticket-to-pull-request', 'review-bott
 const AI_FACTORIES = [...FACTORIES, 'factory-pack', 'ai-software-factory', 'line-to-finish']
 
 /** The cards of "Start here": the first example of each kind, then the blank diagram. */
-const START_HERE = ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'blank']
+const START_HERE = ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', 'blank']
 
 let host: HTMLDivElement
 let root: Root
@@ -100,6 +101,7 @@ describe('ExamplesDialog', () => {
       ['Architecture', 'false'],
       ['Data', 'false'],
       ['Process', 'false'],
+      ['Operations', 'false'],
       ['Patterns', 'false'],
     ])
     expect(shown()).toEqual(START_HERE)
@@ -107,6 +109,7 @@ describe('ExamplesDialog', () => {
     expect(card('layered-system').querySelector('.ex-card__meta')?.textContent).toMatch(/^Architecture\. 3 layers, \d+ shapes$/)
     expect(card('event-pipeline').querySelector('.ex-card__meta')?.textContent).toMatch(/^Data\. 2 layers, \d+ shapes$/)
     expect(card('workflow-3d').querySelector('.ex-card__meta')?.textContent).toBe('Process. 3 layers, 20 shapes, 3 diagrams inside')
+    expect(card('release-in-steps').querySelector('.ex-card__meta')?.textContent).toBe('Operations. 4 phases, 1 layer, 12 shapes')
     expect(card('blank').querySelector('.ex-card__name')?.textContent).toBe('Blank diagram')
     // An empty sheet has nothing to count and is of no kind: the blank card has no line of facts.
     expect(card('blank').querySelector('.ex-card__meta')).toBeNull()
@@ -147,6 +150,16 @@ describe('ExamplesDialog', () => {
     expect(shown()).toEqual(['layered-system'])
     show('Data')
     expect(shown()).toEqual(['event-pipeline'])
+  })
+
+  it('shows the release rolled out in steps under “Operations”, its four phases said first of its facts', () => {
+    open()
+    show('Operations')
+    expect(shown()).toEqual(['release-in-steps'])
+    const release = card('release-in-steps')
+    expect(release.querySelector('.ex-card__name')?.textContent).toBe('A release, rolled out in steps')
+    expect(release.querySelector('.ex-card__desc')?.textContent).toBe('A new version takes over from the old one in phases: one server first, then half of them, then all.')
+    expect(release.querySelector('.ex-card__meta')?.textContent).toBe('4 phases, 1 layer, 12 shapes')
   })
 
   it('lists the showcase of the software factory pack as "Shape pack", and leaves out what is only for developers', () => {
@@ -311,14 +324,14 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has eighteen cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('has nineteen cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(18)
+    expect(all.size).toBe(19)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())
@@ -366,6 +379,19 @@ describe('ExamplesDialog', () => {
     expect(useUI.getState().dialog).toBeNull()
     expect(dialog()).toBeNull()
     expect(useUI.getState().toasts.map((t) => t.message)).toEqual(['Opened Layered system'])
+  })
+
+  it('opens the release rolled out in steps from its card, for a person in Build: in the view “Phases”, on “Before”, and one message says so', () => {
+    act(() => useUI.setState({ appMode: 'factory', ...withView('build') }))
+    open()
+    show('Operations')
+    act(() => card('release-in-steps').click())
+    expect(dialog()).toBeNull()
+    expect(doc().name).toBe('A release, rolled out in steps')
+    const { appMode, factoryView, phaseAt, toasts } = useUI.getState()
+    expect([appMode, factoryView]).toEqual(['factory', 'phases'])
+    expect(phasesOf(doc()).find((phase) => phase.id === phaseAt)?.name).toBe('Before')
+    expect(toasts.map((t) => t.message)).toEqual(['Opened A release, rolled out in steps on “Before”, phase 1 of 4. You are in the view “Phases”. The arrows beside the phase names show the next.'])
   })
 
   it('opens the reference in 3D from the flat view, as it says it opens, and never points at the key for 3D', () => {
