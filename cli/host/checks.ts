@@ -2,7 +2,6 @@ import type { Health } from '../client'
 import { EXIT } from '../errors'
 import type { ExitCode } from '../errors'
 import { doctorWords as say } from './words'
-import type { How } from './words'
 
 /**
  * What `superglass doctor` looks at and what each answer means. Pure: it is handed what a server said and what
@@ -30,19 +29,7 @@ interface AgentSeen {
   version?: string
   note?: string
   signedOut?: true
-  /** How the server says this agent is added or signed in, where it says. */
-  how?: How
 }
-
-/**
- * What became of `--try-agent`: the server's answer to its one question (`ok` only where the agent said the
- * asked word), the server's own sentence where it would not ask now, or that there was nothing to ask.
- */
-export type Trial =
-  | { state: 'answered'; name: string; ok: boolean; cause: string; says: string; how: How }
-  | { state: 'refused'; says: string }
-  | { state: 'no-route' }
-  | { state: 'no-agent' }
 
 /** What draws pictures on this machine: all of it, or which part is missing. */
 export type Pictures = 'here' | 'no-chromium' | 'no-package'
@@ -87,8 +74,6 @@ export interface Seen {
   network: boolean
   /** Only where the address asks for a sign-in in a browser instead of answering: the sentence for a program that was pointed at it. */
   signIn?: string
-  /** Only where the person asked for the agent to be tried. Null: no server answered, so nothing was asked. */
-  trial?: Trial | null
 }
 
 /** What `doctor` found. `--json` prints it as it is: the same facts as the lines and no more. */
@@ -105,32 +90,11 @@ export interface Report {
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
-function readHow(how: unknown): { how?: How } {
-  if (typeof how !== 'object' || how === null) return {}
-  return { how: Object.fromEntries(Object.entries(how).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) }
-}
-
 function readAgent(item: unknown): AgentSeen[] {
   if (typeof item !== 'object' || item === null) return []
-  const { id, name, installed, version, note, signedOut, how } = item as Record<string, unknown>
+  const { id, name, installed, version, note, signedOut } = item as Record<string, unknown>
   if (typeof id !== 'string' || typeof name !== 'string') return []
-  return [{ id, name, installed: installed === true, version: text(version), note: text(note), ...(signedOut === true ? { signedOut } : {}), ...readHow(how) }]
-}
-
-/** The agent the chat starts with: the one `--try-agent` asks. */
-export function firstAgent(agents: AgentList | null): AgentSeen | undefined {
-  return agents?.agents.find((agent) => agent.id === agents.first)
-}
-
-/**
- * What the server's answer to `POST /api/agent/harnesses/:id/trial` means. A server that has no such route
- * answers that there is none (404, or 405 for the method); any other refusal is said in the server's own sentence.
- */
-export function readTrial(status: number, body: unknown, agent: AgentSeen): Trial {
-  const said = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>
-  if (status === 200 && typeof said.ok === 'boolean') return { state: 'answered', name: agent.name, ok: said.ok, cause: text(said.cause) ?? 'unknown', says: text(said.says) ?? '', how: agent.how ?? {} }
-  if (status === 404 || status === 405) return { state: 'no-route' }
-  return { state: 'refused', says: text(said.error) ?? `The server answered ${status}.` }
+  return [{ id, name, installed: installed === true, version: text(version), note: text(note), ...(signedOut === true ? { signedOut } : {}) }]
 }
 
 /** The answer of `GET /api/agent/harnesses`, or null when what answered is not such a list. */
@@ -206,16 +170,6 @@ function addressChecks(health: Health | null): Check[] {
   return [front.seen === 'nothing' ? unknown('address', says) : ok('address', says)]
 }
 
-/** The line of `--try-agent`, where it was asked for: after the agents it is about. `ok` only for an agent that said the asked word. */
-function trialChecks(trial: Trial | null | undefined): Check[] {
-  if (trial === undefined) return []
-  if (trial === null) return [unknown('trial', say.trialUnknown)]
-  if (trial.state === 'no-route') return [unknown('trial', say.cannotTry)]
-  if (trial.state === 'no-agent') return [unknown('trial', say.noAgentToTry)]
-  if (trial.state === 'refused') return [unknown('trial', say.trialRefused(trial.says))]
-  return [trial.ok ? ok('trial', say.agentAnswers(trial.name)) : no('trial', say.agentDoesNotAnswer(trial.name, trial.cause, trial.says, trial.how))]
-}
-
 function picturesCheck(health: Health | null, local: Local | null): Check {
   if (!health) return unknown('pictures', say.picturesUnknown)
   if (!local) return unknown('pictures', say.picturesNotSeen)
@@ -231,11 +185,8 @@ function reach({ address, stop, port, health, agents, network, signIn }: Seen, h
   return saysHosted(agents) ? say.reachedHosted(agents?.placeName ?? 'a hosted server') : say.reachedElsewhere
 }
 
-/**
- * The lines whose `no` is exit 1: the parts without which the app does not work, and the trial, which is there
- * only because the person asked whether the agent answers. An agent or pictures can be added later.
- */
-const NEEDED: ReadonlySet<string> = new Set(['page', 'writable', 'tools', 'trial'])
+/** The lines whose `no` is exit 1: the parts without which the app does not work. An agent or pictures can be added later. */
+const NEEDED: ReadonlySet<string> = new Set(['page', 'writable', 'tools'])
 
 export function examine(seen: Seen): Report {
   const { address, health, agents, local } = seen
@@ -249,7 +200,6 @@ export function examine(seen: Seen): Report {
     writableCheck(seen),
     toolsCheck(health, local),
     ...agentChecks(health, agents),
-    ...trialChecks(seen.trial),
     picturesCheck(health, local),
   ]
   const missing = checks.some((check) => check.status === 'no' && NEEDED.has(check.id))

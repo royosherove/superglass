@@ -45,11 +45,10 @@ const FAKE = fileURLToPath(new URL('../../server/agent/fake-harness.mjs', import
 /**
  * A file of agents that names a stand-in as the first one and puts it in the place of every built-in agent, so
  * that a server of a test never looks for, lists or starts a real agent of the machine it runs on; and one
- * agent whose program is nowhere. `face` is how the stand-in answers a trial (fake-harness.mjs: the asked word
- * unless it is told another face).
+ * agent whose program is nowhere.
  */
-async function standInAgents(root: string, face: string | undefined): Promise<string> {
-  const standIn = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json', ...(face === undefined ? {} : { env: { SUPERGLASS_FAKE_TRIAL: face } }) }
+async function standInAgents(root: string): Promise<string> {
+  const standIn = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json' }
   const config = {
     default: STAND_IN.id,
     harnesses: [
@@ -58,17 +57,17 @@ async function standInAgents(root: string, face: string | undefined): Promise<st
       { ...ABSENT, ...standIn, program: path.join(root, 'no-such-agent') },
     ],
   }
-  const file = path.join(root, `agents-${face ?? 'ready'}.json`)
+  const file = path.join(root, 'agents-ready.json')
   await writeFile(file, JSON.stringify(config))
   return file
 }
 
 /** A server of the test's own on a free port, with a page that counts as built and the stand-in agents. */
-export async function testServer(root: string, dir: string, options: { page?: boolean; startedBy?: string; face?: string } = {}): Promise<RunningServer> {
+export async function testServer(root: string, dir: string, options: { page?: boolean; startedBy?: string } = {}): Promise<RunningServer> {
   const appDir = path.join(root, options.page === false ? 'no-page' : 'page')
   await mkdir(appDir, { recursive: true })
   if (options.page !== false) await writeFile(path.join(appDir, 'index.html'), '<!doctype html><title>Superglass</title>')
   // A server a person starts makes its workspace folder at once (it watches it); one that does not watch makes it at the first diagram.
   await mkdir(dir, { recursive: true })
-  return startServer({ dir, port: 0, watch: false, appDir, agentConfig: await standInAgents(root, options.face), startedBy: options.startedBy })
+  return startServer({ dir, port: 0, watch: false, appDir, agentConfig: await standInAgents(root), startedBy: options.startedBy })
 }

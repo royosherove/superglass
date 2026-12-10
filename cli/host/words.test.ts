@@ -86,18 +86,8 @@ describe('the sentences of start and doctor', () => {
       byItsName(startWords.ownDiagrams(2)),
       byItsName(startWords.otherFolder(address, '/home/ada/project/diagrams', '/home/ada/superglass-diagrams', startAgain(undefined))),
       startWords.opening(address),
-      doctorWords.asksOnce('Claude Code'),
-      `ok   ${doctorWords.agentAnswers('Claude Code')}`,
-      `no   ${doctorWords.agentDoesNotAnswer('Claude Code', 'signed-out', '', { login: 'claude' })}`,
-      `?    ${doctorWords.cannotTry}`,
     ]
     for (const sentence of quoted) expect(text).toContain(sentence)
-  })
-
-  it('say that the agent answers word for word, and before the trial that it asks one short question', () => {
-    expect(`ok   ${doctorWords.agentAnswers('Claude Code')}`).toBe('ok   Claude Code answers')
-    expect(doctorWords.asksOnce('Claude Code')).toMatch(/^This asks your agent, Claude Code, one short question/)
-    expect(doctorWords.cannotTry).toBe('This server cannot try an agent yet.')
   })
 
   it('stand in the README where it says who can reach the app and that there is no licence question left', async () => {
@@ -108,9 +98,8 @@ describe('the sentences of start and doctor', () => {
     expect(text).not.toMatch(/Vite|Oxlint|React Compiler/)
   })
 
-  it('stand in the page of running the app where it tries the agent and where it starts a release', async () => {
+  it('stand in the page of running the app where it starts a release', async () => {
     const text = await page('docs/running.md')
-    expect(text).toContain('npx superglass doctor --try-agent')
     expect(text).toContain('./superglass start')
   })
 })

@@ -40,13 +40,15 @@ function lines(out: string): { things: string[]; last: string } {
 }
 
 /** Something that is not Superglass's server on this computer but answers its two questions, as a server somewhere else would. */
-async function elsewhere(health: object, agents: object | null, connect: object | null = null): Promise<{ url: string; server: Server }> {
+async function elsewhere(health: object, agents: object | null, connect: object | null = null): Promise<{ url: string; server: Server; asked: string[] }> {
+  const asked: string[] = []
   const far = createServer((req, res) => {
+    asked.push(`${req.method} ${req.url}`)
     const body = req.url === '/api/health' ? health : req.url === '/api/agent/harnesses' ? agents : req.url === '/api/connect' ? connect : null
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' }).end(JSON.stringify(body ?? { error: 'Not found.' }))
   })
   await new Promise<void>((resolve) => far.listen(0, '127.0.0.1', resolve))
-  return { url: `http://127.0.0.1:${(far.address() as AddressInfo).port}`, server: far }
+  return { url: `http://127.0.0.1:${(far.address() as AddressInfo).port}`, server: far, asked }
 }
 
 const FAR_HEALTH = { ok: true, name: 'arch3d', api: 1, workspace: '/srv/superglass/no-such-folder-here', diagrams: 7, app: true }
@@ -71,6 +73,13 @@ describe('doctor with no server', () => {
     const notAnAddress = await doctor(['--server', 'ftp://example'])
     expect(notAnAddress.code).toBe(EXIT.usage)
     expect(notAnAddress.err).toContain('is not a server address')
+  })
+
+  it('refuses --try-agent like any option it does not have, before it looks at anything', async () => {
+    const ran = await doctor(['--try-agent'])
+    expect(ran.code).toBe(EXIT.usage)
+    expect(ran.err).toContain('"doctor" has no option "--try-agent".')
+    expect(ran.out).toBe('')
   })
 })
 
@@ -161,6 +170,16 @@ describe('doctor with a server of this computer', () => {
     // No path of this person's home but the workspace's own.
     expect(ran.out.replaceAll(workspace, '')).not.toContain(homedir())
   })
+
+  it('asks the server its three questions and sends nothing else, so no agent is asked anything', async () => {
+    const asks = await elsewhere({ ...FAR_HEALTH, workspace }, FAR_AGENTS)
+    try {
+      await doctor(['--server', asks.url])
+      expect(asks.asked).toEqual(['GET /api/health', 'GET /api/agent/harnesses', 'GET /api/connect'])
+    } finally {
+      asks.server.close()
+    }
+  })
 })
 
 describe('doctor with a server of this computer that listens beyond it', () => {
@@ -213,45 +232,6 @@ describe('doctor with a server that is not on this computer', () => {
     } finally {
       far.server.close()
     }
-  })
-})
-
-describe('doctor --try-agent', () => {
-  /** Runs `body` with a server of the test's own whose stand-in agent answers a trial with `face`. */
-  async function trying(face: string | undefined, body: (address: string, tried: () => Promise<unknown>) => Promise<void>): Promise<void> {
-    const trial = await testServer(root, path.join(root, `trial-${face ?? 'ready'}`), { face })
-    // What the server remembers of the last trial of the stand-in: nothing until one was made.
-    const tried = async (): Promise<unknown> => ((await (await fetch(`${trial.url}/api/agent/harnesses`)).json()) as { configError?: string; harnesses: Array<{ id: string; trial?: unknown }> }).harnesses.find((row) => row.id === STAND_IN.id)?.trial
-    try {
-      // The stand-in is what this server offers: its file of agents was read whole.
-      expect(((await (await fetch(`${trial.url}/api/agent/harnesses`)).json()) as { configError?: string }).configError).toBeUndefined()
-      await body(trial.url, tried)
-    } finally {
-      await trial.close()
-    }
-  }
-
-  it('is never run unasked: plain doctor starts no agent', async () => {
-    await trying(undefined, async (address, tried) => {
-      const ran = await doctor(['--server', address])
-      expect(ran.out).not.toContain(STAND_IN.name + ' answers')
-      expect(ran.err).toBe('')
-      expect(await tried()).toBeUndefined()
-    })
-  })
-
-  it('says that a server without the trial cannot try an agent yet, and asks nothing of a server that does not answer', async () => {
-    const old = await elsewhere({ ...FAR_HEALTH, workspace }, FAR_AGENTS)
-    try {
-      const ran = await doctor(['--try-agent', '--server', old.url])
-      expect(ran.out).toContain(`?    ${doctorWords.cannotTry}`)
-    } finally {
-      old.server.close()
-    }
-    const none = await doctor(['--try-agent'])
-    expect(none.out).toContain(`?    ${doctorWords.trialUnknown}`)
-    expect(none.err).toBe('')
-    expect(none.code).toBe(EXIT.unavailable)
   })
 })
 

@@ -18,7 +18,6 @@ const RUN = commandLine(RELEASE)
 
 const START_LINE = `${RUN} start`
 const STOP_LINE = `${RUN} stop`
-const TRY_AGENT_LINE = `${RUN} doctor --try-agent`
 /** The line that shows one diagram of the workspace in the browser: the app itself opens on its example or on what the browser last drew. */
 const OPEN_LINE = `${RUN} open <diagram>`
 /** What makes a part that should be built be there: the repository builds it, a release only ever lost it. */
@@ -64,47 +63,6 @@ const installed = (name: string, version: string | undefined): string => `${name
 function withNote(wrong: string, name: string, note: string | undefined): string {
   if (note === undefined) return wrong
   return note.startsWith(name) || /nobody is signed in/i.test(note) ? note : `${wrong} ${note}`
-}
-
-/** What the server says of how an agent is added or signed in: lines to copy on a person's own machine (`install`, `login`, `key`), one sentence (`add`) on a hosted server. */
-export type How = Readonly<Record<string, string | undefined>>
-
-const TRY_AGAIN = `Then try again: ${TRY_AGENT_LINE}`
-/** The line that does it, where the server gave one; on a hosted server its one sentence of who can. */
-const todo = (lead: string, line: string | undefined, how: How): string => (line !== undefined ? `${lead}: ${line}` : (how.add ?? ''))
-const joined = (...parts: string[]): string => parts.filter((part) => part !== '').join(' ')
-
-/**
- * Words nobody recognises are said as they are, never guessed at. Where the agent said nothing the server
- * says so in a sentence of its own, which begins with the agent's name ("… ended without an answer."): that
- * sentence is told as what happened, never quoted as the agent's words.
- */
-function unrecognised(name: string, says: string): string {
-  if (says.startsWith(`${name} `)) return `it${says.slice(name.length)}`
-  return `it did not say the word it was asked for.${says === '' ? '' : ` It said: ${says}`}`
-}
-
-/**
- * Why a tried agent did not answer, by the cause the server names (`SETUP_CAUSES` of src/api/agentSetup.ts),
- * each with what to do. A cause this table does not know is said in the agent's own words.
- */
-const WHY_NOT: Readonly<Record<string, (how: How) => string>> = {
-  'not-installed': (how) => joined('it is not installed.', todo('Install it with', how.install, how)),
-  'signed-out': (how) => joined('nobody is signed in to it.', todo('Sign in with', how.login, how)),
-  'no-key': (how) => joined('it has no key to use.', todo('Set one in the terminal that starts the server', how.key, how)),
-  'key-refused': (how) => joined('its key was refused. Check the key where you got it.', todo('Then set it again in the terminal that starts the server', how.key, how)),
-  'no-credentials': (how) => joined('it found nothing to sign in with.', todo('Sign in with', how.login, how)),
-  'not-allowed': () => 'the server is not allowed to use its model. Whoever set the server up can allow it.',
-  'no-model-access': () => `it has no access to its model yet. Ask for access to the model in the account it uses. ${TRY_AGAIN}`,
-  'needs-profile': () => 'its model is reached only through an inference profile. Choose the profile as the model in the app.',
-  throttled: () => `it was turned away: too many requests. Wait a minute. ${TRY_AGAIN}`,
-  'denied-by-organization': () => 'a rule of your organization forbids it to use the model. Ask the administrator of your organization.',
-  'no-network': () => `it could not reach its service. Check the network connection. ${TRY_AGAIN}`,
-  'tools-not-built': () => `the ${NAME.display} tools it draws with are not built. The line on the agent's tools says what to do.`,
-  'tools-not-connected': () => `the ${NAME.display} tools did not start for it. ${TRY_AGAIN}`,
-  'would-not-ask': () => `it did not take the question. ${TRY_AGAIN}`,
-  timeout: () => `it gave no answer in time. A first start can be slow. ${TRY_AGAIN}`,
-  stopped: () => `the trial was stopped before it answered. ${TRY_AGAIN}`,
 }
 
 /** Why the second door turned a request away, by the word the server's health names (`refused` of `front`; server/front.ts). */
@@ -181,17 +139,6 @@ export const doctorWords = {
   addressReached: (url: string): string => `People are to sign in at ${url}. The load balancer reaches the server; nobody has signed in through it yet`,
   addressSignedIn: (url: string): string => `People sign in at ${url}`,
   addressRefused: (cause: string, url: string): string => `The latest request that was turned away there: ${(TURNED_AWAY[cause] ?? ((): string => `the server names the cause "${cause}"`))(url)}`,
-
-  /** Said BEFORE the one thing `doctor` does that spends anything, and only where it was asked for. */
-  asksOnce: (name: string): string => `This asks your agent, ${name}, one short question and waits for its answer, for up to a minute.`,
-  /** Said only of a trial whose answer was the asked word. */
-  agentAnswers: (name: string): string => `${name} answers`,
-  agentDoesNotAnswer: (name: string, cause: string, says: string, how: How): string => `${name} does not answer: ${WHY_NOT[cause]?.(how) ?? unrecognised(name, says)}`,
-  /** The server's own sentence where it would not start a trial now (one runs already, one ended a moment ago, too many agents are at work). */
-  trialRefused: (says: string): string => `The agent was not asked. ${says}`,
-  cannotTry: 'This server cannot try an agent yet.',
-  noAgentToTry: 'This server offers no agent to try.',
-  trialUnknown: `Whether the agent answers: ${UNTIL_A_SERVER}`,
 
   reachedHere: `Reached from: this computer only. ${WARNING}`,
   reachedNetwork: (stop: string, port = ''): string =>

@@ -5,7 +5,7 @@ import { diagramsAmong } from '../../server'
 import type { ArchClient, Health } from '../client'
 import { packageRoot, packageVersion } from '../paths'
 import { examine, readAgentList, saysHosted } from './checks'
-import type { AgentList, Local, Pictures, Report, Trial } from './checks'
+import type { AgentList, Local, Pictures, Report } from './checks'
 import { portAgain, stopLine } from './words'
 
 /**
@@ -118,11 +118,8 @@ export function diagramsIn(dir: string): number {
  * `doctor`'s report of the server behind `client`. This machine's disk is read only for a server that is this
  * machine's: one that says it is hosted, or whose workspace is no folder here, is described by its own answers.
  * `env` is the terminal's that asked: a line of the report that stops the server is one that runs there.
- *
- * `tryAgent` is the one thing that does more than look, and is there only where the person asked for it
- * (tryAgent.ts): it is handed the server's agents once a server has answered.
  */
-export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv, tryAgent?: (agents: AgentList | null) => Promise<Trial>): Promise<Report> {
+export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv): Promise<Report> {
   const said = await client.ask(5000)
   const health = said === 'sign-in' ? null : said
   const agents = health ? await agentList(client) : null
@@ -131,7 +128,5 @@ export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv, t
   const mine = here && runsThisInstallation(health)
   const local: Local | null = here ? { writable: canWrite(health.workspace), tools: mine ? toolsAreBuilt() : null, pictures: mine ? await picturesHere() : null } : null
   const network = here && (await listensBeyond(client))
-  // With no server the line still stands and says that nothing is known: nothing was asked.
-  const trial = tryAgent === undefined ? undefined : health ? await tryAgent(agents) : null
-  return examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}), ...(trial === undefined ? {} : { trial }) })
+  return examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
 }

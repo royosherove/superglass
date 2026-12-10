@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Health } from '../client'
 import { EXIT } from '../errors'
-import { examine, firstAgent, nodeIsEnough, readAgentList, readTrial, saysHosted } from './checks'
-import type { AgentList, Check, Local, Seen, Trial } from './checks'
+import { examine, nodeIsEnough, readAgentList, saysHosted } from './checks'
+import type { AgentList, Check, Local, Seen } from './checks'
 import { doctorWords, NOT_SEEN } from './words'
 
 const HEALTH: Health = { ok: true, name: 'arch3d', api: 1, workspace: '/home/ada/superglass-diagrams', diagrams: 3, app: true, pid: 4242 }
@@ -209,76 +209,6 @@ describe('whether a Node is new enough', () => {
     ['20.19.0', false],
   ] as const)('%s against 22.12: %s', (node, enough) => {
     expect(nodeIsEnough(node, '22.12')).toBe(enough)
-  })
-})
-
-describe('the line of --try-agent', () => {
-  const HOW = { install: 'npm install -g @anthropic-ai/claude-code', login: 'claude login', key: 'export ANTHROPIC_API_KEY=<your key>' }
-  const answered = (over: Partial<Extract<Trial, { state: 'answered' }>>): Trial => ({ state: 'answered', name: 'Claude Code', ok: false, cause: 'unknown', says: '', how: HOW, ...over })
-  const tried = (trial: Trial | null | undefined, over: Partial<Seen> = {}) => examine(seen({ trial, ...over }))
-
-  it('is not there unless the trial was asked for', () => {
-    expect(tried(undefined).checks.map((check) => check.id)).toEqual(ORDER)
-  })
-
-  it('stands after the agents and before pictures, and says "answers" only for an agent that said the asked word', () => {
-    const report = tried(answered({ ok: true, says: 'ready' }))
-    expect(report.checks.map((check) => check.id)).toEqual([...ORDER.slice(0, 8), 'trial', 'pictures'])
-    expect(line(report.checks, 'trial')).toEqual({ id: 'trial', status: 'ok', says: 'Claude Code answers' })
-    expect(report.exit).toBe(EXIT.ok)
-  })
-
-  it.each([
-    ['signed-out', 'Claude Code does not answer: nobody is signed in to it. Sign in with: claude login'],
-    ['not-installed', 'Claude Code does not answer: it is not installed. Install it with: npm install -g @anthropic-ai/claude-code'],
-    ['no-key', 'Claude Code does not answer: it has no key to use. Set one in the terminal that starts the server: export ANTHROPIC_API_KEY=<your key>'],
-    ['timeout', 'Claude Code does not answer: it gave no answer in time. A first start can be slow. Then try again: npx superglass doctor --try-agent'],
-  ])('gives the cause %s in one sentence that ends with what to do, and exits with 1', (cause, says) => {
-    const report = tried(answered({ cause }))
-    expect(line(report.checks, 'trial')).toEqual({ id: 'trial', status: 'no', says })
-    expect(report.exit).toBe(EXIT.failed)
-  })
-
-  it('gives a hosted server’s own sentence of who can add or sign in an agent, and no line for a terminal', () => {
-    const says = line(tried(answered({ cause: 'signed-out', how: { add: 'Whoever set this server up signs the agent in.' } })).checks, 'trial').says
-    expect(says).toBe('Claude Code does not answer: nobody is signed in to it. Whoever set this server up signs the agent in.')
-  })
-
-  it('says the agent’s own words where nobody knows the cause, also a cause a newer server names: never a guess, never "answers"', () => {
-    for (const cause of ['unknown', 'a-cause-of-tomorrow']) {
-      const says = line(tried(answered({ cause, says: 'I cannot help with that.' })).checks, 'trial').says
-      expect(says).toBe('Claude Code does not answer: it did not say the word it was asked for. It said: I cannot help with that.')
-    }
-  })
-
-  it('tells the server’s sentence about an agent that said nothing as what happened, never as words the agent said', () => {
-    const says = line(tried(answered({ cause: 'unknown', says: 'Claude Code ended without an answer.' })).checks, 'trial').says
-    expect(says).toBe('Claude Code does not answer: it ended without an answer.')
-    expect(line(tried(answered({ cause: 'unknown', says: '' })).checks, 'trial').says).toBe('Claude Code does not answer: it did not say the word it was asked for.')
-  })
-
-  it('says "?" where nothing was asked: no server, no trial on that server, no agent, or the server would not ask now', () => {
-    expect(line(tried(null, { health: null }).checks, 'trial')).toEqual({ id: 'trial', status: '?', says: doctorWords.trialUnknown })
-    expect(line(tried({ state: 'no-route' }).checks, 'trial')).toEqual({ id: 'trial', status: '?', says: 'This server cannot try an agent yet.' })
-    expect(line(tried({ state: 'no-agent' }).checks, 'trial')).toEqual({ id: 'trial', status: '?', says: 'This server offers no agent to try.' })
-    const refused = tried({ state: 'refused', says: 'Claude Code was tried a moment ago. Try it again in 7 seconds.' })
-    expect(line(refused.checks, 'trial')).toEqual({ id: 'trial', status: '?', says: 'The agent was not asked. Claude Code was tried a moment ago. Try it again in 7 seconds.' })
-    expect(refused.exit).toBe(EXIT.ok)
-  })
-
-  it('reads the server’s answer: an answer, no such route, or the server’s own refusal', () => {
-    const list = readAgentList({ default: 'claude', harnesses: [{ id: 'claude', name: 'Claude Code', installed: true, how: { login: 'claude login', odd: 7 } }] })
-    const agent = firstAgent(list)
-    if (!agent) throw new Error('the list names its first agent')
-    expect(agent.how).toEqual({ login: 'claude login' })
-    expect(readTrial(200, { ok: true, says: 'ready', ms: 40 }, agent)).toEqual({ state: 'answered', name: 'Claude Code', ok: true, cause: 'unknown', says: 'ready', how: { login: 'claude login' } })
-    expect(readTrial(200, { ok: false, cause: 'signed-out', says: 'Not logged in', ms: 40 }, agent)).toMatchObject({ state: 'answered', ok: false, cause: 'signed-out' })
-    expect(readTrial(404, { error: 'There is no POST /api/agent/harnesses/claude/trial.' }, agent)).toEqual({ state: 'no-route' })
-    expect(readTrial(405, null, agent)).toEqual({ state: 'no-route' })
-    expect(readTrial(429, { error: 'Claude Code was tried a moment ago. Try it again in 7 seconds.', code: 'trial-too-soon' }, agent)).toEqual({ state: 'refused', says: 'Claude Code was tried a moment ago. Try it again in 7 seconds.' })
-    expect(readTrial(500, null, agent)).toEqual({ state: 'refused', says: 'The server answered 500.' })
-    expect(firstAgent(null)).toBeUndefined()
-    expect(firstAgent({ first: 'gone', agents: [] })).toBeUndefined()
   })
 })
 

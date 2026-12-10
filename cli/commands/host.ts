@@ -14,7 +14,6 @@ import { noteStarted, serverLookedAt, startedApp } from '../host/found'
 import { doctorReport, diagramsIn } from '../host/look'
 import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/place'
 import { reportText } from '../host/report'
-import { tryAgent } from '../host/tryAgent'
 import { doctorWords, portAgain, startAgain, startWords, stopLine } from '../host/words'
 import { runningCommands } from './running'
 
@@ -202,7 +201,7 @@ const doctorCommand: Command = {
   name: 'doctor',
   group: 'Running',
   summary: 'say what is here and what is missing, one line each, and who can reach the app',
-  usage: `${NAME.command} doctor [--try-agent] [--server <url>] [--json]`,
+  usage: `${NAME.command} doctor [--server <url>] [--json]`,
   help: `Looks whether ${NAME.display} works and says so, one line a thing, each beginning "ok", "no" or "?" (not known):
 this command and Node; the server and where it answers; the page; the workspace folder and how many diagrams
 it holds; whether the workspace can be written; the agent's tools (the MCP server); each agent the server
@@ -212,21 +211,14 @@ says who can reach the app.
 It only looks: it asks the server three questions (/api/health, /api/agent/harnesses, /api/connect) and reads
 a few files of this computer. It starts no agent, writes no file and changes no setting.
 
-With --try-agent, and never without it, it does one thing more: the server asks the agent the chat starts
-with one short question, and one more line says whether it answers ("ok" only where the agent said the
-asked word), or why not and what to do. This uses the agent as one message of yours would. It is said
-first, on standard error. A server that has no such trial says so.
-
 Pointed at a server that does not run on this computer (--server, through a forwarded port), it reports what
 that server says, and "?" for what only that computer's disk could tell. It looks at a server, never at a
 folder by itself: --dir is refused.
 
 Exits with 0 when the server, the page and the agent's tools are there and the workspace can be written,
-with 5 when no server answers, and with 1 when a needed part is missing, or when --try-agent asked and the
-agent did not answer.
+with 5 when no server answers, and with 1 when a needed part is missing.
 
 Options
-  --try-agent            ask the agent one short question and say whether it answers
   --server <url>         the ${NAME.display} server to look at (default: ${variableWritten('SERVER')}, else
                          http://127.0.0.1:4317, or the port ${variableWritten('PORT')} names; where nothing
                          answers there, the app "${NAME.command} start" put on another port)
@@ -235,12 +227,11 @@ Options
 
 Examples
   ${NAME.command} doctor
-  ${NAME.command} doctor --try-agent
   ${NAME.command} doctor --json
   ${NAME.command} doctor --server http://127.0.0.1:4417`,
-  options: { 'try-agent': { type: 'boolean' } },
+  options: {},
   positionals: [0, 0],
-  run: async (ctx, args) => {
+  run: async (ctx) => {
     // Everywhere else --dir means "work on this folder, without a server": there is no such report, and a flag that is dropped in silence would look as if it had been heard.
     if (ctx.globals.dir !== undefined) throw new UsageError(doctorWords.noFolder, 'doctor')
     let client: ArchClient
@@ -249,7 +240,7 @@ Examples
     } catch (error) {
       throw new UsageError(error instanceof Error ? error.message : String(error), 'doctor')
     }
-    const report = await doctorReport(client, ctx.io.env, flag(args, 'try-agent') ? (agents) => tryAgent(client, agents, ctx.io.err) : undefined)
+    const report = await doctorReport(client, ctx.io.env)
     return { json: report, text: reportText(report), exit: report.exit }
   },
 }

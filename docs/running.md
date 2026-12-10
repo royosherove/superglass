@@ -315,24 +315,7 @@ Never into `agent.json`, never into a diagram, never into the chat's message box
 kept in `.chats`). `doctor` and `start` print no variable's value.
 
 Every message to the agent uses your subscription or your tokens, exactly as if you had typed it into the
-agent yourself. `doctor` never sends one, unless you ask it to:
-
-```bash
-npx superglass doctor --try-agent
-```
-
-It says first, before anything is sent:
-
-```text
-This asks your agent, Claude Code, one short question and waits for its answer, for up to a minute.
-```
-
-Then the server asks the agent the chat starts with to answer with one word, and the report has one line
-more, after the agents: `ok   Claude Code answers`, or why not and what to do, for example
-`no   Claude Code does not answer: nobody is signed in to it. Sign in with: claude`. It says "answers" only
-where the agent said the asked word: an agent that ends politely with other words does not answer, and the
-line says its words. `doctor --try-agent` exits with 1 when the agent did not answer. A server that has no
-such trial says `?    This server cannot try an agent yet.`
+agent yourself. `doctor` never sends one.
 
 Speech: the app's server passes what a person says to a Whisper server you run beside it; it starts none.
 Set SUPERGLASS_HEAR_URL to its address: whisper.cpp's `whisper-server` (…/inference) or a server with OpenAI's

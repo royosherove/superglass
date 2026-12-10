@@ -537,7 +537,7 @@ on and the server takes it while that view is added and on, and says why not oth
 | Command | |
 | --- | --- |
 | `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then the report of `doctor`. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
-| `superglass doctor [--try-agent] [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app; with `--try-agent`, and never without it, ask the agent one short question and say whether it answers. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
+| `superglass doctor [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>]` | start the [server](api.md#start-the-server). `--open` opens the app. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
 | `superglass stop` | stop the server `superglass serve` started (one an agent session started for itself is left alone). Exit 5 when none is running. |
@@ -624,17 +624,6 @@ release, say) gets `?` for the agent's tools: only this installation's files wer
 (exit 2): `doctor` looks at a server, never at a folder by itself.
 `--json` prints
 `{ url, running, here, checks: [{ id, status, says }], reach, exit }`: the same facts as the lines.
-
-`superglass doctor --try-agent` does the one thing `doctor` never does by itself: it has the agent asked. It says
-first, on standard error, "This asks your agent, Claude Code, one short question and waits for its answer, for
-up to a minute."; then the server asks the agent the chat starts with its own one question
-(`POST /api/agent/harnesses/:id/trial`, [agent.md](agent.md)), and the report has one line more, after the
-agents (`id` `trial` in the JSON): `ok   Claude Code answers`, only where the agent said the asked word; or
-`no   Claude Code does not answer: …` with the cause in one sentence and what to do (an agent that ended
-cleanly with other words is said in its own words); or `?` where nothing was asked: "This server cannot try an
-agent yet." (a server without the trial), the server's own sentence where it would not ask now (the agent was
-tried a moment ago, or is being tried), or that no server answers. It exits with 1 when the agent was asked
-and did not answer.
 
 In a release (`superglass-<version>.tgz`, made by `npm run release`: [running.md](running.md)) the
 command is `./superglass` in the release's folder, and its sentences say so; typed by its path in another
