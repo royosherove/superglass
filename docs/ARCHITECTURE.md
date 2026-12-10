@@ -3204,9 +3204,10 @@ window" says which file holds what.
   (`useStatusHint`) through the table of rewordings (`rewordedFoot`: a menu by "Menu", and what a chip of the
   place line says is not said a second time), then the facts of a state as the classic bar has them (live
   events, the chip of AWS, the dimmed layers; how far the run has played only where no bar on the drawing says
-  it; no counts, which stand in the place line), then what never gives way: "Sheets" (in sight in 3D alone: lit
-  while the drawing shows its layer sheets, and a press runs `view.sheets`; in the flat view it keeps its room,
-  out of sight and out of reach, so that no button moves when "3D" is pressed), the layer in hand after "Layer:",
+  it; no counts, which stand in the place line), then what never gives way: in 3D "Sheets" (lit while the
+  drawing shows its layer sheets; a press runs `view.sheets`; its room comes out of the sentence, which ends that
+  much sooner, so the line keeps the form that it has flat and no button moves when "3D" is pressed; the flat
+  line has no such button), the layer in hand after "Layer:",
   on a button that opens the list of layers upward (`LayerList.tsx`),
   "Fit" with the zoom, "3D" (lit while the view is 3D: the place line has no switch of 2D and 3D), "Find" with
   the key of "Find a command", where the work is kept, "Classic UI", the pair "A− A+", and in the

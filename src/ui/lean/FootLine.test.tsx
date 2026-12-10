@@ -132,8 +132,8 @@ describe('the foot line of the simple UI', () => {
   it('holds, after the layer’s button, six controls in their order, each with its word and in one look, the kit’s small framed button: “Fit” with the zoom, “3D”, “Find” with its key, “Classic UI”, and the pair; it wears the classic bar’s three classes, and its facts are two groups: what may give way, then what never does', () => {
     draw()
     expect([foot().className, foot().querySelector('p')?.className, [...foot().querySelectorAll('.chrome-status__facts')].map((facts) => facts.firstElementChild?.className)]).toEqual(['chrome-status lean-foot', 'chrome-status__hint lean-foot__says', ['lean-foot__gives', 'lean-foot__stays']])
-    // The layer's button is the line's first button in reach in the flat view, in the same look, between the two groups: it stands in no group that a form can take off the line.
-    const layer = foot().querySelector<HTMLButtonElement>('button:not([aria-hidden])')!
+    // The layer's button is the line's first button in the flat view, in the same look, between the two groups: it stands in no group that a form can take off the line.
+    const layer = foot().querySelector<HTMLButtonElement>('button')!
     expect([layer.getAttribute('data-testid'), layer.className, layer.parentElement?.className, layer.nextElementSibling?.firstElementChild === stays()]).toEqual(['lean-layer', expect.stringMatching(/\bk-btn\b.*\bk-btn--default\b.*\bk-btn--sm\b/), 'lean-foot__row', true])
     const words = buttons().map((button) => (button.textContent ?? '').replace(/\s+/g, ' ').trim())
     expect(words.slice(0, 4)).toEqual([`${FIT}26%`, '3D', expect.stringMatching(new RegExp(`^${FIND}`)), TO_CLASSIC])
@@ -283,23 +283,32 @@ describe('the foot line of the simple UI', () => {
     expect([buttons()[2].textContent, buttons()[2].getAttribute('aria-keyshortcuts')]).toEqual([FIND, null])
   })
 
-  it('holds “Sheets” directly before the layer’s button and outside the group that never gives way, in sight in 3D alone: there in the look of “3D” and under the title of the command that shows the layer sheets, in the distraction-free build too; in the flat view the same button keeps its room and is out of sight and out of reach: no name for speech, no stop of the Tab key, and a press on it runs nothing', () => {
+  it('holds “Sheets” in 3D alone, directly before the layer’s button and outside the group that never gives way, in the look of “3D” and under the title of the command that shows the layer sheets; it stands in the distraction-free build too, and the flat view has no such button', () => {
     draw()
+    expect(sheets()).toBeNull()
+    act(() => useUI.setState({ viewMode: '3d' }))
     const button = sheets()!
-    /** What makes the button out of sight and out of reach, or in both: hidden, hidden from speech, its name, its place in the round of the Tab key, and whether it takes a press. */
-    const reach = () => [button.style.visibility, button.getAttribute('aria-hidden'), button.getAttribute('aria-label'), button.tabIndex, button.disabled]
-    const OUT_OF_REACH = ['hidden', 'true', null, -1, true]
     expect([button.textContent, button.parentElement?.className, button.nextElementSibling?.getAttribute('data-testid'), stays().contains(button), buttons().length]).toEqual([LAYER_SHEETS, 'lean-foot__row', 'lean-layer', false, 6])
     for (const look of ['k-btn--default', 'k-btn--sm', 'chrome-agent', 'lean-foot__button']) expect(button.classList.contains(look), look).toBe(true)
-    expect(reach()).toEqual(OUT_OF_REACH)
-    press(button)
-    expect(useDoc.getState().doc.settings.showLayerPlanes).toBe(true)
-    act(() => useUI.setState({ viewMode: '3d' }))
-    expect([sheets(), ...reach()]).toEqual([button, '', null, getCommand('view.sheets')?.title, 0, false])
+    expect(button.getAttribute('aria-label')).toBe(getCommand('view.sheets')?.title)
     act(() => useUI.setState({ buildOnly: true }))
-    expect(reach()[0]).toBe('')
+    expect(sheets()).not.toBeNull()
     act(() => useUI.setState({ buildOnly: false, viewMode: '2d' }))
-    expect([sheets(), ...reach()]).toEqual([button, ...OUT_OF_REACH])
+    expect(sheets()).toBeNull()
+  })
+
+  it('says the width of “Sheets” on the line while the button stands, for the sheet to take out of the sentence, and takes it back when the view is laid flat', () => {
+    draw()
+    const said = () => foot().style.getPropertyValue('--lean-foot-sheets')
+    // A page without layout measures nothing: the button is given a width, every other box none.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { width: this === sheets() ? 54.25 : 0 } as DOMRect
+    })
+    expect(said()).toBe('')
+    act(() => useUI.setState({ viewMode: '3d' }))
+    expect([said(), sheets()!.classList.contains('lean-foot__sheets')]).toEqual(['54.25px', true])
+    act(() => useUI.setState({ viewMode: '2d' }))
+    expect(said()).toBe('')
   })
 
   it('hands the keyboard to the layer’s button where “Sheets” holds it as the view is laid flat; where another button holds it, it stays there', () => {

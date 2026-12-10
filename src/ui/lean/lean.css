@@ -903,8 +903,8 @@
 
 /*
  * THE FOOT LINE'S FORMS, the roomiest first (./lineFit.ts): each later one gives up what the ones before it
- * gave up, and one thing more. Never "Sheets" (in sight in 3D only; flat it keeps its room), the layer's button,
- * "Classic UI", the pair, "Fit", "3D" or the kept words.
+ * gave up, and one thing more. Never "Sheets" (it stands in 3D only), the layer's button, "Classic UI", the pair,
+ * "Fit", "3D" or the kept words.
  */
 
 /* `no-dimmed`: the dimmed layers' words leave. */
@@ -1037,6 +1037,27 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+}
+
+/*
+ * "SHEETS" TAKES ITS ROOM OUT OF THE SENTENCE, in every form. The button stands in the row in 3D only, directly
+ * before the layer's button. While it stands, the sentence's words are a box of their own that ends in "…", and
+ * in the row's measure they, and the claim under them, count for their width less the button's (said on the
+ * line by ./FootLine.tsx) and less the row's gap. So the row is as wide with the button as without it: the line
+ * takes the form that it takes flat, no part after the button moves when "3D" is pressed, and the words end
+ * that much sooner. Where the sentence has less room than the button needs, the line gives as it always does.
+ */
+.lean-foot__row:has(> .lean-foot__sheets) .lean-foot__words {
+  display: block;
+  width: 100%;
+  margin-right: calc(-1 * (var(--lean-foot-sheets, 0px) + var(--sp-4)));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lean-foot__row:has(> .lean-foot__sheets) .lean-foot__says::after {
+  width: max-content;
+  margin-right: calc(-1 * (var(--lean-foot-sheets, 0px) + var(--sp-4)));
 }
 
 /* ------------------------------------------------------------ the list of layers */

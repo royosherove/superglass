@@ -200,6 +200,15 @@ describe('the sheet of the simple UI’s two lines', () => {
     }
   })
 
+  it('takes the room of “Sheets” out of the sentence alone: while the button stands in the row the sentence’s words are a box of their own that ends in “…”, and they and the sentence’s claim count in the row for their width less the button’s and the row’s gap; no rule hides the button or lays any other part by it', () => {
+    const WITH_SHEETS = '.lean-foot__row:has(> .lean-foot__sheets)'
+    const LESS = 'calc(-1 * (var(--lean-foot-sheets, 0px) + var(--sp-4)))'
+    expect(declared('.lean-foot__row').gap).toBe('var(--sp-4)')
+    expect(declared(`${WITH_SHEETS} .lean-foot__words`)).toEqual({ display: 'block', width: '100%', 'margin-right': LESS, overflow: 'hidden', 'text-overflow': 'ellipsis' })
+    expect(declared(`${WITH_SHEETS} .lean-foot__says::after`)).toEqual({ width: 'max-content', 'margin-right': LESS })
+    expect([...new Set(selectors.filter((selector) => selector.includes('lean-foot__sheets')))]).toEqual([`${WITH_SHEETS} .lean-foot__words`, `${WITH_SHEETS} .lean-foot__says::after`])
+  })
+
   it('lays the panel that a word of what is pressed opens as wide as the page at the right is at rest, by the shell’s `--panel-w` and no width of its own, and never taller than the drawing, by the one bound that the list of shapes has too: its fields roll inside it; and after such a word stands the “v” of “More”', () => {
     const [panel, body, list] = [declared('.lean-part'), declared('.lean-part__body'), declared('.lean-shapes')]
     expect([panel.width, panel['max-height'], panel.padding, body['overflow-y'], body['min-height']]).toEqual(['var(--panel-w)', 'var(--lean-drawing-h)', undefined, 'auto', '0'])
