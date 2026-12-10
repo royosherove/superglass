@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -324,6 +324,23 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   const onDiagram = <T>(written: string, action: (client: ArchClient, id: string, connection: Connection) => Promise<T>): Promise<T> => {
     const name = forgivingId(written)
     return backend.call((client, connection) => name.run((id) => action(client, id, connection)))
+  }
+
+  /**
+   * Where exports go while the workspace of the app's server is no folder on this computer: a folder of this
+   * process's own in the system's temporary folder. It is made at the first such export, for this user alone
+   * and under a name that nobody can lay beforehand, and is kept for as long as the process lives. It is looked
+   * at each time it is asked for: where it is gone, or is no longer this user's alone, a new one is made, and
+   * nothing is made at the earlier one's name. A making that fails is not remembered: the next export tries again.
+   */
+  let exportsMade: Promise<string> | undefined
+  const ownExports = (): Promise<string> => {
+    const remembered = exportsMade
+    exportsMade = (async () => {
+      const folder = await remembered?.catch(() => undefined)
+      return folder !== undefined && (await isOwnAlone(folder)) ? folder : mkdtemp(path.resolve(tmpdir(), `${TECH.temporary.written}-exports-`))
+    })()
+    return exportsMade
   }
 
   server.registerTool(
@@ -1166,13 +1183,22 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     },
     async ({ id, format, what, path: wanted, options: exportOptions }) =>
       onDiagram(id, async (client, name, connection) => {
-        const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
         // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
         const inner = typeof exportOptions?.diagram === 'string' ? `-${exportOptions.diagram.replace(/[^A-Za-z0-9_-]+/g, '-')}` : what !== undefined && what !== 'diagram' ? `-${what}` : ''
-        const where = exportPath(connection.workspace, wanted, `${name}${inner}.${EXPORT_FORMATS[format].extension}`, format)
+        const filename = `${name}${inner}.${EXPORT_FORMATS[format].extension}`
+        // The workspace is a path on the server's machine. Where that is not this machine, a path that is not
+        // whole is taken from the folder of this process's own, and may not lead out of it: around that folder
+        // lies the system's temporary folder, where other accounts can write. The path is judged before
+        // anything is drawn, and the folder is asked for again before the file is written: a drawing can take
+        // minutes.
+        const standsIn = !existsSync(connection.workspace) && !isWhole(wanted ?? '')
+        if (standsIn) ownExportPath(await ownExports(), wanted, filename, format)
+        const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
+        const own = standsIn ? await ownExports() : undefined
+        const where = own === undefined ? exportPath(connection.workspace, wanted, filename, format) : ownExportPath(own, wanted, filename, format)
         // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
         refuseSecondFile(connection.workspace, where)
-        const target = await writeOutput(where, file.bytes)
+        const target = own === undefined ? await writeOutput(where, file.bytes) : await writeAnew(own, where, file.bytes)
         const summary = `Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`
         const isText = format === 'svg' || format === 'json' || format === 'md'
         const text = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
@@ -1522,8 +1548,9 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
 }
 
 /**
- * Where an export is written: the given path (a relative one is taken from the workspace folder), else the
- * workspace's exports folder.
+ * Where an export is written: the given path (a relative one is taken from `folder`), else the folder's
+ * `exports`. `folder` is the workspace folder, or what stands in for it where the workspace is no folder on
+ * this computer.
  *
  * The path comes from a language model, so the tool only ever writes a file of the export's own kind: the name
  * is given the format's extension when it lacks it, and the extension of a JSON export is `.superglass.json`, so
@@ -1531,13 +1558,64 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
  * `settings.json`. A path that ends as a drawing's file does, under today's word or an earlier one, is taken
  * as it is.
  */
-export function exportPath(workspace: string, wanted: string | undefined, filename: string, format: ExportFormat, home: string = homedir()): string {
-  // The workspace is a path on the server's machine; when that is not this machine, fall back to a folder that is.
-  const base = existsSync(workspace) ? workspace : path.join(tmpdir(), TECH.temporary.written)
-  if (wanted === undefined || wanted.trim() === '') return path.join(base, 'exports', filename)
-  const target = path.resolve(base, expandHome(wanted.trim(), home))
+export function exportPath(folder: string, wanted: string | undefined, filename: string, format: ExportFormat, home: string = homedir()): string {
+  if (wanted === undefined || wanted.trim() === '') return path.join(folder, 'exports', filename)
+  const target = path.resolve(folder, expandHome(wanted.trim(), home))
   const extension = EXPORT_FORMATS[format].extension
   return endingsOf(format).some((end) => target.toLowerCase().endsWith(end)) ? target : `${target}.${extension}`
+}
+
+/** Said of a relative path of an export that leads out of the folder of this process's own, where the workspace is no folder on this computer. */
+export const EXPORT_NEEDS_WHOLE_PATH = "The workspace folder is not on this computer, so a relative path is taken from a folder of this MCP server's own and may not lead out of it: give the whole path of the file."
+
+/**
+ * Where an export is written under the folder of this process's own: `exportPath` from that folder.
+ *
+ * @throws Error `EXPORT_NEEDS_WHOLE_PATH` where the finished path does not lie inside that folder
+ */
+function ownExportPath(own: string, wanted: string | undefined, filename: string, format: ExportFormat): string {
+  const where = exportPath(own, wanted, filename, format)
+  if (!liesIn(own, where)) throw new Error(EXPORT_NEEDS_WHOLE_PATH)
+  return where
+}
+
+/** True where a path that a tool was given is whole: it starts at the root or at the home folder, and at no folder that the tool chooses. */
+function isWhole(wanted: string, home: string = homedir()): boolean {
+  return path.isAbsolute(expandHome(wanted.trim(), home))
+}
+
+/** True where a file lies inside a folder. */
+function liesIn(folder: string, file: string): boolean {
+  const from = path.relative(folder, file)
+  return from !== '' && from.split(path.sep)[0] !== '..' && !path.isAbsolute(from)
+}
+
+/** True where a folder is this process's to write under: a folder and no link, this user's, with no rights for others. */
+async function isOwnAlone(folder: string): Promise<boolean> {
+  const found = await lstat(folder).catch(() => undefined)
+  if (found?.isDirectory() !== true) return false
+  // What Windows answers names neither an owner nor such rights.
+  return process.platform === 'win32' || (found.uid === process.getuid?.() && (found.mode & 0o077) === 0)
+}
+
+/**
+ * Writes exported bytes to a file inside the folder of this process's own (`own`), and returns the path. The
+ * folders between the two are made one by one and `own` itself never: where it is gone, the writing fails and
+ * nothing is made at its name. What stands at the file's name is taken away, and the file is made with the flag
+ * that refuses a name that stands already: an earlier export of the same name gives way, and nothing is written
+ * through a link.
+ */
+export async function writeAnew(own: string, file: string, bytes: Uint8Array): Promise<string> {
+  let folder = own
+  for (const name of path.relative(own, path.dirname(file)).split(path.sep).filter((part) => part !== '')) {
+    folder = path.join(folder, name)
+    await mkdir(folder).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error
+    })
+  }
+  await rm(file, { force: true })
+  await writeFile(file, bytes, { flag: 'wx' })
+  return file
 }
 
 /** The endings that the path of an export may have already, each with its dot. */
@@ -1546,22 +1624,26 @@ function endingsOf(format: ExportFormat): readonly string[] {
   return format === 'json' ? fileEndsRead('drawing') : [`.${EXPORT_FORMATS[format].extension}`]
 }
 
+/** Said of a relative path of an import where the workspace is no folder on this computer: no other folder stands in for it. */
+export const IMPORT_NEEDS_WHOLE_PATH = 'A relative path is taken from the workspace folder, and that folder is not on this computer: give the whole path of the file.'
+
 /**
  * Where a trace file is read from when `run_scenario` is given "import": { "path" }: the given path, a relative
- * one taken from the workspace folder, as `exportPath` takes one.
+ * one taken from the workspace folder.
  *
  * The path comes from a language model, and this is the one tool that reads a file at such a path. So it reads
  * only what can be a trace by its name: the path must end in .json, .jsonl or .ndjson. It cannot be pointed at
  * `.env`, `id_rsa` or `.zshrc`, and of a file that ends so and is no trace the answer says that it is none, and
  * no character of it.
  *
- * @throws Error "The file to import must end in .json, .jsonl or .ndjson."
+ * @throws Error "The file to import must end in .json, .jsonl or .ndjson.", and `IMPORT_NEEDS_WHOLE_PATH`
  */
 export function importPath(workspace: string, wanted: string, home: string = homedir()): string {
   if (!hasImportEnding(wanted)) throw new Error(IMPORT_WORDS.ending)
-  // As for an export: the workspace is a path on the server's machine; when that is not this machine, a folder that is.
-  const base = existsSync(workspace) ? workspace : path.join(tmpdir(), TECH.temporary.written)
-  return path.resolve(base, expandHome(wanted.trim(), home))
+  // The workspace is a path on the server's machine. Where that is not this machine, a relative path has no
+  // folder to start from: nothing is read from the system's temporary folder in its place.
+  if (!isWhole(wanted, home) && !existsSync(workspace)) throw new Error(IMPORT_NEEDS_WHOLE_PATH)
+  return path.resolve(workspace, expandHome(wanted.trim(), home))
 }
 
 /**
@@ -1570,7 +1652,8 @@ export function importPath(workspace: string, wanted: string, home: string = hom
  * system said of it: one fixed sentence each, with the path as it was given.
  *
  * @throws Error for an "import" that is neither a path alone nor a text with its name, a path with another
- * ending, one where no file is, a folder, a file over the trace reader's limit and one that cannot be read
+ * ending, a relative one where the workspace is no folder on this computer, one where no file is, a folder, a
+ * file over the trace reader's limit and one that cannot be read
  */
 export async function importSource(workspace: string, given: { path?: string; text?: string; name?: string }, home: string = homedir()): Promise<{ text: string; name: string }> {
   if (given.path === undefined) {

@@ -174,7 +174,7 @@ describe('the shape of a place', () => {
     ['~/superglass-diagrams', 'the home folder'],
     ['/tmp/superglass-chats-Ab12Cd/c1', 'a name in the temporary folder'],
     ['superglass-serve-<time>.log', 'a name in the temporary folder'],
-    ['into `superglass/exports` there', 'a name in the temporary folder'],
+    ['into `superglass-exports-Ab12Cd` there', 'a name in the temporary folder'],
     ['window.arch3d.run()', "the page's handle"],
     ["'arch3d:none'", "a trace's word"],
     ["'arch3d:views'", 'the word before a colon'],
@@ -938,14 +938,14 @@ describe('a spelling that follows the technical word', () => {
   /** A made-up declaration in which the names of the temporary folder still wait: they are written with the earlier word. */
   const TEMPORARY_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['temporary'] })
   const A_TEMPORARY_NAME = { shape: 'a kept shape', form: 'a name in the temporary folder', tech: 'temporary' }
-  /** What the app makes in the system's temporary folder, as a word spells each: the chats' folder, the log of a server in the background, the folder of a render alone, and the folder that an export falls back to. */
-  const temporaryNames = (word: string) => [`${word}-chats-Ab12Cd`, `${word}-serve-1795707146830.log`, `${word}-render-only`, `${word}/exports`]
+  /** What the app makes in the system's temporary folder, as a word spells each: the chats' folder, the log of a server in the background, the folder of one export's own server, and the folder of an MCP process's exports. */
+  const temporaryNames = (word: string) => [`${word}-chats-Ab12Cd`, `${word}-serve-1795707146830.log`, `${word}-render-Ab12Cd`, `${word}-exports-Ab12Cd`]
 
   it('reads the four names of the temporary folder of today’s word and of an earlier one as one shape, and a longer name, a folder inside a path and the word by itself as none of it', () => {
     const told = (word: string) => temporaryNames(word).map((name) => readAs(`It is \`${name}\` there.\n`))
     expect(told('zorb')).toEqual(temporaryNames('zorb').map(() => [{ ...A_TEMPORARY_NAME, left: false, ahead: false }]))
     expect(told('quib')).toEqual(temporaryNames('quib').map(() => [{ ...A_TEMPORARY_NAME, left: true, ahead: false }]))
-    for (const other of ['zorb-server', 'zorb-serves', 'zorb-render-only-then', '/opt/zorb/exports', 'zorb/exports-old', 'zorb']) expect(readAs(`It is \`${other}\` there.\n`).map(({ form }) => form), other).not.toContain(A_TEMPORARY_NAME.form)
+    for (const other of ['zorb-server', 'zorb-serves', 'zorb-renderer', 'zorb-exporter', '/opt/zorb/exports', 'zorb/exports', 'zorb']) expect(readAs(`It is \`${other}\` there.\n`).map(({ form }) => form), other).not.toContain(A_TEMPORARY_NAME.form)
     // The declaration's own words, each as the chats' folder is spelled with it.
     expect(TECH.temporary.read.map((word) => shapes(`${word}-chats-Ab12Cd`))).toEqual(TECH.temporary.read.map(() => [['a kept shape', 'a name in the temporary folder']]))
   })

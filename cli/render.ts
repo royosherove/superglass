@@ -1,3 +1,4 @@
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Exporter, isExportFormat, startServer } from '../server'
@@ -20,11 +21,18 @@ export async function exportLocally(document: ArchDocument, format: string, opti
     // An unknown format is refused by the exporter itself, with the list of the ones there are.
     return new Exporter({ appUrl: () => null }).export(document, format, options)
   }
-  // The folder is never written to (the document is handed to the exporter directly) and never created.
-  const running = await startServer({ port: 0, dir: path.join(tmpdir(), `${TECH.temporary.written}-render-only`), watch: false, appDir: appDir() })
+  // The server's workspace is a folder of this export's own: made for this user alone, under a name that nobody
+  // can lay beforehand, so the server reads nothing that another account put in the system's temporary folder.
+  // Nothing is written into it (the document is handed to the exporter directly), and it goes with the export.
+  const dir = await mkdtemp(path.join(tmpdir(), `${TECH.temporary.written}-render-`))
   try {
-    return await running.exporter.export(document, format, options)
+    const running = await startServer({ port: 0, dir, watch: false, appDir: appDir() })
+    try {
+      return await running.exporter.export(document, format, options)
+    } finally {
+      await running.close()
+    }
   } finally {
-    await running.close()
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
   }
 }

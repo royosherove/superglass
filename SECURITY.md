@@ -157,6 +157,10 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 removes and writes with the mode your system gives a new file: another user of this computer may be able to
 read it. Each chat's working folder: the agent's MCP configuration, the agent program's own settings files and the pictures of a message.
 It is your user's alone (mode `0700`) and is removed when the server stops.
+`superglass export` and `superglass screenshot` start a server of their own when a picture, PDF, video or 3D
+model, or a PowerPoint with a picture of the view, has no running server to draw it. That server's workspace
+is an empty folder here, `superglass-render-…`: your user's alone, and removed when the command ends. If the
+command is stopped in its first moments, the empty folder may stay.
 
 **Your browser.** Its storage for the app's address keeps how the window looks (the theme, the recent
 diagrams) and the drawings you have not saved to the workspace. A copy of a linked diagram that you opened
@@ -175,9 +179,10 @@ folders that were written last.
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
 earlier name, and overwrites the skill's files in it; it deletes nothing. An export through the MCP server
-is written into the workspace's `exports` folder (into `superglass/exports` in the system's temporary folder
-where the workspace is not on this computer), or to the path the agent names; the file always gets the
-extension of the export's own kind.
+is written into the workspace's `exports` folder, or to the path the agent names; the file always gets the
+extension of the export's own kind. Where the workspace is not on this computer, the MCP server makes a
+folder of its own in the system's temporary folder for these files (`superglass-exports-…`, your user's
+alone): they stay there until you or the system remove them.
 
 [docs/running.md](docs/running.md) has this list under "What is kept where".
 

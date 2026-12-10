@@ -182,7 +182,7 @@ const TECH_SPELLINGS = {
   pageHandle: (word) => word,
   /** The name of the small file at the top of a pack's folder, which says what the pack is called and what it brings. */
   packFile: (word) => `${word}-pack.json`,
-  /** The word that begins each name the app makes in the system's temporary folder: by itself for the folder that an export of the MCP process falls back to, else with a hyphen and the name's own part behind it. */
+  /** The word that begins each name the app makes in the system's temporary folder, with a hyphen and the name's own part behind it. */
   temporary: (word) => word,
 }
 

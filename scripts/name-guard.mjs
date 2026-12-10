@@ -400,8 +400,8 @@ const ENDS_THE_NOTE_OF_START = new RegExp(`^-started${ENDS_AS_JSON}`, 'i')
 /** What stands behind the word in the name of a pack's small file. */
 const ENDS_A_PACKS_SMALL_FILE = new RegExp(`^-pack${ENDS_AS_JSON}`, 'i')
 
-/** What stands behind the word in a name of the system's temporary folder: the chats' folder, the log of a server in the background, the folder of a render alone. */
-const ENDS_A_TEMPORARY_NAME = /^-(?:chats-|serve-|render-only(?![\w-]))/
+/** What stands behind the word in a name of the system's temporary folder: the chats' folder, the log of a server in the background, the folder of one export's own server, the folder of an MCP process's exports. */
+const ENDS_A_TEMPORARY_NAME = /^-(?:chats-|serve-|render-|exports-)/
 
 /**
  * What follows the word in a file's ending, for the technical words `tech`. `kept`, behind the kept word: a
@@ -501,8 +501,8 @@ const KEPT_SHAPES = [
   // by its own key right before the quotation mark: the same letters between the marks of a sentence are the command.
   { form: "a made file's mark", is: ({ word, before, after }) => word === KEPT_WORD && /(?:MADE_BY = |madeBy"?: ?)['"]$/.test(before) && /^ scaffold['"]/.test(after) },
   { form: 'the home folder', tech: 'homeFolder', is: ({ word, after }, tech) => isTechWord(word, tech) && /^-diagrams(?![\w-])/.test(after) },
-  // What the app makes in the system's temporary folder, and the folder there that holds `exports`.
-  { form: 'a name in the temporary folder', tech: 'temporary', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (ENDS_A_TEMPORARY_NAME.test(after) || (!/[\w/]$/.test(before) && /^\/exports(?![\w-])/.test(after))) },
+  // What the app makes in the system's temporary folder.
+  { form: 'a name in the temporary folder', tech: 'temporary', is: ({ word, after }, tech) => isTechWord(word, tech) && ENDS_A_TEMPORARY_NAME.test(after) },
   // Also where a sentence says the folder that the skill goes into.
   { form: "the skill's folder", tech: 'skill', is: ({ word, before, after }, tech) => isTechWord(word, tech) && !/^[\w-]/.test(after) && (before.endsWith('skills/') || /\bskill (?:goes into|ends up in:) [`<>\w…]*\/$/.test(before)) },
   // The name in the head of the skill's first page: right behind `name: ` where a line begins, as a page has it,

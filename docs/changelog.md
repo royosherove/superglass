@@ -22,6 +22,14 @@
   diagrams the folder holds. `superglass doctor` prints the whole report.
 - `superglass doctor --try-agent` is gone: the flag never asked an agent anything, and typing it now ends
   with a usage error (exit 2).
+- A picture, PDF, video or 3D-model export that the command line draws without a running server now works in
+  an empty folder of its own in the system's temporary folder, and removes it when the export ends;
+  `superglass screenshot` and a PowerPoint with a picture of the view do the same. Before, each used a folder
+  with a fixed name there, which another user of the same computer could have prepared.
+- Where the app runs on another computer than the MCP server, an export with no path now goes into a folder
+  that the MCP server makes for itself in the system's temporary folder, and the answer names the whole path.
+  A relative path of an import is refused there: give the file's whole path. Before, both used a folder with
+  a fixed name, which another user of the same computer could have prepared.
 
 ### If you used the app under its earlier name
 
@@ -79,11 +87,11 @@ earlier name are still read, and stay where they are.
   drawing again from the example.
 - **Temporary folder**: the app now names what it makes in your system's temporary folder with the new word:
   the log of `start` is `superglass-serve-<time>.log`, the chats' working folder `superglass-chats-…`, and an
-  export through the MCP server falls back to `superglass/exports`. A folder `arch3d-chats-…` that is still
-  there when no server runs may hold pictures that you sent to an agent and files that the agent wrote there,
-  and it is yours to delete. Where the workspace is not on the computer of the MCP process, a relative path
-  of an import is now taken from the app's new folder in the temporary folder there, the one that holds
-  `exports`: for a file in the earlier one, give its whole path, or move it to the same place in the new one.
+  export through the MCP server falls back to a folder of its own, `superglass-exports-…`. A folder
+  `arch3d-chats-…` that is still there when no server runs may hold pictures that you sent to an agent and
+  files that the agent wrote there, and it is yours to delete. Where the workspace is not on the computer of
+  the MCP process, a relative path of an import is no longer read from the temporary folder: give the file's
+  whole path.
 - **An older copy of the app**: a copy made before the name changed lists only diagrams and extensions with
   the earlier endings. Do not run such a copy on the same workspace: it can empty what "Put back" would bring
   back for an extension that it does not list. Do not run an older copy of the app that already has the new

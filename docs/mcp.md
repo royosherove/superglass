@@ -315,7 +315,9 @@ Notes on a few of them:
   same quotes on the shape's line (`in a run: said: Trace names: "a name", "another"`).
   **A path comes from the model, and this is the one tool that reads a file at one.** So it must end in
   `.json`, `.jsonl` or `.ndjson` ("The file to import must end in .json, .jsonl or .ndjson."); a relative path
-  is taken from the workspace folder; the file's size is asked before it is read; and the answer names the
+  is taken from the workspace folder, and is refused where that folder is not on the MCP server's own computer
+  ("A relative path is taken from the workspace folder, and that folder is not on this computer: give the
+  whole path of the file."); the file's size is asked before it is read; and the answer names the
   file by its base name. No refusal quotes a file: "There is no file at {the path as given}.", "{the path as
   given} is a folder, not a file.", and of a file that is no trace one sentence that says what it is (a
   Superglass diagram, a CloudWatch Logs export, "none of the files Superglass reads as a recorded run") and no
@@ -353,7 +355,12 @@ Notes on a few of them:
   path is taken from the workspace folder). The path comes from a model, so the tool only ever writes a file of
   the export's own kind: the name is given the format's extension when it lacks it. A path that would give a
   diagram of the workspace a second file is refused before anything is written, and the answer names the file
-  that is there.
+  that is there. Where the workspace is not a folder on the MCP server's own computer (the app runs on another
+  computer of yours), the file goes into a folder that the MCP server makes for itself in the system's
+  temporary folder (`superglass-exports-…`): `exports/` and a relative path are taken from there, and the
+  answer names the file's whole path. A relative path that leads out of that folder is refused ("The workspace
+  folder is not on this computer, so a relative path is taken from a folder of this MCP server's own and may
+  not lead out of it: give the whole path of the file.").
 - **`screenshot_diagram`** needs the web app built and Chromium installed, like every picture export; the
   answer says which is missing. The first one takes a couple of seconds, later ones about one.
 - **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"`, and

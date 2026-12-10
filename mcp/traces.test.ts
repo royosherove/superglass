@@ -4,14 +4,14 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { IMPORT_WORDS, importRun } from '../src/api/traces'
 import { sayTooLarge, TRACE_LIMITS, TRACE_NAMES_FACT } from '../src/factory/traces'
 import { NAME, TECH } from '../src/name.mjs'
 import { Backend } from './backend'
-import { createMcpServer, importPath, importSource, INSTRUCTIONS } from './server'
+import { createMcpServer, IMPORT_NEEDS_WHOLE_PATH, importPath, importSource, INSTRUCTIONS } from './server'
 
 /**
  * A recorded run through the MCP server (docs/traces.md): `run_scenario` with "import" (a path, or the text of a
@@ -199,8 +199,32 @@ describe('run_scenario with "import": a recorded run through the tool', () => {
     expect((await call('run_scenario', { id: 'support-desk', import: { text: await sample(FIRST), name: FIRST } })).text).toBe(answer.text)
     expect(importPath(dir, 'traces/a.JSON')).toBe(path.join(dir, 'traces', 'a.JSON'))
     expect(importPath(dir, '~/traces/a.ndjson', '/home/someone')).toBe('/home/someone/traces/a.ndjson')
-    // Where the workspace is not on this computer, a relative path is taken from the app's own folder in the system's temporary folder.
-    expect(importPath('/no/such/workspace', 'traces/a.json')).toBe(path.join(tmpdir(), TECH.temporary.written, 'traces', 'a.json'))
+    // Where the workspace is no folder on this computer, a relative path is refused and a whole one is taken as it is.
+    expect(() => importPath('/no/such/workspace', 'traces/a.json')).toThrow(IMPORT_NEEDS_WHOLE_PATH)
+    expect(importPath('/no/such/workspace', '/kept/a.json')).toBe('/kept/a.json')
+    expect(importPath('/no/such/workspace', '~/traces/a.ndjson', '/home/someone')).toBe('/home/someone/traces/a.ndjson')
+  })
+
+  it('where the workspace is no folder on this computer, refuses a relative path with one sentence that asks for the whole path, and reads no trace that lay in the temporary folder beforehand; a whole path is read', async () => {
+    // What another account could lay beforehand, in a temporary folder of this case's own: a trace under a name that anybody can foretell.
+    const temporary = path.join(dir, 'temporary')
+    const laid = path.join(temporary, TECH.temporary.written, 'last-night.otlp.json')
+    await mkdir(path.dirname(laid), { recursive: true })
+    await writeFile(laid, await sample(FIRST))
+    const here = await backend.connect()
+    const connect = vi.spyOn(backend, 'connect').mockResolvedValue({ ...here, workspace: path.join(dir, 'on-another-computer') })
+    for (const variable of ['TMPDIR', 'TEMP', 'TMP']) vi.stubEnv(variable, temporary)
+    try {
+      const refused = await call('run_scenario', { id: 'support-desk', import: { path: 'last-night.otlp.json' } })
+      expect(refused.isError).toBe(true)
+      expect(refused.text).toBe(IMPORT_NEEDS_WHOLE_PATH)
+      const whole = await call('run_scenario', { id: 'support-desk', import: { path: laid } })
+      expect(whole.isError).toBeFalsy()
+      expect(whole.text).toContain('read from last-night.otlp.json. Nothing here is simulated.')
+    } finally {
+      vi.unstubAllEnvs()
+      connect.mockRestore()
+    }
   })
 
   it('a path that is not there, a folder, another ending: one fixed sentence each, with the path as it was given', async () => {
