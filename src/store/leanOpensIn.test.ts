@@ -29,7 +29,8 @@ function pageStarts(shell: 'lean' | null, asked: NamedByAddress = NOTHING_NAMED)
 beforeEach(() => {
   localStorage.clear()
   startShell(null)
-  useUI.setState({ appMode: 'factory', presenting: false })
+  useUI.getState().holdPhase(null)
+  useUI.setState({ appMode: 'factory', factoryView: 'build', phaseAt: null, presenting: false })
 })
 
 afterEach(() => {
@@ -89,6 +90,22 @@ describe('the interface a person’s switch into the simple UI comes to', () => 
     chooseShell('lean')
     leanCameBySwitch()
     expect([inNow(), kept()]).toEqual(['basic', { simple: 'basic', classic: null }])
+  })
+
+  it('is the place a person is in the first time where a phase holds the stage: AI factory, in that view, on that phase, which the browser keeps as the simple UI’s last', () => {
+    useUI.setState({ factoryView: 'phases', phaseAt: 'after' })
+    useUI.getState().holdPhase({ phase: 'after', shapes: [], gone: [] })
+    chooseShell('lean')
+    leanCameBySwitch()
+    const { factoryView, phaseAt, phaseHolds } = useUI.getState()
+    expect([inNow(), factoryView, phaseAt, phaseHolds?.phase, kept()]).toEqual(['factory', 'phases', 'after', 'after', { simple: 'factory', classic: null }])
+  })
+
+  it('is Basic the first time where no phase holds the stage, though a phase was in hand in the view of phases before', () => {
+    useUI.setState({ factoryView: 'observe', phaseAt: 'after' })
+    chooseShell('lean')
+    leanCameBySwitch()
+    expect([inNow(), kept().simple]).toEqual(['basic', 'basic'])
   })
 
   it('is the place a person is in from then on, which the browser keeps as the simple UI’s last', () => {

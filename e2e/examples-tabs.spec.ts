@@ -16,7 +16,7 @@ const cardNames = (page: Page) => page.locator(`${DIALOG} .ex-card__name`).allTe
 /** The name on the card that has the keyboard. */
 const underKeys = (page: Page) => page.evaluate(() => document.activeElement?.querySelector('.ex-card__name')?.textContent ?? null)
 const drawingName = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
-/** Where the strip and the card under the keyboard stand, the box the cards scroll in, and the cards that are cut. */
+/** Where the strip and the card under the keyboard stand, the box the cards scroll in, the cards that are cut, and where the lowest card ends. */
 const places = (page: Page) =>
   page.locator(DIALOG).evaluate((dialog) => {
     const box = (el: Element | null) => {
@@ -31,6 +31,7 @@ const places = (page: Page) =>
       toScroll: grid.scrollHeight - grid.clientHeight,
       // A card clips what does not fit in it: one that is lower than what it holds is cut.
       cut: [...grid.querySelectorAll('.ex-card')].filter((card) => card.scrollHeight > card.clientHeight).map((card) => card.querySelector('.ex-card__name')?.textContent),
+      lowest: Math.round(Math.max(...[...grid.querySelectorAll('.ex-card')].map((card) => card.getBoundingClientRect().bottom))),
       underKeys: box(document.activeElement),
     }
   })
@@ -171,3 +172,24 @@ test('the strip stands where it stood whichever of the examples’ tabs comes in
   // The case holds something only while the tabs differ in height.
   expect(Math.min(...heights)).toBeLessThan(Math.max(...heights))
 })
+
+/** A page of each of the app's two interfaces. */
+const INTERFACES = [
+  { ui: 'classic', query: 'sample=tiny' },
+  { ui: 'simple', query: 'sample=tiny&shell=lean' },
+] as const
+
+for (const { ui, query } of INTERFACES) {
+  test(`in the ${ui} UI at 1280 x 720, at the text size the app starts with, “Start here” shows every card whole: the lowest card ends inside the box of the cards, and the box has nothing to scroll`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openApp(page, query)
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await expect(tabInFront(page)).toHaveText('Start here')
+    // Once the dialog has come up: it grows into its place.
+    await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
+    const seen = await places(page)
+    expect(seen.cut).toEqual([])
+    expect(seen.lowest, 'where the lowest card ends').toBeLessThanOrEqual(seen.cards!.bottom)
+    expect(seen.toScroll, 'what the box of the cards has to scroll, px').toBe(0)
+  })
+}

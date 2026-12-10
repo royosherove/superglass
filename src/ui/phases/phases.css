@@ -166,14 +166,18 @@
    number is from is said once, on the head line of the dock's table. Every row of the window is one line in every
    state, so the window is one height whatever phase is in hand. */
 .ph-bar .roadmap-fact {
-  flex: 0 1000 auto;
+  flex: 1 0 0;
   align-items: stretch;
   min-width: 120px;
+  max-width: max-content;
   padding: 0;
 }
 
 /* The news beside the chooser stands whole: the chooser gives way first, cut at its end (its sentence is the
-   head's, and each choice is whole in its list). */
+   head's, and each choice is whole in its list). It starts at its least width and grows into what the news
+   leaves, up to its own: a chooser that shrank beside the news left the news a fraction of a pixel narrower
+   than its words, which at a larger text drew three dots after words that had room. The news is cut only
+   where the chooser is at its least. */
 .ph-bar .roadmap-number,
 .ph-bar .roadmap-number .k-select {
   min-width: 0;

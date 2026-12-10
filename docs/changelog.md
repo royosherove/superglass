@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- "Simple UI", pressed for the first time while a drawing shows one of its phases, now keeps that phase:
+  the simple UI opens in "AI factory", in the view "Phases", with the phases' window. Before, it opened on the
+  plain diagram ("Basic") and showed every phase at once.
 - New example: "A release, rolled out in steps". A new version takes over from the old one in four phases.
   Find it in "Browse examples" under "Operations".
 - "Browse examples" now has a tab for each kind of example. It opens on "Start here", which shows one example

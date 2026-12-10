@@ -2,14 +2,17 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { AI_FACTORY, BASIC } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
+import { exampleCard } from './exampleCard.ts'
 import { viewAtRest } from './helpers.ts'
+import { win } from './phasesWindow.ts'
 
 /*
  * In the simple UI (UI-v2) a person works on a plain diagram unless they ask for the factory: the simple UI
  * does not open in AI factory by itself, and it has a switch to AI factory.
  * A browser that never was in the simple UI comes to Basic, by the page's start or by the switch from
- * the classic UI; the top line's row says which of the two a person is in and takes them to the other; and the
- * browser keeps which of the two the simple UI was last in. By a real pointer, at 1280 x 720.
+ * the classic UI, unless that switch finds a drawing on one of its phases: it keeps the phase; the top line's row
+ * says which of the two a person is in and takes them to the other; and the browser keeps which of the two the
+ * simple UI was last in. By a real pointer, at 1280 x 720.
  *
  * Every page here is opened WITHOUT `openApp`: the person of that helper was in AI factory in the simple UI
  * before, and these cases are of a browser that never was.
@@ -102,4 +105,28 @@ test('an address that names a view opens the factory there for that load, and th
   await tab(page, BASIC).click()
   await expect(row(page)).toHaveText([BASIC, AI_FACTORY])
   expect(await where(page)).toEqual(['basic', 'observe', 'basic'])
+})
+
+test('the first switch from the classic UI while a drawing stands on one of its phases keeps that phase: the release example, opened by its card and stepped to “After”, stays in AI factory’s “Phases”, and the phases’ window still says “After”, “4 of 4”', async ({ page }) => {
+  await at(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await (await exampleCard(page, 'A release, rolled out in steps')).click()
+  await expect(page.locator('.ex-dialog')).toHaveCount(0)
+  const inHand = win(page).locator('[role="radio"][aria-checked="true"]')
+  await expect(inHand).toHaveText('Before')
+  for (const phase of ['Canary', 'Midway', 'After']) {
+    await win(page).getByRole('button', { name: 'Next phase', exact: true }).click()
+    await expect(inHand).toHaveText(phase)
+  }
+  await viewAtRest(page)
+  expect(await where(page)).toEqual(['factory', 'phases', null])
+
+  await switchTo(page, 'simple')
+  await expect(row(page)).toHaveText([BASIC, ...SEVEN])
+  await expect(lit(page)).toHaveText(['Phases'])
+  expect(await where(page)).toEqual(['factory', 'phases', 'factory'])
+  const head = win(page).getByTestId('phase-named')
+  await expect(head.locator('.ph-plate__name')).toHaveText('After')
+  await expect(head.locator('.ph-plate__at')).toHaveText('4 of 4')
+  await expect(inHand).toHaveText('After')
 })

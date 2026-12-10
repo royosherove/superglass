@@ -99,14 +99,14 @@
 
 /*
  * The diagram's own background shows through, so a card looks like the diagram it opens.
- * Two to one, which is about the shape of the examples themselves: any taller and the three rows of cards no
- * longer fit in the dialog in a 1600 x 1000 window, and the last row is cut until it is scrolled to.
+ * Five to two: any taller and the two rows of "Start here" no longer fit in the dialog in a 1280 x 720 window,
+ * and the facts of the second row are under the dialog's foot until the cards are scrolled.
  */
 .ex-card__thumb {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 2 / 1;
+  aspect-ratio: 5 / 2;
   width: 100%;
   overflow: hidden;
   border-bottom: 1px solid var(--line);

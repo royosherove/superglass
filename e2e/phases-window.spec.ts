@@ -1048,3 +1048,40 @@ for (const { ui } of INTERFACES) {
     expect(errors).toEqual([])
   })
 }
+
+/** How far the row of the news stands past the window's right edge, in px: 0 or less where the row ends inside the window. */
+const newsRowPastWindow = (page: Page) =>
+  win(page).evaluate((bar) => {
+    const row = bar.querySelector('[data-testid="phase-news"]')!.parentElement!
+    return Math.round(Math.max(...[...row.children].map((part) => part.getBoundingClientRect().right)) - bar.getBoundingClientRect().right)
+  })
+
+for (const { ui } of INTERFACES) {
+  test(`in the ${ui} UI at 1280 x 720 the news of a phase is whole wherever its words have room beside the number, which gives way first: “Scale” at the usual size of text and “Pilot” at each larger one, not cut by a fraction of a pixel; at the largest, “Scale” has no room: it is cut and its row still ends inside the window`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, EXAMPLE)
+    await inInterface(page, ui)
+    /** By the state it is read in: how far the news is cut in whole px, and whether its words end past its box. */
+    const seen: Record<string, { scrolls: number; cut: boolean }> = {}
+    const read = async (state: string) => {
+      await viewAtRest(page)
+      const { scrolls, cut } = await newsRead(page)
+      seen[state] = { scrolls, cut }
+    }
+    await names(page).filter({ hasText: 'Scale' }).click()
+    await read('Scale at 100 %')
+    await names(page).filter({ hasText: 'Pilot' }).click()
+    for (const step of LARGER_TEXT) {
+      await largerText(page, step)
+      await read(`Pilot at ${step} %`)
+    }
+    const whole = { scrolls: 0, cut: false }
+    expect(seen).toEqual({ 'Scale at 100 %': whole, 'Pilot at 115 %': whole, 'Pilot at 130 %': whole, 'Pilot at 150 %': whole })
+
+    await names(page).filter({ hasText: 'Scale' }).click()
+    await viewAtRest(page)
+    expect((await newsRead(page)).scrolls, '“Scale” at the largest text: how far the news is cut, px').toBeGreaterThan(0)
+    expect(await newsRowPastWindow(page), '“Scale” at the largest text: the row past the window’s edge, px').toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+  })
+}
