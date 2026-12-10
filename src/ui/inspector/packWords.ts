@@ -9,4 +9,4 @@
 export const fromCopiedPack = (folder: string): string => `From the pack "${folder}", copied into this workspace.`
 
 /** A shape of a copied pack that this workspace does not read: the shape keeps its look, and the name of its pack. */
-export const fromPackAway = (folder: string): string => `From the pack "${folder}", which is not read in this workspace.`
+export const fromPackAway = (folder: string): string => `From the copied pack "${folder}", which is not read in this workspace.`

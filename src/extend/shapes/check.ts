@@ -1,14 +1,17 @@
+import { copiedShapeForm } from '../../api/conceptNamed'
 import { Fields, isRecord, show } from '../../api/fields'
 import type { Fail } from '../../api/fields'
 import { readShapeFilter } from '../../api/filterRead'
+import { conceptById } from '../../model/defaults'
 import type { ShapeFilter } from '../../model/shapeFilter'
+import { packOfCopiedShape } from '../../packs/id'
 import { EXTENSION_SHAPE_FIELDS, EXTENSION_SHAPE_LIMITS, WITHHELD_SHAPE_FIELDS } from './fields'
 
 /**
  * Reads a filter "which shapes" that an extension wrote. The app's one reader reads it (src/api/filterRead.ts),
  * so a fault is said in the API's own sentence with the path in front; before that, what is not for an extension
  * is refused here, every such fault at once: a field the filter does not have or that an extension may not use,
- * a label past its bound, a list that is too long, a "not" that nests too deep.
+ * a label past its bound, a list that is too long, a "not" that nests too deep, the id of a copied pack's shape.
  */
 
 /** The reader's refusal, caught here to become one sentence among the others. */
@@ -31,6 +34,20 @@ function labelFaults(label: unknown, at: string, problems: string[]): void {
 }
 
 /**
+ * What an extension is told where its "concept" names the id of a copied pack's shape that is not laid; null
+ * where it names none. The reader refuses such an id in the words of an operation, so it is said here, in an
+ * extension's, with what the field takes.
+ */
+function copiedShapeFault(concept: unknown, at: string): string | null {
+  for (const id of Array.isArray(concept) ? concept : [concept]) {
+    if (typeof id !== 'string') continue
+    const folder = packOfCopiedShape(id)
+    if (folder !== null && !conceptById(id)) return `"${at}" names ${show(id)}, which ${copiedShapeForm(folder)}, and an extension takes no such id. "concept" is ${EXTENSION_SHAPE_FIELDS.concept}. Find a pack's shapes by "label" or "kind".`
+  }
+  return null
+}
+
+/**
  * What of a written filter is an extension's to say, as a fresh object for the reader: the fields an extension
  * may use, own properties only. Every other field is a fault, and so is what passes a bound.
  */
@@ -48,8 +65,10 @@ function allowedOf(written: Record<string, unknown>, path: string, nots: number,
       else allowed.not = allowedOf(value, at, nots + 1, problems)
     } else {
       if (key === 'label') labelFaults(value, at, problems)
+      const copied = key === 'concept' ? copiedShapeFault(value, at) : null
+      if (copied !== null) problems.push(copied)
       if (Array.isArray(value) && value.length > EXTENSION_SHAPE_LIMITS.values) problems.push(`"${at}" lists ${value.length} values; ${EXTENSION_SHAPE_LIMITS.values} is the most in an extension.`)
-      else allowed[key] = value
+      else if (copied === null) allowed[key] = value
     }
   }
   return allowed

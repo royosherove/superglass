@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Fields } from '../../api/fields'
 import { readShapeFilter } from '../../api/filterRead'
+import { conceptById, layCopiedConcepts } from '../../model/defaults'
 import { checkShapes, shapeFieldNames } from './check'
 import { EXTENSION_SHAPE_FIELDS, EXTENSION_SHAPE_LIMITS, WITHHELD_SHAPE_FIELDS } from './fields'
 
@@ -34,6 +35,31 @@ describe('a filter of shapes that an extension wrote', () => {
 
   it.each(Object.entries(WITHHELD_SHAPE_FIELDS))('is refused a field that is not for an extension, with why: %s', (field, why) => {
     expect(faultsOf({ [field]: 'x' })).toEqual([`"content.shapes.${field}" is not for an extension: ${why}`])
+  })
+
+  it("is told of the id of a copied pack's shape in an extension's own words, by the field's path: what the id is, that an extension takes none, and what \"concept\" takes", () => {
+    expect(faultsOf({ concept: 'x-acme.router' })).toEqual([
+      '"content.shapes.concept" names "x-acme.router", which has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and an extension takes no such id. ' +
+        '"concept" is what the shape is, by the catalogue\'s id or name, one or a list: "production", ["deploy", "release"]. Find a pack\'s shapes by "label" or "kind".',
+    ])
+    expect(faultsOf({ concept: ['agent', 'x-ghost.thing'] })).toEqual([expect.stringMatching(/^"content\.shapes\.concept" names "x-ghost\.thing", which has the form of .* \(a pack "ghost"\), and an extension takes no such id\. /)])
+    expect(faultsOf({ not: { concept: 'x-acme.router' } })).toEqual([expect.stringMatching(/^"content\.shapes\.not\.concept" names "x-acme\.router", /)])
+  })
+
+  it("is told of such an id together with the first thing the reader cannot read and with a list that is too long, and an id that only looks like one is the reader's to refuse", () => {
+    expect(faultsOf({ concept: 'x-acme.router', kind: 'blob' })).toEqual([expect.stringMatching(/^"content\.shapes\.concept" names "x-acme\.router", /), expect.stringMatching(/^"content\.shapes\.kind" "blob" is not one of /)])
+    expect(faultsOf({ concept: 'x-Ghost.thing' })).toEqual([expect.stringMatching(/^"content\.shapes": "concept" "x-Ghost\.thing" is not in the catalogue\. /)])
+    expect(faultsOf({ concept: Array.from({ length: 21 }, () => 'x-acme.router') })).toEqual([expect.stringMatching(/^"content\.shapes\.concept" names "x-acme\.router", /), '"content.shapes.concept" lists 21 values; 20 is the most in an extension.'])
+  })
+
+  it("takes the id of a copied pack's shape while that shape is laid, as the page lays one", () => {
+    layCopiedConcepts([{ ...conceptById('agent')!, id: 'x-acme.router', name: 'Router · Acme pack' }])
+    try {
+      expect(checked({ concept: 'x-acme.router' })).toStrictEqual({ filter: { concept: ['x-acme.router'] }, problems: [] })
+    } finally {
+      layCopiedConcepts([])
+    }
+    expect(faultsOf({ concept: 'x-acme.router' })).toHaveLength(1)
   })
 
   it('is refused a field that a filter does not have, with the fields an extension may use', () => {

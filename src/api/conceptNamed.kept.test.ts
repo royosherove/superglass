@@ -37,7 +37,7 @@ describe('a name written in an operation', () => {
   it("is the app's own shape where a copied pack's shape has that name too, and is refused where it is that shape's shown name", async () => {
     const acme: Pack = { id: 'acme', name: 'Acme pack', byHand: true, icons: [], shapes: ['database'], mark: 'm1', left: [], faults: [] }
     await layCopiedShapes(listOf(acme), handing(JSON.stringify({ name: 'Database', hint: 'Where the orders are kept', group: 'Tools', kind: 'cylinder' })))
-    const shown = copiedShapeName('Database', acme)
+    const shown = copiedShapeName('Database', acme.name)
     expect(conceptById(copiedShapeId('acme', 'database') ?? undefined)?.name).toBe(shown)
     expect(findConcept(refuse, 'Database').id).toBe('database')
     expect(() => findConcept(refuse, shown)).toThrow(Refused)

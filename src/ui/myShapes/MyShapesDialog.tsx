@@ -115,8 +115,7 @@ function Group({ title, empty, children }: { title: string; empty: string; child
  * reading a picture holds the page, so none of a pack's is read before a person asks for them. Open, it shows its
  * icons as tiles, as many as one request reads and one reading has time for, and "Show more" reads on.
  */
-function PackGroup({ pack }: { pack: Pack }) {
-  const title = packTitle(pack)
+function PackGroup({ pack, title }: { pack: Pack; title: string }) {
   const [open, setOpen] = useState(false)
   const [tiles, setTiles] = useState(NO_TILES)
   const [busy, setBusy] = useState(false)
@@ -212,7 +211,7 @@ function Packs() {
   return (
     <>
       {packs.map((pack) => (
-        <PackGroup key={pack.id} pack={pack} />
+        <PackGroup key={pack.id} pack={pack} title={packTitle(pack, packs)} />
       ))}
       <p className="my-shapes__empty">{unread ?? (packs.length === 0 ? noPackYet(folder) : packsAreReadFrom(folder))}</p>
       {left.map((sentence, index) => (

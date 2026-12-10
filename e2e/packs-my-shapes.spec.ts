@@ -616,6 +616,39 @@ for (const { where, query } of INTERFACES) {
       expect(errors).toEqual([])
     })
 
+    test('two packs of one name are told apart: after “/” each of their shapes says its folder after the pack\'s name, and so does each pack\'s row in “My shapes…”; once one of the two is gone, the other says its name alone', async ({ page }) => {
+      await markedForPacks(page)
+      const twins = ['twin-a', 'twin-b'].map((folder) => ({ ...pack(folder, 'Twin pack', ['router']), shapes: ['crate'] }))
+      await packRoutes(page, twins)
+      const errors = await openApp(page, query)
+      await expect.poll(() => laidShapes(page)).toEqual(['x-twin-a.crate', 'x-twin-b.crate'])
+      const titleOf = (concept: string) => page.locator(`[role="option"][data-command="insert.concept.${concept}"] .palette__title`)
+      await page.keyboard.press('/')
+      await page.keyboard.type('crate twin')
+      await expect(titleOf('x-twin-a.crate')).toHaveText('Crate · Twin pack (twin-a)')
+      await expect(titleOf('x-twin-b.crate')).toHaveText('Crate · Twin pack (twin-b)')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('listbox', { name: 'Commands' })).toHaveCount(0)
+
+      const dialog = await openMyShapes(page)
+      for (const folder of ['twin-a', 'twin-b']) await expect(dialog.getByRole('region', { name: `Twin pack (${folder}) · copied by hand`, exact: true })).toContainText('1 icon, 1 shape')
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
+
+      // The second folder is taken out of "packs": the list is asked again when "My shapes…" opens, and the pack that stays says its name alone.
+      await page.unroute((url) => url.pathname.startsWith('/api/packs'))
+      await packRoutes(page, twins.slice(0, 1))
+      const again = await openMyShapes(page)
+      await expect(again.getByRole('region', { name: 'Twin pack · copied by hand', exact: true })).toContainText('1 icon, 1 shape')
+      await expect.poll(() => laidShapes(page)).toEqual(['x-twin-a.crate'])
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
+      await page.keyboard.press('/')
+      await page.keyboard.type('crate twin')
+      await expect(titleOf('x-twin-a.crate')).toHaveText('Crate · Twin pack')
+      expect(errors).toEqual([])
+    })
+
     test('with its pack away a drawing keeps the shape, its look and its id, and says so in one sentence', async ({ page }) => {
       await markedForPacks(page)
       await packRoutes(page, [{ ...HELLO, shapes: ['crate'] }])
@@ -636,7 +669,7 @@ for (const { where, query } of INTERFACES) {
       await page.unroute((url) => url.pathname.startsWith('/api/packs'))
       await packRoutes(page, [])
       await openMyShapes(page)
-      await expect(page.getByText('1 shape of this drawing comes from the pack "hello", which is not read in this workspace: it keeps its look and runs as a plain shape until the pack is back.')).toBeVisible()
+      await expect(page.getByText('1 shape of this drawing comes from the copied pack "hello", which is not read in this workspace: it keeps its look and runs as a plain shape until that pack is in "packs/hello".')).toBeVisible()
       expect(await laidShapes(page)).toEqual([])
       expect(await shapeOfConcept(page, 'x-hello.crate')).toEqual(laid)
       await page.keyboard.press('Escape')

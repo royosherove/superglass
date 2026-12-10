@@ -232,7 +232,7 @@ describe('drawing a diagram', () => {
     expect(typo.text).toContain('ops[1] (connect): "to" "Orders DBB" is not the id or the label of a shape in the diagram. Did you mean "Orders DB" (n4) or "Orders" (n3)?')
     expect((await call('add_shapes', { id: 'checkout-flow', shapes: [{ concept: 'servce' }] })).text).toContain('Did you mean "service"')
     expect((await call('add_shapes', { id: 'checkout-flow', shapes: [{ concept: 'x-acme.router' }] })).text).toContain(
-      '"concept" "x-acme.router" names a shape of a pack that a person copied into the workspace\'s "packs" folder ("acme"), and no operation takes such an id. A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
+      '"concept" "x-acme.router" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no operation takes such an id. If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
     )
     expect((await call('add_shapes', { id: 'checkout-flow', shapes: [{ label: 'X', layer: 'Nowhere' }] })).text).toContain('Layers there, top first')
     expect((await call('get_diagram', { id: 'checkout-flow' })).text).toBe(before)

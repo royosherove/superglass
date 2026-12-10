@@ -31,7 +31,7 @@ import type { ArchDocument } from '../../model/types'
 import { readCopiedShape } from '../../packs/copied'
 import { canNameShapes, copiedShapeId, packOfCopiedShape } from '../../packs/id'
 import { useDoc } from '../../store/docStore'
-import { artworkOf, packNameOf } from './packs'
+import { artworkOf, packNameAmong } from './packs'
 
 /** The two roads a shape takes from the server to the model. */
 export interface ShapeRoads {
@@ -49,17 +49,31 @@ export const PICTURES_KEPT_MOST = SHAPES_A_REQUEST
 
 /** A shape as it is laid: for its command, and what its file says of a run where it says anything. */
 interface Laid extends CopiedShape {
+  /** The shape's own name, as its file says it: the name it is laid under says its pack's after it. */
+  own: string
   run?: FactoryRow
 }
 
 /** How many names of packs a sentence says before it counts the rest. */
 const NAMED_MOST = 3
 
-/** What was read of a pack, with the mark the pack had then: a pack that did not change is not asked for again. */
-const read = new Map<string, { mark: string; shapes: Laid[] }>()
+/** What was read of a pack, with the mark the pack had then and the name its shapes say: a pack that did not change is not asked for again. */
+interface ReadPack {
+  mark: string
+  name: string
+  shapes: Laid[]
+}
+
+const read = new Map<string, ReadPack>()
 
 /** A pack's shape under the name a person reads: its own and its pack's, so that whose it is always shows. */
-export const copiedShapeName = (shape: string, pack: Pack): string => `${shape} · ${packNameOf(pack)}`
+export const copiedShapeName = (shape: string, pack: string): string => `${shape} · ${pack}`
+
+/** Gives the shapes that were read of a pack the pack's name of now: nothing is asked of the server, and a picture that was read stays. */
+function nameAnew(pack: ReadPack, name: string): void {
+  pack.name = name
+  for (const shape of pack.shapes) shape.concept = { ...shape.concept, name: copiedShapeName(shape.own, name) }
+}
 
 /** The shapes whose pictures are kept, the one read first at the head, each with the way to make it owe its picture again. */
 let kept: { shape: Laid; owesAgain: () => void }[] = []
@@ -123,11 +137,11 @@ function owes(shape: Laid, pack: string, file: string, roads: ShapeRoads): void 
 }
 
 /**
- * The shapes of one pack, read anew: one request for `SHAPES_A_REQUEST` at the most, one after another. No
- * picture is asked for here: the server says of each shape whether it has one, and that is all that is kept.
- * Null where a request brought no answer.
+ * The shapes of one pack, read anew, each named with `name`, the pack's: one request for `SHAPES_A_REQUEST` at
+ * the most, one after another. No picture is asked for here: the server says of each shape whether it has one,
+ * and that is all that is kept. Null where a request brought no answer.
  */
-async function shapesOf(pack: Pack, roads: ShapeRoads): Promise<Laid[] | null> {
+async function shapesOf(pack: Pack, name: string, roads: ShapeRoads): Promise<Laid[] | null> {
   const shapes: Laid[] = []
   for (let from = 0; from < pack.shapes.length; from += SHAPES_A_REQUEST) {
     const files = await roads.ask(pack.id, pack.shapes.slice(from, from + SHAPES_A_REQUEST))
@@ -138,8 +152,8 @@ async function shapesOf(pack: Pack, roads: ShapeRoads): Promise<Laid[] | null> {
       if (id === null || !taken.ok) continue
       const { run, ...said } = taken.shape
       // A size or a data flow may be the very object of the shape the file is like: the laid shape holds its own.
-      const concept: ConceptSpec = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, pack) }
-      const shape: Laid = { concept, ...(run && { run }) }
+      const concept: ConceptSpec = { ...said, ...(said.size && { size: { ...said.size } }), ...(said.sim && { sim: { ...said.sim } }), id, name: copiedShapeName(said.name, name) }
+      const shape: Laid = { concept, own: said.name, ...(run && { run }) }
       if (file.picture) owes(shape, pack.id, file.id, roads)
       shapes.push(shape)
     }
@@ -151,7 +165,7 @@ async function shapesOf(pack: Pack, roads: ShapeRoads): Promise<Laid[] | null> {
 function packsNamed(quoted: readonly string[]): string {
   const names = quoted.slice(0, NAMED_MOST)
   if (quoted.length > NAMED_MOST) names.push(`${quoted.length - NAMED_MOST} more`)
-  return names.length === 1 ? `the pack ${names[0]}` : `the packs ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  return names.length === 1 ? `the copied pack ${names[0]}` : `the copied packs ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
 /** The drawings for which the sentence of the packs that are away was said, each with the packs it named. */
@@ -167,15 +181,19 @@ export function awayIn(doc: ArchDocument): Map<string, number> {
   return away
 }
 
-/** The one sentence a drawing opens with while packs it holds shapes of are away; null while none is. */
+/**
+ * The one sentence a drawing opens with while packs it holds shapes of are away; null while none is. It says
+ * where such a pack goes: the folder of its name, which the shapes' ids keep, in the workspace's "packs".
+ */
 export function awaySays(away: ReadonlyMap<string, number>): string | null {
   if (away.size === 0) return null
   const shapes = [...away.values()].reduce((sum, count) => sum + count, 0)
   const packs = `${packsNamed([...away.keys()].map((name) => `"${name}"`))}, which ${away.size === 1 ? 'is' : 'are'}`
-  const until = away.size === 1 ? 'the pack is' : 'the packs are'
+  const [folder] = away.keys()
+  const until = away.size === 1 ? `that pack is in "packs/${folder}"` : 'those packs are in "packs" under their names'
   return shapes === 1
-    ? `1 shape of this drawing comes from ${packs} not read in this workspace: it keeps its look and runs as a plain shape until ${until} back.`
-    : `${shapes.toLocaleString('en-US')} shapes of this drawing come from ${packs} not read in this workspace: they keep their look and run as plain shapes until ${until} back.`
+    ? `1 shape of this drawing comes from ${packs} not read in this workspace: it keeps its look and runs as a plain shape until ${until}.`
+    : `${shapes.toLocaleString('en-US')} shapes of this drawing come from ${packs} not read in this workspace: they keep their look and run as plain shapes until ${until}.`
 }
 
 /** Says the sentence of the open drawing, once for a drawing and the packs it misses. */
@@ -209,9 +227,10 @@ let laying: Promise<void> = Promise.resolve()
 /**
  * Lays the shapes of the packs in a list the server answered: the model's concepts, their run rows and their
  * commands, in place of what was laid before, wherever a pack came, went or changed. A pack whose mark did not
- * move keeps what was read of it and is not asked again; one a request failed for keeps what it had. Then the
- * open drawing says which of its packs are away. One laying at a time: one that begins while another runs waits
- * for it, and then finds what that one read.
+ * move keeps what was read of it and is not asked again; one a request failed for keeps what it had. A shape
+ * says its pack as the list names it (`packNameAmong`), so a pack is named anew when another of the same name
+ * comes or goes. Then the open drawing says which of its packs are away. One laying at a time: one that begins
+ * while another runs waits for it, and then finds what that one read.
  */
 export function layCopiedShapes(list: PackList, roads: ShapeRoads = ROADS): Promise<void> {
   const mine = laying.then(() => lay(list, roads))
@@ -226,11 +245,17 @@ async function lay(list: PackList, roads: ShapeRoads): Promise<void> {
   let changed = false
   for (const id of [...read.keys()]) if (!listed.has(id)) changed = read.delete(id)
   for (const pack of list.packs) {
-    if (read.get(pack.id)?.mark === pack.mark) continue
+    const name = packNameAmong(pack, list.packs)
+    const was = read.get(pack.id)
+    if (was !== undefined && was.name !== name) {
+      nameAnew(was, name)
+      changed = true
+    }
+    if (was?.mark === pack.mark) continue
     // A pack whose folder's name can make no id brings no shape: nothing is asked of it.
-    const shapes = pack.shapes.length === 0 || !canNameShapes(pack.id) ? [] : await shapesOf(pack, roads)
+    const shapes = pack.shapes.length === 0 || !canNameShapes(pack.id) ? [] : await shapesOf(pack, name, roads)
     if (shapes === null) continue
-    read.set(pack.id, { mark: pack.mark, shapes })
+    read.set(pack.id, { mark: pack.mark, name, shapes })
     changed = true
   }
   if (changed) {

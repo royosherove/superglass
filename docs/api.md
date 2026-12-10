@@ -2479,7 +2479,8 @@ Scenarios:
 …
 ```
 
-Every id in the outline can be used in an operation, but a phase's: no operation names a phase yet.
+Every id in the outline can be used in an operation, except a phase's (no operation names a phase yet) and the
+concept of a shape from a [pack](#packs), such as `x-hello.router`.
 
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
@@ -2706,7 +2707,8 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   shape is taken. A file's own words stand in quotation marks, its name too, 40 characters of each, and a
   mark of quotation inside them, of any kind, is said as an apostrophe: no word of a file reads as a sentence of the server's.
   The app lays a pack's shapes in its list of commands, behind its own rows, each as `Router · Hello pack`:
-  the shape's own name and its pack's. It reads each file again with the same reader before it lays one, and
+  the shape's own name and its pack's. Where two packs have the same name, each adds its folder:
+  `Router · Hello pack (hello-2)`. It reads each file again with the same reader before it lays one, and
   draws a shape's own picture only as its reader of SVG rebuilt it. In a drawing such a shape is kept under
   `x-<folder>.<file>` (`x-hello.router`): the pack's folder's name, one dot, the file's name, which is no id of
   the app's own and no path. So a folder that brings shapes needs a name of lower-case letters, digits and
@@ -2717,7 +2719,7 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   the app's. A name in an operation (`"concept": "Database"`) always means the app's own shape. A drawing keeps
   a pack's shape, its look and its id while the pack is away, and runs it as a plain shape until the pack is
   back. The operations of this API, the command line and an agent do not place a pack's shape by that id yet:
-  the server lays none. An operation that names such an id is refused, and the answer says what the id is.
+  the server places none. An operation that names such an id is refused, and the answer says what the id is.
 - **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
   pictures are the `.svg` files of the folder itself, and its `about` is `no superglass-pack.json: taken as a folder
   of icons`.

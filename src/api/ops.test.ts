@@ -709,8 +709,8 @@ describe('error messages', () => {
 
   /** What an operation is told of the id of a copied pack's shape that no shape is laid for. */
   const copiedShapeSays = (id: string, folder: string): string =>
-    `"concept" "${id}" names a shape of a pack that a person copied into the workspace's "packs" folder ("${folder}"), and no operation takes such an id. ` +
-    'A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
+    `"concept" "${id}" has the form of the id of a shape from a pack in the workspace's "packs" folder (a pack "${folder}"), and no operation takes such an id. ` +
+    'If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
 
   it('say what the id of a copied pack\'s shape is, in one sentence whether such a pack is there or never was, and suggest no shape of the app\'s in its place', () => {
     const placed = build([{ op: 'addShape', label: 'A' }]).doc

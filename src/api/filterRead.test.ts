@@ -111,7 +111,7 @@ describe('the filter as read', () => {
     [
       'the id of a copied pack\'s shape, with what that id is and no shape of the app\'s in its place',
       { concept: 'x-acme.database' },
-      '"concept" "x-acme.database" names a shape of a pack that a person copied into the workspace\'s "packs" folder ("acme"), and no operation takes such an id. A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
+      '"concept" "x-acme.database" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no operation takes such an id. If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
     ],
     ['a kind inside "not" inside "not", with its path', { not: { not: { kind: 'blob' } } }, '"shapes.not.not.kind" "blob" is not one of "roundedBox", '],
     ['a filter four deep in "not", before the fourth is read', { not: { not: { not: { not: { kind: 'blob' } } } } }, '"shapes.not.not.not.not" nests too deep: a filter holds filters 3 deep and no deeper.'],

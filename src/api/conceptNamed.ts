@@ -20,14 +20,21 @@ function notInCatalogue(written: string, ids: readonly string[]): string {
 }
 
 /**
- * The one sentence for the id of a shape of a pack that a person copied into a workspace (src/packs/id.ts), where
- * no such shape is laid: what the id is, and what to do instead. No shape of the app's is named as the one that
- * was meant. The id and its folder's name have passed the id's form, so no free text of a stranger is said.
+ * What the id of a shape of a pack that a person copied into a workspace (src/packs/id.ts) is said to be where no
+ * such shape is laid: the clause of every sentence that refuses such an id. It says the id's form and claims no
+ * pack: whoever reads a concept here cannot tell whether a pack of that folder is in the workspace. The folder's
+ * name has passed the id's form, so no free text of a stranger is said.
+ */
+export const copiedShapeForm = (folder: string): string => `has the form of the id of a shape from a pack in the workspace's "packs" folder (a pack "${folder}")`
+
+/**
+ * The one sentence of an operation for such an id: what the id is, and what to do instead, true whether the pack
+ * is there or not. No shape of the app's is named as the one that was meant.
  */
 function copiedShapeSays(written: string, folder: string): string {
   return (
-    `"concept" ${show(written)} names a shape of a pack that a person copied into the workspace's "packs" folder ("${folder}"), and no operation takes such an id. ` +
-    'A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
+    `"concept" ${show(written)} ${copiedShapeForm(folder)}, and no operation takes such an id. ` +
+    'If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
   )
 }
 

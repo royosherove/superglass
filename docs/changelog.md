@@ -25,6 +25,9 @@
   Superglass's own packs and shapes stay as they are.
 - When an agent or a script names a shape of a pack of your own (`x-hello.router`), the answer now says what
   that id is and what to do instead. Such a shape is still added in the app only.
+- Two packs of your own with the same name are told apart: each shows its folder after the name, as in
+  `Valve · Twin pack (twin-a)`.
+- A drawing that holds shapes of a missing pack now says where that pack goes (`packs/c4`).
 - "Zoom to 100%" (the keys 0 and Ctrl+0, or Cmd+0 on a Mac) now ends at 100% even when you press it while
   the view is still moving, for example right after "Zoom to fit". So does a zoom to a percent that a script
   or an agent asks for: it ends at that percent.

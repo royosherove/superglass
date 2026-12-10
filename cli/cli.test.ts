@@ -229,7 +229,7 @@ describe('on a file, with no server', () => {
     expect(typo.err).toContain('superglass: "to" "Plannr" is not the id or the label of a shape in the diagram. Did you mean "Planner"?')
     const copied = await arch3d(['add-shape', file, '--concept', 'x-acme.router'], { cwd: dir })
     expect(copied.code).toBe(EXIT.refused)
-    expect(copied.err).toContain('"concept" "x-acme.router" names a shape of a pack that a person copied into the workspace\'s "packs" folder ("acme"), and no operation takes such an id. A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".')
+    expect(copied.err).toContain('"concept" "x-acme.router" has the form of the id of a shape from a pack in the workspace\'s "packs" folder (a pack "acme"), and no operation takes such an id. If that pack is there, a person adds the shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".')
     const batch = await arch3d(['apply', file, '-', '--json'], { cwd: dir, stdin: '[{"op":"layout"},{"op":"addShape","concept":"servce"}]' })
     expect(batch.code).toBe(EXIT.refused)
     expect(JSON.parse(batch.err)).toMatchObject({ exit: EXIT.refused, opIndex: 1, error: expect.stringContaining('ops[1] (addShape)') })

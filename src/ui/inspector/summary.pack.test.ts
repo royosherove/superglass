@@ -23,12 +23,12 @@ describe('selectionPack', () => {
   })
 
   it('says of a copied pack that is away that this workspace does not read it', () => {
-    expect(selectionPack([ofConcept(ROUTER)], [])).toBe('From the pack "hello", which is not read in this workspace.')
+    expect(selectionPack([ofConcept(ROUTER)], [])).toBe('From the copied pack "hello", which is not read in this workspace.')
   })
 
   it('names a folder of the longest name a pack may have whole', () => {
     const folder = 'a'.repeat(30)
-    expect(selectionPack([ofConcept(copiedShapeId(folder, 'router')!)], [])).toBe(`From the pack "${folder}", which is not read in this workspace.`)
+    expect(selectionPack([ofConcept(copiedShapeId(folder, 'router')!)], [])).toBe(`From the copied pack "${folder}", which is not read in this workspace.`)
   })
 
   it.each([

@@ -15,18 +15,33 @@ import { boundedTo } from '../../extend/packs/sentence'
 import { cutTo } from '../../factory/traces/names'
 import type { OwnShape } from './bodies'
 
-/** How many characters of a pack's own name are shown. */
+/** How many characters of a pack's own name, and of its folder's, are shown. */
 const NAME_MOST = 40
 
+/** A word of a pack's own, its name or its folder's, as it is shown: one line of what a person sees, 40 characters at the most. */
+const shown = (text: string): string => cutTo(seenLine(text), NAME_MOST)
+
 /** What a pack is called: its own name as one line of text, 40 characters at the most. */
-export const packNameOf = (pack: Pack): string => cutTo(seenLine(pack.name), NAME_MOST) || 'Unnamed pack'
+export const packNameOf = (pack: Pack): string => shown(pack.name) || 'Unnamed pack'
 
 /**
- * What a pack's group is called: its name, and where it came from. The name is the pack's own word; where it
- * came from is the app's.
+ * What a pack is called among the packs listed with it: its name, and its folder's name after it where another
+ * of them shows the same name, capitals aside ("Twin pack (twin-a)"). A folder's name is a stranger's text as a
+ * pack's name is, and is shown as one. A pack whose name is its folder's own says it once.
  */
-export function packTitle(pack: Pack): string {
+export function packNameAmong(pack: Pack, listed: readonly Pack[]): string {
   const name = packNameOf(pack)
+  const folder = shown(pack.id)
+  const hasTwin = listed.some((other) => other.id !== pack.id && packNameOf(other).toLowerCase() === name.toLowerCase())
+  return hasTwin && folder !== '' && folder !== name ? `${name} (${folder})` : name
+}
+
+/**
+ * What a pack's group is called: its name among the listed packs, and where it came from. The name is the pack's
+ * own word; where it came from is the app's.
+ */
+export function packTitle(pack: Pack, listed: readonly Pack[]): string {
+  const name = packNameAmong(pack, listed)
   return pack.byHand ? `${name} · copied by hand` : name
 }
 

@@ -1299,7 +1299,7 @@ describe('Inspector', () => {
     it('says in AI factory which copied pack the one selected shape comes from, right under the header while the pack is away', () => {
       withAPacksShape('factory')
       select({ nodeIds: ['router'] })
-      expect(pack()?.textContent).toBe('From the pack "hello", which is not read in this workspace.')
+      expect(pack()?.textContent).toBe('From the copied pack "hello", which is not read in this workspace.')
       expect(panel().querySelector('.insp__head')!.nextElementSibling).toBe(pack())
       expect(pack()!.closest('.insp__scroll')).toBeNull()
     })

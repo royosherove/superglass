@@ -105,6 +105,21 @@ describe('the shapes of a copied pack, laid', () => {
     expect(conceptById('x-more.router')).toBeDefined()
   })
 
+  it("say their pack's folder after its name while another listed pack shows the same name: named anew when the twin comes and plainly again when it goes, with nothing asked of their pack again", async () => {
+    const { roads, asked } = standIns({ valve: { ...ROUTER, name: 'Valve' } })
+    const twin = pack({ id: 'twin-a', name: 'Twin pack', shapes: ['valve'] })
+    const comes = pack({ id: 'twin-b', name: 'twin PACK', shapes: ['valve'] })
+    await layCopiedShapes(list(twin), roads)
+    expect(conceptById('x-twin-a.valve')?.name).toBe('Valve · Twin pack')
+    await layCopiedShapes(list(twin, comes), roads)
+    expect([conceptById('x-twin-a.valve')?.name, conceptById('x-twin-b.valve')?.name]).toEqual(['Valve · Twin pack (twin-a)', 'Valve · twin PACK (twin-b)'])
+    expect(getCommand('insert.concept.x-twin-a.valve')?.title).toBe('Valve · Twin pack (twin-a)')
+    await layCopiedShapes(list(twin), roads)
+    expect(conceptById('x-twin-a.valve')?.name).toBe('Valve · Twin pack')
+    expect(getCommand('insert.concept.x-twin-a.valve')?.title).toBe('Valve · Twin pack')
+    expect(asked).toHaveLength(2)
+  })
+
   it('stand under their pack\'s id where the folder and the file are named as the app\'s own, "kiro" and "agent.json": the app\'s AI agent and its Database stay what they were', async () => {
     const own = { agent: conceptById('agent'), database: conceptById('database') }
     await layCopiedShapes(list(pack({ id: 'kiro', name: 'Mine', shapes: ['agent'] })), standIns({ agent: { ...ROUTER, name: 'Database' } }).roads)
@@ -168,12 +183,12 @@ describe('a drawing with a shape of a pack that is away', () => {
     await layCopiedShapes(list(pack({ id: 'more', shapes: ['thing'] })), standIns({ thing: ROUTER }).roads)
     expect(toasts()).toEqual([])
     useDoc.getState().setDocument(drawingWith('x-hello.router', 'x-hello.crate', 'x-more.thing', 'agent').doc)
-    const says = '2 shapes of this drawing come from the pack "hello", which is not read in this workspace: they keep their look and run as plain shapes until the pack is back.'
+    const says = '2 shapes of this drawing come from the copied pack "hello", which is not read in this workspace: they keep their look and run as plain shapes until that pack is in "packs/hello".'
     expect(toasts()).toEqual([says])
     await layCopiedShapes(list(pack({ id: 'more', shapes: ['thing'] })), standIns({ thing: ROUTER }).roads)
     expect(toasts()).toEqual([says])
     useDoc.getState().setDocument(drawingWith('x-hello.router').doc)
-    expect(toasts().at(-1)).toBe('1 shape of this drawing comes from the pack "hello", which is not read in this workspace: it keeps its look and runs as a plain shape until the pack is back.')
+    expect(toasts().at(-1)).toBe('1 shape of this drawing comes from the copied pack "hello", which is not read in this workspace: it keeps its look and runs as a plain shape until that pack is in "packs/hello".')
     useDoc.getState().setDocument(drawingWith('agent').doc)
     expect(toasts()).toHaveLength(2)
   })
@@ -183,12 +198,12 @@ describe('a drawing with a shape of a pack that is away', () => {
     useDoc.getState().setDocument(drawingWith('x-hello.router', 'x-more.thing').doc)
     expect(toasts()).toHaveLength(1)
     await layCopiedShapes(list(), standIns({}).roads)
-    expect(toasts().at(-1)).toBe('2 shapes of this drawing come from the packs "hello" and "more", which are not read in this workspace: they keep their look and run as plain shapes until the packs are back.')
+    expect(toasts().at(-1)).toBe('2 shapes of this drawing come from the copied packs "hello" and "more", which are not read in this workspace: they keep their look and run as plain shapes until those packs are in "packs" under their names.')
   })
 
   it('names three packs and counts the rest', () => {
     const { doc } = drawingWith('x-a.one', 'x-b.one', 'x-c.one', 'x-d.one', 'x-e.one', 'x-a.two')
-    expect(awaySays(awayIn(doc))).toBe('6 shapes of this drawing come from the packs "a", "b", "c" and 2 more, which are not read in this workspace: they keep their look and run as plain shapes until the packs are back.')
+    expect(awaySays(awayIn(doc))).toBe('6 shapes of this drawing come from the copied packs "a", "b", "c" and 2 more, which are not read in this workspace: they keep their look and run as plain shapes until those packs are in "packs" under their names.')
     expect(awaySays(awayIn(drawingWith('agent').doc))).toBeNull()
   })
 })
@@ -200,9 +215,9 @@ function pictured(count: number) {
 }
 
 /** What the command of a copied shape puts in the hand, once it has; the hand is empty before the pick. */
-async function armed(file: string) {
+async function armed(file: string, folder = 'hello') {
   useUI.getState().setTool('select')
-  getCommand(`insert.concept.x-hello.${file}`)?.run()
+  getCommand(`insert.concept.x-${folder}.${file}`)?.run()
   await new Promise((done) => setTimeout(done, 20))
   return useUI.getState().placing
 }
@@ -332,6 +347,25 @@ describe('the pictures of a copied pack', () => {
     await wait(20)
     expect(toasts()).toEqual([])
     expect(useUI.getState().placing).toMatchObject({ own: { artSvg: 'artwork of picture of s0' } })
+  })
+
+  it('of two packs that each bring a shape "server" are two: each is asked of its own pack and lands with its own shape, and stays read when the twin goes and the shape is named anew', async () => {
+    const pictures: string[] = []
+    const roads: ShapeRoads = {
+      ask: async (folder, ids, _within, picture) => {
+        if (picture) pictures.push(folder)
+        return ids.map((id): PackShape => ({ id, text: JSON.stringify({ ...ROUTER, name: 'Server' }), picture: true, svg: picture ? `picture of ${folder}'s ${id}` : null }))
+      },
+      picture: async (text) => ({ svg: `artwork of ${text}`, problems: [] }),
+    }
+    const twin = pack({ id: 'twin-a', name: 'Twin pack', shapes: ['server'] })
+    await layCopiedShapes(list(twin, pack({ id: 'twin-b', name: 'Twin pack', shapes: ['server'] })), roads)
+    expect(await armed('server', 'twin-a')).toEqual({ own: { concept: 'x-twin-a.server', artSvg: "artwork of picture of twin-a's server", size: ROUTER.size } })
+    expect(await armed('server', 'twin-b')).toEqual({ own: { concept: 'x-twin-b.server', artSvg: "artwork of picture of twin-b's server", size: ROUTER.size } })
+    await layCopiedShapes(list(twin), roads)
+    expect(conceptById('x-twin-a.server')?.name).toBe('Server · Twin pack')
+    expect(await armed('server', 'twin-a')).toEqual({ own: { concept: 'x-twin-a.server', artSvg: "artwork of picture of twin-a's server", size: ROUTER.size } })
+    expect(pictures).toEqual(['twin-a', 'twin-b'])
   })
 
   it('are kept for 24 shapes at the most: the one read first then owes its picture again', async () => {

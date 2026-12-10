@@ -68,6 +68,13 @@ describe('the icons of a pack as tiles', () => {
     ])
   })
 
+  it('two packs that each bring a picture "server" are two tiles: each is asked of its own pack and holds its own picture', async () => {
+    const roads: IconRoads = { ...standIns().roads, ask: async (id, names) => names.map((name) => ({ name, svg: `<svg>${id}'s ${name}</svg>` })) }
+    const [first, second] = await Promise.all(['twin-a', 'twin-b'].map((id) => withMoreIcons(pack({ id, icons: ['server'] }), NO_TILES, roads)))
+    expect(first.shapes).toEqual([{ name: 'Server', body: { artSvg: "artwork of <svg>twin-a's server</svg>" } }])
+    expect(second.shapes).toEqual([{ name: 'Server', body: { artSvg: "artwork of <svg>twin-b's server</svg>" } }])
+  })
+
   it('a picture the importer makes no shape of, or breaks on, is no tile and is counted', async () => {
     const { roads } = standIns((text) => (text.includes('empty') ? 'nothing' : text.includes('broken') ? 'throws' : undefined))
     const tiles = await withMoreIcons(pack({ icons: ['empty', 'router', 'broken'] }), NO_TILES, roads)
@@ -131,20 +138,46 @@ describe('the icons of a pack as tiles', () => {
 })
 
 describe('what a pack is called in the list', () => {
+  /** What the one pack of a list is called. */
+  const titleAlone = (one: Pack): string => packTitle(one, [one])
+
   it('its name, and that it was copied by hand where the server says no more of it', () => {
-    expect(packTitle(pack())).toBe('Hello pack · copied by hand')
-    expect(packTitle(pack({ byHand: false }))).toBe('Hello pack')
+    expect(titleAlone(pack())).toBe('Hello pack · copied by hand')
+    expect(titleAlone(pack({ byHand: false }))).toBe('Hello pack')
   })
 
   it('one line of 40 characters at the most, with no mark that turns the text after it', () => {
     const turned = 'Ic\u202eons\nof a very long name that goes on and on and on and on'
-    const title = packTitle(pack({ name: turned, byHand: false }))
+    const title = titleAlone(pack({ name: turned, byHand: false }))
     expect(title).toBe('Icons of a very long name that goes on a')
     expect(title).toHaveLength(40)
   })
 
   it('a pack with no name left is said to have none', () => {
-    expect(packTitle(pack({ name: ' \u200f ' }))).toBe('Unnamed pack · copied by hand')
+    expect(titleAlone(pack({ name: ' \u200f ' }))).toBe('Unnamed pack · copied by hand')
+  })
+
+  it('its folder after its name where another listed pack shows the same name, capitals aside', () => {
+    const twin = pack({ id: 'twin-a', name: 'Twin pack' })
+    const other = pack({ id: 'other', name: 'Other' })
+    const listed = [twin, pack({ id: 'twin-b', name: 'TWIN PACK', byHand: false }), other]
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Twin pack (twin-a) · copied by hand', 'TWIN PACK (twin-b)', 'Other · copied by hand'])
+    expect(packTitle(twin, [twin, other])).toBe('Twin pack · copied by hand')
+  })
+
+  it('"Unnamed pack" twice is told apart by the folders too', () => {
+    const listed = [pack({ id: 'one', name: '' }), pack({ id: 'two', name: '\u200b' })]
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Unnamed pack (one) · copied by hand', 'Unnamed pack (two) · copied by hand'])
+  })
+
+  it("a name that is the folder's own is said once, beside a twin that says its folder", () => {
+    const listed = [pack({ id: 'acme', name: 'acme' }), pack({ id: 'acme-v2', name: 'acme' })]
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['acme · copied by hand', 'acme (acme-v2) · copied by hand'])
+  })
+
+  it("a folder's name is shown as a pack's name is: one line of 40 characters at the most, with no mark that turns the text after it", () => {
+    const listed = [pack({ id: 'tw\u202ein\nof a very long name that goes on and on and on and on', name: 'Twin pack' }), pack({ id: 'twin-b', name: 'Twin pack' })]
+    expect(packTitle(listed[0], listed)).toBe('Twin pack (twin of a very long name that goes on an) · copied by hand')
   })
 
   it('how many icons it has, in words', () => {
