@@ -104,7 +104,7 @@ test('T1, a few letters of a name: “reco” leads with the shape under “On t
   expect(errors).toEqual([])
 })
 
-test('T2, a command still leads where its name is said as well: “rev” adds a Reviewer as it always did, and the shapes of that name are one Down away', { tag: '@smoke' }, async ({ page }) => {
+test('T2, a command still leads where its name is said as well: “rev” adds a Reviewer as it always did, and the shapes of that name are one Down away', async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   await typeInList(page, 'rev')
   expect(await rows(page)).toEqual(['command: insert.concept.reviewer', 'item: Reviewer', 'item: Review app', 'item: Reviewer approves', 'command: insert.concept.review-app', 'command: insert.concept.reviewer-agent'])

@@ -82,6 +82,9 @@ test.describe('the AI factory interface', () => {
   test('P plays the scenario and the piece of work comes to an end; the apostrophe steps', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
     await factoryReady(page)
+    // Build says which part of the scenario P plays: the lead, one piece of work. Build can load after the run's
+    // store, and a P pressed before it plays the whole load, which Build pauses as it comes.
+    await page.waitForFunction(() => !!window.__app.factory.build)
     await page.keyboard.press('p')
     await factoryReady(page, true)
     const playing = await run(page)

@@ -202,7 +202,7 @@ describe('the smoke list of the browser tests', () => {
       'explain-card.spec.ts': 2,
       'explain-rich.spec.ts': 1,
       'factory.spec.ts': 4,
-      'find-item.spec.ts': 4,
+      'find-item.spec.ts': 3,
       'flow-dialogs.spec.ts': 2,
       'inside-links.spec.ts': 2,
       'layer-delete-key.spec.ts': 1,

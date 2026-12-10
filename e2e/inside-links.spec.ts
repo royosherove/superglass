@@ -215,10 +215,11 @@ test('a press on the name on a plate leaves the diagram for that shape, nothing 
   await insideCi(page)
   const before = await written(page)
   await pressAt(page, (await plateOnPage(page, 'from Source control')).words)
+  // The way back is said once, with the chord the command has. The message goes by itself after three seconds, so
+  // it is read first: the view may take longer than that to come to rest.
+  await expect(page.getByText(/^At Source control\. Go back returns inside \(.+\)\.$/)).toBeVisible()
   await standsOutsideAt(page, 'Source control')
   expect(await written(page)).toBe(before)
-  // The way back is said once, with the chord the command has.
-  await expect(page.getByText(/^At Source control\. Go back returns inside \(.+\)\.$/)).toBeVisible()
   await expect(page.getByTestId('inside-left-status')).toHaveText('Left “Inside CI”. At Source control, in “AI software factory”. Go back returns.')
 
   // Back inside, at the shape the app sends that work to; forward goes out again.

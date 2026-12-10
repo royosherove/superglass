@@ -74,6 +74,8 @@ async function give(page: Page, team: string): Promise<void> {
 test('the lens Teams says where to begin on a drawing with no team, and rings nothing', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, 'sample=review-bottleneck&mode=2d&lens=teams')
   expect(await legend(page)).toEqual(['Shapes show: Teams', 'No shape has a team yet. Select shapes, then Set the team…'])
+  // The legend can stand before the part of the app that says what the stage draws has loaded: the rings are read from it.
+  await page.waitForFunction(() => !!window.__app.factory?.stage)
   expect(await rings(page, ['Coding agents', 'Reviewers', 'Main branch'])).toEqual([null, null, null])
 })
 
