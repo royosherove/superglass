@@ -1,33 +1,37 @@
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
-import { diagramFile } from '../../server/workspace'
+import { diagramFile, refuseSecondFile } from '../../server/workspace'
 import { summarize } from '../../src/api'
 import { COMMAND_REQUEST } from '../../src/api/describeRepo'
 import { show, showLines } from '../../src/api/fields'
-import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
-import { text } from '../args'
+import { NAME as PRODUCT_NAME, TECH } from '../../src/name.mjs'
+import { flag, text } from '../args'
 import type { Parsed } from '../args'
 import { ableAgent, ask, forgetChat, listed, lookAtAgents } from '../bench/agent'
-import type { Agent, Look } from '../bench/agent'
+import type { Agent, Answered, Look } from '../bench/agent'
+import { confirmed } from '../bench/confirm'
 import { ServerError } from '../client'
 import type { ArchClient, FetchedDiagram, Health } from '../client'
 import { GLOBAL_HELP } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
+import type { ExitCode } from '../errors'
+import { sameFolder, writeDiagramFile } from '../files'
 import { counts, plural } from '../format'
 import { serverLookedAt } from '../host/found'
 import { commandName } from '../host/installed'
 import type { Io } from '../io'
-import { pathSaid } from '../pathSaid'
-import { expandHome } from '../where'
+import { failureSaid, pathSaid } from '../pathSaid'
+import { expandHome, shown } from '../where'
 import { onInterrupt } from './agentBench'
 
 /**
  * `superglass describe <folder>`: the command line's way to have the app's agent draw the architecture of a repo.
  * It asks the agent of the RUNNING app, which alone starts agents: it makes a new, empty diagram, sends one
  * message about it with the folder, as the Agent tab sends one, waits for the turn's end and says where the
- * diagram is. Nothing is made and nobody is asked before the folder, the app and the agent are known.
+ * diagram is. With `--out` the diagram is also written to a file that the person names. Nothing is made and
+ * nobody is asked before the folder, the app, the agent and that file are known.
  */
 const NAME = 'describe'
 
@@ -61,6 +65,40 @@ async function agentAsked(client: ArchClient, id: string | undefined): Promise<{
   return { agent: ableAgent(look, id ?? look.default), look }
 }
 
+/** The file that `--out` names. */
+interface Copy {
+  file: string
+  /** The file as a person who stands in the folder would write it. */
+  said: string
+  /** A file was there when the command looked, and the person gave it up: by "y", or by --yes. */
+  there: boolean
+}
+
+/**
+ * The file that `--out` names, looked at before anything is made or anybody is asked: a place that cannot take
+ * the copy must not cost a whole run, and a file that is there is the person's to give up.
+ */
+async function copyAsked(written: string, yes: boolean, workspace: string, io: Io): Promise<Copy> {
+  const file = path.resolve(io.cwd, expandHome(written, io.home))
+  const said = shown(file, io.cwd)
+  const there = await stat(file).catch(() => null)
+  if (there?.isDirectory()) throw new UsageError(`--out takes a file, and ${said} is a folder.`, NAME)
+  if (await sameFolder(path.dirname(file), workspace)) throw new CliError(`${said} is in the workspace of the running app, where the new diagram is kept anyway. Leave --out out, or name a file in another folder.`, EXIT.refused)
+  refuseSecondFile(path.dirname(file), file, 'copy')
+  if (there === null) return { file, said, there: false }
+  const overwritten = `${said} already exists and will be overwritten`
+  if (yes) io.err(`Warning: ${overwritten}.`)
+  else if (!(await confirmed(`${overwritten} (--yes skips this question).`, io))) throw new CliError(`Nothing was asked, and ${said} is as it was.`, EXIT.refused)
+  return { file, said, there: true }
+}
+
+/** Writes the copy, whole or not at all. One that cannot be written loses nothing: the diagram is in the app, and the failure says where. */
+async function writeCopy(copy: Copy, { id, document }: FetchedDiagram, url: string): Promise<void> {
+  await writeDiagramFile(copy.file, document).catch((error: unknown) => {
+    throw new CliError(`Could not write ${copy.said}: ${failureSaid(error)}. The diagram is in the app as ${show(id)}: ${url}`, EXIT.failed, { id, url })
+  })
+}
+
 /**
  * What is kept of the command's diagram where no whole drawing came of it, as a sentence; null where nothing is.
  * A diagram that holds no shape is taken away, at the revision that was read: one that somebody changed since
@@ -84,51 +122,71 @@ const sentences = (...parts: (string | null)[]): string => parts.filter((part) =
 /** Why a turn did not end well, as a sentence that ends: the server closes some with what the agent's program said, which may end anyhow. */
 const ended = (why: string): string => (/[.!?]$/.test(why) ? why : `${why}.`)
 
+/** Says what leaves this computer and where to watch, then asks the agent once and waits for the turn's end. Ctrl+C stops the turn; a second one ends the command at once. */
+async function askedOnce(io: Io, client: ArchClient, agent: Agent, chat: string, diagram: string, folder: string): Promise<Answered> {
+  io.err(`${agent.name} reads ${pathSaid(folder)} and draws its architecture. What it reads is sent to its provider.`)
+  io.err(`Watch it draw at ${client.urlOf(diagram)}. This can take some minutes. Ctrl+C stops it.`)
+  const stop = new AbortController()
+  const unheard = onInterrupt(() => {
+    io.err(`Interrupted: stopping ${agent.name}. Interrupt once more to end at once.`)
+    stop.abort()
+  })
+  return ask(client, chat, { diagram, message: COMMAND_REQUEST, folder, harness: agent.id }, stop.signal).finally(unheard)
+}
+
+/** Why no whole drawing came of the turn, and the exit code that says so. `gone`: the diagram held no shape and was taken away. */
+function whyNot(agent: Agent, look: Look, { refusal, code, turn }: Answered, answer: string, gone: boolean): { what: string; exit: ExitCode } {
+  if (refusal === undefined) return { what: sentences(`${agent.name} drew nothing.`, answer === '' ? null : `It said: ${showLines(answer)}`), exit: EXIT.failed }
+  if (turn !== null) return { what: sentences(`${agent.name} did not finish: ${ended(showLines(refusal))}`, gone ? 'Nothing was drawn.' : null), exit: EXIT.failed }
+  // The server started no turn. Its sentence for an agent that takes no folder speaks of the Agent tab's field: here the way on is --agent.
+  return { what: code === 'harness-no-folder' ? `${agent.name} cannot work in a folder yet. Name another agent with --agent <id>. This server has: ${listed(look.agents)}.` : refusal, exit: EXIT.refused }
+}
+
 async function describe(ctx: Context, args: Parsed): Promise<Outcome> {
   // Everywhere else --dir means "work on this folder, without a server". A folder has no agent, and a flag that is dropped in silence would look as if it had been heard.
   if (ctx.globals.dir !== undefined) throw new UsageError(`"${NAME}" asks the agent of a running app, so --dir means nothing to it. Leave --dir out, or name the app with --server <url>.`, NAME)
   const folder = await folderTyped(args.positionals[0], ctx.io)
   const { client, health } = await runningApp(ctx)
   const { agent, look } = await agentAsked(client, text(args, 'agent'))
+  const out = text(args, 'out')
+  const copy = out === undefined ? null : await copyAsked(out, flag(args, 'yes') === true, health.workspace, ctx.io)
 
   const diagram = (await client.create({ name: `${path.basename(folder)} architecture` })).id
-  const url = client.urlOf(diagram)
-  ctx.io.err(`${agent.name} reads ${pathSaid(folder)} and draws its architecture. What it reads is sent to its provider.`)
-  ctx.io.err(`Watch it draw at ${url}. This can take some minutes. Ctrl+C stops it.`)
   const chat = `${NAME}-${randomUUID()}`
-  const stop = new AbortController()
-  const unheard = onInterrupt(() => {
-    ctx.io.err(`Interrupted: stopping ${agent.name}. Interrupt once more to end at once.`)
-    stop.abort()
-  })
-  const { refusal, code, turn } = await ask(client, chat, { diagram, message: COMMAND_REQUEST, folder, harness: agent.id }, stop.signal).finally(unheard)
-
+  const answered = await askedOnce(ctx.io, client, agent, chat, diagram, folder)
   const drawn = await client.get(diagram)
   const summary = summarize(drawn.document)
-  const answer = typeof turn?.text === 'string' ? turn.text : ''
-  if (refusal === undefined && summary.shapes > 0) {
+  const url = client.urlOf(diagram)
+  const answer = typeof answered.turn?.text === 'string' ? answered.turn.text : ''
+  if (answered.refusal === undefined && summary.shapes > 0) {
+    if (copy !== null) await writeCopy(copy, drawn, url)
     const file = diagramFile(health.workspace, diagram)
     return {
-      json: { id: diagram, name: drawn.name, folder, agent: agent.id, file, url, summary, answer },
-      text: [`Drew ${show(drawn.name)}: ${counts(summary)}.`, ...(answer === '' ? [] : [showLines(answer)]), `File: ${file}`, `Open it at ${url}`].join('\n'),
+      json: { id: diagram, name: drawn.name, folder, agent: agent.id, file, url, summary, answer, ...(copy === null ? {} : { out: copy.file }) },
+      text: [
+        `Drew ${show(drawn.name)}: ${counts(summary)}.`,
+        ...(answer === '' ? [] : [showLines(answer)]),
+        `File: ${file}`,
+        ...(copy === null ? [] : [`Copy: ${pathSaid(copy.file)}${copy.there ? ' (overwritten)' : ''}`]),
+        `Open it at ${url}`,
+      ].join('\n'),
     }
   }
 
-  // No whole drawing came of it. What is no result is taken away again: the chat, and the diagram where it holds no shape.
+  // No whole drawing came of it. What is no result is taken away again: the chat, and the diagram where it holds no shape. The file of --out is not touched.
   await forgetChat(client, chat)
   const kept = await keptOf(client, drawn, summary.shapes)
-  if (refusal === undefined) throw new CliError(sentences(`${agent.name} drew nothing.`, answer === '' ? null : `It said: ${showLines(answer)}`, kept), EXIT.failed)
-  if (turn !== null) throw new CliError(sentences(`${agent.name} did not finish: ${ended(showLines(refusal))}`, kept ?? 'Nothing was drawn.'), EXIT.failed)
-  // The server started no turn. Its sentence for an agent that takes no folder speaks of the Agent tab's field: here the way on is --agent.
-  const why = code === 'harness-no-folder' ? `${agent.name} cannot work in a folder yet. Name another agent with --agent <id>. This server has: ${listed(look.agents)}.` : refusal
-  throw new CliError(sentences(why, kept), EXIT.refused)
+  const { what, exit } = whyNot(agent, look, answered, answer, kept === null)
+  const untouched = copy === null ? null : `${copy.said} ${copy.there ? 'is as it was' : 'was not written'}.`
+  // A diagram that is kept stands last, with its address, and a script finds it in the failure's own fields.
+  throw new CliError(sentences(what, untouched, kept), exit, kept === null ? {} : { id: diagram, url })
 }
 
 export const describeCommand: Command = {
   name: NAME,
   group: 'Diagrams',
   summary: "draw the architecture of a repo's folder as a new diagram: your agent reads the folder",
-  usage: `${PRODUCT_NAME.command} ${NAME} <folder> [--agent <id>] [options]`,
+  usage: `${PRODUCT_NAME.command} ${NAME} <folder> [--agent <id>] [--out <file>] [--yes] [options]`,
   help: `Asks the agent of the running ${PRODUCT_NAME.display} app to read a repo's folder and draw the architecture of the
 product in it, as a new diagram named "<the folder's name> architecture". The agent gets the same instructions
 as in the Agent tab with that folder set. Start the app first: ${PRODUCT_NAME.command} start.
@@ -144,19 +202,23 @@ Options
   --agent <id>           the agent that reads and draws, as the app lists it (default: the one the chat
                          starts with). Not every agent can work in a folder: the command then names those
                          the app has
+  --out <file>           also write the new diagram to this file, once the agent has drawn. The diagram stays
+                         in the app. If the file exists, the command asks before it starts anything
+  --yes                  overwrite the file that --out names without the question; the command still warns
 
 The agent is asked through the running app, so --dir means nothing to this command: name the app with --server.
 
-Exit codes: 0 drawn; 1 the agent was asked and no whole drawing came of it; 2 the command line; 3 no such
-folder; 4 refused (your home folder, an agent that cannot work in a folder); 5 no app answers, or the agent
-is not installed.
+Exit codes: 0 drawn; 1 the agent was asked and no whole drawing came of it, or the file of --out could not
+be written; 2 the command line; 3 no such folder; 4 refused (your home folder, an agent that cannot work in a
+folder, a file of --out that you did not give up); 5 no app answers, or the agent is not installed.
 
 ${GLOBAL_HELP}
 
 Examples
   ${PRODUCT_NAME.command} ${NAME} .
-  ${PRODUCT_NAME.command} ${NAME} ~/code/shop --agent claude`,
-  options: { agent: { type: 'string' } },
+  ${PRODUCT_NAME.command} ${NAME} ~/code/shop --agent claude
+  ${PRODUCT_NAME.command} ${NAME} . --out docs/architecture${TECH.drawing.written}`,
+  options: { agent: { type: 'string' }, out: { type: 'string' }, yes: { type: 'boolean' } },
   positionals: [1, 1],
   run: describe,
 }

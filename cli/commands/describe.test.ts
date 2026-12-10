@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { IncomingMessage } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -13,6 +14,7 @@ import { eventNames } from '../bench/agent'
 import { agentAtWork } from '../bench/testing'
 import { ArchClient, ServerError } from '../client'
 import { EXIT } from '../errors'
+import { readDiagramFile } from '../files'
 import { commandName } from '../host/installed'
 import type { Io } from '../io'
 import { run } from '../run'
@@ -97,8 +99,8 @@ interface Ran {
   err: string
 }
 
-/** Runs one command line from the folder `root`; `said` hears each line of standard error as it is written. */
-async function typed(argv: readonly string[], said: (line: string) => void = () => undefined): Promise<Ran> {
+/** Runs one command line from the folder `root`, with `stdin` as what the person types; `said` hears each line of standard error as it is written. */
+async function typed(argv: readonly string[], said: (line: string) => void = () => undefined, stdin = ''): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -108,7 +110,7 @@ async function typed(argv: readonly string[], said: (line: string) => void = () 
       said(text)
     },
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
-    readStdin: async () => '',
+    readStdin: async () => stdin,
     env: {},
     cwd: root,
     home: path.join(root, 'home'),
@@ -119,6 +121,18 @@ async function typed(argv: readonly string[], said: (line: string) => void = () 
 
 /** `superglass describe …` at this file's server, or at another address. */
 const describeRepo = (args: readonly string[], said?: (line: string) => void, at: string = server.url): Promise<Ran> => typed(['describe', ...args, '--server', at], said)
+
+/** `superglass describe …` at this file's server, by a person who types `answer` where the command asks. */
+const describeAnswering = (answer: string, args: readonly string[]): Promise<Ran> => typed(['describe', ...args, '--server', server.url], undefined, answer)
+
+/** Interrupts the run of `args` once the agent is at work and a shape has been added to the diagram `id`. */
+const interruptedAfterDrawing = (id: string, args: readonly string[]): Promise<Ran> =>
+  describeRepo(args, (line) => {
+    if (!line.startsWith('Watch it draw')) return
+    void agentAtWork(server)
+      .then(() => client.applyOps(id, [{ op: 'addShape', concept: 'service', label: 'Drawn meanwhile' }]))
+      .then(() => process.emit('SIGINT', 'SIGINT'))
+  })
 
 const diagrams = async (): Promise<string[]> => (await client.list()).map((diagram) => diagram.id)
 const chats = async (): Promise<string[]> => ((await client.request('GET', '/api/agent/chats')).body as { chats: { chatId: string }[] }).chats.map((chat) => chat.chatId)
@@ -282,14 +296,7 @@ describe('where no drawing comes of it', () => {
 
   it('interrupted after something was drawn: the diagram is kept, and the failure says where it is', async () => {
     const half = await repo('half')
-    const { ran, diagrams: left, chats: kept } = await leftBy(() =>
-      describeRepo([half, '--agent', HANGS.id], (line) => {
-        if (!line.startsWith('Watch it draw')) return
-        void agentAtWork(server)
-          .then(() => client.applyOps('half-architecture', [{ op: 'addShape', concept: 'service', label: 'Drawn meanwhile' }]))
-          .then(() => process.emit('SIGINT', 'SIGINT'))
-      }),
-    )
+    const { ran, diagrams: left, chats: kept } = await leftBy(() => interruptedAfterDrawing('half-architecture', [half, '--agent', HANGS.id]))
     expect(ran.err).toContain(`superglass: ${HANGS.name} did not finish: The turn was stopped. What it drew so far is kept as "half-architecture" (1 shape): ${addressOf('half-architecture')}`)
     expect(ran.code).toBe(EXIT.failed)
     expect(left).toEqual(['half-architecture'])
@@ -305,6 +312,133 @@ describe('where no drawing comes of it', () => {
     expect(ran.err).toContain(`superglass: ${SILENT.name} drew nothing. It said: Hello from the fake agent. "raced-architecture" was changed meanwhile and is kept: ${addressOf('raced-architecture')}`)
     expect(left).toEqual(['raced-architecture'])
     expect(kept).toEqual([])
+  })
+})
+
+describe('with --json, a failure that keeps a diagram', () => {
+  it('holds the diagram\'s id and its address beside the error and the exit code', async () => {
+    const ran = await interruptedAfterDrawing('named-architecture', [await repo('named'), '--agent', HANGS.id, '--json'])
+    expect(ran.code).toBe(EXIT.failed)
+    expect(JSON.parse(ran.err.split('\n').at(-1) ?? '')).toEqual({
+      error: `${HANGS.name} did not finish: The turn was stopped. What it drew so far is kept as "named-architecture" (1 shape): ${addressOf('named-architecture')}`,
+      exit: EXIT.failed,
+      id: 'named-architecture',
+      url: addressOf('named-architecture'),
+    })
+  })
+})
+
+describe('--out: a copy in a file that the person names', () => {
+  /** A diagram's file in the folder `docs` of where the person stands, as it is typed and whole. */
+  const inDocs = (stem: string): { typed: string; whole: string } => ({ typed: `docs/${stem}${TECH.drawing.written}`, whole: path.join(root, 'docs', `${stem}${TECH.drawing.written}`) })
+  const diagramIn = async (file: string): Promise<unknown> => (await readDiagramFile(file)).document
+  /** A file that is there before the command runs. */
+  async function there(stem: string): Promise<{ typed: string; whole: string }> {
+    const file = inDocs(stem)
+    await mkdir(path.dirname(file.whole), { recursive: true })
+    await writeFile(file.whole, 'as it was')
+    return file
+  }
+
+  it('a new file: once the agent has drawn, the diagram is also written there, equal to the workspace\'s, and the result names the copy', async () => {
+    const copy = inDocs('architecture')
+    const { ran, diagrams: made } = await leftBy(async () => describeRepo([await repo('copied'), '--agent', DRAWS.id, '--out', copy.typed]))
+    expect(ran.code).toBe(EXIT.ok)
+    expect(made).toEqual(['copied-architecture'])
+    expect(ran.out.split('\n').slice(-3)).toEqual([`File: ${fileOf('copied-architecture')}`, `Copy: ${copy.whole}`, `Open it at ${addressOf('copied-architecture')}`])
+    expect(await diagramIn(copy.whole)).toEqual(await diagramIn(fileOf('copied-architecture')))
+  })
+
+  it('with --json the result holds the copy\'s file as "out"', async () => {
+    const copy = inDocs('as-json')
+    const ran = await describeRepo([await repo('copied'), '--agent', DRAWS.id, '--out', copy.typed, '--json'])
+    expect(JSON.parse(ran.out)).toMatchObject({ file: fileOf('copied-architecture-2'), out: copy.whole })
+  })
+
+  it('a file that is there, and no answer to the question: exit 4, its bytes as they were, no diagram is made and no request reaches the chats', async () => {
+    const file = await there('unanswered')
+    let left: Awaited<ReturnType<typeof leftBy>> | undefined
+    const reached = await chatRequestsOf(async () => {
+      left = await leftBy(async () => describeRepo([await repo('shop'), '--agent', DRAWS.id, '--out', file.typed]))
+    })
+    expect(left?.ran.code).toBe(EXIT.refused)
+    expect(left?.ran.err.split('\n')).toEqual([
+      `${file.typed} already exists and will be overwritten (--yes skips this question). Go on? Type y and Enter (anything else: nothing is asked).`,
+      `superglass: Nothing was asked, and ${file.typed} is as it was.`,
+    ])
+    expect(await readFile(file.whole, 'utf8')).toBe('as it was')
+    expect(left?.diagrams).toEqual([])
+    expect(reached).toEqual(['GET /api/agent/chats', 'GET /api/agent/chats'])
+  })
+
+  it('"y" to the question: the file is overwritten, and the result says so', async () => {
+    const file = await there('answered')
+    const { ran, diagrams: made } = await leftBy(async () => describeAnswering('y\n', [await repo('answered'), '--agent', DRAWS.id, '--out', file.typed]))
+    expect(ran.code).toBe(EXIT.ok)
+    expect(ran.out).toContain(`\nCopy: ${file.whole} (overwritten)\n`)
+    expect(await diagramIn(file.whole)).toEqual(await diagramIn(fileOf(made[0])))
+  })
+
+  it('--yes: the file is overwritten after a warning on standard error, and nothing is asked', async () => {
+    const file = await there('warned')
+    const { ran, diagrams: made } = await leftBy(async () => describeRepo([await repo('warned'), '--agent', DRAWS.id, '--out', file.typed, '--yes']))
+    expect(ran.code).toBe(EXIT.ok)
+    expect(ran.err.split('\n')[0]).toBe(`Warning: ${file.typed} already exists and will be overwritten.`)
+    expect(ran.err).not.toContain('Go on?')
+    expect(ran.out).toContain(`\nCopy: ${file.whole} (overwritten)\n`)
+    expect(await diagramIn(file.whole)).toEqual(await diagramIn(fileOf(made[0])))
+  })
+
+  it.each([FAILS, SILENT])('--yes and an agent that $id: the file\'s bytes are as they were, and the failure says so', async (agent) => {
+    const file = await there(`after-${agent.id}`)
+    const ran = await describeRepo([await repo('shop'), '--agent', agent.id, '--out', file.typed, '--yes'])
+    expect(ran.code).toBe(EXIT.failed)
+    expect(ran.err.split('\n').at(-1)).toMatch(new RegExp(`^superglass: ${agent.name} .* ${file.typed.replaceAll('.', '\\.')} is as it was\\.$`))
+    expect(await readFile(file.whole, 'utf8')).toBe('as it was')
+  })
+
+  it('a run that draws nothing writes no file where none was, and the failure says so', async () => {
+    const file = inDocs('never')
+    const ran = await describeRepo([await repo('shop'), '--agent', SILENT.id, '--out', file.typed])
+    expect(ran.code).toBe(EXIT.failed)
+    expect(ran.err.split('\n').at(-1)).toBe(`superglass: ${SILENT.name} drew nothing. It said: Hello from the fake agent. ${file.typed} was not written.`)
+    expect(existsSync(file.whole)).toBe(false)
+  })
+
+  it('a folder as --out: exit 2, and nothing is made', async () => {
+    const { ran, diagrams: left } = await leftBy(async () => describeRepo([await repo('shop'), '--agent', DRAWS.id, '--out', 'code']))
+    expect(ran.code).toBe(EXIT.usage)
+    expect(ran.err).toContain('superglass: --out takes a file, and code is a folder.')
+    expect(left).toEqual([])
+  })
+
+  it('a file in the workspace of the running app: exit 4, and nothing is made', async () => {
+    const inWorkspace = `workspace/copy${TECH.drawing.written}`
+    const { ran, diagrams: left } = await leftBy(async () => describeRepo([await repo('shop'), '--agent', DRAWS.id, '--out', inWorkspace]))
+    expect(ran.code).toBe(EXIT.refused)
+    expect(ran.err).toBe(`superglass: ${inWorkspace} is in the workspace of the running app, where the new diagram is kept anyway. Leave --out out, or name a file in another folder.`)
+    expect(left).toEqual([])
+  })
+
+  it('a file that would be a diagram\'s second one in its folder: exit 4, with the two ways on of --out, and nothing is made', async () => {
+    const earlier = TECH.drawing.read.find((ending) => ending !== TECH.drawing.written)
+    await mkdir(path.join(root, 'elsewhere'), { recursive: true })
+    await writeFile(path.join(root, 'elsewhere', `flow${earlier}`), 'a diagram under its earlier ending')
+    const { ran, diagrams: left } = await leftBy(async () => describeRepo([await repo('shop'), '--agent', DRAWS.id, '--out', `elsewhere/flow${TECH.drawing.written}`]))
+    expect(ran.code).toBe(EXIT.refused)
+    expect(ran.err).toBe(`superglass: "flow" already has a file in the workspace, flow${earlier}, and the workspace opens no diagram that has two files: write the copy to another name or folder, or to flow${earlier}, which replaces what that file holds.`)
+    expect(left).toEqual([])
+  })
+
+  it('a copy that cannot be written after the drawing: exit 1, the failure says where the diagram is, and with --json holds its id and its address', async () => {
+    await writeFile(path.join(root, 'blocked'), 'a file where the copy\'s folder would be')
+    const out = `blocked/late${TECH.drawing.written}`
+    const { ran, diagrams: left } = await leftBy(async () => describeRepo([await repo('late'), '--agent', DRAWS.id, '--out', out, '--json']))
+    expect(ran.code).toBe(EXIT.failed)
+    expect(left).toEqual(['late-architecture'])
+    const failure = JSON.parse(ran.err.split('\n').at(-1) ?? '') as { error: string }
+    expect(failure).toMatchObject({ exit: EXIT.failed, id: 'late-architecture', url: addressOf('late-architecture') })
+    expect(failure.error).toMatch(new RegExp(`^Could not write ${out.replaceAll('.', '\\.')}: .+\\. The diagram is in the app as "late-architecture": ${addressOf('late-architecture').replaceAll('.', '\\.').replaceAll('?', '\\?')}$`))
   })
 })
 

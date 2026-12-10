@@ -191,6 +191,7 @@ export function refuseLyingTwice(dir: string, id: string): void {
 const WAYS_ON = {
   export: (there: string): string => `export to another name or folder, or to ${there}`,
   new: (there: string): string => `write the new diagram to a file of another name or in another folder, or to ${there} with --force`,
+  copy: (there: string): string => `write the copy to another name or folder, or to ${there}`,
 }
 
 /** What is said of a path at which a new file would be an id's second one: the file that is there, and the two ways on of the door that asks. */
