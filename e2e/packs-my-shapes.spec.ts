@@ -624,6 +624,8 @@ for (const { where, query } of INTERFACES) {
       await page.keyboard.press('/')
       await page.keyboard.type('crate hello')
       await page.locator('[role="option"][data-command="insert.concept.x-hello.crate"]').click()
+      // The pick asks for the crate's file; then the crate is in the hand.
+      await expect.poll(async () => (await atHand(page)).tool).toBe('place')
       const centre = await stageCentre(page)
       await page.mouse.click(centre.x - 140, centre.y + 190)
       await expect.poll(() => shapeOfConcept(page, 'x-hello.crate').catch(() => null)).toMatchObject({ kind: 'box' })
