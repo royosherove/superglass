@@ -4,6 +4,6 @@
   "group": "Architecture",
   "kind": "diamond",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings merge approval code review pull request branch protection code owner auto-merge gate",
+  "words": "abstract bindings merge approval code review pull branch protection auto-merge gate approve",
   "order": 3310
 }

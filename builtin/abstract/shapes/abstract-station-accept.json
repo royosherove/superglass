@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings accept merge pull request approve review main branch protection land",
+  "words": "abstract bindings accept merge pull request main branch land",
   "order": 3270
 }

@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings intake inbox triage ticket alarm webhook request schedule backlog sources",
+  "words": "abstract bindings intake inbox triage ticket request backlog sources issue",
   "order": 3230
 }

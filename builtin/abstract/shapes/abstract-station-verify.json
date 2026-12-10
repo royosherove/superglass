@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings verify test check review scan evidence acceptance preview quality verdict",
+  "words": "abstract bindings verify test scan evidence acceptance preview quality verdict ci",
   "order": 3260
 }

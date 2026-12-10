@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings learn feedback incident review postmortem lessons evals memory scorecard metrics improve",
+  "words": "abstract bindings learn feedback incident review postmortem lessons evals scorecard improve retro",
   "order": 3290
 }

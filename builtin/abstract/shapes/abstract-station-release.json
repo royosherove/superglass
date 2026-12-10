@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings release deploy rollout canary ship production promote rollback flag publish",
+  "words": "abstract bindings release deploy rollout canary ship production promote publish launch",
   "order": 3280
 }

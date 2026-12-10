@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { findConcepts } from '../api/catalogue'
+import { parseArtwork } from '../art/parse'
 import { packArtwork, shapeThemes } from '../art/registry'
 import signs from '../art/signs.json'
+import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
 import { shippedPacks } from '../packs/shipped'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
@@ -32,8 +34,8 @@ const SHAPES = [
   gate('spec', 'Spec gate', 'Spec gate'),
   gate('merge', 'Merge gate', 'Merge gate'),
   gate('deploy', 'Deploy gate', 'Deploy gate'),
-  gate('binding-change', 'Binding-change gate', 'Binding change'),
-  gate('production-action', 'Production action gate', 'Action gate'),
+  gate('binding-change', 'Binding-change gate', 'Binding gate'),
+  gate('production-action', 'Production action gate', 'Ops gate'),
 ]
 const IDS: readonly string[] = SHAPES.map((shape) => shape.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -87,6 +89,21 @@ describe('how an abstract binding is drawn', () => {
     expect(new Set(IDS.map((id) => JSON.stringify(packArtwork(`tiles/${id}`)))).size).toBe(IDS.length)
   })
 
+  it('is the tile that the app\'s own tile maker draws with the sign of its row in the table of signs', () => {
+    for (const id of IDS) {
+      const made = fallbackTile({ ...concept(id), glyph: SIGNS[id].glyph })
+      expect(packArtwork(`tiles/${id}`), id).toEqual(parseArtwork(made as string).artwork)
+    }
+  })
+
+  it.each([
+    ['abstract-slot', 'scan', 'the four corners of an empty frame'],
+    ['abstract-station-accept', 'merge', 'two lines joining into one'],
+    ['abstract-gate-production-action', 'wrench', 'a wrench'],
+  ])('%s wears the sign "%s": %s', (id, sign) => {
+    expect(SIGNS[id]?.glyph).toBe(sign)
+  })
+
   it('wears, in each of the six other sets, that set\'s picture of the built-in shape it is most like', () => {
     expect(others).toHaveLength(6)
     for (const { id, wears } of SHAPES) {
@@ -137,8 +154,8 @@ describe('finding the abstract bindings', () => {
     ['learn', 'abstract-station-learn'],
     ['definition', 'abstract-definition'],
     ['slot', 'abstract-slot'],
-    ['binding change', 'abstract-gate-binding-change'],
-    ['action gate', 'abstract-gate-production-action'],
+    ['binding gate', 'abstract-gate-binding-change'],
+    ['ops gate', 'abstract-gate-production-action'],
   ])('"%s", the whole name or the whole label of a shape of the pack, leads to it in the Library', (typed, id) => {
     expect(leads(typed)).toBe(id)
   })
@@ -158,7 +175,51 @@ describe('finding the abstract bindings', () => {
     ['review', 'reviewer-agent'],
     ['plan', 'planning'],
     ['rollback', 'rollback'],
+    ['environments', 'cd-pipeline'],
+    ['metrics', 'monitoring'],
+    ['migration', 'domain-owner'],
+    ['capability', 'mcp-server'],
+    ['issue', 'production-issue'],
+    ['develop', 'developer'],
+    ['ci', 'ci-fixer-agent'],
+    ['launch', 'release'],
+    ['approve', 'reviewer'],
+    ['ops', 'on-call'],
   ])('"%s" still leads to the shape it led to before the pack came', (typed, id) => {
     expect(leads(typed)).toBe(id)
+  })
+
+  it.each([
+    ['header', 'abstract-definition'],
+    ['refine', 'abstract-station-specify'],
+    ['retro', 'abstract-station-learn'],
+  ])('"%s", a word that people type for a shape of the pack and that found nothing before, leads to it in the Library', (typed, id) => {
+    expect(leads(typed)).toBe(id)
+  })
+
+  it('"approve" lists the three gates where a person approves, and not the station where the change lands', () => {
+    const listed = searchLibrary(entries, 'approve').entries.map((entry) => entry.id)
+    expect(listed.filter((id) => IDS.includes(id))).toEqual(['abstract-gate-spec', 'abstract-gate-merge', 'abstract-gate-deploy'])
+  })
+
+  it.each([
+    ['abstract-definition', 'environments'],
+    ['abstract-slot', 'open'],
+    ['abstract-station-intake', 'alarm webhook schedule'],
+    ['abstract-station-specify', 'story design'],
+    ['abstract-station-build', 'agent session'],
+    ['abstract-station-verify', 'check review'],
+    ['abstract-station-accept', 'approve review protection'],
+    ['abstract-station-release', 'rollback flag'],
+    ['abstract-station-learn', 'memory metrics'],
+    ['abstract-gate-spec', 'product owner'],
+    ['abstract-gate-merge', 'request owner'],
+    ['abstract-gate-deploy', 'change'],
+    ['abstract-gate-binding-change', 'lock migration'],
+    ['abstract-gate-production-action', 'scale'],
+  ])('%s has none of "%s" among its search words: people type them for something else', (id, typedForOthers) => {
+    const words = concept(id).words?.split(' ') ?? []
+    expect(words.slice(0, 2)).toEqual(['abstract', 'bindings'])
+    expect(words.filter((word) => typedForOthers.split(' ').includes(word))).toEqual([])
   })
 })

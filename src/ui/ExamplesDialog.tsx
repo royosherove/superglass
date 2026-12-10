@@ -47,7 +47,9 @@ function OpenExamples() {
   const inFront = useTabInFront()
   const patterns = inFront === PATTERNS
   const [typed, setTyped] = useState('')
-  const searching = !patterns && typed.trim() !== ''
+  // Patterns holds no example and has no field: nothing is searched while it is in front.
+  const word = patterns ? '' : typed.trim()
+  const found = useMemo(() => (word === '' ? null : findExamples(word)), [word])
 
   return (
     <Dialog
@@ -63,12 +65,12 @@ function OpenExamples() {
         ) : (
           <>
             <LandingRule />
-            <KeyLegend searching={searching} />
+            <KeyLegend found={found ? found.length : null} />
           </>
         )
       }
     >
-      <TabsAndCards inFront={inFront} typed={typed} onType={setTyped} />
+      <TabsAndCards inFront={inFront} typed={typed} onType={setTyped} found={found} />
     </Dialog>
   )
 }
@@ -82,16 +84,15 @@ interface Typing {
 /**
  * The field, the strip, and under it what the tab in front shows. Drawn only while the dialog is open: the
  * examples are built, and their pictures drawn, when it first opens. Patterns holds no example and has no field.
- * While the field holds a word, how many examples it finds stands in the strip's place, over their cards.
+ * While the field holds a word, how many examples it finds stands in the strip's place, over their cards:
+ * `found` is those cards, null while no word is typed.
  */
-function TabsAndCards({ inFront, typed, onType }: { inFront: string } & Typing) {
+function TabsAndCards({ inFront, typed, onType, found }: { inFront: string; found: readonly ExampleCard[] | null } & Typing) {
   const tabs = exampleTabs()
   // The one tab that is none of the examples' is Patterns.
   const tab = tabs.find((one) => one.id === inFront)
   const [thumbnails, setThumbnails] = useState<Thumbnails>(NO_THUMBNAILS)
-  const word = tab ? typed.trim() : ''
-  const found = useMemo(() => (word === '' ? null : findExamples(word)), [word])
-  const says = found ? foundSays(found.length, word) : ''
+  const says = found ? foundSays(found.length, typed.trim()) : ''
   // What a search finds stands as one more group of cards, in the place of the tab's.
   const group: ExamplesTab | undefined = found ? { id: 'found', name: says, cards: found } : tab
 
@@ -212,20 +213,27 @@ function ExampleGrid({ tab, thumbnails }: { tab: ExamplesTab; thumbnails: Thumbn
   )
 }
 
-function KeyLegend({ searching }: { searching: boolean }) {
+/** The keys of the dialog, in its foot. `found`: how many examples the typed word finds, null while no word is typed. */
+function KeyLegend({ found }: { found: number | null }) {
+  const searching = found !== null
   return (
     <p className="ex-keys">
-      <span className="ex-keys__item">
-        <Kbd chord="ArrowLeft" />
-        <Kbd chord="ArrowRight" />
-        <Kbd chord="ArrowUp" />
-        <Kbd chord="ArrowDown" />
-        Move
-      </span>
-      <span className="ex-keys__item">
-        <Kbd chord="Enter" />
-        Open
-      </span>
+      {/* Where nothing is found there is no card to move to or to open. */}
+      {found !== 0 && (
+        <>
+          <span className="ex-keys__item">
+            <Kbd chord="ArrowLeft" />
+            <Kbd chord="ArrowRight" />
+            <Kbd chord="ArrowUp" />
+            <Kbd chord="ArrowDown" />
+            Move
+          </span>
+          <span className="ex-keys__item">
+            <Kbd chord="Enter" />
+            Open
+          </span>
+        </>
+      )}
       {/* While a word is typed no tab is on the screen, and Esc takes the word away first. */}
       {!searching && (
         <span className="ex-keys__item">

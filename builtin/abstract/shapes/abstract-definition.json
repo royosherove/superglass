@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "note",
   "style": { "fill": "#ffd23f" },
-  "words": "abstract bindings definition factory head constraints revision environments",
+  "words": "abstract bindings definition factory head constraints revision header",
   "order": 3200
 }

@@ -4,6 +4,6 @@
   "group": "Architecture",
   "kind": "hexagon",
   "style": { "fill": "#dfe5ee" },
-  "words": "abstract bindings slot need requirement placeholder open",
+  "words": "abstract bindings slot need requirement placeholder",
   "order": 3210
 }

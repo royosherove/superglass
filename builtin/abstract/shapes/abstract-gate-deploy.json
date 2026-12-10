@@ -4,6 +4,6 @@
   "group": "Architecture",
   "kind": "diamond",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings deploy approval release production promote canary change freeze gate",
+  "words": "abstract bindings deploy approval release production promote canary freeze gate approve",
   "order": 3320
 }

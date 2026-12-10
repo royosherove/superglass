@@ -601,6 +601,27 @@ describe('the search of the examples dialog', () => {
     expect(legend()).toMatch(/Move.*Open.*The tabs.*Close/)
   })
 
+  it('names one key in its foot where nothing is found, Esc with “Clear”: no card is there to move to or to open', () => {
+    open()
+    type('xyz')
+    const legend = () => document.querySelector('.ex-keys')!
+    expect(legend().querySelectorAll('.ex-keys__item')).toHaveLength(1)
+    expect(legend().textContent).toMatch(/^Esc\s*Clear$/)
+    press('Escape')
+    type('aws')
+    expect(legend().textContent).toMatch(/Move.*Open.*Clear/)
+  })
+
+  it('shows nothing under the sentence where nothing is found: the sentence is the last thing in the dialog’s body, and its sheet draws no rule under the last thing', () => {
+    open()
+    type('aws')
+    const sentence = () => document.querySelector('.ex-found')!
+    expect(sentence().nextElementSibling?.classList.contains('ex-cards')).toBe(true)
+    press('Escape')
+    type('xyz')
+    expect(sentence().nextElementSibling).toBeNull()
+  })
+
   it('has no field while Patterns is in front, and takes no letter and no digit typed there', () => {
     open()
     show('Patterns')

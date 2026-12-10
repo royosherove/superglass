@@ -48,6 +48,11 @@
   font-size: var(--text-md);
 }
 
+/* Nothing found: no card stands under the sentence, so no rule does either. The foot's own rule closes the dialog. */
+.ex-found:last-child {
+  border-bottom: 0;
+}
+
 /* Groups of cards, each under its heading: the patterns and the reference factories by industry (src/ui/patterns). */
 .ex-sections {
   display: flex;

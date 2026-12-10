@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings spec plan requirements acceptance criteria scenarios design scope story",
+  "words": "abstract bindings spec plan requirements acceptance criteria scenarios scope refine",
   "order": 3240
 }

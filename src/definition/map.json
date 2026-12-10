@@ -3617,7 +3617,7 @@
   "gate-binding-change": {
    "shape": "abstract-gate-binding-change",
    "name": "Binding-change gate",
-   "label": "Binding change",
+   "label": "Binding gate",
    "part": "gate",
    "block": "gates",
    "arity": "one",
@@ -3801,7 +3801,7 @@
   "gate-production-action": {
    "shape": "abstract-gate-production-action",
    "name": "Production action gate",
-   "label": "Action gate",
+   "label": "Ops gate",
    "part": "gate",
    "block": "gates",
    "arity": "one",

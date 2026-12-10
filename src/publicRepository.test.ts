@@ -183,8 +183,8 @@ describe('the workflow that runs the smoke list of the browser tests', () => {
 
   keepsTheRulesOfATestRun(smoke)
 
-  it('installs the browser, once more where the installation fails, then runs the cases of the list two at a time, and tries a case that fails once more', () => {
-    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install || (sleep 30 && npm run e2e:install)', 'npm run e2e:smoke -- --workers=2 --retries=1'])
+  it('installs the browser, alone where its system packages cannot be had, then runs the cases of the list two at a time, and tries a case that fails once more', () => {
+    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install || npm run e2e:browser', 'npm run e2e:smoke -- --workers=2 --retries=1'])
   })
 
   it('runs the steps that the check of a pull request runs for the smoke list', () => {
@@ -212,6 +212,7 @@ describe('the smoke list of the browser tests', () => {
 
   it('is installed for by one script of package.json and run by another', () => {
     expect(PACKAGE.scripts['e2e:install']).toBe('playwright install --with-deps chromium')
+    expect(PACKAGE.scripts['e2e:browser']).toBe('playwright install chromium')
     expect(PACKAGE.scripts['e2e:smoke']).toBe('playwright test --grep @smoke')
   })
 

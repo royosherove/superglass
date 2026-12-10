@@ -5,6 +5,6 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings build code implement agent branch worktree coding session retry escalate",
+  "words": "abstract bindings build code implement branch worktree coding retry escalate develop",
   "order": 3250
 }

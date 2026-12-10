@@ -225,6 +225,8 @@ for (const { ui, query } of INTERFACES) {
     expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^Operations\. 4 phases, /)])
     expect((await places(page)).cards!.top, 'where the cards begin under the count').toBe(before.cards!.top)
     await expect(legend).toContainText('Clear')
+    const ruleUnderCount = () => count.evaluate((sentence) => getComputedStyle(sentence).borderBottomWidth)
+    expect(await ruleUnderCount(), 'the rule between the count and its cards').toBe('1px')
 
     // Down: the first card found. Esc there clears the field: the tabs are back as they were, the keyboard in the field.
     await page.keyboard.press('ArrowDown')
@@ -237,10 +239,14 @@ for (const { ui, query } of INTERFACES) {
     expect((await places(page)).strip).toEqual(before.strip)
     await expect(legend).toContainText('Close')
 
-    // A word that finds nothing: what was typed is said back with three words to try, over no card.
+    // A word that finds nothing: what was typed is said back with three words to try, over no card. The foot
+    // names the one key that does something, and no rule stands under the sentence: the foot's own closes the dialog.
     await page.keyboard.type('xyz')
     await expect(count).toHaveText('No example matches "xyz". Try "aws", "phases" or "review".')
     await expect(page.locator(`${DIALOG} .ex-card`)).toHaveCount(0)
+    await expect(legend.locator('.ex-keys__item')).toHaveCount(1)
+    await expect(legend).toContainText('Clear')
+    expect(await ruleUnderCount(), 'the rule under the sentence of nothing found').toBe('0px')
     await page.keyboard.press('Escape')
 
     // By the keyboard alone: Down to the cards, Shift+Tab to the strip, Left round to Patterns, which has no

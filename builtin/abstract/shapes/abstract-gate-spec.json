@@ -4,6 +4,6 @@
   "group": "Architecture",
   "kind": "diamond",
   "style": { "fill": "#ff9a3d" },
-  "words": "abstract bindings spec approval plan review sign-off scope gate product owner",
+  "words": "abstract bindings spec approval plan review sign-off scope gate approve",
   "order": 3300
 }
