@@ -69,6 +69,7 @@ would serve. Each command says where it worked: `"checkout" on http://127.0.0.1:
 | `json`, `svg`, `pptx` exports | yes | yes |
 | Picture, PDF, video, GLB exports | yes | yes: a renderer is started for the one export |
 | `open` | yes | only when a running server serves the folder |
+| `describe` | yes | no: the running app starts your agent. `--dir` is refused (exit 2) |
 
 **A file you name is looked at before it is read.** A folder or a device is refused in one sentence (exit 3),
 and so is a file that is too large (exit 4): a diagram's file of more than 300 MB, and a file of more than
@@ -110,12 +111,27 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass new <name> [--from-ops <file\|->] [--id <id>]` | create a diagram, empty or built from a batch of operations; the id is made from the name |
 | `superglass new <name> --file <path> [--force]` | create it as a file of its own. `superglass new flow.superglass.json` does the same, naming it after the file. A path that would give a diagram a second file in its folder is refused |
 | `superglass draw-from <path> [--send-anyway] [--name <name>]` | print what an agent would be told to draw a first diagram from a file a company already has (a CI workflow; any text an agent can tell), and ask nobody: the question, the guide, the operations the batch ends with, the file's text between two marked lines as a stranger's data, and on the last line how to answer by one call (`superglass new … --id … --from-ops -`). The file is stored as `superglass files add` stores one. A file that seems to hold a secret is refused before anything is stored or printed, and the line is named, never the value; `--send-anyway` prints it all the same, THE SECRET WITH IT, to whoever reads the output; a Terraform state and a private key's file are never printed. A calling agent that reads this output is held by nothing but words: the app holds an agent to two tools only on a turn of the server's own, and no such turn takes a file |
+| `superglass describe <folder> [--agent <id>] [--out <file>] [--yes]` | have your own coding agent (the one the app's chat starts with) read a project's folder and draw its architecture as a new diagram. Needs the running app (`superglass start`). It is one message on your subscription or your tokens, and what the agent reads is sent to its model provider |
 | `superglass show <diagram>` | the whole document as JSON, as in its file |
 | `superglass outline <diagram>` | the diagram as text: the way to read one ([the outline](api.md#the-outline)) |
 | `superglass check <diagram> [--in <diagram>]` | what is wrong with the picture, in words: overlaps, a connector through a shape, along another or round on itself (with the operation that straightens it), a label on a shape, an empty zone, a label the app cannot fit; then which diagrams were checked (`Checked 3 diagrams:`, the main one and each diagram inside a shape with what was found in it). `--in g2` (or `main`, or a diagram's name) checks one diagram alone, says which were not checked and leaves the factory's list out (`The factory's findings are of the whole drawing: superglass factory <d>.`). Without `--in`: then, when there is any, what is left to fix as a factory ("As a factory, to fix (1 worth fixing):"), numbered, each finding with its fixes by name. Exit 0 when nothing is wrong with the picture, 4 when something is (what it says about the factory does not change the exit code) |
 | `superglass undo <diagram>` | take back the last change (a layout, a batch, an edit saved from the app); again for the one before. A run kept with `run --keep` is a record, not a change: it stays, also when it was kept after the change that is taken back |
 | `superglass delete <diagram> [--if-revision <n>]` | delete it |
 | `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `SUPERGLASS_NO_BROWSER=1`) only prints |
+
+`superglass describe` prints where to watch the drawing, waits for the agent (this can take minutes), then
+prints the diagram's name and counts, the agent's answer, the diagram's file and its address. `--agent <id>`
+picks another agent; of the built-in agents only Claude Code works in a folder. Ctrl+C stops the agent: what
+it drew is kept, and a diagram with no shape is deleted. Not tried with a real agent.
+
+With `--out <file>` the command also writes the new diagram to the file you name, once the agent has drawn.
+If the file exists, the command first asks whether to overwrite it; `--yes` skips the question and still
+warns. A run that fails leaves the file as it was.
+
+The command exits with 0 when it drew; 1 when the agent was asked and did not finish or drew nothing, or when
+it drew and the file of `--out` could not be written; 3 when there is no such folder; 4 when the folder, the
+agent or the file is refused, or you do not say yes to overwriting it; 5 when no app answers or the agent is
+not installed.
 
 ### Drawing
 
@@ -687,6 +703,7 @@ $ superglass apply checkout ops.json --json
 | --- | --- |
 | `add-layer`, `add-shape`, `connect`, `layout`, `apply` | `{ id \| file, server?, revision, results, warnings, summary }`: one result per operation, with the ids it made |
 | `new` | the same, plus `name` and, on a server, `url` |
+| `describe` | `{ id, name, folder, agent, file, url, summary, answer }`, and `out` with `--out`: the new diagram, the folder that was read, the agent's id, the diagram's file and address, its counts, the agent's answer and the file that `--out` wrote. A failure that leaves a diagram in the app has its `id` and `url` beside `error` and `exit` |
 | `list` | `{ server \| workspace, diagrams: [{ id, name, file, revision, modified, layers, shapes, connectors, subDiagrams }] }` |
 | `outline` | `{ id \| file, revision, outline, summary, warnings }` |
 | `show` | `{ id \| file, revision, warnings, document }` (without `--json`: the document itself) |

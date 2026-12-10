@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { toolRefused } from '../../server/agent/style'
 import { COMMAND_REQUEST, TAB_REQUEST } from './describeRepo'
@@ -17,5 +18,17 @@ describe.each([
 
   it('does not name the style guide, so it does not open the tool that changes it', () => {
     expect(toolRefused(request)).not.toBeNull()
+  })
+})
+
+/** docs/agent.md says both requests to a person: each stands there to the letter, so that the page cannot drift from the app. */
+describe('the page on the folder the agent works in', () => {
+  const page = readFileSync(new URL('../../docs/agent.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+
+  it.each([
+    ["the Agent tab's request", TAB_REQUEST],
+    ["the command's request", COMMAND_REQUEST],
+  ])('quotes %s to the letter', (_whose, request) => {
+    expect(page).toContain(`"${request}"`)
   })
 })

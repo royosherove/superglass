@@ -187,7 +187,7 @@ export function refuseLyingTwice(dir: string, id: string): void {
   if (lying.length > 1) throw new WorkspaceError('unreadable', liesTwice(id, lying))
 }
 
-/** The two ways on of each door that writes where its caller says, in the words of that door: of an export, and of a new diagram. */
+/** The two ways on of each door that writes where its caller says, in the words of that door: of an export, of a new diagram, and of a copy. */
 const WAYS_ON = {
   export: (there: string): string => `export to another name or folder, or to ${there}`,
   new: (there: string): string => `write the new diagram to a file of another name or in another folder, or to ${there} with --force`,
@@ -200,7 +200,7 @@ const secondFile = (id: string, there: string, waysOn: (there: string) => string
 
 /**
  * Refuses a path at which a new file would be an id's second one in a workspace's folder: for a door that writes
- * where its caller says, an export or a new diagram, asked before anything is written and answered with the ways
+ * where its caller says, an export, a new diagram or a copy, asked before anything is written and answered with the ways
  * on of that door. A path that names a file that is there, a path in another folder and a name that the workspace
  * does not list are let through.
  * @throws WorkspaceError `exists`

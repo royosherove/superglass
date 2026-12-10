@@ -36,8 +36,8 @@
   rename, or which limit to raise.
 - A message that a diagram could not be saved to the workspace goes by itself once the diagram is saved
   there.
-- An export and `superglass new --file` are refused a path that would give a diagram a second file in its
-  folder: the answer names the file that is there.
+- An export, `superglass new --file` and `superglass describe --out` are refused a path that would give a
+  diagram a second file in its folder: the answer names the file that is there.
 - "Zoom to 100%" (the keys 0 and Cmd+0) ends at 100% also when it is pressed while the view still moves,
   right after "Zoom to fit" for one. So does a zoom to a percent that a script or an agent asks for. Before,
   such a zoom ended beside the percent asked.
@@ -84,6 +84,11 @@
   workspace: it can empty what "Put back" would bring back for an extension that it does not list.
 - A script drives the app in the browser through `window.__app`. `window.__arch3d` still works: it is the
   same object.
+- The chat's row "Folder" has a button, "Describe repo": it writes a request for a new diagram of the folder's
+  architecture into the message box. Nothing is sent until you press Enter.
+- New command `superglass describe <folder>`: the chat's agent reads the folder and draws its architecture as
+  a new diagram, and `--out <file>` also writes it to a file you name. The app must be running. Not tried with
+  a real agent.
 
 ## 0.1.0
 

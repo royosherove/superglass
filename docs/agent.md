@@ -229,7 +229,8 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
 - **While no folder is set** for the agent, nothing of the project your workspace folder sits in is sent: the agent
   runs in a folder of its own outside it (safety rule 5), so the harness finds no repository, project notes or
   project instructions to add.
-- **With a folder set** ([The folder the agent works in](#the-folder-the-agent-works-in))
+- **With a folder set**, in the chat or by `superglass describe <folder>`
+  ([The folder the agent works in](#the-folder-the-agent-works-in)),
   the agent is started in that folder and may read the files in it: what it reads there is sent to its
   provider, as your messages are, and may be quoted in its answers, which are kept in `.chats`. What you have set
   up for your harness at user level still applies, but for your hooks, which are off there.
@@ -440,6 +441,12 @@ sees the diagram and no files.
   A folder joins the list when it is chosen, before anything has checked it, and leaves it when the server
   refuses a message for the folder itself (no whole path, not there, or one it never takes); a mistyped path
   that was never sent stays until newer folders push it out.
+- **The button "Describe repo"** at the right end of the row "Folder" writes this request into the message
+  box, after anything you have typed there: "Create a new diagram that shows the current architecture of the
+  product in this folder." Nothing is sent until you press Enter. With no folder set, the button first opens
+  the folder dialog, as the folder button does: the folder you choose becomes the diagram's folder and the
+  request is written. Close the dialog and nothing is written. When the agent has made the diagram, the chat's
+  line that begins "Created the diagram" has the button "Open it".
 - **It is each diagram's, kept in this browser** (`superglass.agent.folder`: one entry for each workspace diagram,
   by its id). Another diagram has its own folder or none, and the next day the field holds it again. Every tab
   of this browser reads what is kept anew at each change, changes one diagram's entry and hears what another
@@ -566,6 +573,14 @@ sees the diagram and no files.
 - **An agent you start yourself** in your checkout (a terminal, your editor) can draw into the open diagram
   today, with every tool it has of its own: the dialog "Connect your own agent" in the app (the plug on the
   top bar; [mcp.md](mcp.md)).
+- **From the command line.** `superglass describe <folder>` makes a new, empty diagram and sends the agent one
+  message with that folder, the request of the button "Describe repo" worded for a diagram that is already
+  made: "Draw the current architecture of the product in this folder. This diagram is new and empty: draw it
+  here, and use or remove its empty first layer." The agent gets the standing instructions of a chat message
+  with a folder. Your choices in the chat's header do not apply: the agent is the one the chat starts with, or
+  the one `--agent <id>` names, as it is set up, with no web. The folder goes with that one message: to ask
+  more, set it in the new diagram's row "Folder". What the command prints and how it exits:
+  [cli.md](cli.md#diagrams).
 
 ## The web
 

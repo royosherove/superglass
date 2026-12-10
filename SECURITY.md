@@ -58,7 +58,7 @@ no more, and it starts no other program.
 | `superglass start` | The server, as a background process of its own. |
 | A command that opens the app (`superglass start`, `superglass open`, `superglass serve --open`), and the MCP tool `open_in_browser` | Your system's opener for the browser (`open`, `xdg-open` or `cmd /c start`), with a web address and nothing else. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists. |
 | The page, or `superglass doctor`, asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it, and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
-| Each chat message, the one short question of `superglass doctor --try-agent`, and the questions of `superglass agent bench` | The agent program you chose: Claude Code, unless you chose another. |
+| Each chat message, the one short question of `superglass doctor --try-agent`, the questions of `superglass agent bench`, and the one message of `superglass describe` | The agent program you chose: Claude Code, unless you chose another. |
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
 | The folder button of the chat ("Choose a folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
 | An export of a picture, a film or a 3D model | A headless Chromium through `playwright-core`, if you installed it. It opens the app's own page, and is handed the server's environment without the variables that end as a key does or that a built-in agent's recipe lists. |
@@ -101,7 +101,8 @@ arguments are the server's own.
 - No slash commands. Your own login and user settings are used (`--setting-sources user`), and no project
   settings.
 
-**If you name a folder in the chat**, Claude Code is started in that folder with three tools that read:
+**If you name a folder in the chat, or run `superglass describe <folder>`**, Claude Code is started in that
+folder with three tools that read:
 `Read`, `Glob` and `Grep`. Reads outside the folder are blocked, but for Claude Code's own files under
 `~/.claude`. Every tool that writes a file or runs a command is denied by name, and so is every tool of the
 web but the one that the row "Web" gives for that message (`WebFetch`; at "The whole web" `WebSearch` too).
@@ -168,7 +169,8 @@ folders that were written last.
 `~/.claude/projects/`). Superglass does not write it, and deleting a chat in the app does not remove it.
 
 **Only when you type the command.** A command writes the file or the folder you name in it
-(`superglass export --out <file>`, `superglass scaffold --out <folder>`, `superglass agent bench --out <file>`).
+(`superglass export --out <file>`, `superglass scaffold --out <folder>`,
+`superglass agent bench --out <file>`, `superglass describe --out <file>`).
 `superglass skill install` copies the Superglass skill to where an agent program looks for skills:
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
