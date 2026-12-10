@@ -1,5 +1,7 @@
 # Superglass
 
+Website: https://superglass.dev
+
 Superglass is a diagram editor for software architecture that runs on your own computer. Draw in your
 browser, flip the diagram from 2D to 3D, and simulate load to find bottlenecks. AI agents and scripts
 [edit the same diagrams](#use-it-from-the-command-line) through the command line, MCP or HTTP, and the app
