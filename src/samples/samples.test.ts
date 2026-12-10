@@ -223,6 +223,8 @@ describe('sample registry', () => {
       'event-pipeline',
       'release-in-steps',
       'threats-and-fixes',
+      'c4-three-levels',
+      'c4-deployment',
       'line-to-finish',
       'tiny',
       'kitchen',
@@ -263,10 +265,10 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference in 3D, on its saved view of the whole, and the two bike share drawings of one sheet in the flat view', () => {
+  it('says how an example opens where the stage it finds would say little: the reference in 3D, on its saved view of the whole, and the bike share drawings in the flat view', () => {
     expect(SAMPLES.find((s) => s.id === FIRST_RUN_SAMPLE)?.opens).toEqual({ mode: '3d', view: 'Overview' })
-    for (const id of ['release-in-steps', 'threats-and-fixes']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'release-in-steps', 'threats-and-fixes'])
+    for (const id of ['release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue

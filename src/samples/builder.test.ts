@@ -253,6 +253,41 @@ describe('sub-diagrams', () => {
     two.explode('y', 'one')
     expect(() => d.build()).toThrow(/no shape explodes into the diagram "one"/)
   })
+
+  it('says where a connector goes in and comes out one level down: `toInside` and `fromInside` name a shape of the diagram that its end explodes into, by the key it has there', () => {
+    const { d } = withInside()
+    d.explode(['a', 'b'], 'inside_service')
+    d.link('a', 'b', { fromInside: 'table', toInside: 'handler' })
+    const edge = d.build().edges.e_a_to_b
+    expect(edge.source).toMatchObject({ nodeId: 'n_a', inside: 'n_inside_service_table' })
+    expect(edge.target).toMatchObject({ nodeId: 'n_b', inside: 'n_inside_service_handler' })
+  })
+
+  it('looks a way in up when the document is built, so a connector may be drawn before its shape explodes; an end that says none has no `inside`', () => {
+    const { d } = withInside()
+    d.link('a', 'b', { toInside: 'handler' })
+    d.link('b', 'a')
+    d.explode('b', 'inside_service')
+    const { e_a_to_b: said, e_b_to_a: unsaid } = d.build().edges
+    expect(said.target.inside).toBe('n_inside_service_handler')
+    expect([said.source, unsaid.source, unsaid.target].map((end) => 'inside' in end)).toEqual([false, false, false])
+  })
+
+  it('refuses a way in at a shape that explodes into no diagram, and one that names no shape of the diagram inside', () => {
+    const { d } = withInside()
+    d.explode('a', 'inside_service')
+    d.link('a', 'b', { toInside: 'handler' })
+    expect(() => d.build()).toThrow(/connector "a_to_b" names the shape "handler" inside "b", which explodes into no diagram/)
+    const { d: other } = withInside()
+    other.explode('a', 'inside_service')
+    other.link('b', 'a', { toInside: 'missing' })
+    expect(() => other.build()).toThrow(/connector "b_to_a" names the unknown shape "missing" in the diagram "inside_service"/)
+    // A connector of a diagram inside says where it is.
+    const { d: deep, inside } = withInside()
+    deep.explode('a', 'inside_service')
+    inside.link('table', 'handler', { toInside: 'row' })
+    expect(() => deep.build()).toThrow(/connector "table_to_handler" in the diagram "inside_service" names the shape "row" inside "handler", which explodes into no diagram/)
+  })
 })
 
 describe('linkSpec', () => {

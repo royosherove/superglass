@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, FactoryRun, ID, Scenario } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { loadSample, SAMPLES } from '../../samples'
@@ -116,12 +117,17 @@ describe('I8 and I9: the graph', () => {
     expect(ENGINE_VERSION).toBe(2)
   })
 
-  it('I8: no connector of any shipped drawing says a shape inside, and no shape has outer connectors', () => {
+  it('I8: no connector of any shipped drawing that is meant to run says a shape inside, and no shape of one has outer connectors; the one drawing that says such ends is a picture, the C4 model', () => {
+    const pictures: string[] = []
     for (const sample of SAMPLES) {
-      const graph = readFactory(loadSample(sample.id) as ArchDocument)
-      for (const link of graph.links.values()) expect('toInside' in link || 'fromInside' in link, `${sample.id} ${link.id}`).toBe(false)
-      for (const station of graph.stations.values()) expect('outer' in station, `${sample.id} ${station.id}`).toBe(false)
+      const doc = loadSample(sample.id) as ArchDocument
+      const graph = readFactory(doc)
+      const saying = [...[...graph.links.values()].filter((link) => 'toInside' in link || 'fromInside' in link), ...[...graph.stations.values()].filter((station) => 'outer' in station)]
+      if (!notMeantToRun(doc)) expect(saying.map((one) => `${sample.id} ${one.id}`)).toEqual([])
+      else if (saying.length > 0) pictures.push(sample.id)
     }
+    // Nobody runs a picture, so an end said inside one changes no run: the C4 model says where each line of a level goes in one level down.
+    expect(pictures).toEqual(['c4-three-levels'])
   })
 
   it('I9, I10: an inside with no way in of its own takes the ways in that are said as its entries (the one exception to I8)', () => {

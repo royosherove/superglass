@@ -1,30 +1,13 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
-import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { registerCommands } from '../../commands/registry'
-import { createDocument, createNode } from '../../model/defaults'
 import { phasesOf } from '../../model/phases'
-import { useSim } from '../../sim/simStore'
-import { useDoc } from '../../store/docStore'
 import { useUI, withView } from '../../store/uiStore'
-import { ExamplesDialog } from '../../ui/ExamplesDialog'
-import { useGallery } from '../../ui/patterns/store'
-import { exampleTabs, loadThumbnails, START } from './catalog'
-import { findExamples, SEARCH_EXAMPLES } from './search'
+import { exampleTabs, loadThumbnails } from './catalog'
+import { card, cards, dialog, dialogOnAPage, doc, focused, inFront, open, press, show, shown, tabs } from './ExamplesDialog.testkit'
 
-// The search itself, counted: one row reads that the dialog asks nothing of it until a letter is typed.
-vi.mock('./search', async (original) => {
-  const search = await original<typeof import('./search')>()
-  return { ...search, findExamples: vi.fn(search.findExamples) }
-})
-
-/**
- * The examples browser wired to the real stores, in a DOM without layout. Where the cards sit is faked (three
- * to a row); what needs a real browser (the focus ring, scrolling, Enter activating a button) is checked
- * against the running app instead.
- */
+/** The tabs and the cards of the examples browser, on the kit's page. Its search has a file of its own. */
 
 const FACTORIES = ['agent-platform-2027', 'ticket-to-pull-request', 'review-bottleneck', 'emails-filtered', 'alarm-at-night', 'agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane']
 
@@ -34,85 +17,9 @@ const AI_FACTORIES = [...FACTORIES, 'factory-pack', 'ai-software-factory', 'line
 /** The cards of "Start here": the first example of each kind that is marked for it, then the blank diagram. */
 const START_HERE = ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', 'blank']
 
-let host: HTMLDivElement
-let root: Root
-const original = {
-  rect: HTMLElement.prototype.getBoundingClientRect,
-  scroll: HTMLElement.prototype.scrollIntoView,
-}
-
-const doc = () => useDoc.getState().doc
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
-const cards = () => [...document.querySelectorAll<HTMLButtonElement>('.ex-card')]
-const card = (id: string) => document.querySelector<HTMLButtonElement>(`.ex-card[data-example="${id}"]`)!
-/** The ids of the cards on the page, in their order. */
-const shown = () => cards().map((c) => c.getAttribute('data-example'))
 const tabStops = () => cards().filter((c) => c.tabIndex === 0).map((c) => c.getAttribute('data-example'))
-const focused = () => document.activeElement?.getAttribute('data-example')
-const open = () => act(() => useUI.getState().openDialog('examples'))
-const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
-const inFront = () => document.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!
-/** A press on a tab of the strip, by the pointer. */
-const show = (name: string) => act(() => tabs().find((tab) => tab.textContent === name)!.click())
 
-function press(key: string): void {
-  act(() => {
-    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
-  })
-}
-
-/** The search's field, and what stands in the place of the strip while it holds a word. */
-const field = () => document.querySelector<HTMLInputElement>('.ex-search input')
-const found = () => document.querySelector('.ex-found')?.textContent ?? null
-const facts = (id: string) => card(id).querySelector('.ex-card__meta')?.textContent
-const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-
-/** Typing as a browser does it: each letter is a key where the keyboard is, and a key that nothing took is laid in the field under the keyboard. */
-function type(text: string): void {
-  for (const key of text) {
-    const at = document.activeElement
-    let left = true
-    act(() => {
-      left = at?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) ?? true
-    })
-    if (!left || !(at instanceof HTMLInputElement)) continue
-    act(() => {
-      setValue.call(at, at.value + key)
-      at.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-  }
-}
-
-beforeEach(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  // Where a card would be laid out: three to a row, in the order the cards of the tab in front are on the page.
-  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    const at = cards().indexOf(this as HTMLButtonElement)
-    const box = at < 0 ? { left: 0, top: 0, width: 0, height: 0 } : { left: (at % 3) * 290, top: Math.floor(at / 3) * 300, width: 270, height: 280 }
-    return { ...box, x: box.left, y: box.top, right: box.left + box.width, bottom: box.top + box.height, toJSON: () => box }
-  }
-  HTMLElement.prototype.scrollIntoView = () => {}
-
-  const own = createDocument('My diagram')
-  const node = createNode({ id: 'n_mine', layerId: own.layers[0].id })
-  own.nodes[node.id] = node
-  useDoc.getState().setDocument(own)
-  useSim.getState().stop()
-  useUI.setState({ dialog: null, toasts: [], viewMode: '3d' })
-  useGallery.setState({ tab: START, asked: null })
-
-  host = document.createElement('div')
-  document.body.append(host)
-  root = createRoot(host)
-  act(() => root.render(<ExamplesDialog />))
-})
-
-afterEach(() => {
-  act(() => root.unmount())
-  host.remove()
-  HTMLElement.prototype.getBoundingClientRect = original.rect
-  HTMLElement.prototype.scrollIntoView = original.scroll
-})
+dialogOnAPage()
 
 describe('ExamplesDialog', () => {
   it('is not there until the examples dialog is asked for', () => {
@@ -128,6 +35,7 @@ describe('ExamplesDialog', () => {
       ['Start here', 'true'],
       ['AI factories', 'false'],
       ['Architecture', 'false'],
+      ['C4', 'false'],
       ['Data', 'false'],
       ['Security', 'false'],
       ['Process', 'false'],
@@ -365,14 +273,14 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has twenty cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('has twenty-two cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(20)
+    expect(all.size).toBe(22)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())
@@ -507,167 +415,5 @@ describe('ExamplesDialog', () => {
     const legend = document.querySelector('.ex-keys')!
     expect(legend.textContent).toMatch(/Move.*Open.*The tabs.*Close/)
     expect(legend.querySelectorAll('kbd kbd').length).toBeGreaterThanOrEqual(8)
-  })
-})
-
-describe('the search of the examples dialog', () => {
-  it('is one field, “Search examples”, above the strip of tabs; the first card keeps the keyboard as the dialog opens', () => {
-    open()
-    expect([field()?.placeholder, field()?.getAttribute('aria-label')]).toEqual([SEARCH_EXAMPLES, SEARCH_EXAMPLES])
-    expect(field()!.compareDocumentPosition(tabs()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(focused()).toBe('agent-platform-2027')
-    expect(found()).toBeNull()
-  })
-
-  it('takes a letter typed on a card: the keyboard goes to the field, the strip gives way to how many examples match, and the cards that are found stand under it, each with its kind first', () => {
-    open()
-    type('phases')
-    expect(field()?.value).toBe('phases')
-    expect(document.activeElement).toBe(field())
-    expect(tabs()).toEqual([])
-    expect(found()).toBe('3 examples match')
-    expect(shown()).toEqual(['ticket-in-three-phases', 'release-in-steps', 'threats-and-fixes'])
-    expect(facts('ticket-in-three-phases')).toMatch(/^AI factories\. 3 phases, /)
-    expect(facts('release-in-steps')).toMatch(/^Operations\. 4 phases, /)
-  })
-
-  it('takes a letter or a digit from anywhere in the dialog: a tab of the strip, the button that closes it', () => {
-    open()
-    act(() => inFront().focus())
-    type('2')
-    expect([field()?.value, document.activeElement]).toEqual(['2', field()])
-    press('Escape')
-    act(() => dialog()!.querySelector<HTMLButtonElement>('.k-dialog__head button')!.focus())
-    type('r')
-    expect([field()?.value, document.activeElement]).toEqual(['r', field()])
-  })
-
-  it('leaves a letter alone that is typed with Ctrl, Cmd or Alt held', () => {
-    open()
-    for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
-      act(() => {
-        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true, cancelable: true, ...held }))
-      })
-    }
-    expect(field()?.value).toBe('')
-    expect(focused()).toBe('agent-platform-2027')
-  })
-
-  it('says “1 example matches” for one; where nothing is found it says what was typed and three words to try, and shows no card', () => {
-    open()
-    type('blank')
-    expect([found(), shown()]).toEqual(['1 example matches', ['blank']])
-    press('Escape')
-    type('xyz')
-    expect(found()).toBe('No example matches "xyz". Try "aws", "phases" or "review".')
-    expect(cards()).toEqual([])
-  })
-
-  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the six examples that hold a shape of that name; alone by “threat”, a word of its name, and by “boundary”, a word of the names of its two zones', () => {
-    open()
-    type('security')
-    expect([found(), shown()[0]]).toEqual(['7 examples match', 'threats-and-fixes'])
-    for (const word of ['threat', 'boundary']) {
-      press('Escape')
-      type(word)
-      expect([word, found(), shown()]).toEqual([word, '1 example matches', ['threats-and-fixes']])
-    }
-  })
-
-  it('opens the first card found by Enter in the field', () => {
-    open()
-    type('phases')
-    press('Enter')
-    expect(dialog()).toBeNull()
-    expect(doc().name).toBe('Ticket to pull request in three phases')
-  })
-
-  it('goes from the field to the first card by Down: the first found while it holds a word, the first of the tab in front while it is empty', () => {
-    open()
-    type('phases')
-    press('ArrowDown')
-    expect(focused()).toBe('ticket-in-three-phases')
-    press('Escape')
-    expect(document.activeElement).toBe(field())
-    press('ArrowDown')
-    expect(focused()).toBe('agent-platform-2027')
-  })
-
-  it('clears the field by Esc while it holds a word, from the field and from a found card: the tabs are back as they were, the keyboard in the field; Esc in the empty field closes the dialog', () => {
-    open()
-    show('Process')
-    const process = shown()
-    type('phases')
-    press('Escape')
-    expect(dialog()).not.toBeNull()
-    expect([field()?.value, found(), inFront().textContent, shown()]).toEqual(['', null, 'Process', process])
-    expect(document.activeElement).toBe(field())
-
-    type('phases')
-    press('ArrowDown')
-    press('Escape')
-    expect(dialog()).not.toBeNull()
-    expect([field()?.value, found(), inFront().textContent, shown()]).toEqual(['', null, 'Process', process])
-    expect(document.activeElement).toBe(field())
-
-    press('Escape')
-    expect(dialog()).toBeNull()
-  })
-
-  it('says “Clear” for Esc in its foot while the field holds a word, with no word of the tabs that are not there, and “Close” again once it is empty', () => {
-    open()
-    type('aws')
-    const legend = () => document.querySelector('.ex-keys')!.textContent
-    expect(legend()).toMatch(/Move.*Open.*Clear/)
-    expect(legend()).not.toMatch(/The tabs|Close/)
-    press('Escape')
-    expect(legend()).toMatch(/Move.*Open.*The tabs.*Close/)
-  })
-
-  it('names one key in its foot where nothing is found, Esc with “Clear”: no card is there to move to or to open', () => {
-    open()
-    type('xyz')
-    const legend = () => document.querySelector('.ex-keys')!
-    expect(legend().querySelectorAll('.ex-keys__item')).toHaveLength(1)
-    expect(legend().textContent).toMatch(/^Esc\s*Clear$/)
-    press('Escape')
-    type('aws')
-    expect(legend().textContent).toMatch(/Move.*Open.*Clear/)
-  })
-
-  it('shows nothing under the sentence where nothing is found: the sentence is the last thing in the dialog’s body, and its sheet draws no rule under the last thing', () => {
-    open()
-    type('aws')
-    const sentence = () => document.querySelector('.ex-found')!
-    expect(sentence().nextElementSibling?.classList.contains('ex-cards')).toBe(true)
-    press('Escape')
-    type('xyz')
-    expect(sentence().nextElementSibling).toBeNull()
-  })
-
-  it('has no field while Patterns is in front, and takes no letter and no digit typed there', () => {
-    open()
-    show('Patterns')
-    expect(field()).toBeNull()
-    type('a2')
-    expect([field(), found(), inFront().textContent]).toEqual([null, null, 'Patterns'])
-  })
-
-  it('forgets what was typed when the dialog closes: it opens on its tabs', () => {
-    open()
-    type('phases')
-    act(() => useUI.getState().openDialog(null))
-    open()
-    expect([field()?.value, found()]).toEqual(['', null])
-    expect(inFront().textContent).toBe('Start here')
-  })
-
-  it('asks nothing of the search as the dialog opens and as its tabs change: the first typed letter does', () => {
-    vi.mocked(findExamples).mockClear()
-    open()
-    show('AI factories')
-    expect(findExamples).not.toHaveBeenCalled()
-    type('p')
-    expect(findExamples).toHaveBeenCalledWith('p')
   })
 })

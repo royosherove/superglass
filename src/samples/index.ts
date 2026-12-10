@@ -5,6 +5,8 @@ import { NAME } from '../name.mjs'
 import { artTest } from './artTest'
 import type { CategoryId } from './categories'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
+import { c4Deployment } from './bikeShare/c4Deployment'
+import { c4Model } from './bikeShare/c4Model'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes } from './bikeShare/threats'
 import { eventPipeline } from './eventPipeline'
@@ -240,6 +242,24 @@ const REGISTRY: Sample[] = [
     // One sheet whose warnings and fixes come and go by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: threatsAndFixes,
+  },
+  {
+    id: 'c4-three-levels',
+    name: 'A bike share in three levels',
+    description: "A C4 model of a city's bike share: its system context, the containers inside the system and the components inside one container.",
+    category: 'c4',
+    // Each level is one sheet: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: c4Model,
+  },
+  {
+    id: 'c4-deployment',
+    name: 'Where a bike share runs',
+    description: "A C4 deployment diagram of a city's bike share: each container stands in the node that runs it, and a node may stand inside a node.",
+    category: 'c4',
+    // One sheet of nodes that hold nodes: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: c4Deployment,
   },
   {
     id: 'line-to-finish',

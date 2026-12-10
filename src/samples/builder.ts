@@ -42,7 +42,8 @@ import type {
  * `diagram('inside_agent', 'Inside an agent')` starts one and gives a builder for its content; `explode`
  * points shapes at it. Everything inside a sub-diagram carries the diagram's key in its id (`g_inside_agent`,
  * `n_inside_agent_loop`, `e_inside_agent_loop_to_planning`, `l_inside_agent_models`, `v_inside_agent_overview`),
- * so every id stays unique in the whole document, not just in its own diagram.
+ * so every id stays unique in the whole document, not just in its own diagram. A connector that meets a shape with
+ * a diagram inside may say which shape of that diagram it goes in at or comes out of (`toInside`, `fromInside`).
  *
  * SHAPE THEMES (ARCHITECTURE.md 4.13). An example is written once, for the basic shapes, and built in the
  * document's shape theme: every shape made from a concept is drawn the way that theme draws the concept,
@@ -113,6 +114,13 @@ export interface LinkSpec extends Pick<NewEdgeInput, 'label' | 'routing' | 'styl
    */
   fromOffset?: number
   toOffset?: number
+  /**
+   * Where the connector comes out one level down: a shape of the diagram that its source explodes into, by its
+   * key there (`EdgeEnd.inside`, model/insideEnds.ts). Left out: the app chooses.
+   */
+  fromInside?: string
+  /** Where the connector goes in one level down: a shape of the diagram that its target explodes into, by its key there. */
+  toInside?: string
   /** Bend points, in order from source to target. */
   via?: readonly Point[]
   /** Replaces the generated `<source>_to_<target>` key, for a second connector between the same two shapes. */
@@ -328,6 +336,8 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
   const taken = new Set<string>()
   /** What each connector is meant to be in a run, by its id, where its link said so. */
   const meant = new Map<ID, LinkRole>()
+  /** The ends that say a shape one level down, looked up when the document is built: a shape may explode after its connectors are drawn. */
+  const insides: Array<{ end: EdgeItem['source']; shape: string; of: DiagramContent['nodes']; key: string; said: string }> = []
   /** The shapes and connectors of the main diagram by key: what a scenario names. */
   const rootShapes = new Map<string, ID>()
   const rootLinks = new Map<string, ID>()
@@ -396,7 +406,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       },
 
       link(sourceKey, targetKey, spec = {}) {
-        const { from, to, fromOffset, toOffset, via, key, factory, logic, phase, until, ...input } = spec
+        const { from, to, fromOffset, toOffset, fromInside, toInside, via, key, factory, logic, phase, until, ...input } = spec
         const linkKey = key ?? `${sourceKey}_to_${targetKey}`
         const source =
           nodeIds.get(sourceKey) ?? fail(`connector "${linkKey}" starts at the unknown shape "${sourceKey}"${where}`)
@@ -427,6 +437,8 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
           if (Object.keys(rest).length > 0) edge.factory = rest
         }
         if (logic !== undefined) edge.logic = logic
+        if (fromInside !== undefined) insides.push({ end: edge.source, shape: sourceKey, of: content.nodes, key: fromInside, said: `connector "${linkKey}"${where}` })
+        if (toInside !== undefined) insides.push({ end: edge.target, shape: targetKey, of: content.nodes, key: toInside, said: `connector "${linkKey}"${where}` })
         content.edges[id] = edge
         if (ownKey === null) rootLinks.set(linkKey, id)
       },
@@ -622,6 +634,13 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
         if (sub.layers.length === 0) fail(`diagram "${key}" has no layers`)
         // The store prunes sub-diagrams nothing points at, and nobody could open one anyway.
         if (!open.has(sub.id)) fail(`no shape explodes into the diagram "${key}"`)
+      }
+      for (const { end, shape, of, key, said } of insides) {
+        const opens = of[end.nodeId].explodesTo
+        const [inside, sub] = [...subDiagrams].find(([, one]) => one.id === opens) ?? fail(`${said} names the shape "${key}" inside "${shape}", which explodes into no diagram`)
+        const id = `n_${inside}_${key}`
+        if (!Object.hasOwn(sub.nodes, id)) fail(`${said} names the unknown shape "${key}" in the diagram "${inside}"`)
+        end.inside = id
       }
       settleRoles(doc, '')
       for (const [key, sub] of subDiagrams) settleRoles(sub, ` in the diagram "${key}"`)

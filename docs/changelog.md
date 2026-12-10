@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New example: "Where a bike share runs". A C4 deployment diagram that goes with "A bike share in three
+  levels": each of its containers in the node that runs it. Find it in "Browse examples" under "C4".
+- New example: "A bike share in three levels". A C4 model of a city's bike share: the system context, then
+  the containers in the diagram inside the system, then the components inside one container. Find it in
+  "Browse examples" under "C4".
 - New example: "Threats to a rider's app, and the fixes". Four threats to a bike share's app and docks as
   they were found, and the same drawing once they are fixed. Find it in "Browse examples" under "Security".
 - C4 shapes for boundaries and deployment: a boundary and a deployment node, which hold other shapes, and an
