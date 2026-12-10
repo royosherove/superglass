@@ -164,6 +164,8 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     expect(plain.body.moved).toBeUndefined()
     expect(Object.hasOwn((await tab.next()).data as object, 'diagram')).toBe(false)
     tab.close()
+    // The view that this tab reported is dropped once the server hears it close: the next case reads no open diagram.
+    await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
   })
 
   it('refuses what it cannot read, saying which action and what would do', async () => {
