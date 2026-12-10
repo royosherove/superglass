@@ -707,6 +707,72 @@ describe('a message the app takes back leaves the page at once, however long it 
   })
 })
 
+/**
+ * The store lets go of a short message after 3.2 seconds and the page keeps it for four, so the same thing said
+ * again about four seconds after the first meets the moment at which the page lets the earlier one go. What is
+ * due is judged of the list as it stands when the page lets go: the going of the earlier one never takes the new
+ * one with it.
+ */
+describe('a message said again as its time on screen runs out is still shown', () => {
+  const SIZE = 'Text size: large.'
+  const say = (): void => useUI.getState().toast(SIZE)
+  /** The clock moves and no timer of the page runs: a busy page, whose timers are late. */
+  const lateBy = (ms: number): void => void vi.setSystemTime(Date.now() + ms)
+  const held = (): string[] => useUI.getState().toasts.map((toast) => toast.message)
+
+  /** Said once: the store has let go of it, and one millisecond of its four seconds on screen is left. */
+  beforeEach(() => {
+    act(say)
+    pass(3999)
+    expect([messages(), held()]).toEqual([[SIZE], []])
+  })
+
+  /** It is up, the store holds it, and it goes four seconds after it was said again. */
+  function staysAsLongAgain(): void {
+    expect([messages(), held()]).toEqual([[SIZE], [SIZE]])
+    pass(3999)
+    expect(messages()).toEqual([SIZE])
+    pass(1)
+    expect(messages()).toEqual([`${SIZE} (leaving)`])
+  }
+
+  it('keeps it up for as long again when it is said again in the turn in which its time runs out', () => {
+    act(() => {
+      lateBy(1)
+      say()
+    })
+    staysAsLongAgain()
+  })
+
+  it('keeps it up for as long again when it is said again just after its time ran out, before a late timer let it go', () => {
+    act(() => lateBy(20))
+    act(say)
+    staysAsLongAgain()
+  })
+
+  it('keeps it up for as long again when it is said again a moment before its time runs out', () => {
+    act(say)
+    staysAsLongAgain()
+  })
+
+  it('shows it as a new message when it is said again while the earlier one is leaving', () => {
+    pass(1)
+    expect(messages()).toEqual([`${SIZE} (leaving)`])
+    act(say)
+    expect([messages(), held()]).toEqual([[`${SIZE} (leaving)`, SIZE], [SIZE]])
+    pass(200)
+    expect([messages(), held()]).toEqual([[SIZE], [SIZE]])
+  })
+
+  it('lets the earlier one go as before when a different message is said in that turn', () => {
+    act(() => {
+      lateBy(1)
+      useUI.getState().toast('Copied.')
+    })
+    expect([messages(), held()]).toEqual([[`${SIZE} (leaving)`, 'Copied.'], ['Copied.']])
+  })
+})
+
 /*
  * The simple UI (UI-v2): where its place line speaks, what the app says stands at that line's right
  * (src/ui/lean) and no pop-up is drawn; who speaks is asked of ./chrome/leanStands.ts. Each case ends with the

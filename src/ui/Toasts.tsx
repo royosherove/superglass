@@ -136,24 +136,20 @@ function useShownToasts(toasts: Toast[], held: boolean, releasedAt: number, show
     const mayGo = (s: ShownToast): boolean => !s.leaving && (!held || s.whilePresenting === true)
     const soonest = releasedAt + GRACE_MS
     const dueOf = (s: ShownToast, store: readonly Toast[]): number => dueAt(s, store, soonest, showUI, drawn.get(s.toast.id), presenting)
+    // What is due goes, judged of the list as it stands when the page lets go, not as this drawing saw it: a
+    // message said again in the same turn stands for the new one in the store by then, and stays up.
+    const letDueGo = (store: readonly Toast[], at: number): void =>
+      setShown((list) => letGo(list, new Set(list.filter((s) => mayGo(s) && dueOf(s, store) <= at).map((s) => s.toast.id))))
     // What is due already goes now, not a task later: the message about the hidden interface the moment the
     // interface is back, the keys of presenting the moment presenting is over. The frame that brings the
     // interface back is a slow one on a busy page, and a timer would wait behind it with the message still up.
-    const overdue = shown.filter((s) => mayGo(s) && dueOf(s, toasts) <= now)
-    if (overdue.length > 0) {
-      setShown((list) => letGo(list, new Set(overdue.map((s) => s.toast.id))))
+    if (shown.some((s) => mayGo(s) && dueOf(s, toasts) <= now)) {
+      letDueGo(toasts, now)
       return
     }
     const due = shown.filter(mayGo).map((s) => dueOf(s, toasts)).filter((at) => at !== Infinity)
     if (due.length === 0) return
-    const timer = window.setTimeout(
-      () => {
-        const now = Date.now()
-        const store = useUI.getState().toasts
-        setShown((list) => letGo(list, new Set(list.filter((s) => mayGo(s) && dueOf(s, store) <= now).map((s) => s.toast.id))))
-      },
-      Math.max(0, Math.min(...due) - Date.now()),
-    )
+    const timer = window.setTimeout(() => letDueGo(useUI.getState().toasts, Date.now()), Math.max(0, Math.min(...due) - Date.now()))
     return () => window.clearTimeout(timer)
   }, [shown, toasts, held, releasedAt, showUI, presenting])
 
