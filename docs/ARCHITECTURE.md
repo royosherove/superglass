@@ -112,7 +112,8 @@ of each.
 ## The rules a change keeps
 
 `npm run check` runs the type check, the linter, the guard, the unit tests and the server's tests; a pull
-request runs them too, and the build. `npm test -- src/<path>` runs the unit tests under one path, and
+request runs them too, with the build and the browser tests that walk every part of the app once
+(`npm run e2e:smoke`). `npm test -- src/<path>` runs the unit tests under one path, and
 `npm run test:server -- <path>` those under `server/`, `cli/` and `mcp/`.
 [1. Stack and rules](#1-stack-and-rules) names the compiler's flags that bite. What the tests and the guard
 hold:

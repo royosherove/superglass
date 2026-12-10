@@ -100,13 +100,24 @@ describe('the README in a release', () => {
   })
 })
 
+/** The lines of a workflow, or of one job of it, as the rows below read them, and the values that those lines give a key. */
+function linesOf(text: string) {
+  // Each line without its indent and without the dash of a list's row: `uses: …`, `run: …`.
+  const lines = text.split('\n').map((line) => line.trim().replace(/^- /, ''))
+  const valuesOf = (key: string) => lines.filter((line) => line.startsWith(`${key}: `)).map((line) => line.slice(key.length + 2))
+  return { lines, valuesOf }
+}
+
 /** A workflow as the rows below read it: its text, its lines, and the values that its lines give a key. */
 function workflowAt(path: string) {
   const workflow = read(path)
-  // Each line without its indent and without the dash of a list's row: `uses: …`, `run: …`.
-  const lines = workflow.split('\n').map((line) => line.trim().replace(/^- /, ''))
-  const valuesOf = (key: string) => lines.filter((line) => line.startsWith(`${key}: `)).map((line) => line.slice(key.length + 2))
-  return { workflow, lines, valuesOf }
+  return { workflow, ...linesOf(workflow) }
+}
+
+/** One job of a workflow: what stands under the line that names it, up to the line that names the next job or to the end of the file. */
+function jobOf({ workflow }: ReturnType<typeof workflowAt>, id: string) {
+  const [, underItsName = ''] = workflow.split(`\n  ${id}:\n`)
+  return linesOf(underItsName.split(/\n {2}\S/)[0])
 }
 
 /**
@@ -155,6 +166,12 @@ describe('the workflow that checks a pull request', () => {
   })
 
   keepsTheRulesOfATestRun(check)
+
+  it('runs the smoke list of the browser tests as a job of its own: on the Node.js version of the other jobs, and no job waits for another', () => {
+    expect(jobOf(check, 'smoke').valuesOf('runs-on')).toHaveLength(1)
+    expect(new Set(check.valuesOf('node-version')).size).toBe(1)
+    expect(check.lines.filter((line) => line.startsWith('needs:'))).toEqual([])
+  })
 })
 
 describe('the workflow that runs the smoke list of the browser tests', () => {
@@ -173,6 +190,13 @@ describe('the workflow that runs the smoke list of the browser tests', () => {
   it('runs on the Node.js version that a pull request is checked on', () => {
     // One version, written in two files: whoever turns it in one of them is told here to turn the other.
     expect(smoke.valuesOf('node-version')).toEqual(workflowAt('.github/workflows/check.yml').valuesOf('NODE'))
+  })
+
+  it('has the job that the check of a pull request has: the same lines, but for how each file says the Node.js version', () => {
+    // One job, written in two files: whoever turns a line of it in one of them is told here to turn the other.
+    /** What a job does, line by line: no comment, and not the Node.js version, which a start of the check by hand may choose. */
+    const does = ({ lines }: ReturnType<typeof jobOf>) => lines.filter((line) => line !== '' && !/^(#|node-version: )/.test(line))
+    expect(does(jobOf(workflowAt('.github/workflows/check.yml'), 'smoke'))).toEqual(does(jobOf(smoke, 'smoke')))
   })
 })
 

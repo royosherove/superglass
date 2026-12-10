@@ -1,6 +1,6 @@
 # Checks a pull request and every commit that reaches main: the type checks with the linter, the guard and the
-# build; the unit tests in four parts; the server's tests. It can also be started by hand, on a Node.js version of
-# one's choosing. It runs in a public repository only.
+# build; the unit tests in four parts; the server's tests; the smoke list of the browser tests. It can also be
+# started by hand, on a Node.js version of one's choosing. It runs in a public repository only.
 name: Check
 
 on:
@@ -82,3 +82,22 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run test:server
+
+  smoke:
+    name: Browser tests, the smoke list
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node || env.NODE }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run e2e:install
+      # The machine has no graphics card, so Chromium draws in software: its four processors carry two cases at a
+      # time, and a case that fails is tried once more.
+      - run: npm run e2e:smoke -- --workers=2 --retries=1

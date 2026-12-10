@@ -1,6 +1,6 @@
 # Runs the smoke list of the browser tests: the cases tagged @smoke, which walk every place of the app once in
-# headless Chromium. It is started by hand and by nothing else, so no pull request and no commit waits for it.
-# It runs in a public repository only.
+# headless Chromium. The check of a pull request and of main (check.yml) runs the same job; this workflow runs it
+# alone, when it is started by hand. It runs in a public repository only.
 name: Browser smoke
 
 on:
