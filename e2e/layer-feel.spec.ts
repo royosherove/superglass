@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { drawnInSoftware, openApp } from './helpers.ts'
+import { openApp } from './helpers.ts'
 
 /**
  * How a carry FEELS, read from a film: one row at every frame the page draws, while a real pointer carries "API
@@ -461,10 +461,10 @@ test.describe('a shape carried to another layer comes with the hand, held by its
     // Its connectors stay with it: from the first frame of the new document they end at the shape where it stands.
     expect(connectorsLeftBehind(onTheLayer, () => 0), 'frames after the letting go in which a connector did not end at the shape').toEqual([])
     // Within half a second nothing is on its way any more (a stage at rest draws no frame, so the page is asked too).
-    // Drawn in software the film's first frame is one the stage drew about 0.3 s before the page heard of the letting
-    // go: there the half second is counted from the first frame that shows something on its way.
+    // The half second is counted from the first frame that shows something on its way: the film's first frame can be
+    // one of the shape still held, and a development server's page then works on the letting go for 0.3 s and more.
     const onItsWay = onTheLayer.filter((row) => row.active)
-    const began = (await drawnInSoftware(page)) ? onItsWay[0] : onTheLayer[0]
+    const began = onItsWay[0]
     expect(onItsWay.every((row) => row.t - began.t <= 500)).toBe(true)
     expect(await page.evaluate(() => window.__app.layerMotion.active())).toBe(false)
     await page.keyboard.press('ControlOrMeta+z')

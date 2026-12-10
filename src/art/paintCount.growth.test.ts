@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestAndLast, quickestOf } from '../testing/time'
+import { processorMs, quickestAndLast, quickestOf } from '../testing/time'
 import { mayReadLabel, paintOf } from './paintCount'
 import {
   CARRIES_A_TEXT,
@@ -23,6 +23,8 @@ import {
  * instrument swaps methods of every string, and every later clock of its worker is untrue. The five rows of round
  * brackets stay the first rows: an engine that has counted one long label first keeps what makes the label's row
  * quick, over slow lines too, so a row before them that counts a long label could turn that row green by itself.
+ * The two times are read on the processor's clock: on the wall's, the long text's runs wait for other programs
+ * more often than the short text's, and the waiting counts as growth.
  */
 
 const FEW = 65_536
@@ -38,8 +40,8 @@ const DEAREST = 8
 function timesDearer(write: (count: number) => string): number {
   for (const small of [64, 1_024]) paintOf(write(small), () => 0)
   const [few, many] = [write(FEW), write(MANY)]
-  const least = quickestOf(5, () => paintOf(few, () => 0))
-  const { ms, last } = quickestAndLast(5, () => paintOf(many, () => 0))
+  const least = quickestOf(5, () => paintOf(few, () => 0), processorMs)
+  const { ms, last } = quickestAndLast(5, () => paintOf(many, () => 0), processorMs)
   expect(last).toBeTypeOf('number')
   return ms / least
 }

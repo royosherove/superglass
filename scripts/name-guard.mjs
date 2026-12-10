@@ -703,6 +703,7 @@ const ALLOWED = [
     spellings: [spelled('howArch3dIsBuilt…', { word: 'Arch3d', before: /(?<![\w$])how$/, after: /^IsBuilt/ }), spelled('how-superglass-is-built.md', { word: 'superglass', before: /how-$/, after: /^-is-built\.md/ })],
   },
   { row: "the repository's address", why: 'A repository is renamed by hand, and src/publicRepository.test.ts holds the pages to package.json.', spellings: [spelled('royosherove/superglass', { word: 'superglass', before: /royosherove\/$/, after: /^(?:\.git|#readme|\/issues)(?![\w-])/ }), spelled('cd superglass', { word: 'superglass', before: /\.git\ncd $/, after: /^\n/ })] },
+  { row: "the website's address", why: 'A website is moved by hand: its address is no spelling of the name that the command turns.', spellings: [spelled('https://superglass.dev', { word: 'superglass', before: /https:\/\/$/, after: /^\.dev(?![\w.-])/ })] },
   {
     row: 'a made-up value',
     why: 'An example or a test made it up, and nothing reads it as the name.',

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { quickestAndLast, quickestOf } from './time'
+import { processorMs, quickestAndLast, quickestOf } from './time'
 
 /** The clock as a list of readings: each run reads it twice, as it begins and as it ends. */
 function clockReads(...readings: number[]): void {
@@ -70,5 +70,32 @@ describe('quickestAndLast: the quickest time, with what the last run answered', 
 
   it('refuses a number of runs under 1 as quickestOf does', () => {
     expect(() => quickestAndLast(0, () => 1)).toThrow('A time is read of one run or more, not of 0.')
+  })
+})
+
+describe('a clock that the caller hands over', () => {
+  it('is read in place of the wall\'s clock, as a run begins and as it ends', () => {
+    // The wall's clock has no reading to give: a look at it fails the test.
+    clockReads()
+    const readings = [0, 7, 10, 12, 20, 25]
+    expect(quickestOf(3, () => {}, () => readings.shift() ?? Number.NaN)).toBe(2)
+    expect(readings).toEqual([])
+  })
+})
+
+describe('processorMs: the time that this process has had on a processor', () => {
+  /** Stands still for that many ms of the wall's clock and uses no processor. */
+  const wait = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+  it('stands nearly still while the process waits, where the wall\'s clock goes on', () => {
+    expect(quickestOf(3, () => wait(50))).toBeGreaterThan(45)
+    expect(quickestOf(3, () => wait(50), processorMs)).toBeLessThan(25)
+  })
+
+  it('goes on while the process works', () => {
+    const began = processorMs()
+    const until = performance.now() + 20
+    while (performance.now() < until);
+    expect(processorMs() - began).toBeGreaterThan(0)
   })
 })

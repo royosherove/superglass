@@ -15,26 +15,41 @@
  * Two kinds of work are refused, because the time read of them would hold no bound: work that answers a promise
  * (it answers before it is over), and work on a clock that stands still (vitest's fake timers stop it: read the
  * real one, `vi.useRealTimers()`, around the call).
+ *
+ * TWO TIMES THAT ARE HELD AGAINST EACH OTHER (how much longer a long text takes than a short one) are read on the
+ * processor's clock, `processorMs`. On the wall's clock the least of several runs is what the code can do only
+ * where one run met no other program. Short runs fall between another program's turns on the same processor; a
+ * run four times as long seldom does, and then seems dearer than it is. The processor's clock counts the whole
+ * process, so it is right where a test file runs in a process of its own.
  */
 
-/** Runs `work` that many times, each told its number from 0: the quickest run in ms, and what the last run answered. */
-export function quickestAndLast<T>(runs: number, work: (run: number) => T): { ms: number; last: T } {
+/** The time on the wall in ms: it goes on while the work waits for a processor. */
+const wallMs = (): number => performance.now()
+
+/** The time in ms that this process has had on a processor: it stands still while the process waits for its turn. */
+export function processorMs(): number {
+  const { user, system } = process.cpuUsage()
+  return (user + system) / 1000
+}
+
+/** Runs `work` that many times, each told its number from 0: the quickest run in ms on `clock`, and what the last run answered. */
+export function quickestAndLast<T>(runs: number, work: (run: number) => T, clock = wallMs): { ms: number; last: T } {
   if (!Number.isInteger(runs) || runs < 1) throw new Error(`A time is read of one run or more, not of ${runs}.`)
   let ms = Infinity
   let last: T | undefined
   for (let run = 0; run < runs; run++) {
-    const began = performance.now()
+    const began = clock()
     last = work(run)
-    ms = Math.min(ms, performance.now() - began)
+    ms = Math.min(ms, clock() - began)
     if (answersLater(last)) throw new Error('The work answered a promise, so it was not over when its time was read: time what is awaited where it is awaited.')
   }
   if (ms <= 0) throw new Error('The clock stood still while the work ran: under fake timers a time is read on the real clock.')
   return { ms, last: last as T }
 }
 
-/** Runs `work` that many times, each told its number from 0: the quickest run in ms. */
-export function quickestOf(runs: number, work: (run: number) => unknown): number {
-  return quickestAndLast(runs, work).ms
+/** Runs `work` that many times, each told its number from 0: the quickest run in ms on `clock`. */
+export function quickestOf(runs: number, work: (run: number) => unknown, clock = wallMs): number {
+  return quickestAndLast(runs, work, clock).ms
 }
 
 /** Whether what a run answered is a promise (anything with a `then` to call). */

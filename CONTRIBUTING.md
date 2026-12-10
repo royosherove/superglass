@@ -11,8 +11,8 @@ How a change comes in:
    build. `docs/ARCHITECTURE.md` says how the code is laid out.
 3. **Keep a change small and give it a test.** `npm run check` must pass: it runs the type check, the linter,
    the tests and the guard, which reads the tracked files for text that looks private. When `npm run guard`
-   fails, it names each place and says what to do there. The check takes a while: the unit tests alone need
-   about fourteen minutes with six workers. In its output, the lines `[THREE_CJS_DEPRECATED]` and
+   fails, it names each place and says what to do there. The unit tests alone need about fourteen minutes
+   with six workers. In the output, the lines `[THREE_CJS_DEPRECATED]` and
    `localStorage is not available` and the linter's warnings are known and are no faults. While you work,
    `npm test -- src/<path>` runs the unit tests under one path. The tests need a newer Node than the app:
    22.22.2 or newer of 22, 24.15 or newer of 24, or 26 and newer. They pass on Linux with Node 22.22, 24.22
@@ -21,8 +21,8 @@ How a change comes in:
 4. **The browser tests** are not part of `npm run check`. Run `npm run e2e:install` once: it downloads
    Chromium for Playwright, and on Linux it also installs system libraries and may ask for your password. Then
    `npm run e2e:smoke` runs the tests that walk every part of the app once, in about twelve minutes on a
-   machine with no graphics card. `npm run e2e` runs the whole suite, which takes hours there.
-   `npm run test:mcp` is separate too, and needs `npm run build` first.
+   machine with no graphics card; a pull request runs them too. `npm run e2e` runs the whole suite, which
+   takes hours there. `npm run test:mcp` is separate too, and needs `npm run build` first.
 5. **Send a pull request.** It is read. A change that is taken lands through the same checks; a maintainer
    may bring it in as a commit of their own and close the request, without the Merge button.
 6. **Never report a security fault in an issue or a pull request**: [SECURITY.md](SECURITY.md) says how.
