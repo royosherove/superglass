@@ -5,7 +5,7 @@ import { Duplex } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOST_BYTES, MOST_PIECES, dialOptions, gathering, getOutside, heldTo, isPublic } from './outside'
 import type { OutsideAnswer, OutsideParts } from './outside'
-import { PUBLIC, sendCrumbs, startStandIn } from './outsideStandIn'
+import { PUBLIC, startStandIn } from './outsideStandIn'
 import type { StandIn } from './outsideStandIn'
 
 /**
@@ -320,7 +320,7 @@ describe('getOutside', () => {
     it(`ends a megabyte that comes in pieces of one byte, past ${MOST_PIECES} pieces`, async () => {
       const megabyte = 1024 * 1024
       const sent = { pieces: 0 }
-      standIn.answerWith((asked) => sendCrumbs(asked, megabyte, sent))
+      standIn.sendCrumbs(megabyte, sent)
       expect((await ask()).came).toBe('too-many-pieces')
       await new Promise((resolve) => setTimeout(resolve, 50))
       expect(sent.pieces).toBeGreaterThan(MOST_PIECES)
@@ -328,7 +328,7 @@ describe('getOutside', () => {
     })
 
     it(`reads a body that comes in ${MOST_PIECES} pieces of one byte`, async () => {
-      standIn.answerWith((asked) => sendCrumbs(asked, MOST_PIECES))
+      standIn.sendCrumbs(MOST_PIECES)
       const came = await ask()
       expect(came.came === 'body' && came.bytes.equals(Buffer.alloc(MOST_PIECES, 'a'))).toBe(true)
     })

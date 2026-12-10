@@ -15,7 +15,7 @@ import { linkedRoute } from './linked'
 import { LINKED_FOLDER, sha256Of } from './linkedCopies'
 import { MOST_BYTES, MOST_PIECES } from './outside'
 import type { OutsideParts } from './outside'
-import { PUBLIC, sendCrumbs, startStandIn } from './outsideStandIn'
+import { PUBLIC, startStandIn } from './outsideStandIn'
 import type { StandIn } from './outsideStandIn'
 
 /**
@@ -250,7 +250,7 @@ describe("POST /api/linked from the app's own page", () => {
     expect((await ask()).body.code).toBe('packed')
     standIn.answerWith((_asked, response) => response.writeHead(200, { 'content-length': String(10 * 1024 * 1024 + 1) }).flushHeaders())
     expect((await ask()).body.code).toBe('too-large')
-    standIn.answerWith((asked) => sendCrumbs(asked, MOST_PIECES + 1))
+    standIn.sendCrumbs(MOST_PIECES + 1)
     const crumbled = await ask()
     expect([crumbled.status, crumbled.body]).toEqual([502, { error: 'The host sent the file in too many tiny pieces, and Superglass stopped reading it.', code: 'too-many-pieces' }])
     standIn.leadsTo(new Error('getaddrinfo ENOTFOUND diagrams.example'))
