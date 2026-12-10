@@ -360,7 +360,9 @@ Notes on a few of them:
   temporary folder (`superglass-exports-…`): `exports/` and a relative path are taken from there, and the
   answer names the file's whole path. A relative path that leads out of that folder is refused ("The workspace
   folder is not on this computer, so a relative path is taken from a folder of this MCP server's own and may
-  not lead out of it: give the whole path of the file.").
+  not lead out of it: give the whole path of the file."), and so is a path into such a folder that is gone or
+  is not yours alone ("The path leads into a folder of this MCP server's own in the temporary folder, and that
+  folder is gone or is not yours alone: give a path in another folder.").
 - **`screenshot_diagram`** needs the web app built and Chromium installed, like every picture export; the
   answer says which is missing. The first one takes a couple of seconds, later ones about one.
 - **`labels` of `screenshot_diagram`** says how shape names and zone titles are drawn in 3D. `"flat"`, and

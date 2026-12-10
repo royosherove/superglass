@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -18,6 +18,7 @@ import { OPS_RULES, opsReference } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
+import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LYING_NAMES_ARE_SMALL, namesShownLying } from '../server/pictureNames'
 import { fileEndsRead } from '../src/model/fileEnds'
@@ -334,13 +335,34 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
    * nothing is made at the earlier one's name. A making that fails is not remembered: the next export tries again.
    */
   let exportsMade: Promise<string> | undefined
+  /**
+   * True where a folder of this user's alone stands at a path: a folder and no link, with no rights for others.
+   * A look that fails is no leave. The look is the same on every disk: where a disk keeps no owners or
+   * permissions, no folder passes it, so every export there gets a new folder and none that stood before is entered.
+   */
+  const isOwn = (folder: string): Promise<boolean> => isOwnFolder(folder).catch(() => false)
   const ownExports = (): Promise<string> => {
     const remembered = exportsMade
     exportsMade = (async () => {
       const folder = await remembered?.catch(() => undefined)
-      return folder !== undefined && (await isOwnAlone(folder)) ? folder : mkdtemp(path.resolve(tmpdir(), `${TECH.temporary.written}-exports-`))
+      return folder !== undefined && (await isOwn(folder)) ? folder : mkdtemp(path.resolve(tmpdir(), OWN_EXPORTS))
     })()
     return exportsMade
+  }
+  /** The path that folder was last made at, with nothing asked of the disk; before it was ever made, a path that stands for it. */
+  const ownExportsSaid = async (): Promise<string> => (await exportsMade?.catch(() => undefined)) ?? path.resolve(tmpdir(), OWN_EXPORTS)
+
+  /**
+   * The folder that a file is written under where its path leads into a folder that is named as `ownExports`
+   * names one and lies in the temporary folder. Every answer names the whole path of its file, so a later export
+   * may name such a folder again: of this process or of an earlier one, and perhaps after the folder is gone.
+   *
+   * @throws Error `EXPORT_FOLDER_NOT_YOURS` where no folder of this user's alone stands at that name
+   */
+  const ownAbove = async (file: string): Promise<string | undefined> => {
+    const folder = await exportsFolderAbove(file)
+    if (folder !== undefined && !(await isOwn(folder))) throw new Error(EXPORT_FOLDER_NOT_YOURS)
+    return folder
   }
 
   server.registerTool(
@@ -1154,7 +1176,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         id: diagramId,
         format: z.enum(FORMATS).describe('The file format. "md" goes only with a "what" other than the diagram.'),
         what: z.enum(WHATS).optional().describe('What to export: "diagram" (default), "story", "results", "trace", "factory" (the factory as text) "bottleneck" (what limits how much the load gets done, and what to try), "movie" (the film of a movie: "movie" in "options" says which) or "document" (the design document as text).'),
-        path: z.string().optional().describe('Where to write the file: an absolute path, or one relative to the workspace folder. Default: exports/<diagram id>.<extension> in the workspace.'),
+        path: z.string().max(4000).optional().describe('Where to write the file: an absolute path, or one relative to the workspace folder. Default: exports/<diagram id>.<extension> in the workspace.'),
         options: z
           .looseObject({
             scenario: z.string().optional().describe('With "what" story, results, trace or bottleneck, and for a picture or a video of a run: the scenario, by name or id. Default: the diagram\'s first.'),
@@ -1188,14 +1210,26 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const filename = `${name}${inner}.${EXPORT_FORMATS[format].extension}`
         // The workspace is a path on the server's machine. Where that is not this machine, a path that is not
         // whole is taken from the folder of this process's own, and may not lead out of it: around that folder
-        // lies the system's temporary folder, where other accounts can write. The path is judged before
+        // lies the system's temporary folder, where other accounts can write. Any other path that leads into
+        // such a folder there is written only while that folder is this user's alone. The path is judged before
         // anything is drawn, and the folder is asked for again before the file is written: a drawing can take
         // minutes.
-        const standsIn = !existsSync(connection.workspace) && !isWhole(wanted ?? '')
-        if (standsIn) ownExportPath(await ownExports(), wanted, filename, format)
+        const standsIn = !isHere(connection.workspace) && !isWhole(wanted ?? '')
+        const judged = async (): Promise<{ own: string | undefined; where: string }> => {
+          if (!standsIn) {
+            const where = exportPath(connection.workspace, wanted, filename, format)
+            return { own: await ownAbove(where), where }
+          }
+          const own = await ownExports()
+          return { own, where: ownExportPath(own, wanted, filename, format) }
+        }
+        // By its own letters first: a path that climbs out is refused before the folder is asked for, so also where none can be made.
+        if (standsIn) ownExportPath(await ownExportsSaid(), wanted, filename, format)
+        const first = await judged()
+        // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
+        if (first.own !== undefined) await refuseTooLong(first.own, first.where)
         const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
-        const own = standsIn ? await ownExports() : undefined
-        const where = own === undefined ? exportPath(connection.workspace, wanted, filename, format) : ownExportPath(own, wanted, filename, format)
+        const { own, where } = await judged()
         // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
         refuseSecondFile(connection.workspace, where)
         const target = own === undefined ? await writeOutput(where, file.bytes) : await writeAnew(own, where, file.bytes)
@@ -1579,6 +1613,15 @@ function ownExportPath(own: string, wanted: string | undefined, filename: string
   return where
 }
 
+/**
+ * True where the workspace that the app's server names is a folder on this computer. A path that is not whole
+ * here, as a Windows path is on Linux, names none: it is never looked for in the folder that this process was
+ * started in.
+ */
+function isHere(workspace: string): boolean {
+  return path.isAbsolute(workspace) && existsSync(workspace)
+}
+
 /** True where a path that a tool was given is whole: it starts at the root or at the home folder, and at no folder that the tool chooses. */
 function isWhole(wanted: string, home: string = homedir()): boolean {
   return path.isAbsolute(expandHome(wanted.trim(), home))
@@ -1590,20 +1633,48 @@ function liesIn(folder: string, file: string): boolean {
   return from !== '' && from.split(path.sep)[0] !== '..' && !path.isAbsolute(from)
 }
 
-/** True where a folder is this process's to write under: a folder and no link, this user's, with no rights for others. */
-async function isOwnAlone(folder: string): Promise<boolean> {
-  const found = await lstat(folder).catch(() => undefined)
-  if (found?.isDirectory() !== true) return false
-  // What Windows answers names neither an owner nor such rights.
-  return process.platform === 'win32' || (found.uid === process.getuid?.() && (found.mode & 0o077) === 0)
+/** How the name of a folder begins that an MCP process makes for its exports in the system's temporary folder. */
+const OWN_EXPORTS = `${TECH.temporary.written}-exports-`
+
+/** Said of a path that leads into a folder named so in the temporary folder, where no folder of this user's alone stands at that name. */
+export const EXPORT_FOLDER_NOT_YOURS = "The path leads into a folder of this MCP server's own in the temporary folder, and that folder is gone or is not yours alone: give a path in another folder."
+
+/** The path that a folder really has, behind every link on the way to it; where nothing stands there, the path as it is written. */
+const realOf = (folder: string): Promise<string> => realpath(folder).catch(() => path.resolve(folder))
+
+/**
+ * The nearest folder above a file that is named as an MCP process names its exports' folder and lies in the
+ * system's temporary folder. Where it lies is compared by real paths: the temporary folder may be named through
+ * a link, as on a Mac.
+ */
+async function exportsFolderAbove(file: string): Promise<string | undefined> {
+  for (let folder = path.dirname(file); folder !== path.dirname(folder); folder = path.dirname(folder)) {
+    if (path.basename(folder).toLowerCase().startsWith(OWN_EXPORTS) && (await realOf(path.dirname(folder))) === (await realOf(tmpdir()))) return folder
+  }
+  return undefined
 }
 
 /**
- * Writes exported bytes to a file inside the folder of this process's own (`own`), and returns the path. The
+ * Asks the system whether the path of a file inside a folder (`own`), or a name on the way to it, is too long
+ * for it, and passes its refusal on: half way through the writing, that refusal would leave the folders that
+ * were made until then. That nothing stands at a path is no refusal.
+ */
+async function refuseTooLong(own: string, file: string): Promise<void> {
+  const names = path.relative(own, file).split(path.sep).filter((part) => part !== '')
+  for (const asked of [file, ...names.map((name) => path.join(own, name))]) {
+    await lstat(asked).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENAMETOOLONG') throw error
+    })
+  }
+}
+
+/**
+ * Writes exported bytes to a file inside a folder of this user's alone (`own`), and returns the path. The
  * folders between the two are made one by one and `own` itself never: where it is gone, the writing fails and
  * nothing is made at its name. What stands at the file's name is taken away, and the file is made with the flag
  * that refuses a name that stands already: an earlier export of the same name gives way, and nothing is written
- * through a link.
+ * through a link. It asks the disk nothing before it makes the first folder: it is called right after the look
+ * at `own`.
  */
 export async function writeAnew(own: string, file: string, bytes: Uint8Array): Promise<string> {
   let folder = own
@@ -1642,7 +1713,7 @@ export function importPath(workspace: string, wanted: string, home: string = hom
   if (!hasImportEnding(wanted)) throw new Error(IMPORT_WORDS.ending)
   // The workspace is a path on the server's machine. Where that is not this machine, a relative path has no
   // folder to start from: nothing is read from the system's temporary folder in its place.
-  if (!isWhole(wanted, home) && !existsSync(workspace)) throw new Error(IMPORT_NEEDS_WHOLE_PATH)
+  if (!isWhole(wanted, home) && !isHere(workspace)) throw new Error(IMPORT_NEEDS_WHOLE_PATH)
   return path.resolve(workspace, expandHome(wanted.trim(), home))
 }
 

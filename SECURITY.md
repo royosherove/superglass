@@ -182,7 +182,11 @@ earlier name, and overwrites the skill's files in it; it deletes nothing. An exp
 is written into the workspace's `exports` folder, or to the path the agent names; the file always gets the
 extension of the export's own kind. Where the workspace is not on this computer, the MCP server makes a
 folder of its own in the system's temporary folder for these files (`superglass-exports-…`, your user's
-alone): they stay there until you or the system remove them.
+alone): they stay there until you or the system remove them. That folder is as safe as the temporary folder
+is: where others use the computer and can rename what is yours in the temporary folder, set `TMPDIR` (on
+Windows: `TEMP`) for the MCP server to a folder that you alone can write in. After that, do not reuse a path
+from an earlier export: it is in the old temporary folder, where the MCP server no longer checks that its
+folder is yours alone.
 
 [docs/running.md](docs/running.md) has this list under "What is kept where".
 
