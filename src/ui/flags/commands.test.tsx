@@ -29,6 +29,8 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
  * beside them, on the commands' small document: a, b and c in a row on "Base", joined a to b and b to c, and m
  * on the layer above. "The agent" changes a copy of it by operations, as the server does, and the page is told
  * through the one door the link to the workspace uses.
+ * The walk fetches the finder's going when it first goes to a shape (./commands.ts): a case that reads what
+ * the going did waits for that fetch itself (`vi.dynamicImportSettled`), not for a span of time.
  */
 
 const AGENT = { by: 'mcp' }
@@ -89,10 +91,12 @@ describe('the two commands of the flags', () => {
     othersChange([{ op: 'updateShape', shape: 'Store', label: 'Database' }, { op: 'addShape', kind: 'box', label: 'Cache 2', layer: 'Base' }])
     expect(flagged()).toEqual(['changed Database', 'added Cache 2'])
     runCommand(FLAGS_NEXT)
-    await vi.waitFor(() => expect(ui().selection.nodeIds).toEqual(['c']))
+    await vi.dynamicImportSettled()
+    expect(ui().selection.nodeIds).toEqual(['c'])
     expect(flagged()).toEqual(['added Cache 2'])
     runCommand(FLAGS_NEXT)
-    await vi.waitFor(() => expect(ui().selection.nodeIds.map((id) => doc().nodes[id].label)).toEqual(['Cache 2']))
+    await vi.dynamicImportSettled()
+    expect(ui().selection.nodeIds.map((id) => doc().nodes[id].label)).toEqual(['Cache 2'])
     expect(flagged()).toEqual([])
     expect(enabled(FLAGS_NEXT)).toBe(false)
   })
@@ -133,7 +137,8 @@ describe('the two commands of the flags', () => {
   it('“Go to the next flag” goes to the first shape or connector that a decision is about, and says the decision there', async () => {
     othersChange([{ op: 'setDecision', title: 'One store for every agent', shapes: ['Store'] }, { op: 'setDecision', title: 'Writes go one way', connectors: ['bc'] }])
     runCommand(FLAGS_NEXT)
-    await vi.waitFor(() => expect(ui().selection.nodeIds).toEqual(['c']))
+    await vi.dynamicImportSettled()
+    expect(ui().selection.nodeIds).toEqual(['c'])
     expect([toasts(), flagged()]).toEqual([['The decision D1 “One store for every agent” was added by an agent.'], ['added Writes go one way']])
     useUI.setState({ toasts: [] })
     runCommand(FLAGS_NEXT)
@@ -144,7 +149,8 @@ describe('the two commands of the flags', () => {
     useDoc.getState().updateLayer('mid', { locked: true })
     othersChange([{ op: 'setDecision', title: 'The cache is read only and nothing but the gateway may write to it', shapes: ['Cache'] }])
     runCommand(FLAGS_NEXT)
-    await vi.waitFor(() => expect(toasts()).toEqual(['The decision D1 “The cache is read only and nothing but…” was added by an agent. Its shape is on a locked layer: not selected.']))
+    await vi.dynamicImportSettled()
+    expect(toasts()).toEqual(['The decision D1 “The cache is read only and nothing but…” was added by an agent. Its shape is on a locked layer: not selected.'])
     expect([ui().selection.nodeIds, flagged()]).toEqual([[], []])
   })
 
@@ -256,7 +262,8 @@ describe('the chip at the top of the stage and the flag on a step’s row', () =
     render(createElement(FlagCount))
     act(() => void othersChange([{ op: 'updateShape', shape: 'Client', label: 'Browser' }, { op: 'updateShape', shape: 'Store', label: 'Database' }]))
     act(() => buttons()[0].click())
-    await vi.waitFor(() => expect(ui().selection.nodeIds).toEqual(['a']))
+    await vi.dynamicImportSettled()
+    expect(ui().selection.nodeIds).toEqual(['a'])
     expect(host.querySelector('.flag-count__count')!.textContent).toBe('1 change')
     act(() => buttons()[1].click())
     expect(host.querySelector('.flag-count')).toBeNull()
