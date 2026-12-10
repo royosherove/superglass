@@ -410,6 +410,8 @@ test('what was there: the stories of "Ticket to merged pull request" open and te
   )
   expect(stored.length).toBeGreaterThanOrEqual(2)
   const before = await page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.factory))
+  // The page can stand before the run's store has loaded: a story is picked through it.
+  await page.waitForFunction(() => !!window.__app.factory?.useRun)
   for (const story of stored) {
     await page.evaluate((id) => window.__app.factory.useRun.getState().pickScenario?.(id) ?? window.__app.useUI.getState().setScenario?.(id), story.id)
     await expect.poll(() => page.evaluate(() => window.__app.factory.openScenario().id)).toBe(story.id)
