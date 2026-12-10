@@ -1,0 +1,10 @@
+{
+  "name": "Factory definition",
+  "label": "Definition",
+  "hint": "A card with the factory's name and the rules that hold for every slot",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#ffd23f" },
+  "words": "abstract bindings definition factory head constraints revision environments",
+  "order": 3200
+}

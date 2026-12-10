@@ -1,0 +1,136 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
+
+/**
+ * The shapes of the pack "Abstract bindings" are found by "abstract" after "/" and in the Library, in both
+ * interfaces. Each lands as a tile of its own in Icon tiles, shows the picture of a built-in shape in the other
+ * sets that have pictures, and is its outline in Classic shapes.
+ */
+
+const INTERFACES = [
+  { name: 'AI factory', query: 'sample=tiny&mode=2d' },
+  { name: 'Basic', query: 'app=basic&sample=tiny&mode=2d' },
+]
+const SHELLS = [
+  { name: 'the simple UI', shell: 'lean' },
+  { name: 'the classic UI', shell: 'full' },
+]
+const ORANGE = '#ff9a3d'
+/** The fourteen in the catalogue's order, each with the title of its row. */
+const SHAPES = [
+  { concept: 'abstract-definition', title: 'Factory definition' },
+  { concept: 'abstract-slot', title: 'Slot' },
+  { concept: 'abstract-station-intake', title: 'Intake station' },
+  { concept: 'abstract-station-specify', title: 'Specify station' },
+  { concept: 'abstract-station-build', title: 'Build station' },
+  { concept: 'abstract-station-verify', title: 'Verify station' },
+  { concept: 'abstract-station-accept', title: 'Accept station' },
+  { concept: 'abstract-station-release', title: 'Release station' },
+  { concept: 'abstract-station-learn', title: 'Learn station' },
+  { concept: 'abstract-gate-spec', title: 'Spec gate' },
+  { concept: 'abstract-gate-merge', title: 'Merge gate' },
+  { concept: 'abstract-gate-deploy', title: 'Deploy gate' },
+  { concept: 'abstract-gate-binding-change', title: 'Binding-change gate' },
+  { concept: 'abstract-gate-production-action', title: 'Production action gate' },
+]
+const INTAKE = { concept: 'abstract-station-intake', label: 'Intake', kind: 'art', art: 'tiles/abstract-station-intake', fill: ORANGE }
+const MERGE_GATE = { concept: 'abstract-gate-merge', label: 'Merge gate', kind: 'art', art: 'tiles/abstract-gate-merge', fill: ORANGE }
+
+type Laid = { concept?: string; label: string; kind: string; art?: string; fill: string }
+
+const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
+const lit = (page: Page) => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
+const laid = (page: Page, id: string): Promise<Laid> =>
+  page.evaluate((nodeId) => {
+    const node = window.__app.useDoc.getState().doc.nodes[nodeId]
+    return { concept: node.concept, label: node.label, kind: node.kind, art: node.art, fill: node.style.fill }
+  }, id)
+
+/** Clicks the shape in hand onto the stage and answers the id of what landed. */
+async function layAt(page: Page, dx: number, dy: number): Promise<string> {
+  const before = await nodeCount(page)
+  const centre = await stageCentre(page)
+  await page.mouse.click(centre.x + dx, centre.y + dy)
+  await expect.poll(() => nodeCount(page)).toBe(before + 1)
+  const [id] = await lastNodeIds(page, 1)
+  // The new shape's name is being edited: leave it as it is.
+  await page.keyboard.press('Escape')
+  return id
+}
+
+/** Takes a shape in hand by what is typed after "/". With a shape selected AI factory would lay it at once, joined to it. */
+async function takeByTyping(page: Page, typed: string, title: string, concept: string): Promise<void> {
+  await page.evaluate(() => window.__app.useUI.getState().clearSelection())
+  await page.keyboard.press('/')
+  await page.keyboard.type(typed)
+  await expect(lit(page), typed).toContainText(title)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => inHand(page), typed).toBe(concept)
+}
+
+for (const { name, query } of INTERFACES) {
+  for (const { name: ui, shell } of SHELLS) {
+    test(`${name}, ${ui}: "abstract" after "/" lists the fourteen shapes of the pack, and "intake" and Enter lays the Intake station as its own tile in Icon tiles`, async ({ page }) => {
+      const errors = await openApp(page, `${query}&shell=${shell}`)
+      await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
+
+      await page.keyboard.press('/')
+      await page.keyboard.type('abstract')
+      // The list after "/" puts the shortest name first: the plain Slot.
+      await expect(lit(page)).toContainText('Slot')
+      for (const { title } of SHAPES) await expect(page.locator('[role="dialog"] [role="option"]').filter({ hasText: title }).first(), title).toBeAttached()
+      await page.keyboard.press('Escape')
+
+      await takeByTyping(page, 'intake', 'Intake station', 'abstract-station-intake')
+      expect(await laid(page, await layAt(page, 260, 220))).toEqual(INTAKE)
+      expect(errors).toEqual([])
+    })
+  }
+
+  test(`${name}: the Library of the classic UI finds the fourteen by "abstract", the card "Factory definition" first, and the Merge gate picked there lands as its own tile`, async ({ page }) => {
+    const errors = await openApp(page, `${query}&shell=full`)
+    await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
+    await page.locator('[data-rail="library"]').click()
+    const field = page.getByRole('combobox', { name: 'Search concepts' })
+    await expect(field).toBeFocused()
+    await field.fill('abstract')
+
+    const library = page.locator('.rail-library')
+    await expect(library.locator('[data-pick][data-active]')).toHaveAttribute('data-pick', 'abstract-definition')
+    expect(await library.locator('[data-pick]').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-pick')))).toEqual(SHAPES.map((shape) => shape.concept))
+
+    await library.locator('[data-pick="abstract-gate-merge"]').click()
+    await expect.poll(() => inHand(page)).toBe('abstract-gate-merge')
+    expect(await laid(page, await layAt(page, 260, 220))).toEqual(MERGE_GATE)
+    expect(errors).toEqual([])
+  })
+}
+
+test('a station and a gate that are laid are their own tiles in Icon tiles, show another shape\'s picture in the other sets with pictures, and are their outlines in Classic shapes', async ({ page }) => {
+  const errors = await openApp(page)
+  await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
+  await takeByTyping(page, 'verify station', 'Verify station', 'abstract-station-verify')
+  const station = await layAt(page, 260, 220)
+  await takeByTyping(page, 'deploy gate', 'Deploy gate', 'abstract-gate-deploy')
+  const gate = await layAt(page, -320, 250)
+
+  const sets = await page.evaluate(() => (window.__app.art.shapeThemes() as Array<{ id: string }>).map((set) => set.id))
+  expect(sets).toContain('classic')
+  expect(sets).toContain('tiles')
+  expect(sets.length).toBeGreaterThan(2)
+  for (const set of sets) {
+    await page.evaluate((theme) => window.__app.useDoc.getState().setShapeTheme(theme), set)
+    await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.settings.shapeTheme), set).toBe(set)
+    const [asStation, asGate] = [await laid(page, station), await laid(page, gate)]
+    if (set === 'classic') {
+      expect(asStation, set).toEqual({ concept: 'abstract-station-verify', label: 'Verify', kind: 'roundedBox', art: undefined, fill: ORANGE })
+      expect(asGate, set).toEqual({ concept: 'abstract-gate-deploy', label: 'Deploy gate', kind: 'diamond', art: undefined, fill: ORANGE })
+    } else {
+      expect(asStation, set).toMatchObject({ concept: 'abstract-station-verify', label: 'Verify', kind: 'art', art: `${set}/abstract-station-verify` })
+      expect(asGate, set).toMatchObject({ concept: 'abstract-gate-deploy', label: 'Deploy gate', kind: 'art', art: `${set}/abstract-gate-deploy` })
+    }
+    if (set === 'tiles') expect([asStation.fill, asGate.fill], set).toEqual([ORANGE, ORANGE])
+  }
+  expect(errors).toEqual([])
+})

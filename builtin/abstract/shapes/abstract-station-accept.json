@@ -1,0 +1,10 @@
+{
+  "name": "Accept station",
+  "label": "Accept",
+  "hint": "Where a change that passed the merge gate lands on the main branch, one at a time",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings accept merge pull request approve review main branch protection land",
+  "order": 3270
+}

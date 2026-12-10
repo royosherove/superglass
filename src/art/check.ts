@@ -26,7 +26,7 @@ import { wearsPictureOf } from './wears'
  * - no two pictures of the set are the same picture, the grammar's among them;
  * - the grammar's ink stands 3 to 1 against its paper, its numbers are in their ranges, its frames are of the
  *   closed list and its families are families;
- * - 203 pictures and 600,000 characters at most in all.
+ * - 217 pictures and 600,000 characters at most in all.
  *
  * What a set that passes is READ AS is each picture as the app writes it out (`serializeArtwork`), never the text
  * it came as: that is what the registry is handed and what is kept, so nothing of the text survives but numbers,

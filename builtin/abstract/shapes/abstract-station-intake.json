@@ -1,0 +1,10 @@
+{
+  "name": "Intake station",
+  "label": "Intake",
+  "hint": "Where work enters the factory from several sources at once and becomes tasks",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings intake inbox triage ticket alarm webhook request schedule backlog sources",
+  "order": 3230
+}

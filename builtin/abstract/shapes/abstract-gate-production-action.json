@@ -1,0 +1,10 @@
+{
+  "name": "Production action gate",
+  "label": "Action gate",
+  "hint": "Decides whether an agent may act on a running system: roll back, restart or flip a flag",
+  "group": "Architecture",
+  "kind": "diamond",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings runbook rollback scale flag incident on-call mitigation operate gate",
+  "order": 3340
+}

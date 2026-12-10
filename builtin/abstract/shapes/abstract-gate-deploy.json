@@ -1,0 +1,9 @@
+{
+  "name": "Deploy gate",
+  "hint": "Decides whether a release may reach production and more users, by a person or a rule",
+  "group": "Architecture",
+  "kind": "diamond",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings deploy approval release production promote canary change freeze gate",
+  "order": 3320
+}

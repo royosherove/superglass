@@ -183,8 +183,12 @@ describe('the workflow that runs the smoke list of the browser tests', () => {
 
   keepsTheRulesOfATestRun(smoke)
 
-  it('installs the browser, then runs the cases of the list two at a time, and tries a case that fails once more', () => {
-    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install', 'npm run e2e:smoke -- --workers=2 --retries=1'])
+  it('installs the browser, once more where the installation fails, then runs the cases of the list two at a time, and tries a case that fails once more', () => {
+    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install || (sleep 30 && npm run e2e:install)', 'npm run e2e:smoke -- --workers=2 --retries=1'])
+  })
+
+  it('runs the steps that the check of a pull request runs for the smoke list', () => {
+    expect(jobOf(workflowAt('.github/workflows/check.yml'), 'smoke').valuesOf('run')).toEqual(smoke.valuesOf('run'))
   })
 
   it('runs on the Node.js version that a pull request is checked on', () => {

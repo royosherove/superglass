@@ -1,0 +1,9 @@
+{
+  "name": "Slot",
+  "hint": "A place in a factory that says what is needed and names no product",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#dfe5ee" },
+  "words": "abstract bindings slot need requirement placeholder open",
+  "order": 3210
+}

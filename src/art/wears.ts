@@ -1,7 +1,8 @@
 /**
  * The concepts that not every set has drawn yet, each with the concept it is most like. In a set that has not
  * drawn one of them it wears that set's picture of the other, under its own id (`textOf` of ./registry.ts); a
- * set that has drawn it shows its own, as Icon tiles does for the shapes of Kiro and of Strands. None of them
+ * set that has drawn it shows its own, as Icon tiles does for the shapes of Kiro, of Strands and of the abstract
+ * bindings. None of them
  * is among the files every set's folder holds (`builtInFolderConcepts` of ./check.ts). So a shape made
  * meanwhile names its own picture and shows it the moment its set draws it. A row leaves this table when the
  * seven folders hold its pictures.
@@ -21,6 +22,20 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['strands-shell', 'mcp-server'],
   ['strands-evals', 'evals'],
   ['linked-diagram', 'spec'],
+  ['abstract-definition', 'spec'],
+  ['abstract-slot', 'external'],
+  ['abstract-station-intake', 'trigger'],
+  ['abstract-station-specify', 'agent-step'],
+  ['abstract-station-build', 'agent-step'],
+  ['abstract-station-verify', 'evaluator'],
+  ['abstract-station-accept', 'approval-gate'],
+  ['abstract-station-release', 'cd-pipeline'],
+  ['abstract-station-learn', 'self-learning-loop'],
+  ['abstract-gate-spec', 'approval-gate'],
+  ['abstract-gate-merge', 'approval-gate'],
+  ['abstract-gate-deploy', 'approval-gate'],
+  ['abstract-gate-binding-change', 'approval-gate'],
+  ['abstract-gate-production-action', 'approval-gate'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

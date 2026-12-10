@@ -296,7 +296,6 @@ const EVERYDAY_WORDS: FirstRows[] = [
       backlog: c('work-queue'),
       approver: c('reviewer'),
       kanban: c('task-board'),
-      intake: c('triage-agent'),
       coder: c('developer'),
       bug: c('production-issue'),
     }),
@@ -440,9 +439,9 @@ const BASIC: FirstRows[] = [
     rule: AS_IT_WAS,
   },
   { typed: 'backlog', state: 'BASIC', first: [], whole: true, rule: AS_IT_WAS },
-  // The tutorial “Build a story” stands fourth, before Basic's own “Build a drawing”, and “Use the AI factory interface” sixth: both tutorials' titles begin
+  // The shape “Build station” stands third, by its label “Build”. The tutorial “Build a story” stands fifth, before Basic's own “Build a drawing”, and “Use the AI factory interface” seventh: both tutorials' titles begin
   // with the word and the shorter one scores higher; Basic's list has no rule that holds a row back, and a pair moves the first row alone.
-  { typed: 'build', state: 'BASIC', first: [c('build'), 'factory.view.build', c('failed-build'), 'help.tutorial.storyBuild', 'help.tutorial.drawing', 'factory.interface.factory'], rule: 'as it is: of two titles that begin with the word the shorter stands first' },
+  { typed: 'build', state: 'BASIC', first: [c('build'), 'factory.view.build', c('abstract-station-build'), c('failed-build'), 'help.tutorial.storyBuild', 'help.tutorial.drawing', 'factory.interface.factory'], rule: 'as it is: of two titles that begin with the word the shorter stands first' },
   { typed: 'a person', state: 'BASIC', first: [c('ask-person'), 'insert.person', c('person'), 'style.shape.person', c('agent-console')], greyed: ['style.shape.person'], rule: AS_IT_WAS },
   { typed: 'layer above', state: 'BASIC', first: ['layer.addAbove', 'layer.up', 'layer.sendUp', 'insert.connected.above', 'layer.cut'], greyed: ['layer.sendUp', 'insert.connected.above'], rule: AS_IT_WAS },
   { typed: 'next layer', state: 'BASIC', first: ['layer.colour.next', 'layer.up', 'focus.next', 'view.reveal'], whole: true, rule: AS_IT_WAS },
@@ -959,12 +958,12 @@ const THE_LIVE_AWS_WORDS = 'the words of a title of the live AWS lead with its c
 const UNDER_WHAT_LED_FOR_AWS = 'also asked; steps aside for the row under it: what led before the commands of the live AWS came leads'
 const UNDER_WHAT_LED_BY_TITLE = 'steps aside for the row under it: what led before the commands of the live AWS came leads'
 const THE_LIVE_AWS: FirstRows[] = [
-  { typed: 'bind', state: 'B0', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], whole: true, rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'bind', state: 'SIM', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], whole: true, rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'bind', state: 'STORY', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], whole: true, rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'bind', state: 'OBSERVE', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], whole: true, rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'bind', state: 'BOTTLENECK', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], whole: true, rule: UNDER_WHAT_LED_FOR_AWS },
-  { typed: 'bind', state: 'B1', first: ['help.shortcuts', 'aws.standsFor'], whole: true, rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'bind', state: 'B0', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'bind', state: 'SIM', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'bind', state: 'STORY', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'bind', state: 'OBSERVE', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'bind', state: 'BOTTLENECK', first: ['help.shortcuts', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
+  { typed: 'bind', state: 'B1', first: ['help.shortcuts', 'aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'arn', state: 'B0', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'arn', state: 'SIM', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
   { typed: 'arn', state: 'STORY', first: ['help.learnView', 'aws.standsFor'], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_AWS },
@@ -990,7 +989,7 @@ const THE_LIVE_AWS: FirstRows[] = [
   { typed: 'play the re', state: 'B0', first: ['run.toggle', 'aws.playRecorded'], rule: UNDER_WHAT_LED_BY_TITLE },
   { typed: 'recorded re', state: 'B0', first: ['run.open', 'aws.playRecorded'], rule: UNDER_WHAT_LED_BY_TITLE },
   { typed: 'aws', state: 'BASIC', first: [c('aws-context'), 'insert.aws'], rule: AS_IT_WAS },
-  { typed: 'bind', state: 'BASIC', first: ['help.shortcuts'], whole: true, rule: AS_IT_WAS },
+  { typed: 'bind', state: 'BASIC', first: ['help.shortcuts'], rule: AS_IT_WAS },
 ]
 
 /**
@@ -2367,4 +2366,23 @@ const THE_ICON_SETS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'switch theme', ['view.theme', 'theme.next'], DARK_AND_LIGHT_ARE_SWITCHED),
 ]
 
-export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS]
+/*
+ * THE SHAPES OF THE PACK OF ABSTRACT BINDINGS (builtin/abstract) are found by “abstract”. A word that is a shape's whole label leads with the shape: “intake” is
+ * the Intake station, where the Triage agent led by an everyday word of its own, and stands right under it now. A word that is only part of a name takes no first
+ * row: four gates of the pack have shorter names than “Approval gate” and “Learn station” a shorter title than “Learn this view”, and each steps aside for the
+ * row under it (pairs of ./stepsAside.ts), so “gate” and “arn” lead with what they led with, the shapes of the pack right under those rows.
+ */
+const A_SHAPES_WHOLE_LABEL = 'a word that is the whole label of a shape leads with it'
+const UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME = 'steps aside for the row under it: what led before the shapes of the pack of abstract bindings came leads'
+const THE_ABSTRACT_BINDINGS: FirstRows[] = [
+  ...inStates(BUILDING, 'intake', [c('abstract-station-intake'), c('triage-agent')], A_SHAPES_WHOLE_LABEL),
+  { typed: 'gate', state: 'B2', first: [c('approval-gate'), ...['spec', 'merge', 'deploy', 'binding-change'].map((gate) => c(`abstract-gate-${gate}`))], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
+  { typed: 'arn', state: 'B1', first: ['help.learnView', 'aws.standsFor', c('abstract-station-learn')], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
+  { typed: 'bind', state: 'B2', first: ['help.shortcuts', 'aws.standsFor', c('abstract-gate-binding-change')], greyed: ['aws.standsFor'], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
+  { typed: 'gate', state: 'BASIC', first: [c('approval-gate'), ...['spec', 'merge', 'deploy', 'binding-change'].map((gate) => c(`abstract-gate-${gate}`))], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
+  { typed: 'arn', state: 'BASIC', first: [c('strands-harness'), c('abstract-station-learn')], rule: UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME },
+  ...inStates(['B0', 'BASIC'], 'binding', ['help.shortcuts', c('abstract-gate-binding-change')], UNDER_WHAT_LED_FOR_A_PART_OF_A_NAME),
+  ...inStates(['B0', 'BASIC'], 'binding change', [c('abstract-gate-binding-change')], A_SHAPES_WHOLE_LABEL),
+]
+
+export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS]

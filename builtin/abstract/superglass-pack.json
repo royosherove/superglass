@@ -1,0 +1,8 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Abstract bindings",
+  "about": "The parts of a software factory with no product named: stations, gates and slots to bind to products later.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

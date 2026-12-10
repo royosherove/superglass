@@ -20,20 +20,22 @@ const tile = (artwork: Artwork) => markOf({ kind: 'art', art: 'tiles/a-picture-o
 const named = (name: string) => filesOf('tiles').find((file) => file.name === name)?.artwork as Artwork
 
 describe('which pictures have a mark', () => {
-  it('"Icon tiles": 204 of the 206 files, each in one colour; Person and Traces draw none', () => {
+  it('"Icon tiles": 218 of the 220 files, each in one colour; Person and Traces draw none', () => {
     const files = filesOf('tiles')
-    expect(files).toHaveLength(206)
+    expect(files).toHaveLength(220)
     const without = files.filter((file) => tile(file.artwork) === null).map((file) => file.name)
     expect(without).toEqual(['person', 'traces'])
   })
 
-  it('"Icon tiles": the line of a see-through body or of a plate, drawn apart from it, is no part of the mark; every other element of no role is', () => {
+  it('"Icon tiles": the line of a see-through body or of a plate, drawn apart from it, and the inner line of a tile that says its mark are no part of the mark; every other element of no role is', () => {
     const linesApart = filesOf('tiles').flatMap((file) => {
       const mark = tile(file.artwork)
       const apart = file.artwork.elements.filter((e) => e.role === 'detail' && !mark?.elements.includes(e))
       return mark && apart.length > 0 ? [`${file.name}: ${apart.length}`] : []
     })
-    expect(linesApart).toEqual(['ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'])
+    // A tile that the tile maker wrote says its mark, the glyph: its inner line stays the tile's, as in a tile made at run time (below).
+    const made = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-')).map((concept) => `${concept.id}: 1`).sort()
+    expect(linesApart).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'])
   })
 
   it('the Ephemeral agent, first on the rail of AI factory: its hourglass is the mark, on the dark plate', () => {

@@ -557,3 +557,17 @@ AWS Snowball	aws-snowball
 AWS Snowball Edge	aws-snowball-edge
 AWS Storage Gateway	aws-storage-gateway
 AWS Marketplace	aws-marketplace
+Factory definition	abstract-definition
+Slot	abstract-slot
+Intake station	abstract-station-intake
+Specify station	abstract-station-specify
+Build station	abstract-station-build
+Verify station	abstract-station-verify
+Accept station	abstract-station-accept
+Release station	abstract-station-release
+Learn station	abstract-station-learn
+Spec gate	abstract-gate-spec
+Merge gate	abstract-gate-merge
+Deploy gate	abstract-gate-deploy
+Binding-change gate	abstract-gate-binding-change
+Production action gate	abstract-gate-production-action

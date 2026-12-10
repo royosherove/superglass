@@ -879,6 +879,32 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     upTo: ['loop'],
     why: 'With a loop selected "loop" lists the three commands of what a loop says, and "Loop: calls itself" led them, the shortest of the three titles: Enter laid the kind that no run goes round. A person who types "loop" and presses Enter means a loop that runs: "Loop: while … is true", the kind that a run of AI factory goes round, goes first and "Loop: calls itself" stands right under it. Up to the word and no further: "loop c" is on its way to "calls itself". On a plain diagram of the classic UI nothing runs, and its list is what it was; in the simple UI the list reads what is meant on a plain diagram too, and the choice lays the word and its icon there.',
   },
+  ...['spec', 'merge', 'deploy', 'binding-change'].map(
+    (gate): StepsAside => ({
+      aside: `insert.concept.abstract-gate-${gate}`,
+      for: THE_ROW_UNDER_IT,
+      when: 'whether or not the other can run',
+      upTo: ['gate'],
+      inBasicToo: true,
+      why: 'The names of four gates of the pack of abstract bindings end with "gate", and three of them are shorter than "Approval gate", which led for the word before they came, in Basic too: they stood before it. All four step aside for it and stand under it in the order of their pack. With a word of its own typed before it ("merge gate") each leads.',
+    }),
+  ),
+  {
+    aside: 'insert.concept.abstract-station-learn',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['arn'],
+    inBasicToo: true,
+    why: 'The letters "arn" stand inside "Learn station", a shorter title than those that led for them before the shape came: "Learn this view", with the command of the live AWS that "arn" also asks for right under it, and in Basic "Strands Harness". The shape steps aside and stands under them.',
+  },
+  {
+    aside: 'insert.concept.abstract-gate-binding-change',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['binding'],
+    inBasicToo: true,
+    why: 'The name "Binding-change gate" begins with "bind" and "binding", which led with the sheet of the keys before the shape came, in Basic too, and "bind" in AI factory with the command of the live AWS right under it. The shape steps aside for those rows and stands under them. With more of its name typed ("binding change") the shape leads.',
+  },
 ]
 
 /**

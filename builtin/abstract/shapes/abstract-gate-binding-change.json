@@ -1,0 +1,10 @@
+{
+  "name": "Binding-change gate",
+  "label": "Binding change",
+  "hint": "Decides if the product bound to a slot may change or a gate may be relaxed, depending on the risk",
+  "group": "Architecture",
+  "kind": "diamond",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings rebind provider migration vendor change approval lock cut-over gate",
+  "order": 3330
+}

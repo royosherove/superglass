@@ -1,0 +1,10 @@
+{
+  "name": "Specify station",
+  "label": "Specify",
+  "hint": "Where a task gets a clear scope and acceptance criteria that a machine can run",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings spec plan requirements acceptance criteria scenarios design scope story",
+  "order": 3240
+}

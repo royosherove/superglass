@@ -1,0 +1,10 @@
+{
+  "name": "Learn station",
+  "label": "Learn",
+  "hint": "Where signals and failures become new rules, eval cases, memory entries and tasks",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings learn feedback incident review postmortem lessons evals memory scorecard metrics improve",
+  "order": 3290
+}

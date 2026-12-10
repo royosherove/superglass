@@ -17,9 +17,9 @@ const TABLE = signs as Record<string, { glyph: string; why: string }>
 const NAMES = [...new Set(Object.values(TABLE).map((row) => row.glyph))]
 
 describe('the table of signs', () => {
-  it('has a sign for every concept a set can draw: 207 rows, 169 signs', () => {
-    expect(Object.keys(TABLE)).toHaveLength(207)
-    expect(NAMES).toHaveLength(169)
+  it('has a sign for every concept a set can draw: 221 rows, 175 signs', () => {
+    expect(Object.keys(TABLE)).toHaveLength(221)
+    expect(NAMES).toHaveLength(175)
     for (const concept of drawableConcepts()) expect(TABLE[concept.id]?.glyph, concept.id).toBeTypeOf('string')
   })
 

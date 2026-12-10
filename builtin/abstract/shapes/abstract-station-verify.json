@@ -1,0 +1,10 @@
+{
+  "name": "Verify station",
+  "label": "Verify",
+  "hint": "Where several checks in parallel test a change against its acceptance criteria",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify test check review scan evidence acceptance preview quality verdict",
+  "order": 3260
+}

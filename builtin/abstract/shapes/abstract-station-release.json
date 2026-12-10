@@ -1,0 +1,10 @@
+{
+  "name": "Release station",
+  "label": "Release",
+  "hint": "Where a merged change is deployed to its target and reaches its users",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings release deploy rollout canary ship production promote rollback flag publish",
+  "order": 3280
+}

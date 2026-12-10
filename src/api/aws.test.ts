@@ -70,7 +70,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(222)
+    expect(full.concepts).toHaveLength(236)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)

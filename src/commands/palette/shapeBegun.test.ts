@@ -112,6 +112,7 @@ function notLedByAShape(shell: Shell, state: ListState): string[] {
 // ITS OWN NAME WHOLE, a name of its definition. “agent” is the chat's where the list does not read what is meant; where it does, the word is the shape “AI agent”.
 const AGENT = 'agent: agent.chat' // Agent runtime, Agent loop, Agent console, Agent step
 const FACTORY = 'factory: factory.interface.factory' // Factory engineer, Factory stage
+const LEARN = 'learn: help.tutorials' // Learn station
 const TRACE = 'trace: edit.mark' // Traces and evals. Greyed with nothing selected: a greyed row stays where its name puts it.
 // A WORD THAT THE TABLES OF ./alsoSaid.ts GIVE IT.
 const CHAT = 'chat: agent.chat' // Chat message, ChatGPT Desktop
@@ -128,10 +129,10 @@ const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [CHAT, FACTORY, HAND, HOLD, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_SIMPLE_UI, WHAT],
-  'full BASIC': [AGENT, FACTORY, HAND, OPEN, PACK, TRACE, USE_THE_SIMPLE_UI, WHAT],
-  'lean B0': [CHAT, FACTORY, HAND, HOLD, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
-  'lean BASIC': [CHAT, FACTORY, HAND, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
+  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_SIMPLE_UI, WHAT],
+  'full BASIC': [AGENT, FACTORY, HAND, LEARN, OPEN, PACK, TRACE, USE_THE_SIMPLE_UI, WHAT],
+  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
+  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

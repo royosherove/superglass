@@ -97,7 +97,8 @@ jobs:
           node-version: ${{ inputs.node || env.NODE }}
           package-manager-cache: false
       - run: npm ci
-      - run: npm run e2e:install
+      # A runner's package mirror is out of step now and then for a minute: the installation is tried once more.
+      - run: npm run e2e:install || (sleep 30 && npm run e2e:install)
       # The machine has no graphics card, so Chromium draws in software: its four processors carry two cases at a
       # time, and a case that fails is tried once more.
       - run: npm run e2e:smoke -- --workers=2 --retries=1

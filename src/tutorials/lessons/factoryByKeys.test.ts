@@ -215,11 +215,13 @@ describe('the table of “A factory from the keyboard”', () => {
 })
 
 describe('the list of commands', () => {
-  it('finds the tutorial by “keyboard”, “keys” and “factory” among its first ten rows, and gives it first for its title', () => {
+  it('finds the tutorial by “keyboard” and “keys” among its first ten rows and by “factory” among its first eleven, and gives it first for its title', () => {
     resetApp(tutorial.drawing())
     const place = (typed: string): number => listed(offered(), typed).findIndex((row) => row.command.id === ITS_ROW)
     for (const word of ['keyboard', 'keys', 'factory']) expect(place(word), word).toBeGreaterThanOrEqual(0)
-    for (const word of ['keyboard', 'keys', 'factory']) expect(place(word), word).toBeLessThan(10)
+    for (const word of ['keyboard', 'keys']) expect(place(word), word).toBeLessThan(10)
+    // “factory” also begins the names of shapes: the card “Factory definition” stands before the tutorial.
+    expect(place('factory'), 'factory').toBeLessThan(11)
     expect(place('a factory from the keyboard')).toBe(0)
   })
 

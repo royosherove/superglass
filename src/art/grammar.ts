@@ -99,7 +99,7 @@ export function hasOfficialPicture(conceptId: string): boolean {
 /**
  * The concepts a set can draw, in the catalogue's order: every concept but a zone (it stays a region in every
  * set), a shape that stays plain (it is its outline in every set) and one that has its maker's own picture
- * (AWS's icon is drawn for it in every set). 203 today.
+ * (AWS's icon is drawn for it in every set). 217 today.
  */
 export function drawableConcepts(): ConceptSpec[] {
   return CONCEPTS.filter((concept) => concept.kind !== 'zone' && !concept.plain && !hasOfficialPicture(concept.id))

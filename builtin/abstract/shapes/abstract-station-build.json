@@ -1,0 +1,10 @@
+{
+  "name": "Build station",
+  "label": "Build",
+  "hint": "Where an agent writes the change in an isolated workspace and escalates when it fails",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings build code implement agent branch worktree coding session retry escalate",
+  "order": 3250
+}

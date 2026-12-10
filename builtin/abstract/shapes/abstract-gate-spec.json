@@ -1,0 +1,9 @@
+{
+  "name": "Spec gate",
+  "hint": "Decides whether a spec is ready to build, by a person, a rule, or a person for exceptions",
+  "group": "Architecture",
+  "kind": "diamond",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings spec approval plan review sign-off scope gate product owner",
+  "order": 3300
+}

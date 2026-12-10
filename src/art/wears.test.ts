@@ -7,7 +7,8 @@ import { wearsPictureOf } from './wears'
 
 /**
  * A concept that not every set has drawn yet wears, in a set that has not drawn it, the set's picture of the
- * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro and of Strands.
+ * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro, of Strands and of the
+ * abstract bindings.
  */
 
 const picture = (fill: string) =>
@@ -20,7 +21,7 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of fourteen, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of twenty-eight, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
       'kiro-mobile wears kiro-web',
       'kiro-crew wears kiro-ide',
@@ -36,6 +37,20 @@ describe('a concept that not every set has drawn yet', () => {
       'strands-shell wears mcp-server',
       'strands-evals wears evals',
       'linked-diagram wears spec',
+      'abstract-definition wears spec',
+      'abstract-slot wears external',
+      'abstract-station-intake wears trigger',
+      'abstract-station-specify wears agent-step',
+      'abstract-station-build wears agent-step',
+      'abstract-station-verify wears evaluator',
+      'abstract-station-accept wears approval-gate',
+      'abstract-station-release wears cd-pipeline',
+      'abstract-station-learn wears self-learning-loop',
+      'abstract-gate-spec wears approval-gate',
+      'abstract-gate-merge wears approval-gate',
+      'abstract-gate-deploy wears approval-gate',
+      'abstract-gate-binding-change wears approval-gate',
+      'abstract-gate-production-action wears approval-gate',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {
@@ -77,7 +92,7 @@ describe('a concept that not every set has drawn yet', () => {
     expect(themeArtId('x-wears-away', 'strands-box')).toBeNull()
   })
 
-  it('has a file of its own in Icon tiles where it is a shape of Kiro or of Strands, and in no other set', () => {
+  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands or of the abstract bindings, and in no other set', () => {
     const own = packArtIds().filter((id) => WEARERS.some((concept) => id.endsWith(`/${concept.id}`)))
     expect(own.sort()).toEqual(WEARERS.filter((concept) => concept.id !== 'linked-diagram').map((concept) => `tiles/${concept.id}`).sort())
     for (const id of own) expect(packArtwork(id), id).not.toEqual(packArtwork(`tiles/${wearsPictureOf(id.slice('tiles/'.length))}`))

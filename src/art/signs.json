@@ -223,5 +223,19 @@
   "queue": { "glyph": "columns-3", "why": "messages lined up in their slots" },
   "storage": { "glyph": "hard-drive", "why": "files and objects kept on disk" },
   "model": { "glyph": "brain-circuit", "why": "a hosted model that answers calls" },
-  "external": { "glyph": "building-complex", "why": "another organisation's system, outside your control" }
+  "external": { "glyph": "building-complex", "why": "another organisation's system, outside your control" },
+  "abstract-definition": { "glyph": "file-text", "why": "the written definition of a factory" },
+  "abstract-slot": { "glyph": "component", "why": "a part still to be chosen" },
+  "abstract-station-intake": { "glyph": "inbox", "why": "where incoming work arrives" },
+  "abstract-station-specify": { "glyph": "pencil", "why": "writing down what is wanted" },
+  "abstract-station-build": { "glyph": "hammer", "why": "the change gets made here" },
+  "abstract-station-verify": { "glyph": "check-check", "why": "several checks, all passed" },
+  "abstract-station-accept": { "glyph": "handshake", "why": "agreeing that the change lands" },
+  "abstract-station-release": { "glyph": "rocket", "why": "the change goes out" },
+  "abstract-station-learn": { "glyph": "lightbulb", "why": "what the factory learned" },
+  "abstract-gate-spec": { "glyph": "file-check", "why": "a spec that was approved" },
+  "abstract-gate-merge": { "glyph": "git-merge", "why": "a branch joins the main line" },
+  "abstract-gate-deploy": { "glyph": "package-check", "why": "a release cleared to ship" },
+  "abstract-gate-binding-change": { "glyph": "replace", "why": "one part swapped for another" },
+  "abstract-gate-production-action": { "glyph": "power", "why": "acting on a running system" }
 }

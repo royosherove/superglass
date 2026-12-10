@@ -2708,7 +2708,7 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   mark of quotation inside them, of any kind, is said as an apostrophe: no word of a file reads as a sentence of the server's.
   The app lays a pack's shapes in its list of commands, behind its own rows, each as `Router · Hello pack`:
   the shape's own name and its pack's. Where two packs have the same name, each adds its folder:
-  `Router · Hello pack (hello-2)`. It reads each file again with the same reader before it lays one, and
+  `Router · Hello pack (hello-2)`. The app reads each file again with the same reader before it lays one, and
   draws a shape's own picture only as its reader of SVG rebuilt it. In a drawing such a shape is kept under
   `x-<folder>.<file>` (`x-hello.router`): the pack's folder's name, one dot, the file's name, which is no id of
   the app's own and no path. So a folder that brings shapes needs a name of lower-case letters, digits and

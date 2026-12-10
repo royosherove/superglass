@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New shapes for a software factory: seven stations, five gates, a card "Factory definition" and a "Slot".
+  Press `/` and type `abstract`. Typing `intake` now leads to the Intake station; before, it led to the
+  Triage agent.
 - "Simple UI", pressed for the first time while a drawing shows one of its phases, now keeps that phase:
   the simple UI opens in "AI factory", in the view "Phases", with the phases' window. Before, it opened on the
   plain diagram ("Basic") and showed every phase at once.
