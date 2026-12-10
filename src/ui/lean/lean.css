@@ -903,8 +903,8 @@
 
 /*
  * THE FOOT LINE'S FORMS, the roomiest first (./lineFit.ts): each later one gives up what the ones before it
- * gave up, and one thing more. Never "Sheets" (it stands in 3D only), the layer's button, "Classic UI", the pair,
- * "Fit", "3D" or the kept words.
+ * gave up, and one thing more. Never "Sheets" (in sight in 3D only; flat it keeps its room), the layer's button,
+ * "Classic UI", the pair, "Fit", "3D" or the kept words.
  */
 
 /* `no-dimmed`: the dimmed layers' words leave. */

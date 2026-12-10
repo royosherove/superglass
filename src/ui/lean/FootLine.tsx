@@ -31,8 +31,9 @@ import { dragsInSimpleWords, footInSimpleWords } from './simpleWords'
  * THE FOOT LINE of the simple UI (UI-v2), in the status bar's cell at the cell's own height: the sentence of
  * where the keys go (the classic UI's hint for the state, through the table of rewordings; at rest in Build on
  * a drawing that holds a shape, the drag that selects several and the drag that moves the view), the facts of a
- * state, then what never gives way: in 3D "Sheets", which shows or hides the layers' sheets, the layer in hand
- * on a button that opens the list of layers (./LayerList.tsx), "Fit" with the zoom, "3D", "Find" with its key, where the work is kept in words (the classic UI's own red badge, whose press saves a file, while work
+ * state, then what never gives way: "Sheets", which shows or hides the layers' sheets (in sight in 3D alone;
+ * flat it keeps its room), the layer in hand on a button that opens the list of layers (./LayerList.tsx), "Fit"
+ * with the zoom, "3D", "Find" with its key, where the work is kept in words (the classic UI's own red badge, whose press saves a file, while work
  * would be lost), "Classic UI", the pair "A− A+", and in the distraction-free build the mode's name and its
  * button. Every button of it wears one look, the kit's small framed button; every word that is no button
  * wears none.
@@ -195,16 +196,44 @@ function Kept() {
   )
 }
 
-/** "Sheets", in 3D only: lit while the drawing shows its layer sheets, under the same word on and off, as "3D" is. The flat view draws no sheets, so it has no button for them. */
+/** The foot line's own "Sheets", as the page finds it. */
+const SHEETS_ON_THE_LINE = `.lean-foot__row > button[data-command="${SHEETS}"]`
+/** What the flat view leaves of "Sheets": its room. Hidden so, a button is not drawn, takes no press, is no stop of the Tab key and is not read out. */
+const ROOM_ALONE = { visibility: 'hidden' } as const
+
+/**
+ * "Sheets": lit while the drawing shows its layer sheets, under the same word on and off, as "3D" is. The flat
+ * view draws no sheets, so there the button is out of sight and out of reach and keeps only its room: the line
+ * then has the same form flat and in 3D, and no button moves under the pointer when "3D" is pressed. Laid flat
+ * while it holds the keyboard, it hands the keyboard to the next button of the line, the layer's. It is made of
+ * the kit's parts, as "Find" is: `CommandButton` takes no style.
+ */
 function SheetsButton() {
   const threeD = useUI((s) => s.viewMode === '3d')
   const shown = useDoc((s) => s.doc.settings.showLayerPlanes)
-  const title = useCommand(SHEETS).title ?? LAYER_SHEETS
-  if (!threeD) return null
+  const sheets = useCommand(SHEETS)
+  const title = sheets.title ?? LAYER_SHEETS
+  useLayoutEffect(() => {
+    const held = document.activeElement
+    if (!threeD && held?.matches(SHEETS_ON_THE_LINE)) (held.nextElementSibling as HTMLElement | null)?.focus()
+  }, [threeD])
   return (
-    <CommandButton command={SHEETS} label={title} aria-label={title} size="sm" pressed={shown} className="chrome-agent lean-foot__button">
-      {LAYER_SHEETS}
-    </CommandButton>
+    <Tooltip content={title} shortcut={sheets.chord}>
+      <Button
+        size="sm"
+        className="chrome-agent lean-foot__button"
+        data-command={SHEETS}
+        aria-label={threeD ? title : undefined}
+        aria-pressed={shown}
+        aria-hidden={threeD ? undefined : true}
+        tabIndex={threeD ? undefined : -1}
+        style={threeD ? undefined : ROOM_ALONE}
+        disabled={!threeD || !sheets.enabled}
+        onClick={() => runCommand(SHEETS)}
+      >
+        {LAYER_SHEETS}
+      </Button>
+    </Tooltip>
   )
 }
 

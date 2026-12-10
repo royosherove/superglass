@@ -3204,8 +3204,9 @@ window" says which file holds what.
   (`useStatusHint`) through the table of rewordings (`rewordedFoot`: a menu by "Menu", and what a chip of the
   place line says is not said a second time), then the facts of a state as the classic bar has them (live
   events, the chip of AWS, the dimmed layers; how far the run has played only where no bar on the drawing says
-  it; no counts, which stand in the place line), then what never gives way: in 3D "Sheets" (lit while the
-  drawing shows its layer sheets; a press runs `view.sheets`), the layer in hand after "Layer:",
+  it; no counts, which stand in the place line), then what never gives way: "Sheets" (in sight in 3D alone: lit
+  while the drawing shows its layer sheets, and a press runs `view.sheets`; in the flat view it keeps its room,
+  out of sight and out of reach, so that no button moves when "3D" is pressed), the layer in hand after "Layer:",
   on a button that opens the list of layers upward (`LayerList.tsx`),
   "Fit" with the zoom, "3D" (lit while the view is 3D: the place line has no switch of 2D and 3D), "Find" with
   the key of "Find a command", where the work is kept, "Classic UI", the pair "A− A+", and in the
@@ -3228,8 +3229,8 @@ window" says which file holds what.
   first, and the mode's button stands without its printed key; so that the clause stands, the layer's button
   then reads its word alone; and then the figure after "Fit" leaves (a rest of the pointer on "Fit" says the
   zoom). In the last form the sentence gives down to nothing, and only there are the facts of a state cut at
-  their own edge. No form takes the layer's button, "Classic UI", the pair, "Fit", "3D" or the kept words off
-  the line. Its two halves stand in a boundary each, so a fault of the
+  their own edge. No form takes "Sheets", the layer's button, "Classic UI", the pair, "Fit", "3D" or the kept
+  words off the line. Its two halves stand in a boundary each, so a fault of the
   sentence or of a fact leaves the way back standing.
 - **The distraction-free build is one flag, and the windows it closes come back exactly** (`buildOnly.ts`).
   Whoever turns `useUI.buildOnly` on or off does that one thing, and `buildOnly.ts` follows the flag: as it
