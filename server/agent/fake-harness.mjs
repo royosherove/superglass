@@ -65,7 +65,7 @@ const readInput = async () => {
 // The prompt is the argument after --text (a recipe may add arguments behind it), or standard input.
 const prompt = plain ? (option('--text') ?? '') : await readInput()
 const message = prompt.split("[The person's message]\n").at(-1) ?? prompt
-const script = /fake:([a-z]+)/.exec(message)?.[1] ?? 'hello'
+const script = /fake:([a-z]+)/.exec(message)?.[1] ?? option('--play') ?? 'hello'
 const diagram = /Its id is "([^"]+)"/.exec(prompt)?.[1] ?? ''
 const server = variableValue(process.env, 'SERVER') ?? ''
 /** The scripts that ask the server's own routes, as an agent's tools would for the diagram on the stage. */

@@ -15,6 +15,10 @@ export interface Agent {
 
 export interface Look {
   agents: Agent[]
+  /** The agent that the chat starts with: a turn that names none gets it. */
+  default?: string
+  /** Whether the server starts an agent in a folder that a turn names. */
+  folders?: boolean
   /** The mistake in the server's file of agents, where it has one. */
   configError?: string
   /** What the look took: the server starts each program to see that it is there, and asks no model. */
@@ -25,17 +29,22 @@ const since = (start: number): number => (performance.now() - start) / 1000
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
-/** A fresh look at the agents the server offers: it starts their programs again, whatever it knew. */
-export async function lookAtAgents(client: ArchClient): Promise<Look> {
+/** What is said of a server that has no agent chat. `answered`: its answer to the look, "GET /api/agent/harnesses answered 404". */
+type NoChat = (url: string, answered: string) => string
+
+const nothingToMeasure: NoChat = (url, answered) => `${url} has no agent chat to measure (${answered}).`
+
+/** A fresh look at the agents the server offers: it starts their programs again, whatever it knew. Whoever looks for another reason than the bench's says a server with no agent chat in their own words. */
+export async function lookAtAgents(client: ArchClient, noChat: NoChat = nothingToMeasure): Promise<Look> {
   const start = performance.now()
   const { status, body } = await client.request('GET', '/api/agent/harnesses?refresh=1')
   const seconds = since(start)
-  if (status !== 200 || !isRecord(body) || !Array.isArray(body.harnesses)) throw new CliError(`${client.url} has no agent chat to measure (GET /api/agent/harnesses answered ${status}).`, EXIT.unavailable)
+  if (status !== 200 || !isRecord(body) || !Array.isArray(body.harnesses)) throw new CliError(noChat(client.url, `GET /api/agent/harnesses answered ${status}`), EXIT.unavailable)
   const agents = body.harnesses.filter(isRecord).map((item) => ({ id: String(item.id), name: text(item.name) ?? String(item.id), installed: item.installed === true, version: text(item.version), note: text(item.note) }))
-  return { agents, configError: text(body.configError), seconds }
+  return { agents, default: text(body.default), folders: body.folders === true, configError: text(body.configError), seconds }
 }
 
-const listed = (agents: readonly Agent[]): string => agents.map((agent) => `${agent.id} (${agent.name})`).join(', ')
+export const listed = (agents: readonly Agent[]): string => agents.map((agent) => `${agent.id} (${agent.name})`).join(', ')
 
 /** The agent `--agent` names, where it can answer. The bench asks nobody by itself: there is no usual agent. */
 export function ableAgent(look: Look, id: string | undefined): Agent {
@@ -47,11 +56,12 @@ export function ableAgent(look: Look, id: string | undefined): Agent {
   return agent
 }
 
-/** What goes with the message: who answers and, only where the person gave them, the model, the effort and the care. */
+/** What goes with the message: who answers and, only where the person gave them, the folder the agent is started in, the model, the effort and the care. */
 export interface TurnRequest {
   diagram: string
   message: string
   harness: string
+  folder?: string
   model?: string
   effort?: string
   care?: string
@@ -64,6 +74,8 @@ export interface Answered {
   firstAct: number | null
   /** Why the turn failed or was never started; absent when it ended well. */
   refusal?: string
+  /** The server's word for why it started no turn, where it gave one ("harness-no-folder"). */
+  code?: string
   /** The turn as the chat's record has it; null when none was started. */
   turn: Record<string, unknown> | null
 }
@@ -105,7 +117,11 @@ export async function ask(client: ArchClient, chatId: string, request: TurnReque
     await events.next()
     const sent = performance.now()
     const started = await client.request('POST', `${chat}/turns`, request)
-    if (started.status !== 202) return { seconds: since(sent), firstAct: null, refusal: (isRecord(started.body) ? text(started.body.error) : undefined) ?? `The server answered ${started.status}.`, turn: null }
+    if (started.status !== 202) {
+      const said = isRecord(started.body) ? started.body : {}
+      const code = text(said.code)
+      return { seconds: since(sent), firstAct: null, refusal: text(said.error) ?? `The server answered ${started.status}.`, ...(code === undefined ? {} : { code }), turn: null }
+    }
     // A stop that came while the message was on its way found no turn to stop: it is stopped now.
     if (stop.aborted) stopping()
     else stop.addEventListener('abort', stopping, { once: true })

@@ -68,7 +68,7 @@ async function mustTake(file: string): Promise<void> {
 }
 
 /** Ctrl+C, or a signal to end, while a run is under way: `act` runs once, and a signal after it ends the program at once, as it does anywhere. Answers how to stop listening. */
-function onInterrupt(act: () => void): () => void {
+export function onInterrupt(act: () => void): () => void {
   const signals = ['SIGINT', 'SIGTERM'] as const
   const unheard = (): void => {
     for (const signal of signals) process.off(signal, heard)

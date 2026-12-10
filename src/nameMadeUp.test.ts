@@ -52,6 +52,7 @@ const READERS: { module: string; texts: () => Promise<string[]> }[] = [
   { module: 'cli/commands/agentBench.ts', texts: helps(async () => (await import('../cli/commands/agentBench')).agentCommand) },
   { module: 'cli/commands/catalogue.ts', texts: helps(async () => (await import('../cli/commands/catalogue')).catalogueCommand) },
   { module: 'cli/commands/connectAgent.ts', texts: helps(async () => (await import('../cli/commands/connectAgent')).connectAgentCommand) },
+  { module: 'cli/commands/describe.ts', texts: helps(async () => (await import('../cli/commands/describe')).describeCommand) },
   { module: 'cli/commands/diagrams.ts', texts: helps(async () => (await import('../cli/commands/diagrams')).diagramCommands) },
   { module: 'cli/commands/drawFrom.ts', texts: helps(async () => (await import('../cli/commands/drawFrom')).drawFromCommand) },
   // cli/commands/drawing.ts is no row: its help shows the mark that begins a shape's file, a spelling that outlives the name and stands there
