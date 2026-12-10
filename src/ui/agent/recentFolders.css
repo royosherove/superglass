@@ -15,6 +15,11 @@
   min-width: 0;
 }
 
+/* "Describe repo", after the folder button, keeps the width of its word: the field takes what is left. */
+.agent__folder-field > .k-btn {
+  flex: none;
+}
+
 /*
  * The list of recent folders under the folder's field (RecentFolderList.tsx). It hangs from the field, as wide as
  * the field and its button, over what stands under it, and pushes nothing: the header is as high with it as without.

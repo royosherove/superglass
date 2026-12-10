@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
+import { TAB_REQUEST } from '../src/api/describeRepo.ts'
 import { STYLE_GUIDE_ROW } from '../src/ui/settings/agentStyleWords.ts'
 import { openApp, sideTab } from './helpers.ts'
 
@@ -833,5 +834,89 @@ test('in the simple UI a letter pressed at once after "choose folder" stands in 
   await expect(field(page)).toHaveValue('l')
   await expect(field(page)).toBeFocused()
   expect(await layers()).toBe(before)
+  expect(errors).toEqual([])
+})
+
+/** The button at the row's right end. */
+const describeButton = (page: Page) => page.getByRole('button', { name: 'Describe repo' })
+
+/** "Describe repo" stands in the row after the folder button, as high as the field, and the field keeps room for a path. */
+async function describeRepoStandsAtTheRowsEnd(page: Page): Promise<void> {
+  const row = await page.locator('[data-agent-setting="folder"]').boundingBox()
+  const input = await page.locator('[data-agent-setting="folder"] .k-input').boundingBox()
+  const folderButton = await chooseButton(page).boundingBox()
+  const button = await describeButton(page).boundingBox()
+  if (!row || !input || !folderButton || !button) throw new Error('The row of the folder, its field or one of its buttons is not drawn.')
+  expect(button.x).toBeGreaterThanOrEqual(folderButton.x + folderButton.width)
+  expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 0.5)
+  expect(button.height).toBe(input.height)
+  expect(row.height).toBe(input.height)
+  expect(input.width).toBeGreaterThanOrEqual(80)
+}
+
+/** Presses Enter in the message box and answers what the page posts as the turn: its message, its folder, and the words it names as the app's own. */
+async function turnSentByEnter(page: Page): Promise<{ message?: string; folder?: string; suggested?: string[] }> {
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/turns'))
+  await page.keyboard.press('Enter')
+  const { message, folder, suggested } = (await sent).postDataJSON() as { message?: string; folder?: string; suggested?: string[] }
+  return { message, folder, suggested }
+}
+
+test('the button "Describe repo" writes the request into the message box after what was typed there and sends nothing: Enter sends it with the folder, and names the request as the app\'s words', async ({ page }) => {
+  const server = await standInServer(page)
+  const errors = await openChatOnWorkspaceDiagram(page)
+  expect((await page.locator('[data-agent-panel]').boundingBox())!.width).toBeLessThanOrEqual(296)
+  await describeRepoStandsAtTheRowsEnd(page)
+  await setFolder(page, '~/code/shop')
+  await page.keyboard.type('Keep it to two layers.')
+
+  await describeButton(page).click()
+  const message = `Keep it to two layers. ${TAB_REQUEST}`
+  await expect(messageBox(page)).toHaveValue(message)
+  await expect(messageBox(page)).toBeFocused()
+  // The folder was set: no dialog was asked for. And the press sent nothing.
+  expect(server.dialogsAsked).toBe(0)
+  expect(server.posted).toEqual([])
+
+  expect(await turnSentByEnter(page)).toEqual({ message, folder: '~/code/shop', suggested: [TAB_REQUEST] })
+  await expect.poll(async () => (await conversation(page)).at(-1), { timeout: 20_000 }).toBe(`done: ${message}`)
+  expect(server.posted).toEqual([{ message, folder: '~/code/shop' }])
+  expect(errors).toEqual([])
+})
+
+test('in the simple UI the same button stands in the same row: with no folder it opens the computer\'s own folder dialog, and Enter sends the request with the folder chosen there', async ({ page }) => {
+  const server = await standInServer(page)
+  const errors = await openChatOnWorkspaceDiagram(page)
+  await page.locator('button.chrome-status__shell').click()
+  await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
+  await runByWords(page, 'choose folder')
+  await expect(field(page)).toBeFocused()
+  await describeRepoStandsAtTheRowsEnd(page)
+
+  // A dialog that is closed: no folder is set and nothing is written.
+  server.dialog = { dialog: 'closed' }
+  await describeButton(page).click()
+  await expect.poll(() => server.dialogsAsked).toBe(1)
+  await expect(field(page)).toHaveValue('')
+  await expect(messageBox(page)).toHaveValue('')
+
+  // No dialog on this computer: the app says so in its own line, the keyboard is in the field, and nothing is written.
+  server.dialog = { dialog: 'none' }
+  await describeButton(page).click()
+  await expect(said(page, NO_DIALOG).first()).toBeVisible()
+  await expect(field(page)).toBeFocused()
+  await expect(messageBox(page)).toHaveValue('')
+
+  // A folder chosen in the dialog is the diagram's folder, and the request is written for Enter to send.
+  server.dialog = { dialog: 'chosen', folder: '/Users/you/code/shop' }
+  await describeButton(page).click()
+  await expect(field(page)).toHaveValue('/Users/you/code/shop')
+  await expect(messageBox(page)).toHaveValue(TAB_REQUEST)
+  await expect(messageBox(page)).toBeFocused()
+  expect(server.posted).toEqual([])
+
+  expect(await turnSentByEnter(page)).toEqual({ message: TAB_REQUEST, folder: '/Users/you/code/shop', suggested: [TAB_REQUEST] })
+  await expect.poll(async () => (await conversation(page)).at(-1), { timeout: 20_000 }).toBe(`done: ${TAB_REQUEST}`)
+  expect(server.posted).toEqual([{ message: TAB_REQUEST, folder: '/Users/you/code/shop' }])
   expect(errors).toEqual([])
 })

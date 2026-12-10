@@ -1,6 +1,7 @@
 import { Copy, Ellipsis, FolderOpen, History, ScrollText, SlidersHorizontal, SquarePen, TriangleAlert } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
+import { TAB_REQUEST } from '../../api/describeRepo'
 import { runCommand } from '../../commands/registry'
 import { openDiagramName } from '../../model/diagrams'
 import type { AgentOption } from '../../remote/agent'
@@ -23,9 +24,10 @@ import { offeredFolders, recentFolders, recentRowId } from './recentFolders'
 import type { RecentFolders } from './recentFolders'
 import { FolderNote, HeadNote } from './States'
 import { canAnswer, effortInUse, folderInUse, folderRefused, harnessInUse, modelInUse, refusalWaits } from './store'
+import { putInMessageBox } from './suggestions'
 import { aboutTutorial } from './aboutTutorial'
 import { WebRow } from './WebRow'
-import { answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords } from './words'
+import { answeredBy, AS_SET_UP, cannotAnswerWords, CHOOSE_A_FOLDER, DESCRIBE_REPO, describeRepoDoes, FOLDER, FOLDER_DESCRIPTION, FOLDER_FIELD, FOLDER_ROW, folderSetWords } from './words'
 import './settings.css'
 
 export interface AgentHeaderProps {
@@ -165,6 +167,10 @@ function useHeldWhilePressed<Value>(value: Value, canChange: boolean): Value {
  * The folder button opens the folder dialog of the computer the server runs on (./folderDialog.ts): the folder
  * chosen there is handed over as Enter hands a typed path over. Where no dialog comes, the keyboard goes to the
  * field, and so that list opens.
+ *
+ * "Describe repo", at the row's right end, writes a request into the message box and sends nothing: a new diagram
+ * of the architecture of what the folder holds (src/api/describeRepo.ts). With no path in the field it asks that
+ * dialog for the folder first.
  */
 function FolderRow({ folder, refused }: { folder: string | null; refused: boolean }) {
   const whyId = useId()
@@ -199,13 +205,30 @@ function FolderRow({ folder, refused }: { folder: string | null; refused: boolea
     putListAway()
     queueMicrotask(() => focusAgentChat(true))
   }
-  /** The folder button's press: what is chosen in the computer's own folder dialog is taken as Enter takes a typed path. */
-  const chooseInDialog = async (): Promise<void> => {
-    if (choosing) return sayDialogIsOpen()
+  /** The folder button's press: what is chosen in the computer's own folder dialog is taken as Enter takes a typed path. True where a folder was taken. */
+  const chooseInDialog = async (): Promise<boolean> => {
+    if (choosing) {
+      sayDialogIsOpen()
+      return false
+    }
     setChoosing(true)
     const chosen = await folderFromDialog()
     setChoosing(false)
-    if (chosen !== null) take(chosen)
+    if (chosen === null) return false
+    take(chosen)
+    return true
+  }
+  // "Describe repo" goes by the path the field holds, handed over or not.
+  const named = folderText(text) !== ''
+  /**
+   * The press of "Describe repo": the request stands in the message box after what the person wrote there, and
+   * nothing is sent. A path that the field holds and has not handed over is handed over first: a press takes the
+   * keyboard from the field in most browsers, not in all. With no path the folder dialog is asked for one, and
+   * the request is written only where a folder was taken.
+   */
+  const describeRepo = async (): Promise<void> => {
+    if (folderText(text) !== (folder ?? '')) handOver(text)
+    if (named || (await chooseInDialog())) putInMessageBox(TAB_REQUEST, { keep: true })
   }
   /** An arrow key goes one row on, round the list, and brings a list back that Esc put away. False where there is no row to go to. */
   const goRow = (by: 1 | -1): boolean => {
@@ -259,6 +282,12 @@ function FolderRow({ folder, refused }: { folder: string | null; refused: boolea
           />
         </Described>
         <IconButton icon={<FolderOpen />} label={CHOOSE_A_FOLDER} data-agent-choose-folder="" aria-busy={choosing} onClick={() => void chooseInDialog()} />
+        {/* The empty title: the row's own title, what a resting pointer is told about the folder, is not said on this button over its tip. */}
+        <Tooltip content={describeRepoDoes(named)}>
+          <Button title="" data-agent-describe-repo="" onClick={() => void describeRepo()}>
+            {DESCRIBE_REPO}
+          </Button>
+        </Tooltip>
         {rows.length > 0 && <RecentFolderList id={listId} rows={rows} onRow={chosenRow} onTake={take} />}
       </div>
       <span id={whyId} hidden data-agent-why="">

@@ -214,10 +214,10 @@ describe('the folder button and the computer\'s own folder dialog', () => {
   const NO_DIALOG = "This computer has no folder dialog that Superglass can open. Type or paste the folder's whole path, or take one chosen before."
   const answers = (answer: FolderDialogAnswer) => vi.spyOn(agentApi, 'chooseFolder').mockResolvedValue(answer)
 
-  /** A press on the button, and what the server answers has come and been taken. */
-  async function pressButton(): Promise<void> {
+  /** A press on a button of the row, the folder button unless another is named, and what the server answers has come and been taken. */
+  async function pressButton(button = chooseButton()): Promise<void> {
     await act(async () => {
-      chooseButton()?.click()
+      button?.click()
       await vi.advanceTimersByTimeAsync(50)
     })
   }
@@ -285,6 +285,135 @@ describe('the folder button and the computer\'s own folder dialog', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
     expect(chooseButton()?.getAttribute('aria-busy')).toBe('false')
+  })
+
+  describe('the button "Describe repo" at the row\'s right end', () => {
+    const REQUEST = 'Create a new diagram that shows the current architecture of the product in this folder.'
+    const describeButton = () => row()?.querySelector<HTMLButtonElement>('[data-agent-describe-repo]') ?? null
+    /** What the message box holds, and which of its words the chat knows as the app's own. */
+    const written = () => ({ box: agent.currentDraft(), theApps: state().suggested.checkout?.standing ?? [] })
+    const NOTHING = { box: '', theApps: [] }
+
+    /** What a pointer that rests on a control is told. */
+    function told(control: Element | null): string | null {
+      const pointer = (type: string): void => {
+        const event = new MouseEvent(type, { bubbles: true })
+        Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+        act(() => void control?.dispatchEvent(event))
+      }
+      pointer('pointerover')
+      act(() => void vi.advanceTimersByTime(600))
+      const said = document.querySelector('[role="tooltip"]')?.textContent ?? null
+      pointer('pointerout')
+      return said
+    }
+
+    it('stands after the folder button, a button of the kit with its word and no icon, never greyed; where the row is not drawn there is no button', () => {
+      show()
+      const button = describeButton()
+      expect(button?.textContent).toBe('Describe repo')
+      expect(button?.classList.contains('k-btn')).toBe(true)
+      expect(button?.querySelector('svg')).toBeNull()
+      expect(button?.disabled).toBe(false)
+      expect(button?.parentElement).toBe(chooseButton()?.parentElement)
+      expect(chooseButton()?.compareDocumentPosition(button as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      // With a folder set it is the same button, as ready as before.
+      act(() => agent.chooseFolder('~/code/shop'))
+      expect(describeButton()).toBe(button)
+      expect(describeButton()?.disabled).toBe(false)
+
+      act(() => agent.store.setState({ takesFolders: false }))
+      expect(host.querySelector('[data-agent-describe-repo]')).toBeNull()
+      act(() => agent.store.setState({ takesFolders: true }))
+      show({ diagram: '(tutorial)', tutorial: 'First steps' })
+      expect(host.querySelector('[data-agent-describe-repo]')).toBeNull()
+    })
+
+    it('with a folder set a press writes the request into the message box after what was typed there, puts the keyboard in the box and sends nothing', async () => {
+      const asked = answers({ dialog: 'chosen', folder: '/Users/you/code/other' })
+      const posted = vi.spyOn(agentApi, 'startTurn')
+      agent.store.setState({ folders: { checkout: { folder: '~/code/shop' } } })
+      show()
+      act(() => agent.setDraft('Keep it to two layers.'))
+      await pressButton(describeButton())
+      expect(written()).toEqual({ box: `Keep it to two layers. ${REQUEST}`, theApps: [REQUEST] })
+      expect(document.activeElement).toBe(box())
+      // The folder is the one that was set: no dialog was asked for, and no turn went to the server.
+      expect(asked).not.toHaveBeenCalled()
+      expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+      expect(posted).not.toHaveBeenCalled()
+      expect(state().chats).toEqual({})
+      // Pressed again, the request is not written a second time.
+      await pressButton(describeButton())
+      expect(written().box).toBe(`Keep it to two layers. ${REQUEST}`)
+    })
+
+    it('a path typed into the field and not handed over yet is the folder at a press', async () => {
+      const asked = answers({ dialog: 'chosen', folder: '/Users/you/code/other' })
+      show()
+      type('~/code/shop')
+      expect(state().folders).toEqual({})
+      await pressButton(describeButton())
+      expect(state().folders).toEqual({ checkout: { folder: '~/code/shop' } })
+      expect(asked).not.toHaveBeenCalled()
+      expect(written()).toEqual({ box: REQUEST, theApps: [REQUEST] })
+      expect(document.activeElement).toBe(box())
+    })
+
+    it('with no folder a press opens the computer\'s own folder dialog: the folder chosen there is the diagram\'s folder, and the request is written', async () => {
+      const asked = answers({ dialog: 'chosen', folder: '/Users/you/code/shop' })
+      show()
+      act(() => agent.setDraft('Keep it to two layers.'))
+      await pressButton(describeButton())
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(field()?.value).toBe('/Users/you/code/shop')
+      expect(state().folders).toEqual({ checkout: { folder: '/Users/you/code/shop' } })
+      expect(recentFolders()).toEqual(['/Users/you/code/shop'])
+      expect(written()).toEqual({ box: `Keep it to two layers. ${REQUEST}`, theApps: [REQUEST] })
+      expect(document.activeElement).toBe(box())
+      expect(toasts()).toEqual([])
+    })
+
+    it('a dialog that was closed at a press changes nothing and writes nothing', async () => {
+      const asked = answers({ dialog: 'closed' })
+      show()
+      act(() => agent.setDraft('Keep it to two layers.'))
+      await pressButton(describeButton())
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(field()?.value).toBe('')
+      expect(state().folders).toEqual({})
+      expect(written()).toEqual({ box: 'Keep it to two layers.', theApps: [] })
+      expect(toasts()).toEqual([])
+    })
+
+    it('on a computer with no folder dialog the app says so, the keyboard is in the field and nothing is written', async () => {
+      answers({ dialog: 'none' })
+      show()
+      await pressButton(describeButton())
+      expect(toasts()).toEqual([NO_DIALOG])
+      expect(document.activeElement).toBe(field())
+      expect(state().folders).toEqual({})
+      expect(written()).toEqual(NOTHING)
+    })
+
+    it('pressed with no folder while the folder dialog is open, it opens no second one, says where the first is and writes nothing', async () => {
+      const asked = vi.spyOn(agentApi, 'chooseFolder').mockReturnValue(new Promise<FolderDialogAnswer>(() => undefined))
+      show()
+      act(() => chooseButton()?.click())
+      await pressButton(describeButton())
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(toasts()).toEqual(['The folder dialog is open on this computer. Look for it among your windows.'])
+      expect(written()).toEqual(NOTHING)
+    })
+
+    it('a resting pointer is told what a press does: one sentence with a folder in the field, another with none', () => {
+      show()
+      expect(told(describeButton())).toBe("Asks for the repo's folder, then writes the request into the message box.")
+      type('~/code/shop')
+      expect(told(describeButton())).toBe("Writes the request into the message box: a new diagram of this folder's architecture. Enter sends it.")
+      // It is told that alone: what the row tells a resting pointer about the folder is not said on the button too.
+      expect(describeButton()?.getAttribute('title')).toBe('')
+    })
   })
 })
 

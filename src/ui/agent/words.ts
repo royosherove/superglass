@@ -93,6 +93,11 @@ export const NO_FOLDER_DIALOG = `This computer has no folder dialog that ${NAME.
 export const FOLDER_DIALOG_IS_OPEN = 'The folder dialog is open on this computer. Look for it among your windows.'
 /** What the app says where another diagram was opened while the dialog stood open. */
 export const FOLDER_FOR_ANOTHER_DIAGRAM = 'You chose a folder while another diagram was open, and nothing was set. Choose it again for this diagram.'
+/** The word of the button at the row's right end. A press writes the request for a new diagram of the folder's architecture (src/api/describeRepo.ts) into the message box. */
+export const DESCRIBE_REPO = 'Describe repo'
+/** What a resting pointer is told on that button: with a path in the field, and with none, where a press asks for the folder first. */
+export const describeRepoDoes = (folderNamed: boolean): string =>
+  folderNamed ? "Writes the request into the message box: a new diagram of this folder's architecture. Enter sends it." : "Asks for the repo's folder, then writes the request into the message box."
 /** The name of the list that hangs under the field: the folders chosen before, the newest first. */
 export const RECENT_FOLDERS = 'Recent folders'
 /** The field's description, there the whole time, and what a resting pointer is told on the empty row. */
