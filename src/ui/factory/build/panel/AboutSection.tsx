@@ -10,6 +10,7 @@ import type { ID, NodeItem } from '../../../../model/types'
 import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { ABOUT_FOLD, StandsForRow } from '../../../aws/standsFor'
+import { needsHasRow } from '../../../definition/needs'
 import { NOTES_OR_EXPLANATION } from '../../../explain/words'
 import { Tip } from '../../../inspector/fields'
 import { PART_TITLE } from '../../../inspector/partNames'
@@ -132,14 +133,14 @@ export function AboutSection({ nodeIds, bare = false }: { nodeIds: readonly ID[]
       taken.add(spec.label.toLowerCase())
     }
   }
-  // Facts of the person's own: every other name any of the shapes has, in the order they were said.
+  // Facts of the person's own: every other name any of the shapes has, in the order they were said. What slots need has its rows in the part “What it needs”.
   const own: string[] = []
   const intended: string[] = []
   for (const node of nodes) {
     for (const key of Object.keys(factsOf(node))) {
       if (key.startsWith(INTENDED)) {
         if (!intended.includes(key)) intended.push(key)
-      } else if (!family.has(key) && key !== 'status' && key !== 'notes' && !own.includes(key)) own.push(key)
+      } else if (!family.has(key) && key !== 'status' && key !== 'notes' && !needsHasRow(nodes, key) && !own.includes(key)) own.push(key)
     }
   }
   /**

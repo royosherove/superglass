@@ -28,6 +28,7 @@ interface TabRow<Part extends string> {
 }
 
 const TABS = [
+  { id: 'needs', parts: [PART.needs] },
   { id: 'run', parts: [PART.run] },
   { id: 'about', parts: [PART.explain, PART.about], named: PART.about },
   { id: 'decisions', parts: [PART.decisions] },

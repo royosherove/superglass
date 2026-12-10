@@ -137,6 +137,19 @@ describe('the words of what is pressed, place by place', () => {
     expect(pressedWords('build', one('agent'))).toEqual([])
   })
 
+  it('What it needs stands for pressed slots alone, after What it does and before Look, in Build and on a plain diagram, for one slot and for several; not for a shape that is no slot, not for a slot beside one that is none, not with a connector beside it, not where a run is read', () => {
+    // Two shapes that take no part in a run and one that does are made slots, each by saying what it is.
+    useDoc.getState().updateNodes(['title', 'zone', 'agent'], (node) => ({ factory: { ...node.factory, facts: { is: 'durable-store' } } }))
+    expect([pressedWords('build', one('title')), pressedWords(BASIC_PLACE, one('title'))]).toEqual([['rename', 'needs', 'look', 'delete', 'more'], ['rename', 'needs', 'look', 'delete', 'more']])
+    expect([pressedWords('build', one('agent')), pressedWords(BASIC_PLACE, one('agent'))]).toEqual([['rename', 'does', 'needs', 'look', 'delete', 'more'], ['rename', 'needs', 'look', 'delete', 'more']])
+    expect([pressedWords('build', several('title', 'zone')), pressedWords(BASIC_PLACE, several('title', 'zone'))]).toEqual([['putIn', 'needs', 'look', 'delete', 'more'], ['needs', 'look', 'delete', 'more']])
+    // A shape that is no slot, alone and beside a slot; a slot with a connector; a slot where a run is read.
+    expect([pressedWords('build', one('api')), pressedWords('build', several('title', 'api')), pressedWords(BASIC_PLACE, several('title', 'api'))].map((words) => words.includes('needs'))).toEqual([false, false, false])
+    expect(pressedWords('build', mix(['agent'], 'in'))).toEqual(['delete', 'more'])
+    const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')
+    for (const place of [...others, ADDED]) expect(pressedWords(place, one('title')), place).toEqual(['more'])
+  })
+
   it('a connector pressed in Build: What it is, Look, Delete, More; on a plain diagram no What it is; in another place More alone; no Rename over a connector; the list of what a connector has is asked, and its answer is the word’s', () => {
     const doc = useDoc.getState().doc
     const others = PLACES.map((place) => place.view).filter((view) => view !== 'build')

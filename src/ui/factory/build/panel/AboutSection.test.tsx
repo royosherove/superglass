@@ -287,4 +287,28 @@ describe('About it', () => {
     click(host.querySelector('.bf-chip button')!)
     expect(facts('evals')).toEqual({ runs: 'on a pull request', status: 'planned' })
   })
+
+  it('on a slot leaves what it needs and how many to the part "What it needs": those facts have no row here; what the slot is and every other fact have theirs', () => {
+    useDoc.getState().updateNode('coder', { factory: { facts: { is: 'durable-store', 'needs.egress-cost': 'none', arity: 'set', Runbook: 'wiki' } } })
+    show('coder')
+    open()
+    expect(labels().slice(-2)).toEqual(['is', 'Runbook'])
+    expect(labels()).not.toEqual(expect.arrayContaining(['needs.egress-cost']))
+    expect(labels()).not.toContain('arity')
+    // Nothing of the slot is lost by a fact said here.
+    enter(text('Runbook'), 'wiki/stores')
+    expect(facts('coder')).toEqual({ is: 'durable-store', 'needs.egress-cost': 'none', arity: 'set', Runbook: 'wiki/stores' })
+  })
+
+  it('on a shape that is no slot shows every fact as before, one named like a need too; and for a slot selected with a shape that is none', () => {
+    useDoc.getState().updateNode('coder', { factory: { facts: { 'needs.egress-cost': 'none', arity: 'set' } } })
+    show('coder')
+    open()
+    expect(labels().slice(-2)).toEqual(['needs.egress-cost', 'arity'])
+    unmountAll()
+    useDoc.getState().updateNode('unit', { factory: { facts: { is: 'gate-merge', 'needs.mode': 'automated' } } })
+    // The fold stays as it was left: open.
+    show('unit', 'coder')
+    expect(labels()).toEqual(expect.arrayContaining(['is', 'needs.mode', 'needs.egress-cost', 'arity']))
+  })
 })

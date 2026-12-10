@@ -36,8 +36,9 @@ import { saysOf } from './saysOf'
  * it (./PartWord.tsx). “What it does”: what the shape does in a run, the part that the page titles “In a run”,
  * the keyboard in “At once”; at a rest of the pointer it says nothing: the word is the one name of its panel.
  * “Look”: the shape's colours, the size and weight of its name and how see-through it is, under the page's own
- * title of that part, the keyboard in its first field; at a rest it says what the panel holds. One panel is
- * open at the most: opening one closes the other.
+ * title of that part, the keyboard in its first field; at a rest it says what the panel holds. Over slots a
+ * third word stands between them, “What it needs”: the part of that title, the keyboard in its first control; at
+ * a rest it says nothing. One panel is open at the most: opening one closes the other.
  *
  * Over several shapes “Put in…” leads, the button of its command, and no “Rename” stands: a name opens for one
  * shape. The two words open their part for all the pressed shapes: a choice takes for each of them. Shapes that
@@ -80,6 +81,8 @@ function partOf(word: OpensPart, shapes: PartSelection, connectors: ConnectorSel
   switch (word) {
     case 'does':
       return { part: PART.run, word: WHAT_IT_DOES, first: AT_ONCE, selection: shapes }
+    case 'needs':
+      return { part: PART.needs, word: PART_TITLE.needs, selection: shapes }
     case 'is':
       return { part: CONNECTOR_PART.run, word: WHAT_IT_IS, connectors }
     case 'look':

@@ -29,7 +29,7 @@ import type { PartSelection } from './shapeParts'
 /**
  * THE TEST THAT KEEPS TWO VIEWS ONE. What a shape has is one list of parts (shapeParts.tsx), and the right bar and
  * the dialog of a shape's options are two views of it. This half holds the right bar to the list, on the real
- * stores and with the Build view's real fields: for six selections, in both interfaces, the bar draws exactly the
+ * stores and with the Build view's real fields: for seven selections, in both interfaces, the bar draws exactly the
  * parts the list says are there, under the list's titles. (The dialog's seat adds the same of the dialog.) A part
  * that is added to the list and drawn by neither view, or by one, turns it red.
  */
@@ -62,7 +62,8 @@ function shape(what: string, is: (node: NodeItem) => boolean): ID {
 }
 const FILE_SHAPE = 'Developer'
 const SOLO = 'solo'
-/** "AI software factory", with a file that its shape "Developer" names and one agent more, which holds no diagram (every agent of the example holds one). */
+const SLOT = 'slot'
+/** "AI software factory", with a file that its shape "Developer" names, one agent more, which holds no diagram (every agent of the example holds one), and a plain shape that says what it is: a slot. */
 function drawing(): ArchDocument {
   const sample = loadSample('ai-software-factory')
   if (!sample) throw new Error('The example "AI software factory" is gone.')
@@ -71,10 +72,11 @@ function drawing(): ArchDocument {
   if (!named) throw new Error(`The example has no shape "${FILE_SHAPE}".`)
   named.file = 'f1'
   sample.nodes[SOLO] = createNode({ id: SOLO, layerId: named.layerId, concept: 'ephemeral-agent', x: 0, z: 0, label: 'Solo agent' })
+  sample.nodes[SLOT] = { ...createNode({ id: SLOT, layerId: named.layerId, x: 0, z: 200, label: 'Merge gate' }), factory: { facts: { is: 'gate-merge' } } }
   return sample
 }
 
-/** The six selections, each as the ids of its shapes and of its connectors. */
+/** The seven selections, each as the ids of its shapes and of its connectors. */
 const FIXTURES: ReadonlyArray<{ name: string; pick: () => { nodeIds: ID[]; edgeIds: ID[] } }> = [
   { name: 'an agent with no diagram inside', pick: () => ({ nodeIds: [agent()], edgeIds: [] }) },
   { name: 'a shape that holds a diagram', pick: () => ({ nodeIds: [shape('shape with a diagram inside', (n) => n.explodesTo !== undefined)], edgeIds: [] }) },
@@ -82,6 +84,7 @@ const FIXTURES: ReadonlyArray<{ name: string; pick: () => { nodeIds: ID[]; edgeI
   { name: 'a file shape', pick: () => ({ nodeIds: [shape('file shape', (n) => n.file !== undefined)], edgeIds: [] }) },
   { name: 'three shapes together', pick: () => ({ nodeIds: nodes().filter((n) => n.kind !== 'zone').slice(0, 3).map((n) => n.id), edgeIds: [] }) },
   { name: 'a shape and a connector together', pick: () => ({ nodeIds: [agent()], edgeIds: [Object.keys(doc().edges)[0]] }) },
+  { name: 'a slot', pick: () => ({ nodeIds: [SLOT], edgeIds: [] }) },
 ]
 const agent = (): ID => shape('agent with no diagram inside', (n) => n.id === SOLO)
 
@@ -329,7 +332,7 @@ describe('a part drawn with no frame, as the dialog draws it', () => {
 
 /**
  * THE DIALOG'S HALF. The dialog of a shape's options (src/ui/shapeOptions) is the second view of the list: for the
- * same six selections, in both interfaces, it draws exactly the parts the list says are there, the name over its
+ * same seven selections, in both interfaces, it draws exactly the parts the list says are there, the name over its
  * tabs and the others on them, and every title over a part is the list's. (The sixth selection, a shape with a
  * connector, is opened as the command opens it: the connector is let go and the dialog is about the shape alone.)
  */

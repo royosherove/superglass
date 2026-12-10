@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CARD_SHAPE } from './map'
 import { MADE_UP_MAP } from './testing'
-import { ARITY, AXIS, BLOCK, CARD_FACT, FACT, FORM, HEAD, ITEM, OPEN, SLOT, blockOf, constraintFact, constraintOf, isCard, isSlot, keyOf, needFact, needOf, partFact, partOf, slotIs } from './words'
+import { ARITY, AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, MODE, OPEN, SLOT, asKey, blockOf, constraintFact, constraintOf, isCard, isSlot, keyOf, needFact, needOf, partFact, partOf, slotIs } from './words'
 import type { SlotShape } from './words'
 
 describe('the words of a definition file, to the letter and in the file’s order', () => {
@@ -12,12 +12,25 @@ describe('the words of a definition file, to the letter and in the file’s orde
     ['the keys of a form', FORM, ['admit', 'about']],
     ['how many may fill a slot', ARITY, ['one', 'ladder', 'set', 'split']],
     ['the axes of a scope', AXIS, ['environment', 'lane', 'tenant', 'region']],
+    ['the two needs of a gate that are asked by name', GATE_NEED, ['mode', 'exception-rule']],
+    ['who decides at a gate', MODE, ['human-approves', 'human-on-exception', 'automated']],
     ['the ids for what the map does not name', OPEN, ['external-service', 'open-station']],
     ['the blocks of slots', BLOCK, ['line', 'gates', 'platform', 'product']],
     ['the facts of a slot’s shape', FACT, ['is', 'kind', 'about', 'arity', 'per', 'prefer', 'holds', 'without', 'admit', 'key']],
     ['the facts of the card', CARD_FACT, ['factory', 'map', 'revision', 'prefer', 'left-out']],
   ])('%s', (_, words, spelled) => {
     expect(Object.values(words)).toEqual(spelled)
+  })
+})
+
+describe('a text as a key', () => {
+  it.each([
+    ['Max object size', 'max-object-size'],
+    ['egress-cost', 'egress-cost'],
+    ['  Latency (p95) ', 'latency-p95'],
+    ['-- --', ''],
+  ])('"%s" is written `%s`', (text, key) => {
+    expect(asKey(text)).toBe(key)
   })
 })
 

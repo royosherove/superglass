@@ -9,6 +9,7 @@ import { pressedOnLine } from '../chrome/leanStands'
 import { CONNECTOR_PART, connectorPartsShown } from '../inspector/connectorParts'
 import type { ConnectorSelection } from '../inspector/connectorParts'
 import { PART } from '../inspector/partNames'
+import type { PartId } from '../inspector/partNames'
 import { partsShown } from '../inspector/shapeParts'
 import type { PartSelection } from '../inspector/shapeParts'
 
@@ -19,8 +20,8 @@ import type { PartSelection } from '../inspector/shapeParts'
  * or of what a connector has, stands where the pressed thing has that part to show.
  */
 
-/** A word of what is pressed: the button of “Put in…”, the button of “Rename”, the word that opens what shapes do in a run, the word that opens what a connector is in a run, the word that opens the look of either, the button of “Delete”, and the list “More”. */
-export type PressedWord = 'putIn' | 'rename' | 'does' | 'is' | 'look' | 'delete' | 'more'
+/** A word of what is pressed: the button of “Put in…”, the button of “Rename”, the word that opens what shapes do in a run, the word that opens what slots need, the word that opens what a connector is in a run, the word that opens the look of either, the button of “Delete”, and the list “More”. */
+export type PressedWord = 'putIn' | 'rename' | 'does' | 'needs' | 'is' | 'look' | 'delete' | 'more'
 
 /** Where what a shape does in a run, and what a connector is in one, is set: Build. */
 const RUN_IS_SET_IN: Place = 'build'
@@ -49,14 +50,14 @@ export function pressedParts(place: Place, shapes: NodeItem[]): PartSelection {
 }
 
 /**
- * The list of what a shape has shows the colours of these shapes of the diagram on the stage: the part that the
- * page Properties titles “Look”. The list is asked as that page asks it, so the word stands for the shapes that
- * the page has the part for, and no kind of shape is named here.
+ * The parts that the list of what a shape has shows for these shapes of the diagram on the stage. The list is
+ * asked as the page Properties asks it, so a word stands for the shapes that the page has its part for, and no
+ * kind of shape is named here.
  */
-function hasColours(place: Place, ids: readonly ID[]): boolean {
+function partsOfPressed(place: Place, ids: readonly ID[]): PartId[] {
   const doc = useDoc.getState().doc
   const shapes = ids.map((id) => doc.nodes[id]).filter(Boolean)
-  return partsShown(pressedParts(place, shapes), doc).includes(PART.colours)
+  return partsShown(pressedParts(place, shapes), doc)
 }
 
 /** The pressed connectors, as the page Properties hands what is selected to the list of what a connector has (../inspector/connectorParts.tsx): connectors alone, in the interface of `place`. */
@@ -66,13 +67,15 @@ export function pressedConnectors(place: Place, connectors: EdgeItem[]): Connect
 
 /**
  * The words of pressed shapes that open a part of what they have, where a drawing is made: what they do in a
- * run, in Build, where one of them at least has rows of a run; and their look, where the list of what a shape
- * has shows that part for them.
+ * run, in Build, where one of them at least has rows of a run; what they need, and their look (the part that the
+ * page Properties titles “Look”: their colours), each where the list of what a shape has shows that part for them.
  */
 function partsOfShapes(place: Place, ids: readonly ID[]): PressedWord[] {
+  const shown = partsOfPressed(place, ids)
   const words: PressedWord[] = []
   if (place === RUN_IS_SET_IN && hasRunRows(ids)) words.push('does')
-  if (hasColours(place, ids)) words.push('look')
+  if (shown.includes(PART.needs)) words.push('needs')
+  if (shown.includes(PART.colours)) words.push('look')
   return words
 }
 

@@ -427,6 +427,34 @@ describe('the words of what is pressed and the bar over the selection, in the si
     takeOutOfPage(house)
   })
 
+  it('What it needs stands before Look for a pressed slot, in Build and on a plain diagram, and says nothing more at a rest of the pointer; a press opens the part of that title above the line, as the house’s one way mounts it; a shape that is no slot has no such word', () => {
+    countWhatIsInThePageAsOnScreen()
+    draw()
+    act(() => useDoc.getState().updateNodes(['a'], (node) => ({ factory: { ...node.factory, facts: { is: 'durable-store' } } })))
+    select(ONE)
+    const NEEDS = PART_TITLE.needs
+    const needs = () => held().find((word) => word.textContent === NEEDS)!
+    expect(said()).toEqual([getCommand('edit.text')!.title, WHAT_IT_DOES, NEEDS, LOOK, getCommand('edit.delete')!.title, MORE])
+    expect([needs().getAttribute('title'), needs().getAttribute('aria-expanded'), needs().classList.contains('lean-pressed__opens')]).toEqual([null, 'false', true])
+    press(needs())
+    expect([panel()!.getAttribute('aria-label'), needs().getAttribute('aria-expanded')]).toEqual([NEEDS, 'true'])
+    const part = () => panel()!.querySelector<HTMLElement>(`[data-part="${PART.needs}"]`)!
+    expect([panel()!.textContent, part().parentElement!.className]).toEqual([part().textContent, 'lean-part__body insp-parts'])
+    // Field for field what the house's one mount of that part draws for the same shape; the keyboard is in the part.
+    const house = placeInPage()
+    act(() => house.root.render(<PartBody part={PART.needs} selection={{ nodes: [useDoc.getState().doc.nodes.a], ids: ['a'], factory: true, together: false }} />))
+    expect(fields(part())).toEqual(fields(house.host))
+    expect(part().contains(document.activeElement)).toBe(true)
+    takeOutOfPage(house)
+    // On a plain diagram the word stands too; a shape that is no slot has none, there or in Build.
+    act(() => useUI.setState({ appMode: 'basic' }))
+    expect(said()).toEqual([getCommand('edit.text')!.title, NEEDS, LOOK, getCommand('edit.delete')!.title, MORE])
+    select({ nodeIds: ['b'], edgeIds: [] })
+    expect(said()).not.toContain(NEEDS)
+    act(() => useUI.setState({ appMode: 'factory' }))
+    expect(said()).not.toContain(NEEDS)
+  })
+
   it('opening one panel closes the other: What it does and Look are never open at once, opened by a press or by the command (a guard)', () => {
     const takeBack = registerInspectorSections({ Shape: () => <input aria-label="At once" /> })
     draw()

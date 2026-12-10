@@ -61,6 +61,13 @@ export type Axis = (typeof AXIS)[keyof typeof AXIS]
 /** What a slot says it `is` where the map names nothing for it: a service of the product's own, a step of the line. */
 export const OPEN = { externalService: 'external-service', openStation: 'open-station' } as const
 
+/** The two needs of a gate that are asked by name: who decides at the most, and when a person is asked. */
+export const GATE_NEED = { mode: 'mode', exceptionRule: 'exception-rule' } as const
+
+/** Who decides at a gate, from the least that is left to a rule to the most. */
+export const MODE = { humanApproves: 'human-approves', humanOnException: 'human-on-exception', automated: 'automated' } as const
+export type Mode = (typeof MODE)[keyof typeof MODE]
+
 /** The blocks that slots are written under: each is that key of the head. */
 export const BLOCK = { line: HEAD.line, gates: HEAD.gates, platform: HEAD.platform, product: HEAD.product } as const
 export type Block = (typeof BLOCK)[keyof typeof BLOCK]
@@ -136,7 +143,7 @@ export function slotIs(shape: SlotShape, map: DefinitionMap): string | undefined
 }
 
 /** A text as a key: its small letters and digits, with one hyphen wherever something else stood between them. */
-function asKey(text: string): string {
+export function asKey(text: string): string {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

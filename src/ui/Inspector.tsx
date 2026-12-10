@@ -10,6 +10,7 @@ import { ConnectorSections } from './inspector/ConnectorSections'
 import { DiagramSections, WholeDocumentNote } from './inspector/DiagramSections'
 import { HeaderHint } from './inspector/HeaderHint'
 import { DecisionsFold } from './decisions/DecisionsFold'
+import { NeedsSection } from './definition/NeedsSection'
 import { RunSections } from './inspector/RunSections'
 import { ShapeSections } from './inspector/ShapeSections'
 import { selectionDetail, selectionHint, selectionPack, selectionTitle } from './inspector/summary'
@@ -81,6 +82,7 @@ export function Inspector() {
       <div ref={scroller} className="insp__scroll">
         <div className="insp__body">
           <ExplainSection nodes={nodes} edges={edges} />
+          <NeedsSection nodes={nodes} factory={factory} together={both} />
           {nothing && <WaysList through />}
           <DecisionsFold nodeIds={nodeIds} edgeIds={edgeIds}>{factory && <RunSections nodeIds={nodeIds} edgeIds={edgeIds} />}</DecisionsFold>
           <DiagramSections shown={nothing} factory={factory} />

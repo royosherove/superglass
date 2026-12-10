@@ -5,6 +5,8 @@ import { opensItsLink } from '../../model/linkedDiagram'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { decisionsAboutItems } from '../decisions/about'
+import { allSlots } from '../definition/needs'
+import { NeedsBody } from '../definition/NeedsPart'
 import { foldTitle } from '../decisions/words'
 import { SECTION } from '../explain/words'
 import { AboutBody, DecisionsBody, ExplainBody, FileBody, FlowBody, InsideBody, LinkedBody, RunBody } from './partBodies'
@@ -53,6 +55,7 @@ const linking = (selection: PartSelection): boolean => single(selection) && open
 /** The parts, in the right bar's order (the decisions where they stand when the selection has one). */
 export const SHAPE_PARTS: readonly ShapePart[] = [
   { id: PART.explain, title: SECTION, shows: () => true, Body: ExplainBody },
+  { id: PART.needs, title: PART_TITLE.needs, shows: (selection) => allSlots(selection.nodes), Body: NeedsBody },
   {
     id: PART.decisions,
     title: (selection, doc) => foldTitle(decisionsAboutItems(doc, selection.ids, []).length),

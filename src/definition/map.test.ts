@@ -4,7 +4,7 @@ import { fileOf, importsOf, sourcesOf } from '../testing/imports'
 import { CARD_SHAPE, PACK_PREFIX, PART, entryOf, formsOf, isOfShape, loadMap, needsOf, sharedNeeds } from './map'
 import type { DefinitionMap, MapEntry, Need } from './map'
 import { MADE_UP_MAP } from './testing'
-import { ARITY, AXIS, BLOCK, OPEN } from './words'
+import { ARITY, AXIS, BLOCK, GATE_NEED, MODE, OPEN } from './words'
 
 const FILE = 'src/definition/map.json'
 const READER = 'src/definition/map.ts'
@@ -62,6 +62,16 @@ describe('the map as it ships', () => {
     expect(shapes.length).toBeGreaterThan(0)
     expect(PACK_PREFIX).toBe('abstract-')
     expect(shapes.filter((shape) => !shape.startsWith(PACK_PREFIX))).toEqual([])
+  })
+
+  it('every gate can be asked who decides, by the three words of the file in their order, and when a person is asked', () => {
+    const gates = entries.filter(([, entry]) => entry.part === PART.gate)
+    expect(gates.length).toBeGreaterThan(0)
+    for (const [is, entry] of gates) {
+      const need = (key: string) => entry.needs?.find((each) => each.key === key)
+      expect(need(GATE_NEED.mode)?.words, is).toEqual(Object.values(MODE))
+      expect(need(GATE_NEED.exceptionRule), is).toBeDefined()
+    }
   })
 
   it('names no `is` for the card: the pack’s shape `abstract-definition` stands for the head of a file', () => {

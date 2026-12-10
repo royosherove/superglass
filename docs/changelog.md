@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A slot (a shape from "Abstract bindings") has a new part, "What it needs". Add a need by its name, such as
+  "Egress cost"; say how many products may fill the slot; at a gate, say who decides.
 - "Browse examples" has a search. Just type: the letters go to the field "Search examples", and the tabs give
   way to the examples that match, with their count. It looks through every tab: an example's name, its
   description, its kind and the names of the shapes in its drawing. Enter opens the first match; Esc clears

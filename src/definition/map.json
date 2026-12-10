@@ -9,127 +9,152 @@
   {
    "key": "audit-trail",
    "name": "Audit trail",
-   "stated": "yes or no"
+   "stated": "true or false",
+   "type": "flag"
   },
   {
    "key": "auto-rollback",
    "name": "Automatic rollback",
-   "stated": "yes or no, and the metric source"
+   "stated": "true or false",
+   "type": "flag"
   },
   {
    "key": "branching",
    "name": "Branching",
-   "stated": "yes or no"
+   "stated": "true or false",
+   "type": "flag"
   },
   {
    "key": "connection-model",
    "name": "Connection model",
-   "stated": "tcp, pooled-tcp, http or in-process"
+   "stated": "tcp, pooled-tcp, http or in-process",
+   "type": "words"
   },
   {
    "key": "connectivity",
    "name": "Connectivity",
-   "stated": "online, private-link, air-gapped"
+   "stated": "online, private-link, air-gapped",
+   "type": "words"
   },
   {
    "key": "connector-coverage",
    "name": "Connector coverage",
-   "stated": "a list of systems"
+   "stated": "a list of systems",
+   "type": "list"
   },
   {
    "key": "data-residency",
    "name": "Data residency",
-   "stated": "a jurisdiction (eu, us, il, ...) or none"
+   "stated": "a jurisdiction (eu, us, il, ...) or none",
+   "type": "text"
   },
   {
    "key": "determinism",
    "name": "Determinism",
-   "stated": "rule-based, model-generated, hybrid"
+   "stated": "rule-based, model-generated, hybrid",
+   "type": "words"
   },
   {
    "key": "egress-cost",
    "name": "Egress cost",
-   "stated": "none, or USD per GB"
+   "stated": "none, or USD per GB",
+   "type": "amount"
   },
   {
    "key": "event-feed",
    "name": "Change events",
-   "stated": "webhook, event-stream or poll-only"
+   "stated": "webhook, event-stream or poll-only",
+   "type": "words"
   },
   {
    "key": "existing-account",
    "name": "Existing account",
-   "stated": "required, preferred, any"
+   "stated": "required, preferred, any",
+   "type": "words"
   },
   {
    "key": "gpu",
    "name": "GPU",
-   "stated": "none, or a GPU model and count"
+   "stated": "none, or a GPU model and count",
+   "type": "text"
   },
   {
    "key": "latency-p95",
    "name": "Latency (p95)",
-   "stated": "ms"
+   "stated": "ms",
+   "type": "amount"
   },
   {
    "key": "licence",
    "name": "Licence",
-   "stated": "permissive, copyleft, source-available, proprietary"
+   "stated": "permissive, copyleft, source-available, proprietary",
+   "type": "words"
   },
   {
    "key": "max-duration",
    "name": "Maximum duration",
-   "stated": "seconds or hours"
+   "stated": "seconds or hours",
+   "type": "amount"
   },
   {
    "key": "platforms",
    "name": "Platforms",
-   "stated": "a list (linux-x64, linux-arm64, macos, windows, gpu)"
+   "stated": "a list (linux-x64, linux-arm64, macos, windows, gpu)",
+   "type": "list"
   },
   {
    "key": "provisioning-time",
    "name": "Provisioning time",
-   "stated": "seconds"
+   "stated": "seconds",
+   "type": "amount"
   },
   {
    "key": "recovery-point",
    "name": "Recovery point",
-   "stated": "seconds"
+   "stated": "seconds",
+   "type": "amount"
   },
   {
    "key": "region",
    "name": "Region",
-   "stated": "a region, or a list of regions"
+   "stated": "a region, or a list of regions",
+   "type": "list"
   },
   {
    "key": "remediation-authority",
    "name": "Remediation authority",
-   "stated": "read-only, propose, act-with-approval or act"
+   "stated": "read-only, propose, act-with-approval or act",
+   "type": "words"
   },
   {
    "key": "scale-to-zero",
    "name": "Scale to zero",
-   "stated": "yes or no"
+   "stated": "true or false",
+   "type": "flag"
   },
   {
    "key": "self-hostable",
    "name": "Self-hostable",
-   "stated": "yes or no"
+   "stated": "true or false",
+   "type": "flag"
   },
   {
    "key": "sovereignty-level",
    "name": "Sovereignty level",
-   "stated": "none, data-in-region, operated-in-region, owned-in-region"
+   "stated": "none, data-in-region, operated-in-region, owned-in-region",
+   "type": "words"
   },
   {
    "key": "table-format",
    "name": "Table format",
-   "stated": "iceberg, delta, parquet or native"
+   "stated": "iceberg, delta, parquet or native",
+   "type": "words"
   },
   {
    "key": "tenancy",
    "name": "Tenancy",
-   "stated": "shared, dedicated, own-cloud, own-machines"
+   "stated": "shared, dedicated, own-cloud, own-machines",
+   "type": "words"
   }
  ],
  "is": {
@@ -225,18 +250,18 @@
      "key": "memory-scope",
      "name": "Scope",
      "stated": "per-user, per-agent, per-project, shared",
-     "type": "words"
+     "type": "list"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -271,18 +296,40 @@
     {
      "key": "pack-contents",
      "name": "Pack contents",
-     "stated": "a list (instructions, skills, hooks, subagents, tool-settings, permissions)"
+     "stated": "a list (instructions, skills, hooks, subagents, tool-settings, permissions)",
+     "type": "list",
+     "words": [
+      "instructions",
+      "skills",
+      "hooks",
+      "subagents",
+      "tool-settings",
+      "permissions"
+     ]
     },
     {
      "key": "pack-scope",
      "name": "Pack scope",
-     "stated": "organisation, lane, repository, path: the levels a pack may bind at"
+     "stated": "organisation, lane, repository, path: the levels a pack may bind at",
+     "type": "list",
+     "words": [
+      "organisation",
+      "lane",
+      "repository",
+      "path"
+     ]
     },
     {
      "key": "api-compat",
      "name": "API contract",
      "stated": "the formats it is written in: agents-md, agent-skills, mcp, or a harness's own",
-     "type": "list"
+     "type": "list",
+     "words": [
+      "agents-md",
+      "agent-skills",
+      "mcp",
+      "harness-own"
+     ]
     },
     {
      "key": "agent-coverage",
@@ -298,7 +345,12 @@
     {
      "key": "local-override",
      "name": "Local override",
-     "stated": "report or refuse: what an addition outside the pack meets"
+     "stated": "report or refuse: what an addition outside the pack meets",
+     "type": "words",
+     "words": [
+      "report",
+      "refuse"
+     ]
     },
     {
      "key": "rollback-time",
@@ -344,7 +396,7 @@
     {
      "key": "spend-cap",
      "name": "Spend cap",
-     "stated": "yes or no, or USD per period",
+     "stated": "true or false, or USD per period",
      "type": "amount"
     },
     {
@@ -380,7 +432,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -404,9 +456,9 @@
      "stated": "agent, agent-task, ci-job, a list: which actors must be listed",
      "type": "list",
      "words": [
-      "ci-job",
       "agent",
-      "agent-task"
+      "agent-task",
+      "ci-job"
      ]
     },
     {
@@ -417,7 +469,6 @@
      "words": [
       "descriptor-files",
       "auto-discovery",
-      "telemetry",
       "api"
      ]
     },
@@ -452,7 +503,9 @@
      "stated": "api, mcp, files, a list: how gates and schedulers read the roster",
      "type": "list",
      "words": [
-      "api"
+      "api",
+      "mcp",
+      "files"
      ]
     },
     {
@@ -485,7 +538,13 @@
     {
      "key": "team-shape",
      "name": "Team shape",
-     "stated": "lead-and-workers, pipeline or peers"
+     "stated": "lead-and-workers, pipeline or peers",
+     "type": "words",
+     "words": [
+      "lead-and-workers",
+      "pipeline",
+      "peers"
+     ]
     },
     {
      "key": "concurrency",
@@ -495,17 +554,25 @@
      "words": [
       "unlimited"
      ],
-     "unit": "sessions, runs at once or tasks in progress"
+     "unit": "sessions, runs, stand-ins or members at once"
     },
     {
      "key": "delegation-depth",
      "name": "Delegation depth",
-     "stated": "levels of sub-agents below the lead, 1 by default"
+     "stated": "levels of sub-agents below the lead, 1 by default",
+     "type": "amount",
+     "unit": "levels of sub-agents"
     },
     {
      "key": "claim-unit",
      "name": "Claim unit",
-     "stated": "task, path or branch: what a member holds alone"
+     "stated": "task, path or branch: what a member holds alone",
+     "type": "words",
+     "words": [
+      "task",
+      "path",
+      "branch"
+     ]
     },
     {
      "key": "spend-cap",
@@ -516,13 +583,18 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "api-compat",
      "name": "API contract",
      "stated": "how members talk: a2a, mcp, or the tracker's items",
-     "type": "list"
+     "type": "list",
+     "words": [
+      "a2a",
+      "mcp",
+      "trackers-items"
+     ]
     }
    ],
    "composes": [
@@ -648,7 +720,7 @@
     {
      "key": "session-aware",
      "name": "Session awareness",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -672,13 +744,13 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -735,7 +807,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -798,7 +870,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -822,7 +894,7 @@
      "name": "Throughput",
      "stated": "events per second at peak",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "retention",
@@ -867,7 +939,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -890,17 +962,20 @@
     {
      "key": "contract-format",
      "name": "Contract format",
-     "stated": "a list (openapi, asyncapi, protobuf, avro, json-schema, graphql, mcp, a2a)"
+     "stated": "a list (openapi, asyncapi, protobuf, avro, json-schema, graphql, mcp, a2a)",
+     "type": "list"
     },
     {
      "key": "contract-role",
      "name": "Contract role",
-     "stated": "registry, breaking-check, lint, codegen, or a list"
+     "stated": "registry, breaking-check, lint, codegen, or a list",
+     "type": "list"
     },
     {
      "key": "compatibility-rule",
      "name": "Compatibility rule",
-     "stated": "backward, forward, full, each also transitive; wire or source level"
+     "stated": "backward, forward, full, each also transitive; wire or source level",
+     "type": "list"
     },
     {
      "key": "gate-point",
@@ -911,7 +986,8 @@
     {
      "key": "usage-evidence",
      "name": "Usage evidence",
-     "stated": "schema-only, recorded-operations, consumer-contracts"
+     "stated": "schema-only, recorded-operations, consumer-contracts",
+     "type": "words"
     },
     {
      "key": "sdk-languages",
@@ -934,7 +1010,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -979,7 +1055,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1030,7 +1106,7 @@
     {
      "key": "list-filtering",
      "name": "List filtering",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1048,7 +1124,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1162,7 +1238,7 @@
     {
      "key": "upstream-proxy",
      "name": "Upstream proxy",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1174,7 +1250,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1237,7 +1313,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1282,13 +1358,13 @@
     {
      "key": "oauth-server",
      "name": "OAuth server role",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1369,7 +1445,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -1385,7 +1461,7 @@
      "key": "control-surface",
      "name": "Control surface",
      "stated": "browser, desktop-linux, desktop-windows, desktop-macos, phone-android, phone-ios",
-     "type": "words"
+     "type": "list"
     },
     {
      "key": "api-compat",
@@ -1408,13 +1484,13 @@
     {
      "key": "human-takeover",
      "name": "Human takeover",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1432,7 +1508,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -1455,7 +1531,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "attribution-grain",
@@ -1632,7 +1708,7 @@
     {
      "key": "local-run",
      "name": "Runs locally",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -1769,7 +1845,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1883,7 +1959,7 @@
     {
      "key": "campaign-tracking",
      "name": "Campaign tracking",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -1901,7 +1977,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2003,7 +2079,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2054,7 +2130,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "routing-policy",
@@ -2141,7 +2217,7 @@
     {
      "key": "spend-cap",
      "name": "Spend cap",
-     "stated": "yes or no, or USD per month",
+     "stated": "true or false, or USD per month",
      "type": "amount"
     },
     {
@@ -2159,7 +2235,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2191,14 +2267,16 @@
     {
      "key": "retry-window",
      "name": "Retry window",
-     "stated": "hours a failed delivery is retried before it is parked"
+     "stated": "hours a failed delivery is retried before it is parked",
+     "type": "amount",
+     "unit": "hours"
     },
     {
      "key": "throughput",
      "name": "Throughput",
      "stated": "deliveries per second at peak",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "latency-p95",
@@ -2211,18 +2289,22 @@
      "key": "api-compat",
      "name": "API contract",
      "stated": "standard-webhooks, or an own header and signature contract",
-     "type": "list"
+     "type": "list",
+     "words": [
+      "standard-webhooks",
+      "own-header-and-signature-contract"
+     ]
     },
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -2245,7 +2327,8 @@
     {
      "key": "catalog-function",
      "name": "Catalog function",
-     "stated": "a list (table-catalog, metadata-catalog, lineage, data-checks, anomaly-monitoring)"
+     "stated": "a list (table-catalog, metadata-catalog, lineage, data-checks, anomaly-monitoring)",
+     "type": "list"
     },
     {
      "key": "api-compat",
@@ -2262,7 +2345,8 @@
     {
      "key": "check-definition",
      "name": "Check definition",
-     "stated": "code, yaml-contract, console or learned"
+     "stated": "code, yaml-contract, console or learned",
+     "type": "words"
     },
     {
      "key": "gate-point",
@@ -2291,7 +2375,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -2336,7 +2420,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2408,7 +2492,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2456,19 +2540,33 @@
     {
      "key": "fidelity",
      "name": "Fidelity",
-     "stated": "contract, recorded, stateful-emulation or vendor-sandbox"
+     "stated": "contract, recorded, stateful-emulation or vendor-sandbox",
+     "type": "words",
+     "words": [
+      "contract",
+      "recorded",
+      "stateful-emulation",
+      "vendor-sandbox"
+     ]
     },
     {
      "key": "check-interval",
      "name": "Check interval",
      "stated": "hours between comparisons with the real service",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes, hours or days"
     },
     {
      "key": "fault-modes",
      "name": "Fault modes",
-     "stated": "a list the stand-in can play (error, timeout, rate-limit, slow)"
+     "stated": "a list the stand-in can play (error, timeout, rate-limit, slow)",
+     "type": "list",
+     "words": [
+      "error",
+      "timeout",
+      "rate-limit",
+      "slow"
+     ]
     },
     {
      "key": "provisioning-time",
@@ -2485,7 +2583,7 @@
      "words": [
       "unlimited"
      ],
-     "unit": "sessions, runs at once or tasks in progress"
+     "unit": "sessions, runs, stand-ins or members at once"
     },
     {
      "key": "connectivity",
@@ -2536,7 +2634,7 @@
     {
      "key": "auto-rollback",
      "name": "Automatic rollback",
-     "stated": "yes or no, and the metric source",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2560,7 +2658,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2623,7 +2721,8 @@
     {
      "key": "editor-access",
      "name": "Editors that attach",
-     "stated": "browser, vscode, jetbrains, ssh, vnc, a list"
+     "stated": "browser, vscode, jetbrains, ssh, vnc, a list",
+     "type": "list"
     },
     {
      "key": "pricing-model",
@@ -2643,38 +2742,43 @@
     {
      "key": "content-source",
      "name": "Content source",
-     "stated": "git, editor, both"
+     "stated": "git, editor, both",
+     "type": "words"
     },
     {
      "key": "agent-readable",
      "name": "Agent-readable output",
-     "stated": "a list (llms-txt, markdown-pages, mcp-server, skill-md) or none"
+     "stated": "a list (llms-txt, markdown-pages, mcp-server, skill-md) or none",
+     "type": "list"
     },
     {
      "key": "authoring-agent",
      "name": "Docs upkeep agent",
-     "stated": "yes or no"
+     "stated": "true or false",
+     "type": "flag"
     },
     {
      "key": "api-reference",
      "name": "API reference",
-     "stated": "a list (openapi, asyncapi, graphql, grpc) or none"
+     "stated": "a list (openapi, asyncapi, graphql, grpc) or none",
+     "type": "list"
     },
     {
      "key": "branching",
      "name": "Branching",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "access-control",
      "name": "Reader access",
-     "stated": "public, login, per-audience"
+     "stated": "public, login, per-audience",
+     "type": "words"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2743,7 +2847,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2764,22 +2868,26 @@
     {
      "key": "input-kinds",
      "name": "Input kinds",
-     "stated": "a list (digital-pdf, scanned, photo, office, html, mixed-packet)"
+     "stated": "a list (digital-pdf, scanned, photo, office, html, mixed-packet)",
+     "type": "list"
     },
     {
      "key": "element-coverage",
      "name": "Element coverage",
-     "stated": "a list (tables, formulas, charts, forms, handwriting, signatures)"
+     "stated": "a list (tables, formulas, charts, forms, handwriting, signatures)",
+     "type": "list"
     },
     {
      "key": "parse-task",
      "name": "Parsing task",
-     "stated": "a list (parse, extract, split, classify)"
+     "stated": "a list (parse, extract, split, classify)",
+     "type": "list"
     },
     {
      "key": "source-grounding",
      "name": "Source grounding",
-     "stated": "none, page, bounding-box, bounding-box-with-confidence"
+     "stated": "none, page, bounding-box, bounding-box-with-confidence",
+     "type": "words"
     },
     {
      "key": "determinism",
@@ -2790,7 +2898,8 @@
     {
      "key": "document-languages",
      "name": "Document languages",
-     "stated": "a list of languages"
+     "stated": "a list of languages",
+     "type": "list"
     },
     {
      "key": "unit-cost",
@@ -2801,7 +2910,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -2824,7 +2933,7 @@
      "name": "Check interval",
      "stated": "minutes or hours, per kind of check",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes, hours or days"
     },
     {
      "key": "check-kinds",
@@ -2929,6 +3038,9 @@
      "name": "Recovery point",
      "stated": "seconds the second copy may lag",
      "type": "amount",
+     "words": [
+      "none"
+     ],
      "unit": "seconds"
     },
     {
@@ -3089,25 +3201,46 @@
      "stated": "stop-all or stop-and-revoke",
      "type": "words",
      "words": [
-      "pause-new",
-      "stop-all"
+      "stop-all",
+      "stop-and-revoke"
      ]
     },
     {
      "key": "stop-scope",
      "name": "Stop scope",
-     "stated": "a list (agent, lane, tenant, factory)"
+     "stated": "a list (agent, lane, tenant, factory)",
+     "type": "list",
+     "words": [
+      "agent",
+      "lane",
+      "tenant",
+      "factory"
+     ]
     },
     {
      "key": "stop-triggers",
      "name": "Stop triggers",
-     "stated": "a list (person, spend, attack-found, anomaly, credential-leak)"
+     "stated": "a list (person, spend, attack-found, anomaly, credential-leak)",
+     "type": "list",
+     "words": [
+      "person",
+      "spend",
+      "attack-found",
+      "anomaly",
+      "credential-leak"
+     ]
     },
     {
      "key": "enforcement-point",
      "name": "Enforcement point",
      "stated": "a list of two or more (harness, gateway, identity, controller)",
-     "type": "list"
+     "type": "list",
+     "words": [
+      "harness",
+      "gateway",
+      "identity",
+      "controller"
+     ]
     },
     {
      "key": "approver",
@@ -3120,7 +3253,7 @@
      "name": "Check interval",
      "stated": "days between drills that measure the time to halt",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes, hours or days"
     }
    ],
    "composes": [
@@ -3234,7 +3367,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -3313,7 +3446,7 @@
      "name": "Throughput",
      "stated": "messages per second",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "latency-p95",
@@ -3389,7 +3522,7 @@
     {
      "key": "auto-rollback",
      "name": "Automatic rollback",
-     "stated": "yes or no, and the metric source",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -3407,7 +3540,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -3428,7 +3561,8 @@
     {
      "key": "access-mode",
      "name": "Sharing mode",
-     "stated": "read-write-once, read-only-many, read-write-many"
+     "stated": "read-write-once, read-only-many, read-write-many",
+     "type": "words"
     },
     {
      "key": "api-compat",
@@ -3445,12 +3579,13 @@
     {
      "key": "file-locking",
      "name": "File locking",
-     "stated": "yes or no"
+     "stated": "true or false",
+     "type": "flag"
     },
     {
      "key": "branching",
      "name": "Branching",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -3468,7 +3603,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -3504,7 +3639,7 @@
     {
      "key": "exception-rule",
      "name": "When a person is asked",
-     "stated": "a policy expression on swap cost, money, data movement and rights",
+     "stated": "[{ when: provider-new }]",
      "type": "text"
     },
     {
@@ -3540,7 +3675,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -3570,7 +3705,7 @@
     {
      "key": "exception-rule",
      "name": "When a person is asked",
-     "stated": "a policy expression on tier, kind of change and health",
+     "stated": "[{ when: change-risk, at-least: medium }]",
      "type": "text"
     },
     {
@@ -3602,7 +3737,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -3632,7 +3767,7 @@
     {
      "key": "exception-rule",
      "name": "When a person is asked",
-     "stated": "a policy expression on paths, owner, tier, size and risk rating",
+     "stated": "[{ when: change-risk, at-least: medium }]",
      "type": "text"
     },
     {
@@ -3658,7 +3793,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -3688,7 +3823,7 @@
     {
      "key": "exception-rule",
      "name": "When a person is asked",
-     "stated": "a policy expression on tier, kind of act and attempts",
+     "stated": "[{ when: open-incident }]",
      "type": "text"
     },
     {
@@ -3719,7 +3854,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -3749,7 +3884,7 @@
     {
      "key": "exception-rule",
      "name": "When a person is asked",
-     "stated": "a policy expression on size, paths and kind of change",
+     "stated": "[{ when: change-risk, at-least: medium }]",
      "type": "text"
     },
     {
@@ -3768,7 +3903,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -3960,7 +4095,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -4012,7 +4147,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -4042,7 +4177,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -4087,13 +4222,13 @@
     {
      "key": "plan-preview",
      "name": "Plan preview",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "policy-checks",
      "name": "Policy checks",
-     "stated": "yes or no, or a named policy engine",
+     "stated": "true or false, or a named policy engine",
      "type": "words"
     },
     {
@@ -4132,7 +4267,12 @@
      "key": "target-reach",
      "name": "Target reach",
      "stated": "own api, saas apis, mcp servers, a list",
-     "type": "list"
+     "type": "list",
+     "words": [
+      "own-api",
+      "saas-apis",
+      "mcp-servers"
+     ]
     },
     {
      "key": "spend-cap",
@@ -4143,7 +4283,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "exception-rule",
@@ -4157,6 +4297,7 @@
      "stated": "interrupt, same-day or async: how fast a person takes a hand-over",
      "type": "words",
      "words": [
+      "interrupt",
       "same-day",
       "async"
      ]
@@ -4312,7 +4453,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -4399,17 +4540,41 @@
     {
      "key": "contract-format",
      "name": "Contract format",
-     "stated": "a list (openapi, asyncapi, protobuf, avro, json-schema, graphql)"
+     "stated": "a list (openapi, asyncapi, protobuf, avro, json-schema, graphql)",
+     "type": "list",
+     "words": [
+      "openapi",
+      "asyncapi",
+      "protobuf",
+      "avro",
+      "json-schema",
+      "graphql"
+     ]
     },
     {
      "key": "usage-evidence",
      "name": "Usage evidence",
-     "stated": "schema-only, recorded-operations or consumer-contracts: how a consumer is known"
+     "stated": "schema-only, recorded-operations or consumer-contracts: how a consumer is known",
+     "type": "words",
+     "words": [
+      "schema-only",
+      "recorded-operations",
+      "consumer-contracts"
+     ]
     },
     {
      "key": "compatibility-rule",
      "name": "Compatibility rule",
-     "stated": "backward, forward, full, each also transitive; wire or source level"
+     "stated": "backward, forward, full, each also transitive; wire or source level",
+     "type": "list",
+     "words": [
+      "backward",
+      "forward",
+      "full",
+      "transitive",
+      "wire",
+      "source"
+     ]
     },
     {
      "key": "gate-point",
@@ -4417,8 +4582,10 @@
      "stated": "a list (pull-request, registry, deploy, runtime): where a breaking change is stopped",
      "type": "list",
      "words": [
-      "install",
-      "registry"
+      "pull-request",
+      "registry",
+      "deploy",
+      "runtime"
      ]
     },
     {
@@ -4432,13 +4599,7 @@
      "key": "sdk-languages",
      "name": "SDK languages",
      "stated": "a list (typescript, python, go, java, csharp, ...) of generated clients, or none",
-     "type": "list",
-     "words": [
-      "typescript",
-      "python",
-      "go",
-      "java"
-     ]
+     "type": "list"
     },
     {
      "key": "enforcement-mode",
@@ -4447,10 +4608,7 @@
      "type": "list",
      "words": [
       "audit",
-      "warn",
-      "deny",
-      "mutate",
-      "remediate"
+      "deny"
      ]
     }
    ],
@@ -4665,12 +4823,29 @@
      "key": "isolation",
      "name": "Isolation",
      "stated": "namespace, virtual-cluster, project, subscription or account",
-     "type": "words"
+     "type": "words",
+     "words": [
+      "namespace",
+      "virtual-cluster",
+      "project",
+      "subscription",
+      "account"
+     ]
     },
     {
      "key": "baseline-controls",
      "name": "Baseline controls",
-     "stated": "identity, network, budget, logging and policy always; encryption and posture as listed"
+     "stated": "identity, network, budget, logging and policy always; encryption and posture as listed",
+     "type": "list",
+     "words": [
+      "identity",
+      "network",
+      "budget",
+      "logging",
+      "policy",
+      "encryption",
+      "posture"
+     ]
     },
     {
      "key": "provisioning-time",
@@ -4688,7 +4863,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "region",
@@ -4701,7 +4876,7 @@
      "name": "Check interval",
      "stated": "hours between checks of each unit against its baseline",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes, hours or days"
     },
     {
      "key": "drift-handling",
@@ -4805,7 +4980,7 @@
      "words": [
       "unlimited"
      ],
-     "unit": "sessions, runs at once or tasks in progress"
+     "unit": "sessions, runs, stand-ins or members at once"
     },
     {
      "key": "state-persistence",
@@ -4857,7 +5032,9 @@
     {
      "key": "form-budget",
      "name": "Budget of a form",
-     "stated": "tasks or USD per day, for each form"
+     "stated": "tasks or USD per day, for each form",
+     "type": "amount",
+     "unit": "tasks or USD per day"
     },
     {
      "key": "priority-rule",
@@ -4908,7 +5085,7 @@
     {
      "key": "evidence-signed",
      "name": "Evidence signed",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -4947,7 +5124,8 @@
      "stated": "seconds, or live-query",
      "type": "amount",
      "words": [
-      "live-query"
+      "live-query",
+      "live-fetch"
      ],
      "unit": "seconds"
     },
@@ -5006,7 +5184,7 @@
      "stated": "interrupt, same-day or async",
      "type": "words",
      "words": [
-      "page",
+      "interrupt",
       "same-day",
       "async"
      ]
@@ -5060,7 +5238,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -5101,7 +5279,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -5130,11 +5308,8 @@
      "stated": "deny (blocking) or audit (shadow), for each standard and point",
      "type": "list",
      "words": [
-      "audit",
-      "warn",
       "deny",
-      "mutate",
-      "remediate"
+      "audit"
      ]
     },
     {
@@ -5142,12 +5317,12 @@
      "name": "False alarm limit",
      "stated": "percent of false alarms under which a standard may block",
      "type": "amount",
-     "unit": "percent of false alarms"
+     "unit": "percent of false alarms or clean texts"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -5178,7 +5353,7 @@
      "name": "Throughput",
      "stated": "reads per second",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "query-shape",
@@ -5211,7 +5386,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -5246,12 +5421,9 @@
      "stated": "mask, synthesize or both",
      "type": "list",
      "words": [
-      "discover",
-      "classify",
       "mask",
       "synthesize",
-      "tokenize",
-      "redact"
+      "both"
      ]
     },
     {
@@ -5260,7 +5432,6 @@
      "stated": "fail (the refresh stops) or manual (the column is left out until ruled)",
      "type": "words",
      "words": [
-      "auto-evolve",
       "fail",
       "manual"
      ]
@@ -5268,7 +5439,7 @@
     {
      "key": "referential-integrity",
      "name": "Referential integrity",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5278,10 +5449,8 @@
      "type": "words",
      "words": [
       "branch",
-      "seed",
       "snapshot",
-      "shared",
-      "none"
+      "shared"
      ]
     },
     {
@@ -5291,13 +5460,20 @@
      "type": "words",
      "words": [
       "shared",
-      "own-cloud"
+      "dedicated",
+      "own-cloud",
+      "own-machines"
      ]
     },
     {
      "key": "subset-share",
      "name": "Subset share",
-     "stated": "percent of production rows kept, or all"
+     "stated": "percent of production rows kept, or all",
+     "type": "amount",
+     "words": [
+      "all"
+     ],
+     "unit": "percent of production rows"
     }
    ],
    "composes": [
@@ -5343,7 +5519,7 @@
     {
      "key": "delivery-included",
      "name": "Delivery included",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5367,7 +5543,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -5424,13 +5600,13 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -5456,7 +5632,7 @@
     {
      "key": "merchant-of-record",
      "name": "Merchant of record",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5523,7 +5699,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5541,7 +5717,7 @@
     {
      "key": "spend-cap",
      "name": "Spend cap",
-     "stated": "yes or no, or USD per day, week or month",
+     "stated": "true or false, or USD per day, week or month",
      "type": "amount"
     },
     {
@@ -5565,7 +5741,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5628,7 +5804,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5691,7 +5867,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5738,7 +5914,6 @@
      "type": "words",
      "words": [
       "user",
-      "workload",
       "agent-on-behalf-of"
      ]
     },
@@ -5748,6 +5923,7 @@
      "stated": "none, append-only, write-once, cryptographic-proof",
      "type": "words",
      "words": [
+      "none",
       "append-only",
       "write-once",
       "cryptographic-proof"
@@ -5777,7 +5953,13 @@
     {
      "key": "access-transparency",
      "name": "Access transparency",
-     "stated": "none, on-request or live: what the customer sees of staff access"
+     "stated": "none, on-request or live: what the customer sees of staff access",
+     "type": "words",
+     "words": [
+      "none",
+      "on-request",
+      "live"
+     ]
     }
    ],
    "composes": [
@@ -5847,7 +6029,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -5868,7 +6050,7 @@
     {
      "key": "merchant-of-record",
      "name": "Merchant of record",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -5898,13 +6080,13 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "exit-path",
      "name": "Exit path",
-     "stated": "card-vault export yes or no; a data format",
+     "stated": "card-vault export or none; a data format",
      "type": "words"
     },
     {
@@ -6026,15 +6208,24 @@
      "stated": "a list (one-time, subscription, usage, credits, contract)",
      "type": "list",
      "words": [
+      "one-time",
       "subscription",
       "usage",
-      "credits"
+      "credits",
+      "contract"
      ]
     },
     {
      "key": "entitlement-kinds",
      "name": "Entitlement kinds",
-     "stated": "a list (feature, seats, limit, consumable)"
+     "stated": "a list (feature, seats, limit, consumable)",
+     "type": "list",
+     "words": [
+      "feature",
+      "seats",
+      "limit",
+      "consumable"
+     ]
     },
     {
      "key": "propagation-time",
@@ -6053,7 +6244,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6107,7 +6298,8 @@
      "stated": "seconds, or live-query",
      "type": "amount",
      "words": [
-      "live-query"
+      "live-query",
+      "live-fetch"
      ],
      "unit": "seconds"
     },
@@ -6115,7 +6307,7 @@
      "key": "memory-scope",
      "name": "Scope",
      "stated": "per-user, per-agent, per-project or shared",
-     "type": "words",
+     "type": "list",
      "words": [
       "per-user",
       "per-agent",
@@ -6213,7 +6405,7 @@
      "key": "control-surface",
      "name": "Control surface",
      "stated": "a list (browser, desktop-linux, desktop-windows, desktop-macos, phone-android, phone-ios)",
-     "type": "words",
+     "type": "list",
      "words": [
       "browser",
       "desktop-linux",
@@ -6336,7 +6528,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "data-freshness",
@@ -6377,7 +6569,7 @@
     {
      "key": "wait-for-event",
      "name": "Wait for event",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6398,7 +6590,7 @@
      "words": [
       "unlimited"
      ],
-     "unit": "sessions, runs at once or tasks in progress"
+     "unit": "sessions, runs, stand-ins or members at once"
     },
     {
      "key": "state-store",
@@ -6415,7 +6607,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -6455,7 +6647,7 @@
     {
      "key": "soft-deny",
      "name": "Soft deny",
-     "stated": "yes or no: a denied call may pause for a person",
+     "stated": "true or false: a denied call may pause for a person",
      "type": "flag"
     },
     {
@@ -6536,13 +6728,13 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -6587,7 +6779,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6605,7 +6797,7 @@
     {
      "key": "secrets-scope",
      "name": "Secrets scope",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -6656,13 +6848,13 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6695,7 +6887,7 @@
     {
      "key": "cookieless",
      "name": "Cookieless",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6719,7 +6911,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6810,7 +7002,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -6833,34 +7025,61 @@
     {
      "key": "notice-kinds",
      "name": "Notice kinds",
-     "stated": "a list (rename, owner, terms, licence, breach, deprecation, end-of-life)"
+     "stated": "a list (rename, owner, terms, licence, breach, deprecation, end-of-life)",
+     "type": "list",
+     "words": [
+      "rename",
+      "owner",
+      "terms",
+      "licence",
+      "breach",
+      "deprecation",
+      "end-of-life"
+     ]
     },
     {
      "key": "notice-sources",
      "name": "Notice sources",
-     "stated": "a list (provider-feed, health-api, model-list, web-search, person)"
+     "stated": "a list (provider-feed, health-api, model-list, web-search, person)",
+     "type": "list",
+     "words": [
+      "provider-feed",
+      "health-api",
+      "model-list",
+      "web-search",
+      "person"
+     ]
     },
     {
      "key": "check-interval",
      "name": "Check interval",
      "stated": "hours or days between reads of each source",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes, hours or days"
     },
     {
      "key": "notice-lag",
      "name": "Notice lag",
-     "stated": "days from a public notice to the factory's record of it"
+     "stated": "days from a public notice to the factory's record of it",
+     "type": "amount",
+     "unit": "days"
     },
     {
      "key": "lead-time",
      "name": "Lead time",
-     "stated": "days before an end date by which a proposal must be open"
+     "stated": "days before an end date by which a proposal must be open",
+     "type": "amount",
+     "unit": "days"
     },
     {
      "key": "on-notice",
      "name": "On notice",
-     "stated": "propose or propose-and-page; notices without an end date are recorded"
+     "stated": "propose or propose-and-page; notices without an end date are recorded",
+     "type": "words",
+     "words": [
+      "propose",
+      "propose-and-page"
+     ]
     }
    ],
    "composes": [
@@ -6888,7 +7107,7 @@
     {
      "key": "offline-writes",
      "name": "Offline writes",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6906,7 +7125,7 @@
     {
      "key": "presence",
      "name": "Presence",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -6930,7 +7149,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -6947,6 +7166,9 @@
      "name": "Recovery point",
      "stated": "seconds a restore may lose: one value for history, one for the off-site copy",
      "type": "amount",
+     "words": [
+      "none"
+     ],
      "unit": "seconds"
     },
     {
@@ -6954,7 +7176,7 @@
      "name": "Recovery time",
      "stated": "minutes or hours from the decision to a usable database",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes or hours"
     },
     {
      "key": "retention",
@@ -7034,13 +7256,13 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "branching",
      "name": "Branching",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7076,7 +7298,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -7091,7 +7313,18 @@
     {
      "key": "trace-links",
      "name": "Trace links",
-     "stated": "requirement, test, commit and approval always; spec, evidence, risk, sbom as listed"
+     "stated": "requirement, test, commit and approval always; spec, evidence, risk, sbom as listed",
+     "type": "list",
+     "words": [
+      "requirement",
+      "test",
+      "commit",
+      "approval",
+      "spec",
+      "evidence",
+      "risk",
+      "sbom"
+     ]
     },
     {
      "key": "retention",
@@ -7110,7 +7343,6 @@
      "stated": "write-once or cryptographic-proof",
      "type": "words",
      "words": [
-      "append-only",
       "write-once",
       "cryptographic-proof"
      ]
@@ -7135,7 +7367,7 @@
      "words": [
       "sso",
       "account",
-      "signed-link"
+      "re-authenticated-signature"
      ]
     },
     {
@@ -7148,7 +7380,13 @@
      "key": "exit-path",
      "name": "Exit path",
      "stated": "a named format an auditor reads without the tool (pdf, json, in-toto)",
-     "type": "words"
+     "type": "words",
+     "words": [
+      "named-format",
+      "pdf",
+      "json",
+      "in-toto"
+     ]
     }
    ],
    "composes": [
@@ -7247,6 +7485,9 @@
      "name": "Recovery point",
      "stated": "seconds of writes a switch back may lose",
      "type": "amount",
+     "words": [
+      "none"
+     ],
      "unit": "seconds"
     },
     {
@@ -7326,12 +7567,22 @@
     {
      "key": "console-actions",
      "name": "Console actions",
-     "stated": "a list (answer, cancel, pause, retry, stop, reassign)"
+     "stated": "a list (answer, cancel, pause, retry, stop, reassign)",
+     "type": "list",
+     "words": [
+      "answer",
+      "cancel",
+      "pause",
+      "retry",
+      "stop",
+      "reassign"
+     ]
     },
     {
      "key": "operators",
      "name": "Operators",
-     "stated": "roles or directory groups that may act; all others read"
+     "stated": "roles or directory groups that may act; all others read",
+     "type": "list"
     },
     {
      "key": "approver-identity",
@@ -7340,8 +7591,7 @@
      "type": "words",
      "words": [
       "sso",
-      "account",
-      "signed-link"
+      "account"
      ]
     },
     {
@@ -7350,7 +7600,9 @@
      "stated": "api, cli, mcp, a list: the same view, and acts for a named operator",
      "type": "list",
      "words": [
-      "api"
+      "api",
+      "cli",
+      "mcp"
      ]
     },
     {
@@ -7359,11 +7611,11 @@
      "stated": "web, chat, pull-request, terminal, push: a list",
      "type": "list",
      "words": [
+      "web",
       "chat",
-      "push",
-      "sms",
-      "voice",
-      "email"
+      "pull-request",
+      "terminal",
+      "push"
      ]
     }
    ],
@@ -7398,12 +7650,23 @@
      "key": "api-compat",
      "name": "API contract",
      "stated": "the trace contract: otlp, vendor-sdk or both",
-     "type": "list"
+     "type": "list",
+     "words": [
+      "otlp",
+      "vendor-sdk",
+      "both"
+     ]
     },
     {
      "key": "content-capture",
      "name": "Content capture",
-     "stated": "structure-only, tool-arguments or full-content"
+     "stated": "structure-only, tool-arguments or full-content",
+     "type": "words",
+     "words": [
+      "structure-only",
+      "tool-arguments",
+      "full-content"
+     ]
     },
     {
      "key": "actor-attribution",
@@ -7425,7 +7688,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7434,7 +7697,9 @@
      "stated": "api, cli, mcp, a list: how agents read past runs",
      "type": "list",
      "words": [
-      "api"
+      "api",
+      "cli",
+      "mcp"
      ]
     }
    ],
@@ -7457,12 +7722,14 @@
     {
      "key": "security-function",
      "name": "Security function",
-     "stated": "threat-detection, posture-check, triage, or a list"
+     "stated": "threat-detection, posture-check, triage, or a list",
+     "type": "list"
     },
     {
      "key": "signal-source",
      "name": "Signal source",
-     "stated": "cloud-logs, api-scan, disk-snapshot, kernel-sensor, host-audit, or a list"
+     "stated": "cloud-logs, api-scan, disk-snapshot, kernel-sensor, host-audit, or a list",
+     "type": "list"
     },
     {
      "key": "provider-coverage",
@@ -7485,12 +7752,14 @@
     {
      "key": "triage-owner",
      "name": "Who triages",
-     "stated": "own-team, own-agent, vendor-ai or vendor-analysts"
+     "stated": "own-team, own-agent, vendor-ai or vendor-analysts",
+     "type": "words"
     },
     {
      "key": "time-to-detect",
      "name": "Time to detect",
-     "stated": "seconds, minutes or hours"
+     "stated": "seconds, minutes or hours",
+     "type": "amount"
     },
     {
      "key": "output-format",
@@ -7526,7 +7795,7 @@
     {
      "key": "wait-for-event",
      "name": "Wait for event",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7555,7 +7824,7 @@
      "name": "Throughput",
      "stated": "run starts per second",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "state-store",
@@ -7572,7 +7841,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -7710,7 +7979,7 @@
     {
      "key": "use-without-read",
      "name": "Use without read",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7786,13 +8055,13 @@
     {
      "key": "colocated-with-primary",
      "name": "Colocated with primary",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -7819,7 +8088,7 @@
     {
      "key": "use-without-read",
      "name": "Use without read",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7837,7 +8106,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7849,7 +8118,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7900,7 +8169,7 @@
     {
      "key": "auto-fix",
      "name": "Automatic fix",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7912,7 +8181,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7957,7 +8226,7 @@
     {
      "key": "referential-integrity",
      "name": "Referential integrity",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -7997,7 +8266,7 @@
      "key": "memory-scope",
      "name": "Scope",
      "stated": "per-user, per-agent, per-project or shared",
-     "type": "words",
+     "type": "list",
      "words": [
       "per-user",
       "per-agent",
@@ -8043,7 +8312,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8149,7 +8418,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -8190,7 +8459,7 @@
      "name": "Throughput",
      "stated": "peak requests per second",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "cold-start",
@@ -8202,7 +8471,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8256,7 +8525,7 @@
     {
      "key": "scorecards",
      "name": "Scorecards",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8274,7 +8543,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8337,7 +8606,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8400,7 +8669,7 @@
     {
      "key": "drift-check",
      "name": "Drift check",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8412,7 +8681,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8435,22 +8704,38 @@
     {
      "key": "role-source",
      "name": "Role source",
-     "stated": "group, code-owners, catalog-owner, rota or assignee: where members come from"
+     "stated": "group, code-owners, catalog-owner, rota or assignee: where members come from",
+     "type": "words",
+     "words": [
+      "group",
+      "code-owners",
+      "catalog-owner",
+      "rota",
+      "assignee"
+     ]
     },
     {
      "key": "min-members",
      "name": "Min members",
-     "stated": "people able to answer, the author of the item not counted"
+     "stated": "people able to answer, the author of the item not counted",
+     "type": "amount",
+     "unit": "people able to answer"
     },
     {
      "key": "cover-hours",
      "name": "Cover hours",
-     "stated": "business hours of named time zones, or 24x7"
+     "stated": "business hours of named time zones, or 24x7",
+     "type": "text"
     },
     {
      "key": "load-limit",
      "name": "Load limit",
-     "stated": "items a person may be asked each day, or none"
+     "stated": "items a person may be asked each day, or none",
+     "type": "amount",
+     "words": [
+      "none"
+     ],
+     "unit": "items a person each day"
     },
     {
      "key": "urgency",
@@ -8458,6 +8743,7 @@
      "stated": "interrupt, same-day or async",
      "type": "words",
      "words": [
+      "interrupt",
       "same-day",
       "async"
      ]
@@ -8496,20 +8782,24 @@
     {
      "key": "protects",
      "name": "Protects",
-     "stated": "the category slug of the capability kept answering (outbound-comms, cdn-dns, relational-db, ...)"
+     "stated": "the category slug of the capability kept answering (outbound-comms, cdn-dns, relational-db, ...)",
+     "type": "text"
     },
     {
      "key": "recovery-time",
      "name": "Recovery time",
      "stated": "seconds or minutes from the first binding's failure to answers from the second",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes or hours"
     },
     {
      "key": "recovery-point",
      "name": "Recovery point",
      "stated": "seconds of data the second binding may lack; none where no state is held",
      "type": "amount",
+     "words": [
+      "none"
+     ],
      "unit": "seconds"
     },
     {
@@ -8518,7 +8808,6 @@
      "stated": "automatic, or orchestrated: a runbook started by a person or an agent",
      "type": "words",
      "words": [
-      "none",
       "automatic",
       "orchestrated"
      ]
@@ -8526,7 +8815,13 @@
     {
      "key": "standby-mode",
      "name": "Standby mode",
-     "stated": "hot (takes a share of calls), warm (ready, idle) or cold (started on failure)"
+     "stated": "hot (takes a share of calls), warm (ready, idle) or cold (started on failure)",
+     "type": "words",
+     "words": [
+      "hot",
+      "warm",
+      "cold"
+     ]
     },
     {
      "key": "copy-isolation",
@@ -8534,11 +8829,8 @@
      "stated": "cross-region or other-provider: what the two bindings may not share",
      "type": "words",
      "words": [
-      "same-account",
-      "cross-account",
       "cross-region",
-      "other-provider",
-      "offline"
+      "other-provider"
      ]
     },
     {
@@ -8546,7 +8838,7 @@
      "name": "Check interval",
      "stated": "seconds between health probes; days between failover drills",
      "type": "amount",
-     "unit": "minutes or hours"
+     "unit": "seconds, minutes, hours or days"
     }
    ],
    "composes": [
@@ -8568,12 +8860,21 @@
     {
      "key": "wake-on",
      "name": "Wake on",
-     "stated": "a list (heartbeat, message, schedule, event)"
+     "stated": "a list (heartbeat, message, schedule, event)",
+     "type": "list",
+     "words": [
+      "heartbeat",
+      "message",
+      "schedule",
+      "event"
+     ]
     },
     {
      "key": "wake-interval",
      "name": "Wake interval",
-     "stated": "minutes between wakes when no message arrives"
+     "stated": "minutes between wakes when no message arrives",
+     "type": "amount",
+     "unit": "minutes"
     },
     {
      "key": "heartbeat-timeout",
@@ -8586,9 +8887,8 @@
      "key": "memory-scope",
      "name": "Scope",
      "stated": "per-agent, plus per-project or shared where stated",
-     "type": "words",
+     "type": "list",
      "words": [
-      "per-user",
       "per-agent",
       "per-project",
       "shared"
@@ -8597,7 +8897,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no: costs nothing while asleep",
+     "stated": "true or false: costs nothing while asleep",
      "type": "flag"
     },
     {
@@ -8606,7 +8906,8 @@
      "stated": "at-least-once or exactly-once, for the inbox",
      "type": "words",
      "words": [
-      "at-least-once"
+      "at-least-once",
+      "exactly-once"
      ]
     },
     {
@@ -8656,7 +8957,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8669,7 +8970,7 @@
     {
      "key": "wait-for-event",
      "name": "Wait for event",
-     "stated": "yes or no: timers and outside signals",
+     "stated": "true or false: timers and outside signals",
      "type": "flag"
     },
     {
@@ -8681,7 +8982,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -8720,7 +9021,7 @@
      "name": "Throughput",
      "stated": "merged changes per hour the path must carry",
      "type": "amount",
-     "unit": "per second"
+     "unit": "per second or per hour"
     },
     {
      "key": "max-wait",
@@ -8759,7 +9060,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "max-attempts",
@@ -8787,7 +9088,9 @@
      "type": "words",
      "words": [
       "shared",
-      "own-cloud"
+      "dedicated",
+      "own-cloud",
+      "own-machines"
      ]
     }
    ]
@@ -8937,7 +9240,7 @@
     {
      "key": "auto-rollback",
      "name": "Automatic rollback",
-     "stated": "yes or no, and the metric source",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -8965,8 +9268,8 @@
      "type": "words",
      "words": [
       "in-repo",
-      "tracker",
-      "wiki"
+      "document-tool",
+      "requirements-tool"
      ]
     },
     {
@@ -9024,11 +9327,8 @@
      "stated": "deny (blocking) or audit (shadow), for each form",
      "type": "list",
      "words": [
-      "audit",
-      "warn",
       "deny",
-      "mutate",
-      "remediate"
+      "audit"
      ]
     },
     {
@@ -9164,7 +9464,8 @@
     {
      "key": "inquiry-kinds",
      "name": "Inquiry kinds",
-     "stated": "conversations, feature-requests, votes, surveys: a list"
+     "stated": "conversations, feature-requests, votes, surveys: a list",
+     "type": "list"
     },
     {
      "key": "event-feed",
@@ -9181,12 +9482,14 @@
     {
      "key": "ai-responder",
      "name": "AI responder",
-     "stated": "none, built-in, bring-your-own or both"
+     "stated": "none, built-in, bring-your-own or both",
+     "type": "words"
     },
     {
      "key": "tracker-sync",
      "name": "Tracker sync",
-     "stated": "none, link-only or two-way"
+     "stated": "none, link-only or two-way",
+     "type": "words"
     },
     {
      "key": "pricing-model",
@@ -9203,7 +9506,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -9218,7 +9521,14 @@
     {
      "key": "target-kind",
      "name": "Target kind",
-     "stated": "repository, service, dataset or environment, a list"
+     "stated": "repository, service, dataset or environment, a list",
+     "type": "list",
+     "words": [
+      "repository",
+      "service",
+      "dataset",
+      "environment"
+     ]
     },
     {
      "key": "catalog-source",
@@ -9228,19 +9538,35 @@
      "words": [
       "descriptor-files",
       "auto-discovery",
-      "telemetry",
       "api"
      ]
     },
     {
      "key": "readiness-checks",
      "name": "Readiness checks",
-     "stated": "a list (owner, instructions, tests, ci, required-checks, secrets-clean)"
+     "stated": "a list (owner, instructions, tests, ci, required-checks, secrets-clean)",
+     "type": "list",
+     "words": [
+      "owner",
+      "instructions",
+      "tests",
+      "ci",
+      "required-checks",
+      "secrets-clean"
+     ]
     },
     {
      "key": "max-level",
      "name": "Max level",
-     "stated": "L0 to L4: the highest autonomy a target may be worked at"
+     "stated": "L0 to L4: the highest autonomy a target may be worked at",
+     "type": "words",
+     "words": [
+      "l0",
+      "l1",
+      "l2",
+      "l3",
+      "l4"
+     ]
     },
     {
      "key": "merge-controls",
@@ -9263,7 +9589,7 @@
       "yes",
       "no"
      ],
-     "unit": "USD per task, day, week, month or period; or tasks per day"
+     "unit": "USD per task, day, week, month or period"
     },
     {
      "key": "revocation-time",
@@ -9420,7 +9746,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -9459,7 +9785,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -9543,7 +9869,7 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -9584,7 +9910,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no: the team holds the weights",
+     "stated": "true or false: the team holds the weights",
      "type": "flag"
     },
     {
@@ -9623,7 +9949,7 @@
     {
      "key": "scale-to-zero",
      "name": "Scale to zero",
-     "stated": "yes or no: serving costs nothing while idle",
+     "stated": "true or false: serving costs nothing while idle",
      "type": "flag"
     }
    ],
@@ -9651,9 +9977,7 @@
      "words": [
       "user-input",
       "retrieved-content",
-      "tool-call",
-      "tool-result",
-      "output"
+      "tool-result"
      ]
     },
     {
@@ -9663,25 +9987,34 @@
      "type": "words",
      "words": [
       "deterministic",
-      "probabilistic"
+      "probabilistic",
+      "both"
      ]
     },
     {
      "key": "on-flag",
      "name": "On flag",
-     "stated": "quarantine, strip or ask-person"
+     "stated": "quarantine, strip or ask-person",
+     "type": "words",
+     "words": [
+      "quarantine",
+      "strip",
+      "ask-person"
+     ]
     },
     {
      "key": "miss-limit",
      "name": "Miss limit",
-     "stated": "percent of planted attacks that may pass the screen"
+     "stated": "percent of planted attacks that may pass the screen",
+     "type": "amount",
+     "unit": "percent of planted attacks"
     },
     {
      "key": "false-alarm-limit",
      "name": "False alarm limit",
      "stated": "percent of clean texts that may be flagged",
      "type": "amount",
-     "unit": "percent of false alarms"
+     "unit": "percent of false alarms or clean texts"
     },
     {
      "key": "latency-p95",
@@ -9693,7 +10026,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -9846,22 +10179,47 @@
     {
      "key": "query-guard",
      "name": "Query guard",
-     "stated": "patterns and detectors a query must pass (names, paths, keys, personal data)"
+     "stated": "patterns and detectors a query must pass (names, paths, keys, personal data)",
+     "type": "list",
+     "words": [
+      "names",
+      "paths",
+      "keys",
+      "personal-data"
+     ]
     },
     {
      "key": "domain-policy",
      "name": "Domain policy",
-     "stated": "open, deny-list or allow-list of sites"
+     "stated": "open, deny-list or allow-list of sites",
+     "type": "words",
+     "words": [
+      "open",
+      "deny-list",
+      "allow-list"
+     ]
     },
     {
      "key": "source-attribution",
      "name": "Source attribution",
-     "stated": "url-and-date, or quoted-passage with both; a page snapshot where stated"
+     "stated": "url-and-date, or quoted-passage with both; a page snapshot where stated",
+     "type": "list",
+     "words": [
+      "url-and-date",
+      "quoted-passage",
+      "page-snapshot"
+     ]
     },
     {
      "key": "query-retention",
      "name": "Query retention",
-     "stated": "zero-retention, logged, or days kept by the provider"
+     "stated": "zero-retention, logged, or days kept by the provider",
+     "type": "amount",
+     "words": [
+      "zero-retention",
+      "logged"
+     ],
+     "unit": "days"
     },
     {
      "key": "evidence-age",
@@ -9873,13 +10231,13 @@
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no: the query log is exportable",
+     "stated": "true or false: the query log is exportable",
      "type": "flag"
     },
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ],
@@ -9902,12 +10260,14 @@
     {
      "key": "retrieval-scope",
      "name": "Retrieval scope",
-     "stated": "search, answer, page-fetch, site-crawl, research: a list"
+     "stated": "search, answer, page-fetch, site-crawl, research: a list",
+     "type": "list"
     },
     {
      "key": "index-source",
      "name": "Index source",
-     "stated": "own-index, partner-engines, metasearch or none"
+     "stated": "own-index, partner-engines, metasearch or none",
+     "type": "words"
     },
     {
      "key": "index-freshness",
@@ -9918,12 +10278,14 @@
     {
      "key": "source-attribution",
      "name": "Source attribution",
-     "stated": "url, url-and-date or quoted-passage"
+     "stated": "url, url-and-date or quoted-passage",
+     "type": "list"
     },
     {
      "key": "query-retention",
      "name": "Query retention",
-     "stated": "zero-retention, logged, or days kept"
+     "stated": "zero-retention, logged, or days kept",
+     "type": "amount"
     },
     {
      "key": "data-residency",
@@ -9946,7 +10308,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     }
    ]
@@ -9967,7 +10329,7 @@
     {
      "key": "dependency-graph",
      "name": "Dependency graph",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -9991,13 +10353,13 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "pricing-model",
      "name": "Pricing model",
-     "stated": "per-seat, free or usage; agents-billed yes or no",
+     "stated": "per-seat, free or usage; agents-billed or none",
      "type": "words"
     },
     {
@@ -10036,7 +10398,7 @@
     {
      "key": "wait-for-event",
      "name": "Wait for event",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -10060,7 +10422,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -10111,7 +10473,7 @@
     {
      "key": "phishing-resistant-mfa",
      "name": "Phishing-resistant sign-in",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -10129,7 +10491,7 @@
     {
      "key": "self-hostable",
      "name": "Self-hostable",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
@@ -10186,13 +10548,13 @@
     {
      "key": "token-vault",
      "name": "Token vault",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {
      "key": "audit-trail",
      "name": "Audit trail",
-     "stated": "yes or no",
+     "stated": "true or false",
      "type": "flag"
     },
     {

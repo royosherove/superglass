@@ -7,6 +7,7 @@
 /** Each part's id, as `data-part` says it on the element round the part's fields. In the right bar's order. */
 export const PART = {
   explain: 'explain',
+  needs: 'needs',
   decisions: 'decisions',
   run: 'run',
   about: 'about',
@@ -33,6 +34,7 @@ const LOOK = 'Look'
  * their own folders (the list reads them there).
  */
 export const PART_TITLE = {
+  needs: 'What it needs',
   run: 'In a run',
   about: 'About it',
   file: 'File',
