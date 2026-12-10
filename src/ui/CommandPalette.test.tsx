@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { press } from '../commands/defs/testkit'
 import { splitDefs } from '../commands/meta'
 import { nameTypedFor } from '../commands/palette/typedName'
-import { installHotkeys, registerCommands } from '../commands/registry'
+import { installHotkeys, registerCommands, unregisterCommands } from '../commands/registry'
 import { useUI } from '../store/uiStore'
 import { CommandPalette } from './CommandPalette'
 
@@ -19,6 +19,8 @@ import { CommandPalette } from './CommandPalette'
  * And when the command of a chosen row runs: within the Enter that chose it, once the click that chose it is over.
  *
  * And the word a row was found by, beside a title that does not show why the row came.
+ *
+ * And the row a person lit: it stays lit while the list changes by itself, and gives way when they type.
  */
 
 const run = () => {}
@@ -229,5 +231,119 @@ describe('a name typed after the words of a row', () => {
   it('goes with the command that Enter runs, to the dialog it opens; with no name after the words the dialog begins empty', () => {
     expect(typedThenEnter('arrow to the client')).toEqual({ dialog: 'connectTo', begins: 'client' })
     expect(typedThenEnter('arrow to')).toEqual({ dialog: 'connectTo', begins: '' })
+  })
+})
+
+describe('the row a person lit in the list of commands', () => {
+  /** The ids of the commands that ran, in the order they ran. */
+  let ran: string[] = []
+  const knit = (id: string, title: string) => ({ id, title, group: 'Tools' as const, run: () => void ran.push(id) })
+  /** A command that registers while the list is open, as one does at a slow start: its title is the typed word alone, so it sorts first. */
+  const registerLate = (): void => act(() => registerCommands(splitDefs([knit('test.knit', 'Knit')])))
+
+  beforeEach(() => {
+    ran = []
+    act(() => {
+      unregisterCommands(['test.knit', 'test.knitOne', 'test.knitTwo'])
+      registerCommands(splitDefs([knit('test.knitOne', 'Knit one'), knit('test.knitTwo', 'Knit two')]))
+    })
+  })
+
+  const titles = () => [...document.querySelectorAll('.palette [role="option"] .palette__title')].map((title) => title.textContent)
+  const lit = () => document.querySelector('.palette [role="option"][aria-selected="true"] .palette__title')?.textContent
+  const enter = (): void => act(() => void press('Enter', document.querySelector('.palette [role="combobox"]') ?? document.body))
+  /** The pointer moved onto a row, as a mouse does. */
+  const pointAt = (id: string): void => act(() => void document.querySelector(`.palette [data-command="${id}"]`)?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })))
+
+  it('stays lit when a command that registers late comes in above it, and Enter runs it', () => {
+    type('knit')
+    down(1)
+    registerLate()
+    expect({ rows: titles(), lit: lit() }).toEqual({ rows: ['Knit', 'Knit one', 'Knit two'], lit: 'Knit two' })
+    enter()
+    expect(ran).toEqual(['test.knitTwo'])
+  })
+
+  it('stays lit where the pointer lit it, and Enter runs it', () => {
+    type('knit')
+    pointAt('test.knitTwo')
+    registerLate()
+    expect(lit()).toBe('Knit two')
+    enter()
+    expect(ran).toEqual(['test.knitTwo'])
+  })
+
+  it('stays lit where the pointer rests on the first row: a command that registers late and sorts first does not take the highlight', () => {
+    type('knit')
+    pointAt('test.knitOne')
+    registerLate()
+    expect(lit()).toBe('Knit one')
+  })
+
+  it('gives way to the first command when the person types, also where they type the same words again', () => {
+    type('knit')
+    down(1)
+    type('kni')
+    const afterALetterLess = lit()
+    type('knit')
+    expect({ rows: titles(), afterALetterLess, afterTheSameWords: lit() }).toEqual({ rows: ['Knit one', 'Knit two'], afterALetterLess: 'Knit one', afterTheSameWords: 'Knit one' })
+  })
+
+  it('gives way to the first command when its row is gone from the list', () => {
+    type('knit')
+    down(1)
+    act(() => unregisterCommands(['test.knitTwo']))
+    expect({ rows: titles(), lit: lit() }).toEqual({ rows: ['Knit one'], lit: 'Knit one' })
+  })
+
+  it('is the first command of the list as it stands where the person lit none: a command that registers late and sorts first is lit, and Enter runs it', () => {
+    type('knit')
+    registerLate()
+    expect(lit()).toBe('Knit')
+    enter()
+    expect(ran).toEqual(['test.knit'])
+  })
+
+  describe('in a list that shows a few rows at a time', () => {
+    const ABOVE = ['a', 'b', 'c', 'd', 'e', 'f'].map((letter) => knit(`test.knitAbove.${letter}`, `Knit above ${letter}`))
+    const list = () => document.querySelector<HTMLElement>('.palette .palette__list')
+    const litRow = () => document.querySelector<HTMLElement>('.palette [role="option"][aria-selected="true"]')
+
+    beforeEach(() => {
+      // jsdom lays nothing out: the list is given the height of a few rows here.
+      Object.defineProperty(list(), 'clientHeight', { configurable: true, value: 150 })
+      // A command of a later group: the commands of the first group stand above it, and so does one that registers there late.
+      act(() => registerCommands(splitDefs([{ ...knit('test.knitLast', 'Knit last'), group: 'Edit' as const }])))
+    })
+
+    afterEach(() => {
+      act(() => unregisterCommands(['test.knitLast', ...ABOVE.map((command) => command.id)]))
+    })
+
+    /** The arrows down to the row of a title. */
+    function downTo(title: string): void {
+      for (let presses = 0; presses < 80 && lit() !== title; presses++) down(1)
+    }
+
+    /** What is lit once six commands have come in above the lit row, and whether that row stands whole inside the list's box. */
+    function afterRowsComeInAbove() {
+      act(() => registerCommands(splitDefs(ABOVE)))
+      const top = parseFloat(litRow()?.style.top ?? '')
+      const scrolled = list()?.scrollTop ?? 0
+      return { lit: lit(), inSight: top >= scrolled && top + parseFloat(litRow()?.style.height ?? '') <= scrolled + 150 }
+    }
+
+    it('stays in sight when rows come in above it, lit with the keys', () => {
+      downTo('Knit last')
+      expect(afterRowsComeInAbove()).toEqual({ lit: 'Knit last', inSight: true })
+    })
+
+    it('stays in sight when rows come in above it, lit with the pointer', () => {
+      // The keys bring the row into the list's box and go one row up; the pointer then lights it.
+      downTo('Knit last')
+      act(() => void document.querySelector('.palette [role="combobox"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })))
+      pointAt('test.knitLast')
+      expect(afterRowsComeInAbove()).toEqual({ lit: 'Knit last', inSight: true })
+    })
   })
 })

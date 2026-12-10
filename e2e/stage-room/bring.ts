@@ -73,11 +73,26 @@ export async function goInside(page: Page, name: string): Promise<void> {
   await settled(page)
 }
 
-/** Zooms in by notches of the wheel, the pointer in the middle of the stage. */
+/**
+ * A hand turns the wheel's notches no faster than this apart, in ms, as the app knows it (`WHEEL_NOTCH_GAP` of
+ * src/scene/stage/input.ts): where the screen's factor is not 1 it takes a notch that follows sooner for a smooth
+ * scroll, and zooms less.
+ */
+const NOTCH_APART_MS = 30
+
+/**
+ * Zooms in by notches of the wheel, the pointer in the middle of the stage. A notch is turned a hand's time after
+ * the one before, by the page's own clock, which stamps the wheel's events: the view glides on, as under a hand.
+ * It is a least time: a busy machine makes it longer and cannot miss it.
+ */
 export async function zoomIn(page: Page, notches: number): Promise<void> {
   const { stage } = await readRoom(page)
   await page.mouse.move(stage.x + stage.width / 2, stage.y + stage.height / 2)
-  for (let notch = 0; notch < notches; notch++) await page.mouse.wheel(0, -120)
+  for (let notch = 0; notch < notches; notch++) {
+    await page.mouse.wheel(0, -120)
+    const turned = await page.evaluate(() => performance.now())
+    await page.waitForFunction(([since, apart]) => performance.now() - since >= apart, [turned, NOTCH_APART_MS] as const)
+  }
   await settled(page)
 }
 

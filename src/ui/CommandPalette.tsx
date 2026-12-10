@@ -122,9 +122,12 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   const twins = useMemo(() => twinChords(commands), [commands])
   const layout = useMemo(() => layoutRows(rows), [rows])
 
-  // The highlight belongs to one list: when the list changes it starts again at the first command.
-  const [picked, setPicked] = useState<{ rows: typeof rows; index: number; by: 'keys' | 'pointer' } | null>(null)
-  const active = picked?.rows === rows ? picked.index : nextCommandIndex(rows, -1, 1)
+  // The highlight is on the row a person lit, known again by its key: a list that changes by itself (a command that
+  // registers late, an item of the drawing that comes or goes) leaves it on that row. It is on the first command where
+  // they lit none, where their row is gone from the list, and again when they type.
+  const [picked, setPicked] = useState<{ key: string; by: 'keys' | 'pointer' } | null>(null)
+  const pickedAt = picked ? rows.findIndex((row) => row.key === picked.key) : -1
+  const active = pickedAt >= 0 ? pickedAt : nextCommandIndex(rows, -1, 1)
   const activeRow = active >= 0 ? rows[active] : undefined
   useRingOf(activeRow)
   // The line that says what a pick of the lit row does with the selected shape keeps its room for the whole
@@ -137,21 +140,27 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   const pulledFrom = pull ? useDoc.getState().doc.nodes[pull.sourceId] : undefined
   const joinsId = `${listId}-joins`
   const pick = (index: number, by: 'keys' | 'pointer') => {
-    if (index >= 0 && index !== active) setPicked({ rows, index, by })
+    const key = rows[index]?.key
+    if (key !== undefined && key !== picked?.key) setPicked({ key, by })
   }
   /** Where the pointer last was over the list (viewport y), so the highlight can follow it while scrolling. */
   const pointerY = useRef<number | null>(null)
   /** The scroll position this component set itself: the scroll event that reports it is not the user's wheel. */
   const ownScroll = useRef<number | null>(null)
 
-  // A new list starts at the top; a highlight moved with the keys is scrolled into view. A highlight that
-  // follows the pointer is left alone: the row is under the pointer already, and nudging the list to show
-  // all of it would fight the wheel.
+  /** The list the highlight was last placed in. */
+  const placedIn = useRef(rows)
+  // A list with no row that the person lit starts at the top; a highlight moved with the keys is scrolled into
+  // view, and so is the row a person lit when the list changes under it. A highlight that follows the pointer is
+  // left alone otherwise: the row is under the pointer already, and nudging the list to show all of it would
+  // fight the wheel.
   useLayoutEffect(() => {
     const el = list.current
     if (!el) return
-    const current = picked?.rows === rows ? picked : null
-    if (!current || current.by === 'keys') {
+    const current = pickedAt >= 0 ? picked : null
+    const listChanged = placedIn.current !== rows
+    placedIn.current = rows
+    if (!current || current.by === 'keys' || listChanged) {
       const target = current ? scrollToReveal(layout, rows, active, el.scrollTop, el.clientHeight) : 0
       if (Math.abs(target - el.scrollTop) > 0.5) {
         el.scrollTop = target
@@ -159,7 +168,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
       }
     }
     setScroll((s) => (s.top === el.scrollTop && s.viewport === el.clientHeight ? s : { top: el.scrollTop, viewport: el.clientHeight }))
-  }, [rows, layout, active, picked])
+  }, [rows, layout, active, pickedAt, picked])
 
   // The kit centres a dialog. The list of a pulled connector stands beside the place the connector was let go
   // at instead: where that is in the window is told to the stylesheet as the list opens (`.palette--beside`).
@@ -207,7 +216,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
     }
     if (next === active) {
       // Nothing to move to, but the highlight may have been scrolled out of sight with the wheel: show it.
-      if (active >= 0) setPicked({ rows, index: active, by: 'keys' })
+      if (active >= 0) setPicked({ key: rows[active].key, by: 'keys' })
       return
     }
     pick(next, 'keys')
@@ -262,7 +271,11 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
           className="palette__field"
           icon={<Search />}
           value={query}
-          onChange={setQuery}
+          onChange={(typed) => {
+            // What the person types finds a list of its own: the highlight starts again at its first command.
+            setQuery(typed)
+            setPicked(null)
+          }}
           onKeyDown={onKeyDown}
           placeholder={pull ? TYPE_A_SHAPE : TYPE_ANYTHING}
           aria-label={pull ? CHOOSE_A_SHAPE : 'Find a command'}
