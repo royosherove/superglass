@@ -3,6 +3,9 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { DEFAULT_FACTORY_DOC, resolveEdgeFactory } from '../model/factory'
 import type { LoopLogic } from '../model/loopLogic'
+import { markNotMeantToRun } from '../model/notMeantToRun'
+import { copyMarks } from '../model/phases'
+import type { Phased } from '../model/phases'
 import { restyleNode } from '../model/themes'
 import type {
   AnchorSide,
@@ -17,6 +20,7 @@ import type {
   LinkRole,
   MeasureId,
   NodeFactory,
+  Phase,
   Scenario,
   ScenarioChange,
   ScenarioClock,
@@ -62,22 +66,35 @@ import type {
  * Words that may be left out (the name of a start's work, a step's title and notes, what the work is called on
  * a hop, the sentence of a change, of an expectation and about a what-if) are written without the blanks round
  * them, and not at all when they are only blanks: a piece of work is never called by three spaces.
+ *
+ * PHASES (model/phases.ts). `phases` names the drawing's plan in order, and a shape and a connector of any
+ * diagram say by a phase's key with which they come in (`phase`) and from which they are gone (`until`). Nothing
+ * moves or changes its name from one phase to the next: what replaces a thing is a second thing beside it. A
+ * drawing that is a picture, not a factory to run, says so where it is started (`picture: true`).
  */
 
 /** A point on a layer plane as `[x, z]`: tuples keep long lists of coordinates readable. */
 export type Point = readonly [x: number, z: number]
 
-/** Everything `createNode` accepts except identity, placement and the shape theme, which the builder supplies. */
-export type ShapeStyle = Omit<NewNodeInput, 'id' | 'layerId' | 'x' | 'z' | 'theme'>
+/** Everything `createNode` accepts except identity, placement, the shape theme and the phase, which the builder supplies. */
+export type ShapeStyle = Omit<NewNodeInput, 'id' | 'layerId' | 'x' | 'z' | 'theme' | 'phase'>
 
-export interface ShapeSpec extends ShapeStyle {
+/** When a shape or a connector is there, by the keys of the drawing's phases (`phases`). */
+export interface PhasedSpec {
+  /** The phase it comes in with. Left out, or the first phase: it is there from the first. */
+  phase?: string
+  /** The phase it is gone from, a later one than the phase it comes in with. Left out: it stays. */
+  until?: string
+}
+
+export interface ShapeSpec extends ShapeStyle, PhasedSpec {
   /** Centre of the footprint on its layer. */
   at: Point
   /** What the shape does in a run, where it differs from what its concept says. */
   factory?: Partial<NodeFactory>
 }
 
-export interface LinkSpec extends Pick<NewEdgeInput, 'label' | 'routing' | 'style' | 'flow'> {
+export interface LinkSpec extends Pick<NewEdgeInput, 'label' | 'routing' | 'style' | 'flow'>, PhasedSpec {
   /**
    * What the connector is in a run. Its `role` is what the connector is meant to be: it is stored only when the
    * model's own rules would say otherwise. Everything else given here is stored as it is.
@@ -114,9 +131,10 @@ export interface LayerSpec {
 
 /**
  * Settings that differ from a new document's. A value left `undefined` keeps the default, so a sample can pass
- * an optional setting straight through (`shapeTheme: theme`).
+ * an optional setting straight through (`shapeTheme: theme`). `picture` is said here and is no setting: it marks
+ * the drawing as a picture, not a factory to run (model/notMeantToRun.ts), in its AI factory part.
  */
-export type SettingsSpec = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings> }
+export type SettingsSpec = Partial<Omit<DocSettings, 'sim'>> & { sim?: Partial<SimSettings>; picture?: true }
 
 /** One step of a told scenario: the connectors travelled, by their keys, and what to say. */
 export interface StepSpec {
@@ -161,6 +179,13 @@ export interface StartSpec {
    * named by its kind and number like the others.
    */
   label?: string
+}
+
+/** One phase of a drawing's plan: a short name, and one sentence on what the phase is. */
+export interface PhaseSpec {
+  key: string
+  name: string
+  about: string
 }
 
 /** Something a scenario changes: one shape, one connector (by key), or every shape of a concept. */
@@ -225,6 +250,12 @@ export interface DiagramBuilder extends ContentBuilder {
    * hand when the example opens. It gets the id `s_<key>` and its steps `s_<key>_1`, `s_<key>_2` and so on.
    */
   scenario: (key: string, spec: ScenarioSpec) => void
+  /**
+   * Adds phases to the drawing's plan, after the ones added so far: the first is the one everything is in from
+   * the start (model/phases.ts). A phase gets the id `p_<key>`. Shapes and connectors of every diagram name it
+   * by its key (`phase`, `until`), so a phase is added before what names it.
+   */
+  phases: (specs: readonly PhaseSpec[]) => void
   build: () => ArchDocument
 }
 
@@ -283,7 +314,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
   const doc = createDocument(name)
   doc.layers = []
   doc.groundLayerId = ''
-  const { sim, ...rest } = settings
+  const { sim, picture, ...rest } = settings
   for (const [key, value] of Object.entries(rest)) {
     if (value !== undefined) (doc.settings as unknown as Record<string, unknown>)[key] = value
   }
@@ -301,9 +332,27 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
   const rootShapes = new Map<string, ID>()
   const rootLinks = new Map<string, ID>()
   const scenarios: Scenario[] = []
+  const phases: Phase[] = []
+  const phaseId = (key: string): ID => `p_${key}`
+  const phaseOf = (key: string): Phase | undefined => phases.find((one) => one.id === phaseId(key))
 
   const fail = (message: string): never => {
     throw new Error(`Sample "${name}": ${message}`)
+  }
+
+  /**
+   * When a shape or a connector is there, as a file says it: the ids of the phases its spec names by key. What
+   * the model keeps of the two fields is what is written (model/phases.ts: the first phase is said by no field),
+   * and what the model would take away is refused: an `until` that is not later than `phase`.
+   */
+  const marksOf = ({ phase, until }: PhasedSpec, what: string, where: string): Phased => {
+    const idOf = (key: string): ID => phaseOf(key)?.id ?? fail(`${what} names the unknown phase "${key}"${where}`)
+    const marks: Phased = {}
+    if (phase !== undefined) marks.phase = idOf(phase)
+    if (until !== undefined) marks.until = idOf(until)
+    copyMarks({ phases }, marks, null)
+    if (until !== undefined && marks.until === undefined) fail(`${what} is gone from the phase "${until}", which is not later than the phase it comes in with${where}`)
+    return marks
   }
 
   /**
@@ -335,18 +384,19 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       shape(layerKey, key, spec) {
         const layerId = layerIds.get(layerKey) ?? fail(`shape "${key}" is on the unknown layer "${layerKey}"${where}`)
         if (nodeIds.has(key)) fail(`shape "${key}" is defined twice${where}`)
-        const { at, factory, ...input } = spec
+        const { at, factory, phase, until, ...input } = spec
+        const marks = marksOf({ phase, until }, `shape "${key}"`, where)
         // Written for the basic shapes, then drawn in the document's theme the way a theme switch draws it
         // (see the note on shape themes at the top of this file). Shapes that are not concepts are untouched.
         const basic = createNode({ ...input, theme: CLASSIC_THEME, id: claim(`n_${scope}${key}`), layerId, x: at[0], z: at[1] })
-        const node = restyleNode(basic, CLASSIC_THEME, doc.settings.shapeTheme)
+        const node = Object.assign(restyleNode(basic, CLASSIC_THEME, doc.settings.shapeTheme), marks)
         if (factory && Object.keys(factory).length > 0) node.factory = { ...factory }
         nodeIds.set(key, node.id)
         content.nodes[node.id] = node
       },
 
       link(sourceKey, targetKey, spec = {}) {
-        const { from, to, fromOffset, toOffset, via, key, factory, logic, ...input } = spec
+        const { from, to, fromOffset, toOffset, via, key, factory, logic, phase, until, ...input } = spec
         const linkKey = key ?? `${sourceKey}_to_${targetKey}`
         const source =
           nodeIds.get(sourceKey) ?? fail(`connector "${linkKey}" starts at the unknown shape "${sourceKey}"${where}`)
@@ -356,6 +406,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
         if (source === target && logic === undefined) fail(`connector "${linkKey}" joins a shape to itself${where}`)
         if (source !== target && logic !== undefined) fail(`connector "${linkKey}" says a loop's logic and joins two shapes${where}`)
         if (edgeKeys.has(linkKey)) fail(`connector "${linkKey}" is defined twice${where} (give the second one a key)`)
+        const marks = marksOf({ phase, until }, `connector "${linkKey}"`, where)
         edgeKeys.add(linkKey)
         const id = claim(`e_${scope}${linkKey}`)
         const edge = createEdge({
@@ -369,6 +420,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
           targetOffset: toOffset,
           waypoints: via?.map(([x, z]) => ({ x, z })),
         })
+        Object.assign(edge, marks)
         if (factory) {
           const { role, ...rest } = factory
           if (role !== undefined) meant.set(id, role)
@@ -537,6 +589,14 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       })
     },
 
+    phases(specs) {
+      for (const { key, name, about } of specs) {
+        if (phaseOf(key)) fail(`phase "${key}" is defined twice`)
+        if (!name.trim() || !about.trim()) fail(`phase "${key}" needs a name and a sentence about it`)
+        phases.push({ id: phaseId(key), name, about })
+      }
+    },
+
     diagram(key, diagramName) {
       if (subDiagrams.has(key)) fail(`diagram "${key}" is defined twice`)
       if (!diagramName.trim()) fail(`diagram "${key}" has no name`)
@@ -567,8 +627,13 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
       for (const [key, sub] of subDiagrams) settleRoles(sub, ` in the diagram "${key}"`)
       // `diagrams` is left out altogether when there are none, as in a document drawn by hand.
       if (subDiagrams.size > 0) doc.diagrams = Object.fromEntries([...subDiagrams.values()].map((sub) => [sub.id, sub]))
-      // The AI factory part is left out too when the example has no scenario of its own: it then plays the built-in ones.
-      if (scenarios.length > 0) doc.factory = { scenarios, kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
+      // So is `phases` when the drawing has no plan.
+      if (phases.length > 0) doc.phases = phases
+      // The AI factory part is left out too when the example has no scenario of its own and is no picture: it then plays the built-in ones.
+      if (scenarios.length > 0 || picture) {
+        doc.factory = { scenarios, kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
+        markNotMeantToRun(doc.factory, picture === true)
+      }
       return doc
     },
   }

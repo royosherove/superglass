@@ -3,8 +3,9 @@ import { CLASSIC_THEME, defaultShapeTheme, registerShapeTheme } from '../art/reg
 import { readFactory, simulate } from '../factory/engine'
 import { describeChange } from '../factory/simulate'
 import { DEFAULT_SETTINGS } from '../model/defaults'
-import { connectDefaults, defaultLinkRole, LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
+import { connectDefaults, DEFAULT_FACTORY_DOC, defaultLinkRole, LINK_ROLE_STYLE, resolveEdgeFactory } from '../model/factory'
 import { layerElevation } from '../model/layers'
+import { notMeantToRun } from '../model/notMeantToRun'
 import { applyShapeTheme } from '../model/themes'
 import type { LinkRole } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -475,6 +476,29 @@ describe('the AI factory in the builder', () => {
     expect(line().build().factory).toBeUndefined()
   })
 
+  it('marks a drawing as a picture, not a factory to run: the mark alone where it has no scenario, and beside its scenarios where it has', () => {
+    const marked = (name: string) => {
+      const d = startDiagram(name, { shapeTheme: CLASSIC_THEME, picture: true })
+      d.layer('base', { name: 'Base', color: '#5b8cff' })
+      d.shape('base', 'a', { at: [0, 0], label: 'A' })
+      return d
+    }
+    const drawn = marked('Drawn').build()
+    expect(drawn.factory).toEqual({ scenarios: [], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [], picture: true })
+    expect(notMeantToRun(drawn)).toBe(true)
+    // The mark is of the AI factory part: it is no setting of the document.
+    expect('picture' in drawn.settings).toBe(false)
+
+    const told = marked('Told')
+    told.scenario('one', { name: 'One', about: 'It goes.' })
+    expect(told.build().factory).toMatchObject({ scenarios: [{ id: 's_one' }], picture: true })
+
+    // A drawing that is meant to run says nothing of the mark, as in a file.
+    const runs = line()
+    runs.scenario('one', { name: 'One ticket', about: 'A ticket goes through.' })
+    expect('picture' in (runs.build().factory ?? {})).toBe(false)
+  })
+
   it('turns a scenario into ids: the scenario, its steps, the shapes and connectors it names', () => {
     const d = line()
     d.scenario('told', {
@@ -716,6 +740,139 @@ describe('the AI factory in the builder', () => {
     }
     expect(build()).toEqual(build())
     expect(build().factory).not.toBe(build().factory)
+  })
+})
+
+describe('phases in the builder', () => {
+  /** A drawing of three phases with one layer, and nothing drawn yet. */
+  function phased(settings: Parameters<typeof startDiagram>[1] = {}) {
+    const d = startDiagram('Phased', { shapeTheme: CLASSIC_THEME, ...settings })
+    d.phases([
+      { key: 'today', name: 'Today', about: 'What is there now.' },
+      { key: 'pilot', name: 'Pilot', about: 'The first try.' },
+      { key: 'scale', name: 'Scale', about: 'Everywhere.' },
+    ])
+    d.layer('base', { name: 'Base', color: '#5b8cff' })
+    return d
+  }
+
+  /** What a shape or a connector says of phases, field for field as its file would. */
+  const marks = (item: object) => Object.fromEntries(Object.entries(item).filter(([key]) => key === 'phase' || key === 'until'))
+
+  it('writes the phases in order under readable ids, and no list where there are none', () => {
+    const d = phased()
+    d.shape('base', 'a', { at: [0, 0], label: 'A' })
+    expect(d.build().phases).toEqual([
+      { id: 'p_today', name: 'Today', about: 'What is there now.' },
+      { id: 'p_pilot', name: 'Pilot', about: 'The first try.' },
+      { id: 'p_scale', name: 'Scale', about: 'Everywhere.' },
+    ])
+    expect('phases' in twoShapes().build()).toBe(false)
+  })
+
+  it('says by key with which phase a shape and a connector come in and from which they are gone', () => {
+    const d = phased()
+    d.shape('base', 'old', { at: [-200, 0], label: 'Old', until: 'scale' })
+    d.shape('base', 'new', { at: [200, 0], label: 'New', phase: 'pilot' })
+    d.shape('base', 'trial', { at: [0, 200], label: 'Trial', phase: 'pilot', until: 'scale' })
+    d.shape('base', 'always', { at: [0, -200], label: 'Always' })
+    d.link('old', 'always', { until: 'pilot' })
+    d.link('always', 'new', { phase: 'scale' })
+    d.link('always', 'trial', { phase: 'pilot', until: 'scale' })
+    d.link('old', 'new')
+    const doc = d.build()
+    expect(marks(doc.nodes.n_old)).toEqual({ until: 'p_scale' })
+    expect(marks(doc.nodes.n_new)).toEqual({ phase: 'p_pilot' })
+    expect(marks(doc.nodes.n_trial)).toEqual({ phase: 'p_pilot', until: 'p_scale' })
+    expect(marks(doc.nodes.n_always)).toEqual({})
+    expect(marks(doc.edges.e_old_to_always)).toEqual({ until: 'p_pilot' })
+    expect(marks(doc.edges.e_always_to_new)).toEqual({ phase: 'p_scale' })
+    expect(marks(doc.edges.e_always_to_trial)).toEqual({ phase: 'p_pilot', until: 'p_scale' })
+    expect(marks(doc.edges.e_old_to_new)).toEqual({})
+  })
+
+  it('writes no field for the first phase: what comes in with it is there from the first, as a file says it', () => {
+    const d = phased()
+    d.shape('base', 'a', { at: [-200, 0], label: 'A', phase: 'today' })
+    d.shape('base', 'b', { at: [200, 0], label: 'B', phase: 'today', until: 'pilot' })
+    d.link('a', 'b', { phase: 'today' })
+    const doc = d.build()
+    expect(marks(doc.nodes.n_a)).toEqual({})
+    expect(marks(doc.nodes.n_b)).toEqual({ until: 'p_pilot' })
+    expect(marks(doc.edges.e_a_to_b)).toEqual({})
+  })
+
+  it('reads the keys of what is inside a diagram from the same list: a document has one list of phases', () => {
+    const d = phased()
+    d.shape('base', 'agent', { at: [0, 0], label: 'Agent', phase: 'pilot' })
+    const inside = d.diagram('inside_agent', 'Inside the agent')
+    inside.layer('steps', { name: 'Steps', color: '#2fc5a0' })
+    inside.shape('steps', 'read', { at: [-200, 0], label: 'Read' })
+    inside.shape('steps', 'checklist', { at: [200, -100], label: 'Checklist', until: 'scale' })
+    inside.shape('steps', 'rules', { at: [200, 100], label: 'Rules', phase: 'scale' })
+    inside.link('read', 'checklist', { until: 'scale' })
+    inside.link('read', 'rules', { phase: 'scale' })
+    d.explode('agent', 'inside_agent')
+    expect(() => inside.shape('steps', 'more', { at: [0, 300], phase: 'later' })).toThrow(/shape "more" names the unknown phase "later" in the diagram "inside_agent"/)
+    const within = d.build().diagrams?.g_inside_agent
+    expect(marks(within?.nodes.n_inside_agent_checklist ?? {})).toEqual({ until: 'p_scale' })
+    expect(marks(within?.nodes.n_inside_agent_rules ?? {})).toEqual({ phase: 'p_scale' })
+    expect(marks(within?.edges.e_inside_agent_read_to_checklist ?? {})).toEqual({ until: 'p_scale' })
+    expect(marks(within?.edges.e_inside_agent_read_to_rules ?? {})).toEqual({ phase: 'p_scale' })
+  })
+
+  it('refuses a phase with the key of another, and one with no name or no sentence about it', () => {
+    const d = phased()
+    expect(() => d.phases([{ key: 'pilot', name: 'Pilot again', about: 'Once more.' }])).toThrow(/phase "pilot" is defined twice/)
+    expect(() => d.phases([{ key: 'later', name: ' ', about: 'Some day.' }])).toThrow(/phase "later" needs a name and a sentence about it/)
+    expect(() => d.phases([{ key: 'later', name: 'Later', about: '' }])).toThrow(/phase "later" needs a name and a sentence about it/)
+    // What was refused is not kept: the key is still free.
+    d.phases([{ key: 'later', name: 'Later', about: 'Some day.' }])
+    d.shape('base', 'a', { at: [0, 0], label: 'A', phase: 'later' })
+    expect(d.build().phases?.map((phase) => phase.id)).toEqual(['p_today', 'p_pilot', 'p_scale', 'p_later'])
+  })
+
+  it('refuses a phase that is not there, on a shape and on a connector, and leaves the key free', () => {
+    const d = phased()
+    expect(() => d.shape('base', 'a', { at: [-200, 0], phase: 'later' })).toThrow(/shape "a" names the unknown phase "later"/)
+    expect(() => d.shape('base', 'a', { at: [-200, 0], until: 'later' })).toThrow(/shape "a" names the unknown phase "later"/)
+    d.shape('base', 'a', { at: [-200, 0], label: 'A' })
+    d.shape('base', 'b', { at: [200, 0], label: 'B' })
+    expect(() => d.link('a', 'b', { phase: 'later' })).toThrow(/connector "a_to_b" names the unknown phase "later"/)
+    expect(() => d.link('a', 'b', { until: 'later' })).toThrow(/connector "a_to_b" names the unknown phase "later"/)
+    d.link('a', 'b')
+    expect(Object.keys(d.build().edges)).toEqual(['e_a_to_b'])
+    // A drawing that names no phases has none to come in with.
+    expect(() => twoShapes().shape('base', 'c', { at: [0, 300], phase: 'pilot' })).toThrow(/shape "c" names the unknown phase "pilot"/)
+  })
+
+  it('refuses what would be gone before it comes in: from the phase it comes in with, from an earlier one, from the first', () => {
+    const d = phased()
+    const gone = (key: string) => new RegExp(`is gone from the phase "${key}", which is not later than the phase it comes in with`)
+    expect(() => d.shape('base', 'a', { at: [-200, 0], phase: 'pilot', until: 'pilot' })).toThrow(gone('pilot'))
+    expect(() => d.shape('base', 'a', { at: [-200, 0], phase: 'scale', until: 'pilot' })).toThrow(gone('pilot'))
+    expect(() => d.shape('base', 'a', { at: [-200, 0], until: 'today' })).toThrow(/shape "a" is gone from the phase "today"/)
+    d.shape('base', 'a', { at: [-200, 0], label: 'A' })
+    d.shape('base', 'b', { at: [200, 0], label: 'B' })
+    expect(() => d.link('a', 'b', { phase: 'scale', until: 'scale' })).toThrow(/connector "a_to_b" is gone from the phase "scale"/)
+  })
+
+  it('builds a marked drawing in phases the same twice, and it opens from a file as it was saved, with nothing repaired', () => {
+    const build = () => {
+      const d = phased({ picture: true })
+      d.shape('base', 'old', { at: [-200, 0], label: 'Old', until: 'scale' })
+      d.shape('base', 'new', { at: [200, 0], label: 'New', phase: 'pilot' })
+      d.link('old', 'new', { phase: 'pilot', until: 'scale' })
+      return d.build()
+    }
+    const doc = build()
+    expect({ ...build(), id: '' }).toEqual({ ...doc, id: '' })
+    const parsed = parseDocument(serializeDocument(doc))
+    expect(parsed.warnings).toEqual([])
+    expect(parsed.repairs).toBe(0)
+    expect(parsed.doc).toEqual(doc)
+    expect(parsed.doc.phases).toStrictEqual(doc.phases)
+    expect(parsed.doc.factory).toStrictEqual(doc.factory)
   })
 })
 
