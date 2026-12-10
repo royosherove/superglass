@@ -6,6 +6,7 @@ import { artTest } from './artTest'
 import type { CategoryId } from './categories'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
 import { releaseInSteps } from './bikeShare/release'
+import { threatsAndFixes } from './bikeShare/threats'
 import { eventPipeline } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
 import { alarmAtNight } from './factory/alarmAtNight'
@@ -43,7 +44,7 @@ import { workflowFlat, workflowInLayers } from './workflow'
  * its tab.
  *
  * Each example names its kind (`category`, one of categories.ts): the browser shows it under that kind's tab,
- * and the first example of each kind on "Start here" as well (browser/catalog.ts).
+ * and the first example of each kind that says `startHere` on "Start here" as well (browser/catalog.ts).
  *
  * To add one: write a function that returns the document (builder.ts keeps that short) and list it below.
  * samples.test.ts then holds it to the same standard as the others, in the classic shapes and in artwork
@@ -230,6 +231,15 @@ const REGISTRY: Sample[] = [
     // One sheet whose servers come and go by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: releaseInSteps,
+  },
+  {
+    id: 'threats-and-fixes',
+    name: "Threats to a rider's app, and the fixes",
+    description: "A threat model of a bike share: two trust boundaries, four security threats as they were found, and the same drawing once they are fixed.",
+    category: 'security',
+    // One sheet whose warnings and fixes come and go by phase: every name can be read in the flat view, so it opens there.
+    opens: { mode: '2d' },
+    build: threatsAndFixes,
   },
   {
     id: 'line-to-finish',

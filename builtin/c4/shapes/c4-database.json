@@ -1,0 +1,12 @@
+{
+  "name": "C4 database",
+  "label": "Database",
+  "hint": "A container that keeps data: a database or files",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "plain": true,
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 180, "depth": 150, "height": 70 },
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 2190
+}

@@ -69,11 +69,11 @@ describe('superglass catalogue', () => {
     const all = await arch3d(['catalogue'])
     expect(all.code).toBe(EXIT.ok)
     expect(all.out.split(LINE)).toHaveLength(2)
-    expect(all.out.endsWith(`\n\n${LINE}\n\n${TYPES_LINE}\n\n236 concepts. Add one with: npx superglass add-shape <diagram> --concept <id> --label "…"`)).toBe(true)
+    expect(all.out.endsWith(`\n\n${LINE}\n\n${TYPES_LINE}\n\n241 concepts. Add one with: npx superglass add-shape <diagram> --concept <id> --label "…"`)).toBe(true)
     expect(awsIds(all.out.replace(LINE, ''))).toEqual([])
     // Every concept of the catalogue under its section, and no row of AWS's own.
     expect(rows(all.out)).toEqual(FULL.groups.flatMap((group) => FULL.concepts.filter((concept) => concept.group === group).map((concept) => concept.id)))
-    expect(rows(all.out)).toHaveLength(236)
+    expect(rows(all.out)).toHaveLength(241)
     expect(all.out).not.toContain('(AWS, ')
     // What it costs a reader who did not ask: the two lines.
     expect(LINE.length).toBeLessThanOrEqual(400)
@@ -166,7 +166,7 @@ describe('superglass catalogue', () => {
     expect(json).toEqual(JSON.parse(JSON.stringify(FULL)))
     expect(json.aws.categories).toHaveLength(24)
     expect(json.aws.concepts).toHaveLength(340)
-    expect(json.concepts).toHaveLength(236)
+    expect(json.concepts).toHaveLength(241)
     expect(json.groups).toHaveLength(19)
     expect(json.aws.concepts.find((concept: { id: string }) => concept.id === 'aws-lambda')).toMatchObject({ category: 'Compute', short: 'Lambda', picture: true })
   })

@@ -31,7 +31,7 @@ const FACTORIES = ['agent-platform-2027', 'ticket-to-pull-request', 'review-bott
 /** The cards under the tab "AI factories": four rows of three. */
 const AI_FACTORIES = [...FACTORIES, 'factory-pack', 'ai-software-factory', 'line-to-finish']
 
-/** The cards of "Start here": the first example of each kind, then the blank diagram. */
+/** The cards of "Start here": the first example of each kind that is marked for it, then the blank diagram. */
 const START_HERE = ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', 'blank']
 
 let host: HTMLDivElement
@@ -122,13 +122,14 @@ describe('ExamplesDialog', () => {
     expect(dialog()?.textContent).toContain('Examples')
   })
 
-  it('opens on “Start here”: the first example of each kind, its kind said before its facts, then a blank diagram', () => {
+  it('opens on “Start here”: the first example of each kind that is marked for it, its kind said before its facts, then a blank diagram', () => {
     open()
     expect(tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
       ['Start here', 'true'],
       ['AI factories', 'false'],
       ['Architecture', 'false'],
       ['Data', 'false'],
+      ['Security', 'false'],
       ['Process', 'false'],
       ['Operations', 'false'],
       ['Patterns', 'false'],
@@ -189,6 +190,17 @@ describe('ExamplesDialog', () => {
     expect(release.querySelector('.ex-card__name')?.textContent).toBe('A release, rolled out in steps')
     expect(release.querySelector('.ex-card__desc')?.textContent).toBe('A new version takes over from the old one in phases: one server first, then half of them, then all.')
     expect(release.querySelector('.ex-card__meta')?.textContent).toBe('4 phases, 1 layer, 12 shapes')
+  })
+
+  it('shows the threats to a rider’s app under “Security” and not on “Start here”, its two phases said first of its facts', () => {
+    open()
+    expect(shown()).not.toContain('threats-and-fixes')
+    show('Security')
+    expect(shown()).toEqual(['threats-and-fixes'])
+    const threats = card('threats-and-fixes')
+    expect(threats.querySelector('.ex-card__name')?.textContent).toBe("Threats to a rider's app, and the fixes")
+    expect(threats.querySelector('.ex-card__desc')?.textContent).toBe("A threat model of a bike share: two trust boundaries, four security threats as they were found, and the same drawing once they are fixed.")
+    expect(threats.querySelector('.ex-card__meta')?.textContent).toBe('2 phases, 1 layer, 16 shapes')
   })
 
   it('lists the showcase of the software factory pack as "Shape pack", and leaves out what is only for developers', () => {
@@ -353,14 +365,14 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has nineteen cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('has twenty cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(19)
+    expect(all.size).toBe(20)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())
@@ -513,8 +525,8 @@ describe('the search of the examples dialog', () => {
     expect(field()?.value).toBe('phases')
     expect(document.activeElement).toBe(field())
     expect(tabs()).toEqual([])
-    expect(found()).toBe('2 examples match')
-    expect(shown()).toEqual(['ticket-in-three-phases', 'release-in-steps'])
+    expect(found()).toBe('3 examples match')
+    expect(shown()).toEqual(['ticket-in-three-phases', 'release-in-steps', 'threats-and-fixes'])
     expect(facts('ticket-in-three-phases')).toMatch(/^AI factories\. 3 phases, /)
     expect(facts('release-in-steps')).toMatch(/^Operations\. 4 phases, /)
   })
@@ -549,6 +561,17 @@ describe('the search of the examples dialog', () => {
     type('xyz')
     expect(found()).toBe('No example matches "xyz". Try "aws", "phases" or "review".')
     expect(cards()).toEqual([])
+  })
+
+  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the six examples that hold a shape of that name; alone by “threat”, a word of its name, and by “boundary”, a word of the names of its two zones', () => {
+    open()
+    type('security')
+    expect([found(), shown()[0]]).toEqual(['7 examples match', 'threats-and-fixes'])
+    for (const word of ['threat', 'boundary']) {
+      press('Escape')
+      type(word)
+      expect([word, found(), shown()]).toEqual([word, '1 example matches', ['threats-and-fixes']])
+    }
   })
 
   it('opens the first card found by Enter in the field', () => {

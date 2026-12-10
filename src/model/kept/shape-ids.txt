@@ -219,7 +219,12 @@ c4-person
 c4-software-system
 c4-external-system
 c4-container
+c4-database
+c4-queue
 c4-component
+c4-boundary
+c4-deployment-node
+c4-infrastructure-node
 abstract-definition
 abstract-slot
 abstract-station-intake

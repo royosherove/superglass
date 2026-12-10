@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES } from '../categories'
+import type { Category } from '../categories'
 import { SAMPLES } from '../index'
 import { BLANK, exampleCards, exampleTabs, START, tabsOf } from './catalog'
 import { cardOf, ELEVEN_KINDS } from './testkit'
@@ -17,6 +18,10 @@ describe('the categories of the examples', () => {
       ['process', 'Process'],
       ['operations', 'Operations'],
     ])
+  })
+
+  it('mark five kinds for “Start here”: AI factories, Architecture, Data, Process and Operations', () => {
+    expect(CATEGORIES.filter((category: Category) => category.startHere).map((category) => category.name)).toEqual(['AI factories', 'Architecture', 'Data', 'Process', 'Operations'])
   })
 
   it('are named by every example that has a card, and by no diagram kept for tests', () => {
@@ -38,7 +43,7 @@ describe('the tabs of the examples, by their rule', () => {
     ])
   })
 
-  it('begin with “Start here”: the first card of each category in the categories’ order, its category said before its facts, then the card of no category', () => {
+  it('begin with “Start here”: the first card of each category that is marked for it, in the categories’ order, its category said before its facts, then the card of no category', () => {
     const tabs = tabsOf(ELEVEN_KINDS, [cardOf('late', 'kind-11'), cardOf('blank', null, ''), cardOf('early', 'kind-1', '3 layers, 9 shapes'), cardOf('second', 'kind-1')])
     expect(tabs[0].cards.map((card) => [card.id, card.meta])).toEqual([
       ['early', 'Kind 1. 3 layers, 9 shapes'],
@@ -55,6 +60,16 @@ describe('the tabs of the examples, by their rule', () => {
     ])
   })
 
+  it('give a category that is not marked for “Start here” its tab alone: its first card stands under its tab and not on “Start here”', () => {
+    const [marked, { id, name }] = ELEVEN_KINDS
+    const tabs = tabsOf([marked, { id, name }], [cardOf('a', marked.id), cardOf('b', id), cardOf('blank', null, '')])
+    expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
+      ['Start here', ['a', 'blank']],
+      ['Kind 1', ['a']],
+      ['Kind 2', ['b']],
+    ])
+  })
+
   it('give eleven categories with a card each twelve tabs, in the categories’ order whatever the cards’ order', () => {
     const tabs = tabsOf(ELEVEN_KINDS, ELEVEN_KINDS.map((kind) => cardOf(`of-${kind.id}`, kind.id)).reverse())
     expect(tabs.map((tab) => tab.name)).toEqual(['Start here', ...ELEVEN_KINDS.map((kind) => kind.name)])
@@ -65,7 +80,7 @@ describe('the tabs of the examples, by their rule', () => {
 describe('the tabs of the examples, as they are today', () => {
   const tabs = exampleTabs()
 
-  it('are “Start here” with one example of each kind and the blank diagram, then AI factories, Architecture, Data, Process and Operations', () => {
+  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Architecture, Data, Security, Process and Operations', () => {
     expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
       ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', BLANK]],
       [
@@ -87,6 +102,7 @@ describe('the tabs of the examples, as they are today', () => {
       ],
       ['Architecture', ['layered-system']],
       ['Data', ['event-pipeline']],
+      ['Security', ['threats-and-fixes']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps']],
     ])

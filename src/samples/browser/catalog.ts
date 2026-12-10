@@ -10,8 +10,8 @@ import type { SvgRenderer } from './thumbnail'
 
 /**
  * What the examples browser shows: one card per example and one for a blank diagram, in tabs. "Start here" holds
- * the first example of each category and the blank diagram; after it comes a tab for each category that an
- * example names, with that category's cards.
+ * the first example of each category that says `startHere` and the blank diagram; after it comes a tab for each
+ * category that an example names, with that category's cards.
  * Samples marked `unlisted` (the diagrams kept for tests and screenshots) are for developers only: they have no
  * card, and are opened with `?sample=<id>`.
  * The examples never change while the app runs, so the cards, the tabs and the thumbnails are worked out once.
@@ -99,12 +99,13 @@ export function sayingKind(card: ExampleCard, kind: Category): ExampleCard {
 /**
  * The tabs for these cards, in order: "Start here", then each category that holds a card, with its cards in the
  * order they came in. A category that holds none has no tab.
- * "Start here" is a rule and no list: the first card of each category, which says its category before its
- * facts (`sayingKind`), then the cards of no category.
+ * "Start here" is a rule and no list: the first card of each category that says `startHere`, which says its
+ * category before its facts (`sayingKind`), then the cards of no category. A category that does not say it has
+ * its tab alone.
  */
 export function tabsOf(categories: readonly Category[], all: readonly ExampleCard[]): ExamplesTab[] {
   const kinds = categories.map((category) => ({ ...category, cards: all.filter((card) => card.category === category.id) })).filter((kind) => kind.cards.length > 0)
-  const firsts = kinds.map((kind) => sayingKind(kind.cards[0], kind))
+  const firsts = kinds.filter((kind) => kind.startHere).map((kind) => sayingKind(kind.cards[0], kind))
   return [{ id: START, name: 'Start here', cards: [...firsts, ...all.filter((card) => card.category === null)] }, ...kinds]
 }
 

@@ -1,0 +1,11 @@
+{
+  "name": "C4 deployment node",
+  "label": "Deployment node",
+  "hint": "A machine or a cloud region that runs a container or holds another node",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#45b6ff" },
+  "words": "host docker kubernetes environment cluster",
+  "run": { "role": "none" },
+  "order": 2230
+}

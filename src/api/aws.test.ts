@@ -70,7 +70,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(236)
+    expect(full.concepts).toHaveLength(241)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -181,10 +181,10 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
     const bedrock = ids(findConcepts('bedrock'))
     expect(bedrock.slice(0, 3)).toEqual(['bedrock', 'llm-inference', 'inference-endpoint'])
     expect(bedrock.slice(3, 6)).toEqual(['aws-bedrock-agents', 'aws-bedrock-knowledge-bases', 'aws-bedrock-guardrails'])
-    // "queue": the catalogue's four, as before; AWS SQS follows.
+    // "queue": the catalogue's four, as before, then the C4 model's; AWS SQS follows.
     const queue = ids(findConcepts('queue'))
-    expect(queue.slice(0, 4)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue'])
-    expect(queue.indexOf('aws-simple-queue-service')).toBe(4)
+    expect(queue.slice(0, 5)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue'])
+    expect(queue.indexOf('aws-simple-queue-service')).toBe(5)
     // "claude": the two Claude concepts, then the family Bedrock serves.
     expect(ids(findConcepts('claude')).slice(0, 3)).toEqual(['claude-code', 'claude-desktop', 'aws-bedrock-anthropic-claude'])
     expect(ids(findConcepts('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])
@@ -495,7 +495,7 @@ describe('an operation takes an AWS concept', () => {
     ['the agent', ['agent']],
     ['a agent', ['agent']],
     ['agent icon', ['agent']],
-    ['message-queue', ['event-message']],
+    ['message-queue', ['event-message', 'c4-queue']],
     ['cloud-function', ['function']],
     ['file-system', ['shared-filesystem']],
     ['load-balancer', []],
@@ -507,12 +507,12 @@ describe('an operation takes an AWS concept', () => {
     ['Kubernetes service', ['aws-elastic-kubernetes-service']],
     ['Database service', ['aws-database-migration-service']],
     ['the service', ['service']],
-    ['a database', ['database']],
+    ['a database', ['database', 'c4-database']],
     ['the function', ['function']],
     ['the repo', ['repo']],
     ['the server', []],
     ['agent service', ['agent', 'service']],
-    ['Message queue', ['event-message']],
+    ['Message queue', ['event-message', 'c4-queue']],
     ['Cloud Function', ['function']],
     ['File system', ['shared-filesystem']],
     ['Load balancer', []],
@@ -547,14 +547,14 @@ describe('an operation takes an AWS concept', () => {
     expect(suggested('aws-bucket')).toEqual(['aws-res-simple-storage-service-bucket', 'aws-braket', 'aws-budgets'])
     expect(suggested('AWS load balancer')).toEqual([])
     // Nor is a part with a word left over that is no word of it: a message of SQS is no "message queue".
-    expect(suggested('aws-message-queue')).toEqual(['event-message'])
+    expect(suggested('aws-message-queue')).toEqual(['event-message', 'c4-queue'])
     expect(suggested('SQS message queue')).toEqual(['aws-simple-queue-service'])
   })
 
   it('asks nothing of the icons where the words name no AWS, and asks them once where they do', () => {
     vi.mocked(awsResourceDrawn).mockClear()
     expect(suggested('the agent')).toEqual(['agent'])
-    expect(suggested('message-queue')).toEqual(['event-message'])
+    expect(suggested('message-queue')).toEqual(['event-message', 'c4-queue'])
     expect(suggested('bucket')).toEqual(['budget', 'aws-braket'])
     expect(vi.mocked(awsResourceDrawn)).not.toHaveBeenCalled()
     expect(suggested('KMS key')).toEqual(['aws-key-management-service'])

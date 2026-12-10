@@ -219,7 +219,12 @@ c4-person f533067a78febd1e
 c4-software-system 42d50403037256cf
 c4-external-system a4259b1e1aa03432
 c4-container dff7e25e80fc9fea
+c4-database 1d2f5273d4d27d1f
+c4-queue d7c4942c4c5206d8
 c4-component c2c1f00fdbe9d523
+c4-boundary b18e5650f630b4f4
+c4-deployment-node 441e79a884111eac
+c4-infrastructure-node 4fc088d425cb2fe0
 abstract-definition a2a0c6be063f46ea
 abstract-slot 020331201e316a3c
 abstract-station-intake 52fd7d07390847eb

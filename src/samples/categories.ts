@@ -3,23 +3,25 @@
  * is built, where it runs, what it holds, how it is kept safe, how work moves and how it is kept running.
  * An example has one home: its row of the registry names one of these (`SampleInfo.category`, index.ts). A kind
  * that no example names yet has no tab (browser/catalog.ts).
+ * A kind that says `startHere` shows its first example on the tab "Start here" as well; any other has its tab alone.
  */
 export const CATEGORIES = [
-  { id: 'ai-factories', name: 'AI factories' },
-  { id: 'architecture', name: 'Architecture' },
+  { id: 'ai-factories', name: 'AI factories', startHere: true },
+  { id: 'architecture', name: 'Architecture', startHere: true },
   { id: 'c4', name: 'C4' },
   { id: 'cloud', name: 'Cloud' },
   { id: 'network', name: 'Network' },
-  { id: 'data', name: 'Data' },
+  { id: 'data', name: 'Data', startHere: true },
   { id: 'security', name: 'Security' },
-  { id: 'process', name: 'Process' },
-  { id: 'operations', name: 'Operations' },
+  { id: 'process', name: 'Process', startHere: true },
+  { id: 'operations', name: 'Operations', startHere: true },
 ] as const
 
-/** A kind of example: the id a row names, and the name on its tab. */
+/** A kind of example: the id a row names, the name on its tab, and whether its first example stands on "Start here" too. */
 export interface Category {
   readonly id: string
   readonly name: string
+  readonly startHere?: boolean
 }
 
 /** The id of one of the app's kinds of example. */

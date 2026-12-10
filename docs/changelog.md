@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New example: "Threats to a rider's app, and the fixes". Four threats to a bike share's app and docks as
+  they were found, and the same drawing once they are fixed. Find it in "Browse examples" under "Security".
+- C4 shapes for boundaries and deployment: a boundary and a deployment node, which hold other shapes, and an
+  infrastructure node. Press `/` and type `c4`. In "AI factory", select C4 shapes and choose "Put in…" to
+  draw a "System boundary" or a "Deployment node" round them.
+- Two more C4 shapes: a database and a message queue.
 - A slot (a shape from "Abstract bindings") has a new part, "What it needs". Add a need by its name, such as
   "Egress cost"; say how many products may fill the slot; at a gate, say who decides.
 - "Browse examples" has a search. Just type: the letters go to the field "Search examples", and the tabs give
@@ -17,8 +23,8 @@
 - New example: "A release, rolled out in steps". A new version takes over from the old one in four phases.
   Find it in "Browse examples" under "Operations".
 - "Browse examples" now has a tab for each kind of example. It opens on "Start here", which shows one example
-  of each kind and "Blank diagram"; "Patterns" is the last tab. The arrow keys move between the cards of one
-  tab: press Shift+Tab to reach the tabs, then Left or Right.
+  from each of several kinds and "Blank diagram"; "Patterns" is the last tab. The arrow keys move between the
+  cards of one tab: press Shift+Tab to reach the tabs, then Left or Right.
 - The example "Ticket to pull request in three phases" now opens in the view "Phases" on its first phase,
   "Today", and a message says so. Its card in "Browse examples" says "3 phases" first. The next drawing
   with no phases opens in the interface and the view you came from.

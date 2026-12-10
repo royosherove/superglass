@@ -118,7 +118,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['ci-fixer-agent', { takes: min(5), tokens: 30_000, cost: 0.45, laps: 3 }],
   ['verifier-agent', { takes: min(5), tokens: 40_000, cost: 0.6, outcomes: { passed: 0.85, failed: 0.15 }, flaws: 0, catches: 0.6 }],
   ['watchdog', { takes: 30, tokens: 2_000, cost: 0.03, flaws: 0 }],
-  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox factory-stage boundary tenant kill-switch', { role: 'none' }],
+  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox factory-stage boundary tenant kill-switch c4-boundary c4-deployment-node', { role: 'none' }],
   ['spawn-sub-agents', { sends: 'all' }],
   ['agent-session', { by: 'system', tokens: 0, cost: 0, takes: 0 }],
   ['tool-call', { by: 'system', tokens: 0, cost: 0, takes: 2 }],
@@ -134,7 +134,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['human-in-the-loop', { takes: min(5), outcomes: { approved: 0.85, changed: 0.1, rejected: 0.05 }, catches: 0.7 }],
   ['approval-gate', { by: 'person', workers: 1, hours: 'office', takes: min(10), varies: 1, outcomes: { approved: 0.9, rejected: 0.1 }, catches: 0.7 }],
   ['inbox', WAITING, { call: 'approval' }],
-  ['work-queue task-board queue', WAITING],
+  ['work-queue task-board queue c4-queue', WAITING],
   ['trigger chat-message api-call manual-run', { makes: 'request' }],
   ['new-ticket agent-handoff', { makes: 'task' }],
   ['pr-event', { makes: 'pull-request' }],
@@ -181,7 +181,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['system-step external c4-external-system', { by: 'system', takes: 1 }],
   ['automation', { workers: 4, takes: min(5) }],
   ['client', { role: 'source', by: 'system', every: min(10), makes: 'request' }],
-  ['database cache storage', { by: 'system', takes: 0.02 }],
+  ['database cache storage c4-database', { by: 'system', takes: 0.02 }],
 ]
 const NAMED = CONCEPT_ROWS.flatMap(([ids, differs, more]) => ids.split(' ').map((id) => ({ id, differs, more })))
 

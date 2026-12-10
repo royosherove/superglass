@@ -1,4 +1,4 @@
-import { conceptById, CONCEPTS, KINDS } from './defaults'
+import { conceptById, CONCEPTS, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { footprintBounds, footprintCorners, pointInFootprint, rectCenter, rectUnion } from './geometry'
 import type { Rect2 } from './geometry'
@@ -153,13 +153,22 @@ function familiesOf(shape: NodeItem): string[] {
   return [...new Set([runsAs(shape), conceptById(shape.concept)?.group].flatMap((family) => family ?? []))]
 }
 
+/** The pack of a notation that a kind comes with, where it comes with one: a pack whose shapes stay plain, as the C4 model's. */
+const notationOf = (id: string) => SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && pack.shapes.some((shape) => shape.plain))
+
 /**
  * The kinds that fit the selection, the likeliest first: for ONE shape what usually goes round it by the table
  * of what goes with a shape (each row with the zones it counts too); then the surrounding kinds of the
  * families the selected shapes are of, the family of most of them first; then the two that fit anything.
+ * A zone of a notation's pack is among a family's kinds only where a shape of that pack is selected: for any
+ * other selection the first kinds are what they were before the pack came.
  */
 function fitting(content: DiagramContent, shapes: readonly NodeItem[]): string[] {
   const zones = surrounding()
+  const amongItsOwn = (zone: ConceptSpec): boolean => {
+    const notation = notationOf(zone.id)
+    return notation === undefined || shapes.some((shape) => notation.shapes.some((one) => one.id === shape.concept))
+  }
   const usual =
     shapes.length === 1
       ? offersFor(content, shapes[0]).flatMap(({ row }) =>
@@ -169,7 +178,7 @@ function fitting(content: DiagramContent, shapes: readonly NodeItem[]): string[]
   const counts = new Map<string, number>()
   for (const family of shapes.flatMap(familiesOf)) counts.set(family, (counts.get(family) ?? 0) + 1)
   const families = [...counts.keys()].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
-  const ofFamilies = families.flatMap((family) => zones.filter((zone) => zone.group === family).map((zone) => zone.id))
+  const ofFamilies = families.flatMap((family) => zones.filter((zone) => zone.group === family && amongItsOwn(zone)).map((zone) => zone.id))
   return [...new Set([...usual, ...ofFamilies, ...FITS_ANYTHING])]
 }
 

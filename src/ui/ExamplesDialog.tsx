@@ -17,8 +17,9 @@ const NO_THUMBNAILS: Thumbnails = new Map()
 
 /**
  * The examples browser: a field to search the examples, one strip of tabs, and under it the cards of the tab in
- * front. "Start here" holds one example of each kind and a blank diagram; each kind of example has a tab of its
- * own; Patterns is the last. Choosing a card replaces the open diagram with a fresh copy of that example.
+ * front. "Start here" holds the first example of each kind that is marked for it and a blank diagram; each kind
+ * of example has a tab of its own; Patterns is the last. Choosing a card replaces the open diagram with a fresh
+ * copy of that example.
  *
  * Only the tab in front is drawn: an example that stands on "Start here" and under its own kind is one card
  * on the page at any moment. While the field holds a word, how many examples it finds stands in the place of

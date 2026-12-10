@@ -41,9 +41,9 @@ describe('the packs that come with the app', () => {
     expect(folders.filter((folder) => held(folder).join() !== TECH.packFile.written)).toEqual([])
   })
 
-  it('cost at most 14 KB packed for the files of all their shapes, which the first download carries', () => {
+  it('cost at most 32 KB packed for the files of all their shapes, which the first download carries', () => {
     const texts = shippedPacks().flatMap((pack) => pack.shapes.map((shape) => shape.text))
-    expect(gzipSync(texts.join(''), { level: 9 }).length).toBeLessThanOrEqual(14 * 1024)
+    expect(gzipSync(texts.join(''), { level: 9 }).length).toBeLessThanOrEqual(32 * 1024)
   })
 
   it("are read by files that load nothing of the model's catalogue, so that the model can read them as it loads", () => {

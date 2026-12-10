@@ -1,0 +1,9 @@
+{
+  "name": "C4 boundary",
+  "label": "System boundary",
+  "hint": "One system, one container or one organisation, with its parts inside",
+  "group": "Architecture",
+  "kind": "zone",
+  "run": { "role": "none" },
+  "order": 2220
+}

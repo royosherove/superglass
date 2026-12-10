@@ -1,0 +1,12 @@
+{
+  "name": "C4 message queue",
+  "label": "Queue",
+  "hint": "A queue or a topic: a container that others write to and read from",
+  "group": "Architecture",
+  "kind": "pipe",
+  "plain": true,
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 220, "depth": 90, "height": 90 },
+  "run": { "role": "wait", "takes": 0, "varies": 0 },
+  "order": 2200
+}

@@ -571,3 +571,8 @@ Merge gate	abstract-gate-merge
 Deploy gate	abstract-gate-deploy
 Binding-change gate	abstract-gate-binding-change
 Production action gate	abstract-gate-production-action
+C4 database	c4-database
+C4 message queue	c4-queue
+C4 boundary	c4-boundary
+C4 deployment node	c4-deployment-node
+C4 infrastructure node	c4-infrastructure-node

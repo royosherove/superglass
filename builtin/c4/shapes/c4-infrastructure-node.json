@@ -1,0 +1,12 @@
+{
+  "name": "C4 infrastructure node",
+  "label": "Infrastructure node",
+  "hint": "A part of a deployment that runs no container",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#dfe5ee" },
+  "size": { "width": 180, "depth": 100 },
+  "words": "network",
+  "order": 2240
+}

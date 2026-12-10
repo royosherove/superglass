@@ -220,7 +220,12 @@ c4-person {"role":"source","by":"person","workers":1,"takes":600,"varies":1,"hou
 c4-software-system {"takes":0.2,"varies":0.3}
 c4-external-system {"by":"system","takes":1,"varies":0.3}
 c4-container {"takes":0.2,"varies":0.3}
+c4-database {"by":"system","takes":0.02,"varies":0.3}
+c4-queue {"role":"wait"}
 c4-component {"takes":0.2,"varies":0.3}
+c4-boundary {"role":"none","takes":0.2,"varies":0.3}
+c4-deployment-node {"role":"none","takes":0.2,"varies":0.3}
+c4-infrastructure-node {"takes":0.2,"varies":0.3}
 abstract-definition {"takes":0.2,"varies":0.3}
 abstract-slot {"takes":0.2,"varies":0.3}
 abstract-station-intake {"takes":0.2,"varies":0.3}
