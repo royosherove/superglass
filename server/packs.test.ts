@@ -708,8 +708,6 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     ['a shape it says it is like that is none of the app\'s', 'alike.json', shape({ like: 'no-such-shape' }), '"shapes/alike.json" was left: "like" must be the id of a shape that comes with Superglass; it is "no-such-shape".'],
     ['a name that is no id', 'Router.json', shape(), '"shapes/Router.json" was left: The name of a shape\'s file is the shape\'s id: lower-case letters, digits and hyphens, 80 at the most. This one is "Router".'],
     ['the name "__proto__"', '__proto__.json', shape(), '"shapes/__proto__.json" was left: The name of a shape\'s file is the shape\'s id: lower-case letters, digits and hyphens, 80 at the most. This one is "__proto__".'],
-    ['the id of a shape of the app\'s own', 'agent.json', shape(), '"shapes/agent.json" was left: Superglass has a shape "agent" of its own. Give the file another name.'],
-    ['the id of a shape of a pack that comes with the app', 'kiro-ide.json', shape(), '"shapes/kiro-ide.json" was left: Superglass has a shape "kiro-ide" of its own. Give the file another name.'],
   ])('leaves a shape\'s file with %s, in one sentence, takes the shape beside it and hands the left one to nobody', async (_, file, text, says) => {
     await layShapes({ [file]: text, 'crate.json': shape({ name: 'Crate' }) })
     const row = await pack('mine')
@@ -719,6 +717,15 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     else expect(row.left[0]).toMatch(says)
     expect(row.faults).toEqual([])
     expect(await shapes('mine', file.replace('.json', ''))).toEqual([])
+  })
+
+  it('takes a shape\'s file named as a shape of the app\'s own, "agent.json" and "kiro-ide.json": both are handed and nothing is left', async () => {
+    await layShapes({ 'agent.json': shape({ name: 'Database' }), 'kiro-ide.json': shape() })
+    expect(await pack('mine')).toMatchObject({ shapes: ['agent', 'kiro-ide'], left: [], faults: [] })
+    expect(await shapes('mine', 'agent', 'kiro-ide')).toEqual([
+      { id: 'agent', text: shape({ name: 'Database' }), picture: false, svg: null },
+      { id: 'kiro-ide', text: shape(), picture: false, svg: null },
+    ])
   })
 
   it('takes a shape that says it is like a shape of the app\'s own, which lends it the outline and the family its file leaves out', async () => {
@@ -828,13 +835,33 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(await shapes('mine', 'router')).toEqual([{ id: 'router', text: shape(), picture: false, svg: null }])
   })
 
-  it.each(['kiro', 'slate'])('leaves a pack whose folder has the name of a pack that comes with the app, "%s", and says what to do', async (name) => {
-    await lay(`${name}/superglass-pack.json`, BRINGS_SHAPES)
+  const BRINGS_BOTH = JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Mine', brings: { icons: { contract: 1 }, shapes: { contract: 1 } } })
+
+  it.each<[string, string, string, string[]]>([
+    ['kiro', 'shapes', BRINGS_SHAPES, []],
+    ['slate', 'shapes', BRINGS_SHAPES, []],
+    ['kiro', 'shapes and icons', BRINGS_BOTH, ['router']],
+  ])('reads a pack whose folder has the name of a pack that comes with the app, "%s", as any other: one that brings %s', async (name, _, small, pictures) => {
+    await lay(`${name}/superglass-pack.json`, small)
     await lay(`${name}/shapes/router.json`, shape())
     await lay(`${name}/icons/router.svg`)
-    expect(await pack(name)).toMatchObject({ id: name, name, icons: [], shapes: [], left: [], faults: [`Superglass comes with a pack named "${name}" of its own. Give this folder another name to have it read.`] })
-    expect(await shapes(name, 'router')).toEqual([])
-    expect(await icons(name, 'router')).toEqual([])
+    expect(await pack(name)).toMatchObject({ id: name, name: 'Mine', icons: pictures, shapes: ['router'], left: [], faults: [] })
+    expect(await shapes(name, 'router')).toEqual([{ id: 'router', text: shape(), picture: false, svg: null }])
+    expect(await icons(name, 'router')).toEqual(pictures.map((picture) => ({ name: picture, svg: SVG })))
+  })
+
+  it('hands each of two packs, "alpha" and "beta", its own shape and its own picture named "server": neither answers for the other', async () => {
+    const own = { alpha: { name: 'Alpha server', svg: SVG.replace('#2f6fde', '#111111') }, beta: { name: 'Beta server', svg: SVG.replace('#2f6fde', '#222222') } }
+    for (const [id, { name, svg }] of Object.entries(own)) {
+      await lay(`${id}/superglass-pack.json`, BRINGS_BOTH)
+      await lay(`${id}/shapes/server.json`, shape({ name }))
+      await lay(`${id}/icons/server.svg`, svg)
+    }
+    for (const [id, { name, svg }] of Object.entries(own)) {
+      expect(await pack(id)).toMatchObject({ icons: ['server'], shapes: ['server'], left: [], faults: [] })
+      expect(await shapes(id, 'server')).toEqual([{ id: 'server', text: shape({ name }), picture: false, svg: null }])
+      expect(await icons(id, 'server')).toEqual([{ name: 'server', svg }])
+    }
   })
 
   it.each(['Hello Pack', 'my_pack', 'a.b', 'x'.repeat(31)])('leaves the shapes of a pack whose folder is named "%s", keeps its icons and says what name a drawing can keep a shape under', async (name) => {

@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { findConcept } from '../api/conceptNamed'
 import { isShapeId } from '../packs/shape'
-import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPTS, createDocument, createNode } from './defaults'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import { DEFAULT_NODE_FACTORY, resolveNodeFactory } from './factory'
 import type { NodeFactory } from './types'
 
@@ -86,5 +88,83 @@ describe("the kept mark of every shape's fields", () => {
   it('holds each shape with every field it had', async () => {
     const rows = shapes.map((shape) => `${shape.id} ${markOf(said(byName(shape)))}`)
     await expect(`${rows.join('\n')}\n`, ROWS_CHANGED).toMatchFileSnapshot('./kept/shape-rows.txt')
+  })
+})
+
+/**
+ * The name of every shape and of every service of AWS, kept as a file beside the ids: one line a name, the name,
+ * a tab and the shape's id. A script or an agent may write a shape's name in an operation, so a name that ships
+ * keeps finding its shape. The kept lines are read first and each is held against the operations' own reader;
+ * only then are the names that have no line yet added after them. So the command `RENEW` names adds lines and
+ * changes none: a line that no longer holds stays red until the shape is put right, or the line goes by hand.
+ *
+ * AWS's parts have no line: a part is named by its service and its part, and one of them, read without its
+ * colon, is a service ("AWS EC2: Auto Scaling").
+ */
+const NEW_NAMES = `New names: add their lines with "${RENEW}" and read the difference.`
+const MAY_BE_WRITTEN = 'A script or an agent may have written that name'
+const BY_HAND = "A line of src/model/kept/shape-names.txt is never changed: one is removed by hand only, and the commit message says why."
+
+const named = [...CONCEPTS, ...AWS_CONCEPTS]
+
+class Refused extends Error {}
+
+/** The id of the shape that an operation takes a written id or name for; nothing where it refuses what was written. */
+function found(written: string): string | undefined {
+  try {
+    return findConcept((message) => {
+      throw new Refused(message)
+    }, written).id
+  } catch (refusal) {
+    if (refusal instanceof Refused) return undefined
+    throw refusal
+  }
+}
+
+/** A name with the word of its shape's pack first, as a pack of one product or notation names a shape ("C4 database"). */
+function withPackWord(id: string, name: string): string {
+  const folder = SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id))?.id ?? 'AWS'
+  const word = `${folder.charAt(0).toUpperCase()}${folder.slice(1)}`.replaceAll('-', ' ')
+  return `${word} ${/^[A-Z][a-z]/.test(name) ? `${name.charAt(0).toLowerCase()}${name.slice(1)}` : name}`
+}
+
+/** The way out for a name that two shapes would have: the newer one says its pack. */
+function packFirst(newer: string, name: string): string {
+  return `give the newer shape its pack's word first ("${withPackWord(newer, name)}") and say the plain word as its "label"`
+}
+
+/**
+ * Why a line does not hold, in one sentence with its way out: the name, written as it is, in small letters or in
+ * capitals, does not find the line's shape. Nothing where it holds. A line is kept, or it is a name of today
+ * that has no line yet.
+ */
+function nameFault(line: string, kept: boolean): string[] {
+  const [name, id] = line.split('\t')
+  for (const written of [name, name.toLowerCase(), name.toUpperCase()]) {
+    const now = found(written)
+    if (now === id) continue
+    // What was written is itself an id: an operation reads an id before a name.
+    if (now === written && kept) return [`"${written}" finds the new shape ${now}, and it was the name of ${id}: begin the new id with its pack's folder.`]
+    if (now === written) return [`"${written}" is the id of an older shape, so "${name}" and "${written}" would find two shapes: put the pack's word first in the new name ("${withPackWord(id, name)}").`]
+    if (!kept) return [`"${name}" finds ${now}, so it cannot be the name of the new shape ${id}. ${MAY_BE_WRITTEN}: ${packFirst(id, name)}.`]
+    if (now === undefined) return [`"${name}" found ${id} and now finds no shape. ${MAY_BE_WRITTEN}: give the shape its name back. ${BY_HAND}`]
+    return [`"${name}" found ${id} and now finds ${now}. ${MAY_BE_WRITTEN}: ${packFirst(now, name)}. ${BY_HAND}`]
+  }
+  return []
+}
+
+describe('what a kept name or id finds in an operation', () => {
+  it('is the shape of its kept line for every name, as written, in small letters and in capitals; a new name adds a line and changes none', async () => {
+    const kept = readFileSync(new URL('./kept/shape-names.txt', import.meta.url), 'utf8')
+      .split('\n')
+      .filter((line) => line !== '')
+    const added = named.map((shape) => `${shape.name}\t${shape.id}`).filter((line) => !kept.includes(line))
+    const faults = [...kept.flatMap((line) => nameFault(line, true)), ...added.flatMap((line) => nameFault(line, false))]
+    if (faults.length > 0) expect.fail(faults.join('\n'))
+    await expect(`${[...kept, ...added].join('\n')}\n`, NEW_NAMES).toMatchFileSnapshot('./kept/shape-names.txt')
+  })
+
+  it('is its own shape for every id', () => {
+    expect(ids.filter((id) => found(id) !== id)).toEqual([])
   })
 })

@@ -5,6 +5,7 @@ import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../m
 import type { ConceptSpec } from '../model/defaults'
 import { nameKey } from '../model/shapeFilter'
 import { NAME } from '../name.mjs'
+import { packOfCopiedShape } from '../packs/id'
 import { awsResourceDrawn } from './awsResourceIcons'
 import { closest, distance, show } from './fields'
 import type { Fail } from './fields'
@@ -15,6 +16,18 @@ function notInCatalogue(written: string, ids: readonly string[]): string {
   return (
     `"concept" ${show(written)} is not in the catalogue.${ids.length > 0 ? ` Did you mean ${ids.map((id) => `"${id}"`).join(' or ')}?` : ''} ` +
     `Search the concepts with the catalogue command ("${NAME.command} catalogue --search …"), the get_catalogue tool or GET /api/catalogue.`
+  )
+}
+
+/**
+ * The one sentence for the id of a shape of a pack that a person copied into a workspace (src/packs/id.ts), where
+ * no such shape is laid: what the id is, and what to do instead. No shape of the app's is named as the one that
+ * was meant. The id and its folder's name have passed the id's form, so no free text of a stranger is said.
+ */
+function copiedShapeSays(written: string, folder: string): string {
+  return (
+    `"concept" ${show(written)} names a shape of a pack that a person copied into the workspace's "packs" folder ("${folder}"), and no operation takes such an id. ` +
+    'A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
   )
 }
 
@@ -83,6 +96,10 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   const named = (spec: ConceptSpec): boolean => [spec.name, awsOwnWords(spec.id).name].some((name) => name !== undefined && nameKey(name) === key)
   const concept = conceptById(written) ?? CONCEPTS.find(named) ?? AWS_CONCEPTS.find(named) ?? iconNamed(written)
   if (concept) return concept
+  // The id of a copied pack's shape that is not laid (the server lays none) is said as what it is: a shape of the
+  // app's whose words it holds ("x-acme.database") is not what was meant.
+  const folder = packOfCopiedShape(written)
+  if (folder !== null) return fail(copiedShapeSays(written, folder))
   // A name written as AWS writes a resource type's can mean nothing else: the types nearest to it are named.
   const types = namesCfnType(written) ? nearestCfnTypes(written) : []
   if (types.length > 0) return fail(notInCatalogue(written, types))

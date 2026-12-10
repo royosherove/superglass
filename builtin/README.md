@@ -63,9 +63,24 @@ Adding a shape:
    `node scripts/shape-files.mjs` writes every file in the form the others have.
 2. `npm run dev`, then "/" and the shape's name: it stands in the list. How it is drawn while no icon set has a
    picture for it is under [What a set does](#what-a-set-does).
-3. `npx vitest run src/packs src/model`: the id of every shape is kept as a file,
-   `src/model/kept/shape-ids.txt`. A new shape changes it on purpose, and the failing test names the command
-   that writes it anew. Read the difference before you commit it.
+3. `npx vitest run src/packs src/model`: the id and the name of every shape are kept as files,
+   `src/model/kept/shape-ids.txt` and `shape-names.txt`. A new shape adds a line to each on purpose, and the
+   failing test names the command that writes it. Read the difference before you commit it.
+
+### Names and ids
+
+A saved diagram keeps a shape's id, and a script or an agent may ask for a shape by its name. So both are for good:
+
+- An id is never renamed, and a name stays with its shape. `src/model/kept/` holds both lists.
+- A new shape takes an id and a name that nothing else has. Capitals and extra spaces do not count, and a name
+  may not spell another shape's id (a shape named `Secrets` beside an id `secrets`).
+- In a pack that is not a family of the Library, every id begins with the folder's name (`kiro-ide`,
+  `c4-person`). In a pack for one product or notation, where the plain word is taken or is an everyday
+  word, put the pack's word first in `name` (`C4 person`) and the plain word in `label` (`Person`).
+- A new shape may come first in the search only for a word that is its whole name or its whole label
+  (`Firewall` for "firewall"): change that word's row in the test that fails, in the same commit, and say so
+  in the commit message. Its other words and its hint may not change which shape comes first for a word
+  people type today.
 
 ## An icon set
 

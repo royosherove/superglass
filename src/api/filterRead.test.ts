@@ -108,6 +108,11 @@ describe('the filter as read', () => {
     ['a count past 100', { labelMatches: 'a{101}' }, '"shapes.labelMatches" "a{101}" holds a count past 100 ({101}), which a pattern here does not take.'],
     ['repeats that multiply to more states than a pattern may make', { labelMatches: '(a{50}){40}' }, '"shapes.labelMatches" "(a{50}){40}" holds repeats that multiply to more than 2000 states, which a pattern here does not take.'],
     ['a concept that is not in the catalogue, with the one that was meant', { concept: 'databse' }, '"concept" "databse" is not in the catalogue. Did you mean "database"?'],
+    [
+      'the id of a copied pack\'s shape, with what that id is and no shape of the app\'s in its place',
+      { concept: 'x-acme.database' },
+      '"concept" "x-acme.database" names a shape of a pack that a person copied into the workspace\'s "packs" folder ("acme"), and no operation takes such an id. A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".',
+    ],
     ['a kind inside "not" inside "not", with its path', { not: { not: { kind: 'blob' } } }, '"shapes.not.not.kind" "blob" is not one of "roundedBox", '],
     ['a filter four deep in "not", before the fourth is read', { not: { not: { not: { not: { kind: 'blob' } } } } }, '"shapes.not.not.not.not" nests too deep: a filter holds filters 3 deep and no deeper.'],
     [

@@ -1,0 +1,559 @@
+Ephemeral agent	ephemeral-agent
+Always-on agent	always-on-agent
+Orchestrator	orchestrator
+Chief of staff	chief-of-staff
+Agent runtime	agent-runtime
+Swarm	swarm
+Reviewer agent	reviewer-agent
+Triage agent	triage-agent
+CI fixer	ci-fixer-agent
+Verifier agent	verifier-agent
+Watchdog	watchdog
+Agent loop	agent-loop
+Planning	planning
+Tool call	tool-call
+Reflection	reflection
+Self-learning loop	self-learning-loop
+Dreaming	dreaming
+Memory consolidation	memory-consolidation
+Context compaction	context-compaction
+Spawn sub-agents	spawn-sub-agents
+Handoff	handoff
+Session	agent-session
+Post to conversation	post-message
+Ask a person	ask-person
+Developer	developer
+Product person	product-person
+Person	person
+User	user
+Reviewer	reviewer
+On-call engineer	on-call
+Human in the loop	human-in-the-loop
+Domain owner	domain-owner
+Factory engineer	factory-engineer
+Slack	slack
+Microsoft Teams	teams
+Discord	discord
+Telegram	telegram
+WhatsApp	whatsapp
+Email	email
+Text message	sms
+Web chat	web-chat
+Voice	voice
+Conversation	conversation
+Inbox	inbox
+Review app	review-app
+App	app
+App container	app-container
+Agent console	agent-console
+Trigger	trigger
+Webhook	webhook
+Schedule or routine	schedule
+Chat message	chat-message
+New ticket	new-ticket
+Pull request event	pr-event
+Code push	code-push
+Failed build	failed-build
+Alarm	alarm
+Incoming email	incoming-email
+Event or queue message	event-message
+File change	file-change
+API call	api-call
+Manual run	manual-run
+Handoff from an agent	agent-handoff
+Event stream	event-stream
+Listener	listener
+Monitor	monitor
+Agent step	agent-step
+Step in code	code-step
+Wait	wait
+Batch	batch
+Join	join
+Durable workflow	durable-workflow
+Kiro IDE	kiro-ide
+Kiro CLI	kiro-cli
+Kiro web session	kiro-web
+Kiro Mobile	kiro-mobile
+Kiro Crew	kiro-crew
+Kiro for VS Code	kiro-vscode
+Kiro in an ACP editor	kiro-acp
+Kiro headless	kiro-headless
+Strands Factory	strands-factory
+Claude Code	claude-code
+Claude Desktop	claude-desktop
+ChatGPT Desktop	chatgpt-desktop
+Codex CLI	codex-cli
+DeepSeek harness	deepseek-harness
+Gemini CLI	gemini-cli
+Cursor	cursor
+VS Code with Copilot	vscode-copilot
+Windsurf	windsurf
+OpenCode	opencode
+Strands Harness	strands-harness
+Strands Harness SDK	strands-harness-sdk
+IDE	ide
+Terminal agent	terminal-agent
+Cloud agent session	cloud-session
+LLM inference	llm-inference
+AWS Bedrock	bedrock
+OpenRouter	openrouter
+LLM gateway	llm-gateway
+Inference endpoint	inference-endpoint
+SageMaker endpoint	sagemaker-endpoint
+Embedding model	embedding-model
+Decision model	decision-model
+Strands Decider	strands-decider
+Evaluator	evaluator
+Guardrail	guardrail
+Approval gate	approval-gate
+Filter	filter
+Risk router	risk-router
+Short-term memory	short-term-memory
+Long-term memory	long-term-memory
+RAG DB	rag-db
+AWS context	aws-context
+File-based context	file-context
+Strands Stash	strands-stash
+Spec	spec
+Memory index	memory-index
+Context graph	context-graph
+Shared filesystem	shared-filesystem
+Folder	folder
+Skill	skill
+Plugin	plugin
+Kiro Power	kiro-power
+Strands Labs	strands-labs
+Tool or MCP server	mcp-server
+Strands Shell	strands-shell
+Hook	hook
+Rules and steering	steering
+Command	saved-command
+Custom agent	custom-agent
+Tool gateway	tool-gateway
+Skill registry	skill-registry
+Production issue	production-issue
+Customer need	customer-need
+Task item	task-item
+Pull request	pull-request
+Code review	code-review
+Source control	source-control
+GitHub	github
+GitLab	gitlab
+Azure DevOps	azure-devops
+Repository	repo
+Artifact	artifact
+Task board	task-board
+Merge queue	merge-queue
+CI/CD system	cicd-system
+GitHub Actions	github-actions
+GitLab CI	gitlab-ci
+Jenkins	jenkins
+Azure Pipelines	azure-pipelines
+AWS CodePipeline	codepipeline
+CI pipeline	ci-pipeline
+Deploy pipeline	cd-pipeline
+Build	build
+Lint	lint
+Security scan	security-scan
+Package	package
+Artifact registry	artifact-registry
+Deploy	deploy
+Release	release
+Rollback	rollback
+Feature flag	feature-flag
+Monitoring	monitoring
+Unit tests	unit-tests
+Integration tests	integration-tests
+End-to-end tests	e2e-tests
+Smoke tests	smoke-tests
+Regression tests	regression-tests
+Contract tests	contract-tests
+Performance tests	performance-tests
+Security tests	security-tests
+Acceptance tests	acceptance-tests
+Evals	evals
+Strands Evals	strands-evals
+Holdout scenarios	holdout-scenarios
+Service twin	service-twin
+Dev environment	dev-environment
+Preview environment	preview-environment
+Staging	staging
+Production	production
+Cloud computer	computer
+Checkpoint	checkpoint
+Warm pool	warm-pool
+Local computer	local-computer
+Access policy	access-policy
+Secrets	secret
+Credential vault	credential-vault
+Egress gateway	egress-gateway
+Audit log	audit-log
+Budget	budget
+Kill switch	kill-switch
+Work queue	work-queue
+Traces and evals	traces
+Sandbox	sandbox
+Strands Box	strands-box
+Factory stage	factory-stage
+Step	step
+Human step	human-step
+System step	system-step
+Automation	automation
+Decision	decision
+AI agent	agent
+Result	result
+Diagram	linked-diagram
+Client app	client
+API gateway	gateway
+Service	service
+Function	function
+Database	database
+Cache	cache
+Queue	queue
+Storage	storage
+AI model	model
+External system	external
+Boundary	boundary
+Tenant	tenant
+C4 person	c4-person
+C4 software system	c4-software-system
+C4 external system	c4-external-system
+C4 container	c4-container
+C4 component	c4-component
+AWS Bedrock Agents	aws-bedrock-agents
+AWS Bedrock Knowledge Bases	aws-bedrock-knowledge-bases
+AWS Bedrock Guardrails	aws-bedrock-guardrails
+AWS Bedrock Flows	aws-bedrock-flows
+AWS Bedrock Prompt Management	aws-bedrock-prompt-management
+AWS Bedrock Intelligent Prompt Routing	aws-bedrock-intelligent-prompt-routing
+AWS Bedrock Data Automation	aws-bedrock-data-automation
+AWS Bedrock custom model	aws-bedrock-custom-model
+Anthropic Claude in AWS Bedrock	aws-bedrock-anthropic-claude
+Meta Llama in AWS Bedrock	aws-bedrock-meta-llama
+Mistral AI in AWS Bedrock	aws-bedrock-mistral-ai
+Cohere in AWS Bedrock	aws-bedrock-cohere
+AI21 Labs in AWS Bedrock	aws-bedrock-ai21-labs
+DeepSeek in AWS Bedrock	aws-bedrock-deepseek
+OpenAI in AWS Bedrock	aws-bedrock-openai
+Stability AI in AWS Bedrock	aws-bedrock-stability-ai
+AWS Titan Text Embeddings	aws-bedrock-titan-text-embeddings
+AWS Bedrock AgentCore	aws-bedrock-agentcore
+AWS Bedrock AgentCore Runtime	aws-bedrock-agentcore-runtime
+AWS Bedrock AgentCore Memory	aws-bedrock-agentcore-memory
+AWS Bedrock AgentCore Gateway	aws-bedrock-agentcore-gateway
+AWS Bedrock AgentCore Identity	aws-bedrock-agentcore-identity
+AWS Bedrock AgentCore Code Interpreter	aws-bedrock-agentcore-code-interpreter
+AWS Bedrock AgentCore Browser	aws-bedrock-agentcore-browser
+AWS Bedrock AgentCore Observability	aws-bedrock-agentcore-observability
+AWS Nova	aws-nova
+AWS Nova Micro	aws-nova-micro
+AWS Nova Lite	aws-nova-lite
+AWS Nova Pro	aws-nova-pro
+AWS Nova Canvas	aws-nova-canvas
+AWS Nova Reel	aws-nova-reel
+AWS Nova Sonic	aws-nova-sonic
+AWS Nova Act	aws-nova-act
+AWS Q	aws-q
+AWS Q Developer	aws-q-developer
+AWS SageMaker AI	aws-sagemaker-ai
+AWS SageMaker training job	aws-sagemaker-ai-training-job
+AWS SageMaker Pipelines	aws-sagemaker-ai-pipelines
+AWS SageMaker Model Registry	aws-sagemaker-ai-model-registry
+AWS SageMaker Feature Store	aws-sagemaker-ai-feature-store
+AWS SageMaker JumpStart	aws-sagemaker-ai-jumpstart
+AWS SageMaker Ground Truth	aws-sagemaker-ground-truth
+AWS SageMaker Studio Lab	aws-sagemaker-studio-lab
+AWS Kendra	aws-kendra
+AWS Lex	aws-lex
+AWS Augmented AI (A2I)	aws-augmented-ai-a2i
+AWS Comprehend	aws-comprehend
+AWS Comprehend Medical	aws-comprehend-medical
+AWS Textract	aws-textract
+AWS Transcribe	aws-transcribe
+AWS Translate	aws-translate
+AWS Polly	aws-polly
+AWS Rekognition	aws-rekognition
+AWS Personalize	aws-personalize
+AWS DevOps Guru	aws-devops-guru
+AWS App Studio	aws-app-studio
+AWS Deep Learning AMIs	aws-deep-learning-amis
+AWS Deep Learning Containers	aws-deep-learning-containers
+AWS Elemental Inference	aws-elemental-inference
+AWS HealthImaging	aws-healthimaging
+AWS HealthLake	aws-healthlake
+AWS HealthOmics	aws-healthomics
+AWS HealthScribe	aws-healthscribe
+AWS Neuron	aws-neuron
+PyTorch on AWS	aws-pytorch-on-aws
+TensorFlow on AWS	aws-tensorflow-on-aws
+AWS Forecast	aws-forecast
+AWS Fraud Detector	aws-fraud-detector
+AWS CodeGuru	aws-codeguru
+AWS CodeWhisperer	aws-codewhisperer
+AWS Lookout for Equipment	aws-lookout-for-equipment
+AWS Lookout for Vision	aws-lookout-for-vision
+AWS Monitron	aws-monitron
+AWS Elastic Inference	aws-elastic-inference
+AWS DeepRacer	aws-deepracer
+AWS Panorama	aws-panorama
+Apache MXNet on AWS	aws-apache-mxnet-on-aws
+AWS OpenSearch Service	aws-opensearch-service
+AWS Kinesis Data Streams	aws-kinesis-data-streams
+AWS Athena	aws-athena
+AWS Glue	aws-glue
+AWS Redshift	aws-redshift
+AWS SageMaker	aws-sagemaker
+AWS Clean Rooms	aws-clean-rooms
+AWS CloudSearch	aws-cloudsearch
+AWS Data Exchange	aws-data-exchange
+AWS Data Firehose	aws-data-firehose
+AWS DataZone	aws-datazone
+AWS EMR	aws-emr
+AWS Entity Resolution	aws-entity-resolution
+AWS FinSpace	aws-finspace
+AWS Glue DataBrew	aws-glue-databrew
+AWS Kinesis	aws-kinesis
+AWS Kinesis Video Streams	aws-kinesis-video-streams
+AWS Lake Formation	aws-lake-formation
+AWS Managed Service for Apache Flink	aws-managed-service-for-apache-flink
+AWS Managed Streaming for Apache Kafka	aws-managed-streaming-for-apache-kafka
+AWS Step Functions	aws-step-functions
+AWS EventBridge	aws-eventbridge
+AWS Simple Queue Service	aws-simple-queue-service
+AWS Simple Notification Service	aws-simple-notification-service
+AWS AppFlow	aws-appflow
+AWS AppSync	aws-appsync
+AWS B2B Data Interchange	aws-b2b-data-interchange
+AWS Express Workflows	aws-express-workflows
+AWS MQ	aws-mq
+AWS Managed Workflows for Apache Airflow	aws-managed-workflows-for-apache-airflow
+AWS Managed Blockchain	aws-managed-blockchain
+AWS Simple Email Service	aws-simple-email-service
+AWS Quick	aws-quick
+AWS AppFabric	aws-appfabric
+AWS Chime	aws-chime
+AWS Chime SDK	aws-chime-sdk
+AWS Connect	aws-connect
+AWS End User Messaging	aws-end-user-messaging
+AWS Pinpoint	aws-pinpoint
+AWS Pinpoint APIs	aws-pinpoint-apis
+AWS Supply Chain	aws-supply-chain
+AWS Wickr	aws-wickr
+AWS WorkDocs	aws-workdocs
+AWS WorkDocs SDK	aws-workdocs-sdk
+AWS WorkMail	aws-workmail
+AWS FinOps Agent	aws-finops-agent
+AWS Billing Conductor	aws-billing-conductor
+AWS Budgets	aws-budgets
+AWS Cost and Usage Report	aws-cost-and-usage-report
+AWS Cost Explorer	aws-cost-explorer
+Reserved Instance Reporting	aws-reserved-instance-reporting
+Savings Plans	aws-savings-plans
+AWS Lambda	aws-lambda
+AWS EC2	aws-ec2
+AWS App Runner	aws-app-runner
+AWS Batch	aws-batch
+Bottlerocket	aws-bottlerocket
+AWS DCV	aws-dcv
+AWS EC2 Auto Scaling	aws-ec2-auto-scaling
+AWS EC2 Image Builder	aws-ec2-image-builder
+AWS Elastic Beanstalk	aws-elastic-beanstalk
+Elastic Fabric Adapter	aws-elastic-fabric-adapter
+AWS Elastic VMware Service	aws-elastic-vmware-service
+AWS Lightsail	aws-lightsail
+AWS Lightsail for Research	aws-lightsail-for-research
+AWS Local Zones	aws-local-zones
+AWS Nitro Enclaves	aws-nitro-enclaves
+AWS Outposts family	aws-outposts-family
+AWS Outposts rack	aws-outposts-rack
+AWS Outposts servers	aws-outposts-servers
+AWS Parallel Computing Service	aws-parallel-computing-service
+AWS ParallelCluster	aws-parallel-cluster
+AWS Serverless Application Repository	aws-serverless-application-repository
+AWS SimSpace Weaver	aws-simspace-weaver
+AWS Wavelength	aws-wavelength
+AWS Elastic Container Service	aws-elastic-container-service
+AWS Elastic Kubernetes Service	aws-elastic-kubernetes-service
+AWS Fargate	aws-fargate
+AWS Elastic Container Registry	aws-elastic-container-registry
+AWS ECS Anywhere	aws-ecs-anywhere
+AWS EKS Anywhere	aws-eks-anywhere
+AWS EKS Distro	aws-eks-distro
+Red Hat OpenShift Service on AWS	aws-red-hat-openshift-service-on-aws
+AWS Activate	aws-activate
+AWS IQ	aws-iq
+AWS Managed Services	aws-managed-services
+AWS Professional Services	aws-professional-services
+AWS re:Post	aws-repost
+AWS re:Post Private	aws-repost-private
+AWS Support	aws-support
+AWS Training and Certification	aws-training-certification
+AWS DynamoDB	aws-dynamodb
+AWS Aurora	aws-aurora
+AWS RDS	aws-rds
+AWS ElastiCache	aws-elasticache
+AWS Database Migration Service	aws-database-migration-service
+AWS DocumentDB	aws-documentdb
+AWS Keyspaces	aws-keyspaces
+AWS MemoryDB	aws-memorydb
+AWS Neptune	aws-neptune
+Oracle Database at AWS	aws-oracle-database-at-aws
+AWS Timestream	aws-timestream
+AWS CodeBuild	aws-codebuild
+AWS CodeDeploy	aws-codedeploy
+AWS X-Ray	aws-x-ray
+AWS Cloud Development Kit	aws-cloud-development-kit
+AWS Command Line Interface	aws-command-line-interface
+AWS Cloud Control API	aws-cloud-control-api
+AWS Cloud9	aws-cloud9
+AWS CloudShell	aws-cloudshell
+AWS CodeArtifact	aws-codeartifact
+AWS CodeCatalyst	aws-codecatalyst
+AWS CodeCommit	aws-codecommit
+AWS Corretto	aws-corretto
+AWS Fault Injection Service	aws-fault-injection-service
+AWS Infrastructure Composer	aws-infrastructure-composer
+AWS Tools and SDKs	aws-tools-and-sdks
+AWS WorkSpaces	aws-workspaces
+AWS Amplify	aws-amplify
+AWS Device Farm	aws-device-farm
+AWS Location Service	aws-location-service
+AWS GameLift Servers	aws-gamelift-servers
+AWS GameLift Streams	aws-gamelift-streams
+Open 3D Engine	aws-open-3d-engine
+FreeRTOS	aws-freertos
+AWS IoT Core	aws-iot-core
+AWS IoT Device Defender	aws-iot-device-defender
+AWS IoT Device Management	aws-iot-device-management
+AWS IoT Events	aws-iot-events
+AWS IoT ExpressLink	aws-iot-expresslink
+AWS IoT FleetWise	aws-iot-fleetwise
+AWS IoT Greengrass	aws-iot-greengrass
+AWS IoT SiteWise	aws-iot-sitewise
+AWS IoT TwinMaker	aws-iot-twinmaker
+AWS CloudWatch	aws-cloudwatch
+AWS CloudTrail	aws-cloudtrail
+AWS CloudFormation	aws-cloudformation
+AWS Systems Manager	aws-systems-manager
+AWS DevOps Agent	aws-devops-agent
+AWS Distro for OpenTelemetry	aws-distro-for-opentelemetry
+AWS AppConfig	aws-appconfig
+AWS Application Auto Scaling	aws-application-auto-scaling
+AWS Auto Scaling	aws-auto-scaling
+AWS Backint Agent	aws-backint-agent
+AWS Chatbot	aws-chatbot
+AWS Compute Optimizer	aws-compute-optimizer
+AWS Config	aws-config
+AWS Console Mobile Application	aws-console-mobile-application
+AWS Control Tower	aws-control-tower
+AWS Health Dashboard	aws-health-dashboard
+AWS Launch Wizard	aws-launch-wizard
+AWS License Manager	aws-license-manager
+AWS Managed Grafana	aws-managed-grafana
+AWS Managed Service for Prometheus	aws-managed-service-for-prometheus
+AWS Management Console	aws-management-console
+AWS Organizations	aws-organizations
+AWS Partner Central	aws-partner-central
+AWS Proton	aws-proton
+AWS Resilience Hub	aws-resilience-hub
+AWS Resource Explorer	aws-resource-explorer
+AWS Service Catalog	aws-service-catalog
+AWS Service Management Connector	aws-service-management-connector
+AWS Sustainability	aws-sustainability
+AWS Telco Network Builder	aws-telco-network-builder
+AWS Trusted Advisor	aws-trusted-advisor
+AWS User Notifications	aws-user-notifications
+AWS Well Architected Tool	aws-well-architected-tool
+AWS Deadline Cloud	aws-deadline-cloud
+AWS Elemental Appliances & Software	aws-elemental-appliances-software
+AWS Elemental Conductor	aws-elemental-conductor
+AWS Elemental Delta	aws-elemental-delta
+AWS Elemental Link	aws-elemental-link
+AWS Elemental Live	aws-elemental-live
+AWS Elemental MediaConnect	aws-elemental-mediaconnect
+AWS Elemental MediaConvert	aws-elemental-mediaconvert
+AWS Elemental MediaLive	aws-elemental-medialive
+AWS Elemental MediaPackage	aws-elemental-mediapackage
+AWS Elemental MediaStore	aws-elemental-mediastore
+AWS Elemental MediaTailor	aws-elemental-mediatailor
+AWS Elemental Server	aws-elemental-server
+AWS Interactive Video Service	aws-interactive-video-service
+AWS Thinkbox Deadline	aws-thinkbox-deadline
+AWS Thinkbox Frost	aws-thinkbox-frost
+AWS Thinkbox Krakatoa	aws-thinkbox-krakatoa
+AWS Thinkbox Stoke	aws-thinkbox-stoke
+AWS Thinkbox XMesh	aws-thinkbox-xmesh
+AWS Transform	aws-transform
+AWS Application Discovery Service	aws-application-discovery-service
+AWS Data Transfer Terminal	aws-data-transfer-terminal
+AWS DataSync	aws-datasync
+AWS Mainframe Modernization	aws-mainframe-modernization
+AWS Application Migration Service	aws-application-migration-service
+AWS Migration Evaluator	aws-migration-evaluator
+AWS Transfer Family	aws-transfer-family
+AWS API Gateway	aws-api-gateway
+AWS CloudFront	aws-cloudfront
+AWS Route 53	aws-route-53
+Elastic Load Balancing	aws-elastic-load-balancing
+AWS Virtual Private Cloud	aws-virtual-private-cloud
+AWS App Mesh	aws-app-mesh
+AWS Application Recovery Controller	aws-application-recovery-controller
+AWS Client VPN	aws-client-vpn
+AWS Cloud Map	aws-cloud-map
+AWS Cloud WAN	aws-cloud-wan
+AWS Direct Connect	aws-direct-connect
+AWS Global Accelerator	aws-global-accelerator
+AWS Interconnect	aws-interconnect
+AWS PrivateLink	aws-privatelink
+AWS RTB Fabric	aws-rtb-fabric
+AWS Site-to-Site VPN	aws-site-to-site-vpn
+AWS Transit Gateway	aws-transit-gateway
+AWS Verified Access	aws-verified-access
+AWS VPC Lattice	aws-vpc-lattice
+AWS Braket	aws-braket
+AWS Ground Station	aws-ground-station
+AWS Identity and Access Management	aws-identity-and-access-management
+AWS Cognito	aws-cognito
+AWS Secrets Manager	aws-secrets-manager
+AWS Key Management Service	aws-key-management-service
+AWS WAF	aws-waf
+AWS Security Agent	aws-security-agent
+AWS Certificate Manager	aws-certificate-manager
+AWS Artifact	aws-artifact
+AWS Audit Manager	aws-audit-manager
+AWS Cloud Directory	aws-cloud-directory
+AWS CloudHSM	aws-cloudhsm
+AWS Detective	aws-detective
+AWS Directory Service	aws-directory-service
+AWS Firewall Manager	aws-firewall-manager
+AWS GuardDuty	aws-guardduty
+AWS IAM Identity Center	aws-iam-identity-center
+AWS Inspector	aws-inspector
+AWS Macie	aws-macie
+AWS Network Firewall	aws-network-firewall
+AWS Payment Cryptography	aws-payment-cryptography
+AWS Private Certificate Authority	aws-private-certificate-authority
+AWS Resource Access Manager	aws-resource-access-manager
+AWS Security Hub	aws-security-hub
+AWS Security Incident Response	aws-security-incident-response
+AWS Security Lake	aws-security-lake
+AWS Shield	aws-shield
+AWS Signer	aws-signer
+AWS Verified Permissions	aws-verified-permissions
+AWS Simple Storage Service	aws-simple-storage-service
+AWS Backup	aws-backup
+AWS Elastic Disaster Recovery	aws-elastic-disaster-recovery
+AWS Elastic Block Store	aws-elastic-block-store
+AWS EFS	aws-efs
+AWS File Cache	aws-file-cache
+AWS FSx	aws-fsx
+AWS FSx for Lustre	aws-fsx-for-lustre
+AWS FSx for NetApp ONTAP	aws-fsx-for-netapp-ontap
+AWS FSx for OpenZFS	aws-fsx-for-openzfs
+AWS FSx for Windows File Server	aws-fsx-for-wfs
+AWS Simple Storage Service Glacier	aws-simple-storage-service-glacier
+AWS S3 on Outposts	aws-s3-on-outposts
+AWS Snowball	aws-snowball
+AWS Snowball Edge	aws-snowball-edge
+AWS Storage Gateway	aws-storage-gateway
+AWS Marketplace	aws-marketplace

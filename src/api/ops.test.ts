@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDocument, DEFAULT_EDGE_STYLE, KINDS } from '../model/defaults'
+import { conceptById, createDocument, DEFAULT_EDGE_STYLE, KINDS, layCopiedConcepts } from '../model/defaults'
 import { looksAsMade } from '../model/factory'
 import { layerElevation } from '../model/layers'
 import type { ArchDocument } from '../model/types'
@@ -705,6 +705,36 @@ describe('error messages', () => {
     expect(refusal([{ op: 'connect', from: 'a' }])).toMatch(/"from" "a" is not the id or the label of a shape in the diagram\. There are no shapes in the diagram yet\./)
     expect(refusal([{ op: 'removeShape' }])).toMatch(/give either "shape" \(one id or label\) or "shapes"/)
     expect(refusal([{ op: 'linkSubDiagram', shape: 'x' }])).toMatch(/is not the id or the label of a shape/)
+  })
+
+  /** What an operation is told of the id of a copied pack's shape that no shape is laid for. */
+  const copiedShapeSays = (id: string, folder: string): string =>
+    `"concept" "${id}" names a shape of a pack that a person copied into the workspace's "packs" folder ("${folder}"), and no operation takes such an id. ` +
+    'A person adds that shape in the app, with "/" and its name. One that is on a diagram already is changed by its own id from the outline, such as "n1".'
+
+  it('say what the id of a copied pack\'s shape is, in one sentence whether such a pack is there or never was, and suggest no shape of the app\'s in its place', () => {
+    const placed = build([{ op: 'addShape', label: 'A' }]).doc
+    for (const [id, folder] of [['x-hello.router', 'hello'], ['x-ghost.thing', 'ghost'], ['x-kiro.agent', 'kiro'], ['x-acme.database', 'acme'], ['x-c4.container', 'c4']]) {
+      expect(refusal([{ op: 'addShape', concept: id }])).toBe(`ops[0] (addShape): ${copiedShapeSays(id, folder)}`)
+      expect(refusal([{ op: 'updateShape', shape: 'A', concept: id }], placed)).toBe(`ops[0] (updateShape): ${copiedShapeSays(id, folder)}`)
+      expect(refusal([{ op: 'updateWhere', shapes: { concept: id }, set: { locked: true } }], placed)).toBe(`ops[0] (updateWhere): ${copiedShapeSays(id, folder)}`)
+      expect(refusal([{ op: 'updateWhere', shapes: { label: 'A' }, set: { concept: id } }], placed)).toBe(`ops[0] (updateWhere): ${copiedShapeSays(id, folder)}`)
+    }
+  })
+
+  it('take the id of a copied pack\'s shape once that shape is laid, as the page lays a pack\'s shapes', () => {
+    layCopiedConcepts([{ ...conceptById('agent')!, id: 'x-hello.router', name: 'Router · Hello pack' }])
+    try {
+      expect(Object.values(build([{ op: 'addShape', concept: 'x-hello.router' }]).doc.nodes).map((node) => node.concept)).toEqual(['x-hello.router'])
+    } finally {
+      layCopiedConcepts([])
+    }
+  })
+
+  it('keep the sentence of the catalogue for an id that has not the form of a copied pack\'s shape: a capital letter in the folder\'s name, and an extension\'s id', () => {
+    for (const id of ['x-Ghost.thing', 'x-costs']) {
+      expect(refusal([{ op: 'addShape', concept: id }])).toContain(`ops[0] (addShape): "concept" "${id}" is not in the catalogue. Search the concepts with `)
+    }
   })
 
   it('refuses the whole batch when one op fails', () => {

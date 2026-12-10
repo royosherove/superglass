@@ -12,7 +12,6 @@ import type { PackIcons, PackListing, PackRow, PackSaid, PackShapes } from '../s
 import { ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
-import { conceptById, SHIPPED_PACKS } from '../src/model/defaults'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
@@ -35,8 +34,9 @@ import { fromOwnPage } from './ownPage'
  * - A PICTURE LEAVES AS TEXT INSIDE JSON, with `nosniff`: never as a file a browser opens or draws. Whether it
  *   draws is the page's to find, which rebuilds a picture from its numbers and colours (src/art/importSvg.ts).
  * - A SHAPE'S FILE IS READ BY THE APP'S OWN READER BEFORE IT COUNTS (`readCopiedShape`, with the model's closed
- *   lists and the bounds a drawing holds a shape to): a file the reader refuses is left and said, and no shape
- *   takes the id of one of the app's own. What is handed is the text that was read, inside JSON; a shape's own
+ *   lists and the bounds a drawing holds a shape to): a file the reader refuses is left and said. A shape is
+ *   kept under its pack's folder (src/packs/id.ts), so its file may have any name that the reader takes, also
+ *   the id of a shape of the app's own. What is handed is the text that was read, inside JSON; a shape's own
  *   picture leaves as an icon's does, and only to a request that asks for it: a page's start reads none.
  * - EVERYTHING HAS A BOUND (`PACK_LIMITS`), held while the folder is listed: what is over it is left and said,
  *   and a folder is not listed past `PACK_LIMITS.names` names, so that a question has an end whatever it holds.
@@ -57,9 +57,6 @@ const PACKS_FOLDER = 'packs'
 const SHIPPED_FOLDER = 'builtin'
 const SVG = /\.svg$/i
 const SHAPE_FILE = /\.json$/i
-
-/** The names a copied pack's folder may not have: those of the packs that come with the app. */
-const COMES_WITH_THE_APP = new Set(SHIPPED_PACKS.map((pack) => pack.id))
 
 /**
  * Makes the folder `packs` of a workspace where nothing stands under that name. One name is made, inside the
@@ -260,7 +257,6 @@ function shapeOf(id: string, file: string): { text: string; notes: string[] } | 
   const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
   // A file may hold a thousand faults: twelve are said, and how many more there were.
   if (!read.ok) return { fault: capProblems(read.faults).join(' ') }
-  if (conceptById(id)) return { fault: `${NAME.display} has a shape ${describe(id)} of its own. Give the file another name.` }
   // A file may hold a thousand properties no shape has: twelve notes are kept of it, and how many more there were.
   return { text, notes: capProblems(read.left) }
 }
@@ -419,7 +415,6 @@ function standingIn(packsFolder: string): Stands {
       const { name } = entry
       if (entry.isSymbolicLink()) return { id: name, fault: `${describe(name)} is a link, and a pack is a folder of its own: copy the folder itself into "${PACKS_FOLDER}".` }
       if (name.length > PACK_LIMITS.fileName) return { id: name, fault: `This folder's name has ${name.length} characters; ${PACK_LIMITS.fileName} is the most a pack's folder may have. Give it a shorter name.` }
-      if (COMES_WITH_THE_APP.has(name)) return { id: name, fault: `${NAME.display} comes with a pack named ${describe(name)} of its own. Give this folder another name to have it read.` }
       if (read >= PACK_LIMITS.packs) {
         return { id: name, fault: `${NAME.display} reads ${PACK_LIMITS.packs} packs in a workspace, and this folder is past them: take a pack out of "${PACKS_FOLDER}" to have this one read.` }
       }

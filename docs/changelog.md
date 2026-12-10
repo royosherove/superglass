@@ -15,8 +15,11 @@
   architecture into the message box. Nothing is sent until you press Enter.
 - New shapes for the C4 model: a person, a software system, an external system, a container and a component.
   Press `/` and type `c4`. They stay plain shapes in every icon set.
-- If a workspace holds a pack of your own in a folder named `c4`, rename that folder: Superglass now comes with
-  a pack of that name.
+- A pack of your own may be in a folder named like one of Superglass's own packs (`kiro`, `c4`), and a shape's
+  file may be named like one of its shapes (`agent.json`). The folder and the file are read now, and
+  Superglass's own packs and shapes stay as they are.
+- When an agent or a script names a shape of a pack of your own (`x-hello.router`), the answer now says what
+  that id is and what to do instead. Such a shape is still added in the app only.
 - "Zoom to 100%" (the keys 0 and Ctrl+0, or Cmd+0 on a Mac) now ends at 100% even when you press it while
   the view is still moving, for example right after "Zoom to fit". So does a zoom to a percent that a script
   or an agent asks for: it ends at that percent.

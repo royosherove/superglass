@@ -105,6 +105,16 @@ describe('the shapes of a copied pack, laid', () => {
     expect(conceptById('x-more.router')).toBeDefined()
   })
 
+  it('stand under their pack\'s id where the folder and the file are named as the app\'s own, "kiro" and "agent.json": the app\'s AI agent and its Database stay what they were', async () => {
+    const own = { agent: conceptById('agent'), database: conceptById('database') }
+    await layCopiedShapes(list(pack({ id: 'kiro', name: 'Mine', shapes: ['agent'] })), standIns({ agent: { ...ROUTER, name: 'Database' } }).roads)
+    expect(conceptById('x-kiro.agent')).toMatchObject({ id: 'x-kiro.agent', name: 'Database · Mine', label: 'Database' })
+    expect(getCommand('insert.concept.x-kiro.agent')?.title).toBe('Database · Mine')
+    expect(conceptById('agent')).toBe(own.agent)
+    expect(conceptById('database')).toBe(own.database)
+    expect([own.agent?.name, own.database?.name]).toEqual(['AI agent', 'Database'])
+  })
+
   it('keep what was laid of a pack whose shapes the server did not answer for', async () => {
     await layCopiedShapes(list(pack({ shapes: ['router'] })), standIns({ router: ROUTER }).roads)
     await layCopiedShapes(list(pack({ shapes: ['router'], mark: 'm2' })), { ...standIns({}).roads, ask: async () => null })

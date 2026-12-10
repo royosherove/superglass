@@ -2700,10 +2700,9 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   A `.svg` file of the same name beside it is that shape's own picture. The server reads each file with the
   app's own reader of a shape's file before it counts it, and says in `left` each one it leaves, and why: a file
   that is not JSON or that the reader refuses (`"shapes/odd.json" was left: "kind" must be one of the outlines (…);
-  it is "blob".`), a shape whose size or `order` is past what a drawing holds a shape to (`"size.width" must be a
-  number from 1 to 100,000; it is 1e+308.`; a height is above 0 and an `order` goes from 0), and a shape whose id is one of
-  the app's own (`"shapes/agent.json" was left: Superglass has a shape "agent" of its own. Give the file another
-  name.`). A property the reader does not know (`id`, `shipped`, `aws`, …) is passed over with a note, and the
+  it is "blob".`) and a shape whose size or `order` is past what a drawing holds a shape to (`"size.width" must be a
+  number from 1 to 100,000; it is 1e+308.`; a height is above 0 and an `order` goes from 0). A property the
+  reader does not know (`id`, `shipped`, `aws`, …) is passed over with a note, and the
   shape is taken. A file's own words stand in quotation marks, its name too, 40 characters of each, and a
   mark of quotation inside them, of any kind, is said as an apostrophe: no word of a file reads as a sentence of the server's.
   The app lays a pack's shapes in its list of commands, behind its own rows, each as `Router · Hello pack`:
@@ -2713,9 +2712,12 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   the app's own and no path. So a folder that brings shapes needs a name of lower-case letters, digits and
   hyphens, 30 at the most; under any other name its shapes are left, with `The shapes of this pack were left: a
   drawing keeps a shape under its pack's folder's name. Give the folder a name of lower-case letters, digits and
-  hyphens, 30 at the most, to have them read.`, and its icons are taken. A drawing keeps such a shape, its look
-  and its id while the pack is away, and runs it as a plain shape until the pack is back. The operations of
-  this API, the command line and an agent do not place a pack's shape by that id yet: the server lays none.
+  hyphens, 30 at the most, to have them read.`, and its icons are taken. A folder and a shape's file may have a
+  name that Superglass uses itself (`kiro`, `agent.json`): both are read like any other, and replace nothing of
+  the app's. A name in an operation (`"concept": "Database"`) always means the app's own shape. A drawing keeps
+  a pack's shape, its look and its id while the pack is away, and runs it as a plain shape until the pack is
+  back. The operations of this API, the command line and an agent do not place a pack's shape by that id yet:
+  the server lays none. An operation that names such an id is refused, and the answer says what the id is.
 - **A folder of `.svg` files with no small file** is taken as a pack of icons under its folder's name: its
   pictures are the `.svg` files of the folder itself, and its `about` is `no superglass-pack.json: taken as a folder
   of icons`.
@@ -2735,8 +2737,6 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   more than 80 characters, a small file over its bound and a pack past the 20 are said in that pack's `faults`.
   A sentence is 1,000 characters at the most: a file with more faults than that holds is said in a sentence that
   is cut there and ends in `…`.
-  Take a name of the app's own: a folder named as a pack that comes with Superglass (`kiro`, `slate`, …) is left
-  whole, with `Superglass comes with a pack named "kiro" of its own. Give this folder another name to have it read.`
   And 10,000 names of one folder are looked at: a folder of pictures that holds more says so, `packs/` itself
   says so in the listing's `left`, and what is past them is not read.
 - **A picture is a stranger's text.** It leaves the server inside JSON, with `X-Content-Type-Options: nosniff`

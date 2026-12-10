@@ -18,6 +18,7 @@ import {
 } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { defaultLinkRole, resolveEdgeFactory, resolveNodeFactory } from './factory'
+import { nameKey } from './shapeFilter'
 import type { ArchDocument, NodeItem } from './types'
 import { parseDocument, serializeDocument } from './validate'
 
@@ -99,11 +100,11 @@ describe('the AWS concepts: a list of its own', () => {
 })
 
 describe('three texts a concept', () => {
-  it('names each concept as no other is named in either list, ignoring case', () => {
+  it('names each concept as no other is named in either list, capitals and runs of blanks not counted', () => {
     const seen = new Map<string, string>()
     for (const concept of [...CONCEPTS, ...AWS_CONCEPTS]) {
-      const key = concept.name.toLowerCase()
-      expect(seen.get(key), `${concept.id} and ${seen.get(key)} are both named ${concept.name}`).toBeUndefined()
+      const key = nameKey(concept.name)
+      expect(seen.get(key), `${concept.id} and ${seen.get(key)} are both named ${concept.name}: give the newer shape its pack's word first in its name and say the plain word as its "label"`).toBeUndefined()
       seen.set(key, concept.id)
     }
   })

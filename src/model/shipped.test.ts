@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { readShape } from '../packs/shape'
 import { shippedPacks } from '../packs/shipped'
-import { conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
 import { CONCEPT_DEFAULTS, resolveNodeFactory } from './factory'
+import { nameKey } from './shapeFilter'
 import { parseDocument } from './validate'
 
 /**
@@ -39,6 +40,26 @@ describe('the packs that come with the app, as the catalogue takes them', () => 
     expect(saying.length).toBeGreaterThan(0)
     for (const shape of saying) expect(CONCEPT_DEFAULTS[shape.id], shape.id).toBe(shape.run)
     expect(Object.keys(CONCEPT_DEFAULTS).sort()).toEqual(saying.map((shape) => shape.id).sort())
+  })
+
+  it("begin every id with the folder's name and a hyphen, where the pack's name is no family of the Library", () => {
+    const families: readonly string[] = CONCEPT_GROUPS
+    const others = SHIPPED_PACKS.filter((pack) => !families.includes(pack.name))
+    expect(others.flatMap((pack) => pack.shapes).length).toBeGreaterThan(0)
+    for (const pack of others) {
+      for (const { id } of pack.shapes) {
+        if (!id.startsWith(`${pack.id}-`)) expect.fail(`"${id}" of the pack "${pack.id}" does not begin with "${pack.id}-": the pack's name ("${pack.name}") is no family of the Library, so each of its ids begins with its folder's name. Call the new shape's file "${pack.id}-${id}.json".`)
+      }
+    }
+  })
+
+  it('are each named as no other pack is, capitals and runs of blanks not counted', () => {
+    const seen = new Map<string, string>()
+    for (const pack of SHIPPED_PACKS) {
+      const older = seen.get(nameKey(pack.name))
+      if (older) expect.fail(`The packs "${older}" and "${pack.id}" are both named "${pack.name}": give the new pack a name that no other pack has.`)
+      seen.set(nameKey(pack.name), pack.id)
+    }
   })
 })
 

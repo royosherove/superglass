@@ -2624,8 +2624,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   into `<workspace>/packs/` is read by the server (`server/packs.ts`, the routes under `/api/packs`; the page's
   half is `src/extend/packs`). What it reads is a stranger's folder: the server lists the folder itself and
   follows no link, a request never names a path, a picture and a shape's text leave as text inside JSON, a
-  shape's file counts only once `readShape` has taken it and takes no id of the app's own shapes, everything
-  has a bound (`PACK_LIMITS`), and a page of another site or of another local port is refused before the
+  shape's file counts only once `readShape` has taken it, everything has a bound (`PACK_LIMITS`), and a page of another site or of another local port is refused before the
   folder is looked at (`fromOwnPage`). A pack's small file is read under each name that `TECH.packFile` gives,
   the newest name first (`PACK_FILES_READ` of `src/extend/packs/manifest.ts`): by the server, by the reader of
   a repository's listing and by a build. Where a pack holds two such files, the first one found is its small
