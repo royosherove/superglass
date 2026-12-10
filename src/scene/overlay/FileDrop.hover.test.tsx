@@ -234,7 +234,14 @@ describe('the square after a 3D model is let go', () => {
     reader.read.mockReturnValue(new Promise<ModelRead>((resolve) => (answer = resolve)))
     return (read) => answer(read)
   }
-  const isRead = () => vi.waitFor(() => expect(said()).toContain('Reading “part.stl”…'))
+  /**
+   * The road of a 3D model is fetched when the first model is let go, and the model is read once that road has come:
+   * a case waits for the fetch itself (`vi.dynamicImportSettled`), not for a span of time.
+   */
+  const isRead = async (): Promise<void> => {
+    await vi.dynamicImportSettled()
+    expect(said()).toContain('Reading “part.stl”…')
+  }
 
   it('stays while the model is read and goes when the model stands in it: the place is never empty', async () => {
     const answer = reading()
@@ -306,7 +313,8 @@ describe('the square after a 3D model is let go', () => {
     reader.read.mockImplementation(() => new Promise<ModelRead>((resolve) => answers.push(resolve)))
     hover(['model/stl', 'model/stl'])
     tell('drop', letGoOf([stl(), new File([new Uint8Array(684)], 'second.stl', { type: 'model/stl' })]))
-    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    await vi.dynamicImportSettled()
+    expect(answers).toHaveLength(1)
     expect(place()).toEqual(PLACE)
     answers[0](read)
     await vi.waitFor(() => expect(answers).toHaveLength(2))
