@@ -213,7 +213,7 @@ describe('a drawing with a shape whose pack is in the workspace and does not bri
   const AWAY = '1 shape of this drawing comes from the copied pack "hello", which is not read in this workspace: it keeps its look and runs as a plain shape until that pack is in "packs/hello".'
   const NO_SUCH_SHAPE = '1 shape of this drawing comes from the copied pack "acme", which has no such shape now: it keeps its look and runs as a plain shape.'
   const CANNOT_BE_READ =
-    '1 shape of this drawing comes from the copied pack "bad", which is in "packs/bad" but cannot be read: it keeps its look and runs as a plain shape until that pack can be read. "My shapes…" says why.'
+    '1 shape of this drawing comes from the copied pack "bad", which is in "packs/bad" but cannot be read: it keeps its look and runs as a plain shape. "My shapes…" says why.'
 
   /** What the app says when a drawing with these shapes is opened. */
   function saidAtOpening(...concepts: string[]): string[] {
@@ -243,10 +243,10 @@ describe('a drawing with a shape whose pack is in the workspace and does not bri
     await layCopiedShapes(list(pack({ id: 'bad', faults: [FAULT] }), pack({ id: 'worse', faults: [FAULT] })), standIns({}).roads)
     expect(saidAtOpening('x-bad.thing')).toEqual([CANNOT_BE_READ])
     expect(saidAtOpening('x-bad.thing', 'x-bad.other')).toEqual([
-      '2 shapes of this drawing come from the copied pack "bad", which is in "packs/bad" but cannot be read: they keep their look and run as plain shapes until that pack can be read. "My shapes…" says why.',
+      '2 shapes of this drawing come from the copied pack "bad", which is in "packs/bad" but cannot be read: they keep their look and run as plain shapes. "My shapes…" says why.',
     ])
     expect(saidAtOpening('x-bad.thing', 'x-worse.thing')).toEqual([
-      '2 shapes of this drawing come from the copied packs "bad" and "worse", which are in "packs" but cannot be read: they keep their look and run as plain shapes until those packs can be read. "My shapes…" says why.',
+      '2 shapes of this drawing come from the copied packs "bad" and "worse", which are in "packs" but cannot be read: they keep their look and run as plain shapes. "My shapes…" says why.',
     ])
   })
 

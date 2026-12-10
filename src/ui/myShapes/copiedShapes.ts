@@ -204,11 +204,12 @@ const WORDS: Record<SaidOf, (packs: number, shapes: number, folder: string) => {
       : { which: 'are not read in this workspace', ends: ' until those packs are in "packs" under their names.' },
   // The pack is there, so no folder is named: a newer copy of it, laid over the older one, no longer has the shape.
   read: (packs, shapes) => ({ which: `${packs === 1 ? 'has' : 'have'} no such shape${shapes === 1 ? '' : 's'} now`, ends: '.' }),
-  // The pack is there too, and its row in the list of one's own shapes says why nothing of it is read.
-  unreadable: (packs, _shapes, folder) =>
-    packs === 1
-      ? { which: `is in "packs/${folder}" but cannot be read`, ends: ` until that pack can be read. "${MY_SHAPES}" says why.` }
-      : { which: 'are in "packs" but cannot be read', ends: ` until those packs can be read. "${MY_SHAPES}" says why.` },
+  // The pack is there too. Its row in the list of one's own shapes says why nothing of it is read, so no end is
+  // named here: the shorter sentence stands whole in the simple interface's line for a longer folder's name.
+  unreadable: (packs, _shapes, folder) => ({
+    which: packs === 1 ? `is in "packs/${folder}" but cannot be read` : 'are in "packs" but cannot be read',
+    ends: `. "${MY_SHAPES}" says why.`,
+  }),
 }
 
 /**
