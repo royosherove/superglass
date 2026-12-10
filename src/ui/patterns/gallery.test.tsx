@@ -147,6 +147,19 @@ describe('the questions of a pattern', () => {
     expect(document.activeElement?.closest('[data-question]')?.getAttribute('data-question')).toBe(pattern.questions[0].id)
   })
 
+  it('keep a digit typed in a number’s field: the search of the examples has no field while Patterns is in front, and takes no key there', () => {
+    openQuestions()
+    const number = document.activeElement as HTMLInputElement
+    expect(number.tagName).toBe('INPUT')
+    let left = true
+    act(() => {
+      left = number.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true }))
+    })
+    expect(left).toBe(true)
+    expect(document.activeElement).toBe(number)
+    expect(document.querySelector('.ex-search')).toBeNull()
+  })
+
   it('open at their head, wherever the cards were scrolled to', () => {
     act(() => openPatterns())
     const body = one('.k-dialog__body')

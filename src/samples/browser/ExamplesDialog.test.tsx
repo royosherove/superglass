@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerCommands } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import { phasesOf } from '../../model/phases'
@@ -12,6 +12,13 @@ import { useUI, withView } from '../../store/uiStore'
 import { ExamplesDialog } from '../../ui/ExamplesDialog'
 import { useGallery } from '../../ui/patterns/store'
 import { exampleTabs, loadThumbnails, START } from './catalog'
+import { findExamples, SEARCH_EXAMPLES } from './search'
+
+// The search itself, counted: one row reads that the dialog asks nothing of it until a letter is typed.
+vi.mock('./search', async (original) => {
+  const search = await original<typeof import('./search')>()
+  return { ...search, findExamples: vi.fn(search.findExamples) }
+})
 
 /**
  * The examples browser wired to the real stores, in a DOM without layout. Where the cards sit is faked (three
@@ -52,6 +59,28 @@ function press(key: string): void {
   act(() => {
     document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   })
+}
+
+/** The search's field, and what stands in the place of the strip while it holds a word. */
+const field = () => document.querySelector<HTMLInputElement>('.ex-search input')
+const found = () => document.querySelector('.ex-found')?.textContent ?? null
+const facts = (id: string) => card(id).querySelector('.ex-card__meta')?.textContent
+const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+
+/** Typing as a browser does it: each letter is a key where the keyboard is, and a key that nothing took is laid in the field under the keyboard. */
+function type(text: string): void {
+  for (const key of text) {
+    const at = document.activeElement
+    let left = true
+    act(() => {
+      left = at?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) ?? true
+    })
+    if (!left || !(at instanceof HTMLInputElement)) continue
+    act(() => {
+      setValue.call(at, at.value + key)
+      at.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
 }
 
 beforeEach(() => {
@@ -466,5 +495,135 @@ describe('ExamplesDialog', () => {
     const legend = document.querySelector('.ex-keys')!
     expect(legend.textContent).toMatch(/Move.*Open.*The tabs.*Close/)
     expect(legend.querySelectorAll('kbd kbd').length).toBeGreaterThanOrEqual(8)
+  })
+})
+
+describe('the search of the examples dialog', () => {
+  it('is one field, “Search examples”, above the strip of tabs; the first card keeps the keyboard as the dialog opens', () => {
+    open()
+    expect([field()?.placeholder, field()?.getAttribute('aria-label')]).toEqual([SEARCH_EXAMPLES, SEARCH_EXAMPLES])
+    expect(field()!.compareDocumentPosition(tabs()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(focused()).toBe('agent-platform-2027')
+    expect(found()).toBeNull()
+  })
+
+  it('takes a letter typed on a card: the keyboard goes to the field, the strip gives way to how many examples match, and the cards that are found stand under it, each with its kind first', () => {
+    open()
+    type('phases')
+    expect(field()?.value).toBe('phases')
+    expect(document.activeElement).toBe(field())
+    expect(tabs()).toEqual([])
+    expect(found()).toBe('2 examples match')
+    expect(shown()).toEqual(['ticket-in-three-phases', 'release-in-steps'])
+    expect(facts('ticket-in-three-phases')).toMatch(/^AI factories\. 3 phases, /)
+    expect(facts('release-in-steps')).toMatch(/^Operations\. 4 phases, /)
+  })
+
+  it('takes a letter or a digit from anywhere in the dialog: a tab of the strip, the button that closes it', () => {
+    open()
+    act(() => inFront().focus())
+    type('2')
+    expect([field()?.value, document.activeElement]).toEqual(['2', field()])
+    press('Escape')
+    act(() => dialog()!.querySelector<HTMLButtonElement>('.k-dialog__head button')!.focus())
+    type('r')
+    expect([field()?.value, document.activeElement]).toEqual(['r', field()])
+  })
+
+  it('leaves a letter alone that is typed with Ctrl, Cmd or Alt held', () => {
+    open()
+    for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      act(() => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true, cancelable: true, ...held }))
+      })
+    }
+    expect(field()?.value).toBe('')
+    expect(focused()).toBe('agent-platform-2027')
+  })
+
+  it('says “1 example matches” for one; where nothing is found it says what was typed and three words to try, and shows no card', () => {
+    open()
+    type('blank')
+    expect([found(), shown()]).toEqual(['1 example matches', ['blank']])
+    press('Escape')
+    type('xyz')
+    expect(found()).toBe('No example matches "xyz". Try "aws", "phases" or "review".')
+    expect(cards()).toEqual([])
+  })
+
+  it('opens the first card found by Enter in the field', () => {
+    open()
+    type('phases')
+    press('Enter')
+    expect(dialog()).toBeNull()
+    expect(doc().name).toBe('Ticket to pull request in three phases')
+  })
+
+  it('goes from the field to the first card by Down: the first found while it holds a word, the first of the tab in front while it is empty', () => {
+    open()
+    type('phases')
+    press('ArrowDown')
+    expect(focused()).toBe('ticket-in-three-phases')
+    press('Escape')
+    expect(document.activeElement).toBe(field())
+    press('ArrowDown')
+    expect(focused()).toBe('agent-platform-2027')
+  })
+
+  it('clears the field by Esc while it holds a word, from the field and from a found card: the tabs are back as they were, the keyboard in the field; Esc in the empty field closes the dialog', () => {
+    open()
+    show('Process')
+    const process = shown()
+    type('phases')
+    press('Escape')
+    expect(dialog()).not.toBeNull()
+    expect([field()?.value, found(), inFront().textContent, shown()]).toEqual(['', null, 'Process', process])
+    expect(document.activeElement).toBe(field())
+
+    type('phases')
+    press('ArrowDown')
+    press('Escape')
+    expect(dialog()).not.toBeNull()
+    expect([field()?.value, found(), inFront().textContent, shown()]).toEqual(['', null, 'Process', process])
+    expect(document.activeElement).toBe(field())
+
+    press('Escape')
+    expect(dialog()).toBeNull()
+  })
+
+  it('says “Clear” for Esc in its foot while the field holds a word, with no word of the tabs that are not there, and “Close” again once it is empty', () => {
+    open()
+    type('aws')
+    const legend = () => document.querySelector('.ex-keys')!.textContent
+    expect(legend()).toMatch(/Move.*Open.*Clear/)
+    expect(legend()).not.toMatch(/The tabs|Close/)
+    press('Escape')
+    expect(legend()).toMatch(/Move.*Open.*The tabs.*Close/)
+  })
+
+  it('has no field while Patterns is in front, and takes no letter and no digit typed there', () => {
+    open()
+    show('Patterns')
+    expect(field()).toBeNull()
+    type('a2')
+    expect([field(), found(), inFront().textContent]).toEqual([null, null, 'Patterns'])
+  })
+
+  it('forgets what was typed when the dialog closes: it opens on its tabs', () => {
+    open()
+    type('phases')
+    act(() => useUI.getState().openDialog(null))
+    open()
+    expect([field()?.value, found()]).toEqual(['', null])
+    expect(inFront().textContent).toBe('Start here')
+  })
+
+  it('asks nothing of the search as the dialog opens and as its tabs change: the first typed letter does', () => {
+    vi.mocked(findExamples).mockClear()
+    open()
+    show('AI factories')
+    expect(findExamples).not.toHaveBeenCalled()
+    type('p')
+    expect(findExamples).toHaveBeenCalledWith('p')
   })
 })

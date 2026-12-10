@@ -48,7 +48,7 @@ export interface ExampleCard {
 }
 
 /** A sample's document, or null when it cannot be built: one broken example must not take the browser down. */
-function build(id: string): ArchDocument | null {
+export function buildExample(id: string): ArchDocument | null {
   try {
     return loadSample(id)
   } catch (error) {
@@ -68,7 +68,7 @@ export function exampleCards(): readonly ExampleCard[] {
   if (cards) return cards
   const inOrder: ExampleCard[] = []
   for (const sample of LISTED) {
-    const doc = build(sample.id)
+    const doc = buildExample(sample.id)
     if (doc) inOrder.push(cardFor(sample, doc))
   }
   inOrder.push({
@@ -91,15 +91,20 @@ export interface ExamplesTab {
   cards: readonly ExampleCard[]
 }
 
+/** A card where cards of several kinds stand together: it says its category before its facts, the tab that holds more of its kind. */
+export function sayingKind(card: ExampleCard, kind: Category): ExampleCard {
+  return { ...card, meta: `${kind.name}. ${card.meta}` }
+}
+
 /**
  * The tabs for these cards, in order: "Start here", then each category that holds a card, with its cards in the
  * order they came in. A category that holds none has no tab.
  * "Start here" is a rule and no list: the first card of each category, which says its category before its
- * facts (the tab that holds more of its kind), then the cards of no category.
+ * facts (`sayingKind`), then the cards of no category.
  */
 export function tabsOf(categories: readonly Category[], all: readonly ExampleCard[]): ExamplesTab[] {
   const kinds = categories.map((category) => ({ ...category, cards: all.filter((card) => card.category === category.id) })).filter((kind) => kind.cards.length > 0)
-  const firsts = kinds.map((kind) => ({ ...kind.cards[0], meta: `${kind.name}. ${kind.cards[0].meta}` }))
+  const firsts = kinds.map((kind) => sayingKind(kind.cards[0], kind))
   return [{ id: START, name: 'Start here', cards: [...firsts, ...all.filter((card) => card.category === null)] }, ...kinds]
 }
 
@@ -117,7 +122,7 @@ export type Thumbnails = ReadonlyMap<string, string | null>
 function draw(render: SvgRenderer): Thumbnails {
   const out = new Map<string, string | null>()
   for (const sample of LISTED) {
-    const doc = build(sample.id)
+    const doc = buildExample(sample.id)
     out.set(sample.id, doc ? thumbnailMarkup(doc, render, `ex-${sample.id}`) : null)
   }
   return out

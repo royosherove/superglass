@@ -5,8 +5,9 @@ import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp } from './helpers.ts'
 
 /**
- * The browser of examples in tabs, as a person on the keyboard meets it, and its strip of tabs where it is
- * longest: every kind of example of the list with a tab, at the largest interface text, in a narrow window.
+ * The browser of examples in tabs, as a person on the keyboard meets it, its search by typing, and its strip of
+ * tabs where it is longest: every kind of example of the list with a tab, at the largest interface text, in a
+ * narrow window.
  */
 
 const DIALOG = '.ex-dialog'
@@ -142,7 +143,7 @@ test('at the largest text size in a window 800 wide, with a tab for every kind o
   expect(seen.strip.right - patterns.right).toBeLessThanOrEqual(8)
 })
 
-test('the strip stands where it stood whichever of the examples’ tabs comes in front, in a dialog that is lower for one card than for twelve; with Patterns in front it is lower by the line of Patterns’ sentence and no more', async ({ page }) => {
+test('the strip stands where it stood whichever of the examples’ tabs comes in front, in a dialog that is lower for one card than for twelve; with Patterns in front it is higher by the field’s row and lower by the line of Patterns’ sentence, and no more', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
@@ -150,23 +151,28 @@ test('the strip stands where it stood whichever of the examples’ tabs comes in
   // Once the dialog has come up: it grows into its place.
   await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
   const seen = async () => {
-    const [strip, dialog, sentence] = await Promise.all([
+    const [strip, dialog, sentence, field] = await Promise.all([
       page.locator(`${DIALOG} [role="tablist"]`).boundingBox(),
       page.locator(DIALOG).boundingBox(),
       // The sentence under the dialog's title: Patterns has one, the examples' tabs have none.
       page.locator(`${DIALOG} .k-dialog__desc`).evaluateAll((all) => all.reduce((sum, one) => sum + one.getBoundingClientRect().height, 0)),
+      // The search's field above the strip: the examples' tabs have it, Patterns has none.
+      page.locator(`${DIALOG} .ex-search`).evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top)),
     ])
-    return { stripTop: Math.round(strip!.y), height: Math.round(dialog!.height), sentence: Math.round(sentence) }
+    // The field's row: from the field's top to the strip's.
+    return { stripTop: Math.round(strip!.y), height: Math.round(dialog!.height), sentence: Math.round(sentence), fieldRow: field.length > 0 ? Math.round(strip!.y - field[0]) : 0 }
   }
   const first = await seen()
   expect(first.sentence).toBe(0)
+  expect(first.fieldRow).toBeGreaterThan(0)
   const heights = [first.height]
   for (const name of (await tabs(page).allTextContents()).slice(1)) {
     await page.locator(DIALOG).getByRole('tab', { name, exact: true }).click()
     await expect(tabInFront(page)).toHaveText(name)
     const now = await seen()
     expect(now.sentence > 0, `a sentence under the title with “${name}” in front`).toBe(name === 'Patterns')
-    expect(now.stripTop, `the strip’s top with “${name}” in front`).toBe(first.stripTop + now.sentence)
+    expect(now.fieldRow, `the field’s row with “${name}” in front`).toBe(name === 'Patterns' ? 0 : first.fieldRow)
+    expect(now.stripTop, `the strip’s top with “${name}” in front`).toBe(first.stripTop - first.fieldRow + now.fieldRow + now.sentence)
     heights.push(now.height)
   }
   // The case holds something only while the tabs differ in height.
@@ -191,5 +197,72 @@ for (const { ui, query } of INTERFACES) {
     expect(seen.cut).toEqual([])
     expect(seen.lowest, 'where the lowest card ends').toBeLessThanOrEqual(seen.cards!.bottom)
     expect(seen.toScroll, 'what the box of the cards has to scroll, px').toBe(0)
+  })
+
+  test(`in the ${ui} UI, letters typed on a card go to the field “Search examples”: the strip gives way to how many examples match and to their cards, each with its kind first; Esc clears the field and the tabs are back; Shift+Tab from the cards reaches the strip, where Left and Right go round, and once more the field; Enter in the field opens the first example found`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openApp(page, query)
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await expect(tabInFront(page)).toHaveText('Start here')
+    // Once the dialog has come up: it grows into its place.
+    await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
+    const field = page.locator(`${DIALOG} .ex-search input`)
+    const count = page.locator(`${DIALOG} .ex-found`)
+    const legend = page.locator(`${DIALOG} .ex-keys`)
+    await expect(field).toHaveAttribute('placeholder', 'Search examples')
+    const start = await cardNames(page)
+    expect(await underKeys(page)).toBe(start[0])
+    const before = await places(page)
+
+    // Typed with the keyboard on a card: the letters stand in the field, and the count where the strip stood.
+    await page.keyboard.type('phases')
+    await expect(field).toHaveValue('phases')
+    await expect(field).toBeFocused()
+    await expect(tabs(page)).toHaveCount(0)
+    const found = await cardNames(page)
+    expect(found.slice(0, 2)).toEqual(['Ticket to pull request in three phases', 'A release, rolled out in steps'])
+    await expect(count).toHaveText(`${found.length} examples match`)
+    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^Operations\. 4 phases, /)])
+    expect((await places(page)).cards!.top, 'where the cards begin under the count').toBe(before.cards!.top)
+    await expect(legend).toContainText('Clear')
+
+    // Down: the first card found. Esc there clears the field: the tabs are back as they were, the keyboard in the field.
+    await page.keyboard.press('ArrowDown')
+    expect(await underKeys(page)).toBe(found[0])
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveValue('')
+    await expect(field).toBeFocused()
+    await expect(tabInFront(page)).toHaveText('Start here')
+    expect(await cardNames(page)).toEqual(start)
+    expect((await places(page)).strip).toEqual(before.strip)
+    await expect(legend).toContainText('Close')
+
+    // A word that finds nothing: what was typed is said back with three words to try, over no card.
+    await page.keyboard.type('xyz')
+    await expect(count).toHaveText('No example matches "xyz". Try "aws", "phases" or "review".')
+    await expect(page.locator(`${DIALOG} .ex-card`)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // By the keyboard alone: Down to the cards, Shift+Tab to the strip, Left round to Patterns, which has no
+    // field, and Right back, Shift+Tab once more to the field.
+    await page.keyboard.press('ArrowDown')
+    expect(await underKeys(page)).toBe(start[0])
+    await page.keyboard.press('Shift+Tab')
+    await expect(tabInFront(page)).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(tabInFront(page)).toHaveText('Patterns')
+    await expect(field).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect(tabInFront(page)).toHaveText('Start here')
+    await expect(tabInFront(page)).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(field).toBeFocused()
+
+    // Typed in the field itself, capitals or not; Enter opens the first example found.
+    await page.keyboard.type('Phases')
+    await expect(count).toHaveText(`${found.length} examples match`)
+    await page.keyboard.press('Enter')
+    await expect(page.locator(DIALOG)).toHaveCount(0)
+    await expect.poll(() => drawingName(page)).toBe(found[0])
   })
 }

@@ -18,6 +18,36 @@
   align-self: start;
 }
 
+/*
+ * The dialog may come nearer to the window's edges than other dialogs do: the field above the strip takes its
+ * room from there, so that the two rows of "Start here" still fit in a 1280 x 720 window.
+ */
+.k-scrim:has(> .ex-dialog) {
+  padding-block: var(--sp-2);
+}
+
+/* The field stays as high as it is where the cards have to scroll. */
+.ex-search {
+  flex: none;
+}
+
+/*
+ * How many examples a search finds, in the place of the strip of tabs and as high as the strip, with its rule
+ * under it: the cards stand where they stood.
+ */
+.ex-found {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
 /* Groups of cards, each under its heading: the patterns and the reference factories by industry (src/ui/patterns). */
 .ex-sections {
   display: flex;
@@ -53,7 +83,7 @@
   grid-auto-rows: max-content;
   min-height: 0;
   margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-1));
-  padding: var(--sp-1) var(--sp-4) var(--sp-4) var(--sp-1);
+  padding: var(--sp-1) var(--sp-4) var(--sp-2) var(--sp-1);
   overflow-y: auto;
 }
 

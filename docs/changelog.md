@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- "Browse examples" has a search. Just type: the letters go to the field "Search examples", and the tabs give
+  way to the examples that match, with their count. It looks through every tab: an example's name, its
+  description, its kind and the names of the shapes in its drawing. Enter opens the first match; Esc clears
+  the search and brings the tabs back.
 - New shapes for a software factory: seven stations, five gates, a card "Factory definition" and a "Slot".
   Press `/` and type `abstract`. Typing `intake` now leads to the Intake station; before, it led to the
   Triage agent.
