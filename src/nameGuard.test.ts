@@ -310,6 +310,7 @@ describe('the allowed list', () => {
     ["the repository's address", 'git clone https://github.com/royosherove/superglass.git\ncd superglass\nnpm install', 'README.md'],
     ["the repository's address", '"homepage": "https://github.com/royosherove/superglass#readme",', 'package.json'],
     ["the repository's address", '"url": "https://github.com/royosherove/superglass/issues"', 'package.json'],
+    ["the website's address", 'Website: https://superglass.dev', 'README.md'],
     ['a made-up value', "const address = 'https://arch3d.example.com'", 'cli/doctor.test.ts'],
     ['a made-up value', "mkdtempSync(join(tmpdir(), 'arch3d-cli-'))", 'cli/cli.test.ts'],
     ["the tests' helper", "await arch3d(['list'])", 'cli/cli.test.ts'],
@@ -327,6 +328,12 @@ describe('the allowed list', () => {
     [HANDLES_EARLIER_NAME, '`window.__arch3d` still works: it is the same object.', 'docs/changelog.md'],
   ])('excuses, as %s: %s', (row, text, path) => {
     expect([...new Set(rows(text, path))]).toEqual([row])
+  })
+
+  it('excuses the website’s address whole, and no longer address that begins with it', () => {
+    expect(rows('Website: https://superglass.dev/docs', 'README.md')).toEqual(["the website's address"])
+    expect(rows('Website: https://superglass.dev.example.org', 'README.md')).toEqual([''])
+    expect(rows('Website: https://superglass.devices', 'README.md')).toEqual([''])
   })
 
   it('excuses a test’s made-up prefix and the tests’ helper in a test’s own file alone', () => {
