@@ -215,6 +215,11 @@ model c358344e76178662
 external dd3d22e7e216d993
 boundary 3d12f8a988bf595d
 tenant c9825733e7a8f457
+c4-person f533067a78febd1e
+c4-software-system 42d50403037256cf
+c4-external-system a4259b1e1aa03432
+c4-container dff7e25e80fc9fea
+c4-component c2c1f00fdbe9d523
 aws-bedrock-agents 6be37801f8d530bd
 aws-bedrock-knowledge-bases ce550ef4728e4cc8
 aws-bedrock-guardrails 5efb342509054851

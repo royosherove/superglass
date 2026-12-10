@@ -1,0 +1,14 @@
+{
+  "name": "C4 person",
+  "label": "Person",
+  "hint": "Someone using the system you describe",
+  "group": "Architecture",
+  "kind": "person",
+  "plain": true,
+  "style": { "fill": "#3d6dff" },
+  "size": { "width": 80, "depth": 90 },
+  "sim": { "role": "source" },
+  "words": "user actor role persona customer",
+  "run": { "as": "People", "role": "source", "every": 3600, "makes": "request" },
+  "order": 2150
+}

@@ -102,6 +102,7 @@ describe('a set that is added', () => {
     expect(said({ pictures: { 'AWS::S3::Bucket': picture() } })).toBe('There is no concept "AWS::S3::Bucket".')
     expect(said({ pictures: { bedrock: picture() } })).toBe('AWS\'s own icon is drawn for "bedrock" in every set: a set has no picture for it.')
     expect(said({ pictures: { tenant: picture() } })).toBe('"tenant" is a zone, which stays a region in every shape theme: a set has no picture for it.')
+    expect(said({ pictures: { 'c4-person': picture() } })).toBe('"c4-person" stays a plain shape in every shape theme: a set has no picture for it.')
     expect(said({ pictures: { inbox: 7 } })).toBe('The picture for "inbox" is not text: a picture is artwork text.')
     expect(said({ pictures: { inbox: picture('<script>alert(1)</script>') } })).toContain('The picture for "inbox" is not clean artwork: ')
     expect(said({ pictures: { inbox: picture('<script>alert(1)</script>') } })).toContain('script')

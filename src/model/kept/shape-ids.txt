@@ -215,6 +215,11 @@ model
 external
 boundary
 tenant
+c4-person
+c4-software-system
+c4-external-system
+c4-container
+c4-component
 aws-bedrock-agents
 aws-bedrock-knowledge-bases
 aws-bedrock-guardrails

@@ -98,16 +98,17 @@ export function hasOfficialPicture(conceptId: string): boolean {
 
 /**
  * The concepts a set can draw, in the catalogue's order: every concept but a zone (it stays a region in every
- * set) and one that has its maker's own picture (AWS's icon is drawn for it in every set). 203 today.
+ * set), a shape that stays plain (it is its outline in every set) and one that has its maker's own picture
+ * (AWS's icon is drawn for it in every set). 203 today.
  */
 export function drawableConcepts(): ConceptSpec[] {
-  return CONCEPTS.filter((concept) => concept.kind !== 'zone' && !hasOfficialPicture(concept.id))
+  return CONCEPTS.filter((concept) => concept.kind !== 'zone' && !concept.plain && !hasOfficialPicture(concept.id))
 }
 
 /**
  * The pictures a grammar makes, as the function a set brings to the registry (`registerShapeTheme`'s third
- * argument): artwork text for a concept a set can draw, null for anything else (a zone, an id that is no
- * concept). The same text for the same concept every time; each is made once, with the first question for it.
+ * argument): artwork text for a concept a set can draw, null for anything else (a zone, a shape that stays
+ * plain, an id that is no concept). The same text for the same concept every time; each is made once, with the first question for it.
  */
 export function makeSet(grammar: IconGrammar): ShapeThemeMaker {
   const made = new Map<string, string>()
@@ -132,7 +133,7 @@ export function makeSet(grammar: IconGrammar): ShapeThemeMaker {
     if (kept !== undefined) return kept
     // A resource type of CloudFormation wears its service's picture: a set makes none under the type's name.
     const concept = cfnType(conceptId) ? undefined : conceptById(conceptId)
-    if (!concept || concept.kind === 'zone') return null
+    if (!concept || concept.kind === 'zone' || concept.plain) return null
     const text = framedTile(
       { frame: frameOf(grammar, concept), paper: grammar.paper, ink: grammar.ink, pen: grammar.pen, dash: grammar.dash, corner: grammar.corner, bars: barsOf(concept.id) },
       grammar.sign === 'glyph' ? signNodes(signOf(concept)) : null,

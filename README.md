@@ -47,7 +47,8 @@ Run `npm link` once in the Superglass folder, and `superglass start` works in an
 ## Features
 
 - **2D and 3D**: draw shapes and connectors on layers, then press `3` to see the layers stack in 3D.
-- **Ready-made shapes**: about 200, from services and databases to AI agents, plus AWS's own service icons.
+- **Ready-made shapes**: about 200, from services and databases to AI agents, plus shapes for the C4 model and
+  AWS's own service icons.
 - **Diagrams that run**: click "AI factory" in the top bar to tell a story step by step, simulate a day of
   load, and find the bottleneck.
 - **Open to AI agents and scripts**: a command line, an MCP server and an HTTP API.

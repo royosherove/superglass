@@ -172,9 +172,9 @@ describe('the pair of one shape', () => {
     expect(pairOf([{ ...blue, style: { ...blue.style, ...asDrawn(blue) } }], DARK).repainted).toBeUndefined()
   })
 
-  it('every picture of "Icon tiles", the kinds of the rail among them: the row "Text" where it draws a mark; Person and Traces alone draw none', () => {
+  it('every picture of "Icon tiles", the kinds of the rail among them: the row "Text" where it draws a mark; Person, Traces and C4 person alone draw none', () => {
     const tiles = CONCEPTS.map((concept) => inTiles(concept.id))
-    expect(tiles.filter((node) => !rowsOf(node).includes('text')).map((node) => node.concept)).toEqual(['person', 'traces'])
+    expect(tiles.filter((node) => !rowsOf(node).includes('text')).map((node) => node.concept)).toEqual(['person', 'traces', 'c4-person'])
     expect(rowsOf(inTiles('ephemeral-agent'))).toEqual(['background', 'text', 'nameUnder'])
   })
 })

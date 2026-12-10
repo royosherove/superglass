@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readIconSet } from '../../art/check'
-import { createDocument, createNode } from '../../model/defaults'
+import { CONCEPTS, createDocument, createNode } from '../../model/defaults'
 import { loadSample } from '../../samples'
 import { showsOfSet } from './shows'
 import { iconsWork } from './work'
@@ -39,6 +39,17 @@ describe('what a set would show, for an agent\'s try', () => {
     }
     expect(showsOfSet(content('blueprint-grammar'), doc)[1]).toContain("Of the 3 concept shapes of this diagram, 0 would show a picture drawn by hand, 1 a picture from the grammar and 2 of AWS's own icons.")
     expect(showsOfSet(content('blueprint-pictures'), doc)[1]).toContain("Of the 3 concept shapes of this diagram, 0 would show a picture drawn by hand, 1 a picture of Icon tiles and 2 of AWS's own icons.")
+  })
+
+  it('leaves out every shape that stays plain: no set shows a picture for one', () => {
+    const doc = createDocument('Plain')
+    const plain = CONCEPTS.filter((concept) => concept.plain).map((concept) => concept.id)
+    expect(plain.length).toBeGreaterThan(0)
+    for (const concept of [...plain, 'queue']) {
+      const node = createNode({ concept, layerId: doc.groundLayerId })
+      doc.nodes[node.id] = node
+    }
+    expect(showsOfSet(content('blueprint-grammar'), doc)[1]).toContain('Of the 1 concept shapes of this diagram, 0 would show a picture drawn by hand, 1 a picture from the grammar.')
   })
 
   it('is what the kind\'s work answers a try with', () => {

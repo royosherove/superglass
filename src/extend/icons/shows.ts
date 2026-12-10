@@ -31,8 +31,8 @@ function diagramSaid(content: IconSetContent, doc: ArchDocument): string {
   for (const diagram of diagramsOf(doc)) {
     for (const node of Object.values(diagram.nodes)) {
       const concept = conceptById(node.concept)
-      // A zone stays a region in every set, and a shape with a picture of its own keeps it.
-      if (!concept || concept.kind === 'zone' || node.artSvg) continue
+      // A zone stays a region in every set, a shape that stays plain its outline, and a shape with a picture of its own keeps it.
+      if (!concept || concept.kind === 'zone' || concept.plain || node.artSvg) continue
       // A resource type of CloudFormation is drawn as the concept it wears, and is a plain shape in every set where it wears none.
       const drawnAs = cfnType(concept.id) ? concept.aws?.wears : concept.id
       if (drawnAs === undefined) continue

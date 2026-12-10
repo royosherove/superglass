@@ -288,6 +288,30 @@ describe("a shape whose file says it is one of AWS's", () => {
   })
 })
 
+describe('a shape whose file says it stays plain', () => {
+  const MAY_SAY: typeof LISTS = { ...LISTS, plain: true }
+
+  it('stays plain where its file says true, where its reader was told that a file may say so', () => {
+    expect(taken({ ...ROUTER, plain: true }, 'router', MAY_SAY)).toMatchObject({ shape: { plain: true }, left: [] })
+    expect(taken({ ...ROUTER, plain: false, glyph: 'bot' }, 'router', MAY_SAY)).toMatchObject({ shape: { glyph: 'bot' }, left: [] })
+    expect(taken({ ...ROUTER, plain: false }, 'router', MAY_SAY).shape).not.toHaveProperty('plain')
+    expect(taken(ROUTER, 'router', MAY_SAY).shape).not.toHaveProperty('plain')
+  })
+
+  it.each([
+    ['what is neither true nor false', { plain: 'yes' }, '"plain" must be true or false; it is "yes".'],
+    ['a glyph beside it', { plain: true, glyph: 'bot' }, 'A file says "plain" or "glyph", not both: a glyph is the sign on a shape\'s picture, and a shape that stays plain has no picture.'],
+  ])('refuses %s', (_what, said, sentence) => {
+    expect(faultsOf({ ...ROUTER, ...said }, 'router', MAY_SAY)).toEqual([sentence])
+  })
+
+  it('is a property nobody knows where its reader was not told so: a pack a person copied cannot say it', () => {
+    const read = taken({ ...ROUTER, plain: true })
+    expect(read.left).toEqual(['Ignored the unknown property "plain".'])
+    expect(read.shape).not.toHaveProperty('plain')
+  })
+})
+
 describe('a file that says too much, or what nobody sees', () => {
   const many = (count: number, letter: string): Record<string, number> => Object.fromEntries(Array.from({ length: count }, (_, index) => [`${letter}${index}`, 1]))
 

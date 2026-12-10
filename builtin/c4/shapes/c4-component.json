@@ -1,0 +1,12 @@
+{
+  "name": "C4 component",
+  "label": "Component",
+  "hint": "A unit of a container that does one job",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#a8d8ff" },
+  "size": { "width": 180, "depth": 100 },
+  "words": "controller",
+  "order": 2210
+}

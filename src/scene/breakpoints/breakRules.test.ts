@@ -89,6 +89,7 @@ describe('the one point a breakpoint’s sign stands over, so that it does not m
     // takes its sign with it. Paint on a slab stands a hair over the slab. The sets named here have a foot that
     // stands further off across the ground, each so far at the most: a picture's outline is reckoned by rays from
     // its middle and cuts a thin part of theirs short, and Classic draws a cloud and a person inside their boxes.
+    // A shape that stays plain is drawn as Classic draws it in every set.
     const near = { across: 0.5, up: 1.5 }
     const further: Record<string, number> = { pictograms: 0.6, 'factory-floor': 0.9, classic: 1.4, silhouettes: 2.8 }
     const off: string[] = []
@@ -100,7 +101,7 @@ describe('the one point a breakpoint’s sign stands over, so that it does not m
         const foot = markFoot(doc, node)
         const across = Math.hypot(foot.x - node.position.x - built.min.x, foot.z - node.position.z - built.min.z)
         const up = Math.abs(foot.y - nodeBaseY(doc, node) - built.max.y)
-        if (!(across <= (further[theme.id] ?? near.across) && up <= near.up)) off.push(`${concept.id} in ${theme.id}: ${across.toFixed(1)} across, ${up.toFixed(1)} up`)
+        if (!(across <= (further[concept.plain ? 'classic' : theme.id] ?? near.across) && up <= near.up)) off.push(`${concept.id} in ${theme.id}: ${across.toFixed(1)} across, ${up.toFixed(1)} up`)
       }
     }
     expect(off).toEqual([])

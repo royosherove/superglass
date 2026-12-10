@@ -130,12 +130,12 @@ describe('a drawing in a set from outside that is not there when it is read', ()
     giveBack()
   })
 
-  it('stands in for every concept of the catalogue that is not a zone, and for nothing that is no concept', () => {
+  it('stands in for every concept of the catalogue that is not a zone and does not stay plain, and for nothing that is no concept', () => {
     for (const concept of CONCEPTS) {
       const id = themeArtId('x-nowhere', concept.id)
-      if (concept.kind === 'zone') {
-        // A zone stays a region in every set: no set draws one.
-        expect(conceptLook(concept, 'x-nowhere').kind, concept.id).toBe('zone')
+      if (concept.kind === 'zone' || concept.plain) {
+        // A zone stays a region in every set, and a shape that stays plain its outline: no set draws one.
+        expect(conceptLook(concept, 'x-nowhere').kind, concept.id).toBe(concept.kind)
         continue
       }
       expect(id, concept.id).toBe(`x-nowhere/${concept.id}`)

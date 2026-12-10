@@ -31,10 +31,10 @@ export const MIXED_THEME = 'mixed'
 /** The general-purpose vocabularies: what the examples that are not about a software factory are built from. */
 export const VOCABULARIES: readonly ConceptGroup[] = ['Flow', 'Architecture']
 
-/** Every concept a theme may draw as a picture: the pack, then the vocabularies, in library order, zones aside. */
+/** Every concept a theme may draw as a picture: the pack, then the vocabularies, in library order, zones and the shapes that stay plain aside. */
 export function drawableConcepts(): ConceptSpec[] {
   return [...FACTORY_SECTIONS.flatMap(conceptsOf), ...CONCEPTS.filter((concept) => VOCABULARIES.includes(concept.group))].filter(
-    (concept) => concept.kind !== 'zone',
+    (concept) => concept.kind !== 'zone' && !concept.plain,
   )
 }
 

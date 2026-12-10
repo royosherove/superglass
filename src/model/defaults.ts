@@ -351,6 +351,12 @@ export interface ConceptSpec {
    * with none is as it always was, and a zone stays a region whatever it says.
    */
   glyph?: string
+  /**
+   * True for a shape that stays plain, where its own file says so (the shapes of the C4 model, whose boxes hold
+   * words): in every theme it is its basic shape in its own colour, as in `classic`, and no theme draws a
+   * picture of it.
+   */
+  plain?: true
   /** Everyday words the shape is also found by, where its own file gives them: the Library reads them before its own table of such words. */
   words?: string
   /** The id of the shape of the catalogue it runs as, where its own file names one (`runsLike`). */
@@ -369,7 +375,7 @@ export interface ConceptSpec {
  * in the order of the folders' names. A family of the Library is a pack, and so are a product's own shapes.
  */
 export const SHIPPED_PACKS: PackTaken<ShapeKind, ConceptGroup>[] = []
-const SHAPE_LISTS = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph, shipped: readBefore, awsCategories: AWS_CATEGORY_TABLE.map(([name]) => name) }
+const SHAPE_LISTS = { kinds: Object.keys(KINDS) as ShapeKind[], groups: CONCEPT_GROUPS, hasGlyph, shipped: readBefore, awsCategories: AWS_CATEGORY_TABLE.map(([name]) => name), plain: true }
 for (const found of shippedPacks()) SHIPPED_PACKS.push(takePack(found, 'shipped', SHAPE_LISTS))
 
 /** A shape of the packs read so far, by its id: the shapes a file can say it is like. */
@@ -566,8 +572,8 @@ export function nodeLabelPlacement(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg
 
 /**
  * The look of a concept in a theme. A theme that has artwork for the concept gives an artwork shape with the
- * artwork's footprint and colour and the name as a caption; otherwise (and always in the classic theme) it is
- * the concept's basic shape.
+ * artwork's footprint and colour and the name as a caption; otherwise (always in the classic theme, and in
+ * every theme for a concept that stays plain) it is the concept's basic shape.
  *
  * A concept with a glyph is never a bare shape in a theme with artwork: where the theme has no picture of its
  * own, the registry answers the theme's id for the concept with the `tiles` picture, else with a tile made at
@@ -577,8 +583,9 @@ export function nodeLabelPlacement(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg
 export function conceptLook(concept: ConceptSpec, themeId: string): ConceptLook {
   const artId = themeArtId(themeId, concept.aws?.wears ?? concept.id)
   const artwork = lookArtwork(artId)
-  // A zone is a region that holds other shapes: it stays a region whatever a theme draws for it.
-  if (artId && artwork && concept.kind !== 'zone') {
+  // A zone is a region that holds other shapes: it stays a region whatever a theme draws for it. A shape that
+  // stays plain stays its outline likewise.
+  if (artId && artwork && concept.kind !== 'zone' && !concept.plain) {
     return {
       kind: 'art',
       art: artId,

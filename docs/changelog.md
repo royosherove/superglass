@@ -13,6 +13,10 @@
   with a real agent.
 - The chat's "Folder" row has a "Describe repo" button. It writes a request for a new diagram of the folder's
   architecture into the message box. Nothing is sent until you press Enter.
+- New shapes for the C4 model: a person, a software system, an external system, a container and a component.
+  Press `/` and type `c4`. They stay plain shapes in every icon set.
+- If a workspace holds a pack of your own in a folder named `c4`, rename that folder: Superglass now comes with
+  a pack of that name.
 - "Zoom to 100%" (the keys 0 and Ctrl+0, or Cmd+0 on a Mac) now ends at 100% even when you press it while
   the view is still moving, for example right after "Zoom to fit". So does a zoom to a percent that a script
   or an agent asks for: it ends at that percent.

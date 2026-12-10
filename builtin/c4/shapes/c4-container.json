@@ -1,0 +1,12 @@
+{
+  "name": "C4 container",
+  "label": "Container",
+  "hint": "An app or a database that runs on its own, with its component diagram inside it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#45b6ff" },
+  "size": { "width": 200, "depth": 120 },
+  "words": "service microservice api backend frontend web spa browser mobile function",
+  "order": 2180
+}

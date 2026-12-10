@@ -10,8 +10,8 @@ own shapes, each kept in a drawing as `x-<folder>.<file>`); an icon set is not r
 A pack here brings one of two kinds:
 
 - **Shapes**: every shape of the Library, one small file a shape. A family of the Library is a pack (`agents/`,
-  `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`). [A pack of shapes](#a-pack-of-shapes)
-  says what a file holds.
+  `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`) and of the C4 model (`c4/`).
+  [A pack of shapes](#a-pack-of-shapes) says what a file holds.
 - **An icon set** (the other seven folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
   [Adding a set](#adding-a-set).
@@ -50,6 +50,7 @@ a shape by its id, so a file is not renamed. The file itself holds no id. What i
 | `words` | may | Everyday words the shape is also found by, such as `"db sql postgres store table"`: one line of 120 characters. Only what people type that the name, the label, the outline and the hint do not already say. |
 | `run` | may | Where the shape differs from its family when a diagram runs, such as `{ "takes": 0.1 }`. The fields, and what each takes, are the table `RUN_FIELDS` in `src/model/runRow.ts`. Three of them: `makes`, the work a shape that starts work makes, and `call`, the work a call into the shape carries, each name one of the kinds of work the app comes with (`request`, `event`, `signal`, `task`, `spec`, `change`, `pull-request`, `release`, `incident`, `result`, `lesson`, `approval`, `question`, `message`, `model-call`, `tool-call`, `context`, `memory`, `trace`, `file`); `outcomes` says how the work ends, such as `{ "passed": 0.8, "failed": 0.2 }`: 8 outcomes at the most, each a name of 1 to 24 letters, digits or spaces that starts with a letter, with its share from 0 to 1, and `{}` for work that ends one way. `as` names the family the shape runs as. |
 | `order` | may | Its place among the shapes of the catalogue, the smaller number first, whatever pack each is of. A file that says none stands last. |
+| `plain` | here only | `true`: in every icon set the shape is its outline, in its colour, its name where the outline puts it; no set draws a picture of it. Not together with `glyph`. |
 | `aws` | here only | `{ "category": "Developer Tools", "short": "CodePipeline" }`: where AWS shelves a shape that is AWS's own, and the short word for it. A pack in a workspace cannot say it. |
 
 A file is data, never code. A property the app does not know is left and said, and a file with a fault gives no
@@ -105,6 +106,9 @@ interfaces, the products of Strands and the Diagram shape) wears, in a theme wit
 it, the picture that theme has for the concept it is most like, under its own id. A theme that has drawn it
 shows its own: `tiles/iconSet/` holds a file for each shape of Kiro and of Strands, in the family's colour and
 with the shape's own sign. When the seven sets hold its files, its row leaves the table.
+
+A shape whose file says `plain` (the shapes of `c4/`) keeps its basic shape in every set: no set draws a picture
+of it, and it wears none.
 
 One exception to "concepts that have a file in that set are drawn with it": a concept that has an official
 picture is drawn with that picture in every theme here, whatever the set holds. Official pictures are the icons a

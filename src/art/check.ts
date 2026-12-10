@@ -16,8 +16,8 @@ import { wearsPictureOf } from './wears'
  * `scripts/art-check.mjs` calls it on a folder. Pure: it reads text and returns sentences.
  *
  * A set gives `pictures` (concept id to artwork text), a `grammar` (./grammar.ts), or both. Held to:
- * - every key is a concept a set can draw: a concept of the catalogue that is no zone and has no maker's own
- *   picture (AWS's icon is drawn for such a concept in every set);
+ * - every key is a concept a set can draw: a concept of the catalogue that is no zone, does not stay plain and
+ *   has no maker's own picture (AWS's icon is drawn for such a concept in every set);
  * - the parser has NOTHING to say of a picture, and nothing of its text is outside the format: no element, no
  *   attribute of the root and no declaration that the format has no word for (the parser drops an attribute of
  *   the root and a document type without a word);
@@ -312,6 +312,10 @@ export function readIconSet(input: unknown, options: CheckOptions = {}): ReadIco
         }
         if (spec.kind === 'zone') {
           problems.push(`${quote(concept)} is a zone, which stays a region in every shape theme: a set has no picture for it.`)
+          continue
+        }
+        if (spec.plain) {
+          problems.push(`${quote(concept)} stays a plain shape in every shape theme: a set has no picture for it.`)
           continue
         }
         if (hasOfficialPicture(concept) && !(options.builtIn && KEPT_IN_BUILT_IN.has(concept))) {

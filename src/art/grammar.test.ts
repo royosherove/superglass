@@ -97,6 +97,8 @@ describe('a set made from a grammar', () => {
     }
     const make = makeSet(BLUEPRINT)
     for (const zone of CONCEPTS.filter((concept) => concept.kind === 'zone')) expect(make(zone.id), zone.id).toBeNull()
+    // Nor for a shape that stays plain: it is its outline in every set.
+    expect(make('c4-container')).toBeNull()
     for (const no of ['no-such-concept', 'constructor', '']) expect(make(no), no).toBeNull()
     // Nor for a resource type of CloudFormation, with a service's picture to wear or with none.
     for (const type of ['AWS::S3::Bucket', 'AWS::AccountAccess::Application']) expect(make(type), type).toBeNull()

@@ -39,6 +39,11 @@ export interface ShapeLists<Kind extends string, Group extends string> {
    * come with the app, and for no pack a person copied.
    */
   awsCategories?: readonly string[]
+  /**
+   * Whether a file may say that its shape stays plain in every icon set (`plain`): for the shapes that come
+   * with the app, and for no pack a person copied.
+   */
+  plain?: boolean
 }
 
 /** A shape as its file says it, under the id its file's name gives. */
@@ -55,6 +60,8 @@ export interface ShapeSaid<Kind extends string, Group extends string> {
   /** The settings of its data flow in which it differs from any other shape. */
   sim?: Partial<NodeSim>
   glyph?: string
+  /** True where its file says so: the shape is its outline in every icon set, and no set draws a picture of it. */
+  plain?: true
   /** Everyday words it is also found by, as one line. */
   words?: string
   /** Where it differs from its family in a run; `as` is the family it runs as, where that is not the one it is listed in. */
@@ -194,6 +201,18 @@ function glyphOf(value: unknown, hasGlyph: (name: string) => boolean, faults: st
   return undefined
 }
 
+/**
+ * Whether the file says that its shape stays plain. What is neither true nor false is a fault, and so is a glyph
+ * beside it: the two say opposite things of the shape in an icon set.
+ */
+function plainOf(raw: Raw, faults: string[]): boolean {
+  const value = own(raw, 'plain')
+  if (value === undefined || value === false) return false
+  if (value !== true) faults.push(`"plain" must be true or false; it is ${describe(value)}.`)
+  else if (own(raw, 'glyph') !== undefined) faults.push('A file says "plain" or "glyph", not both: a glyph is the sign on a shape\'s picture, and a shape that stays plain has no picture.')
+  return value === true
+}
+
 function orderOf(value: unknown, faults: string[]): number | undefined {
   if (value === undefined) return undefined
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
@@ -308,6 +327,11 @@ function awsOf(raw: Raw, categories: readonly string[], faults: string[], left: 
   return typeof short === 'string' ? { category, short: cutTo(oneLine(short), PACK_LIMITS.name).trim() } : { category }
 }
 
+/** What only a shape that comes with the app may say, each where its reader was handed the leave: a pack a person copied is handed neither. */
+function saidHereOnly(lists: ShapeLists<string, string>): string[] {
+  return [...(lists.awsCategories ? ['aws'] : []), ...(lists.plain ? ['plain'] : [])]
+}
+
 function looksLike(lists: ShapeLists<string, string>): string {
   return `It looks like { "name": "Router", "hint": "Sends each request to the agent that can answer it", "group": "${lists.groups[0]}", "kind": "${lists.kinds[0]}" }.`
 }
@@ -327,7 +351,7 @@ export function readShape<Kind extends string, Group extends string>(id: string,
   if (!isRecord(raw)) return { ok: false, faults: [`A shape's file must be one JSON object; it is ${describe(raw)}. ${looksLike(lists)}`] }
 
   const faults: string[] = []
-  const left = unknownIn(raw, lists.awsCategories ? [...SAID, 'aws'] : SAID)
+  const left = unknownIn(raw, [...SAID, ...saidHereOnly(lists)])
   const name = mustSay(raw, 'name', PACK_LIMITS.name, 'what the shape is called', faults)
   const hint = mustSay(raw, 'hint', EXTENSION_LIMITS.about, 'what the shape is for, in one sentence', faults)
   const liked = likedOf(raw, lists.shipped, faults)
@@ -340,6 +364,7 @@ export function readShape<Kind extends string, Group extends string>(id: string,
   const size = lent('size') ? liked?.size : sizeOf(raw, faults, left)
   const sim = lent('sim') ? liked?.sim : simOf(raw, faults)
   const glyph = glyphOf(own(raw, 'glyph'), lists.hasGlyph, faults, left)
+  const plain = lists.plain ? plainOf(raw, faults) : false
   const words = wordsOf(raw, faults, left)
   const run = runOf(raw, lists.groups, faults)
   const aws = lists.awsCategories ? awsOf(raw, lists.awsCategories, faults, left) : undefined
@@ -351,6 +376,7 @@ export function readShape<Kind extends string, Group extends string>(id: string,
   if (size) shape.size = size
   if (sim) shape.sim = sim
   if (glyph) shape.glyph = glyph
+  if (plain) shape.plain = true
   if (words) shape.words = words
   if (run) shape.run = run
   if (liked) shape.like = liked.like

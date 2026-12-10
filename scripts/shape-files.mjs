@@ -54,6 +54,7 @@ function fileOf(shape, order) {
     hint: shape.hint,
     group: shape.group,
     kind: shape.kind,
+    plain: shape.plain,
     like: shape.like,
     glyph: shape.glyph,
     style: shape.style,

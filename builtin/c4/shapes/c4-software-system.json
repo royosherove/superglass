@@ -1,0 +1,12 @@
+{
+  "name": "C4 software system",
+  "label": "Software system",
+  "hint": "The system you describe, with its container diagram inside it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#3d6dff" },
+  "size": { "width": 200, "depth": 120 },
+  "words": "application product service",
+  "order": 2160
+}

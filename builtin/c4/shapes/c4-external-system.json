@@ -1,0 +1,13 @@
+{
+  "name": "C4 external system",
+  "label": "External system",
+  "hint": "A system that others build; the one you describe depends on it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "plain": true,
+  "style": { "fill": "#8a94a6" },
+  "size": { "width": 200, "depth": 120 },
+  "words": "third party saas vendor partner",
+  "run": { "by": "system", "takes": 1 },
+  "order": 2170
+}
