@@ -188,7 +188,7 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 | `superglass view <diagram> open <shape>` / `close` | open the diagram inside a shape; go back out |
 | `superglass view <diagram> say <message> [--tone info\|success\|error]` | show a short message on screen |
 | `superglass live <diagram> < events` | pass [live events](live-feed.md) on to every tab that has the diagram open: one JSON value a line on standard input, an event (`{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them) or a list of events. The shapes and the connector an event names light up for a moment. Up to 500 events go in one message, at the most 50 messages a second for one diagram; the events are sent when standard input has ended. Prints `Passed 3 events on to 1 tab.`; exit 0 when a tab got events, 5 when none did, 2 when standard input held no event |
-| `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part lead\|load] [--what-if <name>\|none] [--lens <lens>] [--work lead\|<n>\|slowest\|costliest\|failed] [--pick <shape>] [--play \| --beat <n> \| --time <s>] [--present \| --no-present]` | go to the AI factory interface and take this scenario in hand; open that view; choose the part on the stage (the lead, or the load); put a what-if on the stage (`none` takes it off) and a lens (what the shapes show and what is lit: `none`, `setup`, `by`, `memory`, `unattended`, `record`, `people`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`); follow a piece of work; select a shape by what is written on it and bring it into view (in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it); play it, or go to step `n` (1 is the first) or to a moment and stop there; present, or leave presenting. With `--work` the answer says which piece of work is followed (`Following "Task 12".`), and `superglass view <diagram>` then says all of it in words. Exit 4 for a what-if, a step, a shape or a piece of work that is not there (with what is), 2 for a part, a lens or a `--work` that is not one |
+| `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part lead\|load] [--what-if <name>\|none] [--lens <lens>] [--work lead\|<n>\|slowest\|costliest\|failed] [--pick <shape>] [--play \| --beat <n> \| --time <s>] [--present \| --no-present]` | go to the AI factory interface and take this scenario in hand; open that view; choose the part on the stage (the lead, or the load); put a what-if on the stage (`none` takes it off) and a lens (what the shapes show and what is lit: `none`, `setup`, `by`, `memory`, `unattended`, `record`, `people`, `teams`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`); follow a piece of work; select a shape by what is written on it and bring it into view (in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it); play it, or go to step `n` (1 is the first) or to a moment and stop there; present, or leave presenting. With `--work` the answer says which piece of work is followed (`Following "Task 12".`), and `superglass view <diagram>` then says all of it in words. Exit 4 for a what-if, a step, a shape or a piece of work that is not there (with what is), 2 for a part, a lens or a `--work` that is not one |
 
 These change what is on screen in every tab that has the diagram open and **never the diagram**: nothing is saved
 and there is nothing to undo ([the view](api.md#the-view-what-a-person-is-looking-at-and-changing-it)). They need
@@ -220,6 +220,7 @@ browser, and work on a server, a workspace folder or a file alike.
 | `superglass scenario <diagram> <name> --remove-what-if <name> [--dry-run]` | take ONE what-if away, by its name or id; the others and every kept run stay |
 | `superglass scenario <diagram> <name> --remove [--dry-run]` | remove it |
 | `superglass run <diagram> [<scenario>] [--part lead\|load] [--what-if <name>\|none] [--compare no-what-if\|as-drawn\|<what-if>\|<kept run>] [--trace lead\|<n>\|slowest\|costliest\|failed] [--import <file\|->] [--plays] [--at <seconds>\|worst] [--prove] [--seed <n>] [--lucks <n>] [--as-drawn] [--keep <name>] [--phase <name>]` | run a scenario (default: the diagram's first, else "A working day") and print what it came to: first the headline the app's strip shows, for a load the verdict in one sentence and the rows of the card, then what is worth a look (each finding with its fixes by name), the expectations and where work waited most, and for a load the bottleneck: the one place that limits how much the factory gets done, or that there is none, in the sentence of the app's Bottleneck card. The result is simulated, and the last line says so |
+| `superglass pattern list \| show <pattern> \| make <pattern> [--answer <question>=<answer>]… [--reference <file>] [--name <name>] [--id <id>] [--theme <theme>] [--dry-run]` | start from a pattern: answer a few questions and get a factory that runs, with its story and its load. `list`: every pattern with its questions, and the reference factories that ship; `show`: one pattern, with each question, what may be answered and the usual answer; `make`: makes the drawing and puts it into the workspace, and says what it made, the answers it used, what is left to fix, whether the factory keeps up with its work, and the figures that verdict stands on. `--answer`: an answer, as `list` offers it, once for each question (`--answer work=60 --answer review=person`); a question with no `--answer` gets its usual answer. `--dry-run`: keep nothing, say what would be made. `--reference <file>`: make from a reference factory's file (answers somebody signed, or their drawing) in place of `<pattern>`. `--name`, `--id`, `--theme`: the drawing's name, its id in the workspace, the shape theme to draw it in |
 
 What the flags of `superglass run` do:
 
@@ -536,7 +537,7 @@ on and the server takes it while that view is added and on, and says why not oth
 
 | Command | |
 | --- | --- |
-| `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then the report of `doctor`. See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
+| `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
 | `superglass doctor [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>]` | start the [server](api.md#start-the-server). `--open` opens the app. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
@@ -560,10 +561,15 @@ To use the app, read [running.md](running.md).
 
 `superglass start` is `superglass serve` with the sure choices, never a second server. It runs `serve` in the
 background, opens the app in the browser (`--no-open`, or `SUPERGLASS_NO_BROWSER=1`: it prints the address
-instead) and prints the report of `doctor`. Every option of `serve` passes through. What differs is the
+instead) and says what is missing. Every option of `serve` passes through. What differs is the
 workspace: `serve` keeps `./diagrams` of the folder it was run in; `start` keeps ONE folder whichever folder it
 was run in: `--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`. So the diagrams of a `serve` stay where they
 are, and `start` shows a new, empty workspace unless it is given that folder.
+
+After its own lines `start` prints only these lines of `doctor`'s report: a line `no` for a part the app needs
+or for an error in the agents' settings, every line `?`, and the first agent's line while no agent is
+installed and signed in. Then, after an empty line, who can reach the app. It prints no line `ok` and no line
+about pictures: `doctor` prints the whole report. Its line `Workspace` says how many diagrams the folder holds.
 
 - Run in a folder that has diagrams in `./diagrams`, it says how many and gives the line that runs the app on them
   (`npx superglass stop`, then `npx superglass start --dir ./diagrams`: an app is showing another folder whenever it is said), then the line that shows one (`npx superglass open <diagram>`). It looks and counts: it never moves or copies a diagram.
@@ -582,7 +588,7 @@ are, and `start` shows a new, empty workspace unless it is given that folder.
   that `start` made is said to be new and empty.
 - Where the server on the port shows ANOTHER folder (a plain `superglass serve`, say), it starts nothing: it says
   which folder that app shows, opens that app, gives the line that runs this workspace in its place
-  (`npx superglass stop`, then `npx superglass start`), prints the report of that app and exits with 4.
+  (`npx superglass stop`, then `npx superglass start`), says what is missing in that app and exits with 4.
 
 Otherwise it exits as its report does: 0 when the app is whole, 1 when a needed part is missing. `--json`
 prints `{ url, workspace, app, started, opened, report }`, with `pid` and `log` where a server was started,

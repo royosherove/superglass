@@ -32,6 +32,9 @@ export const NOT_SEEN = 'cannot be seen from here'
 
 const WARNING = 'Nothing asks who a person is: do not open this port to a network.'
 
+/** How the line of the workspace begins under the line that says where the app runs: `serve` begins its own the same way. */
+const WORKSPACE = '  Workspace  '
+
 /** `start` as a person would type it again, with the folder they named. */
 export function startAgain(dir: string | undefined, windows = process.platform === 'win32'): string {
   return dir === undefined ? START_LINE : `${START_LINE} --dir ${quoted(dir, windows)}`
@@ -51,6 +54,14 @@ export function stopLine(address: string, env: NodeJS.ProcessEnv): string {
  */
 export function portAgain(address: string, env: NodeJS.ProcessEnv): string {
   return address === defaultServerUrl(env) ? '' : ` --port ${new URL(address).port}`
+}
+
+/**
+ * The lines of `start` with how many diagrams the workspace holds on their line "Workspace", in the words of
+ * `doctor`'s report. Lines that name a folder in a sentence have no such line, and stay as they are.
+ */
+export function withDiagrams(lines: string, diagrams: number): string {
+  return lines.replace(new RegExp(`^${WORKSPACE}.*$`, 'm'), (line) => `${line} (${plural(diagrams, 'diagram')})`)
 }
 
 const installed = (name: string, version: string | undefined): string => `${name} is installed${version === undefined ? '' : `, version ${version}`}`
@@ -179,11 +190,11 @@ export const startWords = {
   /** Under the lines of an app that was already running, which do not say it: how that app is stopped. */
   stopIt: (stop = STOP_LINE): string => `  Stop it with: ${stop}`,
   /** `start` with no port, while the app of this workspace answers on the port an earlier `start` was given or took. */
-  startedEarlier: (address: string, workspace: string): string => `${NAME.display} is already running at ${address}, where an earlier "start" started it.\n  Workspace  ${workspace}`,
+  startedEarlier: (address: string, workspace: string): string => `${NAME.display} is already running at ${address}, where an earlier "start" started it.\n${WORKSPACE}${workspace}`,
   /** Under the lines of a start that made its folder: a mistyped --dir shows an empty app, and this says why. */
   madeWorkspace: '  That workspace folder did not exist: it was made now, and it is empty.',
   /** Two `start` typed at once: the other one's server took the port while this one's was starting. */
-  startedMeanwhile: (address: string, workspace: string): string => `${NAME.display} is already running at ${address}: another "start" started it a moment ago.\n  Workspace  ${workspace}`,
+  startedMeanwhile: (address: string, workspace: string): string => `${NAME.display} is already running at ${address}: another "start" started it a moment ago.\n${WORKSPACE}${workspace}`,
   /** `start` on another port or host (`asked`: those options as they were typed) while the app of the very workspace asked for already runs, on the usual address or where an earlier `start` put it: never a second server on one folder. */
   sameWorkspace: (address: string, workspace: string, asked: string, again: string, stop = STOP_LINE): string =>
     `${NAME.display} is already running at ${address} with this workspace, ${workspace}: that is the app that opens now, and no second one was started (${asked}).\nTo run it that way instead: ${stop}, then ${again} ${asked}`,

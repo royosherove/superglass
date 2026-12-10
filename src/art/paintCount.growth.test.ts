@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { processorMs, quickestAndLast, quickestOf } from '../testing/time'
+import { quickestAndLast, quickestOf, steadyMs } from '../testing/time'
 import { mayReadLabel, paintOf } from './paintCount'
 import {
   CARRIES_A_TEXT,
@@ -40,8 +40,8 @@ const DEAREST = 8
 function timesDearer(write: (count: number) => string): number {
   for (const small of [64, 1_024]) paintOf(write(small), () => 0)
   const [few, many] = [write(FEW), write(MANY)]
-  const least = quickestOf(5, () => paintOf(few, () => 0), processorMs)
-  const { ms, last } = quickestAndLast(5, () => paintOf(many, () => 0), processorMs)
+  const least = quickestOf(5, () => paintOf(few, () => 0), steadyMs)
+  const { ms, last } = quickestAndLast(5, () => paintOf(many, () => 0), steadyMs)
   expect(last).toBeTypeOf('number')
   return ms / least
 }

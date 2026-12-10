@@ -32,13 +32,15 @@ npx superglass start     # every time you want the app
 
 ```text
 Superglass is running at http://127.0.0.1:4317 in the background (process 41873)
-  Workspace  /home/ada/superglass-diagrams
+  Workspace  /home/ada/superglass-diagrams (3 diagrams)
   Log        /tmp/superglass-serve-1795707146830.log
   Stop it with: npx superglass stop
 Opening http://127.0.0.1:4317 in your browser. If no window comes, open that address yourself.
 ```
 
-and under it the report of [`doctor`](#does-it-work). The workspace is the folder your diagrams are kept in:
+and under it one more line: who can reach the app. If something the app needs is missing or not known, lines
+that begin `no` or `?` say so above that line; [`doctor`](#does-it-work) prints the whole report. The
+workspace is the folder your diagrams are kept in:
 `superglass-diagrams` in your home, whichever folder you ran `start` from. With `--no-open` (or the variable
 `SUPERGLASS_NO_BROWSER=1`) no browser is opened and `start` prints the address to open; on a computer with no
 desktop no window comes, and that line says what to do.

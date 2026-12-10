@@ -11,7 +11,7 @@ import { TECH } from '../src/name.mjs'
 import { ArchClient } from './client'
 import { EXIT } from './errors'
 import { arch3d, homeOf, testServer } from './host/testing'
-import { startAgain, startWords } from './host/words'
+import { startAgain, startWords, withDiagrams } from './host/words'
 
 /**
  * `superglass start` against a server that already runs, started in this process. (A unit test cannot start one in
@@ -53,19 +53,22 @@ async function serving(dir: string, body: (server: RunningServer, env: NodeJS.Pr
 }
 
 describe('start where the app already runs on its workspace', () => {
-  it('says so from any folder, names the workspace by its whole path, and prints doctor’s report of it', async () => {
+  it('says so from any folder, names the workspace by its whole path with how many diagrams it holds, and prints no line "ok"', async () => {
     await serving(homeWorkspace, async (server, env) => {
       const elsewhere = path.join(root, 'elsewhere')
       await mkdir(elsewhere, { recursive: true })
       const ran = await arch3d(root, ['start'], { cwd: elsewhere, env })
       const lines = ran.out.split('\n')
-      expect(lines.slice(0, 2)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${homeWorkspace}`])
+      expect(lines.slice(0, 2)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${homeWorkspace} (0 diagrams)`])
       // The tests run with SUPERGLASS_NO_BROWSER, and `start` says what that meant.
       // The app was there before this command: how it is stopped is said here, as a first start says it.
       expect(lines[2]).toBe(startWords.stopIt())
       expect(lines[2]).toBe('  Stop it with: npx superglass stop')
       expect(lines[3]).toBe(`${NOT_OPENED} Open ${server.url} yourself.`)
-      expect(lines.slice(4, 7)).toEqual(['', expect.stringMatching(/^(ok {3}|\? {4})Superglass \d/), `ok   The server answers at ${server.url}`])
+      // Under them only what is missing: no line "ok", no agent's line while one is installed, nothing of pictures.
+      expect(lines[4]).toBe('')
+      expect(lines.filter((line) => line.startsWith('ok'))).toEqual([])
+      expect(ran.out).not.toMatch(/Agent:|Pictures/)
       expect(lines.at(-1)).toMatch(/^Reached from: this computer only\./)
       const json = (await arch3d(root, ['start', '--json'], { cwd: elsewhere, env })).json()
       expect(json).toMatchObject({ url: server.url, workspace: homeWorkspace, started: false, opened: false, report: { running: true, here: true } })
@@ -115,7 +118,7 @@ describe('start where the home holds the workspace folder under the word before 
     await serving(todays, async (server, env) => {
       const ran = await arch3d(own, ['start'], { env })
       const lines = ran.out.split('\n')
-      expect(lines.slice(0, 3)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${todays}`, startWords.stopIt()])
+      expect(lines.slice(0, 3)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${todays} (0 diagrams)`, startWords.stopIt()])
       expect(lines[3]).toBe(startWords.otherHome(2, earlier))
       expect(lines[3]).toBe(`${OTHER_HOME}${earlier}, with 2 diagrams that are not shown here. To run the app on those: npx superglass stop, then npx superglass start --dir ${earlier}`)
       expect(lines[4]).toBe(`${NOT_OPENED} Open ${server.url} yourself.`)
@@ -161,12 +164,24 @@ describe('start where the home holds the workspace folder under the word before 
     const earlier = path.join(homeOf(own), EARLIER)
     await serving(earlier, async (server, env) => {
       const ran = await arch3d(own, ['start'], { env })
-      expect(ran.out.split('\n').slice(0, 2)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${earlier}`])
-      expect(ran.out).toContain('(2 diagrams)')
+      expect(ran.out.split('\n').slice(0, 2)).toEqual([`Superglass is already running at ${server.url}`, `  Workspace  ${earlier} (2 diagrams)`])
       expect(ran.out).not.toContain(OTHER_HOME)
       expect(ran.code).not.toBe(EXIT.refused)
       expect(await readdir(homeOf(own))).toEqual([EARLIER])
     })
+  })
+})
+
+describe('start’s line "Workspace"', () => {
+  it('says how many diagrams the folder holds, in the lines of a first start, and leaves the other lines as they are', () => {
+    // A unit test cannot start a server in the background: these are the lines "serve" prints for one.
+    const first = ['Superglass is running at http://127.0.0.1:4317 in the background (process 41873)', '  Workspace  /home/ada/superglass-diagrams', '  Log        /tmp/superglass-serve-1795707146830.log', '  Stop it with: npx superglass stop']
+    expect(withDiagrams(first.join('\n'), 1).split('\n')).toEqual([first[0], '  Workspace  /home/ada/superglass-diagrams (1 diagram)', first[2], first[3]])
+  })
+
+  it('adds no count to lines that name a folder in a sentence', () => {
+    const said = startWords.otherFolder('http://127.0.0.1:4317', '/work/diagrams', '/home/ada/superglass-diagrams', startAgain(undefined))
+    expect(withDiagrams(said, 2)).toBe(said)
   })
 })
 
@@ -199,8 +214,7 @@ describe('start in a folder that has diagrams of its own in ./diagrams', () => {
   it('does not say it where ./diagrams is the folder that was asked for', async () => {
     await serving(path.join(project, 'diagrams'), async (server, env) => {
       const ran = await arch3d(root, ['start', '--dir', './diagrams'], { cwd: project, env })
-      expect(ran.out).toContain(`Superglass is already running at ${server.url}\n  Workspace  ${path.join(project, 'diagrams')}`)
-      expect(ran.out).toContain('(2 diagrams)')
+      expect(ran.out).toContain(`Superglass is already running at ${server.url}\n  Workspace  ${path.join(project, 'diagrams')} (2 diagrams)\n`)
       expect(ran.out).not.toContain('of its own')
     })
   })
@@ -218,8 +232,10 @@ describe('start where the server on the port shows another folder', () => {
       // The line to copy stands by itself.
       expect(lines[1]).toBe(`To run ${homeWorkspace} instead: npx superglass stop, then npx superglass start`)
       expect(lines[2]).toBe(`${NOT_OPENED} Open ${server.url} yourself.`)
-      // The report is of the app that is shown, and that app already shows this folder's diagrams.
-      expect(ran.out).toContain(`ok   Workspace: ${theirs} (2 diagrams)`)
+      // What is missing is said of the app that is shown. Its folder stands in the sentence above, so no line counts its diagrams.
+      expect(lines.filter((line) => line.startsWith('ok'))).toEqual([])
+      expect(ran.out).not.toContain('(2 diagrams)')
+      // That app already shows this folder's diagrams.
       expect(ran.out).not.toContain('of its own')
       expect((await arch3d(root, ['start', '--json'], { cwd: project, env })).json()).toMatchObject({ url: server.url, workspace: theirs, app: true, asked: homeWorkspace, started: false, report: { running: true } })
     })

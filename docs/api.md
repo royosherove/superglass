@@ -2544,7 +2544,7 @@ that these doors alone have, the design document as text):
 
 With a `what` other than the diagram, and for a picture or a video of a run, these say which run: `scenario`
 (its id or name; default: the document's first), `part` (`"lead"` or `"load"`), `whatIf` (a what-if's name or
-id), `lens` (what the shapes show and what is lit, one of the twelve of
+id), `lens` (what the shapes show and what is lit, one of the thirteen of
 [the `factory` action](#post-apidiagramsidui); its legend is in the picture), `work` (`"lead"`, a number,
 `"slowest"`, `"costliest"`, `"failed"`: the piece of work to trace, or to follow in a picture), and `beat` or
 `time` (the step, 0 the first, or the seconds into the run that a picture shows). The five as `md` are written
@@ -3029,7 +3029,7 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `scenario` | the id of the scenario in hand |
 | `part` | the part of it on the stage: `"lead"` or `"load"` |
 | `whatIf` | the name of the what-if on the stage, or `null` |
-| `lens` | the lens of the open view (the twelve ids of the `factory` action below) |
+| `lens` | the lens of the open view (the thirteen ids of the `factory` action below) |
 | `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
 | `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels") |
 | `presenting` | whether the tab is presenting (the interface hidden, only the stage shown): in AI factory the steps of the run, in Basic the drawing's saved views, one after another |
@@ -3108,12 +3108,12 @@ that has the diagram open:
 | `{ "type": "openDiagram", "shape": "…" }` | opens the diagram inside a shape (the sub-diagram's id or name works too), with the whole diagram in frame: its start view is for a person's own press |
 | `{ "type": "closeDiagram" }` | goes back one level |
 | `{ "type": "toast", "message": "…", "tone": "info" \| "success" \| "error" }` | shows a short message (300 characters at most) |
-| `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, and with a run where work waits, how busy, cost, time, outcomes) and presenting (any of the eight) |
+| `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "teams" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, teams, and with a run where work waits, how busy, cost, time, outcomes) and presenting (any of the eight) |
 | `{ "type": "playback", "do": "play" \| "pause" \| "restart" \| "step" \| "back" \| "seek", "beat": n, "time": seconds, "follow": "lead" \| "slowest" \| "costliest" \| "failed" \| n, "pick": "…" }` | plays, pauses or steps the scenario in hand; `beat` (a step, 0 the first) or `time` (seconds into the run) is where to go, alone with `seek` (which leaves it playing or paused as it was) or before the verb ("play from step 3", "pause at step 3"); `follow` a piece of work: the scenario's lead, the first of the list of all work by "Slowest first", "Costliest first" or "Failures first", or the one with that number in its name (1 is the first that entered; "Pull request 27" is 27); `pick` a shape by what is written on it or by its id: it is selected and brought into view (its diagram opened, its layer shown), and in Observe its first row is picked; in the other views what waits for it is lit, where work waits for it, and the camera frames it together with the shape; while the tab presents the shape is brought into view and nothing is left selected. In Basic there is nothing to play: send `factory` first |
 
 What was written against the first version still reads: `"overlay"` in the `factory` action means `lens`, and
 `"follow": "first"` means `"lead"`. Refused, with what is there: a what-if the scenario does not have (the
-answer lists its what-ifs), a lens that is not one of the twelve, `"part": "load"` of a scenario that has no
+answer lists its what-ifs), a lens that is not one of the thirteen, `"part": "load"` of a scenario that has no
 load, a `follow` of 0 or of a piece of work the run does not have, a `pick` that names no shape, and a `beat`
 past the last step of the run the tab will have on its stage (the answer says how many it has). A what-if and a `"part": "load"` in an action that names
 no scenario are those of the scenario the tab last reported.

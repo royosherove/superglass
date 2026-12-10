@@ -46,6 +46,7 @@ Six rules:
 | A picture of the work on the stage | `superglass screenshot <diagram> --scenario <name> [--part] [--what-if] [--lens] [--work] [--beat <n> \| --time <s>] --out <file.png>` | `screenshot_diagram {id, scenario, part?, whatIf?, lens?, work?, beat? \| time?}` |
 | The story, the results, a trace, the factory or the bottleneck as text | `superglass export <diagram> --what story\|results\|trace\|factory\|bottleneck --format md --out <file>` | `export_diagram {id, format: "md", what, options?}` |
 | The design document of the whole drawing as text (every scenario run as the document runs it; no option of a run) | `superglass export <diagram> --what document --format md --out <file>` | `export_diagram {id, format: "md", what: "document"}` |
+| Start from a pattern: answer a few questions and get a factory that runs | `superglass pattern list` (every pattern with its questions), `superglass pattern show <pattern>` (each question, what may be answered, the usual answer), `superglass pattern make <pattern> [--answer <question>=<answer>]… [--dry-run]` (makes the drawing and puts it into the workspace; a question with no `--answer` gets its usual answer; `--dry-run` keeps nothing and says what would be made) | |
 
 **Run properties of a shape** (`factory`; all optional, times in seconds, money in dollars, shares 0 to 1):
 `role` (`source`, `work`, `wait`, `none`), `by` (`agent`, `code`, `person`, `system`), `workers` (at once; 0 =
@@ -368,7 +369,7 @@ Marked as intended
 **Showing it to the user.** `show_scenario` (`superglass view <diagram> scenario <name>`) takes the tab of whoever
 has the diagram open to a scenario and a view, and changes nothing in the diagram: `part` (`lead` or `load`),
 `whatIf` (its name; `none` takes it off), `lens` (what the shapes show and what is lit: `none`, `setup`, `by`,
-`memory`, `unattended`, `record`, `people`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`),
+`memory`, `unattended`, `record`, `people`, `teams`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`),
 `work` (the piece of work to follow: `lead`, a number, `slowest`, `costliest`, `failed`), `pick` (what is
 written on a shape: it is selected and brought into view), `play`, `beat` (a step, 1 the first) and `present`.
 It needs the server and someone who has the diagram open; it then answers `Done in the tab that has

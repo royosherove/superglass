@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { CLASSIC_THEME } from '../../art'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById } from '../../model/defaults'
 import { useUI } from '../../store/uiStore'
-import { quickestOf } from '../../testing/time'
+import { quickestOf, steadyMs } from '../../testing/time'
 import {
   AWS_FIRST_CATEGORY,
   AWS_SECTION,
@@ -289,13 +289,13 @@ describe('who leads the library’s search with the set in', () => {
 
   it('takes no longer than the library’s own search by much', () => {
     const words = ['lambda', 'knowledge', 'a', 'agentcore runtime', 'queue']
-    // Both searches are timed in this run, so a machine that is busy with other work slows them alike: what is
+    // Both searches are timed in this run on the processor's clock, where a busy machine slows neither: what is
     // held is how many times the library's own search this one costs. It looks through AWS's part as well, so it
     // may cost as many times more as there are entries to look through, and for each entry five times what the
     // library's own search takes, where it takes under twice. Each word is timed by itself, sixty times: a search
     // of one word is over before the machine hands its core to other work, and the first dozens of runs are
     // slower than the code can be (src/testing/time.ts).
-    const quickest = (search: (word: string) => unknown): number => words.reduce((ms, word) => ms + quickestOf(60, () => search(word)), 0)
+    const quickest = (search: (word: string) => unknown): number => words.reduce((ms, word) => ms + quickestOf(60, () => search(word), steadyMs), 0)
     const own = quickest((word) => searchLibrary(catalogue, word))
     const withAws = quickest((word) => searchWithAws(catalogue, forLibrary, word))
     const timesTheEntries = (catalogue.length + forLibrary.length) / catalogue.length

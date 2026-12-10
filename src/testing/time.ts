@@ -16,8 +16,9 @@
  * (it answers before it is over), and work on a clock that stands still (vitest's fake timers stop it: read the
  * real one, `vi.useRealTimers()`, around the call).
  *
- * TWO TIMES THAT ARE HELD AGAINST EACH OTHER (how much longer a long text takes than a short one) are read on the
- * processor's clock, `processorMs`. On the wall's clock the least of several runs is what the code can do only
+ * TWO TIMES THAT ARE HELD AGAINST EACH OTHER (how much longer a long text takes than a short one) are read on
+ * `steadyMs`: the processor's clock, or the wall's on Windows, where the processor's moves in steps of about
+ * 16 ms, too large for a quick run. On the wall's clock the least of several runs is what the code can do only
  * where one run met no other program. Short runs fall between another program's turns on the same processor; a
  * run four times as long seldom does, and then seems dearer than it is. The processor's clock counts the whole
  * process, so it is right where a test file runs in a process of its own.
@@ -30,6 +31,11 @@ const wallMs = (): number => performance.now()
 export function processorMs(): number {
   const { user, system } = process.cpuUsage()
   return (user + system) / 1000
+}
+
+/** The clock for two times that are held against each other, on this system or on one of that name. */
+export function steadyMs(system = process.platform): number {
+  return system === 'win32' ? wallMs() : processorMs()
 }
 
 /** Runs `work` that many times, each told its number from 0: the quickest run in ms on `clock`, and what the last run answered. */

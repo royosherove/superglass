@@ -81,7 +81,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `apply <diagram> <ops.json\|-> [--if-revision <n>]` | apply any operations, from a file or standard input |
 | `export <diagram> --format <fmt> --out <file> […]` | export; see [Export options](#export-options) |
 | `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
-| `factory`, `scenarios`, `scenario`, `run`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
+| `factory`, `scenarios`, `scenario`, `run`, `pattern`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
 | `catalogue [--group <section>] [--search <words>] [--kinds]` | the shape kinds and concepts |
 | `serve`, `status`, `mcp`, `skill install`, `skill path` | run the server, check it, run the MCP server, install this skill |
 | `connect-agent [<diagram>] [--prompt] [--kind claude\|kiro\|codex\|agents]` | where the app runs and which diagrams a person has open in it; with `--prompt`, what to run first for one of them (`connect.md`) |

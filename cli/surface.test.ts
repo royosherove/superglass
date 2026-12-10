@@ -12,7 +12,7 @@ import { scenarioActions, scenarioRefusalInFlags, viewActions, workNamed } from 
 import { EXIT } from './errors'
 import { noSuchStep, resultLine } from './format'
 import type { Io } from './io'
-import { run } from './run'
+import { COMMANDS, run } from './run'
 
 /**
  * What the specification adds to the command line (docs/design/ai-factory-spec.md, 12.3 and 13), run in-process
@@ -221,6 +221,19 @@ describe('superglass view … scenario: the one view command', () => {
     const help = (await arch3d(['view', '--help'])).out
     for (const flag of ['--view <view>', '--part <part>', '--what-if <name>', '--lens <lens>', '--play', '--beat <n>', '--time <seconds>', '--work <which>', '--pick <shape>', '--present']) expect(help).toContain(flag)
     for (const lens of FACTORY_LENS_IDS) expect(help).toMatch(new RegExp(`[ ,]${lens}[,\\n]`))
+  })
+
+  it.each(['docs/cli.md', 'docs/mcp.md', 'docs/api.md', 'skills/superglass/factories.md'])('%s names every lens where it lists the lenses', async (file) => {
+    const lines = (await readFile(path.resolve(__dirname, '..', file), 'utf8')).split('\n')
+    // A list of the lenses is found by the one lens that is no everyday word; the skill's list runs over two lines.
+    const at = lines.findIndex((line) => /[`"]unattended[`"]/.test(line))
+    const list = `${lines[at - 1]} ${lines[at]}`
+    for (const lens of FACTORY_LENS_IDS) expect(list, lens).toMatch(new RegExp(`[\`"]${lens}[\`"]`))
+  })
+
+  it('docs/cli.md has a row for every command of "Factories and scenarios"', async () => {
+    const page = await readFile(path.resolve(__dirname, '../docs/cli.md'), 'utf8')
+    for (const command of COMMANDS.filter((one) => one.group === 'Factory')) expect(page, command.name).toMatch(new RegExp(`^\\| \`superglass ${command.name}[ \`]`, 'm'))
   })
 
   describe('against a running server', () => {

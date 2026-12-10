@@ -103,9 +103,9 @@ describe('an app that "start" put on another port and noted', () => {
   it('is the app a second "start" shows: it says where it runs and how to stop it there, and starts nothing', async () => {
     const ran = await arch3d(root, ['start'])
     const lines = ran.out.split('\n')
-    expect(lines.slice(0, 2).join('\n')).toBe(startWords.startedEarlier(server.url, homeWorkspace))
+    expect(lines.slice(0, 2).join('\n')).toBe(`${startWords.startedEarlier(server.url, homeWorkspace)} (0 diagrams)`)
     expect(lines[2]).toBe(`  Stop it with: ${stopIt}`)
-    expect(lines).toContain(`ok   ${doctorWords.answers(server.url)}`)
+    expect(lines.filter((line) => line.startsWith('ok'))).toEqual([])
     expect(ran.code).toBe(await doctorSays())
     expect((await arch3d(root, ['start', '--json'])).json()).toMatchObject({ url: server.url, started: false })
   })

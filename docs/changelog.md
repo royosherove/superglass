@@ -17,6 +17,9 @@
 - A message that a diagram could not be saved to the workspace goes away once the diagram is saved there.
 - An export, `superglass new --file` and `superglass describe --out` refuse a path that would give a diagram a
   second file in its folder. The answer names the file that is there.
+- `superglass start` no longer prints the whole report of `superglass doctor` under its own lines: it prints
+  only what is missing or not known, then who can reach the app. Its line `Workspace` now says how many
+  diagrams the folder holds. `superglass doctor` prints the whole report.
 - `superglass doctor --try-agent` is gone: the flag never asked an agent anything, and typing it now ends
   with a usage error (exit 2).
 

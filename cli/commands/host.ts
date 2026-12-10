@@ -12,9 +12,10 @@ import { sameFolder } from '../files'
 import type { Io } from '../io'
 import { noteStarted, serverLookedAt, startedApp } from '../host/found'
 import { doctorReport, diagramsIn } from '../host/look'
+import { missingText } from '../host/missing'
 import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/place'
 import { reportText } from '../host/report'
-import { doctorWords, portAgain, startAgain, startWords, stopLine } from '../host/words'
+import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
 import { runningCommands } from './running'
 
 /** The two commands of running the app on one's own machine: `start` (the sure road) and `doctor` (does it work). */
@@ -68,19 +69,25 @@ function otherHomeOf(workspace: string, home: string): { folder: string; diagram
     .find(({ diagrams }) => diagrams > 0)
 }
 
-/** What `start` says once an app is there to show: the lines so far, the browser, then `doctor`'s report of that app. */
+/**
+ * What `start` says once an app is there to show: the lines so far with how many diagrams that app's workspace
+ * holds, the browser, then what `doctor`'s report of that app says is missing. `--json` carries the whole report.
+ */
 async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, exit?: Outcome['exit']): Promise<Outcome> {
   const { opened, says } = openApp(url, ctx.io, args)
-  const report = await doctorReport(new ArchClient(url), ctx.io.env)
-  return { json: { ...json, opened, report }, text: [...lines, says, '', reportText(report)].join('\n'), exit: exit ?? report.exit }
+  const client = new ArchClient(url)
+  const report = await doctorReport(client, ctx.io.env)
+  const health = await client.health()
+  const own = [...lines, says].join('\n')
+  return { json: { ...json, opened, report }, text: [health ? withDiagrams(own, health.diagrams) : own, '', missingText(report)].join('\n'), exit: exit ?? report.exit }
 }
 
 const startCommand: Command = {
   name: 'start',
   group: 'Running',
-  summary: 'start the app and open it: one workspace in your home, then a report of what works',
+  summary: 'start the app and open it: one workspace in your home, then say what is missing',
   usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [options]`,
-  help: `Starts ${NAME.display} on this computer, opens it in your browser and says what works. It is "${NAME.command} serve" with the
+  help: `Starts ${NAME.display} on this computer, opens it in your browser and says what is missing. It is "${NAME.command} serve" with the
 sure choices: the server runs in the background, and your diagrams are kept in ONE folder, whichever folder
 you run this from: --dir, else ${variableWritten('DIR')}, else ${TECH.homeFolder.written} in your home, or the folder
 of an earlier name where you have one.
@@ -103,8 +110,11 @@ command that is given no address finds the app when nothing answers on the usual
 "${NAME.command} doctor", "${NAME.command} status", "${NAME.command} open", "${NAME.command} list" and the rest read it in ./diagrams of the
 folder they are typed in (or --dir, or ${variableWritten('DIR')}), then in the workspace "start" uses.
 
-After that it prints the report of "${NAME.command} doctor". It exits with 0 when the app is there and whole, and
-with 1 when a needed part is missing (the report's line that begins "no" says which).
+After its own lines "start" prints only what is missing or not known: a line that begins "no" for a part
+the app needs or for an error in the agents' settings, a line that begins "?" for a thing that is not known,
+and the first agent's line while no agent is installed and signed in. The last line says who can reach the
+app. "${NAME.command} doctor" prints the whole report. "start" exits with 0 when the app is there and whole, and
+with 1 when a part the app needs is missing.
 
 Options
   -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ~/${TECH.homeFolder.written},

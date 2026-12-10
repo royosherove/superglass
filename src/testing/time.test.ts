@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { processorMs, quickestAndLast, quickestOf } from './time'
+import { processorMs, quickestAndLast, quickestOf, steadyMs } from './time'
 
 /** The clock as a list of readings: each run reads it twice, as it begins and as it ends. */
 function clockReads(...readings: number[]): void {
@@ -97,5 +97,18 @@ describe('processorMs: the time that this process has had on a processor', () =>
     const until = performance.now() + 20
     while (performance.now() < until);
     expect(processorMs() - began).toBeGreaterThan(0)
+  })
+})
+
+describe('steadyMs: the clock for two times that are held against each other', () => {
+  it('is the wall\'s clock on Windows, where the processor\'s moves in steps too large for a quick run', () => {
+    clockReads(41.5)
+    expect(steadyMs('win32')).toBe(41.5)
+  })
+
+  it('is the processor\'s clock on another system: the wall\'s is not read', () => {
+    clockReads()
+    expect(steadyMs('linux')).toBeGreaterThan(0)
+    expect(steadyMs('darwin')).toBeGreaterThan(0)
   })
 })

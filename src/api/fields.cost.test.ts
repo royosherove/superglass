@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { quickestOf } from '../testing/time'
+import { quickestOf, steadyMs } from '../testing/time'
 import { showLines, showWhole } from './fields'
 
 /**
@@ -25,8 +25,8 @@ describe('a run of marks that are not seen', () => {
     const hundredTimes = (name: string) => () => {
       for (let time = 0; time < 100; time += 1) showWhole(name)
     }
-    const letters = quickestOf(15, hundredTimes('x'.repeat(10_000)))
-    const marks = quickestOf(15, hundredTimes(MARK.repeat(10_000)))
+    const letters = quickestOf(15, hundredTimes('x'.repeat(10_000)), steadyMs)
+    const marks = quickestOf(15, hundredTimes(MARK.repeat(10_000)), steadyMs)
     expect(marks).toBeLessThan(letters * 40)
   })
 })

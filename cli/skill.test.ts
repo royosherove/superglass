@@ -93,6 +93,12 @@ describe('what the skill says can be drawn', () => {
     expect(kinds.length).toBeGreaterThan(10)
     for (const kind of kinds) expect(full.kinds.map((info) => info.kind), `reference.md names the kind "${kind}"`).toContain(kind)
   })
+
+  it('reference.md names every operation', async () => {
+    const { OP_NAMES } = await import('../src/api')
+    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    for (const op of OP_NAMES) expect(reference, op).toContain(`\`${op}\``)
+  })
 })
 
 describe('installSkill', () => {
