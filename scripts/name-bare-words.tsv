@@ -1,3 +1,4 @@
+README.md	the command	d. To type `superglass` in any fol
 cli/bin.js	the command	// The `superglass` command (t
 cli/commands/factory.ts	the command	e flags of "superglass
 cli/errors.ts	the command	* How the `superglass` command en
