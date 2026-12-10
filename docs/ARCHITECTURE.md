@@ -2002,6 +2002,11 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   Of the entries that fit what was typed equally well the first in the catalogue is highlighted, except that
   a region (a zone) gives way to a shape when both are named for it (`REGION_GIVES_WAY` in `library.ts`):
   "agent" and Enter is Agent loop, not the zone Agent runtime.
+  Its sections are the packs that ship shapes, each under its name (`packGroups.ts`: a pack named as a category
+  stands where the category stands, any other right after the pack named as its first shape's category), or the
+  categories: "By pack" and "By category" beside the search field choose, and the browser keeps the choice
+  (`src/store/shapeGrouping.ts`). By pack a pack's name is a search word too, the weakest one, and the
+  highlighted row is the one that the list by category highlights (`rank` and `closer` in `library.ts`).
 - **AWS's services as concepts** (`src/model/aws.ts`): one table (`AWS_ROWS`: an id, AWS's whole name, the label
   under a new shape, the short word people say and type, AWS's category, the concept of the catalogue it runs
   as in a factory, a hint) from which the catalogue's AWS part is made (`AWS_CONCEPTS` in `model/defaults.ts`).

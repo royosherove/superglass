@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Library groups shapes by pack. Each pack, such as "Kiro", "C4 model" and "Abstract bindings", has its
+  own section, and typing its name in the search field lists its shapes. To group them by category instead,
+  choose "By category" beside the search field. Your browser keeps the choice.
 - New example: "Where a bike share runs". A C4 deployment diagram that goes with "A bike share in three
   levels": each of its containers in the node that runs it. Find it in "Browse examples" under "C4".
 - New example: "A bike share in three levels". A C4 model of a city's bike share: the system context, then

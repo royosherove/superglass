@@ -7,6 +7,7 @@ import {
   everydayWords,
   gridColumn,
   gridRowStep,
+  groupedEntries,
   groupsOf,
   hasArtwork,
   libraryEntries,
@@ -21,6 +22,7 @@ import {
   stepIndex,
 } from './library'
 import type { LibraryEntry } from './library'
+import { packGroups } from './packGroups'
 
 /**
  * How the search behaves is tested on a small catalogue of its own, so that adding concepts to the real
@@ -842,5 +844,68 @@ describe('the parts of an AI factory (the core, section 6)', () => {
         }
       }
     }
+  })
+})
+
+describe('the library by pack', () => {
+  const byCategory = libraryEntries()
+  const byPack = groupedEntries(packGroups())
+  const found = (entries: readonly LibraryEntry[], typed: string) => searchLibrary(entries, typed).entries.map((entry) => entry.id)
+  const lit = (entries: readonly LibraryEntry[], typed: string) => {
+    const search = searchLibrary(entries, typed)
+    return search.entries[search.best]?.id ?? null
+  }
+  const row = (id: string, name: string, more: Partial<LibraryEntry> = {}): LibraryEntry => ({ id, name, hint: '', group: 'Flow', kind: 'box', aliases: '', ...more })
+
+  it('holds the shapes of the list by category, each as it is there, a pack as one run of rows under its name', () => {
+    const there = new Map(byCategory.map((entry) => [entry.id, entry]))
+    expect(byPack).toHaveLength(byCategory.length)
+    for (const entry of byPack) expect(entry, entry.id).toMatchObject(there.get(entry.id) ?? {})
+    expect(groupsOf(byPack)).toEqual(packGroups().map((pack) => pack.group))
+    expect(sections(byPack).map((section) => [section.group, section.rows.length])).toEqual(packGroups().map((pack) => [pack.group, pack.concepts.length]))
+    // A shape of Kiro stands under Kiro and keeps its category.
+    expect(byPack.find((entry) => entry.id === 'kiro-ide')).toMatchObject({ group: 'Harnesses', under: 'Kiro' })
+  })
+
+  it('leaves the list by category as it was: no row of it has a title of its own or a place', () => {
+    for (const entry of byCategory) expect([entry.id, entry.under, entry.rank]).toEqual([entry.id, undefined, undefined])
+  })
+
+  it('lights, for every beginning of every word of every shape and of every pack’s name, the row that the list by category lights', () => {
+    const beginnings = new Set<string>()
+    for (const entry of byPack) {
+      const said = [entry.name, entry.aliases, entry.hint, entry.group, entry.under ?? ''].join(' ').toLowerCase()
+      for (const word of said.split(/[^a-z0-9]+/).filter(Boolean)) for (let end = 1; end <= word.length; end++) beginnings.add(word.slice(0, end))
+    }
+    expect(beginnings.size).toBeGreaterThan(3000)
+    expect([...beginnings].filter((typed) => lit(byPack, typed) !== lit(byCategory, typed))).toEqual([])
+  })
+
+  it('finds by the name of a category what the list by category finds: “harnesses” its 24', () => {
+    expect(found(byCategory, 'harnesses')).toHaveLength(24)
+    expect(found(byPack, 'harnesses').sort()).toEqual(found(byCategory, 'harnesses').sort())
+  })
+
+  it('finds every shape of a pack by the pack’s name typed whole, also where the list by category finds none', () => {
+    for (const pack of packGroups()) {
+      const ids = found(byPack, pack.group)
+      for (const concept of pack.concepts) expect(ids, `${pack.group}: ${concept.id}`).toContain(concept.id)
+    }
+    expect(found(byCategory, 'c4 model')).toEqual([])
+    expect(found(byPack, 'c4 model')).toEqual(packGroups().find((pack) => pack.group === 'C4 model')?.concepts.map((concept) => concept.id))
+    expect(lit(byPack, 'c4 model')).toBe('c4-person')
+  })
+
+  it('holds a row found by its pack’s name behind every row found without it, however well the rest of it fits', () => {
+    // “zed q”: the first row fits “zed” by its title alone and “q” by its name; the second fits both by its hint.
+    const rows = [row('by-title', 'Queue', { under: 'Zed', rank: 1 }), row('by-hint', 'Thing', { hint: 'zed q', under: 'Other', rank: 0 })]
+    expect(searchLibrary(rows, 'zed q')).toEqual({ entries: rows, best: 1 })
+    expect(searchLibrary(rows, 'zed')).toEqual({ entries: rows, best: 1 })
+    expect(searchLibrary([rows[0]], 'zed q')).toEqual({ entries: [rows[0]], best: 0 })
+  })
+
+  it('lights, of rows that fit alike, the one that stands first by category; with no such place the first in the list, as before', () => {
+    expect(searchLibrary([row('later', 'Gate one', { rank: 5 }), row('earlier', 'Gate two', { rank: 2 })], 'gate').best).toBe(1)
+    expect(searchLibrary([row('first', 'Gate one'), row('second', 'Gate two')], 'gate').best).toBe(0)
   })
 })

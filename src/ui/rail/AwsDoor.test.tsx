@@ -9,6 +9,7 @@ import { getCommand, registerCommands } from '../../commands/registry'
 import { CFN_TYPES_GROUP } from '../../model/cfnFind'
 import { createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
+import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
 import { ToolRail } from '../ToolRail'
 import { AWS_SECTION, awsIndex, awsSearched, searchAws, TYPES_DRAWN } from './aws'
@@ -54,6 +55,8 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   forgetLastUsed()
   forgetRecentConcepts()
+  // The Library beside the door is held as it lists by category.
+  chooseShapeGrouping('category')
   asked.forLibrary = 0
   asked.forDoor = 0
   const doc = createDocument('The door')

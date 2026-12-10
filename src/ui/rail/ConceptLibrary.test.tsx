@@ -1,0 +1,188 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CONCEPT_GROUPS, createDocument } from '../../model/defaults'
+import { useDoc } from '../../store/docStore'
+import { chooseShapeGrouping } from '../../store/shapeGrouping'
+import { AWS_SECTION } from './aws'
+import { ConceptLibrary } from './ConceptLibrary'
+import type { ConceptLibraryProps } from './ConceptLibrary'
+import { packGroups } from './packGroups'
+import { forgetRecentConcepts } from './recent'
+
+/**
+ * The Library as it opens from its button: its sections by pack or by category, the two words that choose between
+ * them, and what stays lit when they change.
+ */
+
+const KEY = 'superglass.shapeGrouping'
+const PACKS = packGroups().map((pack) => pack.group)
+
+let host: HTMLDivElement
+let root: Root
+/** What asked to be brought into sight, in the order it asked. */
+const broughtIntoSight: Element[] = []
+
+beforeAll(() => {
+  // No layout here: a row that is "kept in sight" only asks for it, and a frame is the next task.
+  Element.prototype.scrollIntoView = function (this: Element) {
+    broughtIntoSight.push(this)
+  }
+  Element.prototype.hasPointerCapture = () => false
+  window.requestAnimationFrame = ((run: FrameRequestCallback) => window.setTimeout(() => run(0), 0)) as typeof window.requestAnimationFrame
+})
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  // A browser that never chose.
+  chooseShapeGrouping('pack')
+  localStorage.clear()
+  forgetRecentConcepts()
+  const doc = createDocument('The Library')
+  doc.settings.shapeTheme = 'tiles'
+  useDoc.getState().setDocument(doc)
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+const button = () => document.querySelector<HTMLButtonElement>('[data-rail="library"]')!
+const library = () => document.querySelector<HTMLElement>('.rail-library')
+const titles = () => [...(library()?.querySelectorAll<HTMLElement>('.picks__title') ?? [])]
+const sections = () => [...(library()?.querySelectorAll('[data-section]') ?? [])].map((section) => section.getAttribute('data-section'))
+const indexRows = () => [...(library()?.querySelectorAll<HTMLButtonElement>('[data-section-jump]') ?? [])]
+const index = () => indexRows().map((row) => row.getAttribute('data-section-jump'))
+const pair = () => document.querySelector<HTMLElement>('[role="radiogroup"][aria-label="Group shapes"]')
+const words = () => [...(pair()?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])]
+const chosen = () => words().find((word) => word.getAttribute('aria-checked') === 'true')?.textContent ?? null
+const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Search concepts"]')!
+const lit = () => library()?.querySelector('[data-pick][data-active]')?.getAttribute('data-pick') ?? null
+
+function click(element: Element | null | undefined): void {
+  if (!element) throw new Error('nothing to click')
+  act(() => (element as HTMLElement).click())
+}
+
+function open(props: Partial<ConceptLibraryProps> = {}): void {
+  act(() => root.render(<ConceptLibrary armed={null} {...props} />))
+  click(button())
+  if (!library()) throw new Error('the Library did not open')
+}
+
+const choose = (word: 'By pack' | 'By category') => click(words().find((option) => option.textContent === word))
+
+function key(name: string): void {
+  act(() => void field().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
+}
+
+function type(text: string): void {
+  const input = field()
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  act(() => {
+    set?.call(input, text)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+describe('the Library by pack and by category', () => {
+  it('lists by pack in a browser that never chose: a section for each of the 23 packs under its name, and “AWS” as the 24th row of the index', () => {
+    open()
+    expect(chosen()).toBe('By pack')
+    expect(sections()).toEqual(PACKS)
+    expect(sections()).toHaveLength(23)
+    expect(index()).toEqual([...PACKS, AWS_SECTION])
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(241)
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('lists by category as before once “By category” is pressed: 19 sections and 20 rows of the index; the choice is kept until “By pack” is pressed', () => {
+    open()
+    choose('By category')
+    expect([chosen(), localStorage.getItem(KEY)]).toEqual(['By category', 'category'])
+    expect(sections()).toEqual([...CONCEPT_GROUPS])
+    expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(241)
+    // Closed and opened again, it is as it was left.
+    act(() => root.unmount())
+    root = createRoot(host)
+    open()
+    expect([chosen(), sections().length, index().length]).toEqual(['By category', 19, 20])
+    choose('By pack')
+    expect([chosen(), localStorage.getItem(KEY), sections().length, index().length]).toEqual(['By pack', 'pack', 23, 24])
+  })
+
+  it('shows the two words only while the Library is open, as one pair that a screen reader hears as “Group shapes”', () => {
+    act(() => root.render(<ConceptLibrary armed={null} />))
+    expect(document.querySelectorAll('[role="radiogroup"]')).toHaveLength(0)
+    click(button())
+    expect(document.querySelectorAll('[role="radiogroup"]')).toHaveLength(1)
+    expect(words().map((word) => word.textContent)).toEqual(['By pack', 'By category'])
+    expect(pair()?.parentElement).toBe(field().closest('.rail-flyout__head'))
+  })
+
+  it('adds nothing by category but the two words: no title is a button, no title and no name of the index says anything on hover, the index has no row more', () => {
+    open()
+    choose('By category')
+    expect(titles()).toHaveLength(19)
+    for (const title of titles()) expect([title.tagName, title.querySelector('button'), title.getAttribute('title'), title.getAttribute('role')]).toEqual(['DIV', null, null, null])
+    for (const row of indexRows()) expect([row.getAttribute('title'), row.getAttribute('aria-describedby')]).toEqual([null, null])
+    expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
+  })
+
+  it('keeps the lit shape lit, by its id, when the two words change', () => {
+    open()
+    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'C4 model'))
+    key('ArrowRight')
+    key('ArrowRight')
+    const shape = lit()
+    expect(shape).toBe(packGroups().find((pack) => pack.group === 'C4 model')?.concepts[2].id)
+    choose('By category')
+    expect(lit()).toBe(shape)
+    expect(indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump')).toBe('Architecture')
+    choose('By pack')
+    expect(lit()).toBe(shape)
+    expect(indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump')).toBe('C4 model')
+    // The keys go on in the list from the search field.
+    expect(document.activeElement).toBe(field())
+  })
+
+  it('keeps the lit name of the index in sight by pack; by category the index rolls only by a person’s hand', () => {
+    open()
+    broughtIntoSight.length = 0
+    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Abstract bindings'))
+    const name = indexRows().find((row) => row.getAttribute('aria-current') === 'true')
+    expect(name?.getAttribute('data-section-jump')).toBe('Abstract bindings')
+    expect(broughtIntoSight).toContain(name)
+
+    choose('By category')
+    broughtIntoSight.length = 0
+    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Flow'))
+    expect(indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump')).toBe('Flow')
+    expect(broughtIntoSight.filter((element) => element.matches('[data-section-jump]'))).toEqual([])
+  })
+
+  it('finds and lights the same shape for a typed word either way', () => {
+    open()
+    type('merge')
+    expect(lit()).toBe('merge-queue')
+    const found = library()?.querySelectorAll('[data-pick]').length
+    choose('By category')
+    expect([lit(), library()?.querySelectorAll('[data-pick]').length]).toEqual(['merge-queue', found])
+  })
+
+  it('lights its button for an armed shape that stands on no icon of the bar: a shape of Flow or Architecture, or whatever `onBar` leaves out', () => {
+    const pressed = (props: Partial<ConceptLibraryProps>) => {
+      act(() => root.render(<ConceptLibrary armed={null} {...props} />))
+      return button().getAttribute('aria-pressed') === 'true'
+    }
+    expect([pressed({ armed: 'c4-person' }), pressed({ armed: 'claude-code' }), pressed({ armed: null })]).toEqual([true, false, false])
+    expect([pressed({ armed: 'c4-person', onBar: () => true }), pressed({ armed: 'claude-code', onBar: () => false })]).toEqual([false, true])
+  })
+})

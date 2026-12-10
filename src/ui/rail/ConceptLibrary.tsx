@@ -1,9 +1,11 @@
 import { History, Library, Search } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { shapeThemes } from '../../art'
 import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
-import { Button, cx, IconButton, isImeKey, Popover, TextField, Toolbar } from '../kit'
+import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping'
+import type { ShapeGrouping } from '../../store/shapeGrouping'
+import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolbar } from '../kit'
 import { armConcept } from './arm'
 import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
 import { openAwsDoor } from './awsDoorOpen'
@@ -12,6 +14,7 @@ import { FlyoutSurface } from './FlyoutSurface'
 import {
   gridColumn,
   gridRowStep,
+  groupedEntries,
   groupsOf,
   hasArtwork,
   libraryEntries,
@@ -26,6 +29,7 @@ import {
   stepIndex,
 } from './library'
 import type { LibraryEntry } from './library'
+import { packGroups } from './packGroups'
 import { BREAK, pickRowId } from './pick'
 import type { PickEntry } from './pick'
 import { PickList } from './PickList'
@@ -37,16 +41,26 @@ import { useFlyoutPick } from './useFlyoutPick'
 export interface ConceptLibraryProps {
   /** Id of the concept the place tool is armed with, or null. */
   armed: string | null
+  /** Whether a concept stands on an icon of the bar, which then answers for it. By default: a concept of a factory family. */
+  onBar?: (conceptId: string) => boolean
 }
+
+const onFamilyIcon = (conceptId: string): boolean => familyOfConcept(conceptId) !== null
+
+/** The two words beside the search field: how the Library groups its shapes. */
+const GROUPINGS: Array<{ value: ShapeGrouping; label: string }> = [
+  { value: 'pack', label: 'By pack' },
+  { value: 'category', label: 'By category' },
+]
 
 /**
  * The library button and its flyout: ready-made concepts, each a shape with a colour, a label and a
  * data-flow role, shown the way the diagram's shape theme draws them. One list holds them all, section
  * after section, with what was picked lately repeated at the top; the index beside it jumps to a section
- * and shows which one is in view. In a theme with artwork the list is a grid of pictures, and the theme
+ * and shows which one is in view. A section is a pack or, by the choice beside the search field, a category. In a theme with artwork the list is a grid of pictures, and the theme
  * itself is chosen at the top. Type to search every section, arrows to move, Enter to pick.
  */
-export function ConceptLibrary({ armed }: ConceptLibraryProps) {
+export function ConceptLibrary({ armed, onBar = onFamilyIcon }: ConceptLibraryProps) {
   return (
     <Popover
       side="right"
@@ -60,7 +74,7 @@ export function ConceptLibrary({ armed }: ConceptLibraryProps) {
           label="Library. Search every shape, with the flow and architecture sets"
           // A factory concept that is armed lights its family's button and a service of AWS the door "AWS";
           // the library answers for the rest.
-          active={open || (armed !== null && familyOfConcept(armed) === null && !isAwsOnly(armed))}
+          active={open || (armed !== null && !onBar(armed) && !isAwsOnly(armed))}
           tooltipSide="right"
           data-rail="library"
         />
@@ -98,7 +112,11 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   const list = useRef<HTMLDivElement>(null)
   // The library shows the diagram's shape theme, and follows it when it changes (from here, a hotkey, undo).
   const themeId = useShapeTheme()
-  const all = useMemo(() => libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId), [themeId])
+  const grouping = useShapeGrouping()
+  const all = useMemo(
+    () => (grouping === 'pack' ? groupedEntries(packGroups(), themeId) : libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId)),
+    [grouping, themeId],
+  )
   /** Pictures deserve room: a theme with artwork is laid out as a grid of tiles, the basic shapes as a list. */
   const grid = useMemo(() => hasArtwork(all), [all])
   const groups = useMemo(() => groupsOf(all), [all])
@@ -194,6 +212,31 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     highlight(start)
   }
 
+  /** By pack the index has more names than room: it rolls so that the lit one stays in sight. By category a person alone rolls it. */
+  const indexBar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (grouping === 'pack') indexBar.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [current, grouping])
+
+  /** The shape that was lit when the two words changed, and the first row it may be found at again. */
+  const litBefore = useRef<{ id: string; from: number } | null>(null)
+  const regroup = (next: ShapeGrouping) => {
+    const lit = rows[active]
+    const recentRows = searching ? 0 : recent.length
+    // A row of "Recently used" is found there again, any other in the sections under it.
+    litBefore.current = lit ? { id: lit.id, from: active < recentRows ? 0 : recentRows } : null
+    chooseShapeGrouping(next)
+    field.current?.focus()
+  }
+  // The list stands in its new order: the shape that was lit is lit again, or the closest match where it is gone.
+  useLayoutEffect(() => {
+    const lit = litBefore.current
+    if (lit === null) return
+    litBefore.current = null
+    const at = rows.findIndex((entry, i) => i >= lit.from && entry.id === lit.id)
+    highlight(at >= 0 ? at : found.best)
+  })
+
   const onScroll = () => {
     const el = list.current
     if (!el || byKeyboard.current) return
@@ -267,11 +310,12 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
           spellCheck={false}
           data-autofocus=""
         />
+        <Segmented size="sm" aria-label="Group shapes" value={grouping} options={GROUPINGS} onChange={regroup} />
       </div>
       {/* Nothing to choose between while the basic shapes are the only theme there is. */}
       {shapeThemes().length > 1 && <ThemeSwitcher themeId={themeId} onDone={() => field.current?.focus()} />}
       <div className={cx('rail-library', grid && 'rail-library--grid')}>
-        <Toolbar orientation="vertical" flat className="rail-library__index" aria-label="Sections">
+        <Toolbar ref={indexBar} orientation="vertical" flat className="rail-library__index" aria-label="Sections">
           {index.map((entry) => (
             <Button
               key={entry.group}

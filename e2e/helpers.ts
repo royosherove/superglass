@@ -49,6 +49,13 @@ export async function markerOn(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
 }
 
+/** Before `openApp`: the Library groups its shapes by category, as in a browser that chose so and has not chosen again. */
+export async function byCategory(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window === window.top && window.localStorage.getItem('superglass.shapeGrouping') === null) window.localStorage.setItem('superglass.shapeGrouping', 'category')
+  })
+}
+
 /** How many frames in a row the view has stood as it stood before it is said to be at rest. */
 const FRAMES_AT_REST = 12
 

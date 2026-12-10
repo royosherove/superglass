@@ -22,6 +22,10 @@ export interface LibraryEntry {
   art?: string
   /** Other words people look for this by: its starting label, its shape's name and everyday synonyms. */
   aliases: string
+  /** The title it stands under where that is not its `group`: the name of its pack, in a list by pack. */
+  under?: string
+  /** Its place in the list by category, in a list of another order: what a search breaks a tie by. */
+  rank?: number
 }
 
 /**
@@ -65,6 +69,30 @@ export function libraryEntries(
   return [...known, ...rest].map((concept) => toEntry(concept, themeId))
 }
 
+/**
+ * Every concept of `groups`, group after group, each under its group's title: the list by pack. A row keeps its
+ * category and knows its place in the list by category, so that a search lights the row it lights there.
+ */
+export function groupedEntries(
+  groups: ReadonlyArray<{ group: string; concepts: readonly ConceptSpec[] }>,
+  themeId: string = CLASSIC_THEME,
+): LibraryEntry[] {
+  const byCategory = new Map(libraryEntries().map((entry, place) => [entry.id, place]))
+  return groups.flatMap(({ group, concepts }) =>
+    concepts.map((concept) => {
+      const entry = toEntry(concept, themeId)
+      if (group !== entry.group) entry.under = group
+      entry.rank = byCategory.get(entry.id) ?? byCategory.size
+      return entry
+    }),
+  )
+}
+
+/** The title an entry stands under: its pack's name in a list by pack, else its group. */
+function titleOf(entry: LibraryEntry): string {
+  return entry.under ?? entry.group
+}
+
 /** True when the theme draws at least one of the entries with artwork: the library then shows pictures in a grid. */
 export function hasArtwork(entries: readonly LibraryEntry[]): boolean {
   return entries.some((entry) => entry.art !== undefined)
@@ -72,7 +100,7 @@ export function hasArtwork(entries: readonly LibraryEntry[]): boolean {
 
 /** The groups that have entries, in the order they appear. */
 export function groupsOf(entries: readonly LibraryEntry[]): string[] {
-  return [...new Set(entries.map((e) => e.group))]
+  return [...new Set(entries.map(titleOf))]
 }
 
 function words(text: string): string[] {
@@ -93,6 +121,9 @@ const IN_NAME = 1
  */
 const REGION_GIVES_WAY = 0.5
 
+/** The fit of a term that begins a word of the title an entry stands under, and of nothing else of it. */
+const BY_TITLE = 5
+
 /**
  * How well one search term fits an entry: 0 is best, `NO_MATCH` means it does not fit at all.
  * A term only ever matches the START of a word. That keeps one-letter queries from matching nearly
@@ -105,7 +136,22 @@ function termScore(entry: LibraryEntry, term: string): number {
   if (words(entry.hint).some((w) => w.startsWith(term))) return 3
   // The section's own name comes last: "tests" lists the whole Tests section, behind anything named for it.
   if (words(entry.group).some((w) => w.startsWith(term))) return 4
+  // By pack the pack's name is a search word too, the last one: "c4 model" lists the whole pack.
+  if (entry.under && words(entry.under).some((w) => w.startsWith(term))) return BY_TITLE
   return NO_MATCH
+}
+
+/** How an entry fits what was typed: whether only by the title it stands under, how well, and where it stands by category. */
+interface Fit {
+  byTitle: boolean
+  score: number
+  place: number
+}
+
+/** Whether `a` is a closer match than `b`: found without its title first, then the better score, then the earlier place. */
+function closer(a: Fit, b: Fit): boolean {
+  if (a.byTitle !== b.byTitle) return b.byTitle
+  return a.score !== b.score ? a.score < b.score : a.place < b.place
 }
 
 export interface LibrarySearch {
@@ -122,6 +168,9 @@ export interface LibrarySearch {
  * what was typed is in the names of a shape and of a region alike ("agent": Agent runtime, a zone, and Agent
  * loop), the shape is. A shape is what is added far more often, and Enter on a region drops a boundary
  * several shapes wide. A region found by any other word of its own keeps its place.
+ *
+ * In a list by pack the closest match is the row that the list by category lights: a row found by its pack's
+ * name stands behind every row found without it, and rows that fit alike go by their place by category.
  */
 export function searchLibrary(entries: readonly LibraryEntry[], query: string): LibrarySearch {
   const terms = words(query)
@@ -129,21 +178,24 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   const typed = query.trim().toLowerCase()
   const matches: LibraryEntry[] = []
   let best = -1
-  let bestScore = NO_MATCH
+  let closest: Fit | null = null
   for (const entry of entries) {
     let score = 0
     let named = true
+    let byTitle = false
     for (const term of terms) {
       const fit = termScore(entry, term)
       if (fit > IN_NAME) named = false
+      if (fit === BY_TITLE) byTitle = true
       score += fit
     }
     if (score === NO_MATCH) continue
     // The name typed out in full beats every other match, wherever it stands in the list.
     if (entry.name.toLowerCase() === typed) score = -1
     else if (named && entry.kind === 'zone') score += REGION_GIVES_WAY
-    if (score < bestScore) {
-      bestScore = score
+    const fit: Fit = { byTitle, score, place: entry.rank ?? matches.length }
+    if (closest === null || closer(fit, closest)) {
+      closest = fit
       best = matches.length
     }
     matches.push(entry)
@@ -164,7 +216,7 @@ export function recentEntries(entries: readonly LibraryEntry[], ids: readonly st
 }
 
 export interface LibrarySection {
-  /** The heading: a group of the catalogue, or `RECENT_SECTION`. */
+  /** The heading: a group of the catalogue or the name of a pack, or `RECENT_SECTION`. */
   group: string
   /** Each row with its position in the flat list, which is what the arrow keys walk. */
   rows: Array<{ entry: LibraryEntry; index: number }>
@@ -180,8 +232,8 @@ export function sections(entries: readonly LibraryEntry[], recent: readonly Libr
   if (recent.length > 0) out.push({ group: RECENT_SECTION, rows: recent.map((entry) => ({ entry, index: index++ })) })
   for (const entry of entries) {
     const last = out[out.length - 1]
-    if (last && last.group === entry.group && last.group !== RECENT_SECTION) last.rows.push({ entry, index })
-    else out.push({ group: entry.group, rows: [{ entry, index }] })
+    if (last && last.group === titleOf(entry) && last.group !== RECENT_SECTION) last.rows.push({ entry, index })
+    else out.push({ group: titleOf(entry), rows: [{ entry, index }] })
     index++
   }
   return out

@@ -260,6 +260,20 @@
 }
 
 /*
+ * In the Library the two words that group its shapes stand right of the field, and under it in a window too
+ * narrow for the field to show its own words beside them.
+ */
+.rail-flyout__head:has(> .k-seg) {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.rail-flyout__head:has(> .k-seg) > .k-input {
+  flex: 1 1 150px;
+}
+
+/*
  * A family's tiles end at their last row. The air between that row and the line under the tiles is a part
  * of the panel, not of the list, and gives way before the list does: a panel a few pixels taller than a
  * short window has room for loses the air, not a sliver of its last row to a scroll.
