@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { NAME_LIST } from '../src/factory/words/leanLines.ts'
+import { exampleCard } from './exampleCard.ts'
 import { openApp, stageCentre, viewAtRest } from './helpers.ts'
 
 /**
@@ -75,7 +76,7 @@ const onScreen = (page: Page) => page.evaluate(() => (window.__app.useUI.getStat
 /** Opens an example by a click on its card in File, Browse examples. */
 async function openExample(page: Page, name: string, modifiers: Array<'ControlOrMeta'> = []): Promise<void> {
   await page.keyboard.press('ControlOrMeta+Alt+o')
-  const card = page.locator('.ex-card').filter({ has: page.locator('.ex-card__name', { hasText: new RegExp(`^${name}$`) }) })
+  const card = await exampleCard(page, name)
   await card.click({ modifiers })
   await expect(page.locator('.ex-dialog')).toHaveCount(0)
   await expect.poll(async () => (await own(page)).name).toBe(name)

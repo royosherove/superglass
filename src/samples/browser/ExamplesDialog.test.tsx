@@ -9,7 +9,8 @@ import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { ExamplesDialog } from '../../ui/ExamplesDialog'
-import { loadThumbnails } from './catalog'
+import { useGallery } from '../../ui/patterns/store'
+import { exampleTabs, loadThumbnails, START } from './catalog'
 
 /**
  * The examples browser wired to the real stores, in a DOM without layout. Where the cards sit is faked (three
@@ -19,36 +20,11 @@ import { loadThumbnails } from './catalog'
 
 const FACTORIES = ['agent-platform-2027', 'ticket-to-pull-request', 'review-bottleneck', 'emails-filtered', 'alarm-at-night', 'agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane']
 
-const MORE = ['workflow-3d', 'dev-workflow', 'factory-pack', 'ai-software-factory', 'whiteboard-workflow', 'layered-system', 'event-pipeline', 'blank']
+/** The cards under the tab "AI factories": four rows of three. */
+const AI_FACTORIES = [...FACTORIES, 'factory-pack', 'ai-software-factory', 'line-to-finish']
 
-const TO_FINISH = ['line-to-finish']
-
-const ORDER = [...FACTORIES, ...MORE, ...TO_FINISH]
-
-/**
- * Where each card would be laid out, by its id. The AI factories: three full rows. Under the second
- * heading: two full rows, then the last example and the blank diagram. Under the third: the one to finish.
- */
-const LAYOUT: Record<string, { left: number; top: number; width: number; height: number }> = {
-  'agent-platform-2027': { left: 0, top: 0, width: 270, height: 280 },
-  'ticket-to-pull-request': { left: 290, top: 0, width: 270, height: 280 },
-  'review-bottleneck': { left: 580, top: 0, width: 270, height: 280 },
-  'emails-filtered': { left: 0, top: 300, width: 270, height: 280 },
-  'alarm-at-night': { left: 290, top: 300, width: 270, height: 280 },
-  'agentcore-on-aws': { left: 580, top: 300, width: 270, height: 280 },
-  'ticket-in-three-phases': { left: 0, top: 600, width: 270, height: 280 },
-  'built-the-old-way': { left: 290, top: 600, width: 270, height: 280 },
-  'built-the-fast-lane': { left: 580, top: 600, width: 270, height: 280 },
-  'workflow-3d': { left: 0, top: 940, width: 270, height: 280 },
-  'dev-workflow': { left: 290, top: 940, width: 270, height: 280 },
-  'factory-pack': { left: 580, top: 940, width: 270, height: 280 },
-  'ai-software-factory': { left: 0, top: 1240, width: 270, height: 280 },
-  'whiteboard-workflow': { left: 290, top: 1240, width: 270, height: 280 },
-  'layered-system': { left: 580, top: 1240, width: 270, height: 280 },
-  'event-pipeline': { left: 0, top: 1540, width: 270, height: 280 },
-  blank: { left: 290, top: 1540, width: 270, height: 280 },
-  'line-to-finish': { left: 0, top: 1880, width: 270, height: 280 },
-}
+/** The cards of "Start here": the first example of each kind, then the blank diagram. */
+const START_HERE = ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'blank']
 
 let host: HTMLDivElement
 let root: Root
@@ -61,8 +37,15 @@ const doc = () => useDoc.getState().doc
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
 const cards = () => [...document.querySelectorAll<HTMLButtonElement>('.ex-card')]
 const card = (id: string) => document.querySelector<HTMLButtonElement>(`.ex-card[data-example="${id}"]`)!
+/** The ids of the cards on the page, in their order. */
+const shown = () => cards().map((c) => c.getAttribute('data-example'))
+const tabStops = () => cards().filter((c) => c.tabIndex === 0).map((c) => c.getAttribute('data-example'))
 const focused = () => document.activeElement?.getAttribute('data-example')
 const open = () => act(() => useUI.getState().openDialog('examples'))
+const tabs = () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+const inFront = () => document.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!
+/** A press on a tab of the strip, by the pointer. */
+const show = (name: string) => act(() => tabs().find((tab) => tab.textContent === name)!.click())
 
 function press(key: string): void {
   act(() => {
@@ -72,8 +55,10 @@ function press(key: string): void {
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  // Where a card would be laid out: three to a row, in the order the cards of the tab in front are on the page.
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    const box = LAYOUT[this.getAttribute('data-example') ?? ''] ?? { left: 0, top: 0, width: 0, height: 0 }
+    const at = cards().indexOf(this as HTMLButtonElement)
+    const box = at < 0 ? { left: 0, top: 0, width: 0, height: 0 } : { left: (at % 3) * 290, top: Math.floor(at / 3) * 300, width: 270, height: 280 }
     return { ...box, x: box.left, y: box.top, right: box.left + box.width, bottom: box.top + box.height, toJSON: () => box }
   }
   HTMLElement.prototype.scrollIntoView = () => {}
@@ -84,6 +69,7 @@ beforeEach(() => {
   useDoc.getState().setDocument(own)
   useSim.getState().stop()
   useUI.setState({ dialog: null, toasts: [], viewMode: '3d' })
+  useGallery.setState({ tab: START, asked: null })
 
   host = document.createElement('div')
   document.body.append(host)
@@ -106,39 +92,66 @@ describe('ExamplesDialog', () => {
     expect(dialog()?.textContent).toContain('Examples')
   })
 
-  it('shows a card per example, with a blank diagram after the last of the finished ones', () => {
+  it('opens on “Start here”: the first example of each kind, its kind said before its facts, then a blank diagram', () => {
     open()
-    expect(cards().map((c) => c.getAttribute('data-example'))).toEqual(ORDER)
+    expect(tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
+      ['Start here', 'true'],
+      ['AI factories', 'false'],
+      ['Architecture', 'false'],
+      ['Data', 'false'],
+      ['Process', 'false'],
+      ['Patterns', 'false'],
+    ])
+    expect(shown()).toEqual(START_HERE)
+    expect(card('agent-platform-2027').querySelector('.ex-card__meta')?.textContent).toMatch(/^AI factories\. 8 layers, \d+ shapes$/)
+    expect(card('layered-system').querySelector('.ex-card__meta')?.textContent).toMatch(/^Architecture\. 3 layers, \d+ shapes$/)
+    expect(card('event-pipeline').querySelector('.ex-card__meta')?.textContent).toMatch(/^Data\. 2 layers, \d+ shapes$/)
+    expect(card('workflow-3d').querySelector('.ex-card__meta')?.textContent).toBe('Process. 3 layers, 20 shapes, 3 diagrams inside')
+    expect(card('blank').querySelector('.ex-card__name')?.textContent).toBe('Blank diagram')
+    // An empty sheet has nothing to count and is of no kind: the blank card has no line of facts.
+    expect(card('blank').querySelector('.ex-card__meta')).toBeNull()
+  })
+
+  it('shows every example under the tab of its kind, with its name, its sentence and its facts', () => {
+    open()
+    show('AI factories')
+    expect(shown()).toEqual(AI_FACTORIES)
     const ticket = card('ticket-to-pull-request')
     expect(ticket.querySelector('.ex-card__name')?.textContent).toBe('Ticket to merged pull request')
     expect(ticket.querySelector('.ex-card__desc')?.textContent).toMatch(/^One ticket becomes a merged pull request/)
     expect(ticket.querySelector('.ex-card__meta')?.textContent).toBe('3 layers, 13 shapes')
     expect(card('agent-platform-2027').querySelector('.ex-card__meta')?.textContent).toMatch(/^8 layers, \d+ shapes$/)
-    const first = card('workflow-3d')
-    expect(first.querySelector('.ex-card__name')?.textContent).toBe('Delivery workflow in layers')
-    expect(first.querySelector('.ex-card__desc')?.textContent).toMatch(/^From a production issue/)
-    expect(first.querySelector('.ex-card__meta')?.textContent).toBe('3 layers, 20 shapes, 3 diagrams inside')
     const factory = card('ai-software-factory')
     expect(factory.querySelector('.ex-card__name')?.textContent).toBe('AI software factory')
     expect(factory.querySelector('.ex-card__desc')?.textContent).toMatch(/^Four layers of an AI software factory/)
     expect(factory.querySelector('.ex-card__meta')?.textContent).toBe('4 layers, 42 shapes, 3 diagrams inside')
-    // The drawing the workflow started as has a card of its own.
-    const whiteboard = card('whiteboard-workflow')
-    expect(whiteboard.querySelector('.ex-card__name')?.textContent).toBe('Delivery workflow, as drawn on the whiteboard')
-    expect(whiteboard.querySelector('.ex-card__meta')?.textContent).toBe('3 layers, 25 shapes, 3 diagrams inside')
-    expect(card('blank').querySelector('.ex-card__name')?.textContent).toBe('Blank diagram')
-    // An empty sheet has nothing to count: the blank card has no line of facts.
-    expect(card('blank').querySelector('.ex-card__meta')).toBeNull()
     // The example made with gaps says what it is and what to do with it.
     const toFinish = card('line-to-finish')
     expect(toFinish.querySelector('.ex-card__name')?.textContent).toBe('A line to finish')
     expect(toFinish.querySelector('.ex-card__desc')?.textContent).toBe('A ticket line with three things left to fix. Open the panel under the drawing (Y) and fix them.')
     expect(toFinish.querySelector('.ex-card__meta')?.textContent).toBe('1 layer, 11 shapes')
-    for (const id of ORDER.filter((x) => x !== 'blank')) expect(card(id).querySelector('.ex-card__meta')?.textContent, id).toMatch(/shapes/)
+    for (const id of AI_FACTORIES) expect(card(id).querySelector('.ex-card__meta')?.textContent, id).toMatch(/shapes/)
+
+    show('Process')
+    expect(shown()).toEqual(['workflow-3d', 'dev-workflow', 'whiteboard-workflow'])
+    const first = card('workflow-3d')
+    expect(first.querySelector('.ex-card__name')?.textContent).toBe('Delivery workflow in layers')
+    expect(first.querySelector('.ex-card__desc')?.textContent).toMatch(/^From a production issue/)
+    expect(first.querySelector('.ex-card__meta')?.textContent).toBe('3 layers, 20 shapes, 3 diagrams inside')
+    // The drawing the workflow started as has a card of its own.
+    const whiteboard = card('whiteboard-workflow')
+    expect(whiteboard.querySelector('.ex-card__name')?.textContent).toBe('Delivery workflow, as drawn on the whiteboard')
+    expect(whiteboard.querySelector('.ex-card__meta')?.textContent).toBe('3 layers, 25 shapes, 3 diagrams inside')
+
+    show('Architecture')
+    expect(shown()).toEqual(['layered-system'])
+    show('Data')
+    expect(shown()).toEqual(['event-pipeline'])
   })
 
   it('lists the showcase of the software factory pack as "Shape pack", and leaves out what is only for developers', () => {
     open()
+    show('AI factories')
     const pack = card('factory-pack')
     expect(pack.querySelector('.ex-card__name')?.textContent).toBe('Shape pack')
     expect(pack.querySelector('.ex-card__desc')?.textContent).toMatch(/^Every shape of the software factory pack/)
@@ -146,29 +159,27 @@ describe('ExamplesDialog', () => {
     expect(card('art-test')).toBeNull()
   })
 
-  it('lists the seven AI factories first, under a heading of their own, then the other examples and the blank diagram, then the one to finish', () => {
+  it('draws the cards of the tab in front alone, under no heading, as one group named by its tab', () => {
     open()
-    const sections = [...document.querySelectorAll<HTMLElement>('.ex-section')]
-    expect(sections.map((section) => section.querySelector('h3')?.textContent)).toEqual(['AI factories', 'More examples', 'To finish'])
-    const inSection = (section: HTMLElement) => [...section.querySelectorAll('.ex-card')].map((c) => c.getAttribute('data-example'))
-    expect(inSection(sections[0])).toEqual(FACTORIES)
-    expect(inSection(sections[1])).toEqual(MORE)
-    expect(inSection(sections[2])).toEqual(TO_FINISH)
-    // Each group of cards is named by its heading, and each heading has an id of its own.
-    for (const section of sections) {
-      const heading = section.querySelector('h3')!
-      expect(section.querySelector('[role="group"]')?.getAttribute('aria-labelledby')).toBe(heading.id)
+    for (const tab of exampleTabs()) {
+      show(tab.name)
+      expect(shown(), tab.name).toEqual(tab.cards.map((c) => c.id))
+      // A card of “Start here” that is also under its kind’s tab is on the page once: the other tab is not drawn.
+      const groups = [...document.querySelectorAll('.ex-grid')]
+      expect(groups.map((group) => [group.getAttribute('role'), group.getAttribute('aria-label')]), tab.name).toEqual([['group', tab.name]])
     }
-    expect(sections.map((section) => section.querySelector('h3')?.id)).toEqual(['ex-section-factories', 'ex-section-more', 'ex-section-finish'])
+    expect(dialog()?.querySelectorAll('h3')).toHaveLength(0)
   })
 
-  it('lists only examples a person would open: the diagrams kept for tests have no card and no heading', () => {
+  it('lists only examples a person would open: the diagrams kept for tests have no card under any tab', () => {
     open()
-    for (const id of ['tiny', 'kitchen', 'art-test']) expect(card(id), id).toBeNull()
+    for (const tab of exampleTabs()) {
+      show(tab.name)
+      for (const id of ['tiny', 'kitchen', 'art-test']) expect(card(id), `${id} under ${tab.name}`).toBeNull()
+      // Every card is a full one, with a sentence about the diagram.
+      for (const each of cards()) expect(each.querySelector('.ex-card__desc')?.textContent, each.getAttribute('data-example')!).toMatch(/\.$/)
+    }
     expect(dialog()?.textContent).not.toContain('For testing')
-    expect([...(dialog()?.querySelectorAll('h3') ?? [])].map((heading) => heading.textContent)).toEqual(['AI factories', 'More examples', 'To finish'])
-    // Every card is a full one, with a sentence about the diagram.
-    for (const each of cards()) expect(each.querySelector('.ex-card__desc')?.textContent, each.getAttribute('data-example')!).toMatch(/\.$/)
   })
 
   it('pictures every example once the thumbnails are drawn, on the background of its own diagram', async () => {
@@ -176,17 +187,22 @@ describe('ExamplesDialog', () => {
     await act(async () => {
       await loadThumbnails()
     })
-    for (const id of ORDER.filter((x) => x !== 'blank')) {
-      expect(card(id).querySelector('.ex-card__thumb > svg'), id).not.toBeNull()
+    for (const tab of exampleTabs()) {
+      show(tab.name)
+      for (const each of tab.cards) {
+        expect(card(each.id).querySelector('.ex-card__thumb > svg') !== null, `${each.id} under ${tab.name}`).toBe(each.id !== 'blank')
+      }
     }
-    expect(card('blank').querySelector('.ex-card__thumb > svg')).toBeNull()
     const thumb = (id: string) => card(id).querySelector<HTMLElement>('.ex-card__thumb')!
+    show('Process')
     expect(thumb('workflow-3d').style.getPropertyValue('--ex-thumb-bg')).toBe('#f3f5f9')
-    for (const id of FACTORIES) expect(thumb(id).style.getPropertyValue('--ex-thumb-bg'), id).toBe('#0f2440')
-    expect(thumb('layered-system').style.getPropertyValue('--ex-thumb-bg')).toBe('#0f2440')
-    expect(thumb('ai-software-factory').style.getPropertyValue('--ex-thumb-bg')).toBe('#0f2440')
     // The pictures are decoration: the card's text names it.
     expect(thumb('workflow-3d').getAttribute('aria-hidden')).toBe('true')
+    show('AI factories')
+    for (const id of FACTORIES) expect(thumb(id).style.getPropertyValue('--ex-thumb-bg'), id).toBe('#0f2440')
+    expect(thumb('ai-software-factory').style.getPropertyValue('--ex-thumb-bg')).toBe('#0f2440')
+    show('Architecture')
+    expect(thumb('layered-system').style.getPropertyValue('--ex-thumb-bg')).toBe('#0f2440')
   })
 
   it('pictures the blank diagram on the background it would start on: Paper in the light theme, Blueprint in the dark one', () => {
@@ -214,13 +230,53 @@ describe('ExamplesDialog', () => {
     open()
     // The first card is the reference.
     expect(focused()).toBe('agent-platform-2027')
-    expect(cards().filter((c) => c.tabIndex === 0).map((c) => c.getAttribute('data-example'))).toEqual(['agent-platform-2027'])
+    expect(tabStops()).toEqual(['agent-platform-2027'])
     press('ArrowRight')
-    expect(cards().filter((c) => c.tabIndex === 0).map((c) => c.getAttribute('data-example'))).toEqual(['ticket-to-pull-request'])
+    expect(tabStops()).toEqual(['layered-system'])
+  })
+
+  it('keeps the tab chosen last in front while the page lives, with the keyboard on its first card as it opens', () => {
+    open()
+    show('Process')
+    act(() => useUI.getState().openDialog(null))
+    open()
+    expect(inFront().textContent).toBe('Process')
+    expect(focused()).toBe('workflow-3d')
+  })
+
+  it('makes the first card of a tab that comes in front its Tab stop, wherever the keyboard was before', () => {
+    open()
+    press('ArrowRight')
+    press('ArrowRight')
+    expect(focused()).toBe('event-pipeline')
+    show('AI factories')
+    expect(tabStops()).toEqual(['agent-platform-2027'])
+    show('Start here')
+    expect(tabStops()).toEqual(['agent-platform-2027'])
+  })
+
+  it('changes the tab by Left and Right on the strip and goes round: Left from “Start here” is Patterns', () => {
+    open()
+    act(() => inFront().focus())
+    press('ArrowRight')
+    expect(inFront().textContent).toBe('AI factories')
+    expect(document.activeElement).toBe(inFront())
+    expect(shown()).toEqual(AI_FACTORIES)
+    press('ArrowLeft')
+    press('ArrowLeft')
+    expect(inFront().textContent).toBe('Patterns')
+    expect(document.activeElement).toBe(inFront())
+    expect(document.querySelectorAll('.ex-card[data-example]')).toHaveLength(0)
+    press('ArrowRight')
+    expect(inFront().textContent).toBe('Start here')
+    expect(shown()).toEqual(START_HERE)
   })
 
   it('moves between the cards with the arrow keys, Home and End', () => {
     open()
+    show('AI factories')
+    // A press on a tab leaves the keyboard on the strip: Tab then goes to the tab's first card.
+    act(() => card('agent-platform-2027').focus())
     press('ArrowRight')
     expect(focused()).toBe('ticket-to-pull-request')
     press('ArrowDown')
@@ -229,85 +285,69 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('emails-filtered')
     press('ArrowUp')
     expect(focused()).toBe('agent-platform-2027')
-    // Down the second column, across the heading, into the other examples and back.
+    // Down the second column to the last row, along it and back up.
     press('ArrowRight')
     press('ArrowDown')
     press('ArrowDown')
     expect(focused()).toBe('built-the-old-way')
     press('ArrowDown')
-    expect(focused()).toBe('dev-workflow')
-    press('ArrowDown')
-    expect(focused()).toBe('whiteboard-workflow')
-    press('ArrowLeft')
     expect(focused()).toBe('ai-software-factory')
-    press('ArrowUp')
-    expect(focused()).toBe('workflow-3d')
+    press('ArrowDown')
+    expect(focused()).toBe('ai-software-factory')
+    press('ArrowLeft')
+    expect(focused()).toBe('factory-pack')
     press('ArrowUp')
     expect(focused()).toBe('ticket-in-three-phases')
-    // The last card is the one to finish, under the last heading: up from it, across that heading, and back.
+    // The last card is the one to finish.
     press('End')
     expect(focused()).toBe('line-to-finish')
     press('ArrowRight')
     expect(focused()).toBe('line-to-finish')
     press('ArrowUp')
-    expect(focused()).toBe('event-pipeline')
-    press('ArrowRight')
-    expect(focused()).toBe('blank')
-    press('ArrowUp')
-    expect(focused()).toBe('whiteboard-workflow')
-    press('ArrowDown')
-    expect(focused()).toBe('blank')
-    press('ArrowDown')
-    expect(focused()).toBe('line-to-finish')
-    press('ArrowLeft')
-    expect(focused()).toBe('blank')
-    press('ArrowLeft')
-    expect(focused()).toBe('event-pipeline')
+    expect(focused()).toBe('built-the-fast-lane')
     press('Home')
     expect(focused()).toBe('agent-platform-2027')
     press('ArrowLeft')
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has eighteen cards under three headings, and the arrow keys alone reach the last heading and come back', () => {
+  it('has eighteen cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
-    expect(cards()).toHaveLength(18)
-    const heading = () => document.activeElement?.closest('.ex-section')?.querySelector('h3')?.textContent
-    // Down the first column: the factories, the other examples, and the one to finish.
-    const down: Array<[card: string | null | undefined, under: string | null | undefined]> = [[focused(), heading()]]
-    for (let i = 0; i < 7; i++) {
-      press('ArrowDown')
-      down.push([focused(), heading()])
+    const all = new Set<string | null>()
+    for (const tab of exampleTabs()) {
+      show(tab.name)
+      for (const id of shown()) all.add(id)
     }
-    expect(down).toEqual([
-      ['agent-platform-2027', 'AI factories'],
-      ['emails-filtered', 'AI factories'],
-      ['ticket-in-three-phases', 'AI factories'],
-      ['workflow-3d', 'More examples'],
-      ['ai-software-factory', 'More examples'],
-      ['event-pipeline', 'More examples'],
-      ['line-to-finish', 'To finish'],
-      // Nothing is below the last card: the focus stays on it.
-      ['line-to-finish', 'To finish'],
-    ])
+    expect(all.size).toBe(18)
+
+    show('AI factories')
+    act(() => card('agent-platform-2027').focus())
+    // Down the first column of its four rows, and no further.
+    const down: Array<string | null | undefined> = [focused()]
+    for (let i = 0; i < 4; i++) {
+      press('ArrowDown')
+      down.push(focused())
+    }
+    expect(down).toEqual(['agent-platform-2027', 'emails-filtered', 'ticket-in-three-phases', 'factory-pack', 'factory-pack'])
     // And back up the same way, to the reference.
     const up: Array<string | null | undefined> = []
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 4; i++) {
       press('ArrowUp')
       up.push(focused())
     }
-    expect(up).toEqual(['event-pipeline', 'ai-software-factory', 'workflow-3d', 'ticket-in-three-phases', 'emails-filtered', 'agent-platform-2027', 'agent-platform-2027'])
-    // Left and right run on through all eighteen, across both headings, and stop at the ends.
+    expect(up).toEqual(['ticket-in-three-phases', 'emails-filtered', 'agent-platform-2027', 'agent-platform-2027'])
+    // Left and right run on through all twelve and stop at the ends.
     const along: Array<string | null | undefined> = [focused()]
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 12; i++) {
       press('ArrowRight')
       along.push(focused())
     }
-    expect(along).toEqual([...ORDER, 'line-to-finish'])
-    for (let i = 0; i < 17; i++) press('ArrowLeft')
+    expect(along).toEqual([...AI_FACTORIES, 'line-to-finish'])
+    for (let i = 0; i < 12; i++) press('ArrowLeft')
     expect(focused()).toBe('agent-platform-2027')
+    expect(inFront().textContent).toBe('AI factories')
     // One card is the Tab stop the whole time: the one in focus.
-    expect(cards().filter((c) => c.tabIndex === 0)).toHaveLength(1)
+    expect(tabStops()).toEqual(['agent-platform-2027'])
   })
 
   it('leaves the arrow keys alone when a modifier is held', () => {
@@ -343,10 +383,11 @@ describe('ExamplesDialog', () => {
     // An example that does not say how it opens keeps the view the stage is in: flat stays flat, with the hint.
     act(() => useUI.setState({ viewMode: '2d', toasts: [] }))
     open()
+    show('AI factories')
     act(() => card('ticket-to-pull-request').click())
     expect(useUI.getState().viewMode).toBe('2d')
     expect(useUI.getState().toasts.map((t) => t.message)).toEqual(['Opened Ticket to merged pull request. Press 3 to see its 3 layers in 3D.'])
-    // And the one to finish, one layer: nothing to lift apart.
+    // And the one to finish, one layer: nothing to lift apart. Its tab, chosen last, is still in front.
     open()
     act(() => card('line-to-finish').click())
     expect(doc().name).toBe('A line to finish')
@@ -390,13 +431,14 @@ describe('ExamplesDialog', () => {
 
   it('the card of the AWS example ends where it says that a recorded request plays on it', () => {
     open()
+    show('AI factories')
     expect(card('agentcore-on-aws').querySelector('.ex-card__desc')?.textContent).toMatch(/, so a recorded request plays on it\.$/)
   })
 
   it('explains its keys', () => {
     open()
     const legend = document.querySelector('.ex-keys')!
-    expect(legend.textContent).toMatch(/Move.*Open.*Close/)
-    expect(legend.querySelectorAll('kbd kbd').length).toBeGreaterThanOrEqual(6)
+    expect(legend.textContent).toMatch(/Move.*Open.*The tabs.*Close/)
+    expect(legend.querySelectorAll('kbd kbd').length).toBeGreaterThanOrEqual(8)
   })
 })

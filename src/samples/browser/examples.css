@@ -9,7 +9,16 @@
  * here sets a height.
  */
 
-/* Three groups of cards, each under its heading: the AI factories, the other examples, the ones to finish. */
+/*
+ * The dialog hangs from the top of the window's room, where the kit would centre it. A tab with one card makes a
+ * lower dialog than a tab with twelve, and a dialog that is centred anew at each change of tab moves its strip
+ * of tabs away from under the pointer that has just pressed one.
+ */
+.k-dialog.ex-dialog {
+  align-self: start;
+}
+
+/* Groups of cards, each under its heading: the patterns and the reference factories by industry (src/ui/patterns). */
 .ex-sections {
   display: flex;
   flex-direction: column;
@@ -30,6 +39,22 @@
   /* Room for the focus ring of the cards on the edges: the dialog body clips what sticks out. */
   padding: var(--sp-1);
   margin: calc(-1 * var(--sp-1));
+}
+
+/*
+ * The cards of the examples' tab in front scroll in a box of their own, so that the strip of tabs above them
+ * stays where it is. The box reaches the dialog's right edge and its foot, as the body does where it scrolls
+ * itself: the scroll bar stands at the dialog's edge and the cards end where they always ended.
+ * A row keeps the height of its cards: a box lower than its rows scrolls, it does not squeeze them (a card
+ * clips what sticks out of it, so a row left to shrink would cut its cards).
+ */
+.ex-cards {
+  flex: 0 1 auto;
+  grid-auto-rows: max-content;
+  min-height: 0;
+  margin: calc(-1 * var(--sp-1)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-1));
+  padding: var(--sp-1) var(--sp-4) var(--sp-4) var(--sp-1);
+  overflow-y: auto;
 }
 
 .ex-card {

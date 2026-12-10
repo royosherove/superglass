@@ -3,7 +3,8 @@
  * pattern, a made drawing or a reference is the model's (src/patterns/words.ts) and is never written here.
  */
 
-export const TAB_NAMES = { examples: 'Examples', patterns: 'Patterns' } as const
+/** The tab at the right end of the dialog's strip; the examples name their own tabs (src/samples/browser/catalog.ts). */
+export const PATTERNS_TAB = 'Patterns'
 export const TABS_LABEL = 'Examples and patterns'
 
 /** The dialog's sentence under its title while Patterns is in front. */

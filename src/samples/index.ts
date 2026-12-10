@@ -3,6 +3,7 @@ import type { ArchDocument } from '../model/types'
 import { PANEL_UNDER_DRAWING } from '../factory/words/shellNames'
 import { NAME } from '../name.mjs'
 import { artTest } from './artTest'
+import type { CategoryId } from './categories'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
 import { eventPipeline } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
@@ -30,15 +31,18 @@ import { workflowFlat, workflowInLayers } from './workflow'
  * so it stays the drawing it is in every theme (see whiteboard.ts).
  *
  * The first five are the AI factory examples (docs/design/ai-factory-spec.md, 7.4, A to E; src/samples/factory):
- * each is a factory with scenarios of its own, to tell, simulate and observe. The browser lists them first,
- * under a heading of their own, and factory/factory.test.ts proves what each one claims. The first of them is
+ * each is a factory with scenarios of its own, to tell, simulate and observe. They come first in the list, and
+ * factory/factory.test.ts proves what each one claims. The first of them is
  * the reference, "Agent platform 2027": the first card of the browser, and what a browser that has never run
  * the app opens; it says how it opens (`opens`), and browser/open.ts shows it so. "AI software factory", the
  * example that was there first, has scenarios of its own as well (7.4, F) and keeps its place among the other
  * examples.
  *
- * The last example is made with gaps on purpose, to be finished ("A line to finish"): the browser lists it last,
- * under "To finish".
+ * The last example is made with gaps on purpose, to be finished ("A line to finish"): it is the last card of
+ * its tab.
+ *
+ * Each example names its kind (`category`, one of categories.ts): the browser shows it under that kind's tab,
+ * and the first example of each kind on "Start here" as well (browser/catalog.ts).
  *
  * To add one: write a function that returns the document (builder.ts keeps that short) and list it below.
  * samples.test.ts then holds it to the same standard as the others, in the classic shapes and in artwork
@@ -53,8 +57,14 @@ export interface SampleInfo {
   /** One sentence for the examples browser (two for an example to finish: what it is, and what to do with it). */
   description: string
   /**
-   * True for the AI factory examples the browser lists first, under their own heading: the five of 7.4, A to E,
-   * each a factory with scenarios of its own. (An example under the other headings may have scenarios too.)
+   * The kind of example it is: the tab of the examples browser that holds its card. Every example with a card
+   * names one; a diagram the browser leaves out names none.
+   */
+  category?: CategoryId
+  /**
+   * True for the AI factory examples that come first in the list: the five of 7.4, A to E, each a factory with
+   * scenarios of its own. (Another example may have scenarios too.) Which tab shows a card is said by
+   * `category`, not by this.
    */
   factory?: boolean
   /** True for diagrams that exist for tests and screenshots rather than for people; they come last in the list. */
@@ -70,7 +80,7 @@ export interface SampleInfo {
    * in the view mode the stage is in (docs/design/ai-factory-spec.md, 2.11).
    */
   opens?: { mode: '2d' | '3d'; view?: string }
-  /** True for an example made with gaps, to finish: the browser lists these last, under "To finish". */
+  /** True for an example made with gaps, to finish: it comes last of the examples. */
   toFinish?: boolean
 }
 
@@ -89,6 +99,7 @@ const REGISTRY: Sample[] = [
     // No number of scenarios: the document has the specification's and those the first build added, and a card
     // that counts them is wrong the day one is added (browser/thumbnail.test.ts holds a card that counts to its document).
     description: 'A whole agent platform in eight layers, from people and signals down to computers and systems of record, with scenarios that show its ideas.',
+    category: 'ai-factories',
     factory: true,
     // Eight layers one above the other say little in the flat view: it opens in 3D, on its saved view of the whole.
     opens: { mode: '3d', view: 'Overview' },
@@ -98,6 +109,7 @@ const REGISTRY: Sample[] = [
     id: 'ticket-to-pull-request',
     name: 'Ticket to merged pull request',
     description: 'One ticket becomes a merged pull request: a coding agent on a cloud computer, CI, a reviewer agent and one person at the gate, told step by step.',
+    category: 'ai-factories',
     factory: true,
     build: ticketToPullRequest,
   },
@@ -105,6 +117,7 @@ const REGISTRY: Sample[] = [
     id: 'review-bottleneck',
     name: 'Review becomes the bottleneck',
     description: 'Six coding agents and two reviewers for a week: the line forms at review, with what-ifs to try, from more reviewers to reviewer agents for the routine changes.',
+    category: 'ai-factories',
     factory: true,
     build: reviewBottleneck,
   },
@@ -112,6 +125,7 @@ const REGISTRY: Sample[] = [
     id: 'emails-filtered',
     name: 'Every email, filtered, answered',
     description: 'A mailbox as a stream of events: a listener and a filter, an agent that drafts each reply, a person who approves it, and the same day in batches as a what-if.',
+    category: 'ai-factories',
     factory: true,
     build: emailsFiltered,
   },
@@ -119,6 +133,7 @@ const REGISTRY: Sample[] = [
     id: 'alarm-at-night',
     name: 'An alarm at 2 a.m.',
     description: 'A production alarm at two in the morning: the agent investigates alone, and one approval waits for the on-call engineer.',
+    category: 'ai-factories',
     factory: true,
     build: alarmAtNight,
   },
@@ -126,6 +141,7 @@ const REGISTRY: Sample[] = [
     id: 'agentcore-on-aws',
     name: 'AgentCore agent with a gateway (AWS)',
     description: 'A client calls an agent on AgentCore, which calls an API and a tool behind a gateway: every shape says what it stands for in an AWS account, so a recorded request plays on it.',
+    category: 'ai-factories',
     factory: true,
     build: agentcoreOnAws,
   },
@@ -133,6 +149,7 @@ const REGISTRY: Sample[] = [
     id: 'ticket-in-three-phases',
     name: 'Ticket to pull request in three phases',
     description: 'One line in three phases, Today, Pilot and Scale: a reviewer agent comes in between Build and Review, a pipeline takes over the manual deploy, and Review has six at once.',
+    category: 'ai-factories',
     factory: true,
     build: ticketInThreePhases,
   },
@@ -140,6 +157,7 @@ const REGISTRY: Sample[] = [
     id: 'built-the-old-way',
     name: `How ${NAME.display} was built: the old way`,
     description: `The old way of building ${NAME.display} with one AI lead: on its last night a piece took 78 minutes to build and 5.9 hours more to reach main, both at the median.`,
+    category: 'ai-factories',
     factory: true,
     build: builtTheOldWay,
   },
@@ -147,6 +165,7 @@ const REGISTRY: Sample[] = [
     id: 'built-the-fast-lane',
     name: `How ${NAME.display} is built: the fast lane`,
     description: `The fast lane that builds ${NAME.display} since 5 December 2026: a finished commit is on main 17 minutes later at the median, and the whole browser suite runs after the landing.`,
+    category: 'ai-factories',
     factory: true,
     build: builtTheFastLane,
   },
@@ -155,18 +174,21 @@ const REGISTRY: Sample[] = [
     name: 'Delivery workflow in layers',
     // Three lines on its card, like its neighbours: a fourth makes the whole first row of the browser taller.
     description: 'From a production issue to a deployed feature, every step a picture, with people, the workflow and AI agents on three layers.',
+    category: 'process',
     build: workflowInLayers,
   },
   {
     id: 'dev-workflow',
     name: 'Delivery workflow',
     description: 'The same delivery workflow flat on a single layer, the way it reads on a slide.',
+    category: 'process',
     build: workflowFlat,
   },
   {
     id: 'factory-pack',
     name: 'Shape pack',
     description: 'Every shape of the software factory pack on one sheet, section by section, for looking at an icon set and comparing sets.',
+    category: 'ai-factories',
     build: factoryPack,
   },
   {
@@ -174,6 +196,7 @@ const REGISTRY: Sample[] = [
     name: 'AI software factory',
     description:
       'Four layers of an AI software factory: people and channels, agents, models and context, and the delivery line down to production.',
+    category: 'ai-factories',
     build: aiSoftwareFactory,
   },
   {
@@ -181,18 +204,21 @@ const REGISTRY: Sample[] = [
     name: 'Delivery workflow, as drawn on the whiteboard',
     description:
       'The delivery workflow the way it was first drawn: plain boxes in the colours and lettering of the whiteboard, on three layers.',
+    category: 'process',
     build: whiteboardWorkflow,
   },
   {
     id: 'layered-system',
     name: 'Layered system',
     description: 'An online shop on three layers (experience, services and data), set up so you can play its traffic.',
+    category: 'architecture',
     build: layeredSystem,
   },
   {
     id: 'event-pipeline',
     name: 'Event pipeline',
     description: 'Producers publish to a stream that fans every event out to three consumers and their stores.',
+    category: 'data',
     build: eventPipeline,
   },
   {
@@ -200,6 +226,7 @@ const REGISTRY: Sample[] = [
     name: 'A line to finish',
     // Two sentences, where every other card has one: they are the specification's (7.4, H), word for word.
     description: `A ticket line with three things left to fix. Open the ${PANEL_UNDER_DRAWING} (Y) and fix them.`,
+    category: 'ai-factories',
     toFinish: true,
     build: lineToFinish,
   },
@@ -233,10 +260,11 @@ const REGISTRY: Sample[] = [
 export const FIRST_RUN_SAMPLE = 'agent-platform-2027'
 
 /** Every sample: the examples in the order the browser shows them, then the diagrams for testing, which it leaves out. */
-export const SAMPLES: SampleInfo[] = REGISTRY.map(({ id, name, description, factory, testing, unlisted, opens, toFinish }) => ({
+export const SAMPLES: SampleInfo[] = REGISTRY.map(({ id, name, description, category, factory, testing, unlisted, opens, toFinish }) => ({
   id,
   name,
   description,
+  ...(category ? { category } : {}),
   ...(factory ? { factory } : {}),
   ...(testing ? { testing } : {}),
   ...(unlisted ? { unlisted } : {}),

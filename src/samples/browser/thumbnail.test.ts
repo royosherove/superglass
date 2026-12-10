@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { scenariosOf } from '../../model/factory'
 import { loadSample, SAMPLES } from '../index'
-import { BLANK, exampleCards, loadThumbnails, SECTIONS } from './catalog'
+import { BLANK, exampleCards, loadThumbnails } from './catalog'
 import { prepareInlineSvg, thumbnailMarkup } from './thumbnail'
 
 afterEach(() => {
@@ -94,7 +94,7 @@ describe('thumbnailMarkup', () => {
 describe('the cards of the examples browser', () => {
   const cards = exampleCards()
 
-  it('shows the AI factories, the reference first, then the other examples and a blank diagram, then the one to finish, and none of the diagrams kept for testing', () => {
+  it('lists every example once in the registry’s order, the reference first, then a blank diagram, and none of the diagrams kept for testing', () => {
     expect(cards.map((c) => c.id)).toEqual([
       'agent-platform-2027',
       'ticket-to-pull-request',
@@ -112,17 +112,16 @@ describe('the cards of the examples browser', () => {
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
-      BLANK,
       'line-to-finish',
+      BLANK,
     ])
-    expect(SECTIONS).toEqual(['AI factories', 'More examples', 'To finish'])
-    // The nine factories are under the first heading; the other examples under the second, with the blank diagram
-    // as its last card; what is made with gaps under the third.
-    expect(cards.map((c) => c.section)).toEqual([...Array<string>(9).fill('AI factories'), ...Array<string>(8).fill('More examples'), 'To finish'])
+    // A card names the category of its example; the blank diagram is of none.
+    expect(cards.filter((c) => c.category === null).map((c) => c.id)).toEqual([BLANK])
     expect(cards.find((c) => c.id === 'line-to-finish')).toMatchObject({
       name: 'A line to finish',
       description: 'A ticket line with three things left to fix. Open the panel under the drawing (Y) and fix them.',
       meta: '1 layer, 11 shapes',
+      category: 'ai-factories',
     })
     const forTesting = SAMPLES.filter((s) => s.testing).map((s) => s.id)
     expect(forTesting).toEqual(['tiny', 'kitchen', 'art-test'])
@@ -132,9 +131,8 @@ describe('the cards of the examples browser', () => {
   it('has eighteen cards: seventeen examples and the blank diagram', () => {
     expect(cards).toHaveLength(18)
     expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(17)
-    expect(cards.filter((c) => c.section === 'To finish').map((c) => c.id)).toEqual(['line-to-finish'])
     expect(cards[0].id).toBe('agent-platform-2027')
-    expect(cards[cards.length - 1].id).toBe('line-to-finish')
+    expect(cards[cards.length - 1].id).toBe(BLANK)
   })
 
   it('names every card like the diagram it opens, the mail and the alarm as the specification names them', () => {
@@ -193,7 +191,7 @@ describe('the cards of the examples browser', () => {
     for (const card of cards) {
       expect(card.name.length).toBeGreaterThan(0)
       expect(card.description).toMatch(/\.$/)
-      if (card.id !== BLANK) expect(card.meta).toMatch(/^\d+ layers?, \d+ shapes?(, \d+ diagrams? inside)?$/)
+      if (card.id !== BLANK) expect(card.meta).toMatch(/^(\d+ phases?, )?\d+ layers?, \d+ shapes?(, \d+ diagrams? inside)?$/)
       expect(card.background).toMatch(/^#[0-9a-f]{6}$/)
     }
     expect(cards.find((c) => c.id === 'workflow-3d')?.meta).toBe('3 layers, 20 shapes, 3 diagrams inside')

@@ -1,10 +1,28 @@
 /*
  * The tab "Patterns" of the Examples dialog. The cards wear the examples' own look (samples/browser/examples.css);
- * what is here is the questions beside their picture, the chips, and the foot.
+ * what is here is the dialog's strip of tabs, the questions beside their picture, the chips, and the foot.
  *
  * Read from the back of a room: a question, the lines under the picture and the figures' sentence are whole
  * sentences at the body size or above it, and none is cut by an ellipsis.
  */
+
+/*
+ * The dialog's strip of tabs. It gains a tab with each new kind of example, and a person may set a larger text:
+ * no tab is cut, shortened or scrolled out of sight, so a strip that does not fit one line goes on to a second.
+ * Patterns holds no example: it stands apart, at the right end of its row.
+ */
+.pt-tabs > .k-tabs {
+  flex-wrap: wrap;
+  height: auto;
+}
+
+.pt-tabs .k-tabs__tab {
+  height: 35px;
+}
+
+.pt-tabs .k-tabs__tab:last-child {
+  margin-left: auto;
+}
 
 /* The questions are the dialog's body themselves: its box takes no room of its own. */
 .pt {

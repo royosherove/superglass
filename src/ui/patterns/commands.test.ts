@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { commandDefs } from '../../commands/defs'
+import { START } from '../../samples/browser/catalog'
 import { useUI } from '../../store/uiStore'
 import { PATTERNS_COMMAND, patternCommands } from './commands'
 import { useGallery } from './store'
@@ -7,7 +8,7 @@ import { START_FROM_PATTERN } from './words'
 
 afterEach(() => {
   useUI.setState({ dialog: null, appMode: 'factory' })
-  useGallery.setState({ tab: 'examples', asked: null })
+  useGallery.setState({ tab: START, asked: null })
 })
 
 describe('“Start from a pattern…”', () => {

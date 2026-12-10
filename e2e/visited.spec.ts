@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { exampleCard } from './exampleCard.ts'
 import { nodePosition, openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 
 /**
@@ -274,7 +275,7 @@ const pairBoxes = (page: Page) =>
 async function openExample(page: Page, name: string): Promise<void> {
   await page.getByRole('menubar').getByRole('menuitem', { name: 'File', exact: true }).click()
   await page.getByRole('menuitem', { name: /^Browse examples/ }).click()
-  await page.getByRole('dialog').getByText(name).first().click()
+  await (await exampleCard(page, name)).click()
   await expect.poll(async () => (await drawing(page)).name).toBe(name)
   await page.keyboard.press('2')
   await page.waitForFunction(() => window.__app.useUI.getState().viewMode === '2d')

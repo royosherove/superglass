@@ -10,10 +10,13 @@ import { PATTERNS } from '../../patterns/registry'
 import type { Made, Reference, Refused } from '../../patterns/types'
 import { NOTHING_TO_FIX } from '../../patterns/words'
 import { createDocument } from '../../model/defaults'
+import { START, tabsOf } from '../../samples/browser/catalog'
+import { cardOf, ELEVEN_KINDS } from '../../samples/browser/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { ExamplesDialog } from '../ExamplesDialog'
 import { openPatterns } from './commands'
+import { GalleryTabs } from './GalleryTabs'
 import { KEPT_KEY } from './kept'
 import { MAKE_BUTTON } from './make'
 import { REFERENCES_KEY } from './references'
@@ -65,7 +68,7 @@ beforeEach(() => {
   HTMLElement.prototype.getClientRects = () => [new DOMRect()] as unknown as DOMRectList
   useDoc.getState().setDocument(createDocument('My diagram'))
   useUI.setState({ dialog: null, toasts: [], appMode: 'factory', factoryView: 'simulate' })
-  useGallery.setState({ tab: 'examples', asked: null, references: NONE_YET })
+  useGallery.setState({ tab: START, asked: null, references: NONE_YET })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -81,11 +84,12 @@ afterEach(() => {
   window.localStorage.removeItem(REFERENCES_KEY)
 })
 
-describe('the two tabs of the Examples dialog', () => {
-  it('open on Examples, with the keyboard on the first example’s card as before', () => {
+describe('the tabs of the Examples dialog', () => {
+  it('open on “Start here”, with Patterns the last tab and the keyboard on the first example’s card as before', () => {
     act(() => useUI.getState().openDialog('examples'))
-    expect(all('[role="tab"]').map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
-      ['Examples', 'true'],
+    const tabs = all('[role="tab"]').map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])
+    expect([tabs[0], tabs.at(-1)]).toEqual([
+      ['Start here', 'true'],
       ['Patterns', 'false'],
     ])
     expect(document.activeElement).toBe(one('.ex-card[data-example]'))
@@ -94,10 +98,20 @@ describe('the two tabs of the Examples dialog', () => {
 
   it('keep the tab that was chosen for the session', () => {
     act(() => useUI.getState().openDialog('examples'))
-    click(all('[role="tab"]')[1])
+    click(all('[role="tab"]').at(-1)!)
     act(() => useUI.getState().openDialog(null))
     act(() => useUI.getState().openDialog('examples'))
     expect(one('[role="tab"][aria-selected="true"]').textContent).toBe('Patterns')
+  })
+
+  it('are one strip, whatever the kinds of example: eleven made-up kinds give thirteen tabs, “Start here” first and Patterns last', () => {
+    const examples = tabsOf(
+      ELEVEN_KINDS,
+      ELEVEN_KINDS.map((kind) => cardOf(`of-${kind.id}`, kind.id)),
+    )
+    act(() => root.render(<GalleryTabs examples={examples} />))
+    expect(all('[role="tablist"]')).toHaveLength(1)
+    expect(texts('[role="tablist"] > [role="tab"]')).toEqual(['Start here', ...ELEVEN_KINDS.map((kind) => kind.name), 'Patterns'])
   })
 
   it('say the tab’s own sentence under the title while Patterns is in front', () => {

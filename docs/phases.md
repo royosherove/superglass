@@ -3,7 +3,8 @@
 A drawing can name its **phases** in order, for example "Today", "Pilot" and "Scale". Every shape and every
 connector **comes in with** a phase and, if it goes, is **gone from** a later one: "gone from Scale" means not
 there as of Scale, nor after. One drawing then shows how a factory grows, in place of several drawings that drift
-apart. An example: File, "Browse examples", "Ticket to pull request in three phases", then the tab "Phases".
+apart. An example: File, "Browse examples", the tab "AI factories", "Ticket to pull request in three phases". It
+opens in the view "Phases", on its first phase.
 
 ## Add phases
 
@@ -23,8 +24,9 @@ In the view "Phases", a drawing with phases has one window at the top of the dra
 - **The phases by name.** Press a name to take that phase in hand: the drawing is shown, counted and checked as of
   it. What comes in later is not drawn, and neither is what is gone by then. The two arrows beside the names,
   "Previous phase" and "Next phase", step from phase to phase and stop at the first and at the last.
-- **"All phases at once"** shows the drawing as the file has it: every phase is drawn and checked together. A
-  drawing opens so. Once anything is gone from a phase, the old way and the new way are both drawn.
+- **"All phases at once"** shows the drawing as the file has it: every phase is drawn and checked together. Once
+  anything is gone from a phase, the old way and the new way are both drawn. A drawing opens with all phases at
+  once, except an example with phases that you open from "Browse examples": it opens on its first phase.
 - **The phase in hand** is not in the file and not undone: the browser tab keeps it through a reload.
 - **What the phase brings**, in one line under the names: "Pilot: 6 new, 1 taken away". The first phase says what
   the drawing starts with: "Today: 5 shapes and 4 connectors".

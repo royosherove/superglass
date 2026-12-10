@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- "Browse examples" now has a tab for each kind of example. It opens on "Start here", which shows one example
+  of each kind and "Blank diagram"; "Patterns" is the last tab. The arrow keys move between the cards of one
+  tab: press Shift+Tab to reach the tabs, then Left or Right.
+- The example "Ticket to pull request in three phases" now opens in the view "Phases" on its first phase,
+  "Today", and a message says so. Its card in "Browse examples" says "3 phases" first. The next drawing
+  with no phases opens in the interface and the view you came from.
 - New command `superglass describe <folder>`: the chat's agent reads the folder and draws its architecture as
   a new diagram. `--out <file>` also writes the diagram to a file you name. The app must be running. Not tried
   with a real agent.

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { CATEGORIES } from '../categories'
+import { SAMPLES } from '../index'
+import { BLANK, exampleCards, exampleTabs, START, tabsOf } from './catalog'
+import { cardOf, ELEVEN_KINDS } from './testkit'
+
+describe('the categories of the examples', () => {
+  it('are nine, in the order of their tabs', () => {
+    expect(CATEGORIES.map(({ id, name }) => [id, name])).toEqual([
+      ['ai-factories', 'AI factories'],
+      ['architecture', 'Architecture'],
+      ['c4', 'C4'],
+      ['cloud', 'Cloud'],
+      ['network', 'Network'],
+      ['data', 'Data'],
+      ['security', 'Security'],
+      ['process', 'Process'],
+      ['operations', 'Operations'],
+    ])
+  })
+
+  it('are named by every example that has a card, and by no diagram kept for tests', () => {
+    const ids: string[] = CATEGORIES.map((category) => category.id)
+    for (const sample of SAMPLES) {
+      if (sample.unlisted) expect(sample.category, sample.id).toBeUndefined()
+      else expect(ids, sample.id).toContain(sample.category)
+    }
+  })
+})
+
+describe('the tabs of the examples, by their rule', () => {
+  it('show a category only while it holds a card', () => {
+    const tabs = tabsOf(ELEVEN_KINDS, [cardOf('a', 'kind-3'), cardOf('b', 'kind-9'), cardOf('c', 'kind-3')])
+    expect(tabs.map((tab) => [tab.id, tab.name, tab.cards.map((card) => card.id)])).toEqual([
+      [START, 'Start here', ['a', 'b']],
+      ['kind-3', 'Kind 3', ['a', 'c']],
+      ['kind-9', 'Kind 9', ['b']],
+    ])
+  })
+
+  it('begin with “Start here”: the first card of each category in the categories’ order, its category said before its facts, then the card of no category', () => {
+    const tabs = tabsOf(ELEVEN_KINDS, [cardOf('late', 'kind-11'), cardOf('blank', null, ''), cardOf('early', 'kind-1', '3 layers, 9 shapes'), cardOf('second', 'kind-1')])
+    expect(tabs[0].cards.map((card) => [card.id, card.meta])).toEqual([
+      ['early', 'Kind 1. 3 layers, 9 shapes'],
+      ['late', 'Kind 11. 1 layer, 2 shapes'],
+      ['blank', ''],
+    ])
+    // Under its own tab a card says its facts alone, and the card of no category is under none.
+    expect(tabs.slice(1).map((tab) => tab.cards.map((card) => [card.id, card.meta]))).toEqual([
+      [
+        ['early', '3 layers, 9 shapes'],
+        ['second', '1 layer, 2 shapes'],
+      ],
+      [['late', '1 layer, 2 shapes']],
+    ])
+  })
+
+  it('give eleven categories with a card each twelve tabs, in the categories’ order whatever the cards’ order', () => {
+    const tabs = tabsOf(ELEVEN_KINDS, ELEVEN_KINDS.map((kind) => cardOf(`of-${kind.id}`, kind.id)).reverse())
+    expect(tabs.map((tab) => tab.name)).toEqual(['Start here', ...ELEVEN_KINDS.map((kind) => kind.name)])
+    expect(tabs[0].cards.map((card) => card.id)).toEqual(ELEVEN_KINDS.map((kind) => `of-${kind.id}`))
+  })
+})
+
+describe('the tabs of the examples, as they are today', () => {
+  const tabs = exampleTabs()
+
+  it('are “Start here” with one example of each kind and the blank diagram, then AI factories, Architecture, Data and Process', () => {
+    expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
+      ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', BLANK]],
+      [
+        'AI factories',
+        [
+          'agent-platform-2027',
+          'ticket-to-pull-request',
+          'review-bottleneck',
+          'emails-filtered',
+          'alarm-at-night',
+          'agentcore-on-aws',
+          'ticket-in-three-phases',
+          'built-the-old-way',
+          'built-the-fast-lane',
+          'factory-pack',
+          'ai-software-factory',
+          'line-to-finish',
+        ],
+      ],
+      ['Architecture', ['layered-system']],
+      ['Data', ['event-pipeline']],
+      ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
+    ])
+  })
+
+  it('hold every card of an example under its category’s tab, once, and the blank diagram on “Start here” alone', () => {
+    const underKinds = tabs.slice(1).flatMap((tab) => tab.cards)
+    expect(underKinds.map((card) => card.id).toSorted()).toEqual(
+      exampleCards()
+        .filter((card) => card.id !== BLANK)
+        .map((card) => card.id)
+        .toSorted(),
+    )
+    for (const card of underKinds) expect(exampleCards(), card.id).toContain(card)
+  })
+
+  it('say a card’s category before its facts on “Start here”, and nothing before the blank diagram’s', () => {
+    expect(tabs[0].cards.map((card) => card.meta.replace(/\d+ shapes/, 'N shapes'))).toEqual([
+      'AI factories. 8 layers, N shapes',
+      'Architecture. 3 layers, N shapes',
+      'Data. 2 layers, N shapes',
+      'Process. 3 layers, N shapes, 3 diagrams inside',
+      '',
+    ])
+  })
+
+  it('are worked out once', () => {
+    expect(exampleTabs()).toBe(tabs)
+  })
+})

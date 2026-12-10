@@ -60,7 +60,7 @@ test('“Make the drawing” opens the drawing flat on its first columns, where 
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await expect(page.getByRole('tab', { name: 'Patterns' })).toBeVisible()
   await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: /Make the drawing/ })).toBeVisible()

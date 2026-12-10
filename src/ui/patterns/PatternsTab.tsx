@@ -15,7 +15,7 @@ export function PatternsTab() {
   /** The card whose questions were opened last: where the keyboard comes back to. */
   const [cameFrom, setCameFrom] = useState<string | null>(null)
 
-  // The dialog closed, or the other tab came in front: the next time the cards are shown.
+  // The dialog closed, or another tab came in front: the next time the cards are shown.
   useEffect(() => () => useGallery.getState().back(), [])
 
   if (asked) {

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Answers } from '../../patterns/types'
+import { START } from '../../samples/browser/catalog'
 import { openingAnswers, patternOf } from './cards'
 import type { Card } from './cards'
 import { refusalOfAll } from './form'
@@ -9,11 +10,13 @@ import type { ReferenceList } from './references'
 
 /**
  * The gallery's own small store: which tab of the Examples dialog is in front (kept for the session, so a
- * reload opens on Examples again), the reference factories there are to show, and the card whose questions are
- * open with the answers in its rows. The answers live here, not in the form: the foot's button makes the
+ * reload opens on "Start here" again), the reference factories there are to show, and the card whose questions
+ * are open with the answers in its rows. The answers live here, not in the form: the foot's button makes the
  * drawing from them, and the foot says the keys by whether references stand above the cards.
  */
-export type GalleryTab = 'examples' | 'patterns'
+
+/** The tab at the right end of the strip. Every other tab is one of the examples' (src/samples/browser/catalog.ts). */
+export const PATTERNS = 'patterns'
 
 /** A card whose questions are open, and the answers its rows hold now (one that is not offered among them). */
 export interface Asked {
@@ -22,12 +25,13 @@ export interface Asked {
 }
 
 interface Gallery {
-  tab: GalleryTab
+  /** The tab in front: one of the examples' by its id (`START`, or a category's), or `PATTERNS`. */
+  tab: string
   /** The references as they were read when the cards last came up. */
   references: ReferenceList
   /** Null: the cards are shown. */
   asked: Asked | null
-  show: (tab: GalleryTab) => void
+  show: (tab: string) => void
   /** Reads the references anew: what the app ships and what this browser keeps. */
   readReferences: () => void
   /** Opens a card's questions with the answers they start from. */
@@ -42,7 +46,7 @@ interface Gallery {
 export const NONE_YET: ReferenceList = { listed: [], refused: [] }
 
 export const useGallery = create<Gallery>((set, get) => ({
-  tab: 'examples',
+  tab: START,
   references: NONE_YET,
   asked: null,
   show: (tab) => set({ tab, asked: null }),
@@ -58,7 +62,7 @@ export const useGallery = create<Gallery>((set, get) => ({
   back: () => set({ asked: null }),
 }))
 
-/** Whether the tab "Patterns" of the Examples dialog is in front. */
-export function usePatternsInFront(): boolean {
-  return useGallery((s) => s.tab === 'patterns')
+/** The tab of the Examples dialog that is in front. */
+export function useTabInFront(): string {
+  return useGallery((s) => s.tab)
 }

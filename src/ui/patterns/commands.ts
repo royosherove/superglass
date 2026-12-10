@@ -1,13 +1,13 @@
 import type { CommandDef } from '../../commands/meta'
 import { useUI } from '../../store/uiStore'
-import { useGallery } from './store'
+import { PATTERNS, useGallery } from './store'
 import { START_FROM_PATTERN } from './words'
 
 export const PATTERNS_COMMAND = 'file.patterns'
 
 /** Opens the Examples dialog with its tab Patterns in front. */
 export function openPatterns(): void {
-  useGallery.getState().show('patterns')
+  useGallery.getState().show(PATTERNS)
   useUI.getState().openDialog('examples')
 }
 

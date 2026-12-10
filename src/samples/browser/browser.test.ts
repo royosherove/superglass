@@ -134,8 +134,8 @@ describe('moveFocus', () => {
 
 describe('diagram summary', () => {
   it('counts layers, shapes, connectors and the diagrams inside', () => {
-    expect(summarize(loadSample('tiny')!)).toEqual({ layers: 1, shapes: 3, connectors: 2, diagrams: 0 })
-    expect(summarize(loadSample('line-to-finish')!)).toEqual({ layers: 1, shapes: 11, connectors: 10, diagrams: 0 })
+    expect(summarize(loadSample('tiny')!)).toEqual({ phases: 0, layers: 1, shapes: 3, connectors: 2, diagrams: 0 })
+    expect(summarize(loadSample('line-to-finish')!)).toEqual({ phases: 0, layers: 1, shapes: 11, connectors: 10, diagrams: 0 })
     // What a card says of an example (its layers, its shapes, the diagrams inside) is held here; how many
     // connectors an example has is its own business, and is only counted: what is in the diagram on top.
     expect(summarize(loadSample('workflow-3d')!)).toMatchObject({ layers: 3, shapes: 20, diagrams: 3 })
@@ -149,13 +149,20 @@ describe('diagram summary', () => {
   })
 
   it('reads naturally in the singular and the plural', () => {
-    expect(summaryText({ layers: 3, shapes: 25, connectors: 26, diagrams: 0 })).toBe('3 layers, 25 shapes')
-    expect(summaryText({ layers: 1, shapes: 1, connectors: 0, diagrams: 0 })).toBe('1 layer, 1 shape')
-    expect(summaryText({ layers: 1, shapes: 0, connectors: 0, diagrams: 0 })).toBe('1 layer, 0 shapes')
+    expect(summaryText({ phases: 0, layers: 3, shapes: 25, connectors: 26, diagrams: 0 })).toBe('3 layers, 25 shapes')
+    expect(summaryText({ phases: 0, layers: 1, shapes: 1, connectors: 0, diagrams: 0 })).toBe('1 layer, 1 shape')
+    expect(summaryText({ phases: 0, layers: 1, shapes: 0, connectors: 0, diagrams: 0 })).toBe('1 layer, 0 shapes')
   })
 
   it('says how many diagrams shapes explode into, when there are any', () => {
-    expect(summaryText({ layers: 3, shapes: 25, connectors: 26, diagrams: 3 })).toBe('3 layers, 25 shapes, 3 diagrams inside')
-    expect(summaryText({ layers: 1, shapes: 4, connectors: 3, diagrams: 1 })).toBe('1 layer, 4 shapes, 1 diagram inside')
+    expect(summaryText({ phases: 0, layers: 3, shapes: 25, connectors: 26, diagrams: 3 })).toBe('3 layers, 25 shapes, 3 diagrams inside')
+    expect(summaryText({ phases: 0, layers: 1, shapes: 4, connectors: 3, diagrams: 1 })).toBe('1 layer, 4 shapes, 1 diagram inside')
+  })
+
+  it('says the phases first, of a drawing that has them', () => {
+    const phased = summarize(loadSample('ticket-in-three-phases')!)
+    expect(phased).toMatchObject({ phases: 3, layers: 1, shapes: 7, diagrams: 1 })
+    expect(summaryText(phased)).toBe('3 phases, 1 layer, 7 shapes, 1 diagram inside')
+    expect(summaryText({ phases: 1, layers: 2, shapes: 4, connectors: 3, diagrams: 0 })).toBe('1 phase, 2 layers, 4 shapes')
   })
 })

@@ -9,8 +9,8 @@ as it is:
 - **"How Superglass is built: the fast lane"**: a finished piece lands after one short check, and the whole browser
   suite runs after the landing.
 
-Open File, "Browse examples": they are the eighth and ninth cards under "AI factories". A click with Ctrl or Cmd
-held opens the second in a tab of its own.
+Open File, "Browse examples", the tab "AI factories": they are its eighth and ninth cards. A click with Ctrl or
+Cmd held opens the second in a diagram tab of its own, beside the first.
 
 ## One grid
 

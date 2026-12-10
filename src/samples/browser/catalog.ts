@@ -1,5 +1,7 @@
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument, Color } from '../../model/types'
+import { CATEGORIES } from '../categories'
+import type { Category } from '../categories'
 import { loadSample, SAMPLES } from '../index'
 import type { SampleInfo } from '../index'
 import { summarize, summaryText } from './summary'
@@ -7,12 +9,12 @@ import { thumbnailMarkup } from './thumbnail'
 import type { SvgRenderer } from './thumbnail'
 
 /**
- * What the examples browser shows: one card per example and one for a blank diagram, under three headings: the
- * AI factories (examples with scenarios of their own), then the rest with the blank diagram at its end, then
- * what is made with gaps, to finish.
+ * What the examples browser shows: one card per example and one for a blank diagram, in tabs. "Start here" holds
+ * the first example of each category and the blank diagram; after it comes a tab for each category that an
+ * example names, with that category's cards.
  * Samples marked `unlisted` (the diagrams kept for tests and screenshots) are for developers only: they have no
  * card, and are opened with `?sample=<id>`.
- * The examples never change while the app runs, so the cards and their thumbnails are worked out once.
+ * The examples never change while the app runs, so the cards, the tabs and the thumbnails are worked out once.
  */
 
 /** The samples that get a card, in the order of the list. */
@@ -21,27 +23,19 @@ const LISTED = SAMPLES.filter((sample) => !sample.unlisted)
 /** Id of the card that starts an empty diagram (not a sample id). */
 export const BLANK = 'blank'
 
-/**
- * The headings of the browser, in order: the AI factory examples come first, then every other example, and last
- * the examples made with gaps, to finish.
- */
-export const SECTIONS = ['AI factories', 'More examples', 'To finish'] as const
-export type ExampleSection = (typeof SECTIONS)[number]
-
-/** The heading a sample's card is listed under. */
-function sectionOf(sample: SampleInfo): ExampleSection {
-  return sample.toFinish ? SECTIONS[2] : sample.factory ? SECTIONS[0] : SECTIONS[1]
-}
+/** Id of the tab the browser opens on (not a category's id). */
+export const START = 'start'
 
 export interface ExampleCard {
   /** A sample id, or `BLANK`. */
   id: string
   name: string
   description: string
-  /** The heading the card is listed under. */
-  section: ExampleSection
+  /** The id of the category whose tab holds the card. Null for the blank diagram: it is of no kind, and stands on "Start here". */
+  category: string | null
   /**
-   * "3 layers, 25 shapes", plus ", 3 diagrams inside" when shapes explode into diagrams of their own.
+   * "3 layers, 25 shapes", plus ", 3 diagrams inside" when shapes explode into diagrams of their own. On
+   * "Start here" the category's name stands before it: "Process. 3 layers, 25 shapes".
    * Empty for the blank diagram: there is nothing to count on an empty sheet.
    */
   meta: string
@@ -63,39 +57,58 @@ function build(id: string): ArchDocument | null {
   }
 }
 
-function cardFor(id: string, name: string, description: string, section: ExampleSection, doc: ArchDocument): ExampleCard {
-  return { id, name, description, section, meta: summaryText(summarize(doc)), background: doc.settings.background }
+function cardFor({ id, name, description, category }: SampleInfo, doc: ArchDocument): ExampleCard {
+  return { id, name, description, category: category ?? null, meta: summaryText(summarize(doc)), background: doc.settings.background }
 }
 
 let cards: ExampleCard[] | null = null
 
-/**
- * The cards in the order they are shown: the AI factories, then the other examples and a blank diagram, then
- * the examples to finish.
- */
+/** Every card once: the examples in the order of the list, then a blank diagram. */
 export function exampleCards(): readonly ExampleCard[] {
   if (cards) return cards
-  const blank: ExampleCard = {
+  const inOrder: ExampleCard[] = []
+  for (const sample of LISTED) {
+    const doc = build(sample.id)
+    if (doc) inOrder.push(cardFor(sample, doc))
+  }
+  inOrder.push({
     id: BLANK,
     name: 'Blank diagram',
     description: 'An empty sheet to draw your own diagram on.',
-    section: SECTIONS[1],
+    category: null,
     meta: '',
     background: createDocument().settings.background,
-  }
-  const inOrder: ExampleCard[] = []
-  // The registry lists the AI factories first; sorting by heading keeps them together whatever its order.
-  for (const section of SECTIONS) {
-    for (const sample of LISTED) {
-      if (sectionOf(sample) !== section) continue
-      const doc = build(sample.id)
-      if (doc) inOrder.push(cardFor(sample.id, sample.name, sample.description, section, doc))
-    }
-    // The blank diagram is the last card under its heading, not the last card of all.
-    if (section === blank.section) inOrder.push(blank)
-  }
+  })
   cards = inOrder
   return cards
+}
+
+/** A tab of the browser, with its cards in the order they are shown. */
+export interface ExamplesTab {
+  /** `START`, or a category's id. */
+  id: string
+  name: string
+  cards: readonly ExampleCard[]
+}
+
+/**
+ * The tabs for these cards, in order: "Start here", then each category that holds a card, with its cards in the
+ * order they came in. A category that holds none has no tab.
+ * "Start here" is a rule and no list: the first card of each category, which says its category before its
+ * facts (the tab that holds more of its kind), then the cards of no category.
+ */
+export function tabsOf(categories: readonly Category[], all: readonly ExampleCard[]): ExamplesTab[] {
+  const kinds = categories.map((category) => ({ ...category, cards: all.filter((card) => card.category === category.id) })).filter((kind) => kind.cards.length > 0)
+  const firsts = kinds.map((kind) => ({ ...kind.cards[0], meta: `${kind.name}. ${kind.cards[0].meta}` }))
+  return [{ id: START, name: 'Start here', cards: [...firsts, ...all.filter((card) => card.category === null)] }, ...kinds]
+}
+
+let tabs: ExamplesTab[] | null = null
+
+/** The tabs of the browser, in the order of its strip. */
+export function exampleTabs(): readonly ExamplesTab[] {
+  tabs ??= tabsOf(CATEGORIES, exampleCards())
+  return tabs
 }
 
 /** Thumbnail markup per sample id; an id that is missing or null has no picture and shows a placeholder. */

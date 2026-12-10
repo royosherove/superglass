@@ -842,8 +842,9 @@ Exports in the AI factory interface (§4.20):
   `whiteboard-workflow`, `layered-system` and `event-pipeline`; `line-to-finish` ("A line to finish", a
   drawing with three things left to fix on purpose, which ships with no scenario of its own); and for tests and
   screenshots `tiny`, `kitchen` and `art-test` (the examples browser leaves those three out). The examples browser
-  shows its cards under three headings (`SECTIONS` in `samples/browser/catalog.ts`): "AI factories", the reference
-  first, then "More examples", then "To finish" (`SampleInfo.toFinish`).
+  shows its cards in tabs (`tabsOf` in `samples/browser/catalog.ts`): "Start here", with the first example of each
+  category and "Blank diagram", then a tab for each category of `samples/categories.ts` that an example names
+  (`SampleInfo.category`).
 - **Runs and the AI factory part of a document** (`model/validate.ts`, persistence). `FACTORY_LIMITS` and
   `isOutcomeName(name)` are for whoever edits what a shape or a connector does in a run, as `LIMITS` is for the
   rest: what a file is held to is what every editor keeps to, or what a person made comes back "repaired"
@@ -3491,7 +3492,8 @@ callable on any document (`drawingProblems`, `factoryProblems`); tests alone imp
 layout). `superglass pattern` (cli/commands/patterns.ts) builds in its own process and hands the document to the
 workspace.
 
-The Examples dialog has two tabs. Examples is src/samples/browser. Patterns (src/ui/patterns) shows a
+The Examples dialog has one strip of tabs (src/ui/patterns/GalleryTabs.tsx) and draws only the tab in front. The
+examples' tabs are src/samples/browser. Patterns, the last tab (src/ui/patterns), shows a
 card for each pattern of src/patterns and for each reference factory (the ones that ship and the ones this browser
 keeps under `superglass.references.v1`, each read by `readReference`), a pattern's questions as rows of a pure form
 (form.ts) beside a picture drawn by `thumbnailMarkup` from what `makeFrom` answers 150 ms after the keys rest, and

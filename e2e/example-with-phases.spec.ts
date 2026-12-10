@@ -1,0 +1,106 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { exampleCard } from './exampleCard.ts'
+import { openApp, viewAtRest } from './helpers.ts'
+import { win } from './phasesWindow.ts'
+
+/*
+ * An example that has phases, opened from the dialog of examples: it stands in AI factory, in the view "Phases",
+ * on its first phase, and one message says so. The next example, which has no phases, stands where the person
+ * was before. The other files open this example by its address, which shows all its phases at once.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const PHASED = 'Ticket to pull request in three phases'
+const PLAIN = 'Delivery workflow'
+const OPENED = `Opened ${PHASED} on “Today”, phase 1 of 3`
+const ARROWS = 'The arrows beside the phase names show the next.'
+
+const FROM_A_VIEW = `${OPENED}. You are in the view “Phases”. ${ARROWS}`
+const FROM_BASIC = `${OPENED}. You are in AI factory, view “Phases”. ${ARROWS}`
+
+/** Where a person starts in each of the two interfaces, and what the message then says: also where they are. */
+const STARTS = [
+  { ui: 'classic', start: 'Build', query: 'sample=tiny&mode=2d', from: { appMode: 'factory', factoryView: 'build' }, says: FROM_A_VIEW },
+  { ui: 'simple', start: 'Basic', query: 'sample=tiny&mode=2d&app=basic&shell=lean', from: { appMode: 'basic', factoryView: 'build' }, says: FROM_BASIC },
+  { ui: 'simple', start: 'Build', query: 'sample=tiny&mode=2d&shell=lean', from: { appMode: 'factory', factoryView: 'build' }, says: FROM_A_VIEW },
+] as const
+
+interface Place {
+  drawing: string
+  appMode: string
+  factoryView: string
+  /** The phase in hand, and the shapes the stage shows as of it, by their names. */
+  inHand: string | null
+  there: string[] | null
+  /** What the classic UI keeps in this browser of the interface and the view that a person chose. */
+  kept: Array<string | null>
+}
+
+const place = (page: Page): Promise<Place> =>
+  page.evaluate(() => {
+    const ui = window.__app.useUI.getState()
+    const { doc } = window.__app.useDoc.getState()
+    return {
+      drawing: doc.name,
+      appMode: ui.appMode,
+      factoryView: ui.factoryView,
+      inHand: (doc.phases ?? []).find((phase: { id: string }) => phase.id === ui.phaseAt)?.name ?? null,
+      there: ui.phaseHolds ? ui.phaseHolds.shapes.map((id: string) => doc.nodes[id].label).sort() : null,
+      kept: [localStorage.getItem('superglass.interface'), localStorage.getItem('superglass.factoryView')],
+    }
+  })
+
+/** The key of "Browse examples", and a press on the example's card. */
+async function openExample(page: Page, name: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await (await exampleCard(page, name)).click()
+  await expect(page.locator('.ex-dialog')).toHaveCount(0)
+  await expect.poll(async () => (await place(page)).drawing).toBe(name)
+  await viewAtRest(page)
+}
+
+const onScreen = (page: Page, words: string) => page.getByText(words, { exact: true }).filter({ visible: true }).first()
+
+/** How far the words on the screen are cut, in px: 0 where they stand whole (the simple UI's line holds two lines and ends a longer message with an ellipsis). */
+const cut = (page: Page, words: string) => onScreen(page, words).evaluate((el) => Math.max(el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth, 0))
+
+for (const { ui, start, query, from, says } of STARTS) {
+  test(`in the ${ui} UI, from ${start}, an example with phases, opened from the examples, stands in the view “Phases” on its first phase and says so; the next example stands where the person was`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    expect(await place(page)).toMatchObject({ ...from, kept: [null, null] })
+
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await expect((await exampleCard(page, PHASED)).locator('.ex-card__meta')).toHaveText('3 phases, 1 layer, 7 shapes, 1 diagram inside')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.ex-dialog')).toHaveCount(0)
+
+    await openExample(page, PHASED)
+    expect(await place(page)).toEqual({
+      drawing: PHASED,
+      appMode: 'factory',
+      factoryView: 'phases',
+      inHand: 'Today',
+      there: ['Build', 'Manual deploy', 'Production', 'Review', 'Ticket'],
+      kept: [null, null],
+    })
+    await expect(onScreen(page, says)).toBeVisible()
+    expect(await cut(page, says), 'the message stands whole').toBe(0)
+    await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Today')
+
+    // The arrow beside the names, pressed twice: the reviewer agent comes in, then the deploy pipeline.
+    const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
+    await next.click()
+    await expect.poll(async () => (await place(page)).there).toContain('Reviewer agent')
+    await next.click()
+    await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Scale')
+    expect((await place(page)).there).toEqual(expect.arrayContaining(['Reviewer agent', 'Deploy pipeline']))
+
+    await openExample(page, PLAIN)
+    expect(await place(page)).toEqual({ drawing: PLAIN, ...from, inHand: null, there: null, kept: [null, null] })
+    await expect(onScreen(page, `Opened ${PLAIN}`)).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
