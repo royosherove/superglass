@@ -18,22 +18,35 @@ import type { OwnShape } from './bodies'
 /** How many characters of a pack's own name, and of its folder's, are shown. */
 const NAME_MOST = 40
 
-/** A word of a pack's own, its name or its folder's, as it is shown: one line of what a person sees, 40 characters at the most. */
-const shown = (text: string): string => cutTo(seenLine(text), NAME_MOST)
+/** How many of them are the end of a folder's name that is longer: the others are its beginning and the mark of the cut. */
+const FOLDER_END = 20
 
-/** What a pack is called: its own name as one line of text, 40 characters at the most. */
-export const packNameOf = (pack: Pack): string => shown(pack.name) || 'Unnamed pack'
+/** What a pack is called: its own name as one line of what a person sees, 40 characters at the most. */
+export const packNameOf = (pack: Pack): string => cutTo(seenLine(pack.name), NAME_MOST) || 'Unnamed pack'
+
+/**
+ * A folder's name as it is shown: whole where it has `NAME_MOST` characters or fewer; a longer one by its
+ * beginning and its end with the mark of a cut between them, `NAME_MOST` characters in all, so that two folders
+ * that begin alike show the ends in which they differ.
+ */
+function folderShown(folder: string): string {
+  if (folder.length <= NAME_MOST) return folder
+  const end = folder.slice(-FOLDER_END)
+  // A sign of two units that the cut parts is left out whole: its second half is not shown alone.
+  return `${cutTo(folder, NAME_MOST - FOLDER_END - 1)}…${/^[\udc00-\udfff]/.test(end) ? end.slice(1) : end}`
+}
 
 /**
  * What a pack is called among the packs listed with it: its name, and its folder's name after it where another
  * of them shows the same name, capitals aside ("Twin pack (twin-a)"). A folder's name is a stranger's text as a
- * pack's name is, and is shown as one. A pack whose name is its folder's own says it once.
+ * pack's name is, and is read as one line of what a person sees. A pack whose name is its folder's own, whole,
+ * says it once.
  */
 export function packNameAmong(pack: Pack, listed: readonly Pack[]): string {
   const name = packNameOf(pack)
-  const folder = shown(pack.id)
+  const folder = seenLine(pack.id)
   const hasTwin = listed.some((other) => other.id !== pack.id && packNameOf(other).toLowerCase() === name.toLowerCase())
-  return hasTwin && folder !== '' && folder !== name ? `${name} (${folder})` : name
+  return hasTwin && folder !== '' && folder !== name ? `${name} (${folderShown(folder)})` : name
 }
 
 /**

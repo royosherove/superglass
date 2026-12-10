@@ -10,3 +10,6 @@ export const fromCopiedPack = (folder: string): string => `From the pack "${fold
 
 /** A shape of a copied pack that this workspace does not read: the shape keeps its look, and the name of its pack. */
 export const fromPackAway = (folder: string): string => `From the copied pack "${folder}", which is not read in this workspace.`
+
+/** A shape that its pack no longer has, while this workspace reads the pack: `shape` is the name of the shape's file, as the shape's id keeps it. */
+export const goneFromPack = (folder: string, shape: string): string => `From the copied pack "${folder}", which has no shape "${shape}" now.`

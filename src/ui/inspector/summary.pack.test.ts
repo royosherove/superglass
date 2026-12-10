@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { conceptById, CONCEPTS, createDocument, createEdge, createNode, layCopiedConcepts } from '../../model/defaults'
 import type { NodeItem } from '../../model/types'
 import { copiedShapeId } from '../../packs/id'
+import { keepListedPacks } from '../myShapes/packsListed'
 import { selectionPack } from './summary'
 
 /*
  * The side panel's line of the pack the one selected shape comes from: a pack a person copied into the workspace,
- * read there or away. Nothing for a shape of a pack that comes with the app, and for a shape of no pack.
+ * read there or away, or read there without that shape. Nothing for a shape of a pack that comes with the app,
+ * and for a shape of no pack.
  */
 
 const layer = createDocument().layers[0].id
@@ -14,7 +16,10 @@ const box = createNode({ id: 'box', layerId: layer, kind: 'box', label: 'A box' 
 const ofConcept = (concept: string): NodeItem => ({ ...box, id: concept, concept })
 const ROUTER = copiedShapeId('hello', 'router')!
 
-afterEach(() => layCopiedConcepts([]))
+afterEach(() => {
+  layCopiedConcepts([])
+  keepListedPacks(new Map())
+})
 
 describe('selectionPack', () => {
   it('names a copied pack by its folder’s name, in marks, while the workspace reads it', () => {
@@ -23,6 +28,16 @@ describe('selectionPack', () => {
   })
 
   it('says of a copied pack that is away that this workspace does not read it', () => {
+    expect(selectionPack([ofConcept(ROUTER)], [])).toBe('From the copied pack "hello", which is not read in this workspace.')
+  })
+
+  it('says of a copied pack that the workspace reads, and that has no such shape, which shape it has no more', () => {
+    keepListedPacks(new Map([['hello', 'read']]))
+    expect(selectionPack([ofConcept(ROUTER)], [])).toBe('From the copied pack "hello", which has no shape "router" now.')
+  })
+
+  it.each(['unreadable', 'unanswered'] as const)('says of a copied pack that is listed and not read (%s) what it says of one that is away', (stands) => {
+    keepListedPacks(new Map([['hello', stands]]))
     expect(selectionPack([ofConcept(ROUTER)], [])).toBe('From the copied pack "hello", which is not read in this workspace.')
   })
 

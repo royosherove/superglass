@@ -15,6 +15,7 @@ import { useUI } from '../../store/uiStore'
 import { loopsOf } from '../connectors/handling/loops'
 import { followsRole } from '../connectors/look/follows'
 import { Inspector } from '../Inspector'
+import { keepListedPacks } from '../myShapes/packsListed'
 import { TURN_INTO, turnIntoCommands } from '../turnInto/commands'
 import { TITLE } from '../turnInto/words'
 import { DASHES, PATH } from './options'
@@ -1294,7 +1295,10 @@ describe('Inspector', () => {
       })
     }
 
-    afterEach(() => layCopiedConcepts([]))
+    afterEach(() => {
+      layCopiedConcepts([])
+      keepListedPacks(new Map())
+    })
 
     it('says in AI factory which copied pack the one selected shape comes from, right under the header while the pack is away', () => {
       withAPacksShape('factory')
@@ -1302,6 +1306,13 @@ describe('Inspector', () => {
       expect(pack()?.textContent).toBe('From the copied pack "hello", which is not read in this workspace.')
       expect(panel().querySelector('.insp__head')!.nextElementSibling).toBe(pack())
       expect(pack()!.closest('.insp__scroll')).toBeNull()
+    })
+
+    it('says in AI factory that the pack has no such shape now, where the workspace reads the pack without that shape', () => {
+      keepListedPacks(new Map([['hello', 'read']]))
+      withAPacksShape('factory')
+      select({ nodeIds: ['router'] })
+      expect(pack()?.textContent).toBe('From the copied pack "hello", which has no shape "router" now.')
     })
 
     it('says it under the line of what the shape is once the workspace reads the pack', () => {

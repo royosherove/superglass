@@ -36,7 +36,13 @@
   that id is and what to do instead. Such a shape is still added in the app only.
 - Two packs of your own with the same name are told apart: each shows its folder after the name, as in
   `Valve · Twin pack (twin-a)`.
+- Two packs of your own with the same name are also told apart when their folders have long names: a folder
+  name of more than 40 characters shows its beginning and its end, as in
+  `icons-of-my-team-fo…warehouse-floor-east`.
 - A drawing that holds shapes of a missing pack now says where that pack goes (`packs/c4`).
+- A drawing that uses a shape which its pack no longer has now says so, for example after you copy a newer
+  version of the pack over the old one. A drawing also says when a pack it uses is there but cannot be read,
+  and "My shapes…" shows why.
 - "Zoom to 100%" (the keys 0 and Ctrl+0, or Cmd+0 on a Mac) now ends at 100% even when you press it while
   the view is still moving, for example right after "Zoom to fit". So does a zoom to a percent that a script
   or an agent asks for: it ends at that percent.

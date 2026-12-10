@@ -12,7 +12,7 @@ import { EXTENT, parseDocument } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { isGateway } from '../factory/simulate/model/fields'
-import { awayIn, awaySays, layCopiedShapes } from './copiedShapes'
+import { layCopiedShapes, notLaidIn, notLaidSays } from './copiedShapes'
 import type { ShapeRoads } from './copiedShapes'
 
 const ROUTER = { name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'hexagon', style: { fill: '#2f7de1' }, size: { width: 120, depth: 90, height: 24 }, words: 'dispatcher switchboard' }
@@ -203,8 +203,74 @@ describe('a drawing with a shape of a pack that is away', () => {
 
   it('names three packs and counts the rest', () => {
     const { doc } = drawingWith('x-a.one', 'x-b.one', 'x-c.one', 'x-d.one', 'x-e.one', 'x-a.two')
-    expect(awaySays(awayIn(doc))).toBe('6 shapes of this drawing come from the copied packs "a", "b", "c" and 2 more, which are not read in this workspace: they keep their look and run as plain shapes until those packs are in "packs" under their names.')
-    expect(awaySays(awayIn(drawingWith('agent').doc))).toBeNull()
+    expect(notLaidSays('away', notLaidIn(doc, 'away'))).toBe('6 shapes of this drawing come from the copied packs "a", "b", "c" and 2 more, which are not read in this workspace: they keep their look and run as plain shapes until those packs are in "packs" under their names.')
+    expect(notLaidSays('away', notLaidIn(drawingWith('agent').doc, 'away'))).toBeNull()
+  })
+})
+
+describe('a drawing with a shape whose pack is in the workspace and does not bring it', () => {
+  const FAULT = '“superglass-pack.json” is not JSON: line 3.'
+  const AWAY = '1 shape of this drawing comes from the copied pack "hello", which is not read in this workspace: it keeps its look and runs as a plain shape until that pack is in "packs/hello".'
+  const NO_SUCH_SHAPE = '1 shape of this drawing comes from the copied pack "acme", which has no such shape now: it keeps its look and runs as a plain shape.'
+  const CANNOT_BE_READ =
+    '1 shape of this drawing comes from the copied pack "bad", which is in "packs/bad" but cannot be read: it keeps its look and runs as a plain shape until that pack can be read. "My shapes…" says why.'
+
+  /** What the app says when a drawing with these shapes is opened. */
+  function saidAtOpening(...concepts: string[]): string[] {
+    useUI.setState({ toasts: [] })
+    useDoc.getState().setDocument(drawingWith(...concepts).doc)
+    return toasts()
+  }
+
+  it.each([
+    ['its file is gone from the folder', pack({ id: 'acme', shapes: ['router'] }), { router: ROUTER }],
+    ['the server left its file', pack({ id: 'acme', shapes: ['router'], left: ['1 shape was left: "container.json" is not JSON.'] }), { router: ROUTER }],
+    ['the app’s reader refuses its file', pack({ id: 'acme', shapes: ['router', 'container'] }), { router: ROUTER, container: 'no shape' }],
+  ])('says that the pack has no such shape now, and names no folder: the pack is read and %s', async (_why, acme, files) => {
+    await layCopiedShapes(list(acme), standIns(files).roads)
+    expect(saidAtOpening('x-acme.container', 'x-acme.router')).toEqual([NO_SUCH_SHAPE])
+  })
+
+  it('says so of several shapes of one pack, and of several packs: three named and the rest counted', async () => {
+    await layCopiedShapes(list(...['a', 'b', 'c', 'd'].map((id) => pack({ id }))), standIns({}).roads)
+    expect(saidAtOpening('x-a.one', 'x-a.two')).toEqual(['2 shapes of this drawing come from the copied pack "a", which has no such shapes now: they keep their look and run as plain shapes.'])
+    expect(saidAtOpening('x-a.one', 'x-b.one', 'x-c.one', 'x-d.one')).toEqual([
+      '4 shapes of this drawing come from the copied packs "a", "b", "c" and 1 more, which have no such shapes now: they keep their look and run as plain shapes.',
+    ])
+  })
+
+  it('says of a pack that is listed with a fault that it is in its folder and cannot be read, and where the reason is said', async () => {
+    await layCopiedShapes(list(pack({ id: 'bad', faults: [FAULT] }), pack({ id: 'worse', faults: [FAULT] })), standIns({}).roads)
+    expect(saidAtOpening('x-bad.thing')).toEqual([CANNOT_BE_READ])
+    expect(saidAtOpening('x-bad.thing', 'x-bad.other')).toEqual([
+      '2 shapes of this drawing come from the copied pack "bad", which is in "packs/bad" but cannot be read: they keep their look and run as plain shapes until that pack can be read. "My shapes…" says why.',
+    ])
+    expect(saidAtOpening('x-bad.thing', 'x-worse.thing')).toEqual([
+      '2 shapes of this drawing come from the copied packs "bad" and "worse", which are in "packs" but cannot be read: they keep their look and run as plain shapes until those packs can be read. "My shapes…" says why.',
+    ])
+  })
+
+  it('says one sentence for each way a pack stands, each once for the drawing: a pack that is away, one that has no such shape, one that cannot be read', async () => {
+    const packs = list(pack({ id: 'acme', shapes: ['router'] }), pack({ id: 'bad', faults: [FAULT] }))
+    await layCopiedShapes(packs, standIns({ router: ROUTER }).roads)
+    expect(saidAtOpening('x-hello.router', 'x-acme.container', 'x-bad.thing', 'x-acme.router')).toEqual([AWAY, NO_SUCH_SHAPE, CANNOT_BE_READ])
+    await layCopiedShapes(packs, standIns({ router: ROUTER }).roads)
+    expect(toasts()).toEqual([AWAY, NO_SUCH_SHAPE, CANNOT_BE_READ])
+  })
+
+  it('says once that the pack is away, and once that it has no such shape when the pack comes back without that shape', async () => {
+    const away = AWAY.replaceAll('hello', 'acme')
+    expect(saidAtOpening('x-acme.container')).toEqual([away])
+    const back = list(pack({ id: 'acme', shapes: ['router'] }))
+    await layCopiedShapes(back, standIns({ router: ROUTER }).roads)
+    expect(toasts()).toEqual([away, NO_SUCH_SHAPE])
+    await layCopiedShapes(back, standIns({ router: ROUTER }).roads)
+    expect(toasts()).toEqual([away, NO_SUCH_SHAPE])
+  })
+
+  it('says nothing of a listed pack whose shapes the server did not answer for: they may yet come', async () => {
+    await layCopiedShapes(list(pack({ id: 'acme', shapes: ['container'] })), { ...standIns({}).roads, ask: async () => null })
+    expect(saidAtOpening('x-acme.container')).toEqual([])
   })
 })
 

@@ -31,7 +31,10 @@ import type { ArchDocument } from '../../model/types'
 import { readCopiedShape } from '../../packs/copied'
 import { canNameShapes, copiedShapeId, packOfCopiedShape } from '../../packs/id'
 import { useDoc } from '../../store/docStore'
+import { MY_SHAPES } from './kept'
 import { artworkOf, packNameAmong } from './packs'
+import { keepListedPacks, listedPack } from './packsListed'
+import type { ListedPack } from './packsListed'
 
 /** The two roads a shape takes from the server to the model. */
 export interface ShapeRoads {
@@ -168,48 +171,77 @@ function packsNamed(quoted: readonly string[]): string {
   return names.length === 1 ? `the copied pack ${names[0]}` : `the copied packs ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-/** The drawings for which the sentence of the packs that are away was said, each with the packs it named. */
+/** The ways a pack stands of which a drawing says a sentence, in the order the sentences are said: no folder of its name is listed, it is read, or it is listed with a fault. */
+const SAID_OF = ['away', 'read', 'unreadable'] as const
+type SaidOf = (typeof SAID_OF)[number]
+
+/** The sentences that were said, each by its drawing, the way the packs stand and the packs it named. */
 const saidFor = new Set<string>()
 
-/** The packs whose shapes a drawing holds and that are not laid, by their folders' names, each with how many of its shapes stand there. */
-export function awayIn(doc: ArchDocument): Map<string, number> {
-  const away = new Map<string, number>()
+/**
+ * The packs that stand as `stands` says and whose shapes a drawing holds though they are not laid, by their
+ * folders' names, each with how many of its shapes stand there. A pack is away where no folder of its name was
+ * listed. A pack that the server did not answer for is none of the three: nothing is known of its shapes.
+ */
+export function notLaidIn(doc: ArchDocument, stands: SaidOf): Map<string, number> {
+  const packs = new Map<string, number>()
   for (const node of Object.values(doc.nodes)) {
     const pack = node.concept !== undefined && !conceptById(node.concept) ? packOfCopiedShape(node.concept) : null
-    if (pack !== null) away.set(pack, (away.get(pack) ?? 0) + 1)
+    if (pack !== null && (listedPack(pack) ?? 'away') === stands) packs.set(pack, (packs.get(pack) ?? 0) + 1)
   }
-  return away
+  return packs
 }
 
 /**
- * The one sentence a drawing opens with while packs it holds shapes of are away; null while none is. It says
- * where such a pack goes: the folder of its name, which the shapes' ids keep, in the workspace's "packs".
+ * What is true of the packs that stand one way (`which`, said after their names), and how the sentence ends after
+ * what their shapes do meanwhile (`ends`). A pack that is named alone is placed by its `folder`.
  */
-export function awaySays(away: ReadonlyMap<string, number>): string | null {
-  if (away.size === 0) return null
-  const shapes = [...away.values()].reduce((sum, count) => sum + count, 0)
-  const packs = `${packsNamed([...away.keys()].map((name) => `"${name}"`))}, which ${away.size === 1 ? 'is' : 'are'}`
-  const [folder] = away.keys()
-  const until = away.size === 1 ? `that pack is in "packs/${folder}"` : 'those packs are in "packs" under their names'
-  return shapes === 1
-    ? `1 shape of this drawing comes from ${packs} not read in this workspace: it keeps its look and runs as a plain shape until ${until}.`
-    : `${shapes.toLocaleString('en-US')} shapes of this drawing come from ${packs} not read in this workspace: they keep their look and run as plain shapes until ${until}.`
+const WORDS: Record<SaidOf, (packs: number, shapes: number, folder: string) => { which: string; ends: string }> = {
+  // Where such a pack goes: the folder of its name, which the shapes' ids keep, in the workspace's "packs".
+  away: (packs, _shapes, folder) =>
+    packs === 1
+      ? { which: 'is not read in this workspace', ends: ` until that pack is in "packs/${folder}".` }
+      : { which: 'are not read in this workspace', ends: ' until those packs are in "packs" under their names.' },
+  // The pack is there, so no folder is named: a newer copy of it, laid over the older one, no longer has the shape.
+  read: (packs, shapes) => ({ which: `${packs === 1 ? 'has' : 'have'} no such shape${shapes === 1 ? '' : 's'} now`, ends: '.' }),
+  // The pack is there too, and its row in the list of one's own shapes says why nothing of it is read.
+  unreadable: (packs, _shapes, folder) =>
+    packs === 1
+      ? { which: `is in "packs/${folder}" but cannot be read`, ends: ` until that pack can be read. "${MY_SHAPES}" says why.` }
+      : { which: 'are in "packs" but cannot be read', ends: ` until those packs can be read. "${MY_SHAPES}" says why.` },
 }
 
-/** Says the sentence of the open drawing, once for a drawing and the packs it misses. */
-function sayWhatIsAway(): void {
+/**
+ * The one sentence a drawing opens with of the packs that stand as `stands` says, while it holds shapes of
+ * theirs that are not laid; null while it holds none.
+ */
+export function notLaidSays(stands: SaidOf, packs: ReadonlyMap<string, number>): string | null {
+  if (packs.size === 0) return null
+  const shapes = [...packs.values()].reduce((sum, count) => sum + count, 0)
+  const [folder] = packs.keys()
+  const { which, ends } = WORDS[stands](packs.size, shapes, folder)
+  const from = `${packsNamed([...packs.keys()].map((name) => `"${name}"`))}, which ${which}`
+  return shapes === 1
+    ? `1 shape of this drawing comes from ${from}: it keeps its look and runs as a plain shape${ends}`
+    : `${shapes.toLocaleString('en-US')} shapes of this drawing come from ${from}: they keep their look and run as plain shapes${ends}`
+}
+
+/** Says the sentences of the open drawing, each once for the drawing, the way its packs stand and the packs it names. */
+function sayWhatIsNotLaid(): void {
   const { doc } = useDoc.getState()
-  const away = awayIn(doc)
-  const says = awaySays(away)
-  const key = `${doc.id} ${[...away.keys()].join(' ')}`
-  if (says === null || saidFor.has(key)) return
-  saidFor.add(key)
-  toast(says)
+  for (const stands of SAID_OF) {
+    const packs = notLaidIn(doc, stands)
+    const says = notLaidSays(stands, packs)
+    const key = `${doc.id} ${stands} ${[...packs.keys()].join(' ')}`
+    if (says === null || saidFor.has(key)) continue
+    saidFor.add(key)
+    toast(says)
+  }
 }
 
 let watching = false
 
-/** From the first laying on, a drawing that is opened is looked at for shapes of packs that are away. */
+/** From the first laying on, a drawing that is opened is looked at for shapes of copied packs that are not laid. */
 function watchDrawings(): void {
   if (watching) return
   watching = true
@@ -217,7 +249,7 @@ function watchDrawings(): void {
   useDoc.subscribe((state) => {
     if (state.doc.id === open) return
     open = state.doc.id
-    sayWhatIsAway()
+    sayWhatIsNotLaid()
   })
 }
 
@@ -229,14 +261,21 @@ let laying: Promise<void> = Promise.resolve()
  * commands, in place of what was laid before, wherever a pack came, went or changed. A pack whose mark did not
  * move keeps what was read of it and is not asked again; one a request failed for keeps what it had. A shape
  * says its pack as the list names it (`packNameAmong`), so a pack is named anew when another of the same name
- * comes or goes. Then the open drawing says which of its packs are away. One laying at a time: one that begins
- * while another runs waits for it, and then finds what that one read.
+ * comes or goes. Then how each listed pack stands is kept, and the open drawing says which of its shapes are not
+ * laid, and why. One laying at a time: one that begins while another runs waits for it, and then finds what that
+ * one read.
  */
 export function layCopiedShapes(list: PackList, roads: ShapeRoads = ROADS): Promise<void> {
   const mine = laying.then(() => lay(list, roads))
   // A laying that could not be made does not hold the next one.
   laying = mine.catch(() => undefined)
   return mine
+}
+
+/** How a listed pack stands once a laying has asked for it: read as the list names it now, or not. */
+function standsNow(pack: Pack): ListedPack {
+  if (read.get(pack.id)?.mark !== pack.mark) return 'unanswered'
+  return pack.faults.length > 0 ? 'unreadable' : 'read'
 }
 
 /** One laying, with no other beside it. */
@@ -268,6 +307,7 @@ async function lay(list: PackList, roads: ShapeRoads): Promise<void> {
     // The open drawing was read with the shapes as they were: its graph and its run are looked at again.
     readDrawingAnew()
   }
+  keepListedPacks(new Map(list.packs.map((pack) => [pack.id, standsNow(pack)])))
   watchDrawings()
-  sayWhatIsAway()
+  sayWhatIsNotLaid()
 }

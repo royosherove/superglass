@@ -2,7 +2,8 @@ import { conceptById, KINDS } from '../../model/defaults'
 import { conceptSentence } from '../../model/shapeWords'
 import type { EdgeItem, ID, NodeItem } from '../../model/types'
 import { packOfCopiedShape } from '../../packs/id'
-import { fromCopiedPack, fromPackAway } from './packWords'
+import { listedPack } from '../myShapes/packsListed'
+import { fromCopiedPack, fromPackAway, goneFromPack } from './packWords'
 
 /** Words for what is selected, shown in the header of the properties panel. */
 
@@ -67,15 +68,19 @@ export function selectionHint(nodes: readonly NodeItem[], edges: readonly EdgeIt
 
 /**
  * Which pack the one selected shape comes from, for a line of its own under that one, where a person copied the
- * pack into the workspace: read there, or away. The id of such a shape names its pack's folder
- * (`packOfCopiedShape`: lower-case letters, digits and hyphens, 30 at the most), and that name is what is said.
+ * pack into the workspace: read there, away, or read there without this shape. The id of such a shape names its
+ * pack's folder (`packOfCopiedShape`: lower-case letters, digits and hyphens, 30 at the most), and that name is
+ * what is said.
  * Nothing for a shape of a pack that comes with the app (nearly every shape is one), for a shape of no pack, for
  * several shapes, for a connector and for no selection.
  */
 export function selectionPack(nodes: readonly NodeItem[], edges: readonly EdgeItem[]): string {
   if (nodes.length !== 1 || edges.length !== 0) return ''
   const { concept } = nodes[0]
-  const folder = concept === undefined ? null : packOfCopiedShape(concept)
+  if (concept === undefined) return ''
+  const folder = packOfCopiedShape(concept)
   if (folder === null) return ''
-  return conceptById(concept) ? fromCopiedPack(folder) : fromPackAway(folder)
+  if (conceptById(concept)) return fromCopiedPack(folder)
+  // The one dot of such an id parts the folder's name from the name of the shape's file (src/packs/id.ts).
+  return listedPack(folder) === 'read' ? goneFromPack(folder, concept.slice(concept.indexOf('.') + 1)) : fromPackAway(folder)
 }

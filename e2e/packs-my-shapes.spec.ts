@@ -176,6 +176,14 @@ async function openMyShapes(page: Page) {
   return dialog
 }
 
+/** Brings the properties of what is pressed into sight by their command, picked in the list of commands: in the simple interface they are away until a person asks for them. */
+async function showProperties(page: Page): Promise<void> {
+  const title = await page.evaluate(() => window.__app.allCommands().find((one: { id: string }) => one.id === 'view.panel.inspector')!.title as string)
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(title)
+  await page.locator('[role="option"][data-command="view.panel.inspector"]').click()
+}
+
 interface Placed {
   kind: string
   label: string
@@ -649,6 +657,17 @@ for (const { where, query } of INTERFACES) {
       expect(errors).toEqual([])
     })
 
+    test('two packs of one name in folders with long names that begin alike are told apart in “My shapes…”: each row shows the beginning and the end of its folder', async ({ page }) => {
+      await markedForPacks(page)
+      // 45 letters each, alike in their first 40.
+      const folders = ['east', 'west'].map((end) => `icons-of-my-team-for-the-warehouse-floor-${end}`)
+      await packRoutes(page, folders.map((folder) => pack(folder, 'Twin pack', ['router'])))
+      const errors = await openApp(page, query)
+      const dialog = await openMyShapes(page)
+      for (const end of ['east', 'west']) await expect(dialog.getByRole('region', { name: `Twin pack (icons-of-my-team-fo…warehouse-floor-${end}) · copied by hand`, exact: true })).toContainText('1 icon')
+      expect(errors).toEqual([])
+    })
+
     test('with its pack away a drawing keeps the shape, its look and its id, and says so in one sentence', async ({ page }) => {
       await markedForPacks(page)
       await packRoutes(page, [{ ...HELLO, shapes: ['crate'] }])
@@ -679,6 +698,36 @@ for (const { where, query } of INTERFACES) {
       await page.keyboard.type('crate hello')
       await expect(page.locator('[role="option"]').first()).toBeVisible()
       await expect(page.locator('[role="option"][data-command="insert.concept.x-hello.crate"]')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('where a newer copy of its pack no longer has a shape, a drawing keeps the shape and its look and says that the pack has no such shape now; the side panel names the shape', async ({ page }) => {
+      await markedForPacks(page)
+      await packRoutes(page, [{ ...HELLO, shapes: ['router', 'crate'] }])
+      const errors = await openApp(page, query)
+      await expect.poll(() => laidShapes(page)).toEqual(['x-hello.router', 'x-hello.crate'])
+      const centre = await stageCentre(page)
+      const crate = await layCopied(page, 'crate hello', 'x-hello.crate', { x: centre.x - 140, y: centre.y + 190 })
+      await letGo(page)
+      const laid = await shapeOfConcept(page, 'x-hello.crate')
+
+      // A newer copy of the pack lies in the same folder and has no crate: the list is asked again when "My shapes…" opens.
+      await page.unroute((url) => url.pathname.startsWith('/api/packs'))
+      await packRoutes(page, [{ ...HELLO, mark: '2', shapes: ['router'] }])
+      await openMyShapes(page)
+      await expect(page.getByText('1 shape of this drawing comes from the copied pack "hello", which has no such shape now: it keeps its look and runs as a plain shape.')).toBeVisible()
+      expect(await laidShapes(page)).toEqual(['x-hello.router'])
+      expect(await shapeOfConcept(page, 'x-hello.crate')).toEqual(laid)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
+
+      // The crate, pressed: the side panel says which shape the pack has no more, in sight under the panel's header.
+      const onCrate = await shapeOnPage(page, crate)
+      await page.mouse.click(onCrate.x, onCrate.y)
+      if (where === 'the simple interface') await showProperties(page)
+      const line = page.getByTestId('inspector-pack')
+      await expect(line).toBeVisible()
+      await expect(line).toHaveText('From the copied pack "hello", which has no shape "crate" now.')
       expect(errors).toEqual([])
     })
 
