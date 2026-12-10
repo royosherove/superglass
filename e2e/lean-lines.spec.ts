@@ -220,7 +220,7 @@ async function at(page: Page, width: number, height: number, text: string, query
   await twoLinesStand(page)
 }
 
-test('the two lines stand after the switch: twelve controls in the top line, each a word, and the place line says what Build is for; the classic top bar and row of views are not in the page, and the stage is where the room left it; the switch back brings the classic top as it was', async ({ page }) => {
+test('the two lines stand after the switch: twelve controls in the top line, each a word, and the place line says what Build is for; the classic top bar and row of views are not in the page, and the stage is where the room left it; the switch back brings the classic top as it was', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, BUILD)
   const classic = (selector: string) => page.locator(selector).evaluate((part) => [...part.querySelectorAll('button, [role="tab"], [role="radio"]')].map((one) => { const r = one.getBoundingClientRect(); return [Math.round(r.x * 10) / 10, Math.round(r.y * 10) / 10, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10].join(' ') }))
   const before = [await classic(CLASSIC_TOP), await classic('.factory-strip')]
@@ -267,7 +267,7 @@ test('before the first Play the run chip holds no headline, in the classic strip
   expect(errors).toEqual([])
 })
 
-test('each of the seven places opens by one press on its name and is then lit, and the place line reads its sentence; the views’ keys light the place of their view; and at a rest a place says its sentence and its key', async ({ page }) => {
+test('each of the seven places opens by one press on its name and is then lit, and the place line reads its sentence; the views’ keys light the place of their view; and at a rest a place says its sentence and its key', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, `${BUILD}&shell=lean`)
   await twoLinesStand(page)
   for (const { view, name, says } of [...SEVEN.slice(1), SEVEN[0]]) {
@@ -585,7 +585,7 @@ test('the first frame of a load in the simple UI holds both lines with their she
   expect(errors).toEqual([])
 })
 
-test('“Agent” pressed twice shows the chat and leaves it, with the plug drawn in it and nothing typed; “Present” shows the stage alone and Escape brings both lines back; the distraction-free build takes both lines and keeps 2D and 3D on the drawing; and the hidden interface takes them and brings them back', async ({ page }) => {
+test('“Agent” pressed twice shows the chat and leaves it, with the plug drawn in it and nothing typed; “Present” shows the stage alone and Escape brings both lines back; the distraction-free build takes both lines and keeps 2D and 3D on the drawing; and the hidden interface takes them and brings them back', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, `${BUILD}&shell=lean`)
   await twoLinesStand(page)
   const agent = page.locator(`${TOP} button.chrome-agent`)
@@ -754,7 +754,7 @@ test('the classic UI is what it was in a browser that kept nothing (a guard): th
   expect(errors).toEqual([])
 })
 
-test('2D and 3D are in sight in the foot line: “3D” turns the drawing and stands lit, and pressed again lays it flat; and an example that opens tilted from “Examples and patterns…” is laid flat by one press', async ({ page }) => {
+test('2D and 3D are in sight in the foot line: “3D” turns the drawing and stands lit, and pressed again lays it flat; and an example that opens tilted from “Examples and patterns…” is laid flat by one press', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, `${BUILD}&shell=lean`)
   await twoLinesStand(page)
   // The foot line's button "3D", lit while the view is 3D, in the place of the classic pair: a press turns the view, and a press on the lit one lays it flat.
@@ -798,7 +798,7 @@ test('the backslash opens the scenario’s picker in the simple UI, and “Renam
   expect(errors).toEqual([])
 })
 
-test('inside a shape’s diagram the place line says “Inside” and the shape’s name, with “Out”, and the classic breadcrumb stays on the drawing; “Out” goes back to the whole drawing, and the chip is gone', async ({ page }) => {
+test('inside a shape’s diagram the place line says “Inside” and the shape’s name, with “Out”, and the classic breadcrumb stays on the drawing; “Out” goes back to the whole drawing, and the chip is gone', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, `${BUILD}&shell=lean`)
   await twoLinesStand(page)
   const at = await shapeOnPage(page, await shapeCalled(page, 'Review agent'))

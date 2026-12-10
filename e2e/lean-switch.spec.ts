@@ -314,7 +314,7 @@ test('a browser that kept nothing gets the classic UI', async ({ page }) => {
 /** What stands at the right of the simple UI’s place line, where the app speaks in it: a saying that holds the words. */
 const atTheRight = (page: Page, words: string) => page.locator('[data-testid="lean-place"] .lean-said__words', { hasText: words })
 
-test('the list of commands switches to the simple UI and back: “simple” and “classic” lead with the way there, each switch says where the person is, the choice is kept, and nothing of the work is another', async ({ page }) => {
+test('the list of commands switches to the simple UI and back: “simple” and “classic” lead with the way there, each switch says where the person is, the choice is kept, and nothing of the work is another', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, BUILD)
   const was = await before(page)
 
@@ -332,7 +332,7 @@ test('the list of commands switches to the simple UI and back: “simple” and 
   expect(errors).toEqual([])
 })
 
-test('the choice is kept through a reload: the simple UI from the page’s first frame, with no word said; and the classic UI after the way back', async ({ page }) => {
+test('the choice is kept through a reload: the simple UI from the page’s first frame, with no word said; and the classic UI after the way back', { tag: '@smoke' }, async ({ page }) => {
   // From the page's first node on: every root that stands without the simple UI's class, and every message that says the switch's sentence.
   await page.addInitScript((said) => {
     const seen = { classicRoots: 0, said: 0 }
@@ -481,7 +481,7 @@ test('View > Interface ends with the way to the other interface, by the pointer:
   expect(errors).toEqual([])
 })
 
-test('the status bar’s button stands directly before the pair “A− A+” and names where a press goes: a press switches and the same pointer then rests on the way back; each switch says where the button is; a double press is one switch', async ({ page }) => {
+test('the status bar’s button stands directly before the pair “A− A+” and names where a press goes: a press switches and the same pointer then rests on the way back; each switch says where the button is; a double press is one switch', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, BUILD)
   const button = page.locator(SWITCH)
   await expect(button).toHaveCount(1)
@@ -584,7 +584,7 @@ test('there and back by the button with a shape selected, after one change: the 
   expect(errors).toEqual([])
 })
 
-test('there and back by the button while a run plays: it plays on', async ({ page }) => {
+test('there and back by the button while a run plays: it plays on', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, OBSERVE)
   await runIsReady(page)
   await page.keyboard.press('p')
@@ -620,7 +620,7 @@ test('there and back by the list at a breakpoint’s stop with the watch window 
   expect(errors).toEqual([])
 })
 
-test('there and back by the button inside a shape’s diagram, and in Basic: the diagram stays open, and Basic is as it was', async ({ page }) => {
+test('there and back by the button inside a shape’s diagram, and in Basic: the diagram stays open, and Basic is as it was', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, BUILD)
   await selectByName(page, 'Review agent')
   await page.keyboard.press('ControlOrMeta+Enter')

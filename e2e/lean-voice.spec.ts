@@ -221,7 +221,7 @@ async function playToTheStop(page: Page): Promise<void> {
   await viewAtRest(page)
 }
 
-test('Delete says what went, at the right of the place line, with the tick and “Undo”: no pop-up is in the page; “Undo” brings the shape and its connectors back and the right part is empty; the sentence stays when the history moves on, without its button; two shapes of one name are each said, each with its “Undo”; and where a delete took the last thing off a layer, one sentence says the shape and the layer, and “Undo” brings both back', async ({ page }) => {
+test('Delete says what went, at the right of the place line, with the tick and “Undo”: no pop-up is in the page; “Undo” brings the shape and its connectors back and the right part is empty; the sentence stays when the history moves on, without its button; two shapes of one name are each said, each with its “Undo”; and where a delete took the last thing off a layer, one sentence says the shape and the layer, and “Undo” brings both back', { tag: '@smoke' }, async ({ page }) => {
   await page.addInitScript(watchWhatIsSaid)
   const errors = await opened(page, LEAN)
   await expect(page.locator(PLACE)).toBeVisible()

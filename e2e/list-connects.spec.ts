@@ -120,7 +120,7 @@ async function fieldAndRows(page: Page): Promise<{ fieldEnds: number; rowsBegin:
 
 for (const shell of ['classic', 'simple'] as const) {
   test.describe(`a shape picked in the list while “Product” is selected, in the ${shell} UI`, () => {
-    test('the list says “Connects from Product” between its field and its rows, and Return lands the database at once, connected from Product, its name open; one Undo takes the shape, its connector and its name', async ({ page }) => {
+    test('the list says “Connects from Product” between its field and its rows, and Return lands the database at once, connected from Product, its name open; one Undo takes the shape, its connector and its name', { tag: '@smoke' }, async ({ page }) => {
       await open(page, shell)
       const before = await productPressed(page)
       await listFor(page, 'database')

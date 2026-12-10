@@ -38,7 +38,7 @@ const sourceOf = (page: Page, edgeId: string) =>
 const DOT_OUT = 14
 
 test.describe('a connector joins a shape anywhere', () => {
-  test('an end let go inside a shape, off the middle of a side, stands on the edge beside the pointer, through undo, redo and a reload', async ({ page }) => {
+  test('an end let go inside a shape, off the middle of a side, stands on the edge beside the pointer, through undo, redo and a reload', { tag: '@smoke' }, async ({ page }) => {
     // The tiny example, in a session the browser keeps: an example opened from a link is not kept, by the app's own rule.
     await openApp(page, 'app=basic&sample=tiny&mode=2d')
     const tiny = await page.evaluate(() => window.__app.useDoc.getState().doc)
@@ -126,7 +126,7 @@ test.describe('a connector joins a shape anywhere', () => {
     })
   }
 
-  test('a new connector let go on a dot of another shape joins the middle of that side, and adds no shape', async ({ page }) => {
+  test('a new connector let go on a dot of another shape joins the middle of that side, and adds no shape', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d')
     const depth = await page.evaluate(() => window.__app.useDoc.getState().doc.nodes.n_c.size.depth as number)
     // The pointer on the box brings its dots up; its north dot stands 14 px above the middle of its north side.

@@ -17,7 +17,7 @@ const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => 
 const stageWidth = async (page: Page) => Math.round((await page.locator('.app__stage').boundingBox())!.width)
 const side = (page: Page) => page.evaluate(() => ({ panels: window.__app.useUI.getState().panels, tab: window.__app.useUI.getState().sidePanel }))
 
-test('the side panel is hidden by the button at the end of its tabs and comes back by the button at the window’s edge, and by the chat’s key', async ({ page }) => {
+test('the side panel is hidden by the button at the end of its tabs and comes back by the button at the window’s edge, and by the chat’s key', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, 'sample=agent-platform-2027&theme=dark')
   await page.setViewportSize({ width: 1280, height: 720 })
   await settled(page)

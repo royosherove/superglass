@@ -34,7 +34,7 @@ async function recentRows(page: Page) {
   return rows
 }
 
-test('diagrams opened from files are on File, Recent diagrams, the open one first, and choosing the older one puts it on the stage', async ({ page }) => {
+test('diagrams opened from files are on File, Recent diagrams, the open one first, and choosing the older one puts it on the stage', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page)
   const [alpha, beta] = [await asFile(page, 'Alpha'), await asFile(page, 'Beta')]
   await openFile(page, 'Alpha', alpha)

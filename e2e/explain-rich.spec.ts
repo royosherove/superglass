@@ -141,7 +141,7 @@ test('a picture in an explanation: added by the button, shown in the card, opene
   expect(asked.all.length).toBeGreaterThan(0)
 })
 
-test('a picture in an explanation is there after a reload: the browser keeps the drawing with it', async ({ page }) => {
+test('a picture in an explanation is there after a reload: the browser keeps the drawing with it', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, 'sample=tiny&mode=2d')
   const asked = await requestsOf(page)
   // A drawing of the tab's own, with one shape in hand.

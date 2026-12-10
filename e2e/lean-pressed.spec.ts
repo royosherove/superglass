@@ -117,7 +117,7 @@ const wordsAre = async (page: Page, words: string[]) => {
   for (const one of await page.locator(WORDS).all()) await expect(one).toBeVisible()
 }
 
-test('a press on a shape brings no bar onto the drawing and its words to the right end of the tool line, Play where it stood: Rename opens its name; Delete says what went and Undo brings it back; More, Options… opens the dialog, and under it the words take no press', async ({ page }) => {
+test('a press on a shape brings no bar onto the drawing and its words to the right end of the tool line, Play where it stood: Rename opens its name; Delete says what went and Undo brings it back; More, Options… opens the dialog, and under it the words take no press', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, LEAN)
   const [rename, remove, options] = [await titleOf(page, RENAME), await titleOf(page, DELETE), await titleOf(page, OPTIONS)]
   const shape = await shapeCalled(page, PRESSED_SHAPE)

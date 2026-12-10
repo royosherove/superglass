@@ -1,0 +1,31 @@
+# Runs the smoke list of the browser tests: the cases tagged @smoke, which walk every place of the app once in
+# headless Chromium. It is started by hand and by nothing else, so no pull request and no commit waits for it.
+# It runs in a public repository only.
+name: Browser smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Browser tests, the smoke list
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The version that a pull request is checked on (check.yml).
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run e2e:install
+      # The machine has no graphics card, so Chromium draws in software: its four processors carry two cases at a
+      # time, and a case that fails is tried once more.
+      - run: npm run e2e:smoke -- --workers=2 --retries=1

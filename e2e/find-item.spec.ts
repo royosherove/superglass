@@ -69,7 +69,7 @@ async function wentTo(page: Page, name: string): Promise<void> {
   await expect.poll(() => inTheWindow(page, name), { message: `${name} is in the window`, timeout: 15_000 }).toBe(true)
 }
 
-test('T1, a few letters of a name: “reco” leads with the shape under “On this drawing”, and Enter goes to it with nothing to undo', async ({ page }) => {
+test('T1, a few letters of a name: “reco” leads with the shape under “On this drawing”, and Enter goes to it with nothing to undo', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   const before = await written(page)
   await typeInList(page, 'reco')
@@ -104,7 +104,7 @@ test('T1, a few letters of a name: “reco” leads with the shape under “On t
   expect(errors).toEqual([])
 })
 
-test('T2, a command still leads where its name is said as well: “rev” adds a Reviewer as it always did, and the shapes of that name are one Down away', async ({ page }) => {
+test('T2, a command still leads where its name is said as well: “rev” adds a Reviewer as it always did, and the shapes of that name are one Down away', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   await typeInList(page, 'rev')
   expect(await rows(page)).toEqual(['command: insert.concept.reviewer', 'item: Reviewer', 'item: Review app', 'item: Reviewer approves', 'command: insert.concept.review-app', 'command: insert.concept.reviewer-agent'])
@@ -140,7 +140,7 @@ test('T3, by the kind of shape: “workflow” still adds one and lists the work
   expect(errors).toEqual([])
 })
 
-test('T4, the dialog: Edit, “Go to anything on this drawing…” lists every shape, narrows by the same finder, and Enter goes there', async ({ page }) => {
+test('T4, the dialog: Edit, “Go to anything on this drawing…” lists every shape, narrows by the same finder, and Enter goes there', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'select.byName')!.title)
   await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click()
@@ -761,7 +761,7 @@ const kept = (page: Page) =>
   })
 
 for (const shell of ['classic', 'simple'] as const) {
-  test(`inside a shape, in the ${shell} UI: “/”, “guardrail” lists “Guardrail · in Inside an agent” under “Inside shapes” below the commands that say the word; Down to it, Return opens that diagram and selects it, nothing is written, and “Go back” returns`, async ({ page }) => {
+  test(`inside a shape, in the ${shell} UI: “/”, “guardrail” lists “Guardrail · in Inside an agent” under “Inside shapes” below the commands that say the word; Down to it, Return opens that diagram and selects it, nothing is written, and “Go back” returns`, { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, FACTORY)
     await inShell(page, shell)
     // A place to come back to: the person stands on "Webhook".

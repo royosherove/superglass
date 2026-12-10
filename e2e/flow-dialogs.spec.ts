@@ -3,7 +3,7 @@ import { TECH } from '../src/name.mjs'
 import { openApp, ui } from './helpers.ts'
 
 test.describe('data flow and dialogs', () => {
-  test('P plays the data flow and Shift+P stops it', async ({ page }) => {
+  test('P plays the data flow and Shift+P stops it', { tag: '@smoke' }, async ({ page }) => {
     // Data flow belongs to the Basic interface; in AI factory the same keys play the scenario.
     const errors = await openApp(page, 'app=basic&sample=kitchen&mode=3d')
     await page.keyboard.press('p')
@@ -20,7 +20,7 @@ test.describe('data flow and dialogs', () => {
     expect(errors).toEqual([])
   })
 
-  test('the list of commands, the cheat sheet and the export dialog open from the keyboard', async ({ page }) => {
+  test('the list of commands, the cheat sheet and the export dialog open from the keyboard', { tag: '@smoke' }, async ({ page }) => {
     await openApp(page)
     await page.keyboard.press('ControlOrMeta+k')
     await page.waitForTimeout(250)

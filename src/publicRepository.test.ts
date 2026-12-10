@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -100,16 +100,21 @@ describe('the README in a release', () => {
   })
 })
 
-describe('the workflow that checks a pull request', () => {
-  const workflow = read('.github/workflows/check.yml')
+/** A workflow as the rows below read it: its text, its lines, and the values that its lines give a key. */
+function workflowAt(path: string) {
+  const workflow = read(path)
   // Each line without its indent and without the dash of a list's row: `uses: …`, `run: …`.
   const lines = workflow.split('\n').map((line) => line.trim().replace(/^- /, ''))
   const valuesOf = (key: string) => lines.filter((line) => line.startsWith(`${key}: `)).map((line) => line.slice(key.length + 2))
-  const jobs = valuesOf('runs-on').length
+  return { workflow, lines, valuesOf }
+}
 
-  it('runs for a pull request, for every commit that reaches main, and when it is started by hand', () => {
-    expect(workflow).toContain('\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n')
-  })
+/**
+ * The rules that a workflow that runs tests keeps, whatever starts it: the two below. The workflow that publishes a
+ * release (release.yml) is not held by them: to publish it is given a secret and more than the leave to read.
+ */
+function keepsTheRulesOfATestRun({ workflow, lines, valuesOf }: ReturnType<typeof workflowAt>) {
+  const jobs = valuesOf('runs-on').length
 
   it('runs each of its jobs in a public repository alone, and with a bound of time', () => {
     expect(jobs).toBeGreaterThan(0)
@@ -139,5 +144,86 @@ describe('the workflow that checks a pull request', () => {
     const actions = valuesOf('uses')
     expect(actions.length).toBeGreaterThan(0)
     expect(actions.filter((action) => !/^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+$/.test(action))).toEqual([])
+  })
+}
+
+describe('the workflow that checks a pull request', () => {
+  const check = workflowAt('.github/workflows/check.yml')
+
+  it('runs for a pull request, for every commit that reaches main, and when it is started by hand', () => {
+    expect(check.workflow).toContain('\non:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n')
+  })
+
+  keepsTheRulesOfATestRun(check)
+})
+
+describe('the workflow that runs the smoke list of the browser tests', () => {
+  const smoke = workflowAt('.github/workflows/browser-smoke.yml')
+
+  it('runs when it is started by hand, and for nothing else', () => {
+    expect(smoke.workflow).toContain('\non:\n  workflow_dispatch:\n\npermissions:\n')
+  })
+
+  keepsTheRulesOfATestRun(smoke)
+
+  it('installs the browser, then runs the cases of the list two at a time, and tries a case that fails once more', () => {
+    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install', 'npm run e2e:smoke -- --workers=2 --retries=1'])
+  })
+
+  it('runs on the Node.js version that a pull request is checked on', () => {
+    // One version, written in two files: whoever turns it in one of them is told here to turn the other.
+    expect(smoke.valuesOf('node-version')).toEqual(workflowAt('.github/workflows/check.yml').valuesOf('NODE'))
+  })
+})
+
+describe('the smoke list of the browser tests', () => {
+  /** How a case says that it is of the list: by the tag in its own declaration, after its title. */
+  const DECLARES = /^\s*test\((['`]).*\1, \{ tag: '@smoke' \}, async \(/
+  const files = (readdirSync(join(ROOT, 'e2e'), { recursive: true }) as string[]).filter((file) => file.endsWith('.ts')).sort()
+  const named = files.flatMap((file) => read(`e2e/${file}`).split('\n').filter((line) => line.includes('@smoke')).map((line) => ({ file, line })))
+
+  it('is installed for by one script of package.json and run by another', () => {
+    expect(PACKAGE.scripts['e2e:install']).toBe('playwright install --with-deps chromium')
+    expect(PACKAGE.scripts['e2e:smoke']).toBe('playwright test --grep @smoke')
+  })
+
+  it('names a case by the tag in the declaration of that case, and in no other way', () => {
+    expect(named.filter(({ line }) => !DECLARES.test(line))).toEqual([])
+  })
+
+  it('has as many declarations in each file as this table says: a case joins or leaves the list here too', () => {
+    const counted: Record<string, number> = {}
+    for (const { file } of named) counted[file] = (counted[file] ?? 0) + 1
+    expect(counted).toEqual({
+      'agent-connect.spec.ts': 1,
+      'connect-anywhere.spec.ts': 2,
+      'doc-tabs.spec.ts': 1,
+      'editing.spec.ts': 1,
+      'explain-card.spec.ts': 2,
+      'explain-rich.spec.ts': 1,
+      'factory.spec.ts': 4,
+      'find-item.spec.ts': 4,
+      'flow-dialogs.spec.ts': 2,
+      'inside-links.spec.ts': 2,
+      'layer-delete-key.spec.ts': 1,
+      'lean-lines.spec.ts': 5,
+      'lean-pressed.spec.ts': 1,
+      'lean-room.spec.ts': 3,
+      'lean-switch.spec.ts': 5,
+      'lean-voice.spec.ts': 1,
+      'legend-record.spec.ts': 1,
+      'list-connects.spec.ts': 1,
+      'phases-view.spec.ts': 2,
+      'phases.spec.ts': 2,
+      'recent-list.spec.ts': 1,
+      'shape-options.spec.ts': 1,
+      'side-panel.spec.ts': 1,
+      'smoke.spec.ts': 1,
+      'story-build.spec.ts': 1,
+      'teams.spec.ts': 2,
+      'themes-artwork.spec.ts': 1,
+      'top-bar.spec.ts': 1,
+      'views-layers.spec.ts': 1,
+    })
   })
 })

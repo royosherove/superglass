@@ -126,7 +126,7 @@ test('a server that answers its entry under either key of the declaration: the b
   }
 })
 
-test('no server: the pulled plug says "Agents: cannot connect", nothing is asked that can fail, and "Check again" finds a server started meanwhile', async ({ page }) => {
+test('no server: the pulled plug says "Agents: cannot connect", nothing is asked that can fail, and "Check again" finds a server started meanwhile', { tag: '@smoke' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const there = { is: false }
   const asked = await standIn(page, there)

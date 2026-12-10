@@ -319,7 +319,7 @@ async function runByList(page: Page, command: string): Promise<void> {
   await settled(page)
 }
 
-test('the switch pressed in Build with the side panel open: the panel goes and the drawing has its room, no button stands at the drawing’s right edge, the keyboard is on the drawing, and one sentence says where everything still is and where the way back stands', async ({ page }) => {
+test('the switch pressed in Build with the side panel open: the panel goes and the drawing has its room, no button stands at the drawing’s right edge, the keyboard is on the drawing, and one sentence says where everything still is and where the way back stands', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, BUILD)
   await sideInSight(page)
   expect((await stageBox(page)).width).toBe(932)
@@ -337,7 +337,7 @@ test('the switch pressed in Build with the side panel open: the panel goes and t
   expect(errors).toEqual([])
 })
 
-test('round the seven views, twice: each opens with no side panel that nobody asked for, and no button stands at the drawing’s corner', async ({ page }) => {
+test('round the seven views, twice: each opens with no side panel that nobody asked for, and no button stands at the drawing’s corner', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, BUILD)
   await switchByList(page, 'simple')
   await sideAway(page)
@@ -355,7 +355,7 @@ test('round the seven views, twice: each opens with no side panel that nobody as
   expect(errors).toEqual([])
 })
 
-test('asked for, the side panel comes as one page, named in a head of its own, and what brought it puts it away: the panel’s key brings the place’s own page; the chat’s key, “Agent”, “Show layers panel” over the chat, the view’s key and “Show properties panel” each bring one page and take it away again; no tab stands and no button at the drawing’s corner', async ({ page }) => {
+test('asked for, the side panel comes as one page, named in a head of its own, and what brought it puts it away: the panel’s key brings the place’s own page; the chat’s key, “Agent”, “Show layers panel” over the chat, the view’s key and “Show properties panel” each bring one page and take it away again; no tab stands and no button at the drawing’s corner', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, OBSERVE)
   await page.locator('[data-view-panel="observe"]').waitFor({ state: 'attached' })
   await switchByList(page, 'simple')

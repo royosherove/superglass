@@ -97,7 +97,7 @@ async function walkOntoTheRow(page: Page): Promise<{ x: number; y: number }> {
 }
 
 test.describe('the card of a shape that holds a diagram inside', () => {
-  test('shows a small picture of that diagram, stays while the pointer walks onto it, and a click goes inside', async ({ page }) => {
+  test('shows a small picture of that diagram, stays while the pointer walks onto it, and a click goes inside', { tag: '@smoke' }, async ({ page }) => {
     const asked: string[] = []
     page.on('request', (request) => asked.push(request.url()))
     const errors = await openApp(page, SAMPLE)
@@ -449,7 +449,7 @@ test.describe('the card of a shape that shows many words with a link', () => {
     return id
   }
 
-  test('its link is pressed in the card: one new tab and the card stays; "More" opens the card, which Esc closes', async ({ page, context }) => {
+  test('its link is pressed in the card: one new tab and the card stays; "More" opens the card, which Esc closes', { tag: '@smoke' }, async ({ page, context }) => {
     const errors = await openApp(page, SAMPLE)
     const at = await shapeOnPage(page, await explainCodingAgent(page))
     await page.mouse.move(at.x - 60, at.y - 4)

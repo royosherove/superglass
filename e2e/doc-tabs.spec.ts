@@ -583,7 +583,7 @@ test('a busy session: from a list of five changed diagrams, three changed diagra
   }
 })
 
-test('a new tab, at once a double click, a name and a second shape: both stand a second later, after a switch away and back, and after a reload in their tab, which stands again', async ({ page }) => {
+test('a new tab, at once a double click, a name and a second shape: both stand a second later, after a switch away and back, and after a reload in their tab, which stands again', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, '')
   const centre = await stageCentre(page)
   const names = () => page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string }>).map((node) => node.label).sort())

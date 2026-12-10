@@ -71,13 +71,13 @@ async function give(page: Page, team: string): Promise<void> {
   await expect(page.locator('.team-menu')).toHaveCount(0)
 }
 
-test('the lens Teams says where to begin on a drawing with no team, and rings nothing', async ({ page }) => {
+test('the lens Teams says where to begin on a drawing with no team, and rings nothing', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, 'sample=review-bottleneck&mode=2d&lens=teams')
   expect(await legend(page)).toEqual(['Shapes show: Teams', 'No shape has a team yet. Select shapes, then Set the team…'])
   expect(await rings(page, ['Coding agents', 'Reviewers', 'Main branch'])).toEqual([null, null, null])
 })
 
-test('two shapes get a team by keys: one ring, a row of the legend, a message, and one Undo takes it back', async ({ page }) => {
+test('two shapes get a team by keys: one ring, a row of the legend, a message, and one Undo takes it back', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, 'sample=review-bottleneck&mode=2d&lens=teams')
   const before = await whole(page)
   await click(page, 'Coding agents')

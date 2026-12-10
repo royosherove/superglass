@@ -49,7 +49,7 @@ async function toPhases(page: Page): Promise<void> {
   await viewAtRest(page)
 }
 
-test('the tab “Phases” stands after “Movie”; on a drawing with no phases its card says what phases are, with one button, and nothing is made', async ({ page }) => {
+test('the tab “Phases” stands after “Movie”; on a drawing with no phases its card says what phases are, with one button, and nothing is made', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   expect(await tabWords(page)).toEqual(['Build', 'Story', 'Simulate', 'Observe', 'Bottleneck', 'Movie', 'Phases'])
   const before = await drawing(page)
@@ -66,7 +66,7 @@ test('the tab “Phases” stands after “Movie”; on a drawing with no phases
   expect(errors).toEqual([])
 })
 
-test('the one press on the card makes “Today” and “Next” and stays in the view; one undo takes both back', async ({ page }) => {
+test('the one press on the card makes “Today” and “Next” and stays in the view; one undo takes both back', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
   const before = await drawing(page)
   await toPhases(page)

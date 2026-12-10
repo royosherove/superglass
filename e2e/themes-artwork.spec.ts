@@ -103,7 +103,7 @@ test.describe('connector ends', () => {
 })
 
 test.describe('the agent chat', () => {
-  test('J opens the Agent tab of the side panel and J again goes back to Design', async ({ page }) => {
+  test('J opens the Agent tab of the side panel and J again goes back to Design', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=tiny&mode=2d')
     expect(await ui(page, 'sidePanel')).toBe('design')
     await page.keyboard.press('j')

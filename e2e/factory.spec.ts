@@ -34,7 +34,7 @@ async function factoryReady(page: Page, withRun = false): Promise<void> {
 const SCENARIO = 'A ticket becomes a merged pull request'
 
 test.describe('the AI factory interface', () => {
-  test('the app opens in AI factory, in Build, with the strip and the playback bar; Shift+0 gives Basic back', async ({ page }) => {
+  test('the app opens in AI factory, in Build, with the strip and the playback bar; Shift+0 gives Basic back', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
     await factoryReady(page)
     expect(await ui(page, 'appMode')).toBe('factory')
@@ -57,7 +57,7 @@ test.describe('the AI factory interface', () => {
     expect(errors).toEqual([])
   })
 
-  test('Shift+1 to Shift+4 walk the four views and keep the selection and the scenario', async ({ page }) => {
+  test('Shift+1 to Shift+4 walk the four views and keep the selection and the scenario', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
     await factoryReady(page)
     const ids = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).slice(0, 2))
@@ -79,7 +79,7 @@ test.describe('the AI factory interface', () => {
     expect(errors).toEqual([])
   })
 
-  test('P plays the scenario and the piece of work comes to an end; the apostrophe steps', async ({ page }) => {
+  test('P plays the scenario and the piece of work comes to an end; the apostrophe steps', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
     await factoryReady(page)
     await page.keyboard.press('p')
@@ -137,7 +137,7 @@ test.describe('the AI factory interface', () => {
     expect(errors).toEqual([])
   })
 
-  test('Simulate has a scorecard, Observe a trace, Story a caption', async ({ page }) => {
+  test('Simulate has a scorecard, Observe a trace, Story a caption', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&view=simulate&mode=2d')
     await factoryReady(page, true)
     // The scorecard opens in its short form (the specification, 10.3: parts 1 to 7): the scenario, what the

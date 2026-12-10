@@ -122,7 +122,7 @@ const sentencesWhole = (page: Page): Promise<boolean[]> =>
   })
 
 for (const ui of UIS) {
-  test(`the ${ui} UI, an agent and no record anywhere: the legend says what makes a shape leave one and the road that adds a record; done as it says, the agent leaves a record`, async ({ page }) => {
+  test(`the ${ui} UI, an agent and no record anywhere: the legend says what makes a shape leave one and the road that adds a record; done as it says, the agent leaves a record`, { tag: '@smoke' }, async ({ page }) => {
     await newDrawing(page, ui)
     await put(page, 'AI agent')
     await expect(counted(page, 'leaves')).toHaveText('0')

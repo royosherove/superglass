@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('the app boots and renders the stage', async ({ page }) => {
+test('the app boots and renders the stage', { tag: '@smoke' }, async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/?sample=tiny')

@@ -36,7 +36,7 @@ async function pressAndStay(page: Page, side: 'factory' | 'basic'): Promise<bool
   return button.evaluate((el, point) => el.contains(document.elementFromPoint(point.x, point.y)), at)
 }
 
-test('the interface switch stands at the same place in both interfaces, and stays under the pointer that pressed it', async ({ page }) => {
+test('the interface switch stands at the same place in both interfaces, and stays under the pointer that pressed it', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, REFERENCE)
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 720 })

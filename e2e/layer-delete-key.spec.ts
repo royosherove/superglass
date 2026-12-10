@@ -101,7 +101,7 @@ for (const mode of ['2d', '3d']) {
   })
 }
 
-test('after a click on a shape the key deletes the shape and never the layer whose row was clicked before', async ({ page }) => {
+test('after a click on a shape the key deletes the shape and never the layer whose row was clicked before', { tag: '@smoke' }, async ({ page }) => {
   // Flat, where a shape is under the pointer wherever its layer stands in the stack.
   const errors = await openApp(page, `${SAMPLE}&mode=2d`)
   const layer = await layerToTake(page)

@@ -18,7 +18,7 @@ const centreOf = (page: Page, id: string) =>
   }, id)
 
 test.describe('drawing a diagram with keyboard and mouse', () => {
-  test('drop shapes, move one, undo, connect, rename, add a connected shape', async ({ page }) => {
+  test('drop shapes, move one, undo, connect, rename, add a connected shape', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page)
     const c = await stageCentre(page)
     const a = { x: c.x - 250, y: c.y - 200 }

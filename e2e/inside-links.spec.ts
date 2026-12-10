@@ -211,7 +211,7 @@ const poseOf = (page: Page): Promise<number[]> =>
     return [...pose.position, ...pose.target, pose.zoom]
   })
 
-test('a press on the name on a plate leaves the diagram for that shape, nothing is written, and one “Go back” returns inside', async ({ page }) => {
+test('a press on the name on a plate leaves the diagram for that shape, nothing is written, and one “Go back” returns inside', { tag: '@smoke' }, async ({ page }) => {
   await insideCi(page)
   const before = await written(page)
   await pressAt(page, (await plateOnPage(page, 'from Source control')).words)
@@ -411,7 +411,7 @@ test('through a lens, a view nobody moved: after “Go back” the zoom reads wh
   for (const index of [0, 1, 2, 6]) expect(back[index], `the pose's number ${index}`).toBeCloseTo(fitted[index], 2)
 })
 
-test('the menu: View, Diagram inside has the row with its chord, and it goes; at the top diagram it is greyed and says why', async ({ page }) => {
+test('the menu: View, Diagram inside has the row with its chord, and it goes; at the top diagram it is greyed and says why', { tag: '@smoke' }, async ({ page }) => {
   await insideCi(page)
   await select(page, 'PR event')
   const command = await page.evaluate(() => {

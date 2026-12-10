@@ -235,7 +235,7 @@ test('the question has a row of its own over the foot’s buttons: every button 
   expect(closeWithout.y).toBe(goBack.y)
 })
 
-test('Enter, a word, Enter with no wait renames and ends on the stage, in one step', async ({ page }) => {
+test('Enter, a word, Enter with no wait renames and ends on the stage, in one step', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, SAMPLE)
   const ids = [await named(page, 'Developer')]
   await select(page, ids)

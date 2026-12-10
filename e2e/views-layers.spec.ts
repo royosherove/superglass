@@ -12,7 +12,7 @@ function direction(p: { position: number[]; target: number[] }): number[] {
 }
 
 test.describe('views and layers', () => {
-  test('2 and 3 switch between the flat view and the 3D view', async ({ page }) => {
+  test('2 and 3 switch between the flat view and the 3D view', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=kitchen&mode=2d')
     await page.keyboard.press('3')
     await page.waitForTimeout(900)

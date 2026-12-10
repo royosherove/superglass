@@ -401,7 +401,7 @@ test('a line that ends in a call: the press makes the call once, then adds words
   await expect(captionBox(page)).toBeFocused()
 })
 
-test('what was there: the stories of "Ticket to merged pull request" open and tell as they are stored', async ({ page }) => {
+test('what was there: the stories of "Ticket to merged pull request" open and tell as they are stored', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, 'sample=ticket-to-pull-request&view=story&mode=2d')
   const stored = await page.evaluate(() =>
     (window.__app.useDoc.getState().doc.factory?.scenarios ?? [])

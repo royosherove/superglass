@@ -131,7 +131,7 @@ test('the list of commands makes phases too: typed in Build it ends in the view 
   expect(await stage(page)).toMatchObject({ view: 'build', inHand: 'Next', shown: null })
 })
 
-test('pressing Today, Pilot, Scale shows the drawing as of each; the keys move the phase while the bar has the keyboard', async ({ page }) => {
+test('pressing Today, Pilot, Scale shows the drawing as of each; the keys move the phase while the bar has the keyboard', { tag: '@smoke' }, async ({ page }) => {
   await openApp(page, EXAMPLE)
   await expect(bar(page)).toBeVisible()
   expect(await stage(page)).toMatchObject({ phases: ['Today', 'Pilot', 'Scale'], inHand: null, shown: null })
@@ -716,7 +716,7 @@ test('while the first card is up, “Show only” stands under the whole bar, th
 })
 
 for (const name of ['Story', 'Simulate', 'Observe', 'Bottleneck', 'Movie']) {
-  test(`in ${name} nothing of phases stands over the stage, every phase is drawn, and the status line says whole that the run is of all phases at once`, async ({ page }) => {
+  test(`in ${name} nothing of phases stands over the stage, every phase is drawn, and the status line says whole that the run is of all phases at once`, { tag: '@smoke' }, async ({ page }) => {
     await openApp(page, IN_BUILD)
     await tab(page, name).click()
     await expect(statusLine(page)).toContainText('This run is of all phases at once.')
