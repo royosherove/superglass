@@ -27,20 +27,26 @@ import {
  * more often than the short text's, and the waiting counts as growth.
  */
 
-const FEW = 65_536
-const MANY = FEW * 4
-/** Four times the text costs four times the time by its length and sixteen times by its square. */
-const DEAREST = 8
+const FEW = 16_384
+const MANY = FEW * 16
+/**
+ * Sixteen times the text costs sixteen times the time by its length and 256 times by its square. The bound stands
+ * four times away from each: a busy machine can make the runs of one length twice as slow as the other's, on the
+ * processor's clock too.
+ */
+const DEAREST = 64
 
 /**
- * How many times dearer the count of `write(MANY)` is than that of `write(FEW)`: the least of five each. Two small
- * texts come first, never a long one: they make the count's loops fast the way that asks a question of the text
- * again at every round, where an engine that meets a long text first keeps the answer.
+ * How many times dearer the count of `write(MANY)` is than that of `write(FEW)`: the least of sixty runs of the
+ * short text and of five of the long one. Two small texts come first, never a long one: they make the count's
+ * loops fast the way that asks a question of the text again at every round, where an engine that meets a long
+ * text first keeps the answer. The short text takes sixty runs because code is slower in its first dozens of runs
+ * than it can be (../testing/time.ts), and a short text that is read too slow hides a square.
  */
 function timesDearer(write: (count: number) => string): number {
   for (const small of [64, 1_024]) paintOf(write(small), () => 0)
   const [few, many] = [write(FEW), write(MANY)]
-  const least = quickestOf(5, () => paintOf(few, () => 0), steadyMs)
+  const least = quickestOf(60, () => paintOf(few, () => 0), steadyMs)
   const { ms, last } = quickestAndLast(5, () => paintOf(many, () => 0), steadyMs)
   expect(last).toBeTypeOf('number')
   return ms / least
