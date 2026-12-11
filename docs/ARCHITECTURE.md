@@ -1918,12 +1918,14 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   type to narrow the list, Esc closes. Clicking the button's picture itself arms the concept it shows.
 - **By pack or by category.** The rail follows the Library's two words (`src/store/shapeGrouping.ts`), "By pack"
   unless a person chose "By category". By pack it has one button for each pack that ships shapes except the two
-  general ones, Flow and Architecture: a pack named as a category where that family's button stands, any other
-  right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`). A person changes
-  which packs stand there in the Library's list "On the left bar": the browser keeps one object under one key,
-  true or false for a pack's folder (`barChoice.ts`). It keeps ticks only for packs that ship, and a second tab
-  of the browser follows a tick made in the first. A pack that the object does not name is on the rail unless
-  it is Flow or Architecture, so a pack that ships later is on the rail from its first day. A pack without a
+  general ones, Flow and Architecture, and a pack that holds only zones, as `cloud/` does (`holdsZonesAlone`):
+  those are off the rail until they are ticked. A pack named as a category stands where that family's button
+  stands, any other right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`).
+  A person changes which packs stand there in the Library's list "On the left bar": the browser keeps one
+  object under one key, true or false for a pack's folder (`barChoice.ts`). It keeps ticks only for packs that
+  ship, and a second tab of the browser follows a tick made in the first. A pack that the object does not
+  name is on the rail unless it is Flow or Architecture or holds only zones (`holdsZonesAlone`), so any other
+  pack that ships later is on the rail from its first day. A pack without a
   tick loses its button and nothing else: its shapes stay in the Library, in the list of commands and in every
   diagram. With no pack ticked the rail has no strip of packs at all. A tick that puts one pack on the rail
   scrolls its button into view. A pack's flyout lists its shapes under the pack's name (`familyEntries`). A
@@ -2640,8 +2642,8 @@ the command line, the bounds and the contract of each kind in full. The app regi
   their files (`src/packs/shipped.ts`); a build carries those texts without the line breaks and spaces between
   the words of their JSON (`src/packs/carried.ts`, the plugin `packsWithoutSpaces` of `vite.config.ts`).
   **Every shape of the catalogue is such a file.** A family of the
-  Library is a pack, the shapes of Kiro, of Strands, of the C4 model, of the Open Factory Spec and of
-  `abstract/` are five more, and `src/model/defaults.ts` writes none of them:
+  Library is a pack, and so are the shapes of Kiro, of Strands, of the C4 model, of the Open Factory Spec, of
+  `cloud/` and of `abstract/`, and `src/model/defaults.ts` writes none of them:
   `CONCEPTS` is `shapesInOrder(SHIPPED_PACKS)`, the files in the order each says (`order`), whatever pack each
   is of. `takePack` (`src/packs/take.ts`) is the one loader of a pack whatever road it came by, `shipped` or
   `copied`: which kinds are read of a pack is decided by the road its caller names and by no word of the

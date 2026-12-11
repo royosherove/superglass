@@ -17,7 +17,7 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
   [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
-- Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [C4 model](../c4/README.md),
+- Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
   [Open Factory Spec](../open-factory/README.md).
 - All packs: [The packs](../README.md#the-packs).
 

@@ -238,6 +238,13 @@ open-factory-webhook {"takes":0.2,"varies":0.3}
 open-factory-runner {"takes":0.2,"varies":0.3}
 open-factory-scorer {"takes":0.2,"varies":0.3}
 open-factory-benchmark {"takes":0.2,"varies":0.3}
+cloud-account {"role":"none","takes":0.2,"varies":0.3}
+cloud-region {"role":"none","takes":0.2,"varies":0.3}
+cloud-virtual-network {"role":"none","takes":0.2,"varies":0.3}
+cloud-availability-zone {"role":"none","takes":0.2,"varies":0.3}
+cloud-public-subnet {"role":"none","takes":0.2,"varies":0.3}
+cloud-private-subnet {"role":"none","takes":0.2,"varies":0.3}
+cloud-security-group {"role":"none","takes":0.2,"varies":0.3}
 abstract-definition {"takes":0.2,"varies":0.3}
 abstract-slot {"takes":0.2,"varies":0.3}
 abstract-station-intake {"takes":0.2,"varies":0.3}

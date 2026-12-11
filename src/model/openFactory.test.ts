@@ -53,14 +53,14 @@ describe('the shapes of the pack "Open Factory Spec"', () => {
     expect(pack?.together).toBe('Automations start work. A blueprint runs from Start through stages to End, and a stage may wait at a human gate. Each stage names its worker; workers run on runners. Scorers grade finished work; benchmarks replay tasks to compare models.')
   })
 
-  it('stand in Architecture between the shapes of the C4 model and the abstract bindings, each under its name and its label, with its outline and its colour', () => {
+  it('stand in Architecture between the shapes of the C4 model and the zones of the pack "Cloud", each under its name and its label, with its outline and its colour', () => {
     for (const { id, name, label, kind, fill } of SHAPES) {
       expect(concept(id), id).toMatchObject({ name, label, group: 'Architecture', kind, style: { fill } })
     }
     const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture').map((spec) => spec.id)
     const first = architecture.indexOf(IDS[0])
     expect(architecture.slice(first, first + IDS.length)).toEqual(IDS)
-    expect([architecture[first - 1], architecture[first + IDS.length]]).toEqual(['c4-infrastructure-node', 'abstract-definition'])
+    expect([architecture[first - 1], architecture[first + IDS.length]]).toEqual(['c4-infrastructure-node', 'cloud-account'])
   })
 
   it('say the spec in the words they are found by, and its maker nowhere', () => {

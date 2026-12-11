@@ -1,0 +1,10 @@
+{
+  "name": "Virtual network",
+  "hint": "A private network in a cloud, with its subnets and everything that runs in them",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#8f7df2" },
+  "words": "vpc vnet",
+  "run": { "role": "none" },
+  "order": 2440
+}

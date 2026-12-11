@@ -16,6 +16,7 @@ const NAMES = [
   'C4 model',
   'Channels',
   'CI/CD',
+  'Cloud',
   'Context',
   'Decisions',
   'Environments',
@@ -45,8 +46,9 @@ describe('the packs as the Library groups them', () => {
 
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
-      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'c4', 'channels', 'ci-cd', 'context', 'decisions', 'environments',
-      'extensions', 'flow', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code', 'workflows',
+      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'c4', 'channels', 'ci-cd', 'cloud', 'context', 'decisions',
+      'environments', 'extensions', 'flow', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code',
+      'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
     expect(packs.find((pack) => pack.pack === 'c4')?.about).toBe('The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
@@ -59,7 +61,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 18, 10, 6, 8, 9, 8, 13, 9, 7, 12, 9, 9, 12, 4, 18, 13, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 18, 7, 10, 6, 8, 9, 8, 13, 9, 7, 12, 9, 9, 12, 4, 18, 13, 6])
   })
 
   it('have names that begin with the letters of their folders, and none that another section of the Library has', () => {
@@ -79,6 +81,7 @@ describe('the packs as the Library groups them', () => {
     expect(packOfConcept('strands-factory')).toBe('Strands')
     expect(packOfConcept('c4-person')).toBe('C4 model')
     expect(packOfConcept('open-factory-stage')).toBe('Open Factory Spec')
+    expect(packOfConcept('cloud-region')).toBe('Cloud')
     expect(packOfConcept('abstract-definition')).toBe('Abstract bindings')
     expect(packOfConcept('claude-code')).toBe('Harnesses')
     for (const concept of CONCEPTS) expect(NAMES, concept.id).toContain(packOfConcept(concept.id))
@@ -95,7 +98,7 @@ describe('the packs on the left bar', () => {
   const NO_CATEGORY = ['Kiro', 'Strands', 'C4 model', 'Open Factory Spec', 'Abstract bindings']
   const concept = (id: string) => CONCEPTS.find((one) => one.id === id)!
 
-  it('are every pack but the two general ones, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
+  it('are every pack but the two general ones and the pack of zones alone, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
     expect(bar.map((pack) => pack.group)).toEqual([
       'Agents', 'Agent processes', 'People', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models', 'Decisions',
       'Context', 'Extensions', 'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'C4 model', 'Open Factory Spec',
@@ -103,7 +106,20 @@ describe('the packs on the left bar', () => {
     ])
     // The buttons of the categories keep the places they have by category.
     expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
-    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name)).sort())
+    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud').sort())
+  })
+
+  it('leave out a pack that holds zones alone, which go round shapes that stand already: “Cloud”', () => {
+    const zonesAlone = packGroups().filter((pack) => pack.concepts.every((one) => one.kind === 'zone'))
+    expect(zonesAlone.map((pack) => pack.group)).toEqual(['Cloud'])
+    expect(bar.map((pack) => pack.group)).not.toContain('Cloud')
+  })
+
+  it('put a pack that holds zones alone on the bar once it is ticked: “Cloud” after “Open Factory Spec”, before “Abstract bindings”, showing Cloud account in every icon set', () => {
+    const ticked = barPacks({ cloud: true })
+    expect(ticked.map((pack) => pack.group)).toEqual(bar.flatMap((pack) => (pack.group === 'Abstract bindings' ? ['Cloud', pack.group] : [pack.group])))
+    expect(ticked.map((pack) => pack.group).slice(-3)).toEqual(['Open Factory Spec', 'Cloud', 'Abstract bindings'])
+    for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloud'), theme.id).toBe('cloud-account')
   })
 
   it('take a pack’s tick only from the object’s own entries: a folder that only its prototype names changes nothing', () => {

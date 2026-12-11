@@ -302,7 +302,7 @@ describe('the door “AWS” in the rail', () => {
     // The Library opens with no “Recently used”: nothing was picked from its own list.
     click(railButton('library'))
     expect(libraryHeads()).toHaveLength(19)
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(253)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(260)
     // Picked there, the same concept is one of the recent ones, as before.
     click(library()?.querySelector('[data-pick="bedrock"]'))
     expect(armed()).toBe('bedrock')
@@ -310,7 +310,7 @@ describe('the door “AWS” in the rail', () => {
     act(() => useUI.getState().setTool('select'))
     click(railButton('library'))
     expect(libraryHeads()).toHaveLength(20)
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(254)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(261)
   })
 
   it('is lit by an armed service of AWS; one of the catalogue’s lights its family, any other the Library', () => {
@@ -340,14 +340,14 @@ describe('the Library beside the door', () => {
   it('is what it was when it opens, with one last index row “AWS” that opens the door', () => {
     click(railButton('library'))
     expect(library()).not.toBeNull()
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(253)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(260)
     expect(library()?.querySelectorAll('[data-section]')).toHaveLength(19)
     expect([...(library()?.querySelectorAll('[data-pick]') ?? [])].filter((tile) => /^aws-(?!context$)/.test(tile.getAttribute('data-pick') ?? ''))).toHaveLength(0)
     const last = rows()[rows().length - 1]
     expect(last.getAttribute('data-section-jump')).toBe(AWS_SECTION)
     expect(last.textContent).toBe('AWS340')
     expect(rows()).toHaveLength(20)
-    // The Library made its own 253 and not one look of AWS's.
+    // The Library made its own 260 and not one look of AWS's.
     expect(asked).toEqual({ forLibrary: 0, forDoor: 0 })
     click(last)
     // The door opens a moment later, once the Library is out of the way.

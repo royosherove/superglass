@@ -180,8 +180,6 @@ describe('finding the C4 shapes', () => {
     ['messages', 'conversation'],
     ['files', 'shared-filesystem'],
     ['boundary', 'boundary'],
-    ['network', 'boundary'],
-    ['region', 'boundary'],
     ['machine', 'computer'],
     ['docker', 'package'],
     ['environment', 'dev-environment'],

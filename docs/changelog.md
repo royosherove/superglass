@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Draw where a system runs on a cloud: the new pack "Cloud" has seven zones, from "Cloud account" and "Region"
+  down to "Public subnet", "Private subnet" and "Security group". Find them in the Library under the pack's name
+  or after "/" by name; "vpc" and "vnet" find "Virtual network". In "AI factory", select shapes and choose
+  "Put in…", then "More kinds of zone", to draw one round them. The pack is not on the left bar until you tick
+  it under "Show on left bar…" in the Library.
 - With "By pack" chosen, click a pack's title over its shapes in the Library to read the pack's page: what
   the pack is, when to use it, how its shapes go together and what each shape means. Click a shape on the
   page to pick it up. Esc or "Back to all shapes" returns to the list where you left it. From the keyboard,

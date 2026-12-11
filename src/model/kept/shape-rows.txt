@@ -237,6 +237,13 @@ open-factory-webhook d3b998ee64e3b362
 open-factory-runner 136d6828d1f8470c
 open-factory-scorer bd7998741a2683c8
 open-factory-benchmark 4bb1dd6904e724bd
+cloud-account 1d71bba0088c867c
+cloud-region 01eee3e450564638
+cloud-virtual-network 1aee588fe8fc21fb
+cloud-availability-zone 66fbf6fd4ea97d71
+cloud-public-subnet df68a8d2f463855e
+cloud-private-subnet 5e2bdd32ba85296e
+cloud-security-group 95f77aaa8029008e
 abstract-definition a2a0c6be063f46ea
 abstract-slot 020331201e316a3c
 abstract-station-intake 52fd7d07390847eb

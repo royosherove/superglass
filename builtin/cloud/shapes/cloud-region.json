@@ -1,0 +1,9 @@
+{
+  "name": "Region",
+  "hint": "One part of the world where a cloud runs, and everything that runs there",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#45b6ff" },
+  "run": { "role": "none" },
+  "order": 2430
+}

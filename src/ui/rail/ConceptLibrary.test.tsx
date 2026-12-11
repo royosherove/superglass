@@ -147,13 +147,13 @@ function type(text: string): void {
 }
 
 describe('the Library by pack and by category', () => {
-  it('lists by pack in a browser that never chose: a section for each of the 24 packs under its name, and “AWS” as the 25th row of the index', () => {
+  it('lists by pack in a browser that never chose: a section for each of the 25 packs under its name, and “AWS” as the 26th row of the index', () => {
     open()
     expect(chosen()).toBe('By pack')
     expect(sections()).toEqual(PACKS)
-    expect(sections()).toHaveLength(24)
+    expect(sections()).toHaveLength(25)
     expect(index()).toEqual([...PACKS, AWS_SECTION])
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(253)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(260)
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
@@ -163,14 +163,14 @@ describe('the Library by pack and by category', () => {
     expect([chosen(), localStorage.getItem(KEY)]).toEqual(['By category', 'category'])
     expect(sections()).toEqual([...CONCEPT_GROUPS])
     expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(253)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(260)
     // Closed and opened again, it is as it was left.
     act(() => root.unmount())
     root = createRoot(host)
     open()
     expect([chosen(), sections().length, index().length]).toEqual(['By category', 19, 20])
     choose('By pack')
-    expect([chosen(), localStorage.getItem(KEY), sections().length, index().length]).toEqual(['By pack', 'pack', 24, 25])
+    expect([chosen(), localStorage.getItem(KEY), sections().length, index().length]).toEqual(['By pack', 'pack', 25, 26])
   })
 
   it('shows the two words only while the Library is open, as one pair that a screen reader hears as “Group shapes”', () => {
@@ -191,7 +191,7 @@ describe('the Library by pack and by category', () => {
     expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
   })
 
-  it('says by pack what each of the 24 packs is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
+  it('says by pack what each of the 25 packs is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
     open()
     for (const pack of packGroups()) {
       const says = `${pack.about} ${pack.concepts.length} shapes.`

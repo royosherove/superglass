@@ -179,6 +179,19 @@ describe('the shapes of the rail by pack and by category', () => {
       expect(lit()).toEqual(['Architecture'])
     })
 
+    it('puts the icon of Cloud, the pack that holds only zones, after Open Factory Spec once it is ticked, under the picture of Cloud account, and rolls it into sight; without its tick the icon is gone and a zone of the pack in hand lights the Library’s', () => {
+      expect(names()).not.toContain('Cloud')
+      tick(['cloud'], true)
+      expect(names().slice(-3)).toEqual(['Open Factory Spec', 'Cloud', 'Abstract bindings'])
+      expect(shows('Cloud')).toBe('cloud-account')
+      expect(broughtIntoSight.map((icon) => icon.getAttribute('data-family'))).toEqual(['Cloud'])
+      inHand('cloud-region')
+      expect(lit()).toEqual(['Cloud'])
+      tick(['cloud'], false)
+      expect(names()).not.toContain('Cloud')
+      expect(lit()).toEqual(['Library'])
+    })
+
     it('rolls the icon of a ticked pack into sight when the next frame comes and not before, when the strip has made room for its arrows; a pack that leaves the bar before the frame is not rolled to', () => {
       act(() => setOnBar(['architecture'], true))
       expect(broughtIntoSight).toEqual([])

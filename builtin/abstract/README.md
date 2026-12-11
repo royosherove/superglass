@@ -15,7 +15,7 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
-- Packs with shapes of the same category: [Architecture](../architecture/README.md), [C4 model](../c4/README.md),
+- Packs with shapes of the same category: [Architecture](../architecture/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
   [Open Factory Spec](../open-factory/README.md).
 - All packs: [The packs](../README.md#the-packs).
 

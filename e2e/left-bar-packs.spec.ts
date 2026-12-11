@@ -12,8 +12,10 @@ const INTERFACES = [
   { name: 'AI factory', query: 'sample=tiny&mode=2d&shell=full' },
   { name: 'Basic', query: 'app=basic&sample=tiny&mode=2d&shell=full' },
 ]
-/** The two packs that are no icon of the bar until they are ticked. */
+/** The two general packs: no category of the bar, and no icon of it by pack until they are ticked. */
 const GENERAL = ['Architecture', 'Flow']
+/** The packs that are no icon of the bar until they are ticked: the two general ones and Cloud, which holds only zones. */
+const OFF_AT_FIRST = ['Architecture', 'Cloud', 'Flow']
 
 const library = (page: Page) => page.locator('.rail-library')
 const libraryButton = (page: Page) => page.locator('[data-rail="library"]')
@@ -70,7 +72,7 @@ for (const { name, query } of INTERFACES) {
     const errors = await openApp(page, query)
     const before = await icons(page)
     expect(before).toContain('Agents')
-    for (const pack of GENERAL) expect(before, pack).not.toContain(pack)
+    for (const pack of OFF_AT_FIRST) expect(before, pack).not.toContain(pack)
 
     await openLibrary(page)
     const all = await shapes(page).count()
@@ -81,7 +83,7 @@ for (const { name, query } of INTERFACES) {
     await expect(shapes(page)).toHaveCount(0)
     // A tick for each pack of the index, in its order; the packs on the bar are the ticked ones.
     expect(await ticks(page)).toEqual(packs.map((pack) => [pack, before.includes(pack)]))
-    expect((await ticks(page)).flatMap(([pack, ticked]) => (ticked ? [] : [pack]))).toEqual(GENERAL)
+    expect((await ticks(page)).flatMap(([pack, ticked]) => (ticked ? [] : [pack]))).toEqual(OFF_AT_FIRST)
 
     await tick(page, 'Agents').uncheck()
     expect(await icons(page)).toEqual(before.filter((pack) => pack !== 'Agents'))

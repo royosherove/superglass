@@ -905,6 +905,22 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The name "Binding-change gate" begins with "bind" and "binding", which led with the sheet of the keys before the shape came, in Basic too, and "bind" in AI factory with the command of the live AWS right under it. The shape steps aside for those rows and stands under them. With more of its name typed ("binding change") the shape leads.',
   },
+  ...(
+    [
+      ['account', 'account'],
+      ['virtual-network', 'network'],
+      ['public-subnet', 'public'],
+    ] as const
+  ).map(
+    ([zone, words]): StepsAside => ({
+      aside: `insert.concept.cloud-${zone}`,
+      for: THE_ROW_UNDER_IT,
+      when: 'whether or not the other can run',
+      upTo: [words],
+      inBasicToo: true,
+      why: 'Three zones of the pack "Cloud" are named with a word that led with another row before the pack came, in Basic too. "account" and "network", the last words of "Cloud account" and "Virtual network", led with the zone Boundary: each is its zone\'s own word (the zone\'s row of the families that stand behind), so that the whole name leads with the zone, and typed alone it leads with Boundary as it did. "public", the first word of "Public subnet", led with a resource icon of AWS, which stands behind every other row. Each zone steps aside for the row that led and stands right under it; with more of its name typed ("public s") the zone leads.',
+    }),
+  ),
 ]
 
 /**
@@ -953,6 +969,21 @@ const OPEN_FACTORY_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['runner', ['runner']],
   ['scorer', ['scorer']],
   ['benchmark', ['benchmark']],
+]
+
+/**
+ * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
+ * too and must lead with the zone: "cloud account", "region", "virtual network". And "vnet", which finds nothing else. The other four have none: their
+ * whole names find nothing else.
+ */
+const CLOUD_ZONES: ReadonlyArray<readonly [zone: string, ownWords: readonly string[]]> = [
+  ['account', ['account']],
+  ['region', ['region']],
+  ['availability-zone', []],
+  ['virtual-network', ['network', 'vnet']],
+  ['public-subnet', []],
+  ['private-subnet', []],
+  ['security-group', []],
 ]
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
@@ -1073,6 +1104,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.open-factory-${shape}`],
       words,
       why: 'The names of the shapes of the pack "Open Factory Spec" begin with letters and hold words that led with other rows before the pack came: "blueprint" with the canvas colour of that name, "factory" with the switch to the AI factory interface, "gate" with the Approval gate, "score" with Evals, "configuration" and "fore" each with a service of AWS. Each shape stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the shape follows. A whole name finds its shape first: nothing else is found for it, or its last word is the shape\'s own ("stage", "start", "worker", "runner", "scorer", "benchmark") and the shape then stands where its name puts it.',
+    }),
+  ),
+  ...CLOUD_ZONES.map(
+    ([zone, words]): StandsBehind => ({
+      commands: [`insert.concept.cloud-${zone}`],
+      words,
+      why: 'The names of the zones of the pack "Cloud" begin with letters and hold words that led with other rows before the pack came: "cloud" with the basic shape Cloud, "zone" with the plain Zone, "group" with the command that wraps a selection, "security" with Security scan, "virtual" with Strands Shell, "public" and "private" with services of AWS. Each zone stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the zone follows. A whole name finds its zone first: nothing else is found for it, or its last word is the zone\'s own ("account", "region", "network") and the zone then stands where its name puts it. "vnet", an everyday word for a virtual network, is that zone\'s own too.',
     }),
   ),
 ]

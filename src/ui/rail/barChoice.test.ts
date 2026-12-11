@@ -13,7 +13,7 @@ import { barPacks, packGroups } from './packGroups'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const KEY = 'superglass.railPacks'
-/** The bar before a choice: every pack but Flow and Architecture, in the bar's order. */
+/** The bar before a choice: every pack but Flow, Architecture and the pack that holds only zones, in the bar's order. */
 const BEFORE_A_CHOICE = barPacks().map((pack) => pack.group)
 const FOLDERS = packGroups().map((pack) => pack.pack)
 
@@ -48,11 +48,11 @@ afterEach(() => {
 })
 
 describe('the packs that a person ticked for the left bar', () => {
-  it('are, before a choice, every pack but Flow and Architecture, in the bar’s order', async () => {
+  it('are, before a choice, every pack but Flow, Architecture and the pack that holds only zones, in the bar’s order', async () => {
     const { onBar } = await loaded()
     expect(onBar()).toEqual(BEFORE_A_CHOICE)
-    expect(onBar()).toHaveLength(FOLDERS.length - 2)
-    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture')).toEqual([])
+    expect(onBar()).toHaveLength(FOLDERS.length - 3)
+    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture' || name === 'Cloud')).toEqual([])
   })
 
   it('keeps each tick under one key of this browser, true or false for a pack’s folder, and draws again whoever shows the bar', async () => {
@@ -71,13 +71,13 @@ describe('the packs that a person ticked for the left bar', () => {
     expect((await loaded()).onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
   })
 
-  it('takes every tick off in one go, and puts every tick on: every pack stands, Flow and Architecture in their places', async () => {
+  it('takes every tick off in one go, and puts every tick on: every pack stands, Flow, Architecture and Cloud in their places', async () => {
     const { tick, onBar } = await loaded()
     tick(FOLDERS, false)
     expect(onBar()).toEqual([])
     expect(Object.values(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)).toEqual(FOLDERS.map(() => false))
     tick(FOLDERS, true)
-    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
+    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings'])
     expect(onBar()).toHaveLength(FOLDERS.length)
   })
 
@@ -108,9 +108,23 @@ describe('the packs that a person ticked for the left bar', () => {
     expect(onBar()).toEqual(BEFORE_A_CHOICE)
   })
 
-  it('puts a pack that the ticks do not name on the bar unless it is Flow or Architecture, as a pack that ships later; a folder that no pack has and a value that is neither true nor false change nothing', async () => {
+  it('puts a pack that the ticks do not name on the bar unless it is Flow, Architecture or a pack that holds only zones, as a pack that ships later; a folder that no pack has and a value that is neither true nor false change nothing', async () => {
     const { onBar } = await loaded('{"agents":false,"no-such-pack":true,"kiro":"off","c4":0,"architecture":null}')
     expect(onBar()).toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
+  })
+
+  it('keeps the pack that holds only zones as it keeps Flow and Architecture: a choice of an earlier day that does not name Cloud leaves it off the bar, its own tick puts it on, with every tick off it is gone, and the bar put back as it began is without it', async () => {
+    const { tick, reset, onBar } = await loaded('{"agents":false,"flow":true}')
+    expect([onBar().includes('Flow'), onBar().includes('Cloud')]).toEqual([true, false])
+    tick(['cloud'], true)
+    expect(onBar().slice(-3)).toEqual(['Open Factory Spec', 'Cloud', 'Abstract bindings'])
+    expect(localStorage.getItem(KEY)).toBe('{"agents":false,"flow":true,"cloud":true}')
+    tick(FOLDERS, false)
+    expect(onBar()).toEqual([])
+    tick(['cloud'], true)
+    expect(onBar()).toEqual(['Cloud'])
+    reset()
+    expect([onBar(), onBar().includes('Cloud')]).toEqual([BEFORE_A_CHOICE, false])
   })
 
   it('is the bar of before a choice where what the browser keeps cannot be read as such an object', async () => {

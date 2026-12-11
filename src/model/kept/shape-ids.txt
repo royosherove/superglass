@@ -237,6 +237,13 @@ open-factory-webhook
 open-factory-runner
 open-factory-scorer
 open-factory-benchmark
+cloud-account
+cloud-region
+cloud-virtual-network
+cloud-availability-zone
+cloud-public-subnet
+cloud-private-subnet
+cloud-security-group
 abstract-definition
 abstract-slot
 abstract-station-intake

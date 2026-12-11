@@ -153,21 +153,25 @@ function familiesOf(shape: NodeItem): string[] {
   return [...new Set([runsAs(shape), conceptById(shape.concept)?.group].flatMap((family) => family ?? []))]
 }
 
-/** The pack of a notation that a kind comes with, where it comes with one: a pack whose shapes stay plain, as the C4 model's. */
-const notationOf = (id: string) => SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && pack.shapes.some((shape) => shape.plain))
+/**
+ * The pack a kind comes with, where its zones are offered first only among its own: the pack of a notation, whose shapes stay plain, as the C4 model's;
+ * or a pack of zones alone, as Cloud's.
+ */
+const packKeptToItsOwn = (id: string) =>
+  SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id) && (pack.shapes.some((shape) => shape.plain) || pack.shapes.every((shape) => shape.kind === 'zone')))
 
 /**
  * The kinds that fit the selection, the likeliest first: for ONE shape what usually goes round it by the table
  * of what goes with a shape (each row with the zones it counts too); then the surrounding kinds of the
  * families the selected shapes are of, the family of most of them first; then the two that fit anything.
- * A zone of a notation's pack is among a family's kinds only where a shape of that pack is selected: for any
- * other selection the first kinds are what they were before the pack came.
+ * A zone of a notation's pack or of a pack of zones alone is among a family's kinds only where a shape of that
+ * pack is selected: for any other selection the first kinds are what they were before the pack came.
  */
 function fitting(content: DiagramContent, shapes: readonly NodeItem[]): string[] {
   const zones = surrounding()
   const amongItsOwn = (zone: ConceptSpec): boolean => {
-    const notation = notationOf(zone.id)
-    return notation === undefined || shapes.some((shape) => notation.shapes.some((one) => one.id === shape.concept))
+    const pack = packKeptToItsOwn(zone.id)
+    return pack === undefined || shapes.some((shape) => pack.shapes.some((one) => one.id === shape.concept))
   }
   const usual =
     shapes.length === 1

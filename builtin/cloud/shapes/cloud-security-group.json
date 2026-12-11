@@ -1,0 +1,9 @@
+{
+  "name": "Security group",
+  "hint": "The machines and services that share one set of rules for what may connect to them",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#ff9a3d" },
+  "run": { "role": "none" },
+  "order": 2480
+}

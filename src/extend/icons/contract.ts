@@ -51,7 +51,7 @@ export function iconsContractText(): string {
     '',
     `- ${SET_RULES.maxElements} elements at most, sides of ${SET_RULES.minSide} to ${SET_RULES.maxSide} units, ${count(SET_RULES.picture)} characters as the app writes the picture out, and a data-raise of 0 to ${ART_LIMITS.raise}.`,
     `- No group, text, style, image, gradient, mask or transform, no script and no link: the format has no word for one, and a root says nothing but ${ROOT_SAYS_LISTED}.`,
-    '- No picture for a zone (it stays a region), for a shape that stays plain in every set (the C4 model\'s), or for a concept that has its maker\'s own picture: AWS\'s icon is drawn for an AWS service in every set.',
+    '- No picture for a zone (it is drawn as a frame), for a shape that stays plain in every set (the C4 model\'s), or for a concept that has its maker\'s own picture: AWS\'s icon is drawn for an AWS service in every set.',
     '- No two pictures of a set are the same picture.',
     `- ${count(concepts)} pictures and ${count(EXTENSION_LIMITS.text[iconsKind.id])} characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.`,
     '',

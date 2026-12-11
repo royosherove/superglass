@@ -86,7 +86,18 @@ describe('the list “On the left bar”', () => {
     expect([at('C4 model').checked, at('Flow').checked]).toEqual([false, true])
     expect(localStorage.getItem(KEY)).toBe('{"agents":false,"c4":false,"flow":true}')
     click(at('Agents'))
-    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model'])
+    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model', 'Cloud'])
+  })
+
+  it('has a row for Cloud, the pack that holds only zones, with no tick in a browser that never chose, under the picture of Cloud account; its tick is kept under the pack’s folder, and “Reset” takes it off again', () => {
+    show()
+    const cloud = () => ticks()[PACKS.findIndex((pack) => pack.group === 'Cloud')]
+    expect(cloud().checked).toBe(false)
+    expect(cloud().closest('label')?.querySelector('[data-shows]')?.getAttribute('data-shows')).toBe('cloud-account')
+    click(cloud())
+    expect([cloud().checked, localStorage.getItem(KEY)]).toEqual([true, '{"cloud":true}'])
+    click(button('Reset'))
+    expect([cloud().checked, localStorage.getItem(KEY)]).toEqual([false, null])
   })
 
   it('takes every tick off by “Untick all” and puts the bar back as it began by “Reset”, from every state; neither word changes and no “Tick all” stands', () => {

@@ -1,0 +1,10 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Cloud",
+  "about": "The frames of a cloud drawing as zones, from an account and a region down to a subnet and a security group.",
+  "use": "When a drawing must show where each part of a system runs on a cloud and what the internet can reach. For the shapes that go inside, see Architecture.",
+  "together": "Nest them as your cloud does. Often a cloud account holds a region, a region holds a virtual network, and the network holds availability zones with public and private subnets. A security group stands round the shapes that share its rules.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

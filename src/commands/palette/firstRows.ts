@@ -2446,4 +2446,32 @@ const THE_OPEN_FACTORY_SPEC: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'start', ['agent.newChat'], 'as it is: a command whose title begins with the word stands before the shape of the pack', { listed: [openFactory('start')] }),
 ]
 
-export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS, ...THE_C4_NODES, ...THE_OPEN_FACTORY_SPEC]
+/*
+ * THE ZONES OF THE PACK “CLOUD” (builtin/cloud). Each stands behind while its name is being typed (`STANDS_BEHIND` of ./stepsAside.ts), so the letters and the
+ * words of the names lead with what they led with: “cloud” with the basic shape Cloud, “vpc” with the service of AWS that the word names; the zones of the pack
+ * follow. A whole name leads with its zone, and so does “vnet”, which found nothing before. “account” and “network”, the last words of two names, lead with the
+ * zone Boundary and “public” with a resource icon of AWS, as they did: the zone steps aside and stands right under it (three pairs of ./stepsAside.ts).
+ */
+const BEHIND_ON_THE_WAY_TO_A_ZONE_OF_A_CLOUD = 'stands behind while its name is being typed: what led before the zones of the pack “Cloud” came leads'
+const UNDER_WHAT_LED_BEFORE_THE_CLOUD = 'steps aside for the row under it: what led before the zones of the pack “Cloud” came leads'
+const cloud = (zone: string) => c(`cloud-${zone}`)
+const CLOUD_NAMES: Record<string, string> = {
+  'cloud account': 'account',
+  region: 'region',
+  'availability zone': 'availability-zone',
+  'virtual network': 'virtual-network',
+  'public subnet': 'public-subnet',
+  'private subnet': 'private-subnet',
+  'security group': 'security-group',
+}
+const THE_CLOUD: FirstRows[] = [
+  ...Object.entries(CLOUD_NAMES).flatMap(([name, zone]) => inStates(['B0', 'BASIC'], name, [cloud(zone)], A_SHAPES_WHOLE_NAME)),
+  ...inStates(['B0', 'BASIC'], 'vnet', [cloud('virtual-network')], 'an everyday word that found nothing before leads with the zone it names'),
+  ...inStates(['B0', 'BASIC'], 'account', [c('boundary'), cloud('account')], UNDER_WHAT_LED_BEFORE_THE_CLOUD),
+  ...inStates(['B0', 'BASIC'], 'network', [c('boundary'), cloud('virtual-network')], UNDER_WHAT_LED_BEFORE_THE_CLOUD),
+  ...inStates(['B0', 'BASIC'], 'public', [c('aws-res-iot-greengrass-component-public'), cloud('public-subnet')], UNDER_WHAT_LED_BEFORE_THE_CLOUD),
+  ...inStates(['B0', 'BASIC'], 'cloud', ['insert.cloud'], BEHIND_ON_THE_WAY_TO_A_ZONE_OF_A_CLOUD, { listed: [cloud('account')] }),
+  ...inStates(['B0'], 'vpc', [c('aws-virtual-private-cloud')], BEHIND_ON_THE_WAY_TO_A_ZONE_OF_A_CLOUD, { listed: [cloud('virtual-network')] }),
+]
+
+export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS, ...THE_C4_NODES, ...THE_OPEN_FACTORY_SPEC, ...THE_CLOUD]

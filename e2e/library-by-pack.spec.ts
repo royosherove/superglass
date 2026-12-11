@@ -18,8 +18,9 @@ const CATEGORIES = [
   'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'Flow', 'Architecture',
 ]
 const PACKS = [
-  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Context', 'Decisions', 'Environments',
-  'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code', 'Workflows',
+  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Cloud', 'Context', 'Decisions',
+  'Environments', 'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code',
+  'Workflows',
 ]
 
 /** The left bar's icons by category: every category but the two general ones. */

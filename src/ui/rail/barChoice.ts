@@ -5,8 +5,9 @@ import { packGroups } from './packGroups'
 
 /**
  * Which packs of shapes a person wants on the left bar: one object under one key of this browser, true or false
- * for a pack's folder. A pack that the object does not name is on the bar unless it is Flow or Architecture
- * (`barPacks` in packGroups.ts), so a pack that ships later is on the bar the day it lands.
+ * for a pack's folder. A pack that the object does not name is on the bar unless it is Flow or Architecture or
+ * holds only zones (`barPacks` in packGroups.ts), so any other pack that ships later is on the bar the day it
+ * lands.
  */
 
 const KEY = browserKey('railPacks')

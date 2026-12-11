@@ -14,7 +14,7 @@ A pack here brings one of two kinds:
 
 - **Shapes**: every shape of the Library, one small file a shape. A family of the Library is a pack (`agents/`,
   `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`), of the C4 model (`c4/`), of the
-  Open Factory Spec (`open-factory/`) and of a software factory with no product named (`abstract/`).
+  Open Factory Spec (`open-factory/`), of a cloud (`cloud/`) and of a software factory with no product named (`abstract/`).
   [The packs](#the-packs) lists them, and [A pack of shapes](#a-pack-of-shapes) says what a file holds.
 - **An icon set** (the other seven folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
@@ -47,6 +47,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   someone, and screens.
 - [CI/CD](ci-cd/README.md) (`ci-cd`, 18 shapes): A change's road from build to release: pipelines, the systems that run them, their steps, a registry and
   monitoring.
+- [Cloud](cloud/README.md) (`cloud`, 7 shapes): The frames of a cloud drawing as zones, from an account and a region down to a subnet and a security group.
 - [Context](context/README.md) (`context`, 10 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
   agents share.
 - [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or

@@ -1,0 +1,10 @@
+{
+  "name": "Availability zone",
+  "hint": "One group of data centres in a region: it keeps running when another zone fails",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#8a94a6" },
+  "words": "az",
+  "run": { "role": "none" },
+  "order": 2450
+}

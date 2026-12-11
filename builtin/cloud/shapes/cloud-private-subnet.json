@@ -1,0 +1,9 @@
+{
+  "name": "Private subnet",
+  "hint": "A part of a virtual network that the internet cannot reach",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": { "fill": "#3d6dff" },
+  "run": { "role": "none" },
+  "order": 2470
+}

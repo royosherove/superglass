@@ -734,7 +734,6 @@ describe('the parts of an AI factory (the core, section 6)', () => {
       actor: 'user',
       activity: 'step',
       condition: 'decision',
-      group: 'boundary',
       timer: 'schedule',
       ui: 'client',
       proxy: 'llm-gateway',
@@ -756,8 +755,9 @@ describe('the parts of an AI factory (the core, section 6)', () => {
 
   it('leave them leading while such a word is still being typed, letter by letter', () => {
     const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-    // The shapes of the packs of abstract bindings and of the Open Factory Spec came after these: they are new here too, and their everyday words take no lead either.
-    const added = new Set([...Object.values(NEW).flat(), ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    // The shapes of the packs of abstract bindings and of the Open Factory Spec and the zones of the pack "Cloud" came after these: they are new here too, and their everyday words take no lead either.
+    const cloud = packGroups().find((pack) => pack.pack === 'cloud')?.concepts.map((zone) => zone.id) ?? []
+    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)

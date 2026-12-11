@@ -588,3 +588,10 @@ Factory runner	open-factory-runner
 Scorer	open-factory-scorer
 Factory benchmark	open-factory-benchmark
 Factory configuration	open-factory-configuration
+Cloud account	cloud-account
+Region	cloud-region
+Availability zone	cloud-availability-zone
+Virtual network	cloud-virtual-network
+Public subnet	cloud-public-subnet
+Private subnet	cloud-private-subnet
+Security group	cloud-security-group

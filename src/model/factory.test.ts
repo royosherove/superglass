@@ -118,7 +118,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['ci-fixer-agent', { takes: min(5), tokens: 30_000, cost: 0.45, laps: 3 }],
   ['verifier-agent', { takes: min(5), tokens: 40_000, cost: 0.6, outcomes: { passed: 0.85, failed: 0.15 }, flaws: 0, catches: 0.6 }],
   ['watchdog', { takes: 30, tokens: 2_000, cost: 0.03, flaws: 0 }],
-  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox factory-stage boundary tenant kill-switch c4-boundary c4-deployment-node', { role: 'none' }],
+  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox factory-stage boundary tenant kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group', { role: 'none' }],
   ['spawn-sub-agents', { sends: 'all' }],
   ['agent-session', { by: 'system', tokens: 0, cost: 0, takes: 0 }],
   ['tool-call', { by: 'system', tokens: 0, cost: 0, takes: 2 }],

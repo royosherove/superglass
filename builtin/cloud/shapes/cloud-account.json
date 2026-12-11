@@ -1,0 +1,9 @@
+{
+  "name": "Cloud account",
+  "hint": "Everything one team or one project runs in a cloud and pays for on one bill",
+  "group": "Architecture",
+  "kind": "zone",
+  "words": "subscription",
+  "run": { "role": "none" },
+  "order": 2420
+}

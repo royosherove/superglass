@@ -305,7 +305,7 @@ Under the id of a concept (get_catalogue lists them), artwork text: a root `<svg
 
 - 24 elements at most, sides of 40 to 260 units, 12,000 characters as the app writes the picture out, and a data-raise of 0 to 5.
 - No group, text, style, image, gradient, mask or transform, no script and no link: the format has no word for one, and a root says nothing but xmlns, viewBox, data-height and data-label.
-- No picture for a zone (it stays a region), for a shape that stays plain in every set (the C4 model's), or for a concept that has its maker's own picture: AWS's icon is drawn for an AWS service in every set.
+- No picture for a zone (it is drawn as a frame), for a shape that stays plain in every set (the C4 model's), or for a concept that has its maker's own picture: AWS's icon is drawn for an AWS service in every set.
 - No two pictures of a set are the same picture.
 - 229 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
 

@@ -17,7 +17,7 @@ components inside it. An external system stands outside the system you describe.
   [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
-- Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
+- Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md), [Cloud](../cloud/README.md),
   [Open Factory Spec](../open-factory/README.md).
 - These 10 look the same in every [icon set](../README.md#an-icon-set): 8 are plain outlines with their names, and no set has a picture of the 2 zones.
 - All packs: [The packs](../README.md#the-packs).
