@@ -1,132 +1,86 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-- Draw a software factory in the words of the Open Factory Spec: the new pack "Open Factory Spec" has twelve
-  shapes, such as "Blueprint stage", "Human gate", "Foreman", "Factory worker" and "Scorer". Find them in the
-  Library under the pack's name, on the left bar, or after "/" by name.
-- `superglass new --from-open-factory <folder> --dry-run` says what a factory folder written in the Open
-  Factory Spec holds: its workers by name, how many automations, runners, webhooks, skills, scorers and
-  benchmarks, and what it does not read. It goes by the names and sizes of the files alone: no file is
-  opened and no link is followed. A factory folder cannot be drawn yet. See
-  [open-factory.md](open-factory.md).
-- The command line prints an invisible character of a diagram's text as an escape such as `\u202e`, in every
-  answer, warning and error. A character that turns the direction of a line, a character of no width or a
-  terminal control code in a label, a name or a fact can no longer change what you read in your terminal.
-  Before, `superglass check`, `scenarios`, `layout`, `scaffold` and some warnings printed such characters as
-  they came.
-- The list "On the left bar" shows each pack's picture before its name, as the bar shows it, so you can find
-  the pack whose icon you want to take off the bar. "Reset" beside "Untick all" puts the bar back as it began.
-  AWS, Basic shapes and the Library never leave the bar.
-- In the simple UI, "Shape…" lists shapes by pack, as the Library does: "Kiro", "C4 model" and "Abstract
-  bindings" have their own names in its list. Choosing "By category" in the Library groups the list by
-  category too.
-- You can choose which packs of shapes the left bar shows. In the Library, with "By pack" chosen,
-  "Show on left bar…" under the names of the packs opens a list with a tick for each pack. Tick "Flow" or
-  "Architecture" to put it on the bar too. A pack without a tick only leaves the bar: its shapes stay in the
-  Library, in every search and in every diagram. A pack that ships later starts on the bar. Your browser
-  keeps the choice.
-- With "By pack" chosen, hover over a pack's name to read what the pack is and how many shapes it has: in
-  the Library, and in the list that its icon on the left bar opens. Hovering over the icon itself says what
-  the pack is too. "By pack" and "By category" say on hover that they group the shapes in the Library and
-  on the left bar. The icon of "C4 model" on the left bar is marked "C4", except in the icon set "Classic
-  shapes".
-- A pack's page, `builtin/<pack>/README.md`, now says when to use the pack and how its shapes go together:
-  what comes first, what goes inside what and which of two similar shapes to take. Where another pack fits
-  better, the page names it.
-- Every icon set has a page: `builtin/<set>/README.md` says what the set looks like, how to switch a diagram
-  to it and how many shapes it draws. `builtin/README.md`, "The packs", lists the sets after the packs. What
-  the outlines, colours and signs of Notation, Schematic and Slate mean is now in `builtin/<set>/GRAMMAR.md`.
-- The left bar has one icon for each pack of shapes except "Flow" and "Architecture": find those two in the
-  Library. "Kiro" and "Strands" come after "Harnesses"; "C4 model" and "Abstract bindings" come last.
-  Choosing "By category" in the Library groups the bar by category too. In the Library the packs are listed
-  from A to Z.
-- Every pack of shapes has a page: `builtin/<pack>/README.md` says what the pack is and, shape by shape, what
-  it means, its id, its outline and the other words it is found by. `builtin/README.md`, "The packs", lists
-  them.
-- The Library groups shapes by pack. Each pack, such as "Kiro", "C4 model" and "Abstract bindings", has its
-  own section, and typing its name in the search field lists its shapes. To group them by category instead,
-  choose "By category" beside the search field. Your browser keeps the choice.
-- New example: "Where a bike share runs". A C4 deployment diagram that goes with "A bike share in three
-  levels": each of its containers in the node that runs it. Find it in "Browse examples" under "C4".
-- New example: "A bike share in three levels". A C4 model of a city's bike share: the system context, then
-  the containers in the diagram inside the system, then the components inside one container. Find it in
-  "Browse examples" under "C4".
-- New example: "Threats to a rider's app, and the fixes". Four threats to a bike share's app and docks as
-  they were found, and the same drawing once they are fixed. Find it in "Browse examples" under "Security".
-- C4 shapes for boundaries and deployment: a boundary and a deployment node, which hold other shapes, and an
-  infrastructure node. Press `/` and type `c4`. In "AI factory", select C4 shapes and choose "Put in…" to
-  draw a "System boundary" or a "Deployment node" round them.
-- Two more C4 shapes: a database and a message queue.
-- A slot (a shape from "Abstract bindings") has a new part, "What it needs". Add a need by its name, such as
-  "Egress cost"; say how many products may fill the slot; at a gate, say who decides.
-- "Browse examples" has a search. Just type: the letters go to the field "Search examples", and the tabs give
-  way to the examples that match, with their count. It looks through every tab: an example's name, its
-  description, its kind and the names of the shapes in its drawing. Enter opens the first match; Esc clears
-  the search and brings the tabs back.
-- New shapes for a software factory: seven stations, five gates, a card "Factory definition" and a "Slot".
-  Press `/` and type `abstract`. Typing `intake` now leads to the Intake station; before, it led to the
-  Triage agent.
-- "Simple UI", pressed for the first time while a drawing shows one of its phases, now keeps that phase:
-  the simple UI opens in "AI factory", in the view "Phases", with the phases' window. Before, it opened on the
-  plain diagram ("Basic") and showed every phase at once.
-- New example: "A release, rolled out in steps". A new version takes over from the old one in four phases.
-  Find it in "Browse examples" under "Operations".
-- "Browse examples" now has a tab for each kind of example. It opens on "Start here", which shows one example
-  from each of several kinds and "Blank diagram"; "Patterns" is the last tab. The arrow keys move between the
-  cards of one tab: press Shift+Tab to reach the tabs, then Left or Right.
-- The example "Ticket to pull request in three phases" now opens in the view "Phases" on its first phase,
-  "Today", and a message says so. Its card in "Browse examples" says "3 phases" first. The next drawing
-  with no phases opens in the interface and the view you came from.
-- New command `superglass describe <folder>`: the chat's agent reads the folder and draws its architecture as
-  a new diagram. `--out <file>` also writes the diagram to a file you name. The app must be running. Not tried
-  with a real agent.
-- The chat's "Folder" row has a "Describe repo" button. It writes a request for a new diagram of the folder's
-  architecture into the message box. Nothing is sent until you press Enter.
-- New shapes for the C4 model: a person, a software system, an external system, a container and a component.
-  Press `/` and type `c4`. They stay plain shapes in every icon set.
-- A pack of your own may be in a folder named like one of Superglass's own packs (`kiro`, `c4`), and a shape's
-  file may be named like one of its shapes (`agent.json`). The folder and the file are read now, and
-  Superglass's own packs and shapes stay as they are.
-- When an agent or a script names a shape of a pack of your own (`x-hello.router`), the answer now says what
-  that id is and what to do instead. Such a shape is still added in the app only.
-- Two packs of your own with the same name are told apart: each shows its folder after the name, as in
-  `Valve · Twin pack (twin-a)`.
-- Two packs of your own with the same name are also told apart when their folders have long names: a folder
-  name of more than 40 characters shows its beginning and its end, as in
-  `icons-of-my-team-fo…warehouse-floor-east`.
-- A drawing that holds shapes of a missing pack now says where that pack goes (`packs/c4`).
-- A drawing that uses a shape which its pack no longer has now says so, for example after you copy a newer
-  version of the pack over the old one. A drawing also says when a pack it uses is there but cannot be read,
-  and "My shapes…" shows why.
-- "Zoom to 100%" (the keys 0 and Ctrl+0, or Cmd+0 on a Mac) now ends at 100% even when you press it while
-  the view is still moving, for example right after "Zoom to fit". So does a zoom to a percent that a script
-  or an agent asks for: it ends at that percent.
-- In 3D, the zoom read-out shows the zoom that the view comes to rest at. Before, it could stop a little short
-  on a busy computer: 95% after "Zoom to 100%", for example.
-- When the workspace refuses to save a diagram, the app shows the workspace's own message: which files to
-  rename, or which limit to raise.
-- A message that a diagram could not be saved to the workspace goes away once the diagram is saved there.
-- An export, `superglass new --file` and `superglass describe --out` refuse a path that would give a diagram a
-  second file in its folder. The answer names the file that is there.
-- `superglass start` no longer prints the whole report of `superglass doctor` under its own lines: it prints
-  only what is missing or not known, then who can reach the app. Its line `Workspace` now says how many
-  diagrams the folder holds. `superglass doctor` prints the whole report.
-- `superglass doctor --try-agent` is gone: the flag never asked an agent anything, and typing it now ends
-  with a usage error (exit 2).
+New shapes for the C4 model and for a software factory, a command that draws a project's folder, a search
+through the examples, a Library grouped by pack, and four fixes for a computer that several users share.
+
+- Breaking: `superglass doctor --try-agent` is gone. The flag never asked an agent anything. What to do:
+  leave it out. Typing it now ends with a usage error (exit 2).
+- Breaking: where the app runs on another computer than the MCP server, a relative path of an import is
+  refused. What to do: give the file's whole path.
+
+### Security
+
 - A picture, PDF, video or 3D-model export that the command line draws without a running server now works in
-  an empty folder of its own in the system's temporary folder, and removes it when the export ends;
+  an empty folder of its own in the system's temporary folder, and removes it when the export ends.
   `superglass screenshot` and a PowerPoint with a picture of the view do the same. Before, each used a folder
   with a fixed name there, which another user of the same computer could have prepared.
 - The server that `superglass export` or `superglass screenshot` starts for one export no longer offers the
   agent chat. Before, another program on this computer could have started your agent through it.
 - Where the app runs on another computer than the MCP server, an export with no path now goes into a folder
-  that the MCP server makes for itself in the system's temporary folder, and the answer names the whole path.
-  A relative path of an import is refused there: give the file's whole path. Before, both used a folder with
-  a fixed name, which another user of the same computer could have prepared.
+  that the MCP server makes for itself and looks at before each export, and the answer names the whole path.
+  Before, it used a folder with a fixed name, which another user of the same computer could have prepared.
 - The log of `superglass start` is now a new file at every start that only your user can read. Before,
   another user of the same computer might have been able to read it, and `start` wrote into a file or a link
   that already had the log's name.
+- The command line prints an invisible character of a diagram's text as an escape such as `\u202e`, in every
+  answer, warning and error. A label, a name or a fact can no longer change what you read in your terminal.
+
+### Added
+
+- New command `superglass describe <folder>`: the chat's agent reads the folder and draws its architecture as
+  a new diagram. `--out <file>` also writes the diagram to a file you name, and `--yes` skips the question
+  before a file is overwritten. The app must be running. Not tried with a real agent.
+- The chat's "Folder" row has a "Describe repo" button. It writes a request for a new diagram of the folder's
+  architecture into the message box. Nothing is sent until you press Enter.
+- Ten shapes for the C4 model: a person, a software system, an external system, a container, a component, a
+  database, a message queue, an infrastructure node, and a system boundary and a deployment node, which hold
+  other shapes. Press `/` and type `c4`. They stay plain shapes in every icon set.
+- Fourteen shapes for a software factory, in the pack "Abstract bindings": seven stations, five gates, a card
+  "Factory definition" and a "Slot". Press `/` and type `abstract`. A slot has a new part, "What it needs":
+  add a need by its name, say how many products may fill the slot and, at a gate, who decides.
+- Twelve shapes that draw a software factory in the words of the Open Factory Spec, in the pack "Open Factory
+  Spec": among them "Blueprint stage", "Human gate", "Foreman", "Factory worker" and "Scorer". Find them in
+  the Library under the pack's name, on the left bar, or after `/` by name.
+- "Browse examples" has a search. Just type: it looks through every example's name, description, kind and
+  the names of its shapes. Enter opens the first match; Esc clears the search.
+- Four new examples: "A release, rolled out in steps" under "Operations", "Threats to a rider's app, and the
+  fixes" under "Security", and "A bike share in three levels" and "Where a bike share runs" under "C4".
+- The Library groups shapes by pack, and "By category" beside the search field groups them by category
+  instead. The left bar has one icon for each pack, and "Show on left bar…" chooses which packs it shows.
+  Hover over a pack's name or icon to read what the pack is. Your browser keeps these choices.
+- Every pack of shapes and every icon set has a page: what it is, when to use it, and what each shape means.
+- `superglass new --from-open-factory <folder> --dry-run` says what a factory folder written in the Open
+  Factory Spec holds, by the names and sizes of its files alone. A factory folder cannot be drawn yet.
+- A pack of your own may be in a folder named like one of Superglass's own packs (`kiro`, `c4`), and a
+  shape's file may be named like one of its shapes (`agent.json`).
+
+### Changed
+
+- "Browse examples" has a tab for each kind of example and opens on "Start here". An example with phases
+  opens in the view "Phases" on its first phase, and its card says its phases first.
+- `superglass start` no longer prints the whole report of `superglass doctor`: it prints only what is missing
+  or not known, then who can reach the app. Its line `Workspace` says how many diagrams the folder holds.
+- "Simple UI", pressed for the first time while a drawing shows one of its phases, keeps that phase. In the
+  simple UI, "Shape…" lists shapes by pack, as the Library does.
+- Typing `intake` now leads to the Intake station; before, it led to the Triage agent.
+- When an agent or a script names a shape of a pack of your own (`x-hello.router`), the answer says what that
+  id is and what to do instead. Such a shape is still added in the app only.
+
+### Fixed
+
+- The lit row of the command list stays lit when the list changes while it is open. Before, the highlight
+  could go back to the first row, and Enter ran that row.
+- A message that is said a second time as the first one's time runs out stays on screen.
+- "Zoom to 100%" (the keys 0 and Ctrl+0, or Cmd+0 on a Mac) ends at 100% even when you press it while the
+  view is still moving. In 3D, the zoom read-out shows the zoom that the view comes to rest at.
+- When the workspace refuses to save a diagram, the app shows the workspace's own message, and the message
+  goes away once the diagram is saved there.
+- An export, `superglass new --file` and `superglass describe --out` refuse a path that would give a diagram a
+  second file in its folder. The answer names the file that is there.
+- A drawing says where a missing pack goes (`packs/c4`), when its pack no longer has a shape, and when a pack
+  is there but cannot be read. Two packs of your own with the same name each show their folder after the name.
 
 ### If you used the app under its earlier name
 
