@@ -2,12 +2,20 @@
 
 What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an alarm, a manual run.
 
+**When to use it.** When you want to show what starts a run: an event, a set time or a person. For the ticket or the pull request itself, as a piece of work,
+see Work and code.
+
+**How the shapes go together.** A trigger comes first: connect it to what it starts. Take the plain trigger where no other fits. A listener reads an event
+stream and turns its events into signals. A monitor watches for one condition and wakes an agent when it fires.
+
 - Pack `triggers`: 18 shapes, all in the category Triggers (`superglass catalogue --group Triggers`).
 - In the app: the Library, under Triggers.
 - By id: `superglass add-shape <diagram> --concept trigger`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "trigger" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

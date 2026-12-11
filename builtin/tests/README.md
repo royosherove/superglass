@@ -2,6 +2,12 @@
 
 Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test against.
 
+**When to use it.** When you want to show how a change is proved before it ships, and which kind of check catches which kind of fault. The pipeline that runs
+them is in CI/CD.
+
+**How the shapes go together.** From small and fast to whole and slow: unit, integration and end-to-end tests. Smoke tests follow a deployment. Holdout
+scenarios are acceptance tests kept from the agent that is graded. A service twin stands in for an outside service.
+
 - Pack `tests`: 12 shapes, all in the category Tests (`superglass catalogue --group Tests`).
 - In the app: the Library, under Tests.
 - By id: `superglass add-shape <diagram> --concept unit-tests`, or [the operation](../../docs/api.md#operations)
@@ -9,6 +15,8 @@ Kinds of test, from unit to acceptance tests and evals of AI output, and a twin 
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - Packs with shapes of the same category: [Strands](../strands/README.md).
 - All packs: [The packs](../README.md#the-packs).
 

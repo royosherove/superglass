@@ -1,24 +1,33 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anchorsOf } from '../../scripts/name-guard.mjs'
+import { defaultShapeTheme, isOfficialArt, packArtIds, themeArtId } from '../art/registry'
+import { wearsPictureOf } from '../art/wears'
+import { CONCEPTS } from '../model/defaults'
+import type { ConceptSpec } from '../model/defaults'
 import { GOES_WITH } from '../model/goesWith'
-import { packFacts } from '../model/packFacts'
-import type { PackFacts, ShapeFacts } from '../model/packFacts'
-import { packPage, packsList, WRITES_THE_PAGES } from './packPage'
+import { packFacts, setFacts } from '../model/packFacts'
+import type { PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
+import { packPage, packsList, setPage, WRITES_THE_PAGES } from './packPage'
 
 /**
- * The page of every pack of shapes, builtin/<pack>/README.md, and the list of the packs in builtin/README.md,
- * held to what the packs' own files say. Nobody writes a page by hand: a change of a shape's file or of a
- * pack's small file turns these rows red, and the one command `WRITES_THE_PAGES` writes every page anew.
+ * The page of every pack of shapes and of every icon set, builtin/<folder>/README.md, and the list of them in
+ * builtin/README.md, held to what the folders' own files say. Nobody writes a page by hand: a change of a
+ * shape's file, of a small file or of a set's pictures turns these rows red, and the one command
+ * `WRITES_THE_PAGES` writes every page anew.
  */
 const old = (file: string): string =>
-  `${file} no longer says what the packs' files say. Its words are the files' (superglass-pack.json, shapes/): change them there, then write every page anew with "${WRITES_THE_PAGES}" and read the difference before you commit it.`
+  `${file} no longer says what the packs' files say. Its words are the files' (superglass-pack.json, shapes/, iconSet/): change them there, then write every page anew with "${WRITES_THE_PAGES}" and read the difference before you commit it.`
 
 const BUILTIN = resolve(import.meta.dirname, '../../builtin')
 const README = resolve(BUILTIN, 'README.md')
 const PACKS = packFacts()
-const PAGES = PACKS.map((pack) => ({ file: `builtin/${pack.id}/README.md`, path: resolve(BUILTIN, pack.id, 'README.md'), text: packPage(pack) }))
+const SETS = setFacts()
+const pageOf = (id: string, text: string): { file: string; path: string; text: string } => ({ file: `builtin/${id}/README.md`, path: resolve(BUILTIN, id, 'README.md'), text })
+const PAGES = PACKS.map((pack) => pageOf(pack.id, packPage(pack)))
+const SET_PAGES = SETS.map((set) => pageOf(set.id, setPage(set)))
+const MADE = [...PAGES, ...SET_PAGES]
 
 /** The list of the packs stands between these two lines of builtin/README.md. */
 const [START, END] = ['<!-- packs:start -->', '<!-- packs:end -->']
@@ -38,28 +47,42 @@ describe('the pages of the packs of shapes', () => {
     for (const { file, path, text } of PAGES) await expect(text, old(file)).toMatchFileSnapshot(path)
   })
 
-  it('builtin/README.md lists every pack of shapes between its two marks: its page, its folder, its count of shapes and its sentence', async () => {
-    const made = withList(readFileSync(README, 'utf8'), packsList(PACKS))
+  it('every icon set holds the page that its own files and the files of the shapes make', async () => {
+    for (const { file, path, text } of SET_PAGES) await expect(text, old(file)).toMatchFileSnapshot(path)
+  })
+
+  it('every folder of builtin/ holds a made page: it is a pack of shapes or an icon set', () => {
+    const folders = readdirSync(BUILTIN, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    expect(MADE.map(({ file }) => file).sort()).toEqual(folders.map((folder) => `builtin/${folder}/README.md`).sort())
+  })
+
+  it('builtin/README.md lists every pack of shapes and then every icon set between its two marks: its page, its folder, its count of shapes or that it is an icon set, and its sentence', async () => {
+    const made = withList(readFileSync(README, 'utf8'), packsList(PACKS, SETS))
     expect(made, `builtin/README.md holds the list of the packs between one line "${START}" and one line "${END}": put the two back.`).toBeDefined()
     await expect(made, old('builtin/README.md')).toMatchFileSnapshot(README)
   })
 
   it('no made line is over 160 characters or broken inside a span of code', () => {
-    const lines = [...PAGES.map(({ text }) => text), packsList(PACKS)].flatMap((text) => text.split('\n'))
+    const lines = [...MADE.map(({ text }) => text), packsList(PACKS, SETS)].flatMap((text) => text.split('\n'))
     expect(lines.filter((line) => line.length > 160 || line.split('`').length % 2 === 0)).toEqual([])
   })
 
-  it('every link of a pack’s page and of builtin/README.md finds its file, and the heading that it names there', () => {
-    const made = new Map(PAGES.map((page) => [page.path, page.text]))
+  it('every link of a pack’s page, of a set’s page and of builtin/README.md finds its file, and the heading that it names there', () => {
+    const made = new Map(MADE.map((page) => [page.path, page.text]))
     const textOf = (path: string): string | undefined => made.get(path) ?? (existsSync(path) ? readFileSync(path, 'utf8') : undefined)
     const lost = (from: string, to: string): boolean => {
       const [file, heading] = to.split('#')
       const text = textOf(file === '' ? from : resolve(dirname(from), file))
       return text === undefined || (heading !== undefined && !anchorsOf(text).includes(heading))
     }
-    const read = [...PAGES, { file: 'builtin/README.md', path: README, text: readFileSync(README, 'utf8') }]
+    const read = [...MADE, { file: 'builtin/README.md', path: README, text: readFileSync(README, 'utf8') }]
     expect(read.flatMap(({ file, path, text }) => linksOf(text).filter((to) => lost(path, to)).map((to) => `${file}: ${to}`))).toEqual([])
     expect(lost(README, 'c4/README.md#no-such-heading')).toBe(true)
+  })
+
+  it('builtin/README.md sends a person who came to choose shapes to the list of the packs in its first sentence', () => {
+    const [, first] = readFileSync(README, 'utf8').split('\n\n')
+    expect(first).toMatch(/^To choose shapes for a diagram, start at \[The packs\]\(#the-packs\)/)
   })
 
   it('builtin/README.md sends a reader who draws on: how a shape is added, how two are joined and how one is put inside a zone', () => {
@@ -86,10 +109,12 @@ describe('what a page says of a pack, from the files that ship', () => {
   const pack = (id: string): PackFacts => PACKS.find((one) => one.id === id) as PackFacts
   const shape = (id: string): ShapeFacts => PACKS.flatMap((one) => one.shapes).find((one) => one.id === id) as ShapeFacts
 
-  it('is one page for each folder of builtin/ that brings shapes, and none for an icon set', () => {
+  it('is a pack’s page for each folder of builtin/ that brings shapes, and a set’s page for an icon set', () => {
     expect(PACKS.map((one) => one.id)).toContain('c4')
     expect(PACKS.map((one) => one.id)).not.toContain('tiles')
     expect(PACKS.every((one) => one.shapes.length > 0)).toBe(true)
+    expect(SETS.map((one) => one.id)).toContain('tiles')
+    expect(SETS.map((one) => one.id)).not.toContain('c4')
   })
 
   it('says a label only where it is not the name, that a shape starts work, and how work ends where it ends in two ways or more', () => {
@@ -127,12 +152,12 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(pack('c4').goesWith).toEqual([])
   })
 
-  it('says of the C4 model that its shapes look the same in every icon set: the plain ones are outlines, the zones are regions', () => {
+  it('says of the C4 model that its shapes look the same in every icon set: the plain ones are outlines, and no set has a picture of the zones', () => {
     const c4 = pack('c4')
     expect(c4.shapes.filter((one) => one.zone).map((one) => one.id)).toEqual(['c4-boundary', 'c4-deployment-node'])
     expect(c4.shapes.every((one) => one.plain || one.zone)).toBe(true)
     expect(packPage(c4)).toContain(
-      `- These ${c4.shapes.length} look the same in every [icon set](../README.md#an-icon-set): ${c4.shapes.length - 2} are plain outlines with their names, the 2 zones are regions.`,
+      `- These ${c4.shapes.length} look the same in every [icon set](../README.md#an-icon-set): ${c4.shapes.length - 2} are plain outlines with their names, and no set has a picture of the 2 zones.`,
     )
     expect(packPage(pack('abstract'))).not.toContain('icon set')
   })
@@ -143,6 +168,82 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(page).not.toMatch(/Outline: ellipse|Starts work/)
     expect(page).toContain('  - Outline: pipe. Also found in the app by: cdc firehose sse.')
     expect(page).toContain('- **Manual run** (`manual-run`): A person starts it by hand.\n- **Handoff from an agent**')
+  })
+
+  it('says once over the shapes of Kiro that all but the Power are in the category Harnesses, and a category at the Power alone', () => {
+    const page = packPage(pack('kiro'))
+    expect(page).toContain('Every shape here but Kiro Power is in the category Harnesses.')
+    expect(page.match(/Category: [^.]+\./g)).toEqual(['Category: Extensions.'])
+  })
+
+  it('says how a diagram is run on the page of each pack that has a shape that starts work or ends in several ways, and on no other', () => {
+    const inARun = (one: PackFacts): boolean => one.shapes.some((each) => each.starts || each.outcomes.length > 0)
+    const says = PACKS.filter((one) => packPage(one).includes('\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).\n'))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter(inARun).map((one) => one.id))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).includes('when a diagram runs')).map((one) => one.id))
+    expect(says.map((one) => one.id)).toContain('triggers')
+    expect(says.length).toBeLessThan(PACKS.length)
+  })
+})
+
+describe('what a page says of an icon set, from the files that ship', () => {
+  const set = (id: string): SetFacts => SETS.find((one) => one.id === id) as SetFacts
+  const drawn = new Set(packArtIds())
+  /** The ways a set draws a shape, each true or false: its own picture, a worn one, a region, an outline, AWS's icon. */
+  const ways = (one: SetFacts, shape: ConceptSpec): boolean[] => {
+    const own = drawn.has(`${one.id}/${shape.id}`)
+    return [own, !own && wearsPictureOf(shape.id) !== undefined, shape.kind === 'zone', shape.kind !== 'zone' && shape.plain === true, isOfficialArt(themeArtId(one.id, shape.id))]
+  }
+
+  it('counts the shapes that a set draws with a picture of its own as the registry lists them', () => {
+    for (const one of SETS) expect(one.pictures, one.id).toBe(packArtIds().filter((id) => id.startsWith(`${one.id}/`)).length)
+    expect(SETS.every((one) => one.pictures > 0)).toBe(true)
+  })
+
+  it('draws every shape of the catalogue in one of the five ways that a set’s page says: its own picture, a worn one, a region, an outline or AWS’s icon', () => {
+    for (const one of SETS) {
+      expect(CONCEPTS.filter((shape) => ways(one, shape).filter(Boolean).length !== 1).map((shape) => `${one.id}/${shape.id}`)).toEqual([])
+      const worn = CONCEPTS.filter((shape) => ways(one, shape)[1]).length
+      expect(one.wearing.reduce((sum, { shapes }) => sum + shapes, 0), one.id).toBe(worn)
+    }
+  })
+
+  it('counts the shapes that wear another shape’s picture by pack, the most first, and none that the set has drawn itself', () => {
+    for (const one of SETS) expect(one.wearing.map(({ shapes }) => shapes), one.id).toEqual(one.wearing.map(({ shapes }) => shapes).sort((a, b) => b - a))
+    expect(set('notation').wearing.map(({ pack }) => pack)).toEqual(expect.arrayContaining(['Kiro', 'Strands', 'Abstract bindings']))
+    expect(set('tiles').wearing.map(({ pack }) => pack).filter((name) => ['Kiro', 'Strands', 'Abstract bindings'].includes(name))).toEqual([])
+    expect(SETS.flatMap((one) => one.wearing).filter(({ pack }) => !PACKS.some((other) => other.name === pack))).toEqual([])
+  })
+
+  it('says that a new diagram starts with the set on the page of that set alone, and names that set on every other page', () => {
+    expect(SETS.filter((one) => one.usual === undefined).map((one) => one.id)).toEqual([defaultShapeTheme()])
+    expect(SETS.filter((one) => one.usual !== undefined && one.usual.id !== defaultShapeTheme())).toEqual([])
+  })
+
+  it('links GRAMMAR.md from the page of each set whose folder holds one, and from no other', () => {
+    const held = SETS.filter((one) => existsSync(resolve(BUILTIN, one.id, 'GRAMMAR.md'))).map((one) => one.id)
+    expect(held.length).toBeGreaterThan(0)
+    expect(SETS.filter((one) => one.grammar).map((one) => one.id), 'A set whose folder holds GRAMMAR.md is named in WITH_GRAMMAR of src/model/packFacts.ts, and no other set is.').toEqual(held)
+  })
+
+  it('holds in every set’s folder a file for each shape that is drawn with AWS’s icon: the file that a set’s page says is not shown', () => {
+    for (const one of SETS) {
+      const withAwsIcon = CONCEPTS.filter((shape) => isOfficialArt(themeArtId(one.id, shape.id)))
+      expect(withAwsIcon.length, one.id).toBeGreaterThan(0)
+      expect(withAwsIcon.filter((shape) => !existsSync(resolve(BUILTIN, one.id, 'iconSet', `${shape.id}.svg`))).map((shape) => shape.id), one.id).toEqual([])
+    }
+  })
+
+  it('gives the command that switches a diagram to the set in the form that docs/cli.md writes it', () => {
+    const asWritten = /^echo '\[\{"op":"setSettings","shapeTheme":"[a-z-]+"\}\]' \| superglass apply \S+ -$/
+    const onThePage = setPage(set('notation')).match(/`(echo [^`]+)`/)?.[1]
+    expect(onThePage).toBe(`echo '[{"op":"setSettings","shapeTheme":"notation"}]' | superglass apply <diagram> -`)
+    expect(onThePage).toMatch(asWritten)
+    expect(readFileSync(resolve(BUILTIN, '../docs/cli.md'), 'utf8').split('\n').filter((line) => asWritten.test(line))).toHaveLength(1)
+  })
+
+  it('is a page of 30 lines at the most', () => {
+    expect(SET_PAGES.filter(({ text }) => text.trimEnd().split('\n').length > 30).map(({ file }) => file)).toEqual([])
   })
 })
 
@@ -164,6 +265,8 @@ Two shapes to try a pack with.
 - What can be set on one: \`superglass add-shape --help\` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: \`superglass run <diagram>\`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes
@@ -207,6 +310,11 @@ Two shapes to try a pack with.
     expect(page).toContain('- In every [icon set](../README.md#an-icon-set) these 2 are plain outlines with their names.')
   })
 
+  it('says of a pack of plain shapes and one zone that no set has a picture of the zone', () => {
+    const page = packPage({ ...hello, shapes: [...planners(2).map((one) => ({ ...one, plain: true })), room] })
+    expect(page).toContain('- These 3 look the same in every [icon set](../README.md#an-icon-set): 2 are plain outlines with their names, and no set has a picture of the zone.')
+  })
+
   it('says once over the shapes what every shape shares, and at no shape then', () => {
     const page = packPage({ ...hello, shapes: planners(3), groups: ['Agents'] })
     expect(page).toContain('\n## Shapes\n\nEvery shape here has the same outline: cloud. Every shape here starts work when a diagram runs.\n\n- **One** (`one`): Breaks a goal into steps.\n  - Also found in the app by: plan.\n')
@@ -223,6 +331,23 @@ Two shapes to try a pack with.
     expect(half).not.toContain('Every shape here')
     expect(half.match(/Outline: cloud\. Starts work when a diagram runs\./g)).toHaveLength(3)
     expect(packPage({ ...hello, shapes: planners(2), groups: ['Agents'] })).not.toContain('Every shape here')
+  })
+
+  it('says the category once over the shapes of a pack of several categories where one or two differ, and at those alone', () => {
+    const [one, two, three, four] = planners(4)
+    const page = packPage({ ...hello, shapes: [one, two, three, { ...four, group: 'Tools' }], groups: ['Agents', 'Tools'] })
+    expect(page).toContain('\nEvery shape here has the same outline: cloud. Every shape here but Four is in the category Agents. Every shape here starts work when a diagram runs.\n')
+    expect(page).toContain('- **Four** (`four`): Breaks a goal into steps.\n  - Category: Tools. Also found in the app by: plan.\n')
+    expect(page.match(/Category:/g)).toHaveLength(1)
+    const half = packPage({ ...hello, shapes: [one, two, { ...three, group: 'Tools' }, { ...four, group: 'Tools' }], groups: ['Agents', 'Tools'] })
+    expect(half).not.toContain('is in the category')
+    expect(half.match(/Category:/g)).toHaveLength(4)
+  })
+
+  it('says how a diagram is run where a shape says what it does when a diagram runs, and not on a page with no such shape', () => {
+    const idle = { ...planner, starts: false }
+    expect(packPage({ ...hello, shapes: [idle], groups: ['Agents'] })).not.toMatch(/To run a diagram|when a diagram runs/)
+    expect(packPage({ ...hello, shapes: [idle, room] })).toContain('for an operation.\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).\n- All packs:')
   })
 
   it('says how work ends once where the shapes that share it end the same ways, and at a shape that ends otherwise', () => {
@@ -246,5 +371,64 @@ Two shapes to try a pack with.
     expect(lines.length).toBeGreaterThan(1)
     expect(lines[0].startsWith('  - Outline: cloud.')).toBe(true)
     expect(lines.slice(1).every((line) => line.startsWith('    word') && line.length <= 160)).toBe(true)
+  })
+})
+
+describe('a set’s page, whatever set it is of', () => {
+  const chalk: SetFacts = {
+    id: 'chalk',
+    name: 'Chalk',
+    about: 'White lines on a dark board.',
+    usual: { id: 'tiles', name: 'Icon tiles' },
+    pictures: 3,
+    wearing: [
+      { pack: 'Hello pack', shapes: 2 },
+      { pack: 'Agents', shapes: 1 },
+    ],
+    grammar: true,
+  }
+
+  it('says what the set looks like, what an icon set is, how a diagram is switched to it, and what it draws: no shape by its name and no count of all shapes', () => {
+    expect(setPage(chalk)).toBe(`# Chalk
+
+White lines on a dark board.
+
+An icon set changes how the shapes of a diagram look. A diagram has one set at a time. Switching it redraws every shape and keeps every name, line and place. A
+shape's size can change with its picture: run \`superglass check <diagram>\` afterwards.
+
+- How to read its pictures: [GRAMMAR.md](GRAMMAR.md).
+- Its id is \`chalk\`. A new diagram starts with another set, [Icon tiles](../tiles/README.md).
+- In the app: the Library, "Icon set".
+- From a terminal: \`superglass catalogue --theme chalk\` lists every shape at the size this set draws it.
+- To switch a diagram to it: \`echo '[{"op":"setSettings","shapeTheme":"chalk"}]' | superglass apply <diagram> -\` ([setSettings](../../docs/api.md#setsettings)).
+
+## What it draws
+
+- It has a picture of its own for 3 shapes, one file a shape: \`iconSet/<shape id>.svg\`.
+- No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its
+  name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service: the file that the folder holds for it is not
+  shown.
+- Every other shape is drawn with the set's picture of the shape most like it. By pack: 2 of Hello pack, 1 of Agents.
+
+What a shape means is on the page of its pack: [The packs](../README.md#the-packs).
+
+<!-- Made from this set's files (superglass-pack.json, iconSet/): change those, then \`npx vitest run src/api/packPages.test.ts -u\` writes this page. -->
+`)
+  })
+
+  it('says on the page of the set that a new diagram starts with that it does, and leaves out what a set has not: a shape that wears a picture, a GRAMMAR.md', () => {
+    const { usual: _, ...first } = chalk
+    const page = setPage({ ...first, wearing: [], grammar: false })
+    expect(page).toContain('- Its id is `chalk`. A new diagram starts with this set.\n')
+    expect(page).toContain('\n## What it draws\n\n- It has a picture of its own for 3 shapes, one file a shape: `iconSet/<shape id>.svg`.\n- No set has a picture of a zone:')
+    expect(page).not.toMatch(/Every other shape|GRAMMAR/)
+  })
+})
+
+describe('the list of builtin/README.md, whatever it lists', () => {
+  it('names the packs of shapes with their counts and then the icon sets, each by its page, its folder and its sentence', () => {
+    const tools: PackFacts = { id: 'tools', name: 'Tools', about: 'What agents work with.', shapes: [], groups: [], goesWith: [], alike: [] }
+    const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', pictures: 3, wearing: [], grammar: false }
+    expect(packsList([tools], [chalk])).toBe('- [Tools](tools/README.md) (`tools`, 0 shapes): What agents work with.\n- [Chalk](chalk/README.md) (`chalk`, icon set): White lines on a dark board.')
   })
 })

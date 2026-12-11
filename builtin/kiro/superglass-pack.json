@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Kiro",
   "about": "Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.",
+  "use": "When the drawing is about Kiro: which of its interfaces a person or a pipeline works through. For other coding agents, see Harnesses.",
+  "together": "Take the shape of the interface where the work is done: the IDE, the CLI, a web session or Kiro inside another editor. Kiro headless is the CLI with no person at it. A Kiro Power is not an interface: it is what an agent loads.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

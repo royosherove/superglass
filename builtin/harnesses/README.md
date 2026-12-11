@@ -2,6 +2,11 @@
 
 The programs that an agent runs in: named products for the terminal, the desktop and the editor, and general ones.
 
+**When to use it.** When you want to show the program that an agent runs in: a coding agent in a terminal, an editor, a desktop app or a cloud session.
+
+**How the shapes go together.** Take a named product where the drawing is about that product. Take IDE, terminal agent or cloud agent session where any such
+program would do. Kiro and Strands have packs of their own.
+
 - Pack `harnesses`: 13 shapes, all in the category Harnesses (`superglass catalogue --group Harnesses`).
 - In the app: the Library, under Harnesses.
 - By id: `superglass add-shape <diagram> --concept claude-code`, or [the operation](../../docs/api.md#operations)

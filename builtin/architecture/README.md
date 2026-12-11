@@ -2,12 +2,20 @@
 
 Building blocks of software: clients, services, functions, data stores, a queue, an AI model and boundaries round them.
 
+**When to use it.** When you draw how software is built: what calls what, where the data is kept and what is outside your control. For the levels of the C4
+model, see C4 model.
+
+**How the shapes go together.** A client app calls the API gateway, which passes requests on to a service or a function. Those read and write a database, a
+cache, a queue or storage. A boundary and a tenant are zones: each holds the parts that belong to it.
+
 - Pack `architecture`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Architecture.
 - By id: `superglass add-shape <diagram> --concept client`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "client" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [C4 model](../c4/README.md).
 - All packs: [The packs](../README.md#the-packs).
 

@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Environments",
   "about": "Where software and agents run: the environments from dev to production, and the computers that agents work on.",
+  "use": "When you want to show where a change runs on its way to its users, or which computer an agent works on. For a sandbox, see Tools.",
+  "together": "A change goes from the dev environment through preview and staging to production. A warm pool is a zone that holds cloud computers started ahead of need. A checkpoint is a saved image of a computer, to resume or roll back from.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

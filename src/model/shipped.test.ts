@@ -61,6 +61,21 @@ describe('the packs that come with the app, as the catalogue takes them', () => 
       seen.set(nameKey(pack.name), pack.id)
     }
   })
+
+  it('each say when to use them, where they bring shapes', () => {
+    const ofShapes = SHIPPED_PACKS.filter((pack) => pack.brings.includes('shapes'))
+    expect(ofShapes.length).toBeGreaterThan(0)
+    const silent = ofShapes.filter((pack) => pack.use === undefined).map((pack) => pack.id)
+    expect(silent, 'Say when to use the pack in "use" of its superglass-pack.json: one line.').toEqual([])
+  })
+
+  it('say when to use them and how their shapes go together in full: what is taken is what the small file says, so neither was cut at its bound', () => {
+    for (const { id, manifest } of shippedPacks()) {
+      const written = JSON.parse(manifest) as { use?: string; together?: string }
+      const taken = SHIPPED_PACKS.find((pack) => pack.id === id)
+      expect({ use: taken?.use, together: taken?.together }, `${id}: "use" and "together" are one line each, and a line that is longer than its bound is cut there: say it shorter.`).toEqual({ use: written.use, together: written.together })
+    }
+  })
 })
 
 describe("the numbers of a style that a shape's file can say", () => {

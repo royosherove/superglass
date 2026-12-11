@@ -2,6 +2,12 @@
 
 What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that agents share.
 
+**When to use it.** When you want to show what an agent knows as it starts and what it remembers afterwards: its memory, the facts it looks up and the files it
+reads.
+
+**How the shapes go together.** A shared filesystem is a zone that holds folders. A memory index is the small part of memory that every session loads, and it
+points at the long-term memory behind it. Short-term memory lasts for one session or one task.
+
 - Pack `context`: 10 shapes, all in the category Context (`superglass catalogue --group Context`).
 - In the app: the Library, under Context.
 - By id: `superglass add-shape <diagram> --concept short-term-memory`, or [the operation](../../docs/api.md#operations)

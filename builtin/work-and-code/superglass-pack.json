@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Work and code",
   "about": "The work a software factory takes in and the code it changes: issues, tasks, pull requests, reviews, repos, artifacts.",
+  "use": "When you want to show the work itself and the code it changes: what comes in, what is changed and what ships. The event that starts a run is in Triggers.",
+  "together": "A customer need or a production issue becomes a task item on a task board. The change is a pull request to a repository: it passes code review and waits in the merge queue. An artifact is what ships. Source control keeps the repositories.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Architecture",
   "about": "Building blocks of software: clients, services, functions, data stores, a queue, an AI model and boundaries round them.",
+  "use": "When you draw how software is built: what calls what, where the data is kept and what is outside your control. For the levels of the C4 model, see C4 model.",
+  "together": "A client app calls the API gateway, which passes requests on to a service or a function. Those read and write a database, a cache, a queue or storage. A boundary and a tenant are zones: each holds the parts that belong to it.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

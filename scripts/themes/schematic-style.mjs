@@ -1,6 +1,6 @@
 // Schematic: the grammar in words, written from the generator's own tables and from what a run measured.
 //
-//   node scripts/themes/schematic.mjs --style > builtin/schematic/README.md
+//   node scripts/themes/schematic.mjs --style > builtin/schematic/GRAMMAR.md
 //
 // The generator (scripts/themes/schematic.mjs) calls styleOf() with its constants, its tables and its pictures,
 // so every count, colour and list in the text is that run's. What is written here by hand is what a table
@@ -289,7 +289,7 @@ export function styleOf({ is, tables, pictures, pens, pensApart, squint, bytes }
     `- a diamond ${is.DIAMOND} square, the one size every gate has (under that its slopes close on the sign; a suite of tests has a`,
     `  100-unit tile, which allows no more); where the tile is too shallow it keeps the tile's width: ${sizes('diamond')}.`,
     '',
-    'A region (the nine zones) has no file: the app keeps it a region in every theme.',
+    'A region (any zone) has no file: the app keeps it a region in every theme.',
     '',
     '## What the generator refuses',
     'It writes nothing when any of these fails, and writes the same bytes at every run:',

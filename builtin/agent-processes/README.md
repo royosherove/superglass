@@ -2,6 +2,12 @@
 
 What an agent does as it works: plan, call tools, reflect, tidy its memory, start sub-agents, hand off and ask people.
 
+**When to use it.** When you want to show what happens inside one agent's run, step by step. If it is enough to show that an agent does the work, see Agents or
+Flow.
+
+**How the shapes go together.** An agent loop is the whole cycle. To show its parts, put planning, tool call and reflection in that order. A handoff passes the
+work on; when the agent must ask a person, it waits. Memory consolidation and dreaming come after the run.
+
 - Pack `agent-processes`: 13 shapes, all in the category Agent processes (`superglass catalogue --group "Agent processes"`).
 - In the app: the Library, under Agent processes.
 - By id: `superglass add-shape <diagram> --concept agent-loop`, or [the operation](../../docs/api.md#operations)

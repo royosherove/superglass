@@ -2,6 +2,11 @@
 
 Where software and agents run: the environments from dev to production, and the computers that agents work on.
 
+**When to use it.** When you want to show where a change runs on its way to its users, or which computer an agent works on. For a sandbox, see Tools.
+
+**How the shapes go together.** A change goes from the dev environment through preview and staging to production. A warm pool is a zone that holds cloud
+computers started ahead of need. A checkpoint is a saved image of a computer, to resume or roll back from.
+
 - Pack `environments`: 8 shapes, all in the category Environments (`superglass catalogue --group Environments`).
 - In the app: the Library, under Environments.
 - By id: `superglass add-shape <diagram> --concept dev-environment`, or [the operation](../../docs/api.md#operations)

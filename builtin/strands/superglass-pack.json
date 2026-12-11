@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Strands",
   "about": "Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a decider, a stash, Labs and the Factory.",
+  "use": "When the drawing is about Strands: an agent or a software factory built from its parts. For the harness of another maker, see Harnesses.",
+  "together": "A Strands Box is a zone: a harness inside it can reach only what the box allows. An agent reads from a Strands Stash and works in a Strands Shell. A Strands Decider routes and scores work. Strands Evals check an agent before it ships.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

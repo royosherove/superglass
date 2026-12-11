@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Agents",
   "about": "Agents by lifetime and by job, such as an orchestrator, a triage agent or a watchdog, and the runtime that holds one.",
+  "use": "When it matters which kind of agent does the work: how long it lives or what its job is. If any agent will do, see Flow.",
+  "together": "An agent runtime is a zone that holds one agent with its own state. An orchestrator hands work to other agents, and a chief of staff runs them all. A reviewer agent checks another agent's work. A watchdog looks for work that has stalled.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

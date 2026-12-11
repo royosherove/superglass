@@ -2,6 +2,12 @@
 
 Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked diagram.
 
+**When to use it.** When you draw any process and plain steps are enough: who does each step, where the work splits and how it ends. Every other pack says more
+about one subject.
+
+**How the shapes go together.** Put the steps in the order of the work, each by who does it: a person, a system, an automation or an AI agent. A decision sends
+the work one way or another, and a result ends it. The diagram shape opens another diagram of the workspace.
+
 - Pack `flow`: 8 shapes, all in the category Flow (`superglass catalogue --group Flow`).
 - In the app: the Library, under Flow.
 - By id: `superglass add-shape <diagram> --concept step`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "step" }`.

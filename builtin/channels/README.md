@@ -2,6 +2,12 @@
 
 Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for someone, and screens.
 
+**When to use it.** When you want to show where people and agents meet: where a person writes or talks and where the work is checked. A message that starts a
+run is in Triggers.
+
+**How the shapes go together.** An app container is a zone that holds apps. A conversation is the thread that people see, in whichever channel it runs. What
+waits for a person collects in the inbox, and an agent console shows every running session.
+
 - Pack `channels`: 15 shapes, all in the category Channels (`superglass catalogue --group Channels`).
 - In the app: the Library, under Channels.
 - By id: `superglass add-shape <diagram> --concept slack`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "slack" }`.

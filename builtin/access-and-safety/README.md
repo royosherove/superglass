@@ -2,6 +2,12 @@
 
 What keeps agents in bounds: access rules, secrets, the way out to the network, an audit log, a budget, a kill switch.
 
+**When to use it.** When you want to show what makes an agent safe to run: what it may reach, what it may spend, where its actions are recorded and how a person
+stops it.
+
+**How the shapes go together.** Put a budget inside a zone: it limits what everything in that zone may spend. Calls to the network leave through the egress
+gateway, and the credential vault adds its secrets to them on the way out. For a sandbox, see Tools.
+
 - Pack `access-and-safety`: 7 shapes, all in the category Access and safety (`superglass catalogue --group "Access and safety"`).
 - In the app: the Library, under Access and safety.
 - By id: `superglass add-shape <diagram> --concept access-policy`, or [the operation](../../docs/api.md#operations)
@@ -9,6 +15,8 @@ What keeps agents in bounds: access rules, secrets, the way out to the network, 
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

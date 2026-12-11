@@ -2,6 +2,11 @@
 
 Agents by lifetime and by job, such as an orchestrator, a triage agent or a watchdog, and the runtime that holds one.
 
+**When to use it.** When it matters which kind of agent does the work: how long it lives or what its job is. If any agent will do, see Flow.
+
+**How the shapes go together.** An agent runtime is a zone that holds one agent with its own state. An orchestrator hands work to other agents, and a chief of
+staff runs them all. A reviewer agent checks another agent's work. A watchdog looks for work that has stalled.
+
 - Pack `agents`: 11 shapes, all in the category Agents (`superglass catalogue --group Agents`).
 - In the app: the Library, under Agents.
 - By id: `superglass add-shape <diagram> --concept ephemeral-agent`, or [the operation](../../docs/api.md#operations)
@@ -9,6 +14,8 @@ Agents by lifetime and by job, such as an orchestrator, a triage agent or a watc
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
 - All packs: [The packs](../README.md#the-packs).
 

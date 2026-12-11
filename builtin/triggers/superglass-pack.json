@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Triggers",
   "about": "What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an alarm, a manual run.",
+  "use": "When you want to show what starts a run: an event, a set time or a person. For the ticket or the pull request itself, as a piece of work, see Work and code.",
+  "together": "A trigger comes first: connect it to what it starts. Take the plain trigger where no other fits. A listener reads an event stream and turns its events into signals. A monitor watches for one condition and wakes an agent when it fires.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -2,6 +2,11 @@
 
 Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a decider, a stash, Labs and the Factory.
 
+**When to use it.** When the drawing is about Strands: an agent or a software factory built from its parts. For the harness of another maker, see Harnesses.
+
+**How the shapes go together.** A Strands Box is a zone: a harness inside it can reach only what the box allows. An agent reads from a Strands Stash and works
+in a Strands Shell. A Strands Decider routes and scores work. Strands Evals check an agent before it ships.
+
 - Pack `strands`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`), Decisions (`--group Decisions`), Context
   (`--group Context`), Extensions (`--group Extensions`), Tools (`--group Tools`) and Tests (`--group Tests`).
 - In the app: the Library, under Strands.
@@ -10,6 +15,8 @@ Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a d
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - An agent here usually goes with: Memory (`long-term-memory`), Sandbox (`sandbox`), a trigger (`trigger`), Model (`model`), Tools (`mcp-server`).
 - Packs with shapes of the same categories: [Context](../context/README.md), [Decisions](../decisions/README.md), [Extensions](../extensions/README.md),
   [Harnesses](../harnesses/README.md), [Kiro](../kiro/README.md), [Tests](../tests/README.md), [Tools](../tools/README.md).

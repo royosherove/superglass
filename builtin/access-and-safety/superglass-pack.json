@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Access and safety",
   "about": "What keeps agents in bounds: access rules, secrets, the way out to the network, an audit log, a budget, a kill switch.",
+  "use": "When you want to show what makes an agent safe to run: what it may reach, what it may spend, where its actions are recorded and how a person stops it.",
+  "together": "Put a budget inside a zone: it limits what everything in that zone may spend. Calls to the network leave through the egress gateway, and the credential vault adds its secrets to them on the way out. For a sandbox, see Tools.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

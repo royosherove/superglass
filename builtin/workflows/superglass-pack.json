@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Workflows",
   "about": "Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow that holds them.",
+  "use": "When the work runs as a workflow written in code and you want to show which steps are an agent's judgement, which are plain code and where the work waits.",
+  "together": "A durable workflow is a zone that holds the steps of one workflow. Inside it, put agent steps and steps in code in the order they run. A wait parks the work, a batch passes items on together, and a join waits for every parallel branch.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -3,6 +3,8 @@
   "version": 1,
   "name": "People",
   "about": "The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain owner.",
+  "use": "When you want to show who takes part and in which role: who asks for the work, who builds it, who approves it and who is called when production breaks.",
+  "together": "Take a reviewer for whoever approves a change, a human in the loop for whoever an agent waits on, and a domain owner where one named person must see every change to a sensitive area. A person fits any role that has no shape of its own.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Abstract bindings",
   "about": "The parts of a software factory with no product named: stations, gates and slots to bind to products later.",
+  "use": "When you design a software factory before you choose its products, or when the drawing must stay true as products change.",
+  "together": "Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

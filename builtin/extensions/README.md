@@ -2,6 +2,11 @@
 
 What an agent is given so it can do more: skills, plugins, tools, hooks, standing rules, commands and custom agents.
 
+**When to use it.** When you want to show what an agent was given so that it can do more: the tools it calls, the know-how it loads and the rules it follows.
+
+**How the shapes go together.** A plugin bundles skills, tools and settings. Skills are kept in the skill registry. Where there is a tool gateway, every call to
+a tool or an MCP server goes through it. A hook runs by itself at set points. Rules and steering always apply.
+
 - Pack `extensions`: 9 shapes, all in the category Extensions (`superglass catalogue --group Extensions`).
 - In the app: the Library, under Extensions.
 - By id: `superglass add-shape <diagram> --concept skill`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "skill" }`.

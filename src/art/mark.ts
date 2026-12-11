@@ -176,8 +176,8 @@ const saidMark = kept(markSaid)
 const RULES: Readonly<Record<string, MarkRule>> = {
   tiles: byFile,
   notation: kept(markByInk('#ffffff')), // scripts/themes/notation.mjs:87, `WHITE`
-  slate: kept(markByInk('#ffffff')), // builtin/slate/README.md:150, "White line, never filled"
-  schematic: kept(markByInk('#10233f')), // builtin/schematic/README.md:111, "Ink (sign)"
+  slate: kept(markByInk('#ffffff')), // builtin/slate/GRAMMAR.md:150, "White line, never filled"
+  schematic: kept(markByInk('#10233f')), // builtin/schematic/GRAMMAR.md:111, "Ink (sign)"
 }
 
 /**

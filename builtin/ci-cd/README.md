@@ -2,6 +2,12 @@
 
 A change's road from build to release: pipelines, the systems that run them, their steps, a registry and monitoring.
 
+**When to use it.** When you follow a change from a commit to its users: what builds and checks it, how it is rolled out and how a bad release is undone. The
+tests are in Tests.
+
+**How the shapes go together.** A CI/CD system, general or named, runs the pipelines. A CI pipeline runs build, lint and security scan, then package puts the
+result in the artifact registry. A deploy pipeline goes on to deploy and release. Rollback undoes a bad release.
+
 - Pack `ci-cd`: 18 shapes, all in the category CI/CD (`superglass catalogue --group CI/CD`).
 - In the app: the Library, under CI/CD.
 - By id: `superglass add-shape <diagram> --concept cicd-system`, or [the operation](../../docs/api.md#operations)
@@ -9,6 +15,8 @@ A change's road from build to release: pipelines, the systems that run them, the
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

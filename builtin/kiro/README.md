@@ -2,6 +2,11 @@
 
 Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.
 
+**When to use it.** When the drawing is about Kiro: which of its interfaces a person or a pipeline works through. For other coding agents, see Harnesses.
+
+**How the shapes go together.** Take the shape of the interface where the work is done: the IDE, the CLI, a web session or Kiro inside another editor. Kiro
+headless is the CLI with no person at it. A Kiro Power is not an interface: it is what an agent loads.
+
 - Pack `kiro`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`) and Extensions (`--group Extensions`).
 - In the app: the Library, under Kiro.
 - By id: `superglass add-shape <diagram> --concept kiro-ide`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "kiro-ide" }`.
@@ -14,24 +19,18 @@ Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, 
 
 ## Shapes
 
-Every shape here but Kiro Power has the same outline: box.
+Every shape here but Kiro Power has the same outline: box. Every shape here but Kiro Power is in the category Harnesses.
 
 - **Kiro IDE** (`kiro-ide`): Agentic coding in the Kiro IDE.
-  - Category: Harnesses.
 - **Kiro CLI** (`kiro-cli`): Kiro agents in the terminal.
-  - Category: Harnesses.
 - **Kiro web session** (`kiro-web`): A Kiro agent session running in the browser.
-  - Category: Harnesses.
 - **Kiro Mobile** (`kiro-mobile`): Kiro cloud sessions followed and steered on a phone.
-  - Category: Harnesses.
 - **Kiro Crew** (`kiro-crew`): A standing team of Kiro agents that watches for work and acts on it.
-  - Category: Harnesses.
 - **Kiro for VS Code** (`kiro-vscode`): Kiro as an extension inside VS Code.
-  - Category: Harnesses.
 - **Kiro in an ACP editor** (`kiro-acp`): Kiro inside JetBrains, Zed or another editor, over the Agent Client Protocol.
-  - Category: Harnesses. Label: Kiro ACP editor.
+  - Label: Kiro ACP editor.
 - **Kiro headless** (`kiro-headless`): Kiro CLI run without a person, in a CI/CD pipeline or an automation script.
-  - Category: Harnesses. Also found in the app by: ci cd pipeline automation.
+  - Also found in the app by: ci cd pipeline automation.
 - **Kiro Power** (`kiro-power`): A Kiro Power: tools and know-how packaged together and loaded on demand.
   - Outline: rounded box. Category: Extensions.
 

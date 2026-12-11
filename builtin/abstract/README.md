@@ -2,6 +2,11 @@
 
 The parts of a software factory with no product named: stations, gates and slots to bind to products later.
 
+**When to use it.** When you design a software factory before you choose its products, or when the drawing must stay true as products change.
+
+**How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
+gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
+
 - Pack `abstract`: 14 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Abstract bindings.
 - By id: `superglass add-shape <diagram> --concept abstract-definition`, or [the operation](../../docs/api.md#operations)

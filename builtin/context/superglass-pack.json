@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Context",
   "about": "What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that agents share.",
+  "use": "When you want to show what an agent knows as it starts and what it remembers afterwards: its memory, the facts it looks up and the files it reads.",
+  "together": "A shared filesystem is a zone that holds folders. A memory index is the small part of memory that every session loads, and it points at the long-term memory behind it. Short-term memory lasts for one session or one task.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

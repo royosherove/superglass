@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Tools",
   "about": "Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software factory.",
+  "use": "When you want to show where an agent's work waits, where it runs and where it is scored. The tools that an agent calls are in Extensions.",
+  "together": "A factory stage is a zone that holds one stage of the work: plan, build, verify or ship. A sandbox is a zone that holds the agent that runs code in it. A work queue comes before an agent, and traces and evals record and score its runs.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

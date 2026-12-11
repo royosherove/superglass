@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Tests",
   "about": "Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test against.",
+  "use": "When you want to show how a change is proved before it ships, and which kind of check catches which kind of fault. The pipeline that runs them is in CI/CD.",
+  "together": "From small and fast to whole and slow: unit, integration and end-to-end tests. Smoke tests follow a deployment. Holdout scenarios are acceptance tests kept from the agent that is graded. A service twin stands in for an outside service.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

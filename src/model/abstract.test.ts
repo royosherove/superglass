@@ -43,6 +43,12 @@ const concept = (id: string): ConceptSpec => conceptById(id)!
 const VENDORS = ['github', 'gitlab', 'bitbucket', 'jira', 'trello', 'zendesk', 'jenkins', 'circleci', 'vercel', 'netlify', 'cloudflare', 'aws', 'azure', 'google', 'kubernetes', 'docker', 'datadog', 'sentry', 'pagerduty', 'terraform']
 const SIGNS = signs as Record<string, { glyph: string }>
 
+/** Which of the twenty the texts name, each as a word of its own. */
+function vendorsIn(...texts: string[]): string[] {
+  const said = texts.join(' ').toLowerCase().split(/[^a-z0-9]+/)
+  return VENDORS.filter((vendor) => said.includes(vendor))
+}
+
 describe('the shapes of the pack "Abstract bindings"', () => {
   it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, then the gates', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
@@ -63,9 +69,15 @@ describe('the shapes of the pack "Abstract bindings"', () => {
     expect(new Set(VENDORS).size).toBe(20)
     for (const id of IDS) {
       const { name, label, hint, words } = concept(id)
-      const said = [name, label, hint, words ?? ''].join(' ').toLowerCase().split(/[^a-z0-9]+/)
-      expect(VENDORS.filter((vendor) => said.includes(vendor)), id).toEqual([])
+      expect(vendorsIn(name, label, hint, words ?? ''), id).toEqual([])
     }
+  })
+
+  it('says what it is, when to use it and how its shapes go together, and names none of the twenty in the three', () => {
+    const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
+    const texts = [pack?.about, pack?.use, pack?.together].map((text) => text ?? '')
+    expect(texts.filter((text) => text === '')).toEqual([])
+    expect(vendorsIn(...texts)).toEqual([])
   })
 
   it('say in their files neither how they run nor what they are like, and name no sign and no plain outline', () => {

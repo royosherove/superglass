@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Decisions",
   "about": "Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or an approval.",
+  "use": "When work can go more than one way and you want to show what decides: a model, a rule, a score or a person's yes. If a simple decision will do, see Flow.",
+  "together": "A guardrail checks what goes in and what comes out. An evaluator judges the result. A risk router lets routine changes pass and sends risky ones to an approval gate. There the work waits for a yes: the person who gives it is in People.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

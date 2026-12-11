@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Flow",
   "about": "Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked diagram.",
+  "use": "When you draw any process and plain steps are enough: who does each step, where the work splits and how it ends. Every other pack says more about one subject.",
+  "together": "Put the steps in the order of the work, each by who does it: a person, a system, an automation or an AI agent. A decision sends the work one way or another, and a result ends it. The diagram shape opens another diagram of the workspace.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

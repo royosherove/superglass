@@ -1,3 +1,6 @@
+import { defaultShapeTheme, packArtIds } from '../art/registry'
+import { SHIPPED_SETS } from '../art/shippedSets'
+import { wearsPictureOf } from '../art/wears'
 import { CONCEPT_GROUPS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptGroup, ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
@@ -7,8 +10,9 @@ import type { ArchDocument } from './types'
 
 /**
  * What the app knows of each pack of shapes that comes with it, as plain fields: the pack's own words, and of
- * each shape what its file says and how a new shape of it runs. The page of a pack's folder is made of these
- * and of nothing else (src/api/packPage.ts), so a page says what the files say.
+ * each shape what its file says and how a new shape of it runs. And of each icon set: its own words, and how
+ * many shapes it draws. The page of a pack's or a set's folder is made of these and of nothing else
+ * (src/api/packPage.ts), so a page says what the files say.
  */
 
 /** One shape of a pack. */
@@ -67,6 +71,23 @@ export interface PackFacts {
   alike: { id: string; name: string }[]
 }
 
+/** One icon set. */
+export interface SetFacts {
+  /** Its folder's name under builtin/, which a diagram names it by. */
+  id: string
+  name: string
+  /** What its pictures look like, in one sentence. */
+  about: string
+  /** The set that a new diagram starts with; nothing where that is this set. */
+  usual?: { id: string; name: string }
+  /** How many shapes it draws with a picture of its own. */
+  pictures: number
+  /** The shapes that it has no picture of and that wear its picture of the shape most like them, counted by pack: the most first. */
+  wearing: { pack: string; shapes: number }[]
+  /** True where its folder holds GRAMMAR.md: what its outlines, colours and signs mean. */
+  grammar: boolean
+}
+
 type Shipped = (typeof SHIPPED_PACKS)[number]
 
 /** A name's words in small letters: what is left of it between its blanks and its marks. */
@@ -114,9 +135,34 @@ function factsOf(pack: Shipped, packs: readonly Shipped[], doc: ArchDocument): P
   }
 }
 
+const packsOfShapes = (): Shipped[] => SHIPPED_PACKS.filter((pack) => pack.brings.includes('shapes'))
+
 /** Every pack of shapes that comes with the app, in the order of the folders' names. */
 export function packFacts(): PackFacts[] {
-  const packs = SHIPPED_PACKS.filter((pack) => pack.brings.includes('shapes'))
+  const packs = packsOfShapes()
   const doc = createDocument()
   return packs.map((pack) => factsOf(pack, packs, doc))
+}
+
+/** The sets whose folder holds GRAMMAR.md beside the set's page: a script writes their pictures by rules, and the rules are said there. */
+const WITH_GRAMMAR: ReadonlySet<string> = new Set(['notation', 'schematic', 'slate'])
+
+/** Every icon set that comes with the app, in the order the app offers them. */
+export function setFacts(): SetFacts[] {
+  const drawn = packArtIds()
+  const packs = packsOfShapes()
+  const usual = SHIPPED_SETS.find((set) => set.id === defaultShapeTheme())
+  return SHIPPED_SETS.map((set) => {
+    const own = new Set(drawn.filter((id) => id.startsWith(`${set.id}/`)))
+    const wears = (shape: { id: string }): boolean => !own.has(`${set.id}/${shape.id}`) && wearsPictureOf(shape.id) !== undefined
+    return {
+      id: set.id,
+      name: set.name,
+      about: set.description,
+      ...(usual !== undefined && usual !== set && { usual: { id: usual.id, name: usual.name } }),
+      pictures: own.size,
+      wearing: packs.map((pack) => ({ pack: pack.name, shapes: pack.shapes.filter(wears).length })).filter(({ shapes }) => shapes > 0).sort((one, other) => other.shapes - one.shapes),
+      grammar: WITH_GRAMMAR.has(set.id),
+    }
+  })
 }

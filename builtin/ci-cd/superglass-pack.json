@@ -3,6 +3,8 @@
   "version": 1,
   "name": "CI/CD",
   "about": "A change's road from build to release: pipelines, the systems that run them, their steps, a registry and monitoring.",
+  "use": "When you follow a change from a commit to its users: what builds and checks it, how it is rolled out and how a bad release is undone. The tests are in Tests.",
+  "together": "A CI/CD system, general or named, runs the pipelines. A CI pipeline runs build, lint and security scan, then package puts the result in the artifact registry. A deploy pipeline goes on to deploy and release. Rollback undoes a bad release.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

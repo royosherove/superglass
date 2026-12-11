@@ -2,6 +2,12 @@
 
 Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or an approval.
 
+**When to use it.** When work can go more than one way and you want to show what decides: a model, a rule, a score or a person's yes. If a simple decision will
+do, see Flow.
+
+**How the shapes go together.** A guardrail checks what goes in and what comes out. An evaluator judges the result. A risk router lets routine changes pass and
+sends risky ones to an approval gate. There the work waits for a yes: the person who gives it is in People.
+
 - Pack `decisions`: 6 shapes, all in the category Decisions (`superglass catalogue --group Decisions`).
 - In the app: the Library, under Decisions.
 - By id: `superglass add-shape <diagram> --concept decision-model`, or [the operation](../../docs/api.md#operations)
@@ -9,6 +15,8 @@ Where work is judged and sent one way or another: by a model, a rule, an evaluat
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - Packs with shapes of the same category: [Strands](../strands/README.md).
 - All packs: [The packs](../README.md#the-packs).
 

@@ -1,5 +1,8 @@
 # Built-in packs
 
+To choose shapes for a diagram, start at [The packs](#the-packs): each pack's page says what its shapes mean, and
+each icon set's page says what the set looks like.
+
 Each folder here is a pack that Superglass ships with, and the app's build takes these folders in: nothing here is
 fetched while the app runs. A pack's small file, `superglass-pack.json`, has the frame of the one in a pack that a
 person adds to the `packs/` folder of their workspace (`docs/api.md`, "Packs"; `examples/packs/hello/` is one to
@@ -19,7 +22,9 @@ A pack here brings one of two kinds:
 
 ## The packs
 
-Each pack of shapes has a page in its folder: what the pack is, and what each of its shapes means.
+Each pack of shapes has a page in its folder: what the pack is, when to use it, how its shapes go together and
+what each shape means.
+Each icon set has one too, after the packs in the list: what the set looks like and how many shapes it draws.
 How a shape is added, how two are joined, how one is put inside a zone and what can be set on one:
 [Drawing](../docs/cli.md#drawing) for the command line, [addShape](../docs/api.md#addshape) and
 [connect](../docs/api.md#connect) for the operations,
@@ -72,6 +77,13 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   requests, reviews, repos, artifacts.
 - [Workflows](workflows/README.md) (`workflows`, 6 shapes): Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow
   that holds them.
+- [Icon tiles](tiles/README.md) (`tiles`, icon set): Coloured tiles with a bold symbol, in the manner of cloud architecture icons.
+- [Notation](notation/README.md) (`notation`, icon set): The outline says who or what, the colour which side of the factory, a white sign which one.
+- [Schematic](schematic/README.md) (`schematic`, icon set): Outlined frames and line symbols in one pen weight; the pen's colour says who does the work.
+- [Slate](slate/README.md) (`slate`, icon set): Slate tiles. Corners: thing, activity, rule. Band colour: whose work; its cut: piece, queue, store.
+- [Pictograms](pictograms/README.md) (`pictograms`, icon set): Every concept is its own bold little picture.
+- [Factory floor](factory-floor/README.md) (`factory-floor`, icon set): The concepts as equipment on a factory floor: robots, operators, machines and stations.
+- [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
 <!-- packs:end -->
 
 ## A pack of shapes
@@ -128,8 +140,9 @@ Adding a shape:
 3. `npx vitest run src/packs src/model`: the id and the name of every shape are kept as files,
    `src/model/kept/shape-ids.txt` and `shape-names.txt`. A new shape adds a line to each on purpose, and the
    failing test names the command that writes it. Read the difference before you commit it.
-4. `npx vitest run src/api/packPages.test.ts -u` writes the pack's `README.md` and the list under
-   [The packs](#the-packs) from the files. Read the difference before you commit it.
+4. `npx vitest run src/api/packPages.test.ts -u` writes the pack's `README.md`, the list under
+   [The packs](#the-packs) and the page of each icon set that draws the shape, from the files. Read the
+   difference before you commit it.
 5. Read the pack's `about`, `use` and `together` again and change what the new shape makes untrue: they are
    written by hand.
 
@@ -157,6 +170,7 @@ An icon set, as the app calls it wherever one is chosen, is a set of artwork for
 builtin/<set>/
   superglass-pack.json       the pack's small file: the set's name, its sentence and its place among the sets
   iconSet/<concept id>.svg   the set's picture of a concept (pictograms/iconSet/slack.svg, …)
+  README.md                  the set's page, made from the files above and the shapes' files
 ```
 
 ```json
@@ -220,8 +234,8 @@ screen).
 Three sets are written whole by a generator and never by hand: `notation`, `schematic` and `slate`
 (`node scripts/themes/<set>.mjs`, from the catalogue and the shared table of signs,
 `scripts/themes/glyphs.json`; a second run changes nothing). The generator writes the small file too. Each has
-its grammar in words, the `README.md` in its pack: Notation's generator writes it at every run, Schematic's
-prints it (`node scripts/themes/schematic.mjs --style > builtin/schematic/README.md`), and Slate's is written
+its grammar in words, the `GRAMMAR.md` in its pack: Notation's generator writes it at every run, Schematic's
+prints it (`node scripts/themes/schematic.mjs --style > builtin/schematic/GRAMMAR.md`), and Slate's is written
 by hand.
 
 ## Adding a set
@@ -237,3 +251,5 @@ by hand.
    added set passes (`src/art/check.test.ts`). The sets in their order and the id of every picture are kept as
    files in `src/art/kept/`; a new set changes them on purpose, and `npx vitest run src/art/kept.test.ts -u`
    writes them anew. Read the difference before you commit it.
+5. `npx vitest run src/api/packPages.test.ts -u` writes the set's `README.md` and its line under
+   [The packs](#the-packs). Read the difference before you commit it.

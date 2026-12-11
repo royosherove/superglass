@@ -2,6 +2,12 @@
 
 Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an embedding model.
 
+**When to use it.** When you want to show where model calls go: to a provider, through a gateway or to a model you run yourself. If any model will do, see
+Architecture.
+
+**How the shapes go together.** Model calls go through the LLM gateway, where there is one, to LLM inference (AWS Bedrock and OpenRouter are two products for
+it) or to an inference endpoint that you run yourself (the SageMaker endpoint is one).
+
 - Pack `models`: 7 shapes, all in the category Models (`superglass catalogue --group Models`).
 - In the app: the Library, under Models.
 - By id: `superglass add-shape <diagram> --concept llm-inference`, or [the operation](../../docs/api.md#operations)

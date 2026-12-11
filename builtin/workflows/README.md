@@ -2,6 +2,12 @@
 
 Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow that holds them.
 
+**When to use it.** When the work runs as a workflow written in code and you want to show which steps are an agent's judgement, which are plain code and where
+the work waits.
+
+**How the shapes go together.** A durable workflow is a zone that holds the steps of one workflow. Inside it, put agent steps and steps in code in the order
+they run. A wait parks the work, a batch passes items on together, and a join waits for every parallel branch.
+
 - Pack `workflows`: 6 shapes, all in the category Workflows (`superglass catalogue --group Workflows`).
 - In the app: the Library, under Workflows.
 - By id: `superglass add-shape <diagram> --concept agent-step`, or [the operation](../../docs/api.md#operations)

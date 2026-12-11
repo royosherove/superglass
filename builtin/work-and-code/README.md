@@ -2,6 +2,12 @@
 
 The work a software factory takes in and the code it changes: issues, tasks, pull requests, reviews, repos, artifacts.
 
+**When to use it.** When you want to show the work itself and the code it changes: what comes in, what is changed and what ships. The event that starts a run is
+in Triggers.
+
+**How the shapes go together.** A customer need or a production issue becomes a task item on a task board. The change is a pull request to a repository: it
+passes code review and waits in the merge queue. An artifact is what ships. Source control keeps the repositories.
+
 - Pack `work-and-code`: 13 shapes, all in the category Work and code (`superglass catalogue --group "Work and code"`).
 - In the app: the Library, under Work and code.
 - By id: `superglass add-shape <diagram> --concept production-issue`, or [the operation](../../docs/api.md#operations)
@@ -9,6 +15,8 @@ The work a software factory takes in and the code it changes: issues, tasks, pul
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

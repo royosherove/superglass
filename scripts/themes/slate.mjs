@@ -25,7 +25,7 @@
 // the band's colour; when one sign stands twice on a colour; when two signs are alike at 40% on one colour, or
 // on one tile shape under two colours that are near; when two families show the same sign in the app's rail;
 // when the description is longer than the app shows where a theme is chosen. The specification is
-// builtin/slate/README.md.
+// builtin/slate/GRAMMAR.md.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,7 +53,7 @@ const MANIFEST = {
 /**
  * The longest a description may be. Where the theme is chosen the app shows two lines of it and cuts the rest:
  * beside the rail's field (250 px) and in its list (292 px), in Barlow at 11 px. A hundred characters is what
- * two lines of 250 px hold; the whole legend is in builtin/slate/README.md.
+ * two lines of 250 px hold; the whole legend is in builtin/slate/GRAMMAR.md.
  */
 const DESCRIPTION_MOST = 100
 

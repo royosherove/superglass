@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Extensions",
   "about": "What an agent is given so it can do more: skills, plugins, tools, hooks, standing rules, commands and custom agents.",
+  "use": "When you want to show what an agent was given so that it can do more: the tools it calls, the know-how it loads and the rules it follows.",
+  "together": "A plugin bundles skills, tools and settings. Skills are kept in the skill registry. Where there is a tool gateway, every call to a tool or an MCP server goes through it. A hook runs by itself at set points. Rules and steering always apply.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

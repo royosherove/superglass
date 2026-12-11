@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates the "Notation" shape theme, the pack builtin/notation/: iconSet/<concept id>.svg for every concept
-// that has a picture in the `tiles` pack, superglass-pack.json, and README.md: the legend and the grammar in words.
+// that has a picture in the `tiles` pack, superglass-pack.json, and GRAMMAR.md: the legend and the grammar in words.
 //
 //   node scripts/themes/notation.mjs            writes the pack, prints what it checked
 //   node scripts/themes/notation.mjs --table    also prints one line for every concept
@@ -20,7 +20,7 @@
 // picture in `tiles`, which existing diagrams are laid out for. The glyphs are lucide's (ISC License,
 // (c) Lucide Contributors).
 //
-// The grammar in words is README.md in the pack, beside the pictures it explains: what each outline and each
+// The grammar in words is GRAMMAR.md in the pack, beside the pictures it explains: what each outline and each
 // colour says (the legend a reader learns once), then every rule and every row with its reason. This file
 // writes it too, from the tables below and from what it has just measured (its sentences are in
 // notation-grammar.mjs), so no table and no number in it is kept by hand.
@@ -67,11 +67,13 @@ const MANIFEST = {
  * two lines of it and cuts the rest with an ellipsis: 250 px wide beside the field, 292 px in its list. Measured
  * in the app, a sentence in its Barlow at 11 px runs 4.7 px a character, and two lines of 250 px hold 500 px less
  * what the break of the first line wastes (a word at most, about 45 px): 95 characters. The run stops over that;
- * the whole legend is README.md in the pack.
+ * the whole legend is GRAMMAR.md in the pack.
  */
 const DESCRIPTION_MOST = 95
 /** The grammar in words, in the pack's own folder: it shows the pictures of the folder beside it. */
-const GRAMMAR = 'README.md'
+const GRAMMAR = 'GRAMMAR.md'
+/** The set's page beside it, which this file does not write: src/api/packPages.test.ts makes it from the pack's files. */
+const PAGE = 'README.md'
 
 /* ============================================================== the grammar */
 
@@ -242,7 +244,7 @@ const SIGNS = {
   reviewer: { sign: 'search-check', why: 'no part of a body on a person ("eye"): looks closely, then passes it' },
   'access-policy': { sign: 'lock', why: '"shield-check" on a shield is a shield on a shield, and the check alone is a third of the weight of its neighbours: who may open what' },
   'audit-log': { sign: 'search', why: 'a sheet now, and "file-search" on a sheet is a sheet on a sheet: the search alone' },
-  // A part of a body, a pun, an accent (NEVER_DRAWN, and "Never" in the pack's README.md).
+  // A part of a body, a pun, an accent (NEVER_DRAWN, and "Never" in the pack's GRAMMAR.md).
   'human-in-the-loop': { sign: 'stamp', why: 'a hand is never drawn: the approval gate\'s own stamp, in the approver\'s hands' },
   'ask-person': { sign: 'message-circle-question-mark', why: 'a hand is never drawn: it asks, and waits for the answer' },
   listener: { sign: 'satellite-dish', why: 'an ear is never drawn: it is pointed at a stream and waits for a signal' },
@@ -677,7 +679,7 @@ const DIAMOND = 115
 
 /**
  * Each container. `tells` is the question it answers (who does the work, or what the thing is), `says` and
- * `outline` are its line in the legend (README.md in the pack): what it means and what is drawn. `height` is how
+ * `outline` are its line in the legend (GRAMMAR.md in the pack): what it means and what is drawn. `height` is how
  * tall it stands in 3D, a rung of LADDER. `own` is its one size, and `fills` says how a tile changes it: a
  * container that fills its frame takes steps of 15% towards the tile (`stepped`), one with proportions of its own
  * keeps its size whatever the tile (`regular`); `size` is the rule of the two that have their own. `draw` gives
@@ -1330,7 +1332,7 @@ function onDisk() {
 }
 
 if (FLAGS.has('--check')) {
-  const stale = onDisk().filter((f) => !files.has(f))
+  const stale = onDisk().filter((f) => !files.has(f) && f !== PAGE)
   const differ = [...files].filter(([name, text]) => !fs.existsSync(path.join(PACK, name)) || fs.readFileSync(path.join(PACK, name), 'utf8') !== text).map(([name]) => name)
   if (stale.length || differ.length) {
     console.log(`\n${path.relative(ROOT, PACK)} is not what this file makes: ${[...differ, ...stale.map((f) => `${f} (not made here)`)].slice(0, 12).join(', ')}`)

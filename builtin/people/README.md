@@ -2,12 +2,20 @@
 
 The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain owner.
 
+**When to use it.** When you want to show who takes part and in which role: who asks for the work, who builds it, who approves it and who is called when
+production breaks.
+
+**How the shapes go together.** Take a reviewer for whoever approves a change, a human in the loop for whoever an agent waits on, and a domain owner where one
+named person must see every change to a sensitive area. A person fits any role that has no shape of its own.
+
 - Pack `people`: 9 shapes, all in the category People (`superglass catalogue --group People`).
 - In the app: the Library, under People.
 - By id: `superglass add-shape <diagram> --concept developer`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "developer" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

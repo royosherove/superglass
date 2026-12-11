@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A pack's page, `builtin/<pack>/README.md`, now says when to use the pack and how its shapes go together:
+  what comes first, what goes inside what and which of two similar shapes to take. Where another pack fits
+  better, the page names it.
+- Every icon set has a page: `builtin/<set>/README.md` says what the set looks like, how to switch a diagram
+  to it and how many shapes it draws. `builtin/README.md`, "The packs", lists the sets after the packs. What
+  the outlines, colours and signs of Notation, Schematic and Slate mean is now in `builtin/<set>/GRAMMAR.md`.
 - The left bar has one icon for each pack of shapes except "Flow" and "Architecture": find those two in the
   Library. "Kiro" and "Strands" come after "Harnesses"; "C4 model" and "Abstract bindings" come last.
   Choosing "By category" in the Library groups the bar by category too. In the Library the packs are listed

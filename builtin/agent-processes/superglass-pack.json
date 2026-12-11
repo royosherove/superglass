@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Agent processes",
   "about": "What an agent does as it works: plan, call tools, reflect, tidy its memory, start sub-agents, hand off and ask people.",
+  "use": "When you want to show what happens inside one agent's run, step by step. If it is enough to show that an agent does the work, see Agents or Flow.",
+  "together": "An agent loop is the whole cycle. To show its parts, put planning, tool call and reflection in that order. A handoff passes the work on; when the agent must ask a person, it waits. Memory consolidation and dreaming come after the run.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

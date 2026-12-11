@@ -3,6 +3,8 @@
   "version": 1,
   "name": "Models",
   "about": "Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an embedding model.",
+  "use": "When you want to show where model calls go: to a provider, through a gateway or to a model you run yourself. If any model will do, see Architecture.",
+  "together": "Model calls go through the LLM gateway, where there is one, to LLM inference (AWS Bedrock and OpenRouter are two products for it) or to an inference endpoint that you run yourself (the SageMaker endpoint is one).",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

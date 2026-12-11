@@ -1,4 +1,4 @@
-// Notation: the grammar in words. `grammar(facts)` answers the text of README.md in the pack (Markdown).
+// Notation: the grammar in words. `grammar(facts)` answers the text of GRAMMAR.md in the pack (Markdown).
 //
 // scripts/themes/notation.mjs calls it with its tables, its limits and what the run has just measured, so every
 // table, list of concepts, count and measure in the text is the generator's own and cannot fall behind the
@@ -58,7 +58,7 @@ export function grammar({ manifest, pictures, concepts, zones, table, colours, t
     `A notation in the manner of BPMN, C4 and network symbols, for all ${concepts.length} concepts that have a picture. It has three channels: the **outline** (the container) says who does the work or what the thing is, the **colour** says which side of the factory, the **white sign** says which one. A reader learns the ${Object.keys(CONTAINERS).length} outlines and the ${Object.keys(SIDES).length} colours once (sections 1 and 2 are that legend) and then reads any diagram.`,
   )
   say(
-    'Everything in this folder is written by `scripts/themes/notation.mjs`, the pictures in `' + pictures + '/` too, from the tables in that script and from what it measures when it runs (the sentences are in `scripts/themes/notation-grammar.mjs`). Nothing here is drawn or counted by hand. To change a picture, change a table and run the script; `node scripts/themes/notation.mjs --check` says whether this folder is what the script makes. Every rule below that says "the run stops" is a check in the script: when it fails, nothing is written. A name in `CAPITALS` is the table of the script that holds the rows.',
+    'Everything in this folder but `README.md` is written by `scripts/themes/notation.mjs`, the pictures in `' + pictures + '/` too, from the tables in that script and from what it measures when it runs (the sentences are in `scripts/themes/notation-grammar.mjs`). Nothing here is drawn or counted by hand. To change a picture, change a table and run the script; `node scripts/themes/notation.mjs --check` says whether this folder is what the script makes. Every rule below that says "the run stops" is a check in the script: when it fails, nothing is written. A name in `CAPITALS` is the table of the script that holds the rows.',
   )
 
   /* ------------------------------------------------------- 1. the outlines */
