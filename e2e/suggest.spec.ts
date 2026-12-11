@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { SHAPE } from '../src/factory/words/leanLines.ts'
+import { MORE } from '../src/scene/overlay/shapeMenuWords.ts'
+import { openApp, stageCentre, ui, viewAtRest } from './helpers.ts'
+import { openUnder, shapeMenu } from './shape-menu.ts'
 
 /**
  * A new shape offers what usually goes with it, one press away: the things commonly attached to it, such as
@@ -315,28 +318,93 @@ test('the pack Open Factory Spec: a new stage is offered the worker that does it
   await expect(page.getByText('Added “Human gate”: “Stage” calls it.')).toBeVisible()
 })
 
-test('a shape of a drawing that was opened is offered nothing by itself: the key opens the menu; Basic has neither', async ({ page }) => {
-  await openApp(page, 'app=factory&view=build&sample=ticket-to-pull-request&mode=2d')
-  const agent = await page.evaluate(() => {
-    const { useDoc, useUI } = window.__app
-    const nodes = Object.values(useDoc.getState().doc.nodes as Record<string, any>)
-    const one = nodes.find((node) => node.concept === 'ephemeral-agent')
-    ;(useUI.getState() as { select: (selection: { nodeIds: string[] }) => void }).select({ nodeIds: [one.id] })
-    return one.label as string
+for (const [where, query] of [
+  ['AI factory', 'app=factory&view=build'],
+  ['Basic', 'app=basic'],
+] as const) {
+  test(`a shape of a drawing that was opened is offered nothing by itself: the key opens the menu (${where})`, async ({ page }) => {
+    await openApp(page, `${query}&sample=ticket-to-pull-request&mode=2d`)
+    const agent = await page.evaluate(() => {
+      const { useDoc, useUI } = window.__app
+      const nodes = Object.values(useDoc.getState().doc.nodes as Record<string, any>)
+      const one = nodes.find((node) => node.concept === 'ephemeral-agent')
+      ;(useUI.getState() as { select: (selection: { nodeIds: string[] }) => void }).select({ nodeIds: [one.id] })
+      return one.label as string
+    })
+    expect((await drawing(page)).selected).toEqual([agent])
+    await page.waitForTimeout(600)
+    expect(await offered(page)).toEqual([])
+    await page.keyboard.press('Alt+r')
+    await expect(rows(page)).toHaveCount(10)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
   })
-  expect((await drawing(page)).selected).toEqual([agent])
-  await page.waitForTimeout(600)
-  expect(await offered(page)).toEqual([])
-  await page.keyboard.press('Alt+r')
-  await expect(rows(page)).toHaveCount(10)
-  await page.keyboard.press('Escape')
+}
 
-  await openApp(page, 'app=basic&sample=tiny&mode=2d')
-  expect(await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string }>).some((command) => command.id.startsWith('suggest.')))).toBe(false)
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Alt+r')
-  await expect(page.getByRole('menu')).toHaveCount(0)
+test('by the pointer: the Library, By pack, a press on "Blueprint stage" and a press on the stage put a stage with its worker and a human gate offered beside it', async ({ page }) => {
+  await newDrawing(page)
+  await page.locator('[data-rail="library"]').click()
+  await page.getByRole('radiogroup', { name: 'Group shapes' }).getByRole('radio', { name: 'By pack', exact: true }).click()
+  await page.locator('.rail-library [data-pick="open-factory-stage"]').click()
+  await expect.poll(() => ui<string>(page, 'tool')).toBe('place')
+  const middle = await stageCentre(page)
+  await page.mouse.move(middle.x, middle.y, { steps: 4 })
+  await page.mouse.click(middle.x, middle.y)
+
+  await expect.poll(() => labels(page)).toEqual(['Stage'])
+  await expect.poll(() => offered(page)).toEqual(['stage-worker', 'gate', 'more'])
+  await expect(offer(page, 'stage-worker')).toHaveText('+Worker')
+  await expect(offer(page, 'gate')).toHaveText('+Human gate')
+})
+
+test('the simple UI at its first coming, which is to Basic: nothing stands beside a new stage; the command opens the list from the right-click menu, the list of commands and its key, and a press adds the worker, connected; in AI factory the offers stand beside that stage', async ({ page }) => {
+  // `openApp` keeps "AI factory" as where the simple UI was last; a browser that never was in it has no such word.
+  await page.goto('/?shell=lean&mode=2d')
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+  await page.evaluate(() => document.fonts.ready)
+  await viewAtRest(page)
+  expect(await ui<string>(page, 'appMode')).toBe('basic')
+  await page.keyboard.press('Alt+ControlOrMeta+n')
+  await expect.poll(() => labels(page)).toEqual([])
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'suggest.open')?.title ?? '')
+  const list = page.getByRole('menu', { name: 'What goes with this shape', exact: true }).getByRole('menuitem')
+
+  await page.locator(`[data-testid="lean-tools"] button:has(.k-btn__label:text-is("${SHAPE}"))`).click()
+  await page.locator('.lean-shapes .lean-shapes__group', { hasText: 'Open Factory Spec' }).click()
+  await page.locator('.lean-shapes [role="option"]', { hasText: 'Blueprint stage' }).click()
+  await expect.poll(() => labels(page)).toEqual(['Stage'])
+  await expect.poll(async () => (await drawing(page)).typing).toBe(true)
+  await page.keyboard.press('Enter')
+  expect((await drawing(page)).selected).toEqual(['Stage'])
+  await viewAtRest(page)
   await expect(page.locator('.offers')).toHaveCount(0)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // The right-click menu of the shape, under "More".
+  const at = await onPage(page, 'Stage')
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  await expect(shapeMenu(page)).toBeVisible()
+  await (await openUnder(page, MORE)).getByRole('menuitem', { name: title }).click()
+  await expect(list.locator('.k-menu__label')).toHaveText(['Worker', 'Human gate'])
+  await list.filter({ hasText: 'Worker' }).click()
+  await expect.poll(() => labels(page)).toEqual(['Stage', 'Worker'])
+  expect(await drawing(page)).toMatchObject({ connectors: ['Stage > Worker'], selected: ['Stage'] })
+  await expect(page.locator('.offers[data-shown]')).toHaveCount(0)
+
+  // The list of commands, then the key.
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.keyboard.type(title, { delay: 10 })
+  await page.keyboard.press('Enter')
+  await expect(list).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Alt+r')
+  await expect(list).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  await page.locator('.lean-top__places').getByRole('tab', { name: 'AI factory', exact: true }).click()
+  await expect.poll(() => offered(page)).toEqual(['gate', 'more'])
+  await expect(offer(page, 'gate')).toHaveText('+Human gate')
 })
 
 /** The box of the first thing on the page that answers `selector`. */

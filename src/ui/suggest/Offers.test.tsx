@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
+import { runCommand } from '../../commands/registry'
 import { doc, resetApp, select } from '../../commands/defs/testkit'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { flattenToRoot } from '../../model/diagrams'
@@ -11,6 +12,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { useTutorial } from '../../tutorials/store'
 import { offersBox } from './box'
+import { SUGGEST_OPEN } from './commands'
 import { Offers } from './Offers'
 import { useOffers } from './store'
 
@@ -132,6 +134,23 @@ describe('the offers beside a shape in hand', () => {
     expect(buttons()).not.toEqual([])
     act(() => useUI.setState(state as Partial<ReturnType<typeof useUI.getState>>))
     expect(buttons()).toEqual([])
+  })
+
+  it('come in Build for a shape that a person put in Basic, where nothing is drawn beside it', async () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    const stage = createNode({ id: 'stage', concept: 'open-factory-stage', layerId: doc().layers[0].id, x: 400, z: 400 })
+    act(() => {
+      useDoc.getState().apply((draft) => {
+        draft.nodes.stage = stage
+      })
+      select(['stage'])
+    })
+    // A shape is noted one task after it was written, once it is the one shape selected.
+    await act(() => new Promise<void>((done) => setTimeout(done, 0)))
+    expect(host.childElementCount).toBe(0)
+
+    act(() => useUI.setState({ appMode: 'factory' }))
+    expect(said()).toEqual(['stage-worker', 'gate', 'more'])
   })
 
   it('come for a shape of this session from the moment it is turned into an agent', () => {
@@ -269,6 +288,19 @@ describe('the menu of every row', () => {
 
     expect(shapes()).toContain('Long-term memory')
     expect(useOffers.getState().menu).toBeNull()
+  })
+
+  it('opens in Basic by its command, where no offer is drawn: a press on a row adds the shape, connected', () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    inHand('agent')
+    expect(host.childElementCount).toBe(0)
+    act(() => void runCommand(SUGGEST_OPEN))
+    expect(host.querySelector('.offers[data-shown]')).toBeNull()
+
+    act(() => rows().find((row) => row.textContent?.startsWith('Memory'))!.click())
+    const made = Object.values(doc().nodes).find((node) => node.label === 'Long-term memory')!
+    expect(Object.values(doc().edges).map((edge) => [edge.source.nodeId, edge.target.nodeId])).toEqual([['agent', made.id]])
+    expect(useUI.getState().selection.nodeIds).toEqual(['agent'])
   })
 
   it('opened by the pointer has no row lit, as every menu at a point: Enter takes nothing', () => {

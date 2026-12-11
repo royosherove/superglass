@@ -223,10 +223,10 @@ function useHost(): ID | null {
 }
 
 function OffersOfThePage() {
-  const factory = useUI((s) => s.appMode === 'factory')
-  useEffect(() => (factory ? watchShapesPut() : undefined), [factory])
+  // In both interfaces: a shape put in Basic is offered what goes with it once the person is in AI factory's Build.
+  useEffect(() => watchShapesPut(), [])
+  // Null in Basic, which draws no offer beside a shape: there the command opens the menu.
   const hostId = useHost()
-  if (!factory) return null
   return (
     <>
       {hostId !== null && <Beside key={hostId} hostId={hostId} />}

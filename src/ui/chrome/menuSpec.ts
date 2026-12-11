@@ -338,7 +338,7 @@ const INSERT: MenuSpec = {
     // factory alone, so Basic's Insert menu is what it was; in AI factory the row stays, greyed, while it cannot run.
     // Greyed, it says under its name what it waits for, as the list of commands does: silent it was a riddle.
     { ...later('insert.connectTo', 'Connect this shape to…'), saysWhy: true },
-    // What usually goes with the shape in hand (src/ui/suggest): there in AI factory alone, greyed with its reason.
+    // What usually goes with the shape in hand (src/ui/suggest): greyed with its reason.
     { ...later('suggest.open', 'Add what goes with this shape…'), saysWhy: true },
     // A sandbox, a runtime or another zone drawn round the selected shapes (src/ui/putIn): there in AI factory alone, greyed with its reason.
     { ...later('shape.putIn', 'Put in…'), saysWhy: true },

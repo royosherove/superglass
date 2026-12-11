@@ -34,9 +34,9 @@ const START_AND_END = ['startEnd.start', 'startEnd.end']
 const ALWAYS = [
   ...['edit.text', 'edit.options', 'edit.cut', 'edit.copy', 'edit.duplicate', 'edit.lock', 'edit.delete', 'shape.turnInto'],
   ...['insert.connected.east', 'insert.connected.south', 'insert.connected.above', 'insert.connected.below'],
-  ...['base', 'mid', 'top', 'arrange.taller', 'arrange.shorter', 'explain.write', 'edit.mark', 'debug.breakpoint'],
+  ...['base', 'mid', 'top', 'arrange.taller', 'arrange.shorter', 'explain.write', 'edit.mark', 'debug.breakpoint', 'suggest.open'],
 ]
-const IN_AI_FACTORY = ['build.by.agent', 'build.by.code', 'build.by.person', 'build.leaveOut', 'scenario.fromHere', 'suggest.open', 'shape.putIn']
+const IN_AI_FACTORY = ['build.by.agent', 'build.by.code', 'build.by.person', 'build.leaveOut', 'scenario.fromHere', 'shape.putIn']
 const OF_ONE_SHAPE = ['diagram.open']
 const OF_ITS_DIAGRAM = ['diagram.applySimilar.type', 'diagram.applySimilar.shape', 'diagram.applySimilar.text', 'diagram.applySimilar.colour', 'diagram.remove', 'diagram.unwrap']
 const OF_SEVERAL = ['diagram.wrap', 'arrange.shapes.right', 'arrange.shapes.down']
@@ -61,7 +61,7 @@ interface Selection {
 const RUN = ['explain.write', '-', 'doer', 'build.leaveOut', 'scenario.fromHere', '-', ...START_AND_END, '-', 'edit.mark', 'debug.breakpoint']
 const RUN_IN_BASIC = ['explain.write', '-', ...START_AND_END, '-', 'edit.mark', 'debug.breakpoint']
 const PLACE = ['suggest.open', 'shape.putIn', 'layer', 'arrange.taller', 'arrange.shorter']
-const PLACE_IN_BASIC = ['layer', 'arrange.taller', 'arrange.shorter']
+const PLACE_IN_BASIC = ['suggest.open', 'layer', 'arrange.taller', 'arrange.shorter']
 const ITS_DIAGRAM = ['-', 'similar', 'diagram.remove', 'diagram.unwrap']
 
 const SELECTIONS: Selection[] = [

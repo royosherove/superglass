@@ -35,16 +35,20 @@ function why(): string | undefined {
 }
 
 describe('"Add what goes with this shape…"', () => {
-  it('is a command of AI factory with the key Alt+R, which is never heard while a field is typed in', () => {
+  it.each(['factory', 'basic'] as const)('is a command of both interfaces with the key Alt+R, which is never heard while a field is typed in (%s)', (appMode) => {
+    useUI.setState({ appMode })
     expect(getCommand(SUGGEST_OPEN)).toMatchObject({ title: 'Add what goes with this shape…', group: 'Insert', keys: ['Alt+R'] })
     expect(getCommand(SUGGEST_OPEN)?.allowInInputs).toBeUndefined()
   })
 
-  it('leaves with AI factory and comes back with it: Basic has no such command', () => {
+  it('opens the same menu in Basic as in AI factory, and is greyed there for the same reasons', () => {
     useUI.setState({ appMode: 'basic' })
-    expect(getCommand(SUGGEST_OPEN)).toBeUndefined()
-    useUI.setState({ appMode: 'factory' })
-    expect(getCommand(SUGGEST_OPEN)).toBeDefined()
+    expect(runCommand(SUGGEST_OPEN)).toBe(false)
+    expect(why()).toBe('Select one shape first')
+
+    select(['agent'])
+    expect(runCommand(SUGGEST_OPEN)).toBe(true)
+    expect(useOffers.getState().menu).toMatchObject({ nodeId: 'agent', byKey: true, listOf: null })
   })
 
   it('opens the menu of every row at the one shape in hand, lit as a menu opened by a key', () => {

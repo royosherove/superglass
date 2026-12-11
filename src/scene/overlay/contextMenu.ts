@@ -233,7 +233,7 @@ function shapeMenu(at: Point): MenuItem[] {
     [command('edit.cut', 'Cut', at)],
     [
       // What usually goes with this shape (ui/suggest), then a sandbox, a runtime or another zone drawn round the
-      // selection (ui/putIn): the commands' rows, in the commands' words; in AI factory alone.
+      // selection (ui/putIn): the commands' rows, in the commands' words; the second in AI factory alone.
       ...present([ofRegistry('suggest.open', at), ofRegistry(PUT_IN, at)]),
       submenu('layer', 'Move to layer', moveToLayerItems(nodeIds)),
       // A shape's height, where a right click finds it in both views: the two commands' rows, in the commands' words.

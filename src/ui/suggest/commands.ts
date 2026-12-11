@@ -1,11 +1,7 @@
 import { currentDoc, onlySelectedNode } from '../../commands/context'
-import { inFactory } from '../../commands/interface'
-import { forgetCommandMeta, splitDefs } from '../../commands/meta'
 import type { CommandDef } from '../../commands/meta'
-import { getCommand, registerCommands, unregisterCommands } from '../../commands/registry'
 import { offersFor } from '../../model/goesWith'
 import type { NodeItem } from '../../model/types'
-import { useUI } from '../../store/uiStore'
 import { shapeOnScreen } from '../whatIs/onStage'
 import { BESIDE } from './place'
 import { openOffersMenu } from './store'
@@ -16,11 +12,11 @@ import { HINT, KEYWORDS, nothingGoesWith, SELECT_ONE, TITLE } from './words'
  * shape in hand usually goes with as a menu at the shape. It is the way for a shape of a drawing that was
  * opened, which is offered nothing by itself, and the way by keys for every shape.
  *
- * IN BASIC THE COMMAND DOES NOT EXIST: Basic stays what it is, to the count of its list of commands.
+ * IT IS A COMMAND OF BOTH INTERFACES. Basic draws no offer beside a shape, so there the command is the way to
+ * what goes with a shape: the list of commands, the right press on a shape, the key.
  */
 
 export const SUGGEST_OPEN = 'suggest.open'
-const IDS = [SUGGEST_OPEN]
 
 /**
  * Why the command cannot run now, as an instruction; null while it can. A shape whose layer is hidden or locked
@@ -44,7 +40,8 @@ function open(): void {
   if (host) openOffersMenu({ nodeId: host.id, at: besideShape(host), byKey: true, listOf: null })
 }
 
-function defs(): CommandDef[] {
+/** The command for the app's list (`commandDefs`). */
+export function suggestCommands(): CommandDef[] {
   return [
     {
       id: SUGGEST_OPEN,
@@ -58,30 +55,4 @@ function defs(): CommandDef[] {
       meta: { hint: HINT, unavailable: () => whyNot() ?? undefined },
     },
   ]
-}
-
-/** Brings the registry in line with the interface: the command comes with AI factory and goes with Basic. */
-function followInterface(): void {
-  const there = getCommand(SUGGEST_OPEN) !== undefined
-  if (inFactory() && !there) registerCommands(splitDefs(defs()))
-  else if (!inFactory() && there) {
-    unregisterCommands(IDS)
-    forgetCommandMeta(IDS)
-  }
-}
-
-let following = false
-
-/**
- * The command for the app's list (`commandDefs`): there in AI factory, not in Basic. From the first time the
- * list is built it follows the interface whenever that changes.
- */
-export function suggestCommands(): CommandDef[] {
-  if (!following) {
-    following = true
-    useUI.subscribe((now, before) => {
-      if (now.appMode !== before.appMode) followInterface()
-    })
-  }
-  return inFactory() ? defs() : []
 }

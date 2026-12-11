@@ -12,7 +12,7 @@ import { shapeName } from '../wrap/words'
  */
 
 export const TITLE = 'Add what goes with this shape…'
-export const HINT = 'A memory, a sandbox, a trigger: added and connected for you'
+export const HINT = 'A memory, a trigger, a worker: added and connected for you'
 export const KEYWORDS = 'recommended suggest attach offers usually goes with'
 
 /** What the menu of every row is called for a screen reader. */
