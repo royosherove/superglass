@@ -3226,9 +3226,10 @@ window" says which file holds what.
   list's key for a pick on its own (`PICK_ON_ITS_OWN_CHORD`), takes the connection off, so the same drop lands
   the kind alone though a shape is selected, and the line under the field names that key while one is
   (`landsConnected`, short enough for one line); the list lays its opening as the
-  door `openShapes` of `src/ui/chrome/leanStands.ts`. With nothing typed the list shows the library's own
-  families (`familiesOf` of `shapeRows.ts`: the catalogue's groups, the basic shapes, and what was used before):
-  their names at its left with their counts, AWS's door (`insert.aws`) under them, one family's kinds at its
+  door `openShapes` of `src/ui/chrome/leanStands.ts`. With nothing typed the list shows the library's own packs, or
+  its families where a person chose "By category" in the Library (`namesOf` of `shapeRows.ts`, by the choice that
+  `src/store/shapeGrouping.ts` keeps; the list has no control for it), with the basic shapes and what was used
+  before: their names at its left with their counts, AWS's door (`insert.aws`) under them, one name's kinds at its
   right, and under those a strip that says what the lit kind is. A row can also be carried off the list: the
   list closes as the press leaves it and the kind is in the hand by the rail's own road for a carried tile
   (`carryOffTheList` of `shapeRows.ts`, by `followPress` of `src/ui/rail/carry.ts`), so the stage drops it where

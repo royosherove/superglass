@@ -1389,12 +1389,50 @@
 }
 
 .lean-shapes__groups {
+  --lean-edge: 1.4em;
+
   flex: 1 1 0;
   min-height: 0;
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
+}
+
+/*
+ * By pack the names are more than their column holds. Where it goes on past an edge, the edge is soft, as on
+ * the Library's index: a wash of the panel's colour that stays at the edge while the names roll under it. It is
+ * only paint and lets the pointer through, it takes no room (a margin takes its height back), and a name that
+ * the keys bring into sight stops clear of it.
+ */
+.lean-shapes__groups[data-more-above] {
+  scroll-padding-top: var(--lean-edge);
+}
+
+.lean-shapes__groups[data-more-below] {
+  scroll-padding-bottom: var(--lean-edge);
+}
+
+.lean-shapes__groups[data-more-above]::before,
+.lean-shapes__groups[data-more-below]::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  display: block;
+  height: var(--lean-edge);
+  pointer-events: none;
+}
+
+.lean-shapes__groups[data-more-above]::before {
+  top: 0;
+  margin-bottom: calc(-1 * var(--lean-edge));
+  background: linear-gradient(to bottom, var(--bg-raised), transparent);
+}
+
+.lean-shapes__groups[data-more-below]::after {
+  bottom: 0;
+  margin-top: calc(-1 * var(--lean-edge));
+  background: linear-gradient(to top, var(--bg-raised), transparent);
 }
 
 /* A name is a quiet button as wide as its column: the family at the left, its count at the right in the quiet ink. */

@@ -12,7 +12,7 @@ import { withCfnTypes } from '../../commands/palette/cfnTypeRows'
 import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { PICK_ON_ITS_OWN_CHORD, shapeOfRow } from '../../commands/palette/pickLands'
-import { allCommands, formatChord } from '../../commands/registry'
+import { allCommands, formatChord, runCommand } from '../../commands/registry'
 import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone } from '../../factory/words/leanLines'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
@@ -24,9 +24,11 @@ import { useUI } from '../../store/uiStore'
 import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
 import type { PressStart } from '../rail/carry'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
+import { forgetLastUsed, lastUsed, rememberUse } from '../rail/lastUsed'
 import { groupsOf, libraryEntries, RECENT_SECTION } from '../rail/library'
+import { packGroups } from '../rail/packGroups'
 import { helpWords } from '../toolHelp/words'
-import { awsCount, carryOffTheList, entryOf, familiesOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
+import { awsCount, carryOffTheList, entryOf, familiesOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, lastUsedUnder, namesOf, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
 import type { Family } from './shapeRows'
 
 /*
@@ -392,5 +394,71 @@ describe('the families of the list of shapes', () => {
     const families = familiesOf(false, CLASSIC_THEME)
     const [kind, outline] = kinds('person')
     expect([entryOf(kind, families)?.group, entryOf(outline, families)?.group, entryOf(kinds('lambda')[0], families)]).toEqual(['People', BASIC_SHAPES, undefined])
+  })
+})
+
+describe('the packs of the list of shapes', () => {
+  const PACKS = packGroups()
+  const packNames = PACKS.map((pack) => pack.group)
+  const CATEGORIES: readonly string[] = CONCEPT_GROUPS
+  /** A name as the alphabet reads it: its letters and its digits, small. */
+  const letters = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const byName = (a: Family, b: Family): number => a.name.localeCompare(b.name)
+  /** Every kind that the names hold, an outline told from a kind of the catalogue. */
+  const held = (names: readonly Family[]): string[] => names.flatMap((one) => one.kinds.map((entry) => `${one.name === BASIC_SHAPES ? 'outline' : 'kind'} ${entry.id}`)).sort()
+  const idsOf = (used: Family | null): string[] | undefined => used?.kinds.map((entry) => entry.id)
+
+  it('are the library’s own packs under their names, from A to Z, each with its shapes in the pack’s order, and the basic shapes after them; on a plain diagram the basic shapes lead, then Flow and Architecture, then the other packs from A to Z; the list holds by pack the kinds that it holds by category, each once', () => {
+    const factory = namesOf('pack', false, CLASSIC_THEME)
+    expect(factory.map((pack) => [pack.name, pack.kinds.map((entry) => entry.id)])).toEqual([...PACKS.map((pack) => [pack.group, pack.concepts.map((concept) => concept.id)]), [BASIC_SHAPES, basicEntries().map((entry) => entry.id)]])
+    expect(packNames.map(letters)).toEqual(packNames.map(letters).sort())
+    expect(packNames.filter((name) => !CATEGORIES.includes(name)).length, 'packs that are no category have names of their own').toBeGreaterThan(0)
+    const plain = namesOf('pack', true, CLASSIC_THEME)
+    expect(plain.map((pack) => pack.name)).toEqual([BASIC_SHAPES, ...GENERAL_GROUPS, ...packNames.filter((name) => !GENERAL_GROUPS.includes(name))])
+    expect([...plain].sort(byName)).toEqual([...factory].sort(byName))
+    expect(held(factory)).toEqual(held(familiesOf(false, CLASSIC_THEME)))
+  })
+
+  it('are the families by category, on an AI factory and on a plain diagram: what the list showed before it could list by pack', () => {
+    expect(namesOf('category', false, CLASSIC_THEME)).toEqual(familiesOf(false, CLASSIC_THEME))
+    expect(namesOf('category', true, CLASSIC_THEME)).toEqual(familiesOf(true, CLASSIC_THEME))
+  })
+
+  it('give for every pack the rows by which the list of commands adds its kinds, kind for kind, in the pack’s order, each under its own name; and each row finds the library’s entry of its kind, from which its small picture is drawn, by pack as by category (a guard)', () => {
+    const adds = kindRows(allCommands())
+    const packs = namesOf('pack', false, CLASSIC_THEME)
+    for (const pack of packs) {
+      const rows = familyRows(pack, adds)
+      expect(rows.map((row) => row.command.title), pack.name).toEqual(pack.kinds.map((entry) => entry.name))
+      expect(rows.map((row) => entryOf(row, packs)), pack.name).toEqual(pack.kinds)
+    }
+    const families = familiesOf(false, CLASSIC_THEME)
+    for (const family of families) expect(familyRows(family, adds).map((row) => entryOf(row, families)), family.name).toEqual(family.kinds)
+    expect(entryOf(kinds('lambda')[0], packs)).toBeUndefined()
+  })
+
+  it('show what was used before from the memory by pack: the shape last used from each pack and the basic shape last used, where by category the family of two packs remembers one shape; a pack that the memory by pack does not name says what the family of its name remembers', () => {
+    const use = (id: string): void => {
+      runCommand(`insert.concept.${id}`)
+      runCommand('tool.select')
+    }
+    // Two packs of one category: one that is no category itself, and the pack named as the category of its shapes.
+    const guest = PACKS.find((pack) => !CATEGORIES.includes(pack.group) && !GENERAL_GROUPS.includes(pack.concepts[0].group) && packNames.includes(pack.concepts[0].group))!
+    const home = PACKS.find((pack) => pack.group === guest.concepts[0].group)!
+    const [ofGuest, ofHome, older] = [guest.concepts[0].id, home.concepts[0].id, home.concepts[1].id]
+    const outline = basicEntries()[1].id
+    const packs = namesOf('pack', false, CLASSIC_THEME)
+    forgetLastUsed()
+    expect([lastUsedUnder('pack'), idsOf(usedBefore(packs, [], lastUsedUnder('pack')))]).toEqual([{}, undefined])
+    use(ofGuest)
+    use(ofHome)
+    rememberUse(BASIC_SHAPES, outline)
+    expect(lastUsedUnder('category')).toBe(lastUsed())
+    expect(idsOf(usedBefore(familiesOf(false, CLASSIC_THEME), [], lastUsedUnder('category')))).toEqual([ofHome, outline])
+    expect(idsOf(usedBefore(packs, [], lastUsedUnder('pack')))).toEqual([...packNames.flatMap((name) => (name === guest.group ? ofGuest : name === home.group ? ofHome : [])), outline])
+    forgetLastUsed()
+    rememberUse(home.group, older)
+    expect(idsOf(usedBefore(packs, [], lastUsedUnder('pack')))).toEqual([older])
+    forgetLastUsed()
   })
 })

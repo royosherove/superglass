@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the simple UI, "Shape…" lists shapes by pack, as the Library does: "Kiro", "C4 model" and "Abstract
+  bindings" have their own names in its list. Choosing "By category" in the Library groups the list by
+  category too.
 - You can choose which packs of shapes the left bar shows. In the Library, with "By pack" chosen,
   "Show on left bar…" under the names of the packs opens a list with a tick for each pack. Tick "Flow" or
   "Architecture" to put it on the bar too. A pack without a tick only leaves the bar: its shapes stay in the

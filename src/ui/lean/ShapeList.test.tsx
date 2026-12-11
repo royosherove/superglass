@@ -9,6 +9,7 @@ import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, getCommand, registerCommands, runCommand } from '../../commands/registry'
 import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
 import { useDoc } from '../../store/docStore'
+import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -19,7 +20,7 @@ import { forgetLastUsed } from '../rail/lastUsed'
 import { RECENT_SECTION } from '../rail/library'
 import { forgetRecentConcepts } from '../rail/recent'
 import { ShapeList } from './ShapeList'
-import { familiesOf, stripOf, typedKinds } from './shapeRows'
+import { familiesOf, namesOf, stripOf, typedKinds } from './shapeRows'
 
 /*
  * “Shape…” of the simple UI's (UI-v2's) tool line and the list of shapes it opens, in a page without layout. The
@@ -68,6 +69,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear()
+  // As in a browser that never chose: the list names the packs. The rows of the families choose by category themselves.
+  chooseShapeGrouping('pack')
   resetApp()
   registerAllCommands()
   forgetRecentConcepts()
@@ -253,15 +256,19 @@ describe('“Shape…” and the list of shapes it opens', () => {
   })
 })
 
+/** The names at the list's left, each with its count; the lit one; and the names of the kinds at its right. */
+const names = () => [...(list()?.querySelectorAll<HTMLElement>('.lean-shapes__groups .lean-shapes__group') ?? [])]
+const nameWords = () => names().map((name) => [name.querySelector('.lean-shapes__group-name')?.textContent, Number(name.querySelector('.lean-shapes__count')?.textContent)])
+const litName = () => names().find((name) => name.getAttribute('aria-current') === 'true')?.querySelector('.lean-shapes__group-name')?.textContent
+const titles = () => rows().map((row) => row.querySelector('.lean-shapes__name')?.textContent)
+
 describe('the families in the list of shapes', () => {
-  const names = () => [...(list()?.querySelectorAll<HTMLElement>('.lean-shapes__groups .lean-shapes__group') ?? [])]
-  const nameWords = () => names().map((name) => [name.querySelector('.lean-shapes__group-name')?.textContent, Number(name.querySelector('.lean-shapes__count')?.textContent)])
-  const litName = () => names().find((name) => name.getAttribute('aria-current') === 'true')?.querySelector('.lean-shapes__group-name')?.textContent
   const door = () => list()!.querySelector<HTMLButtonElement>('.lean-shapes__door')!
   const doorWords = () => [door().querySelector('.lean-shapes__group-name')?.textContent, Number(door().querySelector('.lean-shapes__count')?.textContent)]
   const strip = () => [...(list()?.querySelectorAll('.lean-shapes__strip > *') ?? [])].map((part) => part.textContent)
-  const titles = () => rows().map((row) => row.querySelector('.lean-shapes__name')?.textContent)
   const FACTORY = familiesOf(false, CLASSIC_THEME)
+
+  beforeEach(() => chooseShapeGrouping('category'))
 
   it('with nothing typed shows the families’ names at the left with their counts, the first lit and its kinds at the right, each with what it is and no family at its end; AWS’s door is the last name, the registry’s command under its own title with the count of AWS’s services; a press on another name shows that family’s kinds and lights the name, the keyboard stays in the field, and the names stand as they stood', () => {
     draw()
@@ -355,5 +362,127 @@ describe('the families in the list of shapes', () => {
     press(button())
     press(door())
     expect([ran, list()]).toEqual([[AWS_DOOR], null])
+  })
+})
+
+describe('the packs in the list of shapes', () => {
+  const FAMILIES = familiesOf(false, CLASSIC_THEME)
+  const PACKS = namesOf('pack', false, CLASSIC_THEME)
+  const counted = (those: typeof PACKS) => those.map((one) => [one.name, one.kinds.length])
+  /** A pack that is no category of the library, and the pack that is named as the category of its shapes. */
+  const GUEST = PACKS.find((pack) => !FAMILIES.some((family) => family.name === pack.name) && FAMILIES.some((family) => family.name === pack.kinds[0].group && !GENERAL_GROUPS.includes(family.name)))!
+  const HOME = PACKS.find((pack) => pack.name === GUEST.kinds[0].group)!
+  const use = (id: string) =>
+    act(() => {
+      runCommand(`insert.concept.${id}`)
+      runCommand('tool.select')
+    })
+
+  const column = () => list()?.querySelector<HTMLElement>('.lean-shapes__groups') ?? null
+  /** Which edges of the names' column say that it goes on: [its head, its foot]. */
+  const goesOn = () => [column()?.hasAttribute('data-more-above'), column()?.hasAttribute('data-more-below')]
+  /** The names' column as a page with layout measures it: `content` px of names in `shown` px of room, rolled as far as `rollTo` says. */
+  function columnMeasures(content: number, shown: number): { rollTo: (scrolled: number) => void } {
+    let rolled = 0
+    const ofColumn = (el: Element, size: number) => (el.matches('.lean-shapes__groups') ? size : 0)
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return ofColumn(this, content)
+    })
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return ofColumn(this, shown)
+    })
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+      return ofColumn(this, rolled)
+    })
+    return {
+      rollTo(scrolled) {
+        rolled = scrolled
+        act(() => void column()?.dispatchEvent(new Event('scroll')))
+      },
+    }
+  }
+
+  it('with nothing typed shows the library’s packs by their names with their counts and the basic shapes after them; the list has no control for the grouping: its buttons are the names and AWS’s door', () => {
+    draw()
+    press(button())
+    expect(nameWords()).toEqual(counted(PACKS))
+    expect([list()!.querySelectorAll('button').length, list()!.querySelectorAll('input, select, [role="radio"], [role="checkbox"], [role="switch"]').length]).toEqual([PACKS.length + 1, 1])
+  })
+
+  it('begins with the light on the pack of the kind that leads by category, before anything was used: the names keep the library’s order, that pack’s shapes stand at the right with that kind lit, and Return adds it', () => {
+    const lead = FAMILIES[0].kinds[0]
+    const holder = PACKS.find((pack) => pack.name !== BASIC_SHAPES && pack.kinds.some((entry) => entry.id === lead.id))!
+    expect(PACKS.indexOf(holder), 'the pack is not the first of the names').toBeGreaterThan(0)
+    draw()
+    const before = shapes()
+    press(button())
+    expect([nameWords(), litName(), titles(), titles()[lit()]]).toEqual([counted(PACKS), holder.name, holder.kinds.map((entry) => entry.name), lead.name])
+    key('Enter')
+    expect([list(), shapes(), node(ui().selection.nodeIds[0]).concept]).toEqual([null, before + 1, lead.id])
+  })
+
+  it('follows the browser’s choice each time it opens: the families once shapes are grouped by category, the packs again once they are grouped by pack', () => {
+    draw()
+    act(() => chooseShapeGrouping('category'))
+    press(button())
+    expect(nameWords()).toEqual(counted(FAMILIES))
+    key('Escape')
+    act(() => chooseShapeGrouping('pack'))
+    press(button())
+    expect(nameWords()).toEqual(counted(PACKS))
+  })
+
+  it('on a plain diagram leads with the basic shapes, then Flow and Architecture, then the other packs, and what opens is the basic shapes’ own kinds', () => {
+    act(() => useUI.setState({ appMode: 'basic' }))
+    draw()
+    press(button())
+    expect(nameWords()).toEqual(counted(namesOf('pack', true, CLASSIC_THEME)))
+    expect(nameWords().slice(0, 3).map(([name]) => name)).toEqual([BASIC_SHAPES, ...GENERAL_GROUPS])
+    expect([litName(), titles()]).toEqual([BASIC_SHAPES, basicEntries().map((entry) => entry.name)])
+  })
+
+  it('shows the shapes of a pack that is no category under the pack’s own name, each with its own small picture', () => {
+    draw()
+    press(button())
+    press(names()[PACKS.indexOf(GUEST)])
+    expect([litName(), titles()]).toEqual([GUEST.name, GUEST.kinds.map((entry) => entry.name)])
+    expect(rows().map((row) => row.querySelector('.lean-shapes__lead > svg.shape-icon') !== null)).toEqual(GUEST.kinds.map(() => true))
+  })
+
+  it('shows under “Recently used” the shape last used from each pack: after a shape of a pack that is no category and then one of the pack named as their category, both; by category the one family of the two remembers the later', () => {
+    use(GUEST.kinds[0].id)
+    use(HOME.kinds[0].id)
+    act(() => forgetRecentConcepts())
+    draw()
+    press(button())
+    expect([nameWords()[0], titles()]).toEqual([[RECENT_SECTION, 2], [HOME, GUEST].sort((a, b) => PACKS.indexOf(a) - PACKS.indexOf(b)).map((pack) => pack.kinds[0].name)])
+    key('Escape')
+    act(() => chooseShapeGrouping('category'))
+    press(button())
+    expect([nameWords()[0], titles()]).toEqual([[RECENT_SECTION, 1], [HOME.kinds[0].name]])
+  })
+
+  it('shows where the names go on: a soft edge at the column’s foot while names follow under its fold, at its head while names stand above it', () => {
+    const names = columnMeasures(461, 412)
+    draw()
+    press(button())
+    expect(goesOn()).toEqual([false, true])
+    names.rollTo(20)
+    expect(goesOn()).toEqual([true, true])
+    names.rollTo(49)
+    expect(goesOn()).toEqual([true, false])
+  })
+
+  it('shows no soft edge where the column holds every name, and none by category however many names its fold cuts off', () => {
+    columnMeasures(412, 412)
+    draw()
+    press(button())
+    expect(goesOn()).toEqual([false, false])
+    key('Escape')
+    const names = columnMeasures(461, 412)
+    act(() => chooseShapeGrouping('category'))
+    press(button())
+    names.rollTo(20)
+    expect(goesOn()).toEqual([false, false])
   })
 })

@@ -1,9 +1,10 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, LANDS_IN_THE_MIDDLE, landsConnected, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { ALONE_KEY, drag, edgeCount, lastNodeIds, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ALONE_KEY, byCategory, drag, edgeCount, lastNodeIds, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * THE TOOL LINE OF THE SIMPLE UI (UI-v2; the owner's request 122, step 6 of its design): one line of worded
@@ -62,7 +63,9 @@ const LANDS = `${LIST} .lean-shapes__lands`
 /** The line under the field while Return would connect the lit kind from the selected shape, `name`. */
 const connectsFrom = (name: string): string => landsConnected(name, ALONE_KEY)
 /** In the list: the families' names at its left, AWS's door under them, and the strip under the rows. */
-const NAMES = `${LIST} .lean-shapes__groups .lean-shapes__group`
+/** The column in which the names roll. */
+const COLUMN = `${LIST} .lean-shapes__groups`
+const NAMES = `${COLUMN} .lean-shapes__group`
 const DOOR = `${LIST} .lean-shapes__door`
 const STRIP = `${LIST} .lean-shapes__strip`
 /** The field of a shape's name while it is open on the drawing. */
@@ -396,6 +399,8 @@ const litName = (page: Page) => page.locator(`${NAMES}[aria-current="true"] .lea
 const wholeIn = (inner: number[], outer: number[]): boolean => inner[0] >= outer[0] && inner[1] >= outer[1] && inner[0] + inner[2] <= outer[0] + outer[2] && inner[1] + inner[3] <= outer[1] + outer[3]
 
 test('with nothing typed the list of shapes shows the families’ names at its left with their counts, the first lit and its kinds at the right, AWS’s door last and in sight; after ten families were looked at the names stand where they stood, each family showed as many kinds as its name counts, and the strip under the rows named the lit kind', async ({ page }) => {
+  // The names are the families where the browser groups shapes by category; the cases after this one hold the list by pack.
+  await byCategory(page)
   const errors = await opened(page, LEAN)
   await press(page, page.locator(SHAPE_BUTTON))
   await expect(page.locator(FIELD)).toBeFocused()
@@ -415,6 +420,98 @@ test('with nothing typed the list of shapes shows the families’ names at its l
   expect([await namesNow(page), await box(page.locator(LIST))], 'the names and the list stand where they stood').toEqual([first, list])
   await page.keyboard.press('Escape')
   await listIsOpen(page, false)
+  expect(errors).toEqual([])
+})
+
+/** The two packs that lead a plain diagram's names after the basic shapes. */
+const GENERAL_PACKS = ['Flow', 'Architecture']
+
+/** The packs that ship shapes, as the folders of builtin/ say them: each pack's name with how many shapes its folder holds, from A to Z by the names' letters and digits. */
+function shippedPacks(): Array<[string, number]> {
+  const builtin = new URL('../builtin/', import.meta.url)
+  const letters = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return readdirSync(builtin)
+    .flatMap((folder): Array<[string, number]> => {
+      const shapes = new URL(`${folder}/shapes/`, builtin)
+      if (!existsSync(shapes)) return []
+      const about = readdirSync(new URL(`${folder}/`, builtin)).find((file) => file.endsWith('-pack.json'))!
+      const { name } = JSON.parse(readFileSync(new URL(`${folder}/${about}`, builtin), 'utf8')) as { name: string }
+      return [[name, readdirSync(shapes).filter((file) => file.endsWith('.json')).length]]
+    })
+    .sort(([a], [b]) => (letters(a) < letters(b) ? -1 : 1))
+}
+
+test('by pack, as in a browser that never chose, the list of shapes names the library’s packs from A to Z with their counts and the basic shapes last; the light begins on the pack of an agent, in sight without a roll, the agent lit among its shapes; the names under the fold come into sight by the wheel and by the arrows, a name that came into sight shows its kinds at a press, and AWS’s door stays where it stood, whole in the list; the column’s edge is soft where the names go on, takes no room and lets a press through; opened again, Return at once adds that agent', async ({ page }) => {
+  const errors = await opened(page, LEAN)
+  await press(page, page.locator(SHAPE_BUTTON))
+  await expect(page.locator(FIELD)).toBeFocused()
+  await page.locator(LIST).evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
+  const packs = shippedPacks()
+  const first = await namesNow(page)
+  const [list, column, door] = [await box(page.locator(LIST)), await box(page.locator(COLUMN)), await box(page.locator(DOOR))]
+  const [basics, outlines] = first.at(-1) as [string, number]
+  /** Whether a name stands in the column from its head to its foot, to the pixel: the column rolls by whole pixels. */
+  const inSight = async (name: Locator): Promise<boolean> => {
+    const [, y, , height] = await box(name)
+    return y >= column[1] - 1 && y + height <= column[1] + column[3] + 1
+  }
+  expect(first.slice(0, -1).map(([name, count]) => [name, count]), 'the packs with their counts, from A to Z').toEqual(packs)
+  // The light begins on the pack of the kind that leads by category: its name in sight with the names at their head, its shapes at the right, an agent lit.
+  const led = page.locator(`${ROWS}[aria-selected="true"]`)
+  const [pack, command, kind] = [await litName(page), await led.getAttribute('data-command'), await led.locator('.lean-shapes__name').innerText()]
+  expect([await inSight(page.locator(`${NAMES}[aria-current="true"]`)), await page.locator(COLUMN).evaluate((names) => names.scrollTop), await page.locator(ROWS).count(), kind], `${pack} is lit, in sight without a roll`).toEqual([true, 0, packs.find(([name]) => name === pack)?.[1], expect.stringMatching(/agent/i)])
+  expect([await inSight(page.locator(NAMES).first()), await inSight(page.locator(NAMES).last()), wholeIn(door, list)], 'the first name is in sight, the last stands under the fold, and AWS’s door is whole in the list').toEqual([true, false, true])
+
+  // The column's edge is soft where the names go on: at its foot now. The soft edge is paint: a press on the last name that is whole in sight, under it, shows that name's kinds.
+  /** Which edges of the column are soft, [its head, its foot], and how high its names stand in all. */
+  const edges = () => page.locator(COLUMN).evaluate((names) => [names.hasAttribute('data-more-above'), names.hasAttribute('data-more-below'), names.scrollHeight])
+  const [, , namesHeight] = await edges()
+  expect(await edges()).toEqual([false, true, namesHeight])
+  const whole = (await Promise.all(first.map((_, n) => inSight(page.locator(NAMES).nth(n))))).lastIndexOf(true)
+  await press(page, page.locator(NAMES).nth(whole))
+  expect([await litName(page), await page.locator(ROWS).count()], 'the name under the soft edge was pressed').toEqual([first[whole][0], first[whole][1]])
+
+  // The wheel over the names rolls them: both edges are soft on the way, the last name comes into sight, and a press on it shows the basic shapes' kinds.
+  await page.mouse.move(column[0] + column[2] / 2, column[1] + column[3] / 2, { steps: 3 })
+  await page.mouse.wheel(0, 12)
+  await expect.poll(edges, { message: 'on the way both edges are soft, and the names are as high as they were' }).toEqual([true, true, namesHeight])
+  await page.mouse.wheel(0, 4 * column[3])
+  await expect.poll(() => inSight(page.locator(NAMES).last()), { message: 'the last name rolled into sight' }).toBe(true)
+  await expect.poll(edges, { message: 'at the end the head alone is soft' }).toEqual([true, false, namesHeight])
+  await press(page, page.locator(NAMES).last())
+  const kinds = await page.locator(ROWS).evaluateAll((rows) => rows.map((row) => row.getAttribute('data-command') ?? ''))
+  expect([await litName(page), kinds.length, kinds.filter((command) => command.startsWith('insert.concept.'))], 'the basic shapes: outlines, as many as the name counts').toEqual([basics, outlines, []])
+
+  // Left steps back to the first name and Right on to the last: the lit name is in sight at both ends.
+  await expect(page.locator(FIELD)).toBeFocused()
+  for (let n = 1; n < first.length; n++) await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => [await litName(page), await inSight(page.locator(`${NAMES}[aria-current="true"]`))]).toEqual([packs[0][0], true])
+  for (let n = 1; n < first.length; n++) await page.keyboard.press('ArrowRight')
+  await expect.poll(async () => [await litName(page), await inSight(page.locator(`${NAMES}[aria-current="true"]`))]).toEqual([basics, true])
+  expect([await box(page.locator(DOOR)), await box(page.locator(LIST))], 'AWS’s door and the list stand where they stood').toEqual([door, list])
+  await page.keyboard.press('Escape')
+  await listIsOpen(page, false)
+
+  // Opened again with nothing used: Return at once adds the kind that the light began on.
+  const shapes = await nodeCount(page)
+  await press(page, page.locator(SHAPE_BUTTON))
+  await expect(page.locator(FIELD)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => nodeCount(page)).toBe(shapes + 1)
+  const [added] = await lastNodeIds(page, 1)
+  expect(await page.evaluate((id) => `insert.concept.${window.__app.useDoc.getState().doc.nodes[id].concept}`, added), `${kind} stands on the drawing`).toBe(command)
+  expect(errors).toEqual([])
+})
+
+test('by pack on a plain diagram the names are the basic shapes, then Flow and Architecture, then the other packs from A to Z, each with its count', async ({ page }) => {
+  const errors = await openApp(page, PLAIN_WITH_SHAPES)
+  await viewAtRest(page)
+  await press(page, page.locator(SHAPE_BUTTON))
+  await expect(page.locator(FIELD)).toBeFocused()
+  const packs = shippedPacks()
+  const names = (await namesNow(page)).map(([name, count]) => [name, count])
+  expect(names.slice(1)).toEqual([...GENERAL_PACKS.map((name) => packs.find(([pack]) => pack === name)), ...packs.filter(([pack]) => !GENERAL_PACKS.includes(pack))])
+  expect(await litName(page), 'the basic shapes lead, lit').toBe(names[0][0])
   expect(errors).toEqual([])
 })
 
@@ -461,6 +558,8 @@ test('opening the list of shapes, looking through every family and typing a word
   await expect(page.locator(FIELD)).toBeFocused()
   const families = await page.locator(NAMES).count()
   for (let n = 0; n < families; n++) {
+    // A name under the fold is rolled into sight before its press, as a hand rolls the names.
+    await page.locator(NAMES).nth(n).scrollIntoViewIfNeeded()
     await press(page, page.locator(NAMES).nth(n))
     await expect(page.locator(ROWS).first()).toBeVisible()
   }

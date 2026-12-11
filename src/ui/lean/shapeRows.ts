@@ -13,13 +13,16 @@ import { CONCEPT_GROUPS, conceptById, CONCEPTS } from '../../model/defaults'
 import type { Layer, NodeItem } from '../../model/types'
 import { staysArmed } from '../../scene/interaction/armed'
 import { nameOf } from '../../scene/stage/sheets/layerCut'
+import type { ShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
 import { AWS_SECTION, awsForLibrary, awsListed, isAwsOnly, searchAws } from '../rail/aws'
 import { followPress, handNow, putBack } from '../rail/carry'
 import type { Hand, PressStart } from '../rail/carry'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
-import { groupsOf, libraryEntries, RECENT_SECTION, recentEntries } from '../rail/library'
+import { lastUsed, lastUsedByPack } from '../rail/lastUsed'
+import { groupedEntries, groupsOf, libraryEntries, RECENT_SECTION, recentEntries } from '../rail/library'
 import type { LibraryEntry } from '../rail/library'
+import { isGeneralPack, packGroups } from '../rail/packGroups'
 import { RECENT_LIMIT } from '../rail/recent'
 import { helpWords } from '../toolHelp/words'
 import type { HelpWords } from '../toolHelp/words'
@@ -27,7 +30,8 @@ import { shapeName } from '../wrap/words'
 
 /*
  * THE ROWS OF THE LIST OF SHAPES of the simple UI (UI-v2), which “Shape…” opens (./ShapeList.tsx), and what a
- * press on one does. With nothing typed they are one family of the library at a time (the file's second half).
+ * press on one does. With nothing typed they are one pack or one family of the library at a time (the file's
+ * second half).
  * With letters typed the rows are the kinds of shape that the list of commands gives for
  * those letters, in that list's own order, made by that list's own functions: a word that the house teaches
  * that list leads here the same day, and this folder writes no rule of the order and no table of names. A row
@@ -144,13 +148,14 @@ export function carryOffTheList(press: PressStart, row: PaletteItem, close: () =
 }
 
 /*
- * WITH NOTHING TYPED the list shows the library's own families: their names at its left, each with how many
- * kinds it holds, and one family's kinds at its right. The families, their order, their kinds and what was used
- * before are the library's own answers (../rail/library.ts, families.ts, recent.ts, lastUsed.ts): asked here,
+ * WITH NOTHING TYPED the list shows the library's names: its packs where this browser groups shapes by pack,
+ * its families where it groups them by category. The names stand at its left, each with its count of kinds,
+ * and one name's kinds at its right. The names, their order, their kinds and what was used before are the
+ * library's own answers (../rail/library.ts, packGroups.ts, families.ts, recent.ts, lastUsed.ts): asked here,
  * written nowhere. A kind's row is the row by which the list of commands adds that kind.
  */
 
-/** A family of the list: its name as the library says it, and its kinds in the library's order. */
+/** A name of the list, a family of the library or one of its packs: the name as the library says it, and its kinds in the library's order. */
 export interface Family {
   name: string
   kinds: LibraryEntry[]
@@ -169,8 +174,41 @@ function catalogueOrder(plain: boolean): readonly string[] {
 export function familiesOf(plain: boolean, themeId: string): Family[] {
   const entries = libraryEntries(CONCEPTS, catalogueOrder(plain), themeId)
   const catalogue = groupsOf(entries).map((name) => ({ name, kinds: entries.filter((entry) => entry.group === name) }))
+  return withBasicShapes(catalogue, plain)
+}
+
+/** The catalogue's names with the basic shapes: after them, and on a plain diagram before them. */
+function withBasicShapes(catalogue: readonly Family[], plain: boolean): Family[] {
   const basic = { name: BASIC_SHAPES, kinds: basicEntries() }
   return plain ? [basic, ...catalogue] : [...catalogue, basic]
+}
+
+/**
+ * Every pack of the library with its kinds, as the shape theme `themeId` draws them: the packs in the library's
+ * order, from A to Z, and the basic shapes after them; on a plain diagram the basic shapes first, then the two
+ * general packs, then the others.
+ */
+function packsOf(plain: boolean, themeId: string): Family[] {
+  const packs = packGroups()
+  const general = GENERAL_GROUPS.flatMap((name) => packs.filter((pack) => pack.group === name))
+  const inOrder = plain ? [...general, ...packs.filter((pack) => !isGeneralPack(pack.group))] : packs
+  const entries = new Map(groupedEntries(inOrder, themeId).map((entry) => [entry.id, entry]))
+  const catalogue = inOrder.map((pack) => ({ name: pack.group, kinds: pack.concepts.flatMap((concept) => entries.get(concept.id) ?? []) }))
+  return withBasicShapes(catalogue, plain)
+}
+
+/** The names of the list as this browser groups shapes: by pack the library's packs, by category its families. */
+export function namesOf(grouping: ShapeGrouping, plain: boolean, themeId: string): Family[] {
+  return grouping === 'pack' ? packsOf(plain, themeId) : familiesOf(plain, themeId)
+}
+
+/**
+ * The kind last used under each name of the list, as the rail's buttons show it. By category it is the
+ * library's memory by family. By pack its memory by pack is laid over that one: a pack that it does not name
+ * says what the family of its name remembers, and the basic shape last used is the family memory's.
+ */
+export function lastUsedUnder(grouping: ShapeGrouping): Readonly<Record<string, string>> {
+  return grouping === 'pack' ? { ...lastUsed(), ...lastUsedByPack() } : lastUsed()
 }
 
 /**
@@ -212,11 +250,32 @@ export function familyRows(family: Family, rows: KindRows): PaletteItem[] {
   return family.kinds.flatMap((entry) => (entry.group === BASIC_SHAPES ? rows.outlines.get(entry.id) : rows.concepts.get(entry.id)) ?? [])
 }
 
-/** The library's entry of the kind that a row adds, where the library has one: what its small picture is drawn from. */
+/**
+ * The library's entry of the kind that a row adds, where the names hold one: what its small picture is drawn
+ * from. A kind of the catalogue is found under its family's name or its pack's.
+ */
 export function entryOf(row: PaletteItem, families: readonly Family[]): LibraryEntry | undefined {
   const { concept, outline } = whatRowIs(row.command.id)
-  const family = concept === undefined ? BASIC_SHAPES : conceptById(concept)?.group
-  return families.find((one) => one.name === family)?.kinds.find((entry) => entry.id === (concept ?? outline))
+  const id = concept ?? outline
+  return holderOf(id, concept === undefined, families)?.kinds.find((kind) => kind.id === id)
+}
+
+/** The name that holds a kind: an outline is looked for among the basic shapes, a kind of the catalogue under every other name. */
+function holderOf(id: string | undefined, outline: boolean, names: readonly Family[]): Family | undefined {
+  return names.find((one) => (one.name === BASIC_SHAPES) === outline && one.kinds.some((kind) => kind.id === id))
+}
+
+/**
+ * Where the light begins as the list opens with nothing used before: the name whose kinds stand at the right,
+ * and the place of the lit kind among them. It is the kind that leads by category, under whichever name holds
+ * it: by category the first name's first kind; by pack the same kind in its pack, so that Return at once adds
+ * what it adds by category while the names keep the library's order.
+ */
+export function lightBegins(names: readonly Family[], plain: boolean, themeId: string): { name: string; at: number } {
+  const [first] = familiesOf(plain, themeId)
+  const lead = first.kinds[0].id
+  const holder = holderOf(lead, first.name === BASIC_SHAPES, names) ?? names[0]
+  return { name: holder.name, at: Math.max(0, holder.kinds.findIndex((kind) => kind.id === lead)) }
 }
 
 /**

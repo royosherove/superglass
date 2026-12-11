@@ -10,6 +10,7 @@ import type { Command } from '../../commands/registry'
 import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
 import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
+import { useShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
 import { layDoors } from '../chrome/leanStands'
 import { useCommand } from '../chrome/useCommand'
@@ -19,19 +20,21 @@ import { dropFocus } from '../kit/focus'
 import { ArtIcon } from '../rail/ArtIcon'
 import { AwsRowSign } from '../rail/AwsRowSign'
 import { releaseCapture } from '../rail/carry'
-import { lastUsed } from '../rail/lastUsed'
 import type { LibraryEntry } from '../rail/library'
 import { recentConcepts } from '../rail/recent'
 import { ShapeIcon } from '../rail/ShapeIcon'
 import { useShapeTheme } from '../rail/themes'
 import { AwsHolder } from './AwsHolder'
-import { awsCount, carryOffTheList, entryOf, familiesOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
+import { useCutEdges } from './cutEdges'
+import { awsCount, carryOffTheList, entryOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, lastUsedUnder, lightBegins, namesOf, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
 
 /*
  * “SHAPE…” OF THE TOOL LINE, AND THE LIST OF SHAPES IT OPENS UPWARD (the simple UI, UI-v2): the kit's panel on
  * the kit's button, the kit's field at its head with the keyboard in it. WITH NOTHING TYPED the list shows the
- * library's families: their names at its left with how many kinds each holds, what was used before first, and
- * AWS's door last and always in sight; at its right the kinds of one family at a time. WITH LETTERS TYPED the
+ * library's packs, or its families where this browser groups shapes by category (the Library's choice: the
+ * list has no control for it): their names at its left with their counts of kinds, what was used before first,
+ * and AWS's door last and always in sight; at its right the kinds of one name at a time. By pack the names are
+ * more than their column holds: its edge is soft where it goes on (./cutEdges.ts). WITH LETTERS TYPED the
  * rows are the kinds of shape that the list of commands gives for them, the first lit (./shapeRows.ts). The
  * arrows move the light, and Return or a press on a row puts that kind on the drawing: in the middle of what is
  * in sight, or at the right of the one selected shape, connected from it; Return with Option held, the key of
@@ -161,13 +164,16 @@ function List({ close }: { close: () => void }) {
   const commands = useSyncExternalStore(onCommandsChanged, everyCommand)
   // The commands of CloudFormation's resource types are made the first time a list asks for them, as the list of commands makes them.
   useLayoutEffect(() => layCfnTypeCommands(), [])
-  const families = useMemo(() => familiesOf(plain, themeId), [plain, themeId])
+  const grouping = useShapeGrouping()
+  const families = useMemo(() => namesOf(grouping, plain, themeId), [grouping, plain, themeId])
   // What was used before is read as the list opens, as the library reads it: a pick is remembered at once, and taking it in would move the names under the pointer.
-  const [used] = useState(() => usedBefore(families, recentConcepts(), lastUsed()))
+  const [used] = useState(() => usedBefore(families, recentConcepts(), lastUsedUnder(grouping)))
   const names = useMemo(() => (used ? [used, ...families] : families), [used, families])
   const [typed, setTyped] = useState('')
-  const [shown, setShown] = useState(names[0].name)
-  const [lit, setLit] = useState(0)
+  // The light begins on what was used before; else on the kind that leads by category, under the name that holds it.
+  const [begins] = useState(() => (used ? { name: used.name, at: 0 } : lightBegins(families, plain, themeId)))
+  const [shown, setShown] = useState(begins.name)
+  const [lit, setLit] = useState(begins.at)
   const searching = typed.trim() !== ''
   const adds = useMemo(() => kindRows(commands), [commands])
   const kinds = useMemo(() => (searching ? typedKinds(commands, typed) : familyRows(names.find((family) => family.name === shown) ?? names[0], adds)), [searching, commands, typed, names, shown, adds])
@@ -177,6 +183,8 @@ function List({ close }: { close: () => void }) {
   const parts = useRef<HTMLDivElement>(null)
   const rows = useRef<HTMLDivElement>(null)
   const groups = useRef<HTMLUListElement>(null)
+  // By pack the names are more than their column holds: it shows at which edge it goes on.
+  const goesOn = useCutEdges(groups, grouping === 'pack', names.length)
   const layer = useActiveLayer()
   const door = useCommand(AWS_DOOR)
   // What the line says hangs on what is selected and on the shapes' names: read again when either changes.
@@ -256,7 +264,7 @@ function List({ close }: { close: () => void }) {
       {/* A press on a name or on a row leaves the keyboard in the field. */}
       <div className="lean-shapes__body" onMouseDown={(e) => e.preventDefault()}>
         <div className="lean-shapes__names">
-          <ul ref={groups} className="lean-shapes__groups" aria-label={FAMILIES}>
+          <ul ref={groups} className="lean-shapes__groups" aria-label={FAMILIES} data-more-above={goesOn.above || undefined} data-more-below={goesOn.below || undefined} onScroll={goesOn.measure}>
             {names.map((family) => (
               <li key={family.name}>
                 <Button variant="ghost" size="sm" className="lean-shapes__group" aria-current={!searching && family.name === shown ? 'true' : undefined} onClick={() => show(family.name)}>

@@ -240,6 +240,15 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect(text).not.toMatch(/--statusbar-h|--footline-h/)
   })
 
+  it('draws the soft edge of the names’ column in the list of shapes as paint alone: a wash of the panel’s own colour that stays at the edge while the names roll, lets the pointer through and takes no room, its height taken back by a margin of the same measure; and a name that the keys bring into sight stops clear of it by that measure', () => {
+    expect(declared('.lean-shapes__groups')['--lean-edge']).toMatch(/^[\d.]+em$/)
+    const panel = declared('.k-popover', sheetAt('../../styles/kit.css')).background
+    const paint = { content: "''", position: 'sticky', 'z-index': '1', display: 'block', height: 'var(--lean-edge)', 'pointer-events': 'none' }
+    expect(declared('.lean-shapes__groups[data-more-above]::before')).toEqual({ ...paint, top: '0', 'margin-bottom': 'calc(-1 * var(--lean-edge))', background: `linear-gradient(to bottom, ${panel}, transparent)` })
+    expect(declared('.lean-shapes__groups[data-more-below]::after')).toEqual({ ...paint, bottom: '0', 'margin-top': 'calc(-1 * var(--lean-edge))', background: `linear-gradient(to top, ${panel}, transparent)` })
+    expect([declared('.lean-shapes__groups[data-more-above]'), declared('.lean-shapes__groups[data-more-below]')]).toEqual([{ 'scroll-padding-top': 'var(--lean-edge)' }, { 'scroll-padding-bottom': 'var(--lean-edge)' }])
+  })
+
   it('keeps each line of the strip of the list of shapes on one line while a larger text is in force, cut where it has no room: the list is then narrower than its sentences, and a line more would be sliced at the strip’s foot; at the usual text the lines are as they were', () => {
     expect(declared(':root[data-text-size] .lean-shapes__strip > *')).toEqual({ flex: 'none', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' })
     expect(declared('.lean-shapes__strip > *')).toEqual({})

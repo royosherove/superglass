@@ -203,7 +203,10 @@ async function showBasicShapes(page: Page): Promise<void> {
   await page.keyboard.type(await titleOf(page, OUTLINE.command))
   const basics = await rowOf(page, OUTLINE.command).locator('.lean-shapes__family').innerText()
   await page.locator(FIELD).fill('')
-  await press(page, page.locator(NAMES).filter({ hasText: basics }))
+  const name = page.locator(NAMES).filter({ hasText: basics })
+  // On an AI factory the basic shapes are the last name: where it stands under the fold it is rolled into sight before its press.
+  await name.scrollIntoViewIfNeeded()
+  await press(page, name)
 }
 
 /**
