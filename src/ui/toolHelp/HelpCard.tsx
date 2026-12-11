@@ -27,8 +27,9 @@ function markByKeys(card: HTMLElement | null): void {
  * The small card of a button that adds a shape: what the kit's tooltip shows in place of the button's label
  * (`help` of IconButton). What the shape is comes first; how it is added follows, quieter.
  *
- * The button's name says the group, the shape and the presses already, so every line but the sentence and what
- * the shape goes with is kept from a screen reader: as the button's description the card says those two alone.
+ * The button's name says the group, the shape and the presses already, so a screen reader is kept from every
+ * line but three: the sentence, what the shape goes with and what its pack is. As the button's description the
+ * card says those three alone.
  */
 export function HelpCard({ words, shortcut }: HelpCardProps) {
   return (
@@ -53,6 +54,7 @@ export function HelpCard({ words, shortcut }: HelpCardProps) {
           {words.more}
         </span>
       )}
+      {words.pack && <span data-help-line="pack">{words.pack}</span>}
       <span data-help-line="keys" aria-hidden="true">
         {words.keys}
       </span>

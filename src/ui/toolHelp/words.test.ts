@@ -143,3 +143,25 @@ describe('how a shape is added and where the rest of its group is', () => {
     expect(helpWords({ kind: 'box' }).keys).toBe('With the keyboard on the button: Enter picks the shape up, the Right arrow opens the group.')
   })
 })
+
+describe('what the button of a pack says of its pack', () => {
+  const C4_PERSON: Made = { concept: 'c4-person', kind: 'person' }
+  const C4 = { name: 'C4 model', count: 10, about: 'What the pack says of itself.' }
+
+  it('says the pack\'s own sentence as a line of its own, and to a screen reader after what the shape is', () => {
+    const words = helpWords(C4_PERSON, C4)
+
+    expect(words.pack).toBe('What the pack says of itself.')
+    expect(words.more).toBe('One of 10 in C4 model. Hold or right-click for all.')
+    expect(words.about).toBe(`${words.is} What the pack says of itself.`)
+  })
+
+  it('says no such line of a group that has no sentence: the card of a category and of "Basic shapes" is what it was', () => {
+    for (const { made, group, title } of ROWS) {
+      const words = helpWords(made, group)
+
+      expect(words.pack, title).toBeUndefined()
+      expect(words.about, title).toBe(helpWords(made).about)
+    }
+  })
+})

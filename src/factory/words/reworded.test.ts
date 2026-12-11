@@ -172,6 +172,18 @@ describe('the table of rewordings of the simple UI', () => {
     expect([namesAway(classic), namesAway(says(classic))]).toEqual([['the status bar', 'the rail of tools and shapes'], []])
   })
 
+  it('says of the Library’s two words what they group where no left bar stands, to the letter: “Groups the shapes by pack in the Library.”; handed no word of the tool line, where the rail is back, each is the classic sentence', () => {
+    const table: [string, string][] = [
+      ['Groups the shapes by pack, in the Library and on the left bar.', 'Groups the shapes by pack in the Library.'],
+      ['Groups the shapes by category, in the Library and on the left bar.', 'Groups the shapes by category in the Library.'],
+    ]
+    for (const [classic, simple] of table) {
+      expect(saysByToolLine(classic)).toBe(simple)
+      expect(says(classic)).toBe(classic)
+      expect([namesAway(classic), namesAway(simple)]).toEqual([['the rail of tools and shapes'], []])
+    }
+  })
+
   it('says of a view that has no panel of its own what is so where no tab named Design stands: “Build has no panel of its own.”, of each view by its name', () => {
     expect(says('Design is the Build view’s panel.')).toBe('Build has no panel of its own.')
     expect(says('Design is the Movie view’s panel.')).toBe('Movie has no panel of its own.')

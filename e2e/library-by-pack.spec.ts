@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { byCategory, openApp } from './helpers.ts'
+import { byCategory, openApp, packSentence } from './helpers.ts'
 
 /**
  * The Library lists its shapes by pack, and by category once "By category" is chosen beside its search field. The
@@ -183,6 +183,35 @@ test('an icon of the left bar opens its pack under one title, the pack’s name;
   await field(page).press('Enter')
   await expect(page.locator('[data-rail="library"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-rail="family"][aria-pressed="true"]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a pointer at rest on a pack is told what it is: on its name in the index, on its title over its shapes and on the title of the shapes that its icon opens; the two words say what they group', async ({ page }) => {
+  const errors = await openApp(page, INTERFACES[0].query)
+  const says = `${packSentence('c4')} 10 shapes.`
+  const told = page.getByRole('tooltip')
+  await openLibrary(page)
+
+  await library(page).locator('[data-section-jump="C4 model"]').hover()
+  await expect(told).toHaveText(says)
+  await library(page).locator('[data-section="C4 model"] .picks__title span').hover()
+  await expect(told).toHaveText(says)
+  // Beside the title's words, not over the search field.
+  const beside = (await told.boundingBox())!
+  const search = (await field(page).boundingBox())!
+  expect(beside.y).toBeGreaterThanOrEqual(search.y + search.height)
+
+  await word(page, 'By pack').hover()
+  await expect(told).toHaveText('Groups the shapes by pack, in the Library and on the left bar.')
+  await word(page, 'By category').hover()
+  await expect(told).toHaveText('Groups the shapes by category, in the Library and on the left bar.')
+  // Never by the browser's own tooltip.
+  await expect(page.locator('.rail-flyout [title]')).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await icon(page, 'C4 model').click({ button: 'right' })
+  await page.locator('.rail-flyout .picks__title span').hover()
+  await expect(told).toHaveText(says)
   expect(errors).toEqual([])
 })
 

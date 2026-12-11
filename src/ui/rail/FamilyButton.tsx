@@ -12,12 +12,15 @@ import type { Family } from './families'
 import { placeMark } from './familyMarks'
 import { FlyoutButton } from './FlyoutButton'
 import type { LibraryEntry } from './library'
+import type { PackGroup } from './packGroups'
+import { packSentence, packSentenceWithCount } from './packSays'
 import type { PickLayout } from './pick'
 import { ShapeIcon } from './ShapeIcon'
 import { TilePanel } from './TilePanel'
 
 export interface FamilyButtonProps {
-  family: Family
+  /** The group the button stands for: a category, or a pack, which also says what it is. */
+  family: Family | PackGroup
   /** The diagram's shape theme: the pictures are the ones a shape dropped from here will have. */
   themeId: string
   /**
@@ -76,7 +79,7 @@ export const FamilyButton = memo(function FamilyButton({
   // The kind a shape added now would have, as the stage's card reads it.
   const words = helpWords(
     { concept: shown.id, kind: conceptLook(shown, themeId).kind },
-    { name: family.group, count: family.concepts.length },
+    { name: family.group, count: family.concepts.length, about: packSentence(family) },
   )
   return (
     <FlyoutButton
@@ -95,6 +98,7 @@ export const FamilyButton = memo(function FamilyButton({
       {({ close }) => (
         <TilePanel
           title={family.group}
+          about={packSentenceWithCount(family)}
           entries={entries}
           layout={layout}
           withOf={withOfRow}

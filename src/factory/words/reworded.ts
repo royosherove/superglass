@@ -92,6 +92,8 @@ export const REWORDINGS: readonly Rewording[] = [
   { id: 'R13', holds: /\bor drag a shape in from the left\b/g, says: 'or pick a shape from “$shape” under the drawing' },
   // Of R13 too: what the distraction-free build leaves, as its command's second line says it: the simple UI has no rail at the left and no status bar, and two lines under the stage. The row waits for no word of the tool line: the list of commands says it while the interface is hidden too, when that line is not drawn.
   { id: 'R13', holds: /, the shapes on the left and the status bar stay\b/g, says: ' and the two lines under it stay' },
+  // Of R13 too: what the Library's two words say that they group, where no left bar stands. Where no tool line stands the rail is back and the classic sentence is the true one, so the row waits for the word of that line's first button.
+  { id: 'R13', holds: /, in the Library and on the left bar\./g, says: ' in the Library.', needs: 'shape' },
   // R14: a sentence that taught the list's key alone, or named no tool: the button is said before the key; and the Hand, which the tool line gives no button, is named with its way back, as the Connect tool's sentence ends.
   { id: 'R14', holds: /\bPress (\S+) to add a shape by its name\b/g, says: 'Press “$shape” or $1 to add a shape by its name' },
   { id: 'R14', holds: /^(\S+) adds the next shape, joined to this one\./, says: '“$shape” or $1 adds the next shape, joined to this one.' },

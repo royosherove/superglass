@@ -13,6 +13,8 @@ import type { Made } from '../../model/shapeWords'
 export interface HelpGroup {
   name: string
   count: number
+  /** What the group says of itself, where it is a pack: the pack's own sentence. */
+  about?: string
 }
 
 /** The lines of the card, top to bottom. A line that is undefined is not shown and takes no room. */
@@ -23,9 +25,11 @@ export interface HelpWords {
   add: string
   /** The group and how the rest of it is reached; for a button that stands for a group alone. */
   more?: string
+  /** What the pack of the group is, in the pack's own sentence; for the button of a pack alone. */
+  pack?: string
   /** The way by keys, true only while the keyboard is on the button. */
   keys: string
-  /** What a screen reader hears as the button's description: the sentence and what the shape goes with. */
+  /** What a screen reader hears as the button's description: the sentence, what the shape goes with and what its pack is. */
   about: string
 }
 
@@ -67,7 +71,8 @@ export function helpWords(made: Made, group?: HelpGroup): HelpWords {
     with: goesWith,
     add: made.kind === 'image' ? ADD_PICTURE : ADD,
     more: group && `One of ${group.count} in ${group.name}. Hold or right-click for all.`,
+    pack: group?.about,
     keys: KEYS,
-    about: [is, goesWith].filter((line) => line !== undefined).join(' '),
+    about: [is, goesWith, group?.about].filter((line) => line !== undefined).join(' '),
   }
 }

@@ -58,6 +58,15 @@ describe('the card of a button that adds a shape', () => {
     expect(cap.parentElement).toBe(host.querySelector('[data-help-line="name"]')!.parentElement)
   })
 
+  it('says the sentence of a pack after its group and before the way by keys, and lets a screen reader hear it', () => {
+    const ofPack = { ...AGENTS, about: 'What the pack says of itself.' }
+    act(() => root.render(<HelpCard words={helpWords({ concept: 'ephemeral-agent', kind: 'art' }, ofPack)} />))
+
+    expect(order()).toEqual(['name', 'is', 'with', 'add', 'more', 'pack', 'keys'])
+    expect(host.querySelector('[data-help-line="pack"]')?.textContent).toBe('What the pack says of itself.')
+    expect(heard()).toEqual(['is', 'with', 'pack'])
+  })
+
   it('lets a screen reader hear the sentence and what the shape goes with, and nothing the button\'s name said', () => {
     act(() => root.render(<HelpCard words={helpWords({ concept: 'ephemeral-agent', kind: 'art' }, AGENTS)} shortcut="R" />))
 

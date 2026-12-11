@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { keeping } from '../src/ui/chrome/keeping.ts'
@@ -48,6 +49,10 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
 export async function markerOn(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
 }
+
+/** What a pack that ships says of itself: the sentence `about` of the small file in its folder under builtin/. */
+export const packSentence = (folder: string): string =>
+  (JSON.parse(readFileSync(new URL(`../builtin/${folder}/superglass-pack.json`, import.meta.url), 'utf8')) as { about: string }).about
 
 /** Before `openApp`: the Library groups its shapes by category, as in a browser that chose so and has not chosen again. */
 export async function byCategory(page: Page): Promise<void> {

@@ -13,6 +13,8 @@ import { useFlyoutPick } from './useFlyoutPick'
 export interface TilePanelProps {
   /** What the flyout holds: a family's name, or "Basic shapes". Heads the list and names the search field. */
   title: string
+  /** What that is, in a sentence: told to a pointer at rest on the words of the heading. A pack has one. */
+  about?: string
   /** Everything it offers, in order. */
   entries: LibraryEntry[]
   /** Pictures as tiles, or one entry to a line with what it is for beside it. */
@@ -48,6 +50,7 @@ export interface TilePanelProps {
  */
 export function TilePanel({
   title,
+  about,
   entries,
   layout,
   columns = 4,
@@ -80,6 +83,7 @@ export function TilePanel({
   })
   const picks = shown.map((section) => ({
     title: section.group,
+    about,
     rows: section.rows.map(({ entry, index }) => ({ entry: toPick(entry), index })),
   }))
 

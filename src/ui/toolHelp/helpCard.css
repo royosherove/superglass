@@ -30,11 +30,12 @@
 }
 
 /*
- * How the shape is added and where the rest of its group is: quieter than what the shape is, the bubble's ink
- * mixed a fifth of the way to its ground (8 to 1 on the dark theme's bubble, 10 to 1 on the light theme's).
+ * How the shape is added, where the rest of its group is and what its pack is: quieter than what the shape is, the
+ * bubble's ink mixed a fifth of the way to its ground (8 to 1 on the dark theme's bubble, 10 to 1 on the light theme's).
  */
 .tool-help [data-help-line='add'],
 .tool-help [data-help-line='more'],
+.tool-help [data-help-line='pack'],
 .tool-help [data-help-line='keys'] {
   color: color-mix(in srgb, var(--bg-panel) 80%, var(--text));
   font-weight: 400;

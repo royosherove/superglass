@@ -4,10 +4,12 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLASSIC_THEME } from '../../art'
 import { BasicShapesButton } from '../rail/BasicShapesButton'
 import { basicTooltip, factoryFamilies, familyTooltip } from '../rail/families'
 import type { Family } from '../rail/families'
 import { FamilyButton } from '../rail/FamilyButton'
+import { barPacks } from '../rail/packGroups'
 
 /**
  * The card on the real buttons of the rail: a group's button and "Basic shapes", each with its fly-out. What a
@@ -255,5 +257,57 @@ describe('the line under the tiles of an open group', () => {
 
     expect(foot().hasAttribute('data-with')).toBe(false)
     expect([...foot().children].map((child) => child.className)).toEqual(['rail-about'])
+  })
+})
+
+describe('the button of a pack', () => {
+  /** Three packs of the bar: one that is no category, one of a product, one named as a category. */
+  const SAID = barPacks().filter((pack) => ['C4 model', 'Kiro', 'Agents'].includes(pack.group))
+  const title = () => document.querySelector('.rail-flyout .picks__title')!
+  /** The words of the title: what a pointer rests on. */
+  const titleWords = () => title().querySelector('span')!
+
+  it.each(SAID)('says the sentence of $group on its card, last but for the way by keys, and a screen reader hears it after the rest', (pack) => {
+    render(group(pack))
+    const button = buttonOf('family')
+    rest(button)
+
+    expect(order().slice(-3)).toEqual(['more', 'pack', 'keys'])
+    expect(lineOf('more')).toBe(`One of ${pack.concepts.length} in ${pack.group}. Hold or right-click for all.`)
+    expect(lineOf('pack')).toBe(pack.about)
+    expect(described(button).endsWith(` ${pack.about}`)).toBe(true)
+
+    pointer('pointerout', button)
+    expect(described(button).endsWith(` ${pack.about}`)).toBe(true)
+  })
+
+  it.each(SAID)('says the sentence of $group and its count to a pointer at rest on the title of its open shapes', (pack) => {
+    render(group(pack))
+    rightClick(buttonOf('family'))
+    rest(titleWords())
+
+    expect(titleWords().textContent).toBe(pack.group)
+    expect(cards().map((card) => card.textContent)).toEqual([`${pack.about} ${pack.concepts.length} shapes.`])
+    expect([...document.querySelectorAll('[title]')]).toEqual([])
+  })
+
+  it('carries the mark of its pack where the icon set shows a bare shape, and none in a set of plain outlines', () => {
+    const c4 = SAID.find((pack) => pack.group === 'C4 model')!
+    const marks = () => host.querySelectorAll('[data-rail="family"] [data-family-mark]')
+
+    render(group(c4))
+    expect([buttonOf('family').getAttribute('data-shows'), marks().length]).toEqual(['c4-person', 1])
+
+    render(<FamilyButton key="plain" family={c4} themeId={CLASSIC_THEME} layout="list" armedId={null} />)
+    expect([buttonOf('family').getAttribute('data-shows'), marks().length]).toEqual(['c4-person', 0])
+  })
+
+  it('says nothing on the title of the open shapes of a category', () => {
+    render(group(AGENTS))
+    rightClick(buttonOf('family'))
+    rest(title())
+
+    expect(title().innerHTML).toBe('Agents')
+    expect(cards()).toEqual([])
   })
 })

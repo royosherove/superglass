@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- With "By pack" chosen, hover over a pack's name to read what the pack is and how many shapes it has: in
+  the Library, and in the list that its icon on the left bar opens. Hovering over the icon itself says what
+  the pack is too. "By pack" and "By category" say on hover that they group the shapes in the Library and
+  on the left bar. The icon of "C4 model" on the left bar is marked "C4", except in the icon set "Classic
+  shapes".
 - A pack's page, `builtin/<pack>/README.md`, now says when to use the pack and how its shapes go together:
   what comes first, what goes inside what and which of two similar shapes to take. Where another pack fits
   better, the page names it.

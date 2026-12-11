@@ -5,7 +5,7 @@ import { shapeThemes } from '../../art'
 import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
 import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping'
 import type { ShapeGrouping } from '../../store/shapeGrouping'
-import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolbar } from '../kit'
+import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolbar, Tooltip } from '../kit'
 import { armConcept } from './arm'
 import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
 import { openAwsDoor } from './awsDoorOpen'
@@ -30,6 +30,7 @@ import {
 } from './library'
 import type { LibraryEntry } from './library'
 import { packGroups } from './packGroups'
+import { packSentenceWithCount } from './packSays'
 import { BREAK, pickRowId } from './pick'
 import type { PickEntry } from './pick'
 import { PickList } from './PickList'
@@ -47,10 +48,10 @@ export interface ConceptLibraryProps {
 
 const onFamilyIcon = (conceptId: string): boolean => familyOfConcept(conceptId) !== null
 
-/** The two words beside the search field: how the Library groups its shapes. */
-const GROUPINGS: Array<{ value: ShapeGrouping; label: string }> = [
-  { value: 'pack', label: 'By pack' },
-  { value: 'category', label: 'By category' },
+/** The two words beside the search field: how the Library and the left bar group their shapes, each said to a pointer at rest on it. */
+const GROUPINGS: Array<{ value: ShapeGrouping; label: string; title: string }> = [
+  { value: 'pack', label: 'By pack', title: 'Groups the shapes by pack, in the Library and on the left bar.' },
+  { value: 'category', label: 'By category', title: 'Groups the shapes by category, in the Library and on the left bar.' },
 ]
 
 /**
@@ -163,15 +164,18 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   /** The list as shown. A search does not repeat the recent picks: they are in the catalogue anyway. */
   const shown = useMemo(() => sections(found.entries, searching ? [] : recent), [found, recent, searching])
   const rows = useMemo(() => shown.flatMap((section) => section.rows.map((row) => row.entry)), [shown])
+  /** What a pack says of itself to a pointer at rest on its name or on its title, by the pack's name. A category says nothing. */
+  const says = useMemo(() => new Map(grouping === 'pack' ? packGroups().map((pack) => [pack.group, packSentenceWithCount(pack)]) : []), [grouping])
   const picks = useMemo(
     () =>
       shown.map((section) => ({
         title: section.group,
+        about: says.get(section.group),
         rows: section.rows.map(({ entry, index }) => ({ entry: toPick(entry), index })),
         // The types that were found and are not drawn are told under the section they stand in.
         ...(found.moreTypes > 0 && section.group === AWS_SECTION ? { more: moreTypesLine(found.moreTypes) } : {}),
       })),
-    [shown, found],
+    [shown, found, says],
   )
   /** The index ends with "AWS": the door's count until something is typed (the row opens the door), then AWS's matches. */
   const index = useMemo(
@@ -354,31 +358,32 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
           onScroll={indexGoesOn.measure}
         >
           {index.map((entry) => (
-            <Button
-              key={entry.group}
-              variant="ghost"
-              size="sm"
-              className={cx('rail-library__section', entry.group === current && 'is-current')}
-              icon={entry.group === RECENT_SECTION ? <History /> : undefined}
-              aria-current={entry.group === current ? 'true' : undefined}
-              // A section the search left empty has nowhere to jump to.
-              disabled={entry.count === 0}
-              data-section-jump={entry.group}
-              onClick={(e) => {
-                if (entry.group === AWS_SECTION && !searching) {
-                  // AWS's services have a door of their own on the rail: the row opens it.
-                  close()
-                  openAwsDoor()
-                  return
-                }
-                jump(entry.group)
-                // Chosen with the keyboard: carry on in the list, from the search field that drives it.
-                if (e.detail === 0) field.current?.focus()
-              }}
-            >
-              <span className="rail-library__name">{entry.group}</span>
-              {(searching || entry.group === AWS_SECTION) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
-            </Button>
+            <Tooltip key={entry.group} content={says.get(entry.group)} side="right">
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cx('rail-library__section', entry.group === current && 'is-current')}
+                icon={entry.group === RECENT_SECTION ? <History /> : undefined}
+                aria-current={entry.group === current ? 'true' : undefined}
+                // A section the search left empty has nowhere to jump to.
+                disabled={entry.count === 0}
+                data-section-jump={entry.group}
+                onClick={(e) => {
+                  if (entry.group === AWS_SECTION && !searching) {
+                    // AWS's services have a door of their own on the rail: the row opens it.
+                    close()
+                    openAwsDoor()
+                    return
+                  }
+                  jump(entry.group)
+                  // Chosen with the keyboard: carry on in the list, from the search field that drives it.
+                  if (e.detail === 0) field.current?.focus()
+                }}
+              >
+                <span className="rail-library__name">{entry.group}</span>
+                {(searching || entry.group === AWS_SECTION) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
+              </Button>
+            </Tooltip>
           ))}
         </Toolbar>
         {rows.length > 0 ? (

@@ -43,9 +43,17 @@ const MARKS: Record<string, FamilyMark> = {
     ],
     reach: { across: 3.3, up: 4.2, down: 4.3 },
   },
+  // The letters C and 4: the pack is no category, and its shapes are plain outlines in every icon set.
+  'C4 model': {
+    parts: [
+      { d: 'M -1.1 -1.9 A 1.65 2.5 0 1 0 -1.1 1.9', role: 'line' },
+      { d: 'M 3.1 2.5 L 3.1 -2.5 L 1.1 0.9 L 3.8 0.9', role: 'line' },
+    ],
+    reach: { across: 4.4, up: 3.1, down: 3.1 },
+  },
 }
 
-/** The mark of a family, or null for one that has none (the themes draw it). */
+/** The mark of a family or of a pack, by its name, or null for one that has none (the themes draw it). */
 export function familyMark(group: string): FamilyMark | null {
   return Object.hasOwn(MARKS, group) ? MARKS[group] : null
 }
@@ -60,7 +68,8 @@ interface Place {
 
 /**
  * Where a mark sits on each kind's glyph: in the middle of its body, clear of the lines drawn on it (a
- * cylinder's rim, a note's folded corner, a zone's title). Kinds with no body to carry a mark have no entry.
+ * cylinder's rim, a note's folded corner, a zone's title); on a person, on its shoulders. Kinds with no body
+ * to carry a mark have no entry.
  */
 const PLACES: Partial<Record<ShapeKind, Place>> = {
   roundedBox: { x: 0, y: 0, scale: 1 },
@@ -74,6 +83,7 @@ const PLACES: Partial<Record<ShapeKind, Place>> = {
   pipe: { x: -2.4, y: 0, scale: 0.8 },
   note: { x: -1.7, y: -1.3, scale: 0.95 },
   zone: { x: 1.4, y: 1.9, scale: 0.9 },
+  person: { x: 0, y: 4.7, scale: 0.9 },
 }
 
 /**
@@ -92,8 +102,8 @@ export interface PlacedMark extends Place {
 }
 
 /**
- * The mark of the family `group` as it is drawn on a shape of kind `kind` and colour `fill`; null when the
- * family has no mark or the kind has no body to carry one (a person, free text).
+ * The mark of the family or the pack `group` as it is drawn on a shape of kind `kind` and colour `fill`; null
+ * when it has no mark or the kind has no body to carry one (a playing-piece figure, free text).
  */
 export function placeMark(group: string, kind: ShapeKind, fill: Color): PlacedMark | null {
   const mark = familyMark(group)

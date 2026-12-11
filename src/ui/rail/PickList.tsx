@@ -92,13 +92,20 @@ export function PickList({
           key={section.title ?? ''}
           role="group"
           aria-label={section.title}
-          aria-description={section.more}
+          aria-description={[section.about, section.more].filter(Boolean).join(' ') || undefined}
           className="picks__group"
           data-section={section.title}
         >
           {section.title && (
             <div className="picks__title" aria-hidden="true">
-              {section.title}
+              {section.about ? (
+                // Beside the heading's words: over them it would hide the search field, under them the first rows.
+                <Tooltip content={section.about} side="right">
+                  <span>{section.title}</span>
+                </Tooltip>
+              ) : (
+                section.title
+              )}
             </div>
           )}
           <div className="picks__rows">

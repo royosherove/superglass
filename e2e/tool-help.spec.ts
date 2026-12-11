@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, packSentence } from './helpers.ts'
 
 /**
  * The small card of a button that adds a shape (a little help for each shape of the toolbar, shown while
@@ -92,6 +92,7 @@ for (const { name, query } of INTERFACES) {
       `with: ${WITH}`,
       `add: ${ADD}`,
       'more: One of 11 in Agents. Hold or right-click for all.',
+      `pack: ${packSentence('agents')}`,
     ])
     // No line about keys for a hand that rests a pointer: for it the Right arrow moves the selected shape.
     await expect(line(page, 'keys')).toBeHidden()
@@ -112,6 +113,7 @@ for (const { name, query } of INTERFACES) {
       'is: Think, act, look at the result, repeat until the job is done.',
       `add: ${ADD}`,
       'more: One of 13 in Agent processes. Hold or right-click for all.',
+      `pack: ${packSentence('agent-processes')}`,
     ])
     await expect(bubbles(page)).toHaveCount(1)
 
@@ -182,11 +184,14 @@ test('all 22 shape buttons say a name and a sentence, and at no moment do two la
     await rest(page, button)
     await expect(card(page)).toBeVisible()
     const shows = await button.getAttribute('data-shows')
+    const pack = await button.getAttribute('data-family')
     const lines = await shownLines(page)
-    expect(lines.map((one) => one.split(':')[0]).filter((one) => one !== 'with' && one !== 'key'), shows ?? '').toEqual(['name', 'is', 'add', 'more'])
+    // A pack's button ends with what the pack is; "Basic shapes" is no pack.
+    const expected = pack === null ? ['name', 'is', 'add', 'more'] : ['name', 'is', 'add', 'more', 'pack']
+    expect(lines.map((one) => one.split(':')[0]).filter((one) => one !== 'with' && one !== 'key'), shows ?? '').toEqual(expected)
     expect(lines[0].length, shows ?? '').toBeGreaterThan('name: '.length)
     expect(lines.find((one) => one.startsWith('is: '))!.length, shows ?? '').toBeGreaterThan('is: .'.length)
-    if (lines.some((one) => one.startsWith('with: '))) said.push((await button.getAttribute('data-family')) ?? 'Basic shapes')
+    if (lines.some((one) => one.startsWith('with: '))) said.push(pack ?? 'Basic shapes')
   }
 
   // Only the packs whose first shape runs as an agent say what it goes with.

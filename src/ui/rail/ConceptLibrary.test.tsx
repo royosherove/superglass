@@ -96,6 +96,25 @@ function click(element: Element | null | undefined): void {
   act(() => (element as HTMLElement).click())
 }
 
+/** What a tooltip tells a mouse that rests on `element` for longer than the kit's pause: its words, or null where none comes. */
+function saidAtRest(element: Element | undefined): string | null {
+  if (!element) throw new Error('nothing to rest on')
+  const mouse = (type: string) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    act(() => void element.dispatchEvent(event))
+  }
+  vi.useFakeTimers()
+  try {
+    mouse('pointerover')
+    act(() => void vi.advanceTimersByTime(500))
+    return document.querySelector('[role="tooltip"]')?.textContent ?? null
+  } finally {
+    mouse('pointerout')
+    vi.useRealTimers()
+  }
+}
+
 function open(props: Partial<ConceptLibraryProps> = {}): void {
   act(() => root.render(<ConceptLibrary armed={null} {...props} />))
   click(button())
@@ -160,6 +179,39 @@ describe('the Library by pack and by category', () => {
     for (const title of titles()) expect([title.tagName, title.querySelector('button'), title.getAttribute('title'), title.getAttribute('role')]).toEqual(['DIV', null, null, null])
     for (const row of indexRows()) expect([row.getAttribute('title'), row.getAttribute('aria-describedby')]).toEqual([null, null])
     expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
+  })
+
+  it('says by pack what each of the 23 packs is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
+    open()
+    for (const pack of packGroups()) {
+      const says = `${pack.about} ${pack.concepts.length} shapes.`
+      expect(saidAtRest(indexRows().find((row) => row.getAttribute('data-section-jump') === pack.group)), `the name ${pack.group}`).toBe(says)
+      expect(saidAtRest(titles().find((title) => title.textContent === pack.group)?.querySelector('span') ?? undefined), `the title ${pack.group}`).toBe(says)
+      // A screen reader hears it as what the section is.
+      expect(library()?.querySelector(`[data-section="${pack.group}"]`)?.getAttribute('aria-description'), pack.group).toBe(says)
+    }
+    expect(saidAtRest(indexRows().at(-1)), 'AWS is no pack').toBeNull()
+    expect(document.querySelectorAll('[title]')).toHaveLength(0)
+  })
+
+  it('says nothing by category to a pointer at rest on a name of the index or on a title', () => {
+    open()
+    choose('By category')
+    for (const row of indexRows()) expect(saidAtRest(row), row.textContent ?? '').toBeNull()
+    for (const title of titles()) expect([saidAtRest(title), title.innerHTML], title.textContent ?? '').toEqual([null, title.textContent])
+    expect(library()?.querySelectorAll('[data-section][aria-description]')).toHaveLength(0)
+  })
+
+  it('says on each of the two words what it groups: the shapes of the Library and of the left bar', () => {
+    open()
+    expect(words().map(saidAtRest)).toEqual([
+      'Groups the shapes by pack, in the Library and on the left bar.',
+      'Groups the shapes by category, in the Library and on the left bar.',
+    ])
+    expect(words().map((word) => [word.textContent, word.getAttribute('aria-label'), word.getAttribute('title')])).toEqual([
+      ['By pack', null, null],
+      ['By category', null, null],
+    ])
   })
 
   it('keeps the lit shape lit, by its id, when the two words change', () => {
