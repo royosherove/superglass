@@ -1,0 +1,9 @@
+{
+  "name": "Scorer",
+  "hint": "A judge that grades finished work against a rubric",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#d9c7ff" },
+  "words": "open factory spec rubric",
+  "order": 2400
+}

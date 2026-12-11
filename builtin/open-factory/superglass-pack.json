@@ -1,0 +1,10 @@
+{
+  "format": "arch3d-pack",
+  "version": 1,
+  "name": "Open Factory Spec",
+  "about": "The parts of a software factory in the words of the Open Factory Spec: stages, gates, workers, automations and runners.",
+  "use": "When a software factory is written down as Open Factory Spec files, by your team or by others. For a skill, see Extensions; for a repository, Work and code.",
+  "together": "Automations start work. A blueprint runs from Start through stages to End, and a stage may wait at a human gate. Each stage names its worker; workers run on runners. Scorers grade finished work; benchmarks replay tasks to compare models.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

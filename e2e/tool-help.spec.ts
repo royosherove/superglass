@@ -4,7 +4,7 @@ import { openApp, packSentence } from './helpers.ts'
 
 /**
  * The small card of a button that adds a shape (a little help for each shape of the toolbar, shown while
- * the pointer hovers on it): a pointer at rest on one of the 22 shape buttons of the toolbar down the
+ * the pointer hovers on it): a pointer at rest on one of the 23 shape buttons of the toolbar down the
  * left edge is told what the shape is, what it usually goes with and how it is added. With a real pointer and
  * real keys at 1280 x 720, every test in a browser whose storage is empty (the shape a button shows follows use).
  */
@@ -169,15 +169,15 @@ for (const { name, query } of INTERFACES) {
   })
 }
 
-test('all 22 shape buttons say a name and a sentence, and at no moment do two labels stand at once', async ({ page }) => {
+test('all 23 shape buttons say a name and a sentence, and at no moment do two labels stand at once', async ({ page }) => {
   await openApp(page, SAMPLE)
   const most = await watchBubbles(page)
-  // The 21 packs of the rail and the basic shapes.
+  // The 22 packs of the rail and the basic shapes.
   const buttons = page.locator('button.rail__group')
-  await expect(buttons).toHaveCount(22)
+  await expect(buttons).toHaveCount(23)
 
   const said: string[] = []
-  for (let at = 0; at < 22; at++) {
+  for (let at = 0; at < 23; at++) {
     const button = buttons.nth(at)
     // Sixteen of the packs are under the fold of the rail: the list is scrolled to them, as a wheel would.
     await button.scrollIntoViewIfNeeded()

@@ -63,12 +63,12 @@ describe('the packs that a person ticked for the left bar', () => {
     tick(['flow'], true)
     expect(localStorage.getItem(KEY)).toBe('{"agents":false,"flow":true}')
     // A general pack that is ticked stands where its category stands: after Access and safety, before C4 model.
-    expect(onBar().slice(-4)).toEqual(['Access and safety', 'Flow', 'C4 model', 'Abstract bindings'])
+    expect(onBar().slice(-5)).toEqual(['Access and safety', 'Flow', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
     tick(['agents'], true)
     expect(onBar()[0]).toBe('Agents')
     expect(drawings()).toBe(4)
     // A page that loads after the ticks begins with them.
-    expect((await loaded()).onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -2), 'Flow', 'C4 model', 'Abstract bindings'])
+    expect((await loaded()).onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
   })
 
   it('takes every tick off in one go, and puts every tick on: every pack stands, Flow and Architecture in their places', async () => {
@@ -77,7 +77,7 @@ describe('the packs that a person ticked for the left bar', () => {
     expect(onBar()).toEqual([])
     expect(Object.values(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)).toEqual(FOLDERS.map(() => false))
     tick(FOLDERS, true)
-    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -2), 'Flow', 'Architecture', 'C4 model', 'Abstract bindings'])
+    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
     expect(onBar()).toHaveLength(FOLDERS.length)
   })
 

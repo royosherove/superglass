@@ -2631,8 +2631,8 @@ the command line, the bounds and the contract of each kind in full. The app regi
   their files (`src/packs/shipped.ts`); a build carries those texts without the line breaks and spaces between
   the words of their JSON (`src/packs/carried.ts`, the plugin `packsWithoutSpaces` of `vite.config.ts`).
   **Every shape of the catalogue is such a file.** A family of the
-  Library is a pack, the shapes of Kiro, of Strands, of the C4 model and of `abstract/` are four more, and
-  `src/model/defaults.ts` writes none of them:
+  Library is a pack, the shapes of Kiro, of Strands, of the C4 model, of the Open Factory Spec and of
+  `abstract/` are five more, and `src/model/defaults.ts` writes none of them:
   `CONCEPTS` is `shapesInOrder(SHIPPED_PACKS)`, the files in the order each says (`order`), whatever pack each
   is of. `takePack` (`src/packs/take.ts`) is the one loader of a pack whatever road it came by, `shipped` or
   `copied`: which kinds are read of a pack is decided by the road its caller names and by no word of the

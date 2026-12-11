@@ -24,6 +24,7 @@ const NAMES = [
   'Harnesses',
   'Kiro',
   'Models',
+  'Open Factory Spec',
   'People',
   'Strands',
   'Tests',
@@ -45,7 +46,7 @@ describe('the packs as the Library groups them', () => {
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
       'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'c4', 'channels', 'ci-cd', 'context', 'decisions', 'environments',
-      'extensions', 'flow', 'harnesses', 'kiro', 'models', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code', 'workflows',
+      'extensions', 'flow', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code', 'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
     expect(packs.find((pack) => pack.pack === 'c4')?.about).toBe('The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
@@ -58,7 +59,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 18, 10, 6, 8, 9, 8, 13, 9, 7, 9, 9, 12, 4, 18, 13, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 18, 10, 6, 8, 9, 8, 13, 9, 7, 12, 9, 9, 12, 4, 18, 13, 6])
   })
 
   it('have names that begin with the letters of their folders, and none that another section of the Library has', () => {
@@ -77,6 +78,7 @@ describe('the packs as the Library groups them', () => {
     expect(packOfConcept('kiro-ide')).toBe('Kiro')
     expect(packOfConcept('strands-factory')).toBe('Strands')
     expect(packOfConcept('c4-person')).toBe('C4 model')
+    expect(packOfConcept('open-factory-stage')).toBe('Open Factory Spec')
     expect(packOfConcept('abstract-definition')).toBe('Abstract bindings')
     expect(packOfConcept('claude-code')).toBe('Harnesses')
     for (const concept of CONCEPTS) expect(NAMES, concept.id).toContain(packOfConcept(concept.id))
@@ -90,13 +92,14 @@ describe('the packs as the Library groups them', () => {
 
 describe('the packs on the left bar', () => {
   const bar = barPacks()
-  const NO_CATEGORY = ['Kiro', 'Strands', 'C4 model', 'Abstract bindings']
+  const NO_CATEGORY = ['Kiro', 'Strands', 'C4 model', 'Open Factory Spec', 'Abstract bindings']
   const concept = (id: string) => CONCEPTS.find((one) => one.id === id)!
 
-  it('are every pack but the two general ones, 21: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model” and “Abstract bindings” last', () => {
+  it('are every pack but the two general ones, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
     expect(bar.map((pack) => pack.group)).toEqual([
       'Agents', 'Agent processes', 'People', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models', 'Decisions',
-      'Context', 'Extensions', 'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'C4 model', 'Abstract bindings',
+      'Context', 'Extensions', 'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'C4 model', 'Open Factory Spec',
+      'Abstract bindings',
     ])
     // The buttons of the categories keep the places they have by category.
     expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
@@ -125,9 +128,9 @@ describe('the packs on the left bar', () => {
 
   it('show for a pack that is no category its first shape that draws like no other icon: in Classic shapes the C4 software system, because the C4 person draws as the developer of People does', () => {
     const shown = (themeId: string) => NO_CATEGORY.map((name) => shownBeforeUse(bar, themeId).get(name))
-    expect(shown(CLASSIC_THEME)).toEqual(['kiro-ide', 'strands-factory', 'c4-software-system', 'abstract-definition'])
+    expect(shown(CLASSIC_THEME)).toEqual(['kiro-ide', 'strands-factory', 'c4-software-system', 'open-factory-configuration', 'abstract-definition'])
     for (const theme of shapeThemes().filter((one) => one.id !== CLASSIC_THEME)) {
-      expect(shown(theme.id), theme.id).toEqual(['kiro-ide', 'strands-factory', 'c4-person', 'abstract-definition'])
+      expect(shown(theme.id), theme.id).toEqual(['kiro-ide', 'strands-factory', 'c4-person', 'open-factory-configuration', 'abstract-definition'])
     }
   })
 

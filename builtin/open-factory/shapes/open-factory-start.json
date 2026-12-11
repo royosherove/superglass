@@ -1,0 +1,11 @@
+{
+  "name": "Blueprint start",
+  "label": "Start",
+  "hint": "Where a task comes into a blueprint",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#2fc55e" },
+  "size": { "width": 110, "depth": 70 },
+  "words": "open factory spec",
+  "order": 2330
+}

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Draw a software factory in the words of the Open Factory Spec: the new pack "Open Factory Spec" has twelve
+  shapes, such as "Blueprint stage", "Human gate", "Foreman", "Factory worker" and "Scorer". Find them in the
+  Library under the pack's name, on the left bar, or after "/" by name.
 - `superglass new --from-open-factory <folder> --dry-run` says what a factory folder written in the Open
   Factory Spec holds: its workers by name, how many automations, runners, webhooks, skills, scorers and
   benchmarks, and what it does not read. It goes by the names and sizes of the files alone: no file is

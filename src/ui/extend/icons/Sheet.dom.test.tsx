@@ -44,8 +44,8 @@ describe('the sheet of an icon set', () => {
   it('draws every concept a set can draw on the dark and the light ground, and tells the set\'s own pictures from what stands in', () => {
     const sets = shapeThemes().length
     act(() => root.render(<Sheet name="Blueprint" content={read(blueprint)} {...answers} />))
-    expect(document.body.textContent).toContain('12 pictures of its own, 205 from its grammar. Nothing is added by looking.')
-    expect(cells()).toHaveLength(217)
+    expect(document.body.textContent).toContain('12 pictures of its own, 217 from its grammar. Nothing is added by looking.')
+    expect(cells()).toHaveLength(229)
     expect(cells().filter((cell) => cell.hasAttribute('data-own'))).toHaveLength(12)
     for (const cell of cells().slice(0, 20)) expect([...cell.querySelectorAll<HTMLElement>('[data-ground]')].map((ground) => ground.dataset.ground)).toEqual(['blueprint', 'paper'])
     // Drawn from its content alone: the registry has no set more.
@@ -61,10 +61,10 @@ describe('the sheet of an icon set', () => {
 
   it('says "from Icon tiles" of a set with no grammar, and "0 pictures of its own" of a grammar alone', () => {
     act(() => root.render(<Sheet name="Blueprint pictures" content={read(blueprintPictures)} {...answers} />))
-    expect(document.body.textContent).toContain('12 pictures of its own, 205 from Icon tiles.')
-    expect(cells()).toHaveLength(217)
+    expect(document.body.textContent).toContain('12 pictures of its own, 217 from Icon tiles.')
+    expect(cells()).toHaveLength(229)
     act(() => root.render(<Sheet name="Blueprint grammar" content={read(blueprintGrammar)} {...answers} />))
-    expect(document.body.textContent).toContain('0 pictures of its own, 217 from its grammar.')
+    expect(document.body.textContent).toContain('0 pictures of its own, 229 from its grammar.')
     expect(cells().filter((cell) => cell.hasAttribute('data-own'))).toHaveLength(0)
   })
 

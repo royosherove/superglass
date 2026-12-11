@@ -1,0 +1,10 @@
+{
+  "name": "Factory automation",
+  "label": "Automation",
+  "hint": "Sends work to the foreman, a worker or a stage when its trigger fires",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ffd23f" },
+  "words": "open factory spec trigger event cron",
+  "order": 2370
+}

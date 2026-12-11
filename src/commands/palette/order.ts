@@ -909,6 +909,8 @@ function whatAddsLeadsWhatIsAsked<Row extends Listed>(found: Found<Row>[]): Foun
  * WHERE NO SHAPE TAKES THE ROW AND ONE WORDING ASKS FOR SEVERAL COMMANDS, THE ONE THAT ADDS TO THE DRAWING LEADS (`whatAddsLeadsWhatIsAsked`): a person who pressed
  * “/” is adding a shape, so “pack” is “My shapes…”, where the icons of a pack are placed from, and the tab of Settings that lists the packs stands right under it.
  *
+ * AMONG BEGUN SHAPES THAT STAND BEHIND, THE FIRST OF THEIR TABLE TAKES THE ROW (`firstOfItsTable`): “blueprint” lays a Blueprint stage, not the shorter Blueprint end.
+ *
  * READ AFTER EVERY OTHER RULE, and only where the list was opened by that key (`searchRows` of ./model.ts): a list opened any other way is for anything.
  */
 export function aShapeBegunLeads<Row extends Listed>(found: Found<Row>[], typed: string): Found<Row>[] {
@@ -918,8 +920,23 @@ export function aShapeBegunLeads<Row extends Listed>(found: Found<Row>[], typed:
   const title = titleSaid(first.row.command)
   const isSaidToAWordsEnd = first.typedWhole || (title.startsWith(said) && !A_LETTER.test(title.charAt(said.length)))
   const isBegun = (name: string) => (isSaidToAWordsEnd ? name === said : name.startsWith(said))
-  const at = found.findIndex((f) => f.is.kind !== 'command' && f.row.enabled && isBegun(asTyped(f.row.command.title)))
-  return at > 0 ? withFirst(found, at) : whatAddsLeadsWhatIsAsked(found)
+  const begun = (f: Found<Row>): boolean => f.is.kind !== 'command' && f.row.enabled && isBegun(asTyped(f.row.command.title))
+  const at = found.findIndex(begun)
+  return at > 0 ? withFirst(found, firstOfItsTable(found, at, begun)) : whatAddsLeadsWhatIsAsked(found)
+}
+
+/** Where the family of a command stands in the table of those that stand behind (`STANDS_BEHIND` of ./stepsAside.ts); -1 for a command of no such family. */
+const rowBehind = (found: Found<Listed>): number => STANDS_BEHIND.findIndex((family) => family.commands.includes(found.row.command.id))
+
+/**
+ * The shapes of a pack that stand behind are found alike by the first word of their names, and the list then has the shortest name first: “blueprint” laid a
+ * Blueprint end. Where the begun shape that was found first is of a family that stands behind, the begun shape whose family stands first in that table takes the
+ * row: the table has a pack's shapes in the pack's own order. A begun shape of no such family keeps the row as it was found.
+ * @param at where the begun shape that was found first stands
+ */
+function firstOfItsTable<Row extends Listed>(found: readonly Found<Row>[], at: number, begun: (one: Found<Row>) => boolean): number {
+  if (rowBehind(found[at]) < 0) return at
+  return found.reduce((first, one, index) => (begun(one) && rowBehind(one) >= 0 && rowBehind(one) < rowBehind(found[first]) ? index : first), at)
 }
 
 /** The words a question opens with, each as its words: what follows them is what is sought. */

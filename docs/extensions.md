@@ -286,7 +286,7 @@ An icon set is the pictures that the shapes are drawn with: `"kind": "icons", "c
                     "frames": { "Agents": "hexagon", "People": "person", "else": "square" }, "sign": "glyph" },
       "pictures": { "inbox": "<svg viewBox=\"0 0 100 100\">...</svg>" } }
 
-**Begin with a grammar.** From it the app draws a picture for every one of the 217 concepts a set can draw, those that come later too, so the set is whole in one look from under 2,000 characters. Add pictures only for the concepts the person names: a few pictures drawn by hand beside the rest are two looks in one drawing.
+**Begin with a grammar.** From it the app draws a picture for every one of the 229 concepts a set can draw, those that come later too, so the set is whole in one look from under 2,000 characters. Add pictures only for the concepts the person names: a few pictures drawn by hand beside the rest are two looks in one drawing.
 
 ### The grammar
 
@@ -307,7 +307,7 @@ Under the id of a concept (get_catalogue lists them), artwork text: a root `<svg
 - No group, text, style, image, gradient, mask or transform, no script and no link: the format has no word for one, and a root says nothing but xmlns, viewBox, data-height and data-label.
 - No picture for a zone (it stays a region), for a shape that stays plain in every set (the C4 model's), or for a concept that has its maker's own picture: AWS's icon is drawn for an AWS service in every set.
 - No two pictures of a set are the same picture.
-- 217 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
+- 229 pictures and 600,000 characters at most in the whole set. Send many pictures in several calls: set_extension with "merge": true lays the sent pictures over the set that is kept.
 
 ### What a set is in the app
 

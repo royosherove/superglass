@@ -1,0 +1,10 @@
+{
+  "name": "Blueprint stage",
+  "label": "Stage",
+  "hint": "One step of a blueprint: the work a worker does before the task moves on",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8fc7ff" },
+  "words": "open factory spec step",
+  "order": 2310
+}

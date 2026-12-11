@@ -36,12 +36,12 @@ describe('the files a built-in folder holds', () => {
     expect(Object.keys(filesOfSet('slate')).sort()).toEqual([...ids].sort())
   })
 
-  it('are, in Icon tiles, those and one more for each shape of Kiro, of Strands and of the abstract bindings, which it has drawn and the other sets wear', () => {
+  it('are, in Icon tiles, those and one more for each shape of Kiro, of Strands, of the abstract bindings and of the Open Factory Spec, which it has drawn and the other sets wear', () => {
     const ids = builtInFolderConcepts().map((concept) => concept.id)
     const files = Object.keys(filesOfSet('tiles'))
     expect(ids.filter((id) => !files.includes(id))).toEqual([])
     const more = files.filter((id) => !ids.includes(id)).sort()
-    expect(more).toEqual(['abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge', 'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept', 'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release', 'abstract-station-specify', 'abstract-station-verify', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile', 'kiro-vscode', 'strands-decider', 'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell', 'strands-stash'])
+    expect(more).toEqual(['abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge', 'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept', 'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release', 'abstract-station-specify', 'abstract-station-verify', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile', 'kiro-vscode', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration', 'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer', 'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'strands-decider', 'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell', 'strands-stash'])
     for (const id of more) expect(wearsPictureOf(id), id).toBeDefined()
   })
 })
@@ -49,11 +49,11 @@ describe('the files a built-in folder holds', () => {
 describe('the seven sets the app ships', () => {
   const sets = shapeThemes().filter((theme) => theme.id !== 'classic')
 
-  it('pass the check an added set passes, each with its 193 files and Icon tiles with twenty-seven more', () => {
+  it('pass the check an added set passes, each with its 193 files and Icon tiles with thirty-nine more', () => {
     expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes'])
     for (const theme of sets) {
       const pictures = filesOfSet(theme.id)
-      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 220 : 193)
+      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 232 : 193)
       expect(checkIconSet({ pictures }, { builtIn: true }), theme.id).toEqual([])
     }
   })
@@ -71,7 +71,7 @@ describe('the seven sets the app ships', () => {
     for (const theme of sets) {
       const problems = checkIconSet({ pictures: filesOfSet(theme.id) })
       // Icon tiles has drawn all but one of the concepts a set can draw: with the four kept it holds more than an added set may.
-      const tooMany = theme.id === 'tiles' ? ['The set has 220 pictures: there are 217 concepts a set can draw.'] : []
+      const tooMany = theme.id === 'tiles' ? ['The set has 232 pictures: there are 229 concepts a set can draw.'] : []
       expect(problems, theme.id).toEqual([
         ...tooMany,
         'AWS\'s own icon is drawn for "aws-context" in every set: a set has no picture for it.',
@@ -93,7 +93,7 @@ describe('a set that is added', () => {
     expect(read.problems).toEqual([])
     expect(read.content?.grammar).toEqual({ paper: BLUE, ink: '#ffffff', pen: 2, dash: false, corner: 6, frames: { Agents: 'hexagon', else: 'square' }, sign: 'glyph' })
     expect(Object.keys(read.content?.pictures ?? {})).toEqual(['inbox'])
-    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 216, all: 217 })
+    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 228, all: 229 })
   })
 
   it('names the concept and the rule in every refusal', () => {

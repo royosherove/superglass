@@ -7,8 +7,8 @@ import { wearsPictureOf } from './wears'
 
 /**
  * A concept that not every set has drawn yet wears, in a set that has not drawn it, the set's picture of the
- * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro, of Strands and of the
- * abstract bindings.
+ * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro, of Strands, of the
+ * abstract bindings and of the Open Factory Spec.
  */
 
 const picture = (fill: string) =>
@@ -21,7 +21,7 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of twenty-eight, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of forty, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
       'kiro-mobile wears kiro-web',
       'kiro-crew wears kiro-ide',
@@ -37,6 +37,18 @@ describe('a concept that not every set has drawn yet', () => {
       'strands-shell wears mcp-server',
       'strands-evals wears evals',
       'linked-diagram wears spec',
+      'open-factory-configuration wears file-context',
+      'open-factory-stage wears agent-step',
+      'open-factory-gate wears ask-person',
+      'open-factory-start wears new-ticket',
+      'open-factory-end wears result',
+      'open-factory-foreman wears orchestrator',
+      'open-factory-worker wears custom-agent',
+      'open-factory-automation wears trigger',
+      'open-factory-webhook wears webhook',
+      'open-factory-runner wears computer',
+      'open-factory-scorer wears evaluator',
+      'open-factory-benchmark wears evals',
       'abstract-definition wears spec',
       'abstract-slot wears external',
       'abstract-station-intake wears trigger',
@@ -92,7 +104,7 @@ describe('a concept that not every set has drawn yet', () => {
     expect(themeArtId('x-wears-away', 'strands-box')).toBeNull()
   })
 
-  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands or of the abstract bindings, and in no other set', () => {
+  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, and in no other set', () => {
     const own = packArtIds().filter((id) => WEARERS.some((concept) => id.endsWith(`/${concept.id}`)))
     expect(own.sort()).toEqual(WEARERS.filter((concept) => concept.id !== 'linked-diagram').map((concept) => `tiles/${concept.id}`).sort())
     for (const id of own) expect(packArtwork(id), id).not.toEqual(packArtwork(`tiles/${wearsPictureOf(id.slice('tiles/'.length))}`))

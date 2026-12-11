@@ -2414,4 +2414,36 @@ const THE_C4_NODES: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'infrastructure', [c('aws-infrastructure-composer'), c('aws-managed-services')], THE_C4_NODES_STAND_BEHIND, { listed: [c('c4-infrastructure-node')] }),
 ]
 
-export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS, ...THE_C4_NODES]
+/*
+ * THE SHAPES OF THE PACK “OPEN FACTORY SPEC” (builtin/open-factory). Each stands behind while its name is being typed (`STANDS_BEHIND` of ./stepsAside.ts), so the
+ * letters and the words of the names lead with what they led with: “blueprint” with the canvas colour, “score” with Evals, “stage” with Factory stage, “start”
+ * with a new chat, “configuration” with a service of AWS, and “factory” and “gate” with the rows that their own tables above say; the shapes of the pack follow. A whole name leads with its
+ * shape, and so does a whole label that no older shape has: “worker”, “runner”, “benchmark”. After “/”, “blueprint” and its beginnings lay a Blueprint stage,
+ * the first of the pack's order that begins so (./openFactoryLeads.test.ts).
+ */
+const BEHIND_ON_THE_WAY_TO_ITS_NAME = 'stands behind while its name is being typed: what led before the shapes of the pack “Open Factory Spec” came leads'
+const openFactory = (shape: string) => c(`open-factory-${shape}`)
+const OPEN_FACTORY_NAMES: Record<string, string> = {
+  'factory configuration': 'configuration',
+  'blueprint stage': 'stage',
+  'human gate': 'gate',
+  'blueprint start': 'start',
+  'blueprint end': 'end',
+  foreman: 'foreman',
+  'factory worker': 'worker',
+  'factory automation': 'automation',
+  'webhook source': 'webhook',
+  'factory runner': 'runner',
+  scorer: 'scorer',
+  'factory benchmark': 'benchmark',
+}
+const THE_OPEN_FACTORY_SPEC: FirstRows[] = [
+  ...Object.entries(OPEN_FACTORY_NAMES).flatMap(([name, shape]) => inStates(['B0', 'BASIC'], name, [openFactory(shape)], A_SHAPES_WHOLE_NAME)),
+  ...['worker', 'runner', 'benchmark'].flatMap((label) => inStates(['B0', 'BASIC'], label, [openFactory(label)], A_SHAPES_WHOLE_LABEL)),
+  ...inStates(['B0', 'BASIC'], 'blueprint', ['view.background.blueprint'], BEHIND_ON_THE_WAY_TO_ITS_NAME, { listed: ['stage', 'start', 'end'].map(openFactory) }),
+  ...inStates(['B0', 'BASIC'], 'score', [c('evals')], BEHIND_ON_THE_WAY_TO_ITS_NAME, { listed: [openFactory('scorer')] }),
+  ...inStates(['B0', 'BASIC'], 'stage', [c('factory-stage'), openFactory('stage')], 'as it is: the older shape whose label is the word stands before the shape of the pack'),
+  ...inStates(['B0', 'BASIC'], 'start', ['agent.newChat'], 'as it is: a command whose title begins with the word stands before the shape of the pack', { listed: [openFactory('start')] }),
+]
+
+export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS, ...THE_C4_NODES, ...THE_OPEN_FACTORY_SPEC]

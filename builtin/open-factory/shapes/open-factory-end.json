@@ -1,0 +1,11 @@
+{
+  "name": "Blueprint end",
+  "label": "End",
+  "hint": "Where a task leaves a blueprint",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#1d1f24" },
+  "size": { "width": 110, "depth": 70 },
+  "words": "open factory spec",
+  "order": 2340
+}

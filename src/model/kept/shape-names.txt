@@ -576,3 +576,15 @@ C4 message queue	c4-queue
 C4 boundary	c4-boundary
 C4 deployment node	c4-deployment-node
 C4 infrastructure node	c4-infrastructure-node
+Blueprint stage	open-factory-stage
+Human gate	open-factory-gate
+Blueprint start	open-factory-start
+Blueprint end	open-factory-end
+Foreman	open-factory-foreman
+Factory worker	open-factory-worker
+Factory automation	open-factory-automation
+Webhook source	open-factory-webhook
+Factory runner	open-factory-runner
+Scorer	open-factory-scorer
+Factory benchmark	open-factory-benchmark
+Factory configuration	open-factory-configuration

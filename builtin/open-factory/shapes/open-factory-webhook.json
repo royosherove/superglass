@@ -1,0 +1,10 @@
+{
+  "name": "Webhook source",
+  "label": "Webhook",
+  "hint": "An outside system that sends events to automations, checked against a secret",
+  "group": "Architecture",
+  "kind": "pipe",
+  "style": { "fill": "#ffe58a" },
+  "words": "open factory spec",
+  "order": 2380
+}
