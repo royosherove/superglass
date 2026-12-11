@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest'
+import { checkDocument } from '../../api/check'
+import { CLASSIC_THEME, shapeThemes } from '../../art/registry'
+import { explanationOf, wordsOf } from '../../model/explanation'
+import { getRoutes } from '../../geometry/routing'
+import { footprintBounds } from '../../model/geometry'
+import { notMeantToRun } from '../../model/notMeantToRun'
+import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
+import { SAMPLES } from '../index'
+import { flowShape, plannedRoute } from '../quality'
+import { registerTestThemes } from '../testThemes'
+import { c4InLayers } from './c4InLayers'
+import { c4Model } from './c4Model'
+import { BALANCER, CALLS, CAST, NODES, RUNS_IN } from './cast'
+import type { ContainerKey } from './cast'
+
+/**
+ * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
+ * awkward themes made up for the tests, and every built-in theme. Registered before a drawing is built.
+ */
+registerTestThemes()
+const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+
+const doc = (theme: string = CLASSIC_THEME): ArchDocument => c4InLayers(theme)
+/** The first line of a shape's name: what the thing is called. */
+const called = (node: NodeItem): string => node.label.split('\n')[0]
+const KEYS = Object.keys(CAST) as ContainerKey[]
+
+/** The shapes of a layer, by the layer's name. */
+function on(drawing: ArchDocument, layer: string): NodeItem[] {
+  const id = drawing.layers.find((one) => one.name === layer)?.id
+  return Object.values(drawing.nodes).filter((node) => node.layerId === id)
+}
+
+/** The lines that join two layers, and the lines that stay on one. */
+const joinsLayers = (drawing: ArchDocument, edge: EdgeItem): boolean => drawing.nodes[edge.source.nodeId].layerId !== drawing.nodes[edge.target.nodeId].layerId
+const dotted = (drawing: ArchDocument): EdgeItem[] => Object.values(drawing.edges).filter((edge) => edge.style.dash === 'dotted')
+/** A line as a row says it: from, to, and its words as one line. */
+const told = (drawing: ArchDocument, edge: EdgeItem): string[] => [called(drawing.nodes[edge.source.nodeId]), called(drawing.nodes[edge.target.nodeId]), (edge.label ?? '').replace('\n', ' ')]
+
+/** True where the shape stands whole inside the node. */
+function holds(node: NodeItem, shape: NodeItem): boolean {
+  const [outer, inner] = [footprintBounds(node), footprintBounds(shape)]
+  return node.id !== shape.id && inner.minX >= outer.minX && inner.maxX <= outer.maxX && inner.minZ >= outer.minZ && inner.maxZ <= outer.maxZ
+}
+
+/** The nodes that a shape stands in, the innermost first. */
+function standsIn(drawing: ArchDocument, shape: NodeItem): string[] {
+  const size = (node: NodeItem): number => node.size.width * node.size.depth
+  return Object.values(drawing.nodes).filter((node) => node.kind === 'zone' && holds(node, shape)).sort((a, b) => size(a) - size(b)).map(called)
+}
+
+/** The pairs of lines that cross on the plan, as they are planned: a stretch that runs east and one that runs south, each through the inside of the other. */
+function crossings(drawing: ArchDocument): string[] {
+  const stretches = Object.values(drawing.edges).flatMap((edge) => {
+    const route = plannedRoute(drawing, edge) ?? []
+    return route.slice(1).map((to, index) => ({ edge: edge.id, from: route[index], to }))
+  })
+  const between = (value: number, a: number, b: number): boolean => value > Math.min(a, b) && value < Math.max(a, b)
+  const found: string[] = []
+  for (const east of stretches.filter((one) => one.from.z === one.to.z)) {
+    for (const south of stretches.filter((one) => one.from.x === one.to.x && one.edge !== east.edge)) {
+      if (between(south.from.x, east.from.x, east.to.x) && between(east.from.z, south.from.z, south.to.z)) found.push(`${east.edge} and ${south.edge}`)
+    }
+  }
+  return found
+}
+
+/** The payment provider as this drawing explains it. */
+const PROVIDER = { label: 'Payment provider\n[Software system]', says: "A service outside the bike share that charges a rider's card." }
+
+/**
+ * The two lines of the top layer that say here what their containers do, by the model's words for the same line:
+ * the model says them of the whole bike share. The charge leaves Payments here.
+ */
+const SAID_HERE: Readonly<Record<string, string[]>> = {
+  'Rents and returns bikes': ['Rider', "Rider's app", 'Finds and rents bikes'],
+  'Charges each ride': ['Payments', 'Payment provider', 'Orders each charge'],
+}
+
+describe('a bike share in layers', () => {
+  it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
+    const drawing = doc()
+    expect(drawing.name).toBe('A bike share in layers')
+    expect(notMeantToRun(drawing)).toBe(true)
+    expect(drawing.factory?.scenarios).toEqual([])
+  })
+
+  it('has three layers, each named for the one question it answers: where it runs at the bottom with sixteen shapes, what it is made of over it with the eight containers, what is around it on top with the people and the systems of others', () => {
+    const drawing = doc()
+    expect(drawing.layers.map((layer) => [layer.name, on(drawing, layer.name).length])).toEqual([
+      ['Where it runs', 16],
+      ['What it is made of', 8],
+      ['What is around it', 4],
+    ])
+    expect(Object.values(drawing.nodes).filter((node) => node.explodesTo)).toEqual([])
+  })
+
+  it('draws the eight containers of the cast on the middle layer, and on the bottom layer a copy of each with the same shape, words and size', () => {
+    const drawing = doc()
+    const drawn = (node: NodeItem) => [node.label, node.concept, node.size]
+    const containers = on(drawing, 'What it is made of')
+    expect(containers.map((node) => [node.label, node.concept])).toEqual(KEYS.map((key) => [CAST[key].label, CAST[key].concept]))
+    const copies = on(drawing, 'Where it runs').filter((node) => node.kind !== 'zone' && node.concept !== BALANCER.concept)
+    expect(copies.map(drawn)).toEqual(containers.map(drawn))
+  })
+
+  it('stands each copy and the load balancer in the machines that run it, the innermost first, as the cast says', () => {
+    const drawing = doc()
+    const runs = on(drawing, 'Where it runs').filter((node) => node.kind !== 'zone')
+    const names = (key: keyof typeof RUNS_IN): string => (key === 'balancer' ? BALANCER.label : CAST[key].label).split('\n')[0]
+    const said = (Object.keys(RUNS_IN) as Array<keyof typeof RUNS_IN>).map((key) => [names(key), RUNS_IN[key].map((node) => NODES[node].name)])
+    expect(runs.map((shape) => [called(shape), standsIn(drawing, shape)]).sort()).toEqual(said.sort())
+    expect(on(drawing, 'Where it runs').filter((node) => node.kind === 'zone').map(called).sort()).toEqual(Object.values(NODES).map((node) => node.name).sort())
+  })
+
+  it('joins each container to its copy by one dotted line without words that nothing travels over, one straight stretch on the plan', () => {
+    const drawing = doc()
+    const lines = dotted(drawing)
+    expect(lines.map((edge) => [edge.source.nodeId, edge.target.nodeId])).toEqual(expect.arrayContaining(KEYS.map((key) => [`n_${key}`, `n_${key}_runs`])))
+    expect(lines).toHaveLength(KEYS.length)
+    for (const edge of lines) {
+      expect([edge.label, edge.flow?.enabled, joinsLayers(drawing, edge)], edge.id).toEqual(['', false, true])
+      const [from, to] = [drawing.nodes[edge.source.nodeId].position, drawing.nodes[edge.target.nodeId].position]
+      expect(from.x === to.x || from.z === to.z, edge.id).toBe(true)
+      expect(plannedRoute(drawing, edge), edge.id).toHaveLength(2)
+      // As the router draws it too: it leaves the middle of a side and bends nowhere on the plan.
+      const drawn = getRoutes(drawing).get(edge.id)?.points ?? []
+      expect(drawn.length, edge.id).toBeGreaterThan(1)
+      expect(drawn.every((point) => point.x === from.x) || drawn.every((point) => point.z === from.z), edge.id).toBe(true)
+    }
+  })
+
+  it('draws the two people and the two systems of others as the model draws them, but calls the payment provider a service, and ends each of their four lines at the container that the model names for it: two say the model’s words, the Rider “Finds and rents bikes” and Payments “Orders each charge”', () => {
+    const drawing = doc()
+    const model = c4Model()
+    const inside = model.diagrams?.g_containers.nodes ?? {}
+    const outline = (from: ArchDocument, node: NodeItem) => [node.label, node.concept, wordsOf(explanationOf(from, node.explainedBy)?.blocks ?? [])]
+    const outside = on(drawing, 'What is around it')
+    // The payment provider is a service here, as the map service is: the model still calls it a company.
+    const asHere = (row: ReturnType<typeof outline>) => (row[0] === PROVIDER.label ? [row[0], row[1], PROVIDER.says] : row)
+    expect(outside.map((node) => outline(drawing, node)).sort()).toEqual(Object.values(model.nodes).filter((node) => !node.explodesTo).map((node) => asHere(outline(model, node))).sort())
+
+    /** A line of the context as it is told where the system is drawn open: the system's end is the container that the line names inside it. */
+    const inModel = Object.values(model.edges).map((edge) => {
+      const end = (which: EdgeItem['source']): string => called(which.inside ? inside[which.inside] : model.nodes[which.nodeId])
+      return [end(edge.source), end(edge.target), edge.label]
+    })
+    const here = Object.values(drawing.edges).filter((edge) => outside.some((node) => node.id === edge.source.nodeId || node.id === edge.target.nodeId))
+    expect(here.map((edge) => told(drawing, edge))).toEqual(inModel.map((line) => SAID_HERE[line[2] ?? ''] ?? line))
+    for (const edge of here) expect([edge.style.dash, joinsLayers(drawing, edge)], edge.id).toEqual(['solid', true])
+  })
+
+  it('draws the eight calls of the cast between the containers, solid: what goes over each in a few words that begin with a verb, and how on a second line in square brackets; the dock “Reports and takes orders”', () => {
+    const drawing = doc()
+    const containers = new Set(on(drawing, 'What it is made of').map((node) => node.id))
+    const calls = Object.values(drawing.edges).filter((edge) => containers.has(edge.source.nodeId) && containers.has(edge.target.nodeId))
+    expect(calls.map((edge) => [edge.source.nodeId, edge.target.nodeId, edge.label, edge.style.dash])).toEqual(CALLS.map((call) => [`n_${call.from}`, `n_${call.to}`, `${call.what}\n[${call.how}]`, 'solid']))
+    expect(CALLS.find((call) => call.from === 'dock')?.what).toBe('Reports and takes orders')
+    for (const call of CALLS) {
+      expect(call.what).toMatch(/^[A-Z][a-z]+s( [a-z]+){1,3}$/)
+      expect(`[${call.how}]`).toMatch(/^\[[A-Z/]+\]$/)
+    }
+  })
+
+  it('says only how a line between two machines goes: the three devices reach the load balancer, and the load balancer the gateway', () => {
+    const drawing = doc()
+    const runs = new Set(on(drawing, 'Where it runs').map((node) => node.id))
+    const lines = Object.values(drawing.edges).filter((edge) => runs.has(edge.source.nodeId) && runs.has(edge.target.nodeId))
+    expect(lines.map((edge) => [...told(drawing, edge), edge.style.dash])).toEqual([
+      ["Rider's app", 'Load balancer', '[HTTPS]', 'solid'],
+      ['Dock', 'Load balancer', '[HTTPS]', 'solid'],
+      ['Workshop page', 'Load balancer', '[HTTPS]', 'solid'],
+      ['Load balancer', 'Gateway', '[HTTPS]', 'solid'],
+    ])
+  })
+
+  it('has twelve lines between two layers and twelve on one, and no two lines cross on the plan', () => {
+    const drawing = doc()
+    const all = Object.values(drawing.edges)
+    expect([all.length, all.filter((edge) => joinsLayers(drawing, edge)).length]).toEqual([24, 12])
+    expect(crossings(drawing)).toEqual([])
+  })
+
+  it('explains every shape and every line without words in one or two sentences, and a dotted line says what its copy says; no two boxes do the same thing', () => {
+    const drawing = doc()
+    const said = (item: NodeItem | EdgeItem): string => wordsOf(explanationOf(drawing, item.explainedBy)?.blocks ?? [])
+    for (const node of Object.values(drawing.nodes)) expect(said(node), node.label).toMatch(/^[A-Z][^.]+\.( [A-Z][^.]+\.)?$/)
+    const wordless = Object.values(drawing.edges).filter((edge) => !edge.label)
+    expect(wordless).toEqual(dotted(drawing))
+    for (const edge of wordless) expect(said(edge), edge.id).toBe(said(drawing.nodes[edge.target.nodeId]))
+    const says = (id: string): string => said(drawing.nodes[id])
+    expect(['n_dock', 'n_rentals', 'n_riders_app', 'n_street', 'n_cluster', 'n_balancer'].map(says)).toEqual([
+      'The program in each dock: it asks which bike to free, frees it and reports when one is taken or back.',
+      'Follows every ride, from the bike taken to the bike back, and works out what it costs.',
+      'Shows where the bikes are, asks for one to be freed and reports a broken one.',
+      'The computer of one dock, the stand in the street that holds the bikes.',
+      'A group of machines that runs the gateway, the queue and the rentals service, and starts a new copy when one stops.',
+      'Takes every request from the phones, the laptops and the docks and hands it to the gateway.',
+    ])
+    expect(drawing.nodes.n_dock.label).toBe('Dock\n[Container: C]')
+  })
+
+  it('keeps three saved views, the view of the whole first, and its card says what it shows and opens it in 3D on that view', () => {
+    expect(doc().views.map((view) => view.name)).toEqual(['Overview', 'Who uses it', 'Where Rentals runs'])
+    const card = SAMPLES.find((sample) => sample.id === 'c4-in-layers')
+    expect(card?.opens).toEqual({ mode: '3d', view: 'Overview' })
+    expect(card?.description).toBe("A C4 model of a city's bike share on three layers: who uses it, the containers it is made of, and a dotted line from each to its machine.")
+  })
+
+  it('is the same drawing every time it is built, apart from the document id', () => {
+    expect({ ...doc(), id: '' }).toEqual({ ...doc(), id: '' })
+  })
+})
+
+describe.each(THEMES)('a bike share in layers, in the %s theme', (theme) => {
+  it('leaves the check of a drawing nothing to say: no two lines read as one, and no label is hidden', () => {
+    expect(checkDocument(doc(theme)).map((finding) => finding.message)).toEqual([])
+  })
+
+  it('stays the plain C4 outline: every shape is drawn as its own kind, with no picture', () => {
+    const outline = (drawing: ArchDocument) => Object.values(drawing.nodes).map((node) => [node.label, node.kind, node.size])
+    expect(outline(doc(theme))).toEqual(outline(doc(CLASSIC_THEME)))
+    expect(Object.values(doc(theme).nodes).filter((node) => node.art)).toEqual([])
+  })
+
+  it('has a data flow that starts at the two people, the dock and the copies in the three devices, ends at the two systems of others, the database and the gateway’s copy, and strands nothing on the way', () => {
+    const drawing = doc(theme)
+    const flow = flowShape(drawing)
+    const names = (nodes: readonly NodeItem[]): string[] => nodes.map((node) => `${called(node)}${node.id.endsWith('_runs') ? ', the copy' : ''}`).sort()
+    expect(names(flow.sources)).toEqual(['Dock', 'Dock, the copy', 'Mechanic', 'Rider', "Rider's app, the copy", 'Workshop page, the copy'])
+    expect(names(flow.sinks)).toEqual(['Gateway, the copy', 'Map service', 'Payment provider', 'Rentals database'])
+    const ends = new Set(flow.sinks.map((node) => node.id))
+    for (const reached of flow.reachable) {
+      if (!ends.has(reached)) expect(flow.outgoing.get(reached)?.length ?? 0, `${reached} passes packets on`).toBeGreaterThan(0)
+    }
+    // The four other copies in the cloud and the seven machines take no part: a dotted line carries nothing, and a machine only holds.
+    expect(flow.reachable.size).toBe(28 - 4 - 7)
+  })
+})

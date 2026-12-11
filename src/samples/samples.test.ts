@@ -221,10 +221,12 @@ describe('sample registry', () => {
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
+      'when-an-event-fails',
       'release-in-steps',
       'threats-and-fixes',
       'c4-three-levels',
       'c4-deployment',
+      'c4-in-layers',
       'line-to-finish',
       'tiny',
       'kitchen',
@@ -265,10 +267,10 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference in 3D, on its saved view of the whole, and the bike share drawings in the flat view', () => {
-    expect(SAMPLES.find((s) => s.id === FIRST_RUN_SAMPLE)?.opens).toEqual({ mode: '3d', view: 'Overview' })
+  it('says how an example opens where the stage it finds would say little: the reference, the failed event and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings in the flat view', () => {
+    for (const id of [FIRST_RUN_SAMPLE, 'when-an-event-fails', 'c4-in-layers']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
     for (const id of ['release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment'])
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue

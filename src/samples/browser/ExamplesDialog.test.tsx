@@ -87,7 +87,7 @@ describe('ExamplesDialog', () => {
     show('Architecture')
     expect(shown()).toEqual(['layered-system'])
     show('Data')
-    expect(shown()).toEqual(['event-pipeline'])
+    expect(shown()).toEqual(['event-pipeline', 'when-an-event-fails'])
   })
 
   it('shows the release rolled out in steps under “Operations”, its four phases said first of its facts', () => {
@@ -273,14 +273,14 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has twenty-two cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('has twenty-four cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(22)
+    expect(all.size).toBe(24)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())

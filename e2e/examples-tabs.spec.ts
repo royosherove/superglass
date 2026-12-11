@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp } from './helpers.ts'
+import { exampleCard } from './exampleCard.ts'
+import { openApp, viewAtRest } from './helpers.ts'
 
 /**
  * The browser of examples in tabs, as a person on the keyboard meets it, its search by typing, and its strip of
@@ -179,6 +180,41 @@ test('the strip stands where it stood whichever of the examples’ tabs comes in
   expect(Math.min(...heights)).toBeLessThan(Math.max(...heights))
 })
 
+test('the card “A bike share in layers” on the tab C4 opens its drawing in 3D by itself, on its saved view of the whole, with its three layers one over the other; the key 2 then shows the same drawing flat', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await page.locator(DIALOG).getByRole('tab', { name: 'C4', exact: true }).click()
+  expect(await cardNames(page)).toContain('A bike share in layers')
+  await (await exampleCard(page, 'A bike share in layers')).click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('A bike share in layers')
+  await viewAtRest(page)
+
+  /** The view mode, the layers from the top down, how far apart their sheets stand, and where the camera stands beside the saved view of the whole. */
+  const stage = () =>
+    page.evaluate(() => {
+      const { useDoc, useUI, bridge } = window.__app
+      const { doc } = useDoc.getState()
+      return {
+        mode: useUI.getState().viewMode as string,
+        layers: [...doc.layers].reverse().map((layer) => layer.name as string),
+        spread: doc.settings.layerSpacing as number,
+        camera: bridge.camera?.getPose().position.map(Math.round),
+        whole: (doc.views as Array<{ name: string; pose: { position: number[] } }>).find((view) => view.name === 'Overview')?.pose.position,
+      }
+    })
+  const opened = await stage()
+  expect(opened).toMatchObject({ mode: '3d', layers: ['What is around it', 'What it is made of', 'Where it runs'], spread: 300 })
+  expect(opened.camera).toEqual(opened.whole)
+
+  await page.keyboard.press('2')
+  await expect.poll(async () => (await stage()).mode).toBe('2d')
+  await viewAtRest(page)
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(28)
+  expect(errors).toEqual([])
+})
+
 /** A page of each of the app's two interfaces. */
 const INTERFACES = [
   { ui: 'classic', query: 'sample=tiny' },
@@ -272,3 +308,29 @@ for (const { ui, query } of INTERFACES) {
     await expect.poll(() => drawingName(page)).toBe(found[0])
   })
 }
+
+test('on the tab “Data” the card “When an event fails” comes after “Event pipeline” and opens in 3D by itself: on its saved view “Overview”, with both of its layers shown', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: /^Data$/ }).click()
+  await expect(tabInFront(page)).toHaveText('Data')
+  expect(await cardNames(page)).toEqual(['Event pipeline', 'When an event fails'])
+
+  await page.locator(`${DIALOG} .ex-card`, { hasText: 'When an event fails' }).click()
+  await expect.poll(() => drawingName(page)).toBe('When an event fails')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('3d')
+  await viewAtRest(page)
+  const seen = await page.evaluate(() => {
+    const { useDoc, bridge } = window.__app
+    const { layers, views } = useDoc.getState().doc
+    const saved = views.find((one: { name: string }) => one.name === 'Overview')
+    const pose = bridge.camera?.getPose()
+    const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    return {
+      shown: layers.filter((layer: { visible: boolean }) => layer.visible).map((layer: { name: string }) => layer.name),
+      onOverview: Boolean(saved && pose && apart(pose.position, saved.pose.position) < 0.5 && apart(pose.target, saved.pose.target) < 0.5),
+    }
+  })
+  expect(seen).toEqual({ shown: ['Failed events', 'The path of an event'], onOverview: true })
+})

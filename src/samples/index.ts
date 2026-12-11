@@ -6,10 +6,11 @@ import { artTest } from './artTest'
 import type { CategoryId } from './categories'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
 import { c4Deployment } from './bikeShare/c4Deployment'
+import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
 import { releaseInSteps } from './bikeShare/release'
 import { threatsAndFixes } from './bikeShare/threats'
-import { eventPipeline } from './eventPipeline'
+import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
 import { alarmAtNight } from './factory/alarmAtNight'
 import { emailsFiltered } from './factory/emailsFiltered'
@@ -226,6 +227,15 @@ const REGISTRY: Sample[] = [
     build: eventPipeline,
   },
   {
+    id: 'when-an-event-fails',
+    name: 'When an event fails',
+    description: 'The event pipeline with a second layer under it: failed events wait in a dead-letter queue until they are replayed.',
+    category: 'data',
+    // What fails drops to the sheet below: that is seen where the sheets stand apart, so it opens in 3D.
+    opens: { mode: '3d', view: 'Overview' },
+    build: whenAnEventFails,
+  },
+  {
     id: 'release-in-steps',
     name: 'A release, rolled out in steps',
     description: 'A new version takes over from the old one in phases: one server first, then half of them, then all.',
@@ -260,6 +270,15 @@ const REGISTRY: Sample[] = [
     // One sheet of nodes that hold nodes: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: c4Deployment,
+  },
+  {
+    id: 'c4-in-layers',
+    name: 'A bike share in layers',
+    description: "A C4 model of a city's bike share on three layers: who uses it, the containers it is made of, and a dotted line from each to its machine.",
+    category: 'c4',
+    // Three sheets one over the other say little in the flat view: it opens in 3D, on its saved view of the whole.
+    opens: { mode: '3d', view: 'Overview' },
+    build: c4InLayers,
   },
   {
     id: 'line-to-finish',

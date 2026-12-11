@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New example: "A bike share in layers". A C4 model of a city's bike share on three layers: who uses it, the
+  containers it is made of, and a dotted line from each to its machine. Find it in "Browse examples" under
+  "C4"; it opens in 3D.
+- A new example on the tab "Data": "When an event fails". It opens in 3D on two layers: the event pipeline
+  above, and under it the dead letters where a failed event waits, the replay that puts it back on the stream
+  and the person on call who is told.
 - A blueprint drawn with the pack "Open Factory Spec" runs as a factory: a stage is a step that an agent does,
   the foreman and workers are agents, a human gate is a person's step, and automations and webhook sources
   start work. A line from a stage to its worker says who does the stage: the worker is busy while the stage

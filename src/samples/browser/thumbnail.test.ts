@@ -112,10 +112,12 @@ describe('the cards of the examples browser', () => {
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
+      'when-an-event-fails',
       'release-in-steps',
       'threats-and-fixes',
       'c4-three-levels',
       'c4-deployment',
+      'c4-in-layers',
       'line-to-finish',
       BLANK,
     ])
@@ -132,9 +134,9 @@ describe('the cards of the examples browser', () => {
     for (const id of forTesting) expect(cards.some((c) => c.id === id), id).toBe(false)
   })
 
-  it('has twenty-two cards: twenty-one examples and the blank diagram', () => {
-    expect(cards).toHaveLength(22)
-    expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(21)
+  it('has twenty-four cards: twenty-three examples and the blank diagram', () => {
+    expect(cards).toHaveLength(24)
+    expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(23)
     expect(cards[0].id).toBe('agent-platform-2027')
     expect(cards[cards.length - 1].id).toBe(BLANK)
   })

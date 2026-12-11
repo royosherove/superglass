@@ -4,6 +4,7 @@ import type { ContentBuilder, LinkSpec, ShapeSpec } from '../builder'
 import { explain } from '../explain'
 import type { Explained } from '../explain'
 import { background, layerTint } from '../palette'
+import { boxed } from './cast'
 
 /**
  * "A bike share in three levels": a C4 model of a city's bike share, one level inside the other.
@@ -26,8 +27,8 @@ import { background, layerTint } from '../palette'
  * The drawing is marked as a picture: it shows how the bike share is built, and is no factory to run.
  */
 
-/** The words on a C4 box: its name, and under it its kind in square brackets, with the technology after a colon where it has one. */
-export const boxed = (name: string, kind: string, technology?: string): string => `${name}\n[${technology ? `${kind}: ${technology}` : kind}]`
+/** The words on a C4 box, as the cast of the bike share writes them: handed on to the drawings that read them from here. */
+export { boxed }
 
 /** The containers of the bike share by their keys, each as the C4 shape and the words it is drawn with wherever it stands: here and in the deployment diagram. */
 export const CONTAINERS = {
