@@ -9,6 +9,7 @@ import { variableValue, variableWritten } from '../src/api/variables.mjs'
 import { headersSaying, isHealthName, sentHeader } from '../src/api/wire.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { NAME } from '../src/name.mjs'
+import { EXPORT_FORMATS, isExportFormat } from '../server'
 import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
 import { commandName } from './host/installed'
 
@@ -21,6 +22,24 @@ import { commandName } from './host/installed'
  */
 
 export const DEFAULT_SERVER_PORT = 4317
+
+/**
+ * The file's name in a `Content-Disposition` header, or undefined where the header names none. It is a name
+ * and never a path: decoded once, then cut to its last part by either separator, because a server that is
+ * not the person's own may send any path.
+ */
+export function fileNameSent(disposition: string): string | undefined {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  let name = /filename="([^"]*)"/i.exec(disposition)?.[1]
+  if (encoded) {
+    try {
+      name = decodeURIComponent(encoded)
+    } catch {
+      // A broken escape: the plain name will do.
+    }
+  }
+  return name?.split(/[\\/]/).pop()
+}
 
 /** The address the server listens on unless told otherwise (`SUPERGLASS_PORT` moves the port). */
 export function defaultServerUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -467,22 +486,11 @@ export class ArchClient {
   async export(id: string, format: string, options: ExportRequestOptions = {}): Promise<ExportedFile> {
     const answer = await this.send('POST', `${ArchClient.at(id)}/export`, { body: { format, options }, headers: { Accept: '*/*' } })
     if (answer.status < 200 || answer.status >= 300) throw ArchClient.refusal(answer)
-    const disposition = String(answer.headers['content-disposition'] ?? '')
-    const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
-    const plain = /filename="([^"]*)"/i.exec(disposition)?.[1]
-    let filename = plain ?? `diagram.${format}`
-    if (encoded) {
-      try {
-        filename = decodeURIComponent(encoded)
-      } catch {
-        // A broken escape: the plain name will do.
-      }
-    }
     const said = sentHeader(answer.headers, 'said')
     return {
       bytes: new Uint8Array(answer.body),
       mime: String(answer.headers['content-type'] ?? 'application/octet-stream').split(';')[0].trim(),
-      filename,
+      filename: fileNameSent(String(answer.headers['content-disposition'] ?? '')) ?? `diagram.${isExportFormat(format) ? EXPORT_FORMATS[format].extension : format}`,
       renderer: sentHeader(answer.headers, 'renderer') === 'browser' ? 'browser' : 'node',
       ...(typeof said === 'string' ? { said: decodeURIComponent(said) } : {}),
     }

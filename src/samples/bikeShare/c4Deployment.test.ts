@@ -70,8 +70,8 @@ describe('where a bike share runs', () => {
     expect(drawing.diagrams).toBeUndefined()
   })
 
-  it('draws the seven containers of “A bike share in three levels” with the very shapes and words they have there', () => {
-    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.concept, node.size])
+  it('draws seven of the eight containers of “A bike share in three levels”, all but Payments, with the very shapes and words they have there', () => {
+    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).filter((node) => called(node) !== 'Payments').map((node) => [node.label, node.concept, node.size])
     const here = Object.values(doc().nodes).filter((node) => node.kind !== 'zone' && node.concept !== 'c4-infrastructure-node')
     expect(inModel).toHaveLength(7)
     expect(here.map((node) => [node.label, node.concept, node.size]).sort()).toEqual(inModel.sort())

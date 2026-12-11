@@ -9,6 +9,8 @@ import type { ArchDocument, DiagramContent, NodeItem } from '../../model/types'
 import { flowShape } from '../quality'
 import { registerTestThemes } from '../testThemes'
 import { c4Model } from './c4Model'
+import { CAST } from './cast'
+import { INSIDES } from './insides'
 import { threatsAndFixes } from './threats'
 
 /**
@@ -35,6 +37,8 @@ const lines = (drawing: ArchDocument, which: Level): string[][] => {
   const { nodes, edges } = level(drawing, which)
   return Object.values(edges).map((edge) => [called(nodes[edge.source.nodeId]), called(nodes[edge.target.nodeId]), (edge.label ?? '').replace('\n', ' ')])
 }
+/** What a person reads who asks about a shape. */
+const said = (drawing: ArchDocument, node: NodeItem): string => wordsOf(explanationOf(drawing, node.explainedBy)?.blocks ?? [])
 /** A level as its own drawing, as the checks of a flow read one. */
 const alone = (drawing: ArchDocument, which: Level): ArchDocument => ({ ...drawing, ...level(drawing, which) })
 
@@ -75,7 +79,7 @@ describe('a bike share in three levels', () => {
     ])
   })
 
-  it('opens the bike share into its seven containers, a database and a message queue among them, in the diagram inside it', () => {
+  it('opens the bike share into its eight containers, a database and a message queue among them, in the diagram inside it', () => {
     const drawing = doc()
     const system = shapes(drawing, 'context').find((node) => called(node) === 'Bike share')
     expect(system?.explodesTo).toBe(LEVELS.containers)
@@ -88,20 +92,41 @@ describe('a bike share in three levels', () => {
       ['Gateway', 'c4-container'],
       ['Dock events', 'c4-queue'],
       ['Rentals', 'c4-container'],
+      ['Payments', 'c4-container'],
       ['Rentals database', 'c4-database'],
     ])
     expect(lines(drawing, 'containers')).toEqual([
       ["Rider's app", 'Gateway', 'Asks for a bike [JSON/HTTPS]'],
-      ['Workshop page', 'Gateway', 'Lists broken bikes [JSON/HTTPS]'],
-      ['Dock', 'Gateway', 'Reports each bike [JSON/HTTPS]'],
+      ['Workshop page', 'Gateway', 'Gets broken bikes [JSON/HTTPS]'],
+      ['Dock', 'Gateway', 'Reports and takes orders [JSON/HTTPS]'],
       ['Gateway', 'Rentals', 'Passes on each request [JSON/HTTPS]'],
       ['Gateway', 'Dock events', 'Queues each report [AMQP]'],
       ['Dock events', 'Rentals', 'Delivers each report [AMQP]'],
       ['Rentals', 'Rentals database', 'Reads and writes [SQL]'],
+      ['Rentals', 'Payments', 'Asks for each charge [JSON/HTTPS]'],
     ])
   })
 
-  it('opens the rentals container into its four components, in the diagram inside it, and no shape opens any further', () => {
+  it('names what each container is made with on its second line: Flutter, React, C, Go, RabbitMQ, Java, Java and MySQL', () => {
+    expect(shapes(doc(), 'containers').map((node) => node.label.split('\n')[1])).toEqual([
+      '[Container: Flutter]',
+      '[Container: React]',
+      '[Container: C]',
+      '[Container: Go]',
+      '[Container: RabbitMQ]',
+      '[Container: Java]',
+      '[Container: Java]',
+      '[Container: MySQL]',
+    ])
+  })
+
+  it('draws every container as the cast of the bike share has it: its shape, its words and what it does', () => {
+    const drawing = doc()
+    const does = (node: NodeItem): string => said(drawing, node).replace(/ Open it to see [^.]+\.$/, '')
+    expect(shapes(drawing, 'containers').map((node) => [node.concept, node.label, does(node)])).toEqual(Object.values(CAST).map((container) => [container.concept, container.label, container.says]))
+  })
+
+  it('opens the rentals container into its four components, in the diagram inside it', () => {
     const drawing = doc()
     const rentals = shapes(drawing, 'containers').find((node) => called(node) === 'Rentals')
     expect(rentals?.explodesTo).toBe(LEVELS.components)
@@ -111,16 +136,23 @@ describe('a bike share in three levels', () => {
       ['Unlocking', 'c4-component'],
       ['Dock reports', 'c4-component'],
       ['Rides', 'c4-component'],
-      ['Payments', 'c4-component'],
+      ['Fares', 'c4-component'],
     ])
     expect(lines(drawing, 'components')).toEqual([
       ['Unlocking', 'Rides', 'Starts a ride'],
       ['Dock reports', 'Rides', 'Ends a ride'],
-      ['Rides', 'Payments', 'Charges the ride'],
+      ['Rides', 'Fares', 'Asks for the fare'],
     ])
-    const opening = (Object.keys(LEVELS) as Level[]).flatMap((which) => shapes(drawing, which).filter((node) => node.explodesTo).map(called))
-    expect(opening).toEqual(['Bike share', 'Rentals'])
-    expect(Object.keys(drawing.diagrams ?? {})).toEqual([LEVELS.containers, LEVELS.components])
+  })
+
+  it('opens each diagram of the list by the shapes that its row names, under the name of its row, and no other shape opens', () => {
+    const drawing = doc()
+    const inside = Object.entries(drawing.diagrams ?? {})
+    expect(inside.map(([id, diagram]) => [id, diagram.name])).toEqual(INSIDES.map((row) => [`g_${row.key}`, row.name]))
+    /** Every sheet with what the ids of its shapes begin with before their keys: the main diagram, then each diagram inside. */
+    const sheets: Array<[string, DiagramContent]> = [['n_', drawing], ...inside.map(([id, diagram]): [string, DiagramContent] => [`n_${id.slice('g_'.length)}_`, diagram])]
+    const opening = sheets.flatMap(([prefix, sheet]) => Object.values(sheet.nodes).flatMap((node) => (node.explodesTo ? [[node.id.slice(prefix.length), node.explodesTo]] : [])))
+    expect(opening.sort()).toEqual(INSIDES.flatMap((row) => row.opens.map((shape) => [shape, `g_${row.key}`])).sort())
   })
 
   it('ends each line of the context at its container one level down, and each line of the rentals container at its component', () => {
@@ -136,7 +168,7 @@ describe('a bike share in three levels', () => {
     expect(ways('context', 'containers')).toEqual([
       ['Rider', 'Bike share', 'goes in at', "Rider's app"],
       ['Mechanic', 'Bike share', 'goes in at', 'Workshop page'],
-      ['Bike share', 'Payment provider', 'comes out of', 'Rentals'],
+      ['Bike share', 'Payment provider', 'comes out of', 'Payments'],
       ['Bike share', 'Map service', 'comes out of', "Rider's app"],
     ])
     expect(ways('containers', 'components')).toEqual([
@@ -194,13 +226,18 @@ describe('a bike share in three levels', () => {
     }
   })
 
-  it('explains every shape in one or two sentences, and says of the two shapes that open what is inside them', () => {
+  it('explains every shape in one or two sentences, and ends the explanation of each shape that opens with the sentence of its row in the list: the bike share its containers, the rentals service its components', () => {
     const drawing = doc()
-    const said = (node: NodeItem): string => wordsOf(explanationOf(drawing, node.explainedBy)?.blocks ?? [])
     for (const which of Object.keys(LEVELS) as Level[]) {
-      for (const node of shapes(drawing, which)) expect(said(node), node.label).toMatch(/^[A-Z][^.]+\.( [A-Z][^.]+\.)?$/)
+      for (const node of shapes(drawing, which)) expect(said(drawing, node), node.label).toMatch(/^[A-Z][^.]+\.( [A-Z][^.]+\.)?$/)
     }
-    const opens = (which: Level, name: string): string => said(shapes(drawing, which).find((node) => called(node) === name) as NodeItem)
+    for (const sheet of [drawing, ...Object.values(drawing.diagrams ?? {})]) {
+      for (const node of Object.values(sheet.nodes)) {
+        const row = INSIDES.find((one) => `g_${one.key}` === node.explodesTo)
+        expect(said(drawing, node).match(/ (Open it to see [^.]+\.)$/)?.[1], node.label).toBe(row?.opensWith)
+      }
+    }
+    const opens = (which: Level, name: string): string => said(drawing, shapes(drawing, which).find((node) => called(node) === name) as NodeItem)
     expect(opens('context', 'Bike share')).toMatch(/ Open it to see its containers\.$/)
     expect(opens('containers', 'Rentals')).toMatch(/ Open it to see its components\.$/)
   })
@@ -233,8 +270,8 @@ describe.each(THEMES)('a bike share in three levels, in the %s theme', (theme) =
 
   it.each([
     { which: 'context', sources: ['Rider', 'Mechanic'], sinks: ['Payment provider', 'Map service'] },
-    { which: 'containers', sources: ["Rider's app", 'Workshop page', 'Dock'], sinks: ['Rentals database'] },
-    { which: 'components', sources: ['Unlocking', 'Dock reports'], sinks: ['Payments'] },
+    { which: 'containers', sources: ["Rider's app", 'Workshop page', 'Dock'], sinks: ['Payments', 'Rentals database'] },
+    { which: 'components', sources: ['Unlocking', 'Dock reports'], sinks: ['Fares'] },
   ] as const)('has a data flow on the level of the $which that starts at $sources, ends at $sinks and strands nothing on the way', ({ which, sources, sinks }) => {
     const drawing = doc(theme)
     const flow = flowShape(alone(drawing, which))

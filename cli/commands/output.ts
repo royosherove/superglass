@@ -4,7 +4,9 @@ import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../serve
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
+import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
+import { fileEndsRead } from '../../src/model/fileEnds'
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, keyValues, list, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
@@ -13,7 +15,7 @@ import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { writeOutput } from '../files'
-import { pathInMarks, pathSaid } from '../pathSaid'
+import { isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
 import { noSuchStep, bytes as size, wrapped } from '../format'
 import { commandName } from '../host/installed'
 import { expandHome, openDiagram } from '../where'
@@ -95,6 +97,33 @@ export function runOptionsInFlags(message: string): string {
   return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second)"/g, (_all, field: string) => (field === 'whatIf' ? '--what-if' : `--${field}`))
 }
 
+/** The endings of a file of a kind of export, each with its dot: the ones that the MCP server holds a file to. */
+function endingsOf(format: ExportFormat): readonly string[] {
+  if (format === 'jpeg') return ['.jpg', '.jpeg']
+  return format === 'json' ? fileEndsRead('drawing') : [`.${EXPORT_FORMATS[format].extension}`]
+}
+
+/** Whether a person reads a name whole: on one line, with no control and no invisible character, and no blank or dot at its end. */
+function isReadWhole(name: string): boolean {
+  return isPath(name) && withoutUnseen(name) === name && !/[\s.]$/.test(name)
+}
+
+/**
+ * Where an export is written under its own name: in this folder and nowhere else. A server may have sent the
+ * name, so it is held to what the app's own names are: read whole, with an ending of the kind that was asked for.
+ * @throws CliError (exit 4) when the name is not such a name of a file in the folder
+ */
+function inFolder(folder: string, name: string, format: ExportFormat): string {
+  const where = path.resolve(folder, name)
+  const refused = (why: string): CliError =>
+    new CliError(`The server named the file ${show(name)}, which ${why}, so nothing was written: use --out <file> to name the file yourself.`, EXIT.refused)
+  if (name === '' || name.length > LONGEST_PATH || path.dirname(where) !== path.resolve(folder)) throw refused('is not a file name')
+  if (!isReadWhole(name)) throw refused('holds an invisible or control character or ends with a space or a dot')
+  const endings = endingsOf(format)
+  if (!endings.some((end) => name.toLowerCase().endsWith(end))) throw refused(`does not end in ${endings.join(' or ')}`)
+  return where
+}
+
 async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: string | undefined, options: ExportRequestOptions, command: string): Promise<Outcome | null> {
   const toStdout = out === '-'
   if (toStdout && ctx.json) throw new UsageError('--out - writes the file itself to standard output, so it cannot be combined with --json.', command)
@@ -122,10 +151,12 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
     if (file.said !== undefined) ctx.io.err(file.said)
     return null
   }
-  const where = path.resolve(ctx.io.cwd, expandHome(out ?? file.filename, ctx.io.home))
-  // Asked before anything is written: a file that would be a diagram's second one in its folder.
-  refuseSecondFile(handle.workspace(), where)
-  const target = await writeOutput(where, file.bytes)
+  const where = out === undefined ? inFolder(ctx.io.cwd, file.filename, format) : path.resolve(ctx.io.cwd, expandHome(out, ctx.io.home))
+  // Asked before anything is written: a file that would be a diagram's second one in its folder. With no --out
+  // that folder is the one where the person stands, whatever folder a server says its diagrams are in.
+  refuseSecondFile(out === undefined ? ctx.io.cwd : handle.workspace(), where)
+  // Only --out is a name that the person typed: an export's own name never replaces a file.
+  const target = await writeOutput(where, file.bytes, { replace: out !== undefined })
   return {
     json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, mime: file.mime, renderer: file.renderer, ...(file.said === undefined ? {} : { said: file.said }) },
     text: `Wrote ${pathSaid(target)} (${how})${file.said === undefined ? '' : `\n${file.said}`}`,
@@ -220,7 +251,8 @@ Options
                          (default: from the extension of --out)
   --what <what>          diagram (default), story, results, trace, factory, bottleneck, movie or document
 ${RUN_HELP}
-  -o, --out <file>       where to write it (default: the diagram's name in the current folder);
+  -o, --out <file>       where to write it, replacing a file that is there (default: a new file
+                         with the diagram's name in the current folder);
                          - writes it to standard output
   --view <2d|3d>         pictures and video: the flat view from above, or the 3D view (default 3d)
   --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
@@ -314,7 +346,8 @@ Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
-  -o, --out <file>       where to write it: .png (default: the diagram's name), .jpg or .webp
+  -o, --out <file>       where to write it, a .png, .jpg or .webp, replacing a file that is there
+                         (default: a new .png with the diagram's name in the current folder)
   --view <3d|2d>         the 3D view (default), or the flat view from above
   --camera <name>        iso (default), top, front, side, or a saved view's name or id
   --width <px>           size in pixels (default ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height})

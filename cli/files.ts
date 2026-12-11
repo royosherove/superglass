@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { isatty } from 'node:tty'
 import { DEFAULT_MAX_BODY } from '../server'
@@ -139,11 +139,22 @@ export async function writeDiagramFile(file: string, document: ArchDocument): Pr
   }
 }
 
-/** Writes exported bytes, creating the folder when needed. Returns the absolute path. */
-export async function writeOutput(file: string, bytes: Uint8Array): Promise<string> {
+/**
+ * Writes exported bytes, creating the folder when needed. Returns the absolute path.
+ * `replace: false` is for a name that the person did not type: the file is only ever made new.
+ * @throws CliError (exit 4) when `replace` is false and something is there already: nothing is written
+ */
+export async function writeOutput(file: string, bytes: Uint8Array, { replace }: { replace: boolean } = { replace: true }): Promise<string> {
   const target = path.resolve(file)
   await mkdir(path.dirname(target), { recursive: true })
-  await writeFile(target, bytes)
+  try {
+    // 'wx' makes the file or fails in one step, so a file that appears after any look is not written over either.
+    await writeFile(target, bytes, replace ? {} : { flag: 'wx' })
+  } catch (error) {
+    if (replace || (error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    const there = await lstat(target).then((found) => (found.isDirectory() ? 'folder' : 'file'), () => 'file')
+    throw new CliError(`There is already a ${there} at ${pathSaid(target)}, so nothing was written: use --out <file> to name the file yourself (--out replaces a file that is there).`, EXIT.refused)
+  }
   return target
 }
 

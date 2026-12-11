@@ -448,8 +448,12 @@ Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 | `superglass scaffold <diagram> [--out <folder>] [--dry-run] [--force] [--phase <name>]` | a starter repository made from the drawing: a README that tells its story and says where to begin, a folder for every agent, a page for every gate, store, model, tool, pipeline, test suite and environment, the drawing and its design under `docs`. Every place the drawing does not answer says `TO WRITE:`; nothing is invented. `--force` writes an earlier starter again and keeps every file a person changed. [scaffold.md](scaffold.md) |
 
 `--format` may be left out when `--out` has the extension; `--out` may be left out (the file is then named after
-the diagram, in the current folder); `--out -` writes the file to standard output. A file that would be a
-diagram's second one in its folder is not written: the command names the file that is there and exits with 4.
+the diagram, in the current folder); `--out -` writes the file to standard output. Without `--out` nothing is
+overwritten: if a file or a folder already has that name, the command writes nothing, says so and exits with 4.
+The same happens if a server names the file and the name does not end with the format's extension, holds an
+invisible or control character, or ends with a space or a dot. With `--out` the file you name is written,
+replacing one that exists. A file that would be a diagram's second one in its folder is not written: the command
+says which file is there and exits with 4.
 
 | Flag | [Export option](api.md#exports) | |
 | --- | --- | --- |
@@ -722,7 +726,7 @@ $ superglass apply checkout ops.json --json
 | 1 | failed while doing it: an export that went wrong, a file that could not be written |
 | 2 | the command line is wrong: unknown command or option, missing argument. The message suggests the nearest name. |
 | 3 | there is no such diagram or file |
-| 4 | refused: an operation that cannot be applied (nothing was changed; `opIndex` says which), an id that is taken, a stale `--if-revision`, a file that is not a diagram, a what-if or a step that is not there. Also `superglass run` when an expectation of the scenario is not met, `superglass check` when something is wrong with the picture, and `superglass new --from-open-factory` when a file that the spec names could not be read: these three still print their answer |
+| 4 | refused: an operation that cannot be applied (nothing was changed; `opIndex` says which), an id that is taken, a stale `--if-revision`, a file that is not a diagram, a what-if or a step that is not there, an export without `--out` whose file name is taken, or whose name from a server is refused. Also `superglass run` when an expectation of the scenario is not met, `superglass check` when something is wrong with the picture, and `superglass new --from-open-factory` when a file that the spec names could not be read: these three still print their answer |
 | 5 | something the command needs is not there: no server answering where one was asked for, the web app not built, Chromium not installed, the command itself not built |
 
 ---

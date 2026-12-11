@@ -22,7 +22,7 @@ export const CAST = {
   gateway: { concept: 'c4-container', label: boxed('Gateway', 'Container', 'Go'), says: 'The one way in for the app, the workshop page and the docks, where each caller is checked.' },
   dock_events: { concept: 'c4-queue', label: boxed('Dock events', 'Container', 'RabbitMQ'), says: 'Holds what the docks report until the rentals service has read it.' },
   rentals: { concept: 'c4-container', label: boxed('Rentals', 'Container', 'Java'), says: 'Follows every ride, from the bike taken to the bike back, and works out what it costs.' },
-  payments: { concept: 'c4-container', label: boxed('Payments', 'Container', 'Java'), says: 'Asks the payment provider to charge each ride, and to give the money back after a mistake.' },
+  payments: { concept: 'c4-container', label: boxed('Payments', 'Container', 'Java'), says: 'Asks the payment provider to charge each ride, with keys that no other service holds.' },
   database: { concept: 'c4-database', label: boxed('Rentals database', 'Container', 'MySQL'), says: 'Keeps the riders, the bikes and every ride.' },
 } as const satisfies Record<string, Container>
 
@@ -39,7 +39,7 @@ interface Call {
 /** The eight calls between the containers. */
 export const CALLS: readonly Call[] = [
   { from: 'riders_app', to: 'gateway', what: 'Asks for a bike', how: 'JSON/HTTPS' },
-  { from: 'workshop_page', to: 'gateway', what: 'Lists broken bikes', how: 'JSON/HTTPS' },
+  { from: 'workshop_page', to: 'gateway', what: 'Gets broken bikes', how: 'JSON/HTTPS' },
   { from: 'dock', to: 'gateway', what: 'Reports and takes orders', how: 'JSON/HTTPS' },
   { from: 'gateway', to: 'rentals', what: 'Passes on each request', how: 'JSON/HTTPS' },
   { from: 'gateway', to: 'dock_events', what: 'Queues each report', how: 'AMQP' },

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `superglass export` and `superglass screenshot` without `--out` no longer overwrite a file. If the name is
+  taken, the command writes nothing, says so and exits with 4; use `--out <file>` to name the file yourself.
+  Where a server names the file, a folder in that name is dropped, so the file stays in the current folder.
+  A server's name that does not end with the format's extension, holds an invisible or control character,
+  or ends with a space or a dot is refused the same way.
+- The example "A bike share in three levels" (File, "Browse examples", the tab "C4") now has eight containers:
+  "Payments" is a service of its own, and the rentals service asks it for each charge. Each container names
+  what it is built with (React for the workshop page, C for the dock, RabbitMQ for the queue), here and in
+  "Where a bike share runs". Among the components of Rentals, "Fares" works out what a ride costs.
 - `superglass new --from-open-factory <folder> --dry-run` now reads a factory folder written in the Open
   Factory Spec and says what it holds: the factory's name, how many stages, gates and transitions its
   blueprint has, which worker is the foreman, its workers by name, how many automations, runners, webhooks,

@@ -175,6 +175,13 @@ folders that were written last.
 **Only when you type the command.** A command writes the file or the folder you name in it
 (`superglass export --out <file>`, `superglass scaffold --out <folder>`,
 `superglass agent bench --out <file>`, `superglass describe --out <file>`).
+Without `--out`, `superglass export` and `superglass screenshot` write one new file in the current folder
+and never overwrite one. The file is named after the diagram; where the command asks a server, that server
+names it. Only what follows the last `/` or `\` of that name is used, so the file never lands in another
+folder. The command writes nothing if that name does not end with the format's extension, holds a control
+character or one of the invisible characters that Superglass keeps out of its own file names (a zero-width
+space, a filler, a variation selector, a direction mark), or ends with a space or a dot. The joiners that
+Persian, Hindi and emoji are written with (U+200C, U+200D) and the selector behind an emoji are allowed.
 `superglass skill install` copies the Superglass skill to where an agent program looks for skills:
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
