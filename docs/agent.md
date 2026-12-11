@@ -1314,9 +1314,9 @@ server again.
 The diagram's and the workspace's event streams (`GET /api/diagrams/:id/events` and `GET /api/events`) send
 an `agents` event that lists the chats whose agent is working now: each time an agent starts or stops
 working, and right after `hello` if one is working then. The app shows its “Agent at work” sign from it.
-These two streams are not under `/api/agent`, so the stricter rule above does not hold for them: any page
-served from localhost can read the list (two ids for each chat, no text). [api.md](api.md#events) has the
-fields.
+These two streams are not under `/api/agent`, but this event follows the stricter rule above: it goes only
+to a stream that the app's own page or a program opened. A page served from another port of this machine can
+open the streams and gets their other events, but not this one. [api.md](api.md#events) has the fields.
 
 ### `GET /api/agent/chats`
 

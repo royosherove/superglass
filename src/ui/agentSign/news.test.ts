@@ -74,7 +74,7 @@ describe('the news of who is at work, as a tab keeps it', () => {
       JSON.stringify({ at: 'c1' }),
       JSON.stringify({ at: { 0: good } }),
       news(...Array.from({ length: 10_000 }, (_, at) => entry(`c${at}`, 'flow', 0))),
-      news(...Array.from({ length: 17 }, (_, at) => entry(`c${at}`, 'flow', 0))),
+      news(...Array.from({ length: 33 }, (_, at) => entry(`c${at}`, 'flow', 0))),
       news(good, null),
       news(good, 'c1'),
       news(good, { ...good, chat: MARKUP }),
@@ -111,8 +111,8 @@ describe('the news of who is at work, as a tab keeps it', () => {
     expect(told().map((run) => Object.keys(run).sort())).toEqual([['began', 'chat', 'diagram']])
   })
 
-  it('takes sixteen runs at the most', () => {
-    agentsNews(news(...Array.from({ length: 16 }, (_, at) => entry(`c${at}`, 'flow', 0))))
-    expect(told()).toHaveLength(16)
+  it('takes thirty-two runs at the most', () => {
+    agentsNews(news(...Array.from({ length: 32 }, (_, at) => entry(`c${at}`, 'flow', 0))))
+    expect(told()).toHaveLength(32)
   })
 })

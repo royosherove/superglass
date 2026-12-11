@@ -53,7 +53,7 @@ const CONFIG = {
   ],
 }
 
-async function serve(folder: string): Promise<RunningServer> {
+async function serve(folder: string, limits = CONFIG.limits): Promise<RunningServer> {
   const appDir = path.join(folder, 'app')
   const diagrams = path.join(folder, 'diagrams')
   await mkdir(appDir, { recursive: true })
@@ -61,7 +61,7 @@ async function serve(folder: string): Promise<RunningServer> {
   await writeFile(path.join(appDir, 'index.html'), '<!doctype html><title>Superglass test app</title>')
   // The fake agent writes down which processes it is, and where it runs, in a file this test can find.
   const harnesses = CONFIG.harnesses.map((harness) => (harness.id === 'fake' ? { ...harness, env: { FAKE_PIDS: path.join(folder, 'pids-{chatId}.json') } } : harness))
-  await writeFile(path.join(diagrams, 'agent.json'), JSON.stringify({ ...CONFIG, harnesses }))
+  await writeFile(path.join(diagrams, 'agent.json'), JSON.stringify({ ...CONFIG, limits, harnesses }))
   const server = await startServer({ dir: diagrams, port: 0, appDir })
   await server.workspace.create({
     id: 'flow',
@@ -110,10 +110,10 @@ interface Sent {
 /** A chat's event stream, read one event at a time. */
 const listen = (chatId: string, at: string = base) => listenTo(`/api/agent/chats/${chatId}/events`, at)
 
-/** An event stream of the server, read one event at a time. */
-async function listenTo(pathname: string, at: string = base) {
+/** An event stream of the server, read one event at a time. `headers` are what a browser adds for the page that opens it. */
+async function listenTo(pathname: string, at: string = base, headers: Record<string, string> = {}) {
   const stop = new AbortController()
-  const response = await fetch(at + pathname, { signal: stop.signal })
+  const response = await fetch(at + pathname, { signal: stop.signal, headers })
   expect(response.headers.get('content-type')).toContain('text/event-stream')
   const reader = (response.body as ReadableStream<Uint8Array>).getReader()
   const decoder = new TextDecoder()
@@ -470,7 +470,7 @@ describe('who is at work', () => {
   const sendAs = (label: string, chatId: string, message: string) =>
     raw('POST', `/api/agent/chats/${chatId}/turns`, { 'Content-Type': 'application/json', ...headersSaying({ client: label }) }, JSON.stringify({ diagram: 'flow', message }))
 
-  it('tells every open stream who is at work when a turn starts and when it ends, with no word of the message, the folder or what the agent did', async () => {
+  it('tells the streams of a program who is at work when a turn starts and when it ends, with no word of the message, the folder or what the agent did', async () => {
     const streams = [await listenTo('/api/diagrams/flow/events'), await listenTo('/api/events')]
     expect((await call('POST', '/api/agent/chats/w1/turns', { diagram: 'flow', message: 'fake:add a queue please', folder: root })).status).toBe(202)
     for (const stream of streams) {
@@ -545,6 +545,77 @@ describe('who is at work', () => {
     expect(later.at[0].for).toBeLessThan(600_000)
     await chat.until('done')
     for (const stream of [early, late, chat]) stream.close()
+  })
+
+  /** On a server of its own, so that a row can change the drawing: the drawing of the other cases stays as it is. */
+  const onItsOwnServer = async (limits: typeof CONFIG.limits, row: (at: string) => Promise<void>): Promise<void> => {
+    const folder = await mkdtemp(path.join(tmpdir(), 'arch3d-agent-at-work-'))
+    const server = await serve(folder, limits)
+    try {
+      await row(server.url)
+    } finally {
+      await server.close()
+      await rm(folder, { recursive: true, force: true })
+    }
+  }
+  const STREAMS = ['/api/diagrams/flow/events', '/api/events']
+  /** The names of the events that a stream says up to its next change of a diagram. */
+  const upToAChange = async (stream: Stream): Promise<string[]> => (await stream.until('change')).map((sent) => sent.event)
+
+  it("tells the app's own page, by the headers that a browser adds to a stream that the page opens", async () => {
+    await onItsOwnServer(CONFIG.limits, async (at) => {
+      // A browser marks a request of the page that the server served as same-origin; some add the page's address too.
+      const asThePage: Record<string, Record<string, string>> = { o1: { 'Sec-Fetch-Site': 'same-origin' }, o2: { 'Sec-Fetch-Site': 'same-origin', Origin: at } }
+      for (const [chatId, headers] of Object.entries(asThePage)) {
+        const early = await Promise.all(STREAMS.map((pathname) => listenTo(`${pathname}?client=browser-1a2b`, at, headers)))
+        const chat = await listen(chatId, at)
+        expect((await call('POST', `/api/agent/chats/${chatId}/turns`, { diagram: 'flow', message: 'fake:slow' }, at)).status).toBe(202)
+        for (const stream of early) expect(await said(stream)).toMatchObject({ at: [{ chat: chatId, diagram: 'flow' }] })
+        await chat.until('text')
+        const late = await Promise.all(STREAMS.map((pathname) => listenTo(`${pathname}?client=browser-1a2b`, at, headers)))
+        for (const stream of late) expect((await stream.until('agents')).map((sent) => sent.event)).toEqual(['hello', 'agents'])
+        await chat.until('done')
+        for (const stream of [...early, ...late]) expect(await said(stream)).toEqual({ at: [] })
+        for (const stream of [...early, ...late, chat]) stream.close()
+      }
+    })
+  })
+
+  it('does not tell a page of another port of this machine: its stream says every other event as before, and nothing of who is at work', async () => {
+    await onItsOwnServer(CONFIG.limits, async (at) => {
+      const pages: Array<Record<string, string>> = [{ Origin: 'http://127.0.0.1:9999' }, { Origin: 'http://localhost:9999', 'Sec-Fetch-Site': 'same-site' }, { Origin: 'http://[::1]:9999' }, { 'Sec-Fetch-Site': 'cross-site' }]
+      const open = () => Promise.all(pages.flatMap((headers) => STREAMS.map((pathname) => listenTo(pathname, at, headers))))
+      const change = async (label: string) => expect((await call('POST', '/api/diagrams/flow/ops', { ops: [{ op: 'addShape', concept: 'service', label }] }, at)).status).toBe(200)
+      const early = await open()
+      const program = await listenTo('/api/events', at)
+      const chat = await listen('x1', at)
+      expect((await call('POST', '/api/agent/chats/x1/turns', { diagram: 'flow', message: 'fake:slow' }, at)).status).toBe(202)
+      await chat.until('text')
+      // A stream that opens while the agent works: not after its hello either.
+      const late = await open()
+      await change('While it works')
+      await chat.until('done')
+      await change('After it ended')
+      for (const stream of [...early, ...late]) {
+        expect(await upToAChange(stream)).toEqual(['hello', 'change'])
+        expect(await upToAChange(stream)).toEqual(['change'])
+      }
+      // A program heard the start and the end in that time.
+      expect(await upToAChange(program)).toEqual(['hello', 'agents', 'change'])
+      expect(await upToAChange(program)).toEqual(['agents', 'change'])
+      for (const stream of [...early, ...late, program, chat]) stream.close()
+    })
+  })
+
+  it('names every chat whose agent is at work, up to the most that a server can be set to run at once', async () => {
+    await onItsOwnServer({ ...CONFIG.limits, turnSeconds: 60, maxRunning: 32 }, async (at) => {
+      const chats = Array.from({ length: 32 }, (_, count) => `m${count}`)
+      for (const chatId of chats) expect((await call('POST', `/api/agent/chats/${chatId}/turns`, { diagram: 'flow', message: 'fake:hang' }, at)).status).toBe(202)
+      const stream = await listenTo('/api/events', at)
+      const told = (await said(stream)) as { at: Array<{ chat: string }> }
+      expect(told.at.map((run) => run.chat)).toEqual(chats)
+      stream.close()
+    })
   })
 })
 

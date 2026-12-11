@@ -94,7 +94,7 @@ export interface AgentContext {
   thisComputerOnly?: boolean
   /** Who is asking: the request's label, or `api`. */
   clientOf: (req: IncomingMessage) => string
-  /** Sends who is at work to every open event stream, a diagram's and the workspace's alike: called when a turn about a diagram starts and when it ends. */
+  /** Sends who is at work to the open event streams, a diagram's and the workspace's alike, that the app's own page or a program opened: called when a turn about a diagram starts and when it ends. */
   tell: (at: AtWork[]) => void
 }
 
@@ -112,8 +112,8 @@ export interface AtWork {
 
 type TurnFrom = 'command' | 'page' | 'other'
 
-/** The most chats that the news of who is at work names: a reader takes no longer list. */
-const MOST_AT_WORK = 16
+/** The most chats that the news of who is at work names: as many as a server can be set to run at once (`maxRunning`), so the list is never cut. A reader takes no longer list. */
+const MOST_AT_WORK = 32
 
 /** Where a message came from, by the label of its request. */
 const fromOf = (label: string): TurnFrom => (label === 'cli' ? 'command' : label.startsWith('browser') ? 'page' : 'other')
@@ -310,7 +310,7 @@ function noSuchChat(chatId: string): string {
  * is sent to: the app itself, or a dev server that passes `/api` on to this one (it keeps the page's `Host`).
  * Programs (the CLI, a script, curl) send neither header.
  */
-function fromOwnPage(req: IncomingMessage): boolean {
+export function fromOwnPage(req: IncomingMessage): boolean {
   const site = req.headers['sec-fetch-site']
   if (site !== undefined && site !== 'same-origin' && site !== 'none') return false
   const { origin, host } = req.headers

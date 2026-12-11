@@ -37,7 +37,7 @@ import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../sr
 import { hasLoad } from '../src/model/factory'
 import { isMark } from '../src/model/formatMarks'
 import { NAME } from '../src/name.mjs'
-import { createAgentService } from './agent'
+import { createAgentService, fromOwnPage } from './agent'
 import { noAgents } from './agent/none'
 import { createVoiceService } from './voice'
 import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, pagesSaid } from './viewReach'
@@ -240,6 +240,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   let appBuilt = await hasApp(appDir)
   const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir })
   const streams = new Set<ServerResponse>()
+  /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
+  const agentStreams = new Set<ServerResponse>()
   /**
    * The view side of a diagram (docs/api.md, "The view"): who is following its event stream, and what the tab
    * that reported last says its person is looking at. Nothing here is saved: it describes open tabs.
@@ -279,7 +281,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     fail,
     clientOf,
     tell: (at) => {
-      for (const stream of streams) stream.write(`event: agents\ndata: ${JSON.stringify({ at })}\n\n`)
+      for (const stream of agentStreams) stream.write(`event: agents\ndata: ${JSON.stringify({ at })}\n\n`)
     },
   })
 
@@ -325,8 +327,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
     res.write('retry: 2000\n\n')
     write('hello', id === null ? { api: API_VERSION } : { id, revision })
-    // Who is at work, for a stream that opens while an agent runs: the news of that start came before it.
-    const at = agent.atWork()
+    // Who is at work is told by the rule of the routes under /api/agent: another page of this machine may read this stream, and hears none of it.
+    const hearsAgents = fromOwnPage(req)
+    // For a stream that opens while an agent runs: the news of that start came before it.
+    const at = hearsAgents ? agent.atWork() : []
     if (at.length > 0) write('agents', { at })
     const stop = workspace.onChange((change: ChangeEvent) => {
       if (id === null || change.id === id) write('change', change)
@@ -338,10 +342,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const beat = setInterval(() => res.write(': keep-alive\n\n'), 20_000)
     beat.unref()
     streams.add(res)
+    if (hearsAgents) agentStreams.add(res)
     req.on('close', () => {
       stop()
       clearInterval(beat)
       streams.delete(res)
+      agentStreams.delete(res)
       if (id === null) return
       followers.get(id)?.delete(follower)
       if (followers.get(id)?.size === 0) followers.delete(id)

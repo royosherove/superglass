@@ -2800,13 +2800,15 @@ data: {"id":"checkout","kind":"deleted","revision":5,"by":"api","modified":"2026
 - `change`: `kind` is `created`, `updated` or `deleted`; `revision` is the revision after the change; `by` is
   the [client label](#conventions) of whoever made it, or `file` when the file was changed on disk by another
   program.
-- `agents`: who is at work, on every stream: one entry for each chat whose agent is working on a diagram of
-  the workspace now, `{"at":[{"chat":"describe-1a2b","diagram":"checkout","from":"command","for":20000}]}`.
+- `agents`: who is at work, on every stream that the app's own page or a program opens (a page served from
+  another port of this machine gets the stream's other events, not this one): one entry for each chat whose
+  agent is working on a diagram of the workspace now,
+  `{"at":[{"chat":"describe-1a2b","diagram":"checkout","from":"command","for":20000}]}`.
   A diagram's own stream carries the entries of the other diagrams too: filter by `diagram`. `for` is how
   long the agent had worked when the event was sent, in milliseconds. `from` says who asked, by the
   [client label](#conventions) of the request: `command` for `cli` (the command line), `page` for a label that
   begins with `browser`, `other` for the rest and for no label (the app's own chat sends none, so it is
-  `other`). It is always the whole list, 16 entries at the most, and empty (`{"at":[]}`) when the last agent
+  `other`). It is always the whole list, 32 entries at the most, and empty (`{"at":[]}`) when the last agent
   stops. It comes each time an agent starts or stops working, and right after `hello` if an agent is working
   then: if none follows `hello`, nobody is at work. Apart from the two ids it says nothing about a chat: not
   the diagram's name, not which agent, not the message, not what the agent does. A chat about a tutorial is

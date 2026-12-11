@@ -9,7 +9,7 @@ export interface Told {
 }
 
 /** The most runs that a news may hold: a longer list is not the server's. */
-const MOST = 16
+const MOST = 32
 
 /** A chat's id, as the server takes one (server/agent/kept.ts). */
 const CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
