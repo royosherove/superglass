@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CARD_SHAPE } from './map'
 import { MADE_UP_MAP } from './testing'
-import { ARITY, AXIS, BLOCK, CARD_FACT, FACT, FORM, GATE_NEED, HEAD, ITEM, MODE, OPEN, SLOT, asKey, blockOf, constraintFact, constraintOf, isCard, isSlot, keyOf, needFact, needOf, partFact, partOf, slotIs } from './words'
+import { ARITY, AXIS, BLOCK, CARD_FACT, CHECK_FACT, FACT, FORM, GATE_NEED, HEAD, INVARIANT, ITEM, MODE, OPEN, SCOPE, SLOT, asKey, blockOf, conditionFact, conditionOf, constraintFact, constraintOf, isCard, isCheck, isSlot, keyOf, needFact, needOf, partFact, partOf, scopeFact, scopeOf, slotIs, withFact, withOf } from './words'
 import type { SlotShape } from './words'
 
 describe('the words of a definition file, to the letter and in the file’s order', () => {
@@ -18,6 +18,9 @@ describe('the words of a definition file, to the letter and in the file’s orde
     ['the blocks of slots', BLOCK, ['line', 'gates', 'platform', 'product']],
     ['the facts of a slot’s shape', FACT, ['is', 'kind', 'about', 'arity', 'per', 'prefer', 'holds', 'without', 'admit', 'key']],
     ['the facts of the card', CARD_FACT, ['factory', 'map', 'revision', 'prefer', 'left-out']],
+    ['the keys of a value of a scope', SCOPE, ['binds', 'change', 'level']],
+    ['the keys of an invariant', INVARIANT, ['id', 'check', 'with', 'every', 'on-break', 'about']],
+    ['the facts of a standing check’s shape', CHECK_FACT, ['id', 'check', 'every', 'on-break']],
   ])('%s', (_, words, spelled) => {
     expect(Object.values(words)).toEqual(spelled)
   })
@@ -63,6 +66,38 @@ describe('the dotted name of a fact', () => {
   it.each(['parts', 'parts.', 'parts.inference', 'parts.inference.', 'parts..is', 'needs.spend-cap'])('`%s` is no fact of a part', (fact) => {
     expect(partOf(fact)).toBeUndefined()
   })
+
+  it('a value of a scope stands under `scopes.`, its axis and the value’s own name, and gives both back', () => {
+    expect(scopeFact(AXIS.environment, 'dev')).toBe('scopes.environment.dev')
+    expect(scopeOf('scopes.environment.dev')).toEqual({ axis: 'environment', value: 'dev' })
+    expect(scopeOf('scopes.lane.customer-facing')).toEqual({ axis: 'lane', value: 'customer-facing' })
+  })
+
+  it.each(['scopes', 'scopes.', 'scopes.environment', 'scopes.environment.', 'scopes.planet.mars', 'needs.environment.dev'])('`%s` is no value of a scope', (fact) => {
+    expect(scopeOf(fact)).toBeUndefined()
+  })
+
+  it('a condition of a gate’s rule stands under the need and its place in the list, from 1, and gives both back', () => {
+    expect(conditionFact(GATE_NEED.exceptionRule, 2)).toBe('needs.exception-rule.2')
+    expect(conditionOf('needs.exception-rule.2')).toEqual({ need: 'exception-rule', at: 2 })
+    expect(conditionOf('needs.approval-rule.10')).toEqual({ need: 'approval-rule', at: 10 })
+  })
+
+  it.each(['needs.exception-rule', 'needs.exception-rule.', 'needs.exception-rule.0', 'needs.exception-rule.02', 'needs.exception-rule.two', 'needs..2', 'with.exception-rule.2'])(
+    '`%s` is no condition of a gate’s rule',
+    (fact) => {
+      expect(conditionOf(fact)).toBeUndefined()
+    },
+  )
+
+  it('a value of a standing check stands under `with.` and its key, and gives its key back', () => {
+    expect(withFact('max-age')).toBe('with.max-age')
+    expect(withOf('with.max-age')).toBe('max-age')
+  })
+
+  it.each(['with', 'with.', 'within.max-age', 'needs.max-age'])('`%s` is no value of a standing check', (fact) => {
+    expect(withOf(fact)).toBeUndefined()
+  })
 })
 
 /** A shape as the model keeps it, with what the case says of it. */
@@ -81,6 +116,17 @@ describe('the card: the shape that stands for the head of the file', () => {
   })
 })
 
+describe('a standing check: any shape that says which check it is', () => {
+  it.each([
+    ['a shape of the app that carries the fact `check`', shape({ concept: 'note', facts: { check: 'all-bound' } }), true],
+    ['a shape of the pack that carries it', shape({ concept: 'abstract-slot', facts: { check: 'gate-not-looser', 'on-break': 'refuse' } }), true],
+    ['a shape whose fact `check` is blank', shape({ concept: 'note', facts: { check: ' ' } }), false],
+    ['a shape that says other things of a check', shape({ concept: 'note', facts: { every: '24 h', 'on-break': 'propose' } }), false],
+  ])('%s', (_, node, answer) => {
+    expect(isCheck(node)).toBe(answer)
+  })
+})
+
 describe('a slot: a shape of the pack but the card, or any shape that says what it is', () => {
   it.each([
     ['a shape of the pack that says nothing', shape({ concept: 'abstract-station-intake' }), true],
@@ -92,6 +138,8 @@ describe('a slot: a shape of the pack but the card, or any shape that says what 
     ['a shape of the app that says other things', shape({ concept: 'database', facts: { owner: 'Platform team' } }), false],
     ['a shape of the app whose fact `is` is blank', shape({ concept: 'database', facts: { is: '  ' } }), false],
     ['a shape with no concept and no fact', shape(), false],
+    ['a standing check, though it is a shape of the pack', shape({ concept: 'abstract-slot', facts: { check: 'all-bound' } }), false],
+    ['a standing check, though it says what it is', shape({ concept: 'note', facts: { check: 'all-bound', is: 'durable-store' } }), false],
   ])('%s', (_, node, answer) => {
     expect(isSlot(node)).toBe(answer)
   })

@@ -5,18 +5,28 @@
  */
 
 export const ADD_A_NEED = 'Add a need'
+/** The row of that list that opens every need beyond the slot's own: those of what it is made of, and those of any slot. */
+export const MORE_NEEDS = 'More needs'
 /** The last row of the list of "Add a need": a need whose key is typed by hand. */
-export const ANOTHER_NEED = 'Another need…'
+export const ANOTHER_NEED = 'Type a need…'
 
-/** The row of a need that is typed by hand: the grey word in each field, each field's name, and its two buttons. */
-export const KEY = 'Key'
-export const KEY_NAME = 'Key of the need'
+/** The row of a need that is typed by hand: the grey word in each field, each field's name, and its two buttons. What a file calls a need's key, a person reads as its name. */
+export const KEY = 'Name'
+export const KEY_NAME = 'Name of the need'
 export const VALUE = 'Value'
 export const VALUE_NAME = 'Value of the need'
 export const ADD = 'Add'
 export const DO_NOT_ADD = 'Do not add this need'
 
 export const removeNeed = (name: string): string => `Remove the need ${name}`
+
+/** Under a greyed "Add a need": why no need can be added to these shapes. `most`: the most facts that a shape keeps. */
+export const fullSays = (shapes: number, most: number): string =>
+  `${shapes === 1 ? 'This shape has' : 'Each of these shapes has'} no room for a need: a shape can have ${most} facts. Remove one first.`
+
+/** The two answers of a need that is a flag. */
+export const YES = 'Yes'
+export const NO = 'No'
 
 export const HOW_MANY = 'How many products'
 

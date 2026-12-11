@@ -14,7 +14,7 @@ import { partsShown } from '../inspector/shapeParts'
 import type { PartSelection } from '../inspector/shapeParts'
 import { ADD_MENU } from './NeedsPart'
 import { forgetMap } from './useMap'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, VALUE_NAME, WHO_DECIDES_MEANS, removeNeed } from './words'
+import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed } from './words'
 
 /*
  * The fields of the part "What it needs" (./NeedsPart.tsx), mounted as a view mounts a part of what a shape has,
@@ -79,10 +79,33 @@ const cross = (name: string) => host.querySelector<HTMLElement>(`button[aria-lab
 const addButton = () => host.querySelector<HTMLButtonElement>(`[data-menu="${ADD_MENU}"]`)
 /** The rows of the open list of "Add a need": each row's name and, beside it, how a value is stated. */
 const listed = () => [...document.querySelectorAll('[role="menuitem"]')].map((row) => [row.querySelector('.k-menu__label')?.textContent, row.querySelector('.k-menu__note')?.textContent ?? ''])
+const listRow = (name: string) => [...document.querySelectorAll('[role="menuitem"]')].find((row) => row.querySelector('.k-menu__label')?.textContent === name)
+/** Picks a need from the list of "Add a need": one of the slot's own, or one behind "More needs". */
 const pickFromList = (name: string) => {
   click(addButton()!)
-  click([...document.querySelectorAll('[role="menuitem"]')].find((row) => row.querySelector('.k-menu__label')?.textContent === name)!)
+  if (!listRow(name)) click(listRow(MORE_NEEDS)!)
+  click(listRow(name)!)
 }
+/** What is on the clipboard goes into the field as a paste does: the event alone, since nothing here has a clipboard. */
+function paste(field: HTMLInputElement, pasted: string): void {
+  act(() => {
+    field.focus()
+    field.select()
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { getData: () => pasted } })
+    field.dispatchEvent(event)
+  })
+}
+/** A key that types a letter, as the field hears it: whether the field let it through. */
+function typed(field: HTMLInputElement, letter: string): boolean {
+  const event = new KeyboardEvent('keydown', { key: letter, bubbles: true, cancelable: true })
+  act(() => {
+    field.dispatchEvent(event)
+  })
+  return !event.defaultPrevented
+}
+/** The words that stand beside a count's field, and the one that is pressed. */
+const beside = (label: string) => [...fieldOf(label).querySelectorAll<HTMLElement>('[role="radio"]')]
 const byName = (name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
 const button = (words: string) => [...host.querySelectorAll('button')].find((each) => each.textContent === words)!
 
@@ -148,7 +171,7 @@ describe('a need', () => {
     // The row stands at once, the keyboard in its field, which says in grey how a value is stated; nothing is kept yet.
     expect(labels()).toEqual(['Egress cost', HOW_MANY])
     expect(document.activeElement).toBe(text('Egress cost'))
-    expect(text('Egress cost').placeholder).toBe('none, or USD per GB')
+    expect(text('Egress cost').placeholder).toBe('such as 0.1 USD per GB, or none')
     expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform' })
     const before = undoSteps()
     const keysBefore = Object.keys(doc().nodes.store)
@@ -178,21 +201,48 @@ describe('a need', () => {
     expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform' })
   })
 
-  it('the list of a merge gate: its own needs by name with how each is stated, then the shared ones that it does not list itself, last "Another need…"; a need that has its row is not in it', async () => {
+  it('that is picked while the keyboard is in the field of another need gets its row, the keyboard in its field', async () => {
+    await show('store')
+    pickFromList('Egress cost')
+    enter(text('Egress cost'), 'none')
+    expect(document.activeElement).toBe(text('Egress cost'))
+    pickFromList('Retention')
+    expect(labels()).toEqual(['Egress cost', 'Retention', HOW_MANY])
+    expect(document.activeElement).toBe(text('Retention'))
+  })
+
+  it('the list of a merge gate: its own needs by name with how each is stated, then "More needs", last "Type a need…"; "More needs" opens what the gate is made of and what any slot can be asked for, from A to Z; a need that has its row is not in it', async () => {
     await show('gate')
     click(addButton()!)
-    const rows = listed()
-    expect(rows.slice(0, 5)).toEqual([
-      ['When a person is asked', '[{ when: change-risk, at-least: medium }]'],
+    const short = [
+      ['When a person is asked', 'such as [{ when: change-risk, at-least: medium }] (a list of named conditions)'],
       ['Approver', 'a code owner or a group in the directory'],
       ['Approvers needed', 'a number of approvers; the author never counts'],
-      ['Longest wait', 'hours or days before the wait escalates, then expires'],
+      ['Longest wait', 'such as 8 h: hours or days (d) before the wait escalates, then expires'],
       ['Audit trail', 'true or false'],
-    ])
-    expect(rows.slice(5, 8).map(([name]) => name)).toEqual(['Automatic rollback', 'Branching', 'Connection model'])
-    expect(rows).toHaveLength(5 + 24 + 1)
-    expect(rows.at(-1)).toEqual([ANOTHER_NEED, ''])
-    key(document.activeElement!, 'Escape')
+      [MORE_NEEDS, ''],
+      [ANOTHER_NEED, ''],
+    ]
+    expect(listed()).toEqual(short)
+    click(listRow(MORE_NEEDS)!)
+    const more = listed().slice(short.length)
+    expect(more.slice(0, 3).map(([name]) => name)).toEqual(['Actor attribution', 'Agent access', 'API contract'])
+    // Each says beside its name how a value is stated, as the gate's own needs do.
+    expect(more.filter(([, stated]) => stated === '')).toEqual([])
+    const names = more.map(([name]) => name!.toLowerCase())
+    expect(names).toEqual([...names].sort())
+    expect(names).toEqual(expect.arrayContaining(['licence', 'review model', 'merge controls']))
+    expect(names.filter((name) => short.some(([own]) => own.toLowerCase() === name))).toEqual([])
+    click(listRow('Licence')!)
+    expect(labels()).toEqual(['Who decides', 'Licence', HOW_MANY])
+    expect(document.activeElement).toBe(list('Licence'))
+    choose(list('Licence'), 'copyleft')
+    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform', 'needs.licence': 'copyleft' })
+    click(addButton()!)
+    click(listRow(MORE_NEEDS)!)
+    expect(listed().map(([name]) => name)).not.toContain('Licence')
+    click(listRow('Review model')!)
+    expect(labels()).toEqual(['Who decides', 'Licence', 'Review model', HOW_MANY])
     pickFromList('Approver')
     enter(text('Approver'), 'a code owner')
     click(addButton()!)
@@ -225,6 +275,46 @@ describe('a need', () => {
     expect(facts('store')?.['needs.egress-cost']).toBe('none')
   })
 
+  it('typed by hand has the grey word "Name" in its first field, which a screen reader calls "Name of the need"', async () => {
+    await show('store')
+    pickFromList(ANOTHER_NEED)
+    expect([byName('Name of the need')?.placeholder, KEY_NAME]).toEqual(['Name', 'Name of the need'])
+  })
+
+  it('typed by hand, with both fields filled, is added when the keyboard leaves its row, and the keyboard stays where it went; between its two fields, and with a field empty, nothing is added and the row stays', async () => {
+    await show('store')
+    pickFromList(ANOTHER_NEED)
+    type(byName(KEY_NAME), 'Max object size')
+    type(byName(VALUE_NAME), '5 GB')
+    act(() => byName(KEY_NAME).focus())
+    expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform' })
+    act(() => list(HOW_MANY).focus())
+    expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform', 'needs.max-object-size': '5 GB' })
+    expect([byName(KEY_NAME), document.activeElement]).toEqual([null, list(HOW_MANY)])
+    pickFromList(ANOTHER_NEED)
+    type(byName(KEY_NAME), 'Object lock')
+    act(() => list(HOW_MANY).focus())
+    expect(byName(KEY_NAME)?.value).toBe('Object lock')
+    expect(Object.keys(facts('store') ?? {})).toEqual(['is', 'team', 'needs.max-object-size'])
+  })
+
+  it('typed by hand is not added by a press on "Do not add this need", though both fields are filled: also where a pressed button leaves the keyboard nowhere', async () => {
+    await show('store')
+    pickFromList(ANOTHER_NEED)
+    type(byName(KEY_NAME), 'Max object size')
+    type(byName(VALUE_NAME), '5 GB')
+    const doNot = host.querySelector(`button[aria-label="${DO_NOT_ADD}"]`)!
+    act(() => {
+      doNot.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    })
+    leave(byName(VALUE_NAME))
+    act(() => {
+      doNot.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+    })
+    click(doNot)
+    expect([byName(KEY_NAME), facts('store')]).toEqual([null, { is: 'durable-store', team: 'Platform' }])
+  })
+
   it('whose value is over 200 characters is kept as its first 200, as a fact is', async () => {
     await show('store')
     pickFromList('Egress cost')
@@ -239,6 +329,180 @@ describe('a need', () => {
     await show('store')
     expect(addButton()?.disabled).toBe(true)
     expect(list(HOW_MANY).hasAttribute('disabled')).toBe(true)
+  })
+
+  it('under a greyed "Add a need" the part says why, for one shape and for several; where a need can be added it says nothing', async () => {
+    const full = Object.fromEntries([['is', 'durable-store'], ...Array.from({ length: FACTORY_LIMITS.facts - 1 }, (_, at) => [`fact ${at}`, 'x'])])
+    const says = () => host.querySelector('.bf-note')?.textContent
+    await show('store')
+    expect(says()).toBeUndefined()
+    act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: full } })))
+    expect(says()).toBe(`This shape has no room for a need: a shape can have ${FACTORY_LIMITS.facts} facts. Remove one first.`)
+    expect(says()).toBe(fullSays(1, FACTORY_LIMITS.facts))
+    unmountAll()
+    act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: full } })))
+    await show('store', 'second')
+    expect(says()).toBe(`Each of these shapes has no room for a need: a shape can have ${FACTORY_LIMITS.facts} facts. Remove one first.`)
+  })
+
+  it('a shape of the pack that has not said what it is is full with one fact fewer: the first need would say what it is as well', async () => {
+    const others = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, at) => [`fact ${at}`, 'x']))
+    act(() => useDoc.getState().updateNodes(['packed'], () => ({ factory: { facts: others(FACTORY_LIMITS.facts - 1) } })))
+    await show('packed')
+    expect([addButton()?.disabled, list('Who decides').hasAttribute('disabled')]).toEqual([true, true])
+    act(() => useDoc.getState().updateNodes(['packed'], () => ({ factory: { facts: others(FACTORY_LIMITS.facts - 2) } })))
+    expect([addButton()?.disabled, list('Who decides').hasAttribute('disabled')]).toEqual([false, false])
+    choose(list('Who decides'), 'A rule')
+    expect(Object.keys(facts('packed') ?? {})).toHaveLength(FACTORY_LIMITS.facts)
+    expect([facts('packed')?.is, facts('packed')?.['needs.mode']]).toEqual(['gate-merge', 'automated'])
+  })
+})
+
+describe('a need is entered by its kind', () => {
+  it('a flag is picked as "Yes" or "No" and kept as true or false; just picked from the list it has the keyboard and reads "Choose"', async () => {
+    await show('gate')
+    pickFromList('Audit trail')
+    expect(document.activeElement).toBe(list('Audit trail'))
+    expect(picked('Audit trail')).toBe('Choose')
+    expect(entries(list('Audit trail'))).toEqual([YES, NO])
+    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform' })
+    choose(list('Audit trail'), YES)
+    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform', 'needs.audit-trail': 'true' })
+    expect(picked('Audit trail')).toBe(YES)
+    choose(list('Audit trail'), NO)
+    expect(facts('gate')?.['needs.audit-trail']).toBe('false')
+    click(cross('Audit trail')!)
+    expect(labels()).toEqual(['Who decides', HOW_MANY])
+  })
+
+  it('a flag or a word that was just picked from the list and is left with nothing picked is given up', async () => {
+    await show('gate')
+    pickFromList('Audit trail')
+    leave(list('Audit trail'))
+    expect(labels()).toEqual(['Who decides', HOW_MANY])
+    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform' })
+  })
+
+  it('a word is picked from the list that the map closes for it at that place, each word as a file writes it', async () => {
+    await show('store')
+    pickFromList('Backup isolation')
+    expect(document.activeElement).toBe(list('Backup isolation'))
+    expect(entries(list('Backup isolation'))).toEqual(['same-account', 'cross-account', 'cross-region', 'other-provider', 'offline'])
+    choose(list('Backup isolation'), 'cross-region')
+    expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform', 'needs.copy-isolation': 'cross-region' })
+    expect(picked('Backup isolation')).toBe('cross-region')
+  })
+
+  it('a count is a field for a whole number, kept bare; empty, it says in grey how a value is stated; a word typed there is not taken', async () => {
+    await show('gate')
+    pickFromList('Approvers needed')
+    const field = text('Approvers needed')
+    expect(document.activeElement).toBe(field)
+    expect([field.getAttribute('role'), field.placeholder]).toEqual(['spinbutton', 'a number of approvers; the author never counts'])
+    enter(field, '2')
+    expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform', 'needs.quorum': '2' })
+    enter(field, 'two')
+    expect([facts('gate')?.['needs.quorum'], field.value]).toEqual(['2', '2'])
+    // Left empty with nothing typed, a count that was just picked is given up like any other need.
+    click(cross('Approvers needed')!)
+    pickFromList('Approvers needed')
+    leave(text('Approvers needed'))
+    expect(labels()).toEqual(['Who decides', HOW_MANY])
+  })
+
+  it('a count takes no comma and no point from the keys: it has no fraction', async () => {
+    await show('gate')
+    pickFromList('Approvers needed')
+    expect([',', '.', '7'].map((letter) => typed(text('Approvers needed'), letter))).toEqual([false, false, true])
+  })
+
+  it.each([
+    ['10,000', '10000'],
+    ['1 000 000', '1000000'],
+    ['12\u2009500', '12500'],
+    ['42', '42'],
+  ])('a pasted count %s is taken as its digits', async (pasted, kept) => {
+    await show('gate')
+    pickFromList('Approvers needed')
+    paste(text('Approvers needed'), pasted)
+    key(text('Approvers needed'), 'Enter')
+    expect(facts('gate')?.['needs.quorum']).toBe(kept)
+  })
+
+  it.each(['10.5', '1,5', 'ten', '1,0000', '1234567890123456'])('a pasted %s is no count and is not taken: the field shows what stood', async (pasted) => {
+    await show('gate')
+    pickFromList('Approvers needed')
+    enter(text('Approvers needed'), '7')
+    paste(text('Approvers needed'), pasted)
+    key(text('Approvers needed'), 'Enter')
+    expect([facts('gate')?.['needs.quorum'], text('Approvers needed').value]).toEqual(['7', '7'])
+  })
+
+  it('a count that may be a word has the word beside its field: pressed, the word is kept and the field is empty; a number typed takes its place', async () => {
+    act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'ci-build' } } })))
+    await show('second')
+    pickFromList('Concurrency')
+    expect(beside('Concurrency').map((word) => [word.textContent, word.getAttribute('aria-checked')])).toEqual([['unlimited', 'false']])
+    click(beside('Concurrency')[0])
+    expect(facts('second')).toEqual({ is: 'ci-build', 'needs.concurrency': 'unlimited' })
+    expect([beside('Concurrency')[0].getAttribute('aria-checked'), text('Concurrency').value]).toEqual(['true', ''])
+    enter(text('Concurrency'), '4')
+    expect(facts('second')).toEqual({ is: 'ci-build', 'needs.concurrency': '4' })
+    expect(beside('Concurrency')[0].getAttribute('aria-checked')).toBe('false')
+    // A count with no such word has none beside it.
+    unmountAll()
+    await show('gate')
+    pickFromList('Approvers needed')
+    expect(beside('Approvers needed')).toEqual([])
+  })
+
+  it('a value that is none of the list’s shows as written, as one more entry; a count that is no bare whole number shows as written in a text field; nothing is kept anew until a person picks or types', async () => {
+    const written = { is: 'gate-merge', 'needs.audit-trail': 'yes', 'needs.quorum': '10,000' }
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: written } })))
+    await show('gate')
+    expect(picked('Audit trail')).toBe('yes')
+    expect(entries(list('Audit trail'))).toEqual([YES, NO, 'yes'])
+    expect([text('Approvers needed').value, text('Approvers needed').getAttribute('role')]).toEqual(['10,000', null])
+    expect(facts('gate')).toEqual(written)
+    // Typed over, the field is not replaced under the keyboard; once it is left, the count has its number field.
+    enter(text('Approvers needed'), '3')
+    expect([facts('gate')?.['needs.quorum'], text('Approvers needed').getAttribute('role'), document.activeElement]).toEqual(['3', null, text('Approvers needed')])
+    leave(text('Approvers needed'))
+    expect([text('Approvers needed').value, text('Approvers needed').getAttribute('role')]).toEqual(['3', 'spinbutton'])
+  })
+
+  it('an amount, a list, a text and a gate’s conditions are typed as text, as is a word for which the map closes no list', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': '8 h', 'needs.approver': 'a code owner', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' } } })))
+    act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: { is: 'durable-store', 'needs.api-compat': '[s3]' } } })))
+    act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'work-tracking', 'needs.exit-path': 'json' } } })))
+    for (const [id, names] of [
+      ['gate', ['Longest wait', 'Approver', 'When a person is asked']],
+      ['store', ['API contract']],
+      ['second', ['Exit path']],
+    ] as const) {
+      unmountAll()
+      await show(id)
+      for (const name of names) expect([name, fieldOf(name).querySelector('.k-select'), text(name).getAttribute('role'), text(name).maxLength]).toEqual([name, null, null, FACTORY_LIMITS.factValue])
+    }
+  })
+
+  it('several slots that differ read "Mixed" in a flag’s list and in a count’s field; a pick or a number is said to each', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.audit-trail': 'true', 'needs.quorum': '2' } } })))
+    act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.audit-trail': 'false', 'needs.quorum': '3' } } })))
+    await show('gate', 'second')
+    expect([picked('Audit trail'), text('Approvers needed').value, text('Approvers needed').placeholder]).toEqual([MIXED_WORD, '', MIXED_WORD])
+    choose(list('Audit trail'), NO)
+    enter(text('Approvers needed'), '4')
+    for (const id of ['gate', 'second']) expect([facts(id)?.['needs.audit-trail'], facts(id)?.['needs.quorum']], id).toEqual(['false', '4'])
+  })
+
+  it('no text field of a value puts a capital on a first letter or checks the spelling', async () => {
+    await show('store')
+    pickFromList('Egress cost')
+    expect([text('Egress cost').getAttribute('autocapitalize'), text('Egress cost').getAttribute('spellcheck')]).toEqual(['off', 'false'])
+    enter(text('Egress cost'), 'none')
+    pickFromList(ANOTHER_NEED)
+    for (const field of [byName(KEY_NAME), byName(VALUE_NAME)]) expect([field.getAttribute('autocapitalize'), field.getAttribute('spellcheck')]).toEqual(['off', 'false'])
   })
 })
 
@@ -302,7 +566,7 @@ describe('a gate', () => {
     await show('gate')
     choose(list('Who decides'), 'A person, on exception')
     expect(labels()).toEqual(['Who decides', 'When a person is asked', HOW_MANY])
-    expect(text('When a person is asked').placeholder).toBe('[{ when: change-risk, at-least: medium }]')
+    expect(text('When a person is asked').placeholder).toBe('such as [{ when: change-risk, at-least: medium }] (a list of named conditions)')
     enter(text('When a person is asked'), '[{ when: change-size, above: 400 lines }]')
     expect(facts('gate')).toEqual({ is: 'gate-merge', team: 'Platform', 'needs.mode': 'human-on-exception', 'needs.exception-rule': '[{ when: change-size, above: 400 lines }]' })
     choose(list('Who decides'), 'A rule')
@@ -316,6 +580,15 @@ describe('a gate', () => {
 })
 
 describe('several slots', () => {
+  it('a gate and a store together have no row for who decides, though the gate says it; what the gate says stays', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.mode': 'automated' } } })))
+    await show('gate', 'store')
+    expect(labels()).toEqual([HOW_MANY])
+    click(addButton()!)
+    expect(listed().map(([name]) => name)).toEqual([MORE_NEEDS, ANOTHER_NEED])
+    expect(facts('gate')).toEqual({ is: 'gate-merge', 'needs.mode': 'automated' })
+  })
+
   it('read "Mixed" where their answers differ; what is typed or picked then is said to each of them', async () => {
     act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: { is: 'durable-store', 'needs.egress-cost': 'none', arity: 'set' } } })))
     await show('store', 'second')

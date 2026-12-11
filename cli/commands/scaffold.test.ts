@@ -177,6 +177,14 @@ describe('superglass scaffold', () => {
     expect([ran.code, ran.err]).toEqual([EXIT.usage, expect.stringContaining('--out names a folder')])
   })
 
+  it('names the folder after the drawing without the characters that nobody sees', async () => {
+    const doc = example()
+    doc.name = `Quiet${String.fromCodePoint(0x3164)} line${String.fromCodePoint(0x202e)}`
+    const ran = await scaffold(await saved(doc, 'quiet'))
+    expect(ran.code).toBe(0)
+    expect((await readdir(root)).filter((name) => name.startsWith('quiet') && !name.endsWith('.json'))).toEqual(['quiet-line'])
+  })
+
   it('says its own sentence for a drawing that is not there', async () => {
     expect((await scaffold('./no-such.superglass.json', '--out', './none')).code).toBe(EXIT.notFound)
   })

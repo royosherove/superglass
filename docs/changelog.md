@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- In "What it needs", a need that is yes or no is picked as "Yes" or "No", a count is a number field, and a need
+  that takes one word of a list is picked from that list. "Add a need" lists the slot's own needs first; the
+  others are under "More needs", from A to Z.
+- In "What it needs", an empty field says in grey how its value is written. For an amount (a time, a cost, a
+  size, a rate, a share) the grey text begins with an example to type: "such as 8 h: hours one run may last".
+- `superglass scaffold` leaves invisible characters out of the names of the folders and files it makes: a
+  zero-width space, a blank filler or a variation selector in the name of a shape or of a diagram. Before, a
+  shape named with blank fillers alone got a folder whose name showed as nothing in a file browser; now it is
+  named by its concept's id, such as `reviewer-agent`, as a shape with no name is, and so is a name with no
+  letter and no digit, such as a lone accent.
 - Draw where a system runs on a cloud: the new pack "Cloud" has seven zones, from "Cloud account" and "Region"
   down to "Public subnet", "Private subnet" and "Security group". Find them in the Library under the pack's name
   or after "/" by name; "vpc" and "vnet" find "Virtual network". In "AI factory", select shapes and choose

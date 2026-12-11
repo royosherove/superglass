@@ -324,6 +324,20 @@ describe('names that would leave the folder or break a page', () => {
     expect(made.files.every((file) => !file.path.includes('..') && !file.path.startsWith('/'))).toBe(true)
   })
 
+  it('names a folder without the characters that nobody sees, and a shape named by them alone as a shape with no name', () => {
+    const filler = String.fromCodePoint(0x3164)
+    const selector = String.fromCodePoint(0xfe00)
+    const paths = (name: string): string[] => scaffoldOf(renamed({ 'Coding agent': name })).files.map((file) => file.path)
+    expect(paths(`Second${String.fromCodePoint(0x200b)} reader${filler}${selector}`)).toContain('agents/second-reader/README.md')
+    expect(paths(`${filler}${selector}`)).toContain('agents/ephemeral-agent/README.md')
+    expect(paths(String.fromCodePoint(0xfe0f))).toContain('agents/ephemeral-agent/README.md')
+  })
+
+  it('takes two names that differ only by such a character as one name: the later gets "-2"', () => {
+    const made = scaffoldOf(renamed({ 'Coding agent': 'Reviewer', 'Review agent': `Reviewer${String.fromCodePoint(0x3164)}` }))
+    expect(made.files.map((file) => file.path)).toEqual(expect.arrayContaining(['agents/reviewer/README.md', 'agents/reviewer-2/README.md']))
+  })
+
   it('tells two shapes of one name apart: the later in reading order gets "-2"', () => {
     const made = scaffoldOf(renamed({ 'Coding agent': 'Reviewer', 'Review agent': 'Reviewer' }))
     expect(made.files.map((file) => file.path)).toEqual(expect.arrayContaining(['agents/reviewer/README.md', 'agents/reviewer-2/README.md']))

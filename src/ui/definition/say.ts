@@ -5,6 +5,14 @@ import { useDoc } from '../../store/docStore'
 import { setFact } from '../factory/build/panel/shapeRows'
 
 /**
+ * What a shape says it is together with the first thing that is said on it: its kind by its shape, where it does
+ * not say what it is yet. Nothing for a shape that says it, and for one that is a slot by what it says alone.
+ */
+export function isToSay(node: NodeItem, map: DefinitionMap): string | undefined {
+  return Object.hasOwn(node.factory?.facts ?? {}, FACT.is) ? undefined : slotIs(node, map)
+}
+
+/**
  * Says one fact to slots, or takes it back with an empty text, as "About it" says a fact (`setFact`): every other
  * fact of each shape stays. A shape of the pack that does not say what it is yet says so with the first thing
  * said on it, in the same undo step: a build that does not know the shape's kind keeps that fact, and with it the
@@ -16,7 +24,7 @@ export function sayToSlots(nodes: readonly NodeItem[], map: DefinitionMap | unde
     text === '' || map === undefined
       ? []
       : nodes.flatMap((node) => {
-          const is = Object.hasOwn(node.factory?.facts ?? {}, FACT.is) ? undefined : slotIs(node, map)
+          const is = isToSay(node, map)
           return is === undefined ? [] : [{ id: node.id, is }]
         })
   if (unsaid.length === 0) {

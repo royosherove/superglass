@@ -68,6 +68,12 @@ export const GATE_NEED = { mode: 'mode', exceptionRule: 'exception-rule' } as co
 export const MODE = { humanApproves: 'human-approves', humanOnException: 'human-on-exception', automated: 'automated' } as const
 export type Mode = (typeof MODE)[keyof typeof MODE]
 
+/** The keys of a value of a scope: what it states differently, slot by slot, and for a lane the kind of change it carries and its level. */
+export const SCOPE = { binds: 'binds', change: 'change', level: 'level' } as const
+
+/** The keys of an invariant, a named check that a machine runs, in the order the file writes them. */
+export const INVARIANT = { id: 'id', check: 'check', with: 'with', every: 'every', onBreak: 'on-break', about: 'about' } as const
+
 /** The blocks that slots are written under: each is that key of the head. */
 export const BLOCK = { line: HEAD.line, gates: HEAD.gates, platform: HEAD.platform, product: HEAD.product } as const
 export type Block = (typeof BLOCK)[keyof typeof BLOCK]
@@ -88,6 +94,9 @@ export const FACT = {
 
 /** The facts of the card, the shape that stands for the head: the head's keys that are said, and what of a file the drawing does not show. */
 export const CARD_FACT = { factory: HEAD.factory, map: HEAD.map, revision: HEAD.revision, prefer: HEAD.prefer, leftOut: 'left-out' } as const
+
+/** The facts of a standing check's shape: which check it is, how often it runs, what happens when it breaks, and its id where its label is another word. */
+export const CHECK_FACT = { id: INVARIANT.id, check: INVARIANT.check, every: INVARIANT.every, onBreak: INVARIANT.onBreak } as const
 
 /** On a drawing: the last word of a gate's label ("Merge gate"), and the name of the layer whose slots are the platform's. */
 const GATE_WORD = 'gate'
@@ -110,14 +119,42 @@ export const constraintFact = (key: string): string => under(HEAD.constraints, k
 /** The constraint that a fact carries; nothing for any other fact. */
 export const constraintOf = (fact: string): string | undefined => nameUnder(HEAD.constraints, fact)
 
+/** The two halves of what a dotted name says under a group, cut at its first dot; nothing where either half is missing. */
+function halvesUnder(group: string, fact: string): [string, string] | undefined {
+  const rest = nameUnder(group, fact)
+  const dot = rest?.indexOf('.') ?? -1
+  return rest !== undefined && dot > 0 && dot < rest.length - 1 ? [rest.slice(0, dot), rest.slice(dot + 1)] : undefined
+}
+
 /** The fact that carries a fact of one part of a slot: `parts.inference.is`, `parts.inference.needs.spend-cap`. */
 export const partFact = (part: string, fact: string): string => under(SLOT.parts, under(part, fact))
 /** The part and its own fact that a fact carries; nothing for any other fact. */
 export function partOf(fact: string): { part: string; fact: string } | undefined {
-  const rest = nameUnder(SLOT.parts, fact)
-  const dot = rest?.indexOf('.') ?? -1
-  return rest !== undefined && dot > 0 && dot < rest.length - 1 ? { part: rest.slice(0, dot), fact: rest.slice(dot + 1) } : undefined
+  const halves = halvesUnder(SLOT.parts, fact)
+  return halves ? { part: halves[0], fact: halves[1] } : undefined
 }
+
+/** The fact that carries one value of a scope: `scopes.environment.dev`. The card says so that the value is there; a slot, what it states differently for it. */
+export const scopeFact = (axis: Axis, value: string): string => under(HEAD.scopes, under(axis, value))
+/** The axis and the value that a fact carries; nothing for any other fact. */
+export function scopeOf(fact: string): { axis: Axis; value: string } | undefined {
+  const halves = halvesUnder(HEAD.scopes, fact)
+  const axis = Object.values(AXIS).find((each) => each === halves?.[0])
+  return halves && axis ? { axis, value: halves[1] } : undefined
+}
+
+/** The fact that carries one condition of a gate's rule, by its place in the list from 1: `needs.exception-rule.2`. */
+export const conditionFact = (need: string, at: number): string => needFact(under(need, String(at)))
+/** The need and the place of the condition that a fact carries; nothing for any other fact. */
+export function conditionOf(fact: string): { need: string; at: number } | undefined {
+  const halves = halvesUnder(SLOT.needs, fact)
+  return halves && /^[1-9][0-9]*$/.test(halves[1]) ? { need: halves[0], at: Number(halves[1]) } : undefined
+}
+
+/** The fact that carries one value of a standing check: `with.max-age`. */
+export const withFact = (key: string): string => under(INVARIANT.with, key)
+/** The value of a standing check that a fact carries; nothing for any other fact. */
+export const withOf = (fact: string): string | undefined => nameUnder(INVARIANT.with, fact)
 
 /** What these rules read of a shape of the model. */
 export type SlotShape = Pick<NodeItem, 'id' | 'concept' | 'label' | 'factory'>
@@ -132,9 +169,14 @@ export function isCard(shape: SlotShape): boolean {
   return shape.concept === CARD_SHAPE
 }
 
-/** Whether the shape is a slot: a shape of the pack other than the card, or any shape that says what it is. */
+/** Whether the shape is a standing check: any shape that says which check it is. */
+export function isCheck(shape: SlotShape): boolean {
+  return said(shape, CHECK_FACT.check) !== undefined
+}
+
+/** Whether the shape is a slot: a shape of the pack other than the card, or any shape that says what it is. A standing check is no slot. */
 export function isSlot(shape: SlotShape): boolean {
-  return said(shape, FACT.is) !== undefined || (shape.concept?.startsWith(PACK_PREFIX) === true && !isCard(shape))
+  return !isCheck(shape) && (said(shape, FACT.is) !== undefined || (shape.concept?.startsWith(PACK_PREFIX) === true && !isCard(shape)))
 }
 
 /** What the slot is: what its fact `is` says, else the `is` that its shape stands for; nothing where neither says. */

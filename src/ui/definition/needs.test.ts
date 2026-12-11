@@ -4,7 +4,7 @@ import type { DefinitionMap } from '../../definition/map'
 import { createNode } from '../../model/defaults'
 import type { NodeItem } from '../../model/types'
 import { MIXED } from '../inspector/mixed'
-import { allSlots, needsHasRow, needsShown } from './needs'
+import { allSlots, countPasted, needsHasRow, needsShown } from './needs'
 
 /*
  * What the part "What it needs" shows for the selected slots (./needs.ts): the rule alone, on the map as it
@@ -34,26 +34,39 @@ describe('the part is there for slots alone', () => {
 })
 
 describe('the rows of a slot’s needs', () => {
-  it('a slot that says no need has no row; its list is what its kind can be asked for, then the shared needs that it does not list itself', () => {
+  it('a slot that says no need has no row; its list is what its kind can be asked for, then, as more needs, what it is made of and what any slot can be asked for, from A to Z by name', () => {
     const shown = needsShown([store('a')], map)
     expect(shown.rows).toEqual([])
     expect(shown.decides).toBeUndefined()
-    expect(keys(shown.list?.own)).toEqual(['durability', 'retention', 'recovery-point', 'copy-isolation', 'egress-cost', 'api-compat', 'data-residency'])
-    const shared = keys(sharedNeeds(map)).filter((key) => !['recovery-point', 'egress-cost', 'data-residency'].includes(key))
-    expect(keys(shown.list?.shared)).toEqual(shared)
-    expect(shared).toHaveLength(22)
+    const own = ['durability', 'retention', 'recovery-point', 'copy-isolation', 'egress-cost', 'api-compat', 'data-residency']
+    expect(keys(shown.list?.own)).toEqual(own)
+    const more = shown.list?.more ?? []
+    // Of what a durable store is made of, and the shared needs that neither it nor they list: each once.
+    expect(keys(more)).toEqual(expect.arrayContaining(['unit-cost', 'immutability', 'key-custody', 'licence', 'audit-trail']))
+    expect(new Set(keys(more)).size).toBe(more.length)
+    expect(keys(more).filter((key) => own.includes(key))).toEqual([])
+    expect(keys(sharedNeeds(map)).filter((key) => !own.includes(key) && !keys(more).includes(key))).toEqual([])
+    const names = more.map((need) => need.name.toLowerCase())
+    expect(names).toEqual([...names].sort())
+    expect(more.slice(0, 3).map((need) => need.name)).toEqual(['Agent access', 'Audit trail', 'Authority to fix'])
   })
 
   it('a need that the slot says is a row under the map’s name for that kind of slot, with how a value is stated, and leaves the list', () => {
     const shown = needsShown([store('a', { 'needs.egress-cost': 'none', team: 'Platform' })], map)
-    expect(shown.rows).toEqual([{ key: 'egress-cost', name: 'Egress cost', stated: 'none, or USD per GB', said: 'none' }])
+    expect(shown.rows).toEqual([{ key: 'egress-cost', name: 'Egress cost', stated: 'such as 0.1 USD per GB, or none', said: 'none' }])
     expect(keys(shown.list?.own)).not.toContain('egress-cost')
   })
 
-  it('a shared need stands under its shared name, and leaves the shared half of the list', () => {
+  it('a shared need stands under its shared name, and leaves the list of more needs', () => {
     const shown = needsShown([store('a', { 'needs.licence': 'permissive' })], map)
-    expect(shown.rows).toEqual([{ key: 'licence', name: 'Licence', stated: 'permissive, copyleft, source-available, proprietary', said: 'permissive' }])
-    expect(keys(shown.list?.shared)).not.toContain('licence')
+    expect(shown.rows).toEqual([{ key: 'licence', name: 'Licence', stated: 'permissive, copyleft, source-available or proprietary', said: 'permissive', control: { kind: 'word', words: ['permissive', 'copyleft', 'source-available', 'proprietary'] } }])
+    expect(keys(shown.list?.more)).not.toContain('licence')
+  })
+
+  it('a need of what the slot is made of stands under its name there, with its control, and leaves the list of more needs', () => {
+    const shown = needsShown([store('a', { 'needs.immutability': 'x' })], map)
+    expect(shown.rows.map((row) => [row.key, row.name, row.control?.kind])).toEqual([['immutability', 'Immutability', 'word']])
+    expect(keys(shown.list?.more)).not.toContain('immutability')
   })
 
   it('a need that the map does not know for the slot shows its key as written, with no grey text', () => {
@@ -64,6 +77,33 @@ describe('the rows of a slot’s needs', () => {
     const shown = needsShown([store('a', { 'needs.retention': '30 days', 'needs.durability': '11' })], map, 'egress-cost')
     expect(shown.rows.map((row) => [row.key, row.said])).toEqual([['retention', '30 days'], ['durability', '11'], ['egress-cost', '']])
     expect(keys(shown.list?.own)).toEqual(['recovery-point', 'copy-isolation', 'api-compat', 'data-residency'])
+  })
+})
+
+describe('how a need is entered', () => {
+  const control = (slot: NodeItem, key: string) => needsShown([slot], map).rows.find((row) => row.key === key)?.control
+
+  it('a flag is picked of two, a word of the list that the map closes at that place, a count is a number; every other kind is typed as text, and so is a need that the map does not know for the slot', () => {
+    const said = gate('g', { 'needs.audit-trail': 'true', 'needs.quorum': '2', 'needs.max-wait': '8 h', 'needs.approver': 'x', 'needs.exception-rule': '[]', 'needs.never-heard-of': 'x' })
+    expect(['audit-trail', 'quorum', 'max-wait', 'approver', 'exception-rule', 'never-heard-of'].map((key) => control(said, key))).toEqual([{ kind: 'flag' }, { kind: 'count', instead: [] }, undefined, undefined, undefined, undefined])
+    expect(control(store('a', { 'needs.copy-isolation': 'offline' }), 'copy-isolation')).toEqual({ kind: 'word', words: ['same-account', 'cross-account', 'cross-region', 'other-provider', 'offline'] })
+    expect(control(store('a', { 'needs.api-compat': '[s3]' }), 'api-compat')).toBeUndefined()
+    // A word for which the map closes no list is typed.
+    expect(control(shape('w', { is: 'work-tracking', 'needs.exit-path': 'json' }), 'exit-path')).toBeUndefined()
+  })
+
+  it('a count comes with the words that may stand in its place; what is said and is neither a bare whole number of fifteen digits at the most nor such a word is typed as text', () => {
+    const build = (said: string) => control(shape('b', { is: 'ci-build', 'needs.concurrency': said }), 'concurrency')
+    expect(['4', '010', 'unlimited', '999999999999999'].map(build)).toEqual(Array.from({ length: 4 }, () => ({ kind: 'count', instead: ['unlimited'] })))
+    expect(['10,000', 'about 5', '2.5', '-1', '1000000000000000', '{ fast: 4 }'].map(build)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
+    // Where several slots differ, and where none says it yet, it is a count.
+    expect(needsShown([shape('b', { is: 'ci-build', 'needs.concurrency': 'about 5' }), shape('c', { is: 'ci-build', 'needs.concurrency': '4' })], map).rows[0].control).toEqual({ kind: 'count', instead: ['unlimited'] })
+    expect(needsShown([shape('b', { is: 'ci-build' })], map, 'concurrency').rows[0].control).toEqual({ kind: 'count', instead: ['unlimited'] })
+  })
+
+  it('a pasted count is its digits: alone, or in groups of three with a comma, a blank or a thin blank between them; any other text, and more than fifteen digits, is none', () => {
+    expect(['42', ' 42\n', '10,000', '1 000 000', '1\u00a0000', '12\u2009500', '1\u202f000,000'].map(countPasted)).toEqual(['42', '42', '10000', '1000000', '1000', '12500', '1000000'])
+    expect(['10.5', '1,5', 'ten', '1,0000', '1,00', ',000', '10,000 runs', '', '1234567890123456', '1,234,567,890,123,456'].map(countPasted)).toEqual(Array.from({ length: 10 }, () => undefined))
   })
 })
 
@@ -129,12 +169,42 @@ describe('several slots', () => {
     const mixed = needsShown([gate('g'), store('a')], map)
     expect(mixed.decides).toBeUndefined()
     expect(keys(mixed.list?.own)).toEqual([])
-    expect(keys(mixed.list?.shared)).toEqual(keys(sharedNeeds(map)))
+    const more = keys(mixed.list?.more)
+    expect(more).toEqual(expect.arrayContaining(keys(sharedNeeds(map))))
+    // What only one of the two can be asked for is not in it; what both can, one as its own and one through what it is made of, is.
+    expect(more.filter((key) => ['mode', 'quorum', 'durability'].includes(key))).toEqual([])
+    expect(more).toContain('retention')
+  })
+
+  it('a gate and a slot that is no gate together have no row for who decides, said or not, and their list does not offer it', () => {
+    const said: Array<Record<string, string>> = [{}, { 'needs.mode': 'automated' }]
+    for (const says of said) {
+      const shown = needsShown([gate('g', says), store('a')], map)
+      expect(shown.decides).toBeUndefined()
+      expect(keys(shown.rows)).toEqual([])
+      expect([...keys(shown.list?.own), ...keys(shown.list?.more)]).not.toContain('mode')
+    }
   })
 
   it('name a need that one of them says by the kind of the first that lists it', () => {
     const shown = needsShown([store('a'), gate('g', { 'needs.mode': 'automated', 'needs.durability': '11' })], map)
-    expect(shown.rows.map((row) => [row.key, row.name, row.said])).toEqual([['mode', 'Who decides', MIXED], ['durability', 'Durability', MIXED]])
+    expect(shown.rows.map((row) => [row.key, row.name, row.said])).toEqual([['durability', 'Durability', MIXED]])
+  })
+})
+
+describe('the needs that name providers', () => {
+  it('are in no list: for each kind of slot that the map names, neither its own needs nor its more needs hold a need that the map sets apart in its provider list', () => {
+    const apart = new Set(keys(map.providerList))
+    expect(apart.size).toBeGreaterThan(0)
+    for (const is of Object.keys(map.is)) {
+      const { list } = needsShown([shape('s', { is })], map)
+      expect([...keys(list?.own), ...keys(list?.more)].filter((key) => apart.has(key)), is).toEqual([])
+    }
+  })
+
+  it('one that a slot says still has its row, under its key', () => {
+    const [apart] = keys(map.providerList)
+    expect(needsShown([store('a', { [`needs.${apart}`]: 'x' })], map).rows.map((row) => [row.key, row.name, row.said])).toEqual([[apart, apart, 'x']])
   })
 })
 

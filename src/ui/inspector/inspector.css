@@ -112,6 +112,13 @@
   display: none;
 }
 
+/* The shape's own rows have no title: where the part "What it needs" stands before them, the panel's hairline
+   closes the part, so that they do not read as two more needs. */
+.insp .insp__body > .k-section:has([data-part~='needs']) ~ .insp-lead {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
 /* Wrapper that gives a control a tooltip; it takes the control's place in a row. */
 .insp-tip {
   display: flex;

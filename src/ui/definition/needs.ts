@@ -1,8 +1,8 @@
-import { PART, entryOf, needsOf, sharedNeeds } from '../../definition/map'
-import type { DefinitionMap, MapEntry, Need } from '../../definition/map'
+import { NEED_TYPE, PART, allowedNeeds, entryOf, sharedNeeds } from '../../definition/map'
+import type { AllowedNeeds, DefinitionMap, MapEntry, Need } from '../../definition/map'
 import { FACT, GATE_NEED, MODE, isSlot, needFact, needOf, slotIs } from '../../definition/words'
 import type { NodeItem } from '../../model/types'
-import { common } from '../inspector/mixed'
+import { common, isMixed } from '../inspector/mixed'
 import type { MaybeMixed } from '../inspector/mixed'
 
 /**
@@ -11,24 +11,43 @@ import type { MaybeMixed } from '../inspector/mixed'
  * how a value is stated are the map's. Until the map has come the part shows what the facts say, under their keys.
  */
 
+/** A flag as a definition file writes it. */
+export const FLAG = { yes: 'true', no: 'false' } as const
+
+/** The most that a count's field takes: every whole number of up to fifteen digits is kept exactly. */
+export const MOST_COUNT = 999_999_999_999_999
+const COUNT = /^\d{1,15}$/
+
+/**
+ * How a need's value is entered where it is not typed as text: a flag is picked of two, a word of the list that
+ * the map closes at that place, and a count is a number, with the words that may stand in its place.
+ */
+export type NeedControl = { kind: 'flag' } | { kind: 'word'; words: readonly string[] } | { kind: 'count'; instead: readonly string[] }
+
 /** One row of a need. */
 export interface NeedRow {
   key: string
-  /** The need's name as the map names it for the kind of these slots (of the first that lists it), else its shared name; its key as written where the map does not know it. */
+  /** The need's name as the map names it for the kind of these slots (of the first that lists it), else for what they are made of, else its shared name; its key as written where the map does not know it. */
   name: string
   /** How a value is stated; nothing where the map does not know the need. */
   stated?: string
   /** What the slots say: '' where none says it. */
   said: MaybeMixed<string>
+  /** How the value is entered; nothing where it is typed as text. */
+  control?: NeedControl
 }
 
 export interface NeedsShown {
-  /** Who decides, where every slot is a gate: the first row. */
+  /** Who decides, where every slot is a gate: the first row. A gate beside a slot that is none has no such row. */
   decides?: NeedRow
   /** A row a need, in the order they were said; a need that is being added stands last. */
   rows: NeedRow[]
-  /** What "Add a need" lists: what these slots can be asked for and do not say yet, their own needs before the shared ones. Nothing until the map has come. */
-  list?: { own: readonly Need[]; shared: readonly Need[] }
+  /**
+   * What "Add a need" lists, of what these slots do not say yet: the needs that each of them lists as its own;
+   * and, as more needs, every other need that each of them can be asked for (of what it is made of, and of any
+   * slot), from A to Z by name. Nothing until the map has come.
+   */
+  list?: { own: readonly Need[]; more: readonly Need[] }
   /** How many: what each slot says or, where it says nothing, the map's usual answer for it; '' where there is neither. */
   howMany: MaybeMixed<string>
 }
@@ -38,21 +57,55 @@ const factsOf = (node: NodeItem): Record<string, string> => node.factory?.facts 
 /** What the shapes all say under a fact's name: '' where none says anything. */
 const said = (nodes: readonly NodeItem[], fact: string): MaybeMixed<string> => common(nodes, (node) => factsOf(node)[fact] ?? '')
 
+/** The number that a count says: what is said bare, as digits alone. Nothing for any other text. */
+export function countSaid(said: string): number | undefined {
+  return COUNT.test(said) ? Number(said) : undefined
+}
+
+/**
+ * A pasted count as its digits: digits alone, or groups of three with a comma, a blank or a thin blank between
+ * them (10,000; 1 000 000). Nothing for any other text, so that no count is read as another number than the one
+ * that was copied, and nothing for more digits than the field keeps.
+ */
+export function countPasted(text: string): string | undefined {
+  const pasted = text.trim()
+  const digits = /^\d+$/.test(pasted) ? pasted : /^\d{1,3}([, \u00a0\u2009\u202f]\d{3})+$/.test(pasted) ? pasted.replace(/\D/g, '') : ''
+  return COUNT.test(digits) ? digits : undefined
+}
+
+/**
+ * How a need is entered, by its kind and by what the slots say of it. A count of which the slots say what is
+ * neither a count nor one of its words is typed as text, so that what is written shows as written.
+ */
+function controlOf(need: Need, said: MaybeMixed<string>): NeedControl | undefined {
+  if (need.type === NEED_TYPE.flag) return { kind: 'flag' }
+  if (need.type === NEED_TYPE.words) return need.words?.length ? { kind: 'word', words: need.words } : undefined
+  if (need.type !== NEED_TYPE.count) return undefined
+  const instead = need.instead ?? []
+  return isMixed(said) || said === '' || countSaid(said) !== undefined || instead.includes(said) ? { kind: 'count', instead } : undefined
+}
+
 /** What the map says of a slot; nothing where it does not know what the slot is. */
 function entryFor(node: NodeItem, map: DefinitionMap): MapEntry | undefined {
   const is = slotIs(node, map)
   return is === undefined ? undefined : entryOf(map, is)
 }
 
-/** What each slot's own kind can be asked for, slot by slot. */
-function needsByKind(nodes: readonly NodeItem[], map: DefinitionMap): ReadonlyArray<readonly Need[]> {
+/** What each slot can be asked for, slot by slot; a slot of which the map does not know what it is, the shared needs alone. */
+function allowedBySlot(nodes: readonly NodeItem[], map: DefinitionMap): AllowedNeeds[] {
   return nodes.map((node) => {
     const is = slotIs(node, map)
-    return is === undefined ? [] : needsOf(map, is)
+    return is === undefined ? { own: [], composed: [], shared: sharedNeeds(map) } : allowedNeeds(map, is)
   })
 }
 
-/** The needs that every one of the slots lists as its own, as the first names them. */
+/** From A to Z by the names shown, capitals not counted: the order in which the map lists its shared needs. */
+function fromAToZ(needs: readonly Need[]): Need[] {
+  const letters = (need: Need) => need.name.toLowerCase()
+  return [...needs].sort((a, b) => (letters(a) < letters(b) ? -1 : letters(a) > letters(b) ? 1 : 0))
+}
+
+/** The needs that every one of the slots has in its list, as the first names them. */
 function inCommon([first = [], ...others]: ReadonlyArray<readonly Need[]>): readonly Need[] {
   return first.filter((need) => others.every((theirs) => theirs.some((each) => each.key === need.key)))
 }
@@ -84,23 +137,28 @@ export function needsHasRow(nodes: readonly NodeItem[], fact: string): boolean {
  * value yet. With no map: the needs under their keys, and how many as the slots say it.
  */
 export function needsShown(nodes: readonly NodeItem[], map: DefinitionMap | undefined, adding?: string): NeedsShown {
-  const byKind = map ? needsByKind(nodes, map) : []
-  const own = inCommon(byKind)
-  const shared = map ? sharedNeeds(map) : []
+  const allowed = map ? allowedBySlot(nodes, map) : []
+  const own = inCommon(allowed.map((each) => each.own))
+  const all = inCommon(allowed.map((each) => [...each.own, ...each.composed, ...each.shared]))
+  const known = [...allowed.flatMap((each) => each.own), ...allowed.flatMap((each) => each.composed), ...allowed.flatMap((each) => each.shared)]
   const row = (key: string): NeedRow => {
-    const need = [...byKind.flat(), ...shared].find((each) => each.key === key)
-    return { key, name: need?.name ?? key, stated: need?.stated, said: said(nodes, needFact(key)) }
+    const need = known.find((each) => each.key === key)
+    const says = said(nodes, needFact(key))
+    return { key, name: need?.name ?? key, stated: need?.stated, said: says, control: need && controlOf(need, says) }
   }
-  const gate = map !== undefined && nodes.every((node) => entryFor(node, map)?.part === PART.gate)
-  const decides = gate ? row(GATE_NEED.mode) : undefined
+  const gates = map ? nodes.filter((node) => entryFor(node, map)?.part === PART.gate).length : 0
+  const gate = map !== undefined && gates === nodes.length
+  // Who decides is drawn with answers of its own: it carries no control.
+  const decides = gate ? { ...row(GATE_NEED.mode), control: undefined } : undefined
   const asked = decides?.said === MODE.humanOnException ? [GATE_NEED.exceptionRule] : []
-  const keys = [...new Set([...asked, ...keysSaid(nodes), ...(adding === undefined ? [] : [adding])])].filter((key) => !(gate && key === GATE_NEED.mode))
+  // Who decides is a gate's own row, or none: beside a slot that is no gate it would be a field that reads "Mixed" and takes none of its answers.
+  const keys = [...new Set([...asked, ...keysSaid(nodes), ...(adding === undefined ? [] : [adding])])].filter((key) => !(gates > 0 && key === GATE_NEED.mode))
   const shown = new Set(gate ? [GATE_NEED.mode, ...keys] : keys)
   const ownKeys = new Set(own.map((need) => need.key))
   return {
     decides,
     rows: keys.map(row),
-    list: map ? { own: own.filter((need) => !shown.has(need.key)), shared: shared.filter((need) => !shown.has(need.key) && !ownKeys.has(need.key)) } : undefined,
+    list: map ? { own: own.filter((need) => !shown.has(need.key)), more: fromAToZ(all.filter((need) => !shown.has(need.key) && !ownKeys.has(need.key))) } : undefined,
     howMany: common(nodes, (node) => factsOf(node)[FACT.arity] ?? (map ? entryFor(node, map)?.arity : undefined) ?? ''),
   }
 }

@@ -139,12 +139,15 @@ commands are written in the folder.
 
 ## Names
 
-A shape's name becomes one part of a path (`pathPart`): lower case, every run of anything but letters, marks
-and digits of any script made one "-", 60 code points at most. A name that leaves nothing gets the concept's id,
-else "shape"; a name Windows keeps for a device gets "-shape"; of two alike in one folder the later in reading
-order gets "-2". The whole list is then checked (`pathsRefused`): every path relative, no part empty, "." or
-"..", no backslash, colon or control character, 200 characters at most, no two paths equal when capitals do not
-count. The folder's writer asks the same check again and holds every path under the folder.
+A shape's name becomes one part of a path (`pathPart`). Invisible characters are left out first: a zero-width
+space, a blank filler, a character that turns the direction of a line and the like (the list is `OBEYED` in
+`src/api/fields.ts`), and every variation selector. Then: lower case, every run of anything but letters, marks
+and digits of any script made one "-", 60 code points at most. A name left with no letter and no digit gets its
+concept's id, such as "reviewer-agent", else "shape"; a name Windows keeps for a device gets "-shape"; of two
+alike in one folder the later in reading order gets "-2". The whole list is then checked (`pathsRefused`):
+every path relative, no part empty, "." or "..", no backslash, colon or control character, 200 characters at
+most, no two paths equal when capitals do not count. The folder's writer asks the same check again and holds
+every path under the folder.
 
 ## Writing it again
 

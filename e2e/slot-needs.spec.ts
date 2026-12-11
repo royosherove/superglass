@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { ADD_A_NEED, HOW_MANY, removeNeed } from '../src/ui/definition/words.ts'
+import { ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, YES, removeNeed } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
 
@@ -65,16 +65,36 @@ async function pick(view: Locator, name: string, words: string): Promise<void> {
   await view.page().getByRole('option', { name: words, exact: true }).click()
 }
 
+/** Picks a need from the list of "Add a need": its row stands at once. */
+async function pickNeed(view: Locator, name: string): Promise<void> {
+  await part(view).getByRole('button', { name: ADD_A_NEED }).click()
+  await view.page().locator('.k-menu').getByRole('menuitem', { name }).click()
+}
+
 /** Picks a need from the list of "Add a need" and types its value into the row that comes. */
 async function addNeed(view: Locator, name: string, value: string): Promise<void> {
   const page = view.page()
-  await part(view).getByRole('button', { name: ADD_A_NEED }).click()
-  await page.locator('.k-menu').getByRole('menuitem', { name }).click()
-  // The row stands at once, the keyboard in its field.
+  await pickNeed(view, name)
+  // The keyboard is in the row's field.
   await expect(row(view, name).getByRole('textbox')).toBeFocused()
   await page.keyboard.type(value)
   await page.keyboard.press('Enter')
 }
+
+test(`Basic: a hairline closes the part "${NEEDS}" over the shape's own rows, which have no title of their own; a shape that is no slot has no part and no such line`, async ({ page }) => {
+  await openWithSlots(page, 'app=basic')
+  const ownRows = bar(page).locator('.insp__body > .insp-lead')
+  const lineOver = () => ownRows.evaluate((rows) => getComputedStyle(rows).borderTopWidth)
+  await pressOn(page, PLAIN)
+  await expect(ownRows.locator('.k-field__label').first()).toHaveText('Kind')
+  expect(await lineOver()).toBe('0px')
+  await pressOn(page, STORE)
+  await expect(part(bar(page))).toHaveCount(1)
+  expect(await lineOver()).toBe('1px')
+  // It is the panel's own line: the one that stands over every section.
+  const [line, sections] = await bar(page).evaluate((panel) => ['.insp__body > .insp-lead', '.insp__body > .k-section'].map((block) => getComputedStyle(panel.querySelector(block)!).borderTopColor))
+  expect(line).toBe(sections)
+})
 
 for (const { name, app } of INTERFACES) {
   test(`${name}: a selected merge gate has the part "${NEEDS}" right under the explanation; who decides is picked there, kept as a fact of the shape, and the factory as text says it`, async ({ page }) => {
@@ -102,6 +122,98 @@ for (const { name, app } of INTERFACES) {
     await part(bar(page)).getByRole('button', { name: removeNeed('Egress cost') }).click()
     await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store' })
     await expect(part(bar(page)).locator('.k-field__label')).toHaveText([HOW_MANY])
+  })
+
+  test(`${name}: a second need is added while the keyboard is still in the field of the first: both have their rows, the keyboard in the second`, async ({ page }) => {
+    await openWithSlots(page, `app=${app}`)
+    await pressOn(page, STORE)
+    await addNeed(bar(page), 'Egress cost', 'none')
+    // Enter says the value and leaves the keyboard in that field: the next need is picked from there.
+    await expect(row(bar(page), 'Egress cost').getByRole('textbox')).toBeFocused()
+    await addNeed(bar(page), 'Retention', '30 d')
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.egress-cost': 'none', 'needs.retention': '30 d' })
+    await expect(part(bar(page)).locator('.k-field__label')).toHaveText(['Egress cost', 'Retention', HOW_MANY])
+    await expect(row(bar(page), 'Retention').getByRole('textbox')).toBeFocused()
+  })
+
+  test(`${name}: a need that is yes or no is picked as "${YES}" or "${NO}" and kept as true or false; a count is a number field that takes no comma, and a pasted 10,000 is ten thousand`, async ({ page, context }) => {
+    await openWithSlots(page, `app=${app}`)
+    await pressOn(page, GATE)
+    const view = bar(page)
+    await pickNeed(view, 'Audit trail')
+    const flag = row(view, 'Audit trail').getByRole('combobox')
+    await expect(flag).toBeFocused()
+    await expect(flag).toHaveText('Choose')
+    await pick(view, 'Audit trail', YES)
+    await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.audit-trail': 'true' })
+    await pick(view, 'Audit trail', NO)
+    await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.audit-trail': 'false' })
+    await expect(flag).toHaveText(NO)
+    await pickNeed(view, 'Approvers needed')
+    const count = row(view, 'Approvers needed').getByRole('spinbutton')
+    await expect(count).toBeFocused()
+    // The comma is not typed: what is kept is the digits.
+    await page.keyboard.type('1,5')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.audit-trail': 'false', 'needs.quorum': '15' })
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate(() => navigator.clipboard.writeText('10,000'))
+    await count.press('ControlOrMeta+a')
+    await count.press('ControlOrMeta+v')
+    await expect(count).toHaveValue('10000')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.audit-trail': 'false', 'needs.quorum': '10000' })
+    expect(await outline(page)).toContain('needs.quorum: 10000')
+    // What is no count is not pasted: the field shows what stood.
+    await page.evaluate(() => navigator.clipboard.writeText('1,5'))
+    await count.press('ControlOrMeta+a')
+    await count.press('ControlOrMeta+v')
+    await expect(count).toHaveValue('10000')
+  })
+
+  test(`${name}: "${ADD_A_NEED}" lists a gate's own needs, then "${MORE_NEEDS}" and "${ANOTHER_NEED}"; a word under "${MORE_NEEDS}" is picked from its list, by the pointer and by keys alone`, async ({ page }) => {
+    await openWithSlots(page, `app=${app}`)
+    await pressOn(page, GATE)
+    const view = bar(page)
+    const add = part(view).getByRole('button', { name: ADD_A_NEED })
+    await add.click()
+    await expect(page.locator('.k-menu').first().locator('.k-menu__label')).toHaveText(['When a person is asked', 'Approver', 'Approvers needed', 'Longest wait', 'Audit trail', MORE_NEEDS, ANOTHER_NEED])
+    await page.getByRole('menuitem', { name: MORE_NEEDS }).hover()
+    await page.getByRole('menuitem', { name: 'Licence' }).click()
+    await expect(row(view, 'Licence').getByRole('combobox')).toBeFocused()
+    await pick(view, 'Licence', 'copyleft')
+    await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.licence': 'copyleft' })
+    // By keys alone: the list's last row but one is "More needs"; the right arrow opens it, letters find a need, and a letter picks its word.
+    await add.press('Enter')
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('tenancy')
+    await page.keyboard.press('Enter')
+    await expect(row(view, 'Tenancy').getByRole('combobox')).toBeFocused()
+    await page.keyboard.type('d')
+    await expect.poll(() => facts(page, GATE)).toEqual({ is: 'gate-merge', 'needs.licence': 'copyleft', 'needs.tenancy': 'dedicated' })
+    await expect(part(view).locator('.k-field__label')).toHaveText(['Who decides', 'Licence', 'Tenancy', HOW_MANY])
+    expect(await outline(page)).toContain('needs.tenancy: dedicated')
+  })
+
+  test(`${name}: a need typed by hand under "${KEY}" is added when the keyboard leaves its row with both fields filled: a press elsewhere does not lose it`, async ({ page }) => {
+    await openWithSlots(page, `app=${app}`)
+    await pressOn(page, STORE)
+    const view = bar(page)
+    await pickNeed(view, ANOTHER_NEED)
+    const typed = part(view).getByRole('textbox', { name: KEY_NAME })
+    await expect(typed).toBeFocused()
+    await expect(typed).toHaveAttribute('placeholder', KEY)
+    await page.keyboard.type('Max object size')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('5 GB')
+    // Between the row's two fields nothing is added; a press on the panel's title, which takes no keyboard, leaves the row.
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store' })
+    await view.locator('.insp__title').click()
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.max-object-size': '5 GB' })
+    await expect(part(view).locator('.k-field__label')).toHaveText(['max-object-size', HOW_MANY])
+    await expect(typed).toHaveCount(0)
   })
 
   test(`${name}: a shape that is no slot has no such part, alone or selected with a slot; the options of a slot open on a tab "${NEEDS}", and a pick there is kept`, async ({ page }) => {
