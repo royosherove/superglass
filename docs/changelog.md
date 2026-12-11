@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Every pack of shapes has a page: `builtin/<pack>/README.md` says what the pack is and, shape by shape, what
+  it means, its id, its outline and the other words it is found by. `builtin/README.md`, "The packs", lists
+  them.
 - The Library groups shapes by pack. Each pack, such as "Kiro", "C4 model" and "Abstract bindings", has its
   own section, and typing its name in the search field lists its shapes. To group them by category instead,
   choose "By category" beside the search field. Your browser keeps the choice.

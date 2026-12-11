@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Models",
-  "about": "The shapes of the Library's section Models.",
+  "about": "Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an embedding model.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

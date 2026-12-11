@@ -50,6 +50,10 @@ export const PACK_LIMITS = {
   name: 40,
   /** Its release: a word such as "1.0.0". */
   release: 20,
+  /** When to use the pack: one line. */
+  use: 160,
+  /** How its shapes go together: one line. */
+  together: 240,
   /** Characters of one sentence a pack's row says: a longer one is cut there, and says so. */
   sentence: 1_000,
 } as const
@@ -86,6 +90,10 @@ export interface PackSaid {
   brings: PackKind[]
   /** What of it was left, and why: a sentence each. */
   left: string[]
+  /** When to use it: one line. Not there where the file gives none. */
+  use?: string
+  /** How its shapes go together: one line. Not there where the file gives none. */
+  together?: string
 }
 
 export type ManifestRead = { ok: true; said: PackSaid } | { ok: false; faults: string[] }
@@ -144,7 +152,7 @@ export interface PackShapes {
   shapes: { id: string; text: string; picture: boolean; svg?: string | null }[]
 }
 
-const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release', 'brings']
+const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release', 'brings', 'use', 'together']
 
 function bringsLike(kinds: readonly PackKind[]): string {
   return `{ ${kinds.map((kind) => `"${kind}": { "contract": ${BRINGS[kind]} }`).join(', ')} }`
@@ -182,6 +190,17 @@ export function lineOf(raw: Record<string, unknown>, key: string, most: number, 
     return ''
   }
   return cutTo(seenLine(value), most).trim()
+}
+
+/**
+ * A text a file may give under `key` and need not, as `lineOf` reads it. One that is no text is left and said, and
+ * is no fault: a pack whose file said such a key before the app read it is taken as it was.
+ */
+function lineOrLeft(raw: Record<string, unknown>, key: string, most: number, left: string[]): string {
+  const faults: string[] = []
+  const line = lineOf(raw, key, most, faults)
+  left.push(...faults.map((fault) => `${fault} It was left.`))
+  return line
 }
 
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
@@ -234,9 +253,12 @@ export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_K
   const name = lineOf(raw, 'name', PACK_LIMITS.name, faults)
   const about = lineOf(raw, 'about', EXTENSION_LIMITS.about, faults)
   const release = lineOf(raw, 'release', PACK_LIMITS.release, faults)
+  const use = lineOrLeft(raw, 'use', PACK_LIMITS.use, left)
+  const together = lineOrLeft(raw, 'together', PACK_LIMITS.together, left)
   const brings = bringsOf(raw.brings, kinds, faults, left)
   for (const key of Object.keys(raw)) {
     if (!SAID.includes(key)) left.push(`Ignored the unknown property ${describe(key)}.`)
   }
-  return faults.length > 0 ? { ok: false, faults } : { ok: true, said: { name, about, release, brings, left } }
+  if (faults.length > 0) return { ok: false, faults }
+  return { ok: true, said: { name, about, release, brings, left, ...(use && { use }), ...(together && { together }) } }
 }

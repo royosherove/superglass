@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Extensions",
-  "about": "The shapes of the Library's section Extensions.",
+  "about": "What an agent is given so it can do more: skills, plugins, tools, hooks, standing rules, commands and custom agents.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

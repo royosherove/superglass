@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Channels",
-  "about": "The shapes of the Library's section Channels.",
+  "about": "Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for someone, and screens.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

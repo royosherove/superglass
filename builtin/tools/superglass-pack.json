@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Tools",
-  "about": "The shapes of the Library's section Tools.",
+  "about": "Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software factory.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

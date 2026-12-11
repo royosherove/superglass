@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "CI/CD",
-  "about": "The shapes of the Library's section CI/CD.",
+  "about": "A change's road from build to release: pipelines, the systems that run them, their steps, a registry and monitoring.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

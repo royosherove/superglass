@@ -39,6 +39,15 @@ describe('taking a pack', () => {
     expect(takePack({ ...HELLO, shapes: files }, 'shipped', LISTS).shapes.map((one) => one.id)).toEqual(['a-level', 'b-level', 'late', 'apple', 'zebra'])
   })
 
+  it('takes when to use the pack and how its shapes go together where the small file says them, and has neither where it does not', () => {
+    const said = { use: 'When a drawing needs a planner.', together: 'A planner hands its plan to a router.' }
+    expect(takePack({ ...HELLO, manifest: manifest(said) }, 'shipped', LISTS)).toMatchObject({ ...said, left: [], faults: [] })
+    for (const without of [takePack(HELLO, 'shipped', LISTS), takePack({ ...HELLO, manifest: manifest({ ...said, version: 'one' }) }, 'shipped', LISTS)]) {
+      expect(Object.keys(without)).not.toContain('use')
+      expect(Object.keys(without)).not.toContain('together')
+    }
+  })
+
   it('goes by its folder where the small file gives no name', () => {
     expect(takePack({ ...HELLO, manifest: manifest({ name: undefined }) }, 'shipped', LISTS).name).toBe('hello')
   })

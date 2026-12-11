@@ -12,10 +12,67 @@ A pack here brings one of two kinds:
 - **Shapes**: every shape of the Library, one small file a shape. A family of the Library is a pack (`agents/`,
   `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`), of the C4 model (`c4/`) and of a
   software factory with no product named (`abstract/`).
-  [A pack of shapes](#a-pack-of-shapes) says what a file holds.
+  [The packs](#the-packs) lists them, and [A pack of shapes](#a-pack-of-shapes) says what a file holds.
 - **An icon set** (the other seven folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
   [Adding a set](#adding-a-set).
+
+## The packs
+
+Each pack of shapes has a page in its folder: what the pack is, and what each of its shapes means.
+How a shape is added, how two are joined, how one is put inside a zone and what can be set on one:
+[Drawing](../docs/cli.md#drawing) for the command line, [addShape](../docs/api.md#addshape) and
+[connect](../docs/api.md#connect) for the operations,
+[The way to draw a diagram](../skills/superglass/SKILL.md#the-way-to-draw-a-diagram) for an agent.
+
+<!-- packs:start -->
+- [Abstract bindings](abstract/README.md) (`abstract`, 14 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
+  products later.
+- [Access and safety](access-and-safety/README.md) (`access-and-safety`, 7 shapes): What keeps agents in bounds: access rules, secrets, the way out to the
+  network, an audit log, a budget, a kill switch.
+- [Agent processes](agent-processes/README.md) (`agent-processes`, 13 shapes): What an agent does as it works: plan, call tools, reflect, tidy its memory, start
+  sub-agents, hand off and ask people.
+- [Agents](agents/README.md) (`agents`, 11 shapes): Agents by lifetime and by job, such as an orchestrator, a triage agent or a watchdog, and the runtime that
+  holds one.
+- [Architecture](architecture/README.md) (`architecture`, 12 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
+  model and boundaries round them.
+- [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment
+  nodes.
+- [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for
+  someone, and screens.
+- [CI/CD](ci-cd/README.md) (`ci-cd`, 18 shapes): A change's road from build to release: pipelines, the systems that run them, their steps, a registry and
+  monitoring.
+- [Context](context/README.md) (`context`, 10 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
+  agents share.
+- [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or
+  an approval.
+- [Environments](environments/README.md) (`environments`, 8 shapes): Where software and agents run: the environments from dev to production, and the computers
+  that agents work on.
+- [Extensions](extensions/README.md) (`extensions`, 9 shapes): What an agent is given so it can do more: skills, plugins, tools, hooks, standing rules, commands
+  and custom agents.
+- [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
+  diagram.
+- [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
+  and general ones.
+- [Kiro](kiro/README.md) (`kiro`, 9 shapes): Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a
+  Power.
+- [Models](models/README.md) (`models`, 7 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
+  embedding model.
+- [People](people/README.md) (`people`, 9 shapes): The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain
+  owner.
+- [Strands](strands/README.md) (`strands`, 9 shapes): Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a decider, a stash, Labs and
+  the Factory.
+- [Tests](tests/README.md) (`tests`, 12 shapes): Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test
+  against.
+- [Tools](tools/README.md) (`tools`, 4 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software
+  factory.
+- [Triggers](triggers/README.md) (`triggers`, 18 shapes): What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an
+  alarm, a manual run.
+- [Work and code](work-and-code/README.md) (`work-and-code`, 13 shapes): The work a software factory takes in and the code it changes: issues, tasks, pull
+  requests, reviews, repos, artifacts.
+- [Workflows](workflows/README.md) (`workflows`, 6 shapes): Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow
+  that holds them.
+<!-- packs:end -->
 
 ## A pack of shapes
 
@@ -23,11 +80,15 @@ A pack here brings one of two kinds:
 builtin/<pack>/
   superglass-pack.json     the pack's small file: its name and its sentence
   shapes/<shape id>.json   one shape (kiro/shapes/kiro-ide.json, …)
+  README.md                the pack's page, made from the files above
 ```
 
 ```json
 { "format": "arch3d-pack", "version": 1, "name": "Kiro", "about": "Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.", "release": "1.0.0", "brings": { "shapes": { "contract": 1 } } }
 ```
+
+The small file may also say `use`, when to use the pack (one line of 160 characters), and `together`, how its
+shapes go together (one line of 240). The pack's page shows both.
 
 ```json
 { "name": "Kiro IDE", "hint": "Agentic coding in the Kiro IDE", "group": "Harnesses", "kind": "box", "style": { "fill": "#8e47ff" }, "size": { "width": 170, "depth": 104, "height": 16 }, "order": 730 }
@@ -67,6 +128,10 @@ Adding a shape:
 3. `npx vitest run src/packs src/model`: the id and the name of every shape are kept as files,
    `src/model/kept/shape-ids.txt` and `shape-names.txt`. A new shape adds a line to each on purpose, and the
    failing test names the command that writes it. Read the difference before you commit it.
+4. `npx vitest run src/api/packPages.test.ts -u` writes the pack's `README.md` and the list under
+   [The packs](#the-packs) from the files. Read the difference before you commit it.
+5. Read the pack's `about`, `use` and `together` again and change what the new shape makes untrue: they are
+   written by hand.
 
 ### Names and ids
 

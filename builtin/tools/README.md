@@ -1,0 +1,26 @@
+# Tools
+
+Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software factory.
+
+- Pack `tools`: 4 shapes, all in the category Tools (`superglass catalogue --group Tools`).
+- In the app: the Library, under Tools.
+- By id: `superglass add-shape <diagram> --concept work-queue`, or [the operation](../../docs/api.md#operations)
+  `{ "op": "addShape", "concept": "work-queue" }`.
+- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
+- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
+  [addShape](../../docs/api.md#addshape) for an operation.
+- Packs with shapes of the same category: [Strands](../strands/README.md).
+- All packs: [The packs](../README.md#the-packs).
+
+## Shapes
+
+- **Work queue** (`work-queue`): Tickets or tasks waiting for an agent.
+  - Outline: pipe. Also found in the app by: backlog jobs issues.
+- **Traces and evals** (`traces`): Where runs are recorded and scored.
+  - Outline: box. Label: Traces. Also found in the app by: observability logs telemetry.
+- **Sandbox** (`sandbox`): An isolated workspace where an agent runs code.
+  - Outline: zone, which holds other shapes. Also found in the app by: container vm.
+- **Factory stage** (`factory-stage`): One stage of the factory: plan, build, verify or ship.
+  - Outline: zone, which holds other shapes. Label: Stage. Also found in the app by: phase lane step.
+
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

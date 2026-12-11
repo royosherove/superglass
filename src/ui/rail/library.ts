@@ -71,7 +71,8 @@ export function libraryEntries(
 
 /**
  * Every concept of `groups`, group after group, each under its group's title: the list by pack. A row keeps its
- * category and knows its place in the list by category, so that a search lights the row it lights there.
+ * category and knows its place in the list by category, so that a search lights the row it lights there,
+ * wherever it finds one there.
  */
 export function groupedEntries(
   groups: ReadonlyArray<{ group: string; concepts: readonly ConceptSpec[] }>,
@@ -169,8 +170,9 @@ export interface LibrarySearch {
  * loop), the shape is. A shape is what is added far more often, and Enter on a region drops a boundary
  * several shapes wide. A region found by any other word of its own keeps its place.
  *
- * In a list by pack the closest match is the row that the list by category lights: a row found by its pack's
- * name stands behind every row found without it, and rows that fit alike go by their place by category.
+ * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
+ * that fit alike go by their place by category: so the closest match is the row that the list by category
+ * lights, wherever that list finds one.
  */
 export function searchLibrary(entries: readonly LibraryEntry[], query: string): LibrarySearch {
   const terms = words(query)

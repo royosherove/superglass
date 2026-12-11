@@ -114,6 +114,34 @@ describe('the small file of a pack', () => {
     expect(refused(readManifest(file({ name: ['Hello'], release: 1 })))).toEqual(['"name" must be a text; it is a list.', '"release" must be a text; it is 1.'])
   })
 
+  it('may say when to use it and how its shapes go together: one line each, of 160 and of 240 characters', () => {
+    const said = taken(readManifest(file({ use: `  When a team\u202e draws\nits own tools. ${'u'.repeat(200)}`, together: 't'.repeat(300) })))
+    expect(said.use).toBe(`When a team draws its own tools. ${'u'.repeat(127)}`)
+    expect(said.use).toHaveLength(PACK_LIMITS.use)
+    expect(said.together).toBe('t'.repeat(240))
+    expect(said.together).toHaveLength(PACK_LIMITS.together)
+    expect(said.left).toEqual([])
+  })
+
+  it('has neither where the file gives none, or gives only blanks', () => {
+    for (const text of [file(), file({ use: '', together: ' \n ' })]) {
+      expect(Object.keys(taken(readManifest(text)))).toEqual(['name', 'about', 'release', 'brings', 'left'])
+    }
+  })
+
+  it('leaves a "use" or a "together" that is no text and says so: the pack is taken, as it was before these two were read', () => {
+    const said = taken(readManifest(file({ use: ['often'], together: 7 })))
+    expect(said).toEqual({
+      name: 'Hello pack',
+      about: 'Three pictures to try a pack with.',
+      release: '1.0.0',
+      brings: ['icons'],
+      left: ['"use" must be a text; it is a list. It was left.', '"together" must be a text; it is 7. It was left.'],
+    })
+    expect(Object.keys(said)).not.toContain('use')
+    expect(Object.keys(said)).not.toContain('together')
+  })
+
   it('goes by its own name, and by its folder\'s where it gives none: 40 characters either way', () => {
     expect(nameOf({ name: 'Hello pack' }, 'hello')).toBe('Hello pack')
     expect(nameOf({ name: '' }, 'my-icons')).toBe('my-icons')

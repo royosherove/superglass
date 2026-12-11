@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Triggers",
-  "about": "The shapes of the Library's section Triggers.",
+  "about": "What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an alarm, a manual run.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

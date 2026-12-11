@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Decisions",
-  "about": "The shapes of the Library's section Decisions.",
+  "about": "Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or an approval.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

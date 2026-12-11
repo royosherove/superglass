@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Workflows",
-  "about": "The shapes of the Library's section Workflows.",
+  "about": "Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow that holds them.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

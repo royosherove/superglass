@@ -45,6 +45,10 @@ export interface PackTaken<Kind extends string, Group extends string> {
   left: string[]
   /** Why nothing of it was taken: a pack with a fault brings nothing. */
   faults: string[]
+  /** When to use it, where its small file says so. */
+  use?: string
+  /** How its shapes go together, where its small file says so. */
+  together?: string
 }
 
 /** A shape with its `order`: the number past every number where its file says none, so that it stands last. */
@@ -76,7 +80,7 @@ export function takePack<Kind extends string, Group extends string>(found: PackF
   }
   taken.sort(byOrder)
   const orders = new Map(taken.filter(({ order }) => order !== Infinity).map(({ shape, order }) => [shape.id, order]))
-  return { id: found.id, name: nameOf(said, found.id), about: said.about, release: said.release, brings: said.brings, shapes: taken.map(({ shape }) => shape), orders, left, faults: [] }
+  return { ...said, id: found.id, name: nameOf(said, found.id), shapes: taken.map(({ shape }) => shape), orders, left, faults: [] }
 }
 
 /** The shapes of several packs as one list, in their order whatever pack each is of. */

@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "C4 model",
-  "about": "The words of the C4 model as shapes, from a person and a software system down to a component.",
+  "about": "The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

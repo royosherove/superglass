@@ -2692,7 +2692,10 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
   pictures are the `.svg` files of its folder `icons/`, and a picture's name is its file's without `.svg`. The
   file holds no path and no id: **the folder's name is the pack's id**. `name` (40 characters), `about` (120) and
-  `release` (20) are one line each and may be left out; `brings` may not. A small file that is still named
+  `release` (20) are one line each and may be left out; `brings` may not. A pack may also say `use`, when to
+  use it (160), and `together`, how its shapes go together (240): one line each. The packs that come with
+  Superglass show them on their pages (`builtin/README.md`, "The packs"); of a pack in a workspace they are
+  read and not shown. A small file that is still named
   with the app's earlier name ([changelog.md](changelog.md) gives that file name) is read the same way. If a
   pack has both files, `superglass-pack.json` is the one that is read.
 - **Shapes** are the `.json` files of the folder `shapes/` of a pack whose small file says `"brings": { "shapes":

@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Harnesses",
-  "about": "The shapes of the Library's section Harnesses.",
+  "about": "The programs that an agent runs in: named products for the terminal, the desktop and the editor, and general ones.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

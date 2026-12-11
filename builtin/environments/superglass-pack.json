@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Environments",
-  "about": "The shapes of the Library's section Environments.",
+  "about": "Where software and agents run: the environments from dev to production, and the computers that agents work on.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

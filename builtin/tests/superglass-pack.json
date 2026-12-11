@@ -2,7 +2,7 @@
   "format": "arch3d-pack",
   "version": 1,
   "name": "Tests",
-  "about": "The shapes of the Library's section Tests.",
+  "about": "Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test against.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

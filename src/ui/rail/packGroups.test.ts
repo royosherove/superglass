@@ -47,7 +47,7 @@ describe('the packs as the Library groups them', () => {
       'extensions', 'tools', 'work-and-code', 'ci-cd', 'tests', 'environments', 'access-and-safety', 'flow', 'architecture', 'c4', 'abstract',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
-    expect(packs.find((pack) => pack.pack === 'c4')?.about).toBe('The words of the C4 model as shapes, from a person and a software system down to a component.')
+    expect(packs.find((pack) => pack.pack === 'c4')?.about).toBe('The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
   })
 
   it('hold every shape of the catalogue once, the shapes of a pack in the catalogue’s order', () => {
