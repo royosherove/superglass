@@ -171,6 +171,12 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   you open the Agent tab, the sign goes away as soon as the agent stops: it does not say whether the agent
   finished or failed. The line of the simple UI knows only this tab's own agent, so for any other the sign
   shows there too.
+  The sign also shows for an agent working in another diagram, for example the new one that
+  `superglass describe` draws. It says where: Agent at work in “shop architecture”.
+  Press the sign, then “Open the diagram”, to go there. The diagram you had open is put away first, and
+  “Reopen previous diagram” brings it back. Nothing opens by itself. With several agents the sign says how
+  many, for example “2 agents at work”, and has one button for each other diagram. A drawing that is not
+  saved to the workspace shows this sign too.
 
 ## Before you use it
 

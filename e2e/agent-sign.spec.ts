@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { DISMISS, HIDE_WORK, SHOW_WHY, SHOW_WORK, SIGN_SAYS } from '../src/ui/agentSign/words.ts'
+import { atWorkIn, DISMISS, HIDE_WORK, nameAlone, OPEN_DIAGRAM, SHOW_WAY, SHOW_WHY, SHOW_WORK, SIGN_SAYS } from '../src/ui/agentSign/words.ts'
 import { openApp, sideTab, viewAtRest } from './helpers.ts'
 import { madeMicrophone, noRealRecogniser, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
 
@@ -9,7 +9,9 @@ import { madeMicrophone, noRealRecogniser, openOnWorkspaceDiagram, standInServer
  * panel hidden, the sign at the bottom right until the answer is there. NO REAL AGENT: the server is the voice
  * cases' stand-in (routes), and one route more leaves the chat's turn open until a case lets it end. For an
  * agent that this tab did not start (the command line's), the stand-in's stream of the diagram says who is at
- * work, as the server's does, and the stream of that agent's chat says what it did, a line each.
+ * work, as the server's does, and the stream of that agent's chat says what it did, a line each. For an agent
+ * that works in another diagram, the stand-in's workspace has that diagram too, and every stream says who is at
+ * work in it: a diagram's stream and the workspace's own, which a page with no workspace diagram listens to.
  */
 
 const SIGN = '[data-testid="agent-sign"]'
@@ -464,6 +466,126 @@ test('a person reloads the page while an agent works on the diagram: the sign st
   expect(await secondsSaid(page)).toBeGreaterThanOrEqual(20)
 
   told.ends()
+  await expect(sign).toHaveCount(0, { timeout: 20_000 })
+  expect(errors).toEqual([])
+})
+
+/** The diagram that the command line made and draws in, as the workspace lists it. */
+const ITS_DIAGRAM = { id: 'shop', name: 'shop architecture' }
+
+/**
+ * The stand-in server with one diagram more, the one that the command line made, and its agent at work in it
+ * for twenty seconds. The workspace lists that diagram by its name and gives it out when it is asked for. Every
+ * diagram's stream and the workspace's own say who is at work, end, and are asked again 0.3 s later. The stream
+ * of the agent's chat says the running turn from its start.
+ */
+async function agentDrawsElsewhere(page: Page): Promise<{ does: (line: string) => void; ends: () => void }> {
+  await standInServer(page)
+  const began = Date.now() - 20_000
+  let atWork = true
+  let saved: unknown = null
+  const revisions = new Map<string, number>([[ITS_DIAGRAM.id, 1]])
+  const did: string[] = []
+  const agents = (): string => `event: agents\ndata: ${JSON.stringify({ at: atWork ? [{ chat: ITS_CHAT, diagram: ITS_DIAGRAM.id, from: 'command', for: Date.now() - began }] : [] })}\n\n`
+  await page.route(
+    (url) => url.pathname === `/api/agent/chats/${ITS_CHAT}/events`,
+    (route) => {
+      const events = ['retry: 300\n\n', `event: hello\ndata: ${JSON.stringify({ chatId: ITS_CHAT, running: atWork ? 1 : null, turns: 1 })}\n\n`]
+      if (atWork) for (const [at, line] of did.entries()) events.push(`event: activity\ndata: ${JSON.stringify({ turn: 1, seq: at + 1, line, kind: 'read' })}\n\n`)
+      return route.fulfill({ contentType: 'text/event-stream', body: events.join('') })
+    },
+  )
+  await page.route(
+    (url) => url.pathname === '/api/events',
+    (route) => route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: {"api":1}\n\n${agents()}` }),
+  )
+  await page.route(
+    (url) => url.pathname.startsWith('/api/diagrams'),
+    (route) => {
+      const { pathname } = new URL(route.request().url())
+      const method = route.request().method()
+      const [, asked, rest] = /^\/api\/diagrams(?:\/([^/]+)(\/.*)?)?$/.exec(pathname)!
+      const id = asked === undefined ? null : decodeURIComponent(asked)
+      if (id === null && method === 'GET') {
+        const linked = new URL(page.url()).searchParams.get('doc')
+        return route.fulfill({ json: { diagrams: [...(linked === null || linked === ITS_DIAGRAM.id ? [] : [{ id: linked, name: 'Ticket to merged pull request' }]), ITS_DIAGRAM] } })
+      }
+      if (id === null) {
+        // The diagram that the page saves to the workspace is the stand-in's own; the command line's is made from it.
+        saved = route.request().postDataJSON()
+        return route.fallback()
+      }
+      if (rest === '/events') return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ id, revision: revisions.get(id) ?? 1 })}\n\n${agents()}` })
+      if (method === 'PUT' && rest === undefined) revisions.set(id, (revisions.get(id) ?? 1) + 1)
+      if (id !== ITS_DIAGRAM.id) return route.fallback()
+      if (method === 'PUT') return route.fulfill({ json: rest === undefined ? { id, revision: revisions.get(id) } : { ok: true } })
+      return route.fulfill({ json: { ...ITS_DIAGRAM, document: { ...(saved as object), id: 'shop-drawing', name: ITS_DIAGRAM.name }, revision: revisions.get(id) } })
+    },
+  )
+  return { does: (line) => void did.push(line), ends: () => void (atWork = false) }
+}
+
+test('a person at another diagram sees that the command line’s agent draws, and is there in one press (the classic interface, AI factory, 1280 x 720)', async ({ page }) => {
+  const elsewhere = await agentDrawsElsewhere(page)
+  const errors = await openOnWorkspaceDiagram(page, WIDE)
+  await sideTab(page, 'Design').click()
+  const here = new URL(page.url()).searchParams.get('doc')
+  const sign = page.locator(SIGN)
+  const lines = page.locator(LINES)
+  const says = atWorkIn(ITS_DIAGRAM.name)
+  const unfolds = page.getByRole('button', { name: `${says}. ${SHOW_WAY}` })
+  elsewhere.does('Read package.json')
+
+  await expect(unfolds).toBeVisible({ timeout: 20_000 })
+  await expect(sign.locator('.agent-sign__words')).toHaveText(says)
+  expect(await secondsSaid(page)).toBeGreaterThanOrEqual(20)
+  // Nothing opens by itself: the card stays folded, no line of the agent is shown and the stage keeps its diagram.
+  await page.waitForTimeout(5000)
+  await expect(sign).not.toHaveAttribute('data-unfolded')
+  await expect(lines).toHaveCount(0)
+  expect(new URL(page.url()).searchParams.get('doc')).toBe(here)
+
+  await unfolds.click()
+  const open = sign.getByRole('button', { name: OPEN_DIAGRAM })
+  await expect(open).toBeVisible()
+  await expect(lines).toHaveCount(0)
+  // The card says which diagram its button opens: the name alone, on a line above the button.
+  const where = sign.locator('.agent-sign__where')
+  await expect(where).toHaveText(nameAlone(ITS_DIAGRAM.name))
+  expect((await where.boundingBox())!.y).toBeLessThan((await open.boundingBox())!.y)
+  await open.click()
+  // There, the sign is the one of an agent on this diagram: the card of the command line's agent is open with what it did.
+  await expect.poll(() => new URL(page.url()).searchParams.get('doc'), { timeout: 20_000 }).toBe(ITS_DIAGRAM.id)
+  await expect(sign.locator('.agent-sign__words')).toHaveText(SIGN_SAYS.working, { timeout: 20_000 })
+  await expect(lines).toHaveText(['Read package.json'], { timeout: 20_000 })
+  await expect(open).toHaveCount(0)
+
+  elsewhere.ends()
+  await expect(sign).toHaveCount(0, { timeout: 20_000 })
+  expect(errors).toEqual([])
+})
+
+test('a person on a drawing of their own, saved to no workspace, sees that the command line’s agent draws and where (the classic interface, AI factory, 1280 x 720)', async ({ page }) => {
+  const elsewhere = await agentDrawsElsewhere(page)
+  // The page as the app's server hands it out: with the mark that makes it look for its server by itself.
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="arch3d-server" content="1">') })
+    },
+  )
+  await page.setViewportSize(WIDE)
+  const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d&theme=dark')
+  const sign = page.locator(SIGN)
+  const says = atWorkIn(ITS_DIAGRAM.name)
+
+  await expect(sign.locator('.agent-sign__words')).toHaveText(says, { timeout: 20_000 })
+  expect(new URL(page.url()).searchParams.get('doc')).toBeNull()
+  await page.getByRole('button', { name: `${says}. ${SHOW_WAY}` }).click()
+  await expect(sign.getByRole('button', { name: OPEN_DIAGRAM })).toBeVisible()
+
+  elsewhere.ends()
   await expect(sign).toHaveCount(0, { timeout: 20_000 })
   expect(errors).toEqual([])
 })

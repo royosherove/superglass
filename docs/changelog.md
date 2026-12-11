@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When an agent works in another diagram, for example the new one that `superglass describe` draws, the
+  sign over the diagram says where: Agent at work in "shop architecture". Press the sign, then "Open the
+  diagram", to go there. Nothing opens by itself.
 - Press the "Agent at work" sign over the diagram to see the last three things the agent did, updated as
   it works; press again to hide them. For an agent started by `superglass describe` they are shown without
   a press, until you hide them. Press "Agent did not finish" to see why. New command: "Show what the agent

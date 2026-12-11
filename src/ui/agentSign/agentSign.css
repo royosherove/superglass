@@ -2,8 +2,8 @@
  * The sign of an agent at work (./AgentSign.tsx): a card at the bottom right of the stage, above the view bars
  * (./foot.ts says how far up and how far in). Folded it is one row: a dot, the words, a clock, and a small
  * chevron where a press unfolds it. Unfolded, the last things that the agent did stand above the row, which
- * stays where it was. The card lets the pointer
- * through; only its row is pressed, where it is a button.
+ * stays where it was; for an agent in another diagram, that diagram's name and a button that opens it. The
+ * card lets the pointer through; only its row is pressed, where it is a button.
  */
 .app__overlay > .agent-sign {
   position: absolute;
@@ -85,6 +85,27 @@ button.agent-sign__row:focus-visible {
 
 .agent-sign__lines > li:last-child {
   color: var(--text);
+}
+
+/* The way to each other diagram in which an agent works: a button each, one under the other, pressed through the card that lets the pointer through. */
+.agent-sign__ways {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-2) 0;
+}
+
+/* The whole name of the diagram that the one button opens, where the row may have cut it: it wraps and is not cut a second time. */
+.agent-sign__where {
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.agent-sign__ways > .k-btn {
+  min-width: 0;
+  pointer-events: auto;
 }
 
 /* A side panel that floats over the stage leaves too little of the diagram to stand on. */

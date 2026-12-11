@@ -55,6 +55,12 @@ describe('the sheet of the sign of an agent at work', () => {
     expect([why.get('height'), why.get('max-height'), why.get('white-space'), why.get('overflow-wrap')]).toEqual(['auto', '36px', 'normal', 'anywhere'])
   })
 
+  it('the whole name of the diagram that the card’s button opens wraps, broken anywhere, on lines of 18 px, and the sheet cuts nothing of it', () => {
+    const where = declarations(own, '.agent-sign__where')
+    expect([where.get('line-height'), where.get('white-space'), where.get('overflow-wrap')]).toEqual(['18px', 'normal', 'anywhere'])
+    expect([where.get('overflow'), where.get('text-overflow'), where.get('height'), where.get('max-height')]).toEqual([undefined, undefined, undefined, undefined])
+  })
+
   it('the mark is a chevron that the sheet draws of two borders, 7 px, in a token’s colour: up while folded, down once unfolded, and no picture', () => {
     const mark = declarations(own, '.agent-sign__mark')
     expect([mark.get('width'), mark.get('height'), mark.get('border-width'), mark.get('border-color')]).toEqual(['7px', '7px', '1.5px 0 0 1.5px', 'var(--text-muted)'])

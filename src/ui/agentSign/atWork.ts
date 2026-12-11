@@ -22,6 +22,8 @@ export interface Run {
   from?: Told['from']
   /** The chat whose stream says what the run does: only on a run of a chat that is not this tab's own, whose turn this tab holds itself. */
   hears?: string
+  /** The run is about a diagram that is not on the stage (./elsewhere.ts). */
+  elsewhere?: true
 }
 
 /** The run that a turn of the chat is; null for no turn. It takes the turn's key, its start, its end and how it stands: nothing that the agent wrote. */

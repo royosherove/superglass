@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useLeanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
+import { Button } from '../kit/Button'
 import { usePartsShown } from '../modes/parts'
 import { chatOnScreen } from '../voice/where'
 import { atWork, useRunHere } from './atWork'
-import { usePlace } from './foot'
 import type { Run } from './atWork'
+import { openWay, runOfElsewhere, useRunsElsewhere, waysThere, whereSaid, workSaid } from './elsewhere'
+import type { Elsewhere } from './elsewhere'
+import { usePlace } from './foot'
 import { letGo, nextLookAt, saidNow, standsNow } from './says'
 import type { Said, Stands } from './says'
 import { hear, offer, setUnfolded, unfoldedNow, usePageSeen, useTail, useTailStore } from './tail'
-import { DISMISS, HEARD_AT_END, HEARD_AT_WORK, HIDE_WORK, SHOW_WHY, SHOW_WORK, SIGN_SAYS } from './words'
+import { DISMISS, HEARD_AT_END, HEARD_AT_WORK, HEARD_ELSEWHERE, HIDE_WAY, HIDE_WORK, SHOW_WAY, SHOW_WHY, SHOW_WORK, SIGN_SAYS } from './words'
+import { useWorkspaceNews } from './workspaceNews'
 import './agentSign.css'
 
 const LONGEST_WAIT_MS = 60_000
@@ -20,17 +24,25 @@ const LONGEST_WAIT_MS = 60_000
  * the Agent tab is hidden, for this tab's own agent and for any other that the server says is at work on this
  * diagram. It comes and goes with the run and is never there while someone presents or a picture is taken.
  * Where the simple interface's line says "Agent at work" for the same run, that line is the one sign and this
- * one is not drawn. A press on the sign unfolds a card above it with the last things that the agent did.
+ * one is not drawn. A press on the sign unfolds a card above it with the last things that the agent did. An
+ * agent that works in another diagram of the workspace is said too, with that diagram's name: its card holds a
+ * button that opens the diagram, and nothing opens by itself.
  */
 export function AgentSign() {
-  const run = useRunHere()
+  useWorkspaceNews()
+  const here = useRunHere()
+  const elsewhere = useRunsElsewhere()
+  const [stands, setStands] = useState<Stands | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  // The run on this diagram comes first, until its end has left the sign: then the sign is of the first run elsewhere.
+  const hereIsSaid = here !== null && (atWork(here) || saidNow(stands, here, now) !== null)
+  const first = elsewhere[0]
+  const run = useMemo(() => (hereIsSaid || first === undefined ? here : runOfElsewhere(first)), [hereIsSaid, here, first])
   const bare = useUI((ui) => ui.presenting || ui.exporting)
   const chatShown = useUI(chatOnScreen)
   const lean = useLeanInUse()
   const lineSaysIt = usePartsShown()('strip') && lean && atWork(run) && run?.told !== true
   const drawn = !bare && !lineSaysIt
-  const [stands, setStands] = useState<Stands | null>(null)
-  const [now, setNow] = useState(() => Date.now())
 
   const look = useCallback(() => {
     const at = Date.now()
@@ -57,13 +69,14 @@ export function AgentSign() {
   }
 
   const said = drawn ? saidNow(stands, run, now) : null
-  const heard = said === null ? '' : said.state === 'working' || said.state === 'stopping' ? HEARD_AT_WORK : HEARD_AT_END[said.state]
+  const heardAtWork = run?.elsewhere ? HEARD_ELSEWHERE[elsewhere.length > 1 ? 'several' : 'one'] : HEARD_AT_WORK
+  const heard = said === null ? '' : said.state === 'working' || said.state === 'stopping' ? heardAtWork : HEARD_AT_END[said.state]
   return (
     <>
       <div className="chrome-sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="agent-sign-heard">
         {heard}
       </div>
-      {said && run && <Sign said={said} run={run} onDismiss={dismiss} />}
+      {said && run && <Sign said={said} run={run} elsewhere={elsewhere} onDismiss={dismiss} />}
     </>
   )
 }
@@ -73,9 +86,11 @@ export function AgentSign() {
  * that the agent did and why it did not finish. Every line is a text that `tailLine` wrote, never markup. The
  * row is a button where a press does something: at work it unfolds and folds the card; after a failure it shows
  * why, then lets the sign go. A row that holds the keyboard when a press stops doing anything stays a button,
- * one that does nothing, until the keyboard leaves it.
+ * one that does nothing, until the keyboard leaves it. While agents work in other diagrams the sign counts
+ * them in, and the unfolded card holds a button for each of those diagrams, under the lines; above the one
+ * button of the one agent that the sign names stands that diagram's whole name.
  */
-function Sign({ said, run, onDismiss }: { said: Said; run: Run; onDismiss: () => void }) {
+function Sign({ said, run, elsewhere, onDismiss }: { said: Said; run: Run; elsewhere: readonly Elsewhere[]; onDismiss: () => void }) {
   const [sign, setSign] = useState<HTMLElement | null>(null)
   const narrow = usePlace(sign)
   const seen = usePageSeen()
@@ -85,17 +100,21 @@ function Sign({ said, run, onDismiss }: { said: Said; run: Run; onDismiss: () =>
   const quiet = useTailStore((state) => state.quiet)
   const failed = said.state === 'failed'
   const works = said.state === 'working' || said.state === 'stopping'
-  const unfolds = tail.known && !narrow
+  const onStage = run.elsewhere !== true
+  const ways = works ? waysThere(onStage, elsewhere) : []
+  const where = whereSaid(onStage, elsewhere)
+  const unfolds = (tail.known || ways.length > 0) && !narrow
   const unfolded = unfolds && unfoldedNow(run, { chosen, quiet })
   const pressed = failed || (works && unfolds)
   // The mark of a row whose press unfolds or folds the card: not where the press lets the sign go.
   const marked = pressed && unfolds && (works || !unfolded)
 
-  // The command that unfolds the card is there for a sign that a press unfolds.
+  // The command that unfolds the card is there for a sign that a press unfolds, of an agent that works on this diagram.
+  const offered = pressed && unfolds && onStage
   useEffect(() => {
-    offer(pressed && unfolds ? run.key : null)
+    offer(offered ? run.key : null)
     return () => offer(null)
-  }, [pressed, unfolds, run.key])
+  }, [offered, run.key])
   // A run of another chat is listened to only while its card shows its lines on a page that is seen.
   const hears = unfolded && works && seen ? run.hears : undefined
   useEffect(() => {
@@ -104,7 +123,9 @@ function Sign({ said, run, onDismiss }: { said: Said; run: Run; onDismiss: () =>
   }, [hears, run.key])
 
   const press = failed && (unfolded || !unfolds) ? onDismiss : () => setUnfolded(run, !unfolded)
-  const does = failed ? (unfolded || !unfolds ? DISMISS : SHOW_WHY) : unfolded ? HIDE_WORK : SHOW_WORK
+  const shows = onStage ? { show: SHOW_WORK, hide: HIDE_WORK } : { show: SHOW_WAY, hide: HIDE_WAY }
+  const does = failed ? (unfolded || !unfolds ? DISMISS : SHOW_WHY) : unfolded ? shows.hide : shows.show
+  const words = said.state === 'working' ? workSaid(onStage, elsewhere) : SIGN_SAYS[said.state]
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || !(failed || unfolded)) return
     // Esc here means "this sign", not the stage's "cancel what you are doing".
@@ -117,7 +138,7 @@ function Sign({ said, run, onDismiss }: { said: Said; run: Run; onDismiss: () =>
     <>
       <span className="agent-sign__dot" aria-hidden="true" />
       <span className="agent-sign__words" aria-hidden="true">
-        {SIGN_SAYS[said.state]}
+        {words}
       </span>
       <span className="agent-sign__clock" aria-hidden="true">
         {said.clock}
@@ -138,12 +159,22 @@ function Sign({ said, run, onDismiss }: { said: Said; run: Run; onDismiss: () =>
           {why !== null && <li className="agent-sign__why">{why}</li>}
         </ol>
       )}
+      {unfolded && ways.length > 0 && (
+        <div className="agent-sign__ways">
+          {where !== null && <div className="agent-sign__where">{where}</div>}
+          {ways.map((way) => (
+            <Button key={way.diagram} size="sm" onMouseDown={(event) => event.preventDefault()} onClick={() => openWay(way.diagram)}>
+              {way.says}
+            </Button>
+          ))}
+        </div>
+      )}
       {pressed || held ? (
         <button
           type="button"
           className="agent-sign__row"
           title={pressed ? does : undefined}
-          aria-label={pressed ? `${SIGN_SAYS[said.state]}. ${does}` : SIGN_SAYS[said.state]}
+          aria-label={pressed ? `${words}. ${does}` : words}
           aria-disabled={pressed ? undefined : true}
           aria-expanded={unfolds ? unfolded : undefined}
           // A press on the sign must not pull focus out of whatever the person is typing in.

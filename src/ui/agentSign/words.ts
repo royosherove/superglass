@@ -30,3 +30,32 @@ export const SHOW_WHY = 'Show why'
 
 /** What a press on the sign of a failure does once it has shown why, or where it has nothing to show: the tip of a message that waits to be pressed says the same. */
 export const DISMISS = 'Dismiss'
+
+/** A diagram's name alone, between the curly marks that say where a stranger's text begins and ends: `name` as ./elsewhere.ts shows it, which cannot close them. The line of the unfolded card above its one button. */
+export const nameAlone = (name: string): string => `“${name}”`
+
+/** What the sign says of one agent that works in another diagram. */
+export const atWorkIn = (name: string): string => `Agent at work in ${nameAlone(name)}`
+
+/** What the sign says of one agent that works in another diagram which the workspace's list does not name: never `SIGN_SAYS.working`, which means the diagram on the stage. */
+export const AT_WORK_ELSEWHERE = 'Agent at work in another diagram'
+
+/** What the sign says of several agents: one of them on this diagram, or all of them in other diagrams. */
+export const agentsAtWork = (count: number): string => `${count} agents at work`
+export const agentsElsewhere = (count: number): string => `${count} agents at work in other diagrams`
+
+/** What a screen reader hears as the sign of agents in other diagrams comes: no name and no number. */
+export const HEARD_ELSEWHERE = {
+  one: 'An agent is at work in another diagram.',
+  several: 'Agents are at work in other diagrams.',
+} as const
+
+/** What a press does on the sign of agents that all work in other diagrams: its card unfolds with the way to each, and folds. */
+export const SHOW_WAY = 'Show how to get there'
+export const HIDE_WAY = 'Hide how to get there'
+
+/** The card's button for the one agent that works in another diagram, which the sign names. */
+export const OPEN_DIAGRAM = 'Open the diagram'
+
+/** The card's button for one diagram of several agents: the button names the diagram. */
+export const openNamed = (name: string): string => `Open ${nameAlone(name)}`

@@ -13,10 +13,10 @@ import { workspaceDiagrams } from '../agent/history/diagrams'
  */
 export const useWorkspaceNames = create<{ names: WorkspaceNames }>()(() => ({ names: undefined }))
 
-/** Asks the workspace for its diagrams and keeps the answer: null where no workspace answers. */
+/** Asks the workspace for its diagrams and gives the answer back: null where no workspace answers. The page keeps a list that came; where none comes it keeps the list that it held. */
 export async function readWorkspaceNames(): Promise<WorkspaceNames> {
   const names = await workspaceDiagrams()
-  useWorkspaceNames.setState({ names })
+  useWorkspaceNames.setState((held) => ({ names: names ?? held.names ?? null }))
   return names
 }
 
